@@ -17,8 +17,13 @@ signature order (uniform_ a, b; normal_ mean, std; trunc_normal_ mean, std, a, b
 kaiming_* a; orthogonal_ gain; sparse_ sparsity, std; calculate_gain param).
 
 IN PLACE. Each function writes the caller's tensor, as torch's do (the trailing underscore), through the generic in-place
-array of the function call (core/function_call.mojo `inplace`, the form clip_grad_norm_ uses), and answers its values as
-the RESULT field "result" (torch returns the tensor; every language returns the array, and verify digests it).
+array of the function call (core/function_call.mojo `inplace`, the form clip_grad_norm_ uses), declared `overwrite`
+(lane w682a): every element is written and none read, so a float64 tensor is NOT cast in (only its shape and dtype are
+read: no conversion of values about to be overwritten, and no refusal of an uninitialised np.empty / torch.empty
+buffer whose garbage words overflow float32); the float32 values are written back once. The values are also answered
+as the RESULT field "result" (torch returns the tensor). That one copy per call is KEPT, not a duplicate: R, MATLAB
+and Lean hold values, not writable buffers (copy on modify), so the returned array is the only answer those languages
+see, and verify digests it (the function verify runner digests the RESULT, not the caller's arrays).
 
 THE STREAM. A draw consumes the next stream of the Generator given as `generator` (`generator_take_streams`: as one of
 its own uniform / normal calls would; sparse_ two, its values and its zero rows), from element 0. generator=None is
@@ -34,8 +39,9 @@ library's one QR (x_decomp/qr_sliced_host.mojo / qr_sliced_device.mojo, LAPACK's
 order, the same bits on every column) with torch's sign rule (Q times the sign of R's diagonal). trunc_normal_ is
 torch's inverse-CDF method with the library's one normal CDF and quantile (checks/numerics.mojo `identical_ndtr`,
 `identical_ndtri`: torch writes the quantile as erfinv(2p - 1) * sqrt(2); there is one quantile body here, so no second
-erfinv). constant_ / ones_ / zeros_ / eye_ / dirac_ draw nothing: the tensor is the caller's host memory and the values
-are known, so they are one parallel host pass on every column (no device work to place).
+erfinv). constant_ / ones_ / zeros_ / eye_ / dirac_ draw nothing: one parallel pass of the pattern's cell, a host pass on
+the CPU column and one kernel on a GPU column (lane w682a: was a host pass on every column, a host step inside a GPU
+call).
 
 CARE. Per call: the scalars (gain, fan, bound, the CDF ends, the zero count) once, one draw or one launch sequence, one
 copy into the RESULT; no per-element call, lookup or allocation; every element loop is a parallel cell (host_launch on
@@ -258,14 +264,15 @@ def nn_init_trunc_normal(dst: Int, n: Int, mean: Float64, std: Float64, a: Float
 
 
 @always_inline
-def _pattern_cell(dst: _DevP, i: Int, n: Int, kind: Int, value: Float32, cols: Int, spatial: Int, center: Int,
-                  channels: Int, per_group: Int, min_dim: Int):
+def _pattern_cell[kind: Int](dst: _DevP, i: Int, n: Int, value: Float32, cols: Int, spatial: Int, center: Int,
+                             channels: Int, per_group: Int, min_dim: Int):
     """Element i of a known pattern: the constant; eye_'s 1 where row == column; dirac_'s 1 at
-    tensor[g * per_group + d, d, center] for d < min_dim (torch's loops, as one test per element)."""
+    tensor[g * per_group + d, d, center] for d < min_dim (torch's loops, as one test per element). `kind` is a
+    compile-time choice (one kernel per pattern: AGENTS.md part 6, no run-time choice of formula inside a kernel)."""
     if i >= n:
         return
     var v = value
-    if kind == _FILL_EYE:
+    comptime if kind == _FILL_EYE:
         var r = i // cols
         v = Float32(1.0) if r == i - r * cols else Float32(0.0)
     elif kind == _FILL_DIRAC:
@@ -280,30 +287,49 @@ def _pattern_cell(dst: _DevP, i: Int, n: Int, kind: Int, value: Float32, cols: I
     dst.unsafe_store(i, v)
 
 
-def _pattern(dst: Int, n: Int, kind: Int, value: Float32, cols: Int, spatial: Int, center: Int, channels: Int,
-             per_group: Int, min_dim: Int) raises:
-    """One parallel host pass of `_pattern_cell` over the caller's n words (module note: nothing is drawn)."""
+def _pattern_kernel[kind: Int](dst: _DevP, n_in: Int32, value: Float32, cols_in: Int32, spatial_in: Int32,
+                               center_in: Int32, channels_in: Int32, per_group_in: Int32, min_dim_in: Int32):
+    _pattern_cell[kind](dst, Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x), Int(n_in), value, Int(cols_in),
+                        Int(spatial_in), Int(center_in), Int(channels_in), Int(per_group_in), Int(min_dim_in))
+
+
+def _pattern[kind: Int](dst: Int, n: Int, value: Float32, cols: Int, spatial: Int, center: Int, channels: Int,
+                        per_group: Int, min_dim: Int) raises:
+    """`_pattern_cell` over the caller's n words, nothing drawn: one parallel host pass on the CPU column; on a GPU
+    column one kernel and one copy of the answer into the caller's words (lane w682a: was a host pass on every
+    column, a host step inside a GPU call: AGENTS.md "The GPU path")."""
     if n == 0:
         return
-    var out_at = _DevP(unsafe_from_address=dst)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var out_at = _DevP(unsafe_from_address=dst)
 
-    def _cell(gid_: Int) {imm out_at, imm n, imm kind, imm value, imm cols, imm spatial, imm center, imm channels,
-                          imm per_group, imm min_dim}:
-        _pattern_cell(out_at, gid_, n, kind, value, cols, spatial, center, channels, per_group, min_dim)
+        def _cell(gid_: Int) {imm out_at, imm n, imm value, imm cols, imm spatial, imm center, imm channels,
+                              imm per_group, imm min_dim}:
+            _pattern_cell[kind](out_at, gid_, n, value, cols, spatial, center, channels, per_group, min_dim)
 
-    host_launch(_cell, n, 4)
+        host_launch(_cell, launch_count((_blocks(n), 1, 1), (NRNG_TPB, 1, 1)), 0)
+    else:
+        var ctx = sequence_ctx()
+        var dev = ctx.enqueue_create_buffer[DType.float32](n)
+        ctx.enqueue_function[_pattern_kernel[kind]](
+            dev.unsafe_ptr(), Int32(n), value, Int32(cols), Int32(spatial), Int32(center), Int32(channels),
+            Int32(per_group), Int32(min_dim), grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst), src_buf=dev)
+        ctx.synchronize()
+        _ = dev^  # named after the copy that reads it (AGENTS.md part 6)
 
 
 def nn_init_fill(dst: Int, n: Int, value: Float32) raises:
     """constant_(tensor, val), ones_(tensor), zeros_(tensor)."""
-    _pattern(dst, n, _FILL_CONSTANT, value, 1, 1, 0, 1, 0, 0)
+    _pattern[_FILL_CONSTANT](dst, n, value, 1, 1, 0, 1, 0, 0)
 
 
 def nn_init_eye(dst: Int, dims: List[Int]) raises:
     """eye_(tensor): the identity of a 2-D tensor (torch.eye(*shape)), torch's refusal of another rank."""
     if len(dims) != 2:
         raise Error("ValueError: Only tensors with 2 dimensions are supported")
-    _pattern(dst, dims[0] * dims[1], _FILL_EYE, Float32(0.0), max(dims[1], 1), 1, 0, 1, 0, 0)
+    _pattern[_FILL_EYE](dst, dims[0] * dims[1], Float32(0.0), max(dims[1], 1), 1, 0, 1, 0, 0)
 
 
 def nn_init_dirac(dst: Int, dims: List[Int], groups: Int) raises:
@@ -326,8 +352,8 @@ def nn_init_dirac(dst: Int, dims: List[Int], groups: Int) raises:
         center = center * dims[k] + dims[k] // 2
         spatial *= dims[k]
     var n = _count(dims)
-    _pattern(dst, n, _FILL_DIRAC, Float32(0.0), 1, max(spatial, 1), center, max(dims[1], 1), per_group,
-             min(per_group, dims[1]))
+    _pattern[_FILL_DIRAC](dst, n, Float32(0.0), 1, max(spatial, 1), center, max(dims[1], 1), per_group,
+                          min(per_group, dims[1]))
 
 
 # ---------------------------------------------------------------- xavier_*, kaiming_*

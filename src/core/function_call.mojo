@@ -388,6 +388,10 @@ struct FunctionArraySpec(Copyable, Movable):
     var cast_from: Int
     var min_rows: Int
     var inplace: Bool
+    # lane w682a (schema "overwrite": true, an in-place array the entry writes whole and never reads: nn.init's tensor):
+    # given in a dtype it casts from, or column-major, it is lent a buffer of the entry's dtype and order WITHOUT
+    # converting the caller's values in, and written back once (`_admit_view`, the write-back after the call)
+    var overwrite: Bool
     # lane w3-audit (schema "unchanged_pack": {"int": k}): the int slot the entry sets to 1 when it left this in-place
     # array as it was (clip_grad_norm_ under max_norm: coefficient 1); a cast array is then not written back, so the
     # caller's float64 values stay bit-for-bit (torch's). -1: written back whenever cast
@@ -459,6 +463,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.cast_from = FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
         self.min_rows = 0
         self.inplace = False
+        self.overwrite = False
         self.unchanged_slot = -1
         self.axes = List[Int]()
         self.column_major = False  # audit P3-F9: schema "order": "F"
@@ -2050,6 +2055,15 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
     # after the call (`_Held.back`); every other in-place array keeps the refusals below
     var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
                      and not spec.column_major)
+    # lane w682a: an OVERWRITE in-place array (spec.overwrite: the entry writes every element and reads none) given in a
+    # dtype it casts from (R's doubles, a float64 NumPy array), or in its own dtype column-major (a matrix in R's or
+    # Julia's order; rank > 2 column-major was refused above), is lent a row-major buffer of the entry's dtype and
+    # written back once after the call in the caller's dtype and order: its values are never read (no conversion in, no
+    # overflow refusal of an uninitialised buffer's garbage words). Two Bool tests per array for every other function
+    var overwrite_back = (spec.overwrite and spec.inplace and not complex_cast and not spec.column_major
+                          and ((castable and not takes) or (takes and wrong_order)))
+    if overwrite_back:
+        cast_back = True
     # (lane w3-audit: a castable in-place array given column-major is refused below in the in-place ORDER words, not in
     # dtype_text's, which said its dtype was refused)
     if spec.inplace and not takes and not castable and spec.dtype_text.byte_length() > 0:
@@ -2099,6 +2113,10 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         if kept.found:
             # the scope's copy holds the conversion of these words already (its verdict with it): nothing converted
             finite = kept.finite
+        elif overwrite_back:
+            # lane w682a: the entry writes every element of this buffer and reads none: nothing of the caller's is
+            # converted in (the write-back below gives the caller the entry's values)
+            pass
         elif complex_cast:
             # complex128 -> complex64 once (the door converts complex128): the view read as rows x (2 x cols) float64
             # parts through the admission's float32 cast (its overflow refusal and finite verdict as for float64)
@@ -2166,12 +2184,16 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
         else:
             held.buffers.append(buffer^)
         if cast_back and v.count() > 0:
+            # (lane w682a: eight words; the last two are the caller's matrix rows and columns when it was given
+            # column-major (an overwrite array only), else 0 0: written back as count x 1 in C order as before)
             held.back.append(dst)
             held.back.append(target)
             held.back.append(v.data)
             held.back.append(base)
             held.back.append(v.count())
             held.back.append(spec.unchanged_slot)
+            held.back.append(v.rows if column_major else 0)
+            held.back.append(cols if column_major else 0)
     else:
         var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
         raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
@@ -3422,12 +3444,18 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # (one conversion each, row tasks inside member_convert; no array takes it unless one was cast). lane w3-audit:
     # not when the entry set the array's "unchanged" int slot (it left the values as they were: clip_grad_norm_ under
     # max_norm), so the caller's own values stay bit-for-bit; one word read, no pass over the data
-    for k in range(0, len(held.back), 6):  # small-loop(the cast in-place arrays, once per call)
+    for k in range(0, len(held.back), 8):  # small-loop(the cast in-place arrays, once per call)
         var unchanged_slot = held.back[k + 5]
         if unchanged_slot >= 0 and _get_int(packed.words, unchanged_slot) != 0:
             continue
-        member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
-                       False)
+        if held.back[k + 6] > 0:
+            # lane w682a: an overwrite array the caller gave column-major: the entry's row-major rows x cols written
+            # into the caller's column order (member_convert's column-major destination, row tasks inside)
+            member_convert(held.back[k], held.back[k + 1], held.back[k + 7], held.back[k + 2], held.back[k + 3],
+                           held.back[k + 6], held.back[k + 7], True)
+        else:
+            member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
+                           False)
     comptime if NAN_CANON_ON:
         # an IN-PLACE array (fft's out=, clip_grad_norm_'s gradients) is an output too: the entry wrote the caller's
         # buffer (or the write-back above did); the publishing pass over it (core/nan_canon.mojo). One Bool test per
