@@ -186,7 +186,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
   what the single-cell planner reads.
 - **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their
-  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool.
+  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool. Every number keeps
+  the width the file stores, as AnnData's own reader does: a sparse matrix's `indices` and `indptr` come back int32 or
+  int64 as written (they were always int64; another writer's int16 or uint32 indices become the smallest of int32 /
+  int64 that holds them), a categorical's codes in their stored signed width (they were int64), and int8, int16,
+  uint16, uint64 and float16 arrays as themselves (they were int32, int32, int32, int64 and float32), so
+  `write_h5ad` then `read_h5ad` gives back the same dtypes.
 - **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
   Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
   X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
