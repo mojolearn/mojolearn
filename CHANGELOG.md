@@ -442,12 +442,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
   the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
   float32; `out` and `weights` are refused by name.
-- **`cumsum` and `cumprod`** for plain float32 arrays, with numpy's names and parameters (`axis`, `dtype` None or
-  float32), on the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order
-  on every device. The running sum adds blocks of 64 values left to right, then the earlier blocks' total: up to 64
-  values along the axis that is numpy's order, and past 64 values the results can differ from numpy's in the last
-  bits. The running product is formed in doubling steps, so from three values it can differ from numpy's in the last
-  bits. An integer or float64 array is refused, because numpy's exact integer and float64 running sums are not built.
+- **`cumsum` and `cumprod`** for plain arrays, with numpy's names and parameters (`axis`, `dtype`) and numpy's result
+  dtypes, on the CPU and every GPU: a float32 array gives float32, a float64 array float64, a bool or signed integer
+  array int64 and an unsigned one uint64 (numpy's platform integer); `dtype=` names float32, float64 or any of the
+  eight integer types as the accumulator and result. Integer sums and products are exact and wrap around on overflow
+  as numpy's do, so they equal numpy's. A float16 array gives float32 (numpy gives float16), and a floating array is
+  not converted to an integer `dtype` (convert it first). The same computation as the Session's `cumsum` and
+  `cumprod`, in one fixed order on every device: the running sum adds blocks of 64 values left to right, then the
+  earlier blocks' total (up to 64 values along the axis that is numpy's order; past 64 a float result can differ
+  from numpy's in the last bits), and the running product is formed in doubling steps (from three values a float
+  result can differ from numpy's in the last bits).
 - R: the top-level `quantile`, `median`, `cumsum` and `cumprod` are `quantile_()`, `median_()`, `cumsum_()` and
   `cumprod_()`, so that attaching the package masks none of R's own functions; `percentile()` is the new plain-array
   function, and the survival estimators' `percentile` method is now called with `percentile_method()` (was

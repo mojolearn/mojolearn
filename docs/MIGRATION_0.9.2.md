@@ -123,3 +123,12 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `fftfreq` / `rfftfreq` had no `xp` | `xp=None` keyword-only; any other value refused in words | Nothing |
 | `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype, every numeric dtype (bool, int8 .. uint64, float16, float32, float64, complex64, complex128), its bytes unchanged | Nothing (drop any `.astype`) |
 | `workers=` of the transforms was taken whatever its value | SciPy's check: `workers=0`, or a negative count beyond the CPU's cores, is refused (ValueError, SciPy's words) | Pass None, a positive count, or -1 |
+
+## NumPy-level functions
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| no top-level `cumsum` / `cumprod` (the Session's `cumsum` / `cumprod`, float32 tensors, only) | `cumsum(a, axis=None, dtype=None, out=None)` and `cumprod(...)` on plain arrays with numpy's result dtypes: float32 for float32, float64 for float64, int64 for bool and signed integers, uint64 for unsigned integers; `dtype=` float32, float64 or an integer type; integers wrap around on overflow as numpy's | Nothing; code written for numpy's `cumsum` / `cumprod` runs unchanged |
+| (numpy) `cumsum` of a float16 array is float16 | float32 (summed and returned in float32) | `.astype('float16')` on the result where float16 is wanted |
+| (numpy) a floating array with an integer `dtype=` is truncated | refused in words | Convert first: `cumsum(a.astype('int64'))` |
+| (numpy) the float sums in left-to-right order | one fixed order on every device: equal to numpy's up to 64 values along the axis (products: up to two), past that a float result can differ in the last bits; integer results are always numpy's | Nothing |
