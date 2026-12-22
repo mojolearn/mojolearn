@@ -550,5 +550,44 @@ left.** The table's rows say which test judges each name. Nothing compiled, gene
   Cholesky's jitter dropped. Four existing rows now name tests whose answers are exact at tolerance 0: the linalg host /
   door one-ulp stores (cholesky, widen-f16) and the x_decomp gemm gates (sparse-random-projection).
 
-**Units not started: prepsel (25), metricsfn (11): 36 names left.** References of the 27 linear, 27 cluster and 24
-decomposition new tests are owed (recorded at the release).
+**Audit w674a (2026-12-23, same branch): 25 of 25 judged, 0 recorded with a reason, 0 left.** Every one of the 24
+answers was worked again in exact fractions from the product's code: PCA through x_decomp/pca_oracle.mojo
+`host_pca_fit` (the centred split-K Gram, times 1 / (n - 1) = 1 / 4 exactly, a diagonal the Jacobi leaves,
+`host_sign_flip`, singular values sqrt(lambda (n - 1)) in binary64 rounded once: 2.8284271 and 1.4142136 lie within
+6e-8 of the float32 words, inside 1e-6); TruncatedSVD's exact solver through `host_tsvd_fit` / `tsvd_fit_device`
+(the TSQR route is `fast` only, x_decomp/qfix.mojo TSVD_QFIX); FactorAnalysis' EM through x_decomp/fa_em.mojo (psi
+from ones; Rx of the QR, its squared singular values (9, 4), then (9, 1); step 3's log-likelihood equals step 2's, so
+the loop stops before a third update at the default tol 0.01: [1, 4]; the Apple `fast` Gram loop is not an
+`identical` route, decomp_owner_dev.mojo `fa_flags`); TSNE's two points (admitted: n >= 2 and perplexity 1 < 2,
+x_ann/mani_tsne_run.mojo; one neighbour, the conditional p = v / v = 1 for any beta, P = 0.5, and ts_kl_cell over the
+final P and q with no exaggeration in P: 0); NMF (W's half sweep first, x_decomp/nmf.mojo `nmf_cd`); the dictionary
+learners (lasso_lars and lasso_cd both run x_decomp/cells.mojo `lasso_row`, which minimizes 1/2 ||x - D^T w||^2 +
+alpha ||w||_1 with alpha unscaled: scikit-learn's `alpha / n_features` inside LassoLars' 1 / (2 n_samples) loss is the
+same objective, so the codes 15/16 and 8/9, then 3 and 2, are exact for the product; SparseCoder's threshold takes
+transform_alpha unscaled, as scikit-learn's); MinCovDet / EllipticEnvelope (x_decomp/chi2.mojo `consistency_factor`
+is scikit-learn 1.9's `_consistency_factor`, applied in correct_covariance and reweight_covariance alike); ALS (the
+exact solve, use_cg False by default; the GPU rows are `als_block_kernel` through `launch_als_rows`, both device
+routes); LLE (the singular value at n - 2 of the descending SVD, squared). No expected value or tolerance changed.
+No setting is refused (each lane against its schema row and member admission: TruncatedSVD n_components 2 = d in
+[1, d]; LLE n_neighbors 1 < 3 rows; Isomap n_neighbors 2 < 4; TSNE as above; PCA n_components None = 2; the
+estimators with a conformance_construct, TSNE, the random projections and SparseCoder, state it whole). Defects
+fixed: (1) the scalar attributes kl_divergence_ and reconstruction_error_ now state `"shape": []` (rank 0, the
+attribute read's answer for a SCALARS attribute, core/member_schema_run.mojo `schema_attribute_shape`); the form
+without a shape was accepted too, the stated rank makes the answer whole. (2) w674-pinv-rows-gram-skipped is re-cut
+as w674a-pinv-rows-gram-doubled (the Gram 2 C C^T in kit_pinv_rows): C^T is the right pseudo-inverse whenever C C^T =
+1, so the old arm could not move SparseRandomProjection and moved GaussianRandomProjection only by its draw's c^2 -
+1; the new one halves every round trip for any draw and also arms FastICA (mixing_ is kit_pinv_rows of its
+components). (3) The SparseRandomProjection GPU gate row was traced: the transform is the tiled project_kernel (not
+patched by the gate), the lazy pseudo-inverse's Gram and the inverse product are gemm_part_cell (patched), so [0]
+moves; the note says so. (4) The obstacle of manifold.spectral_embedding is not one on the direct route (k == n - 1):
+the dense eigh signs each eigenvector by its largest-magnitude entry (x_decomp/eigh_ops.mojo; the host twin
+eigh_op_sym_host), so `identity.judged.spectral-embedding-fn` judges the whole output [0, 0.8164966, -0.4082483] of
+the 3-node star, armed by w668a-se-norm-laplacian-dropped (the function runs the same member fit), and
+`identity.judged.spectral-embedding` (unit cluster) now states the same signed embedding. scikit-learn's sign rule
+on every route, after the division by sqrt(degree), is a product change on six device routes and the host column:
+not confined, its exact task is docs/plans/OPEN_WORK_0.9.2.md part B item 8. Patches: all 18 of lane w674 and the
+re-cut apply with `git apply --check --directory=src` (one command each); 17 of lane w674's rows stay as written.
+
+**Units not started: prepsel (25), metricsfn (11): 36 names left.** References of the 27 linear, 27 cluster and 25
+decomposition new tests are owed (recorded at the release; identity.judged.spectral-embedding's expected values
+changed, its fixture and digest did not).
