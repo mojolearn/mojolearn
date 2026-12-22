@@ -1,12 +1,12 @@
 diff --git a/glm/qn_regressor_member.mojo b/glm/qn_regressor_member.mojo
 --- a/glm/qn_regressor_member.mojo
 +++ b/glm/qn_regressor_member.mojo
-@@ -211,7 +211,7 @@
-     if asked and slot[].features != cols:
-         raise Error("ValueError: QNRegressor warm_start=True: the fitted coef_ has " + String(slot[].features)
-             + " features but X has " + String(cols) + "; fit with warm_start=False to start from zero")
--    var warm = asked and len(slot[].w) == cols + Int(intercept)
+@@ -214,7 +214,7 @@
+     # lane w659a: a changed fit_intercept keeps coef_ as scikit-learn's warm starts do (LogisticRegression's
+     # `warm_start_coef`: the intercept starts at the old intercept_, 0 after a fit without one, or is dropped): w is
+     # [coef | intercept], so the start is the old w's first min(old, new) words and zeros after them; one copy
+-    var warm = asked
 +    var warm = False  # SABOTAGE w659-qn-warm-start: the warm start is dropped, so every QNRegressor fit starts from zero
-     var w = slot[].w.copy() if warm else List[Float32](length=cols + Int(intercept), fill=0.0)
-     slot[].forget()
-     var info = List[Float32](length=2, fill=0.0)
+     var w = List[Float32](length=cols + Int(intercept), fill=0.0)
+     if warm:
+         var kept = min(len(slot[].w), len(w))
