@@ -375,6 +375,7 @@ from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matr
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.member_array_block import member_array_device_method, member_array_block_from_base
+from core.member_array_block import member_array_block_write_back  # lane w682c: an INOUT array copied for its layout
 from core.member_array_block import member_array_extents_check  # lane w461 (safe input): an admit method's dst block
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
@@ -3371,6 +3372,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(ids_held)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
             _ = len(block.ptrs)  # the declared arrays' words (lengths, h_0, ...), read through call.arrays in the step
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -3422,6 +3424,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
+            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block / fit keyword arrays' copies
@@ -3469,6 +3472,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
+            member_array_block_write_back(block)  # lane w682c: an INOUT array copied for its layout (none: one test)
             _ = len(block.ptrs)
             _ = len(block.held)
             _ = len(block.admitted)  # lane core11: described block entries' copies
@@ -3590,6 +3594,10 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                                         x_inout, False)
                 else:
                     member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
+        # lane w682c (THE WRITE-BACK, core/member_array_block.mojo): each INOUT array of the block the core copied for its
+        # layout (an optimizer's column-major or strided params / grads) written back into the caller's memory, now
+        # that the member call returned (a refusal raised above and wrote nothing back). One length test otherwise
+        member_array_block_write_back(block)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(block.admitted)  # lane core11: described block entries' copies

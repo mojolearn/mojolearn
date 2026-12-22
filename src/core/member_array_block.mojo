@@ -15,6 +15,11 @@ docs/plans/WIRE_WAVE1_CONTRACT.md A3, C54).
       cast is the caller's own words (`through`: no copy, no list built).
   member_array_block_into(block, call, n, arrays, ranks, shapes, dtypes)
       the block's words into the member's call (the appended MemberCall words; contract A2).
+  member_array_block_write_back(block)
+      lane w682c (THE WRITE-BACK, core/admission_array.mojo module note): an INOUT array (an optimizer's params and
+      grads) given float32 in another layout (column-major at any rank, strided, the other byte order) is the member's
+      C-order copy; the caller calls this once the member call succeeded, and each copy is written back into the
+      caller's memory in its layout. A block with none pays one length test.
   member_array_device_method(family, query)
       whether the method reads a caller's device array (MOJOLEARN_LAYOUT_DEVICE: a Program's run).
 
@@ -37,6 +42,10 @@ from core.member_families import MEMBER_FAMILY_NN_SESSION
 # lane core11 (py-thin R3): a described entry admitted by the one admission
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_DTYPE_BOOL
 from core.admission_array import admission_dtype_name  # a refusal names the dtype as numpy does
+# lane w682c (THE WRITE-BACK of an INOUT array copied for its layout): the one admission's write-back and refusal, the
+# one output converter's column-major destination (both core floor modules; neither imports this one)
+from core.admission_array import admission_write_back, admission_writable_refusal
+from core.member_convert import member_convert
 from core.checked_size import checked_mul  # lane w461 (safe input): a block array's extents cannot wrap
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane w484a: a keyword sparse array's described parts
 
@@ -54,6 +63,12 @@ struct MemberArrayBlock(Movable):
     var admitted: List[List[UInt64]]
     var through: Bool
     var keys: Int
+    #: lane w682c (THE WRITE-BACK, core/admission_array.mojo module note): an INOUT array the member writes that the core
+    #: copied for its layout, five words each: the form (0 a described array: `admission_write_back`; 1 a dense
+    #: column-major float32 one: member_convert's column-major destination), the copy's address, the descriptor's (form 0)
+    #: or the caller's elements' (form 1) address, and the rows and columns of the copy (form 1; 0 0 for form 0).
+    #: Written back by `member_array_block_write_back` after the member call succeeded; empty for every other block
+    var back: List[Int]
 
     def __init__(out self):
         self.ptrs = List[Int]()
@@ -64,6 +79,7 @@ struct MemberArrayBlock(Movable):
         self.admitted = List[List[UInt64]]()
         self.through = False
         self.keys = 0
+        self.back = List[Int]()
 
 
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL (one byte a value, 0 false)
@@ -187,8 +203,9 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     if (spec.dtypes & bit) == 0 and spec.role == SCHEMA_ARRAY_INOUT and spec.f32_only() and not sparse:
         # an array the core WRITES IN PLACE given in another dtype: the in-place words (a converted copy would lose
         # the update), the dtype by its name (was "has dtype 1, not one this method takes ... a weight or a state")
-        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
-            + "C order (the core writes it without a cast); it has dtype " + admission_dtype_name(code))
+        # (lane w682c: any layout of float32 is served, `member_array_block_write_back`: "in C order" left the words)
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 "
+            + "(the core writes it without a cast); it has dtype " + admission_dtype_name(code))
     if (spec.dtypes & bit) == 0:
         raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + admission_dtype_name(code)
             + (" (sparse)" if sparse else "") + ", not one this method takes"
@@ -208,12 +225,15 @@ def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: In
     # arrays are nn_optim.json bind_params.params and step.grads; a sequence optimizer's step does not refuse an
     # int32 / int64 / uint8 gradient but casts it ONCE into its own scratch, read-only, as the door's seq_cast
     # (`_seq_step` / `_cast_f32_into`), so nothing is written as float32 into a buffer of another dtype either way.
-    # The column-major clause stays for every dtype: that cast reads C order, so a column-major gradient would be
-    # read transposed; a column-major float16 array is therefore refused here, not in the member's words.)
-    if spec.role == SCHEMA_ARRAY_INOUT and (
-            (code != MEMBER_F32 and spec.f32_only()) or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
-            + "C order (the core writes it without a cast)")
+    # The column-major clause stays for every dtype but float32: that cast reads C order, so a column-major gradient
+    # would be read transposed; a column-major float16 array is therefore refused here, not in the member's words.)
+    # Lane w682c (THE WRITE-BACK): a column-major FLOAT32 in-place array is served: `member_array_block` copies it once
+    # into C order and writes it back into the caller's column order after the member call (`_cast_f32`,
+    # `member_array_block_write_back`); it reaches this check as that C-order copy. Was refused here for every dtype
+    if spec.role == SCHEMA_ARRAY_INOUT and code != MEMBER_F32 and (
+            spec.f32_only() or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 "
+            + "(the core writes it without a cast)")
     _ = data
 
 
@@ -292,6 +312,18 @@ def _cast_f32(data: Int, rank: Int, shape_at: Int, word: Int, mut block: MemberA
     extents x the last; column-major only at rank 2, as a caller can state it) into the block's own C-order buffer
     (`held`), its address answered; the values are kept (lane w65-f32-weights: no other dtype reaches it). Once per
     such entry per call."""
+    var lead = _lead_last(rank, shape_at)
+    var held = List[Float32]()
+    var view = member_host_cast(MemberMatrix(data, lead[0], lead[1], word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)),
+                                True, held)
+    var address = view.data
+    block.held.append(held^)
+    return address
+
+
+def _lead_last(rank: Int, shape_at: Int) -> Tuple[Int, Int]:
+    """A block entry's 2-d view (`_cast_f32`'s): the product of its leading extents x its last (1 x 1 for rank 0 or no
+    shape). Once per such entry per call."""
     var r = 1
     var c = 1
     if rank > 0 and shape_at != 0:
@@ -299,11 +331,23 @@ def _cast_f32(data: Int, rank: Int, shape_at: Int, word: Int, mut block: MemberA
         for k in range(rank - 1):  # small-loop(the leading extents of one array)
             r *= Int(shape[k])
         c = Int(shape[rank - 1])
-    var held = List[Float32]()
-    var view = member_host_cast(MemberMatrix(data, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True, held)
-    var address = view.data
-    block.held.append(held^)
-    return address
+    return (r, c)
+
+
+def member_array_block_write_back(block: MemberArrayBlock) raises:
+    """Lane w682c (THE WRITE-BACK, core/admission_array.mojo module note): each INOUT array of the block the core copied
+    for its layout (`block.back`) written back once into the caller's memory, after the member call SUCCEEDED (the
+    caller calls this after the member returned; a refusal or an error raised before it, so the caller's array is as
+    it was): a described one through its descriptor's byte strides and byte order (`admission_write_back`), a dense
+    column-major float32 one into its column order (member_convert's column-major destination). Row tasks inside each;
+    one length test for a block with none."""
+    for k in range(0, len(block.back), 5):  # small-loop(the copied in-place arrays of one call)
+        if block.back[k] == 0:
+            admission_write_back(block.back[k + 2], block.back[k + 1])
+        else:
+            var rows = block.back[k + 3]
+            var cols = block.back[k + 4]
+            member_convert(block.back[k + 1], MEMBER_F32, cols, block.back[k + 2], MEMBER_F32, rows, cols, True)
 
 
 def _admit_table(desc: Int, accept: Int, name: String, mut block: MemberArrayBlock) raises -> _Admitted:
@@ -393,8 +437,12 @@ def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks
         if (word & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(data):
             return i  # lane w484a: a sparse array whose parts are described (Python's, Julia's): the general reading
                       # admits it into the plain descriptor
-        if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            return i  # a cast: the general reading holds it
+        if ((word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and (spec.f32_only() or spec.role == SCHEMA_ARRAY_INOUT)) or (
+                spec.f32_only() and (word & 255) != MEMBER_F32):
+            # a cast: the general reading holds it (lane w682c: a column-major INOUT array of any declaration too, copied
+            # into C order and written back after the call; the layout bit is tested first, so a C-order array pays the
+            # same tests as before)
+            return i
         if _empty_word(spec, Int(_array_word(ranks, i)), Int(_array_word(shapes, i)), word) >= 0:
             return i  # (no value of another dtype: the general reading holds its word)
         # lane w461 (safe input): its rank and extents as given (once per array, the general reading's same rule)
@@ -612,10 +660,31 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
             # core's one admission, as every X and function array is: its words from here on (one bit test otherwise).
             # Lane caps-behind-c: a TABLE of Arrow number columns admitted once in a dtype the declaration lists
             # (float32 for a float32-only array, so no second cast)
+            var inout = spec.role == SCHEMA_ARRAY_INOUT
+            if inout and (word & ADMIT_LAYOUT_STRIDED) != 0:
+                # lane w682c: a broadcast view (or two planes, Rata Die ticks) cannot be written back: refused before
+                # any element is read
+                var why = admission_writable_refusal(data)
+                if why.byte_length() > 0:
+                    raise Error("ValueError: " + _what(est, method.name) + ": " + spec.name + " is written in place "
+                        + why)
+            var desc = data
             var a = _admit_entry(spec, data, word, block)
-            if spec.role == SCHEMA_ARRAY_INOUT and a.copied:
-                raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " is written in place, so it "
-                    + "must be float32 in C order (the core writes it without a cast)")
+            if inout and a.copied:
+                # lane w682c (THE WRITE-BACK; was refused for every copy): an INOUT array copied for its LAYOUT alone (a
+                # strided view, the other byte order, a column-major array of rank 3 or more) in its own dtype is the
+                # member's buffer, written back into the caller's memory after the member call
+                # (`member_array_block_write_back`); a copy of ANOTHER dtype (a float64 weight rounded to float32, a
+                # table) keeps the refusal: its values could not be written back as they were given
+                if (word & ADMIT_LAYOUT_STRIDED) == 0 or (a.word & 255) != Int(
+                        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]):
+                    raise Error("TypeError: " + _what(est, method.name) + ": " + spec.name + " is written in place, "
+                        + "so it must be float32 (the core writes it without a cast)")
+                block.back.append(0)
+                block.back.append(a.address)
+                block.back.append(desc)
+                block.back.append(0)
+                block.back.append(0)
             data = a.address
             rank = a.rank
             shape_at = a.shape
@@ -636,10 +705,21 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                 word = empty
                 same = False
             _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
-        if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
+        if data != 0 and ((spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0))
+                          or (spec.role == SCHEMA_ARRAY_INOUT and (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0)):
             # declared float32 only, given column-major (another dtype was refused by `_array_check` above, lane
-            # w65-f32-weights): its C-order copy once (`_cast_f32`), the block's own buffer from here on
+            # w65-f32-weights): its C-order copy once (`_cast_f32`), the block's own buffer from here on. Lane w682c:
+            # an INOUT one (float32: `_array_check` refused any other dtype given column-major) is written back into
+            # the caller's column order after the member call (form 1 of `block.back`, member_convert's column-major
+            # destination); was refused "must be float32 in C order"
             var cast_at = _cast_f32(data, rank, shape_at, word, block)
+            if spec.role == SCHEMA_ARRAY_INOUT:
+                var lead = _lead_last(rank, shape_at)
+                block.back.append(1)
+                block.back.append(cast_at)
+                block.back.append(data)
+                block.back.append(lead[0])
+                block.back.append(lead[1])
             block.ptrs.append(cast_at)
             word = MEMBER_F32
             same = False
