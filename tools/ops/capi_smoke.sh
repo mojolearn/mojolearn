@@ -12,7 +12,8 @@
 # (MOJOLEARN_DEVICE_DEFAULT), so a GPU library needs a box with that GPU. It prints each case's fitted digest
 # (`capi_smoke: digest <estimator> <hex>`) so the columns' digests of one source can be compared (the release's one
 # verification compares them; nothing here compares across columns).
-# One small test program, serial by nature (its cases share one library load).
+# Parallel: with CAPI_SMOKE_JOBS above 1 (the box) the function smoke runs beside the estimator smoke and the estimator
+# smoke runs as its parts, that many processes at a time (THE PARTS SIDE BY SIDE below); unset, one process each.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 target=host
@@ -79,25 +80,103 @@ else
     rm -rf "$case_dir"
     mkdir -p "$case_dir"
 fi
-keep="$keep MOJOLEARN_CASE_DIR=$case_dir"
 # lane w672 (run r6 4d2f5ce6fa: the estimator smoke died of SIGSEGV, rc 139, and the box keeps only a long log's first
 # error block, marker lines and last 200 lines, all of them the function smoke's that runs after it, so the crash's
 # place was lost): its output (stdout is line-buffered, capi_smoke.c main) is also kept in its own file, and on a
-# failure its last lines are printed at the end as CAPI_SMOKE_STOP marker lines, which every kept log holds
+# failure its last lines are printed as CAPI_SMOKE_STOP marker lines, which every kept log holds
 est_out="build/capi/capi_smoke_$name.out"
-# CAPI_SMOKE_TRACE=1: each member case named before it runs (capi/tests/member_cases_run.h `mc_trace`)
-env -i PATH=/usr/bin:/bin CAPI_SMOKE_TRACE=1 $keep "build/capi/capi_smoke_$name" 2>&1 | tee "$est_out" \
-    || estimator_rc=${PIPESTATUS[0]}
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
 # `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
+# (lane w679: compiled before either program runs, so the two can run side by side)
 rm -f "build/capi/function_smoke_$name"
+function_built=1
 cc -std=c11 -O1 -Wall -Wextra -I src/capi -I src/capi/tests -o "build/capi/function_smoke_$name" src/capi/tests/function_smoke.c \
-    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
+    -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm || function_built=0
 function_rc=0
+fn_out="build/capi/function_smoke_$name.out"
+# THE PARTS SIDE BY SIDE (lane w679; round 6's adapters step: 1,256 s at 1.6 busy cores of 32, both programs one after
+# the other and the estimator smoke one process). CAPI_SMOKE_JOBS=N above 1 (tools/ops/adapter_tests_job.sh passes the
+# cores it was dealt): the function smoke runs beside the estimator smoke, and the estimator smoke runs as its PARTS
+# (`capi_smoke --parts`: every block of the whole run, their union the whole run's, capi_smoke.c main), N processes at a
+# time, each with a case directory and a TMPDIR of its own (two parts never meet in a file). As each part ends a part
+# that failed prints its last 30 lines at once as CAPI_SMOKE_STOP lines (tools/ops/cpu_box_checks_job.sh puts them in
+# the job's own log as they appear); at the end every part's whole output follows in the parts' order, so the log holds
+# what the one process printed (the CONFORMANCE line, the member and verify counts the summary and the evidence table
+# read). The status is a crashed part's (128 + its signal), else the first failed part's, else the function smoke's.
+# CAPI_SMOKE_JOBS unset or 1: the one process of before (the laptop's one-core rule).
+jobs=${CAPI_SMOKE_JOBS:-1}
+[[ "$jobs" =~ ^[0-9]+$ ]] && [ "$jobs" -ge 1 ] || jobs=1
+parts=""
+if [ "$jobs" -gt 1 ]; then
+    parts=$(env -i PATH=/usr/bin:/bin "build/capi/capi_smoke_$name" --parts 2> /dev/null | tr '\n' ' ') || parts=""
+    [ -n "${parts// /}" ] || echo "capi_smoke: the program listed no parts (capi_smoke --parts): the one process runs" >&2
+fi
+if [ -n "${parts// /}" ]; then
+    pdir="$PWD/build/capi/capi_smoke_parts_$name"
+    rm -rf "$pdir"
+    mkdir -p "$pdir"
+    fn_pid=""
+    if [ "$function_built" = 1 ]; then
+        mkdir -p "$case_dir/function"
+        env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep MOJOLEARN_CASE_DIR="$case_dir/function" \
+            "build/capi/function_smoke_$name" > "$fn_out" 2>&1 &
+        fn_pid=$!
+    fi
+    CAPI_SMOKE_PART_BIN="$PWD/build/capi/capi_smoke_$name" CAPI_SMOKE_PART_DIR=$pdir CAPI_SMOKE_PART_KEEP=$keep \
+        CAPI_SMOKE_PART_CASES=$case_dir
+    export CAPI_SMOKE_PART_BIN CAPI_SMOKE_PART_DIR CAPI_SMOKE_PART_KEEP CAPI_SMOKE_PART_CASES
+    capi_smoke_part() {  # <part>: one part in its own process; its status and, when it failed, its stop lines
+        local p=$1 d="$CAPI_SMOKE_PART_DIR/$1" rc=0
+        mkdir -p "$CAPI_SMOKE_PART_CASES/part_$p" "$d.tmp"
+        # shellcheck disable=SC2086
+        env -i PATH=/usr/bin:/bin CAPI_SMOKE_TRACE=1 $CAPI_SMOKE_PART_KEEP MOJOLEARN_CASE_DIR="$CAPI_SMOKE_PART_CASES/part_$p" \
+            TMPDIR="$d.tmp" "$CAPI_SMOKE_PART_BIN" "$p" > "$d.out" 2>&1 || rc=$?
+        echo "$rc" > "$d.rc"
+        if [ "$rc" -ne 0 ]; then
+            { echo "CAPI_SMOKE_STOP: part $p exited $rc: its last 30 lines before it stopped (all of them: $d.out)"
+              tail -n 30 "$d.out" | sed "s/^/CAPI_SMOKE_STOP: [$p] /"; } > "$d.stop"
+            cat "$d.stop" >&2
+        fi
+        return 0
+    }
+    export -f capi_smoke_part
+    # shellcheck disable=SC2086
+    printf '%s\n' $parts | xargs -P "$jobs" -I '{}' bash -c 'capi_smoke_part "$1"' _ '{}' \
+        || echo "capi_smoke: the parts' runner ended rc $? (a part without its .rc counts as failed, rc 2)" >&2
+    [ -z "$fn_pid" ] || wait "$fn_pid" || function_rc=$?
+    : > "$est_out"
+    crash=0; first=0; stopped=""
+    for p in $parts; do
+        rc=$(cat "$pdir/$p.rc" 2> /dev/null || echo 2)
+        echo "capi_smoke: part $p exited $rc" >> "$est_out"
+        cat "$pdir/$p.out" >> "$est_out" 2> /dev/null
+        [ "$rc" = 0 ] && continue
+        stopped="$stopped $p"
+        [ "$first" != 0 ] || first=$rc
+        [ "$crash" != 0 ] || [ "$rc" -le 128 ] || crash=$rc
+    done
+    cat "$est_out"
+    estimator_rc=$first; [ "$crash" = 0 ] || estimator_rc=$crash
+    [ "$estimator_rc" = 0 ] && echo "capi_smoke: PASS (every part of the whole run, $jobs at a time)"
+    [ "$function_built" = 1 ] && cat "$fn_out"
+    [ "$function_built" = 1 ] || function_rc=1
+    if [ "$estimator_rc" -ne 0 ]; then
+        echo "capi_smoke: the estimator smoke's parts that failed:$stopped (exit $estimator_rc; function_smoke exited $function_rc)" >&2
+        echo "CAPI_SMOKE_STOP: the parts that stopped:$stopped (each one's last lines above, all of them in $pdir)" >&2
+        exit "$estimator_rc"
+    fi
+    exit "$function_rc"
+fi
+keep="$keep MOJOLEARN_CASE_DIR=$case_dir"
+# CAPI_SMOKE_TRACE=1: each member case named before it runs (capi/tests/member_cases_run.h `mc_trace`)
+env -i PATH=/usr/bin:/bin CAPI_SMOKE_TRACE=1 $keep "build/capi/capi_smoke_$name" 2>&1 | tee "$est_out" \
+    || estimator_rc=${PIPESTATUS[0]}
+[ "$function_built" = 1 ] || { echo "capi_smoke: function_smoke did not compile" >&2; function_rc=1; }
 # (rt-classical) FUNCTION_SMOKE_TRACE=1: each generated case's index and function printed (line-buffered) before it
 # runs, so a crash names its case (cfcc7709c5's segfault left only the last FAIL line, case 511 of 810, to go on)
-env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" || function_rc=$?
+[ "$function_built" = 0 ] || env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" \
+    || function_rc=$?
 if [ "$estimator_rc" -ne 0 ]; then
     echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
     echo "CAPI_SMOKE_STOP: the estimator smoke's last 30 lines before it stopped (all of them: $est_out)" >&2
