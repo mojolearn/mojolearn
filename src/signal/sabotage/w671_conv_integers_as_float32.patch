@@ -1,0 +1,12 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -1965,7 +1965,7 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
+     # wrapped modulo 2**32, as numpy's). Every method gives this answer: SciPy's own FFT rounds back to the same
+     # integers while they stay within float64's exact range, and SciPy chooses 'direct' past it. Before, they were
+     # summed in float32 (rounded above 2**24) and answered float32.
+-    var integers = (int1 or bool1) and (int2 or bool2)
++    var integers = False  # SABOTAGE w671-conv-integers-as-float32 (lane w671, 2026-12-23): two integer or bool inputs take the float32 path (rounded above 2**24, answered float32), both columns (signal.convolve, signal.correlate)
+     var out_kind = CONV_OUT_F32
+     var out_dtype = FN_F32
+     if integers:

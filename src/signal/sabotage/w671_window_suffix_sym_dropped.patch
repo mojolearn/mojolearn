@@ -1,0 +1,12 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -503,7 +503,7 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
+             p0 = _window_param(t0, fname)
+     if count >= 2:
+         p1 = _window_param(String(parts[2]), fname)
+-    return WinSpec(code, p0, p1, count, center_none, sym_force)
++    return WinSpec(code, p0, p1, count, center_none)  # SABOTAGE w671-window-suffix-sym-dropped (lane w671, 2026-12-23): a '_periodic' / '_symmetric' name is stripped but its symmetry dropped (the caller's fftbins, or the function's own choice, decides), both columns (signal.get_window, signal.firwin)
+
+
+ def _window_param(text: String, fname: String) raises -> Float64:
