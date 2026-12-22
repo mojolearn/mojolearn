@@ -1993,6 +1993,34 @@ def _put_f32_shaped(call: _CallPtr, name: String, src: Int, shape: List[Int]):
     _put(call, result_shaped(name.copy(), MEMBER_F32, shape, data^))
 
 
+def _put_state_buffer(model: _SlotPtr, call: _CallPtr, name: String, src: Int, tensor: Int, shape: List[Int]):
+    """One parameter's state buffer as a state_dict answers it: in PyTorch's shape and layout. An optimizer over a model
+    keeps the buffer as the model stores the tensor (a linear layer's weight (in, out)); PyTorch's (out, in) is told by
+    the layer's kind (lane w703a: `module_live_relaid`; the stored layout was answered, so a square weight's buffer
+    read transposed in PyTorch). `model` the optimizer's own slot, `tensor` the parameter's index. One compare for an
+    optimizer over arrays; once per buffer per state_dict."""
+    ref live = model[].live
+    if live.handle == 0 or not module_live_relaid(live, tensor):
+        _put_f32_shaped(call, name, src, shape)
+        return
+    var words = List[Float32](length=max(live.sizes[tensor], 1), fill=Float32(0))
+    module_live_relay(live, tensor, src, Int(words.unsafe_ptr()), True)
+    _put_f32_shaped(call, name, Int(words.unsafe_ptr()), module_live_torch_dims(live, tensor))
+    _ = len(words)
+
+
+def _take_state_buffer(model: _SlotPtr, tensor: Int, given: List[Float32], dst: Int, n: Int):
+    """The inverse of `_put_state_buffer`: a loaded buffer of n words in PyTorch's layout (`_live_shape_agrees` checked
+    its shape) into the optimizer's words at `dst`, laid out as the model stores the tensor. Once per buffer per load."""
+    ref live = model[].live
+    if live.handle != 0 and module_live_relaid(live, tensor):
+        module_live_relay(live, tensor, dst, Int(given.unsafe_ptr()), False)
+    else:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst),
+                      src=_F32P(unsafe_from_address=Int(given.unsafe_ptr())), count=n)
+    _ = len(given)
+
+
 def _group_shape(g: TorchGroup, j: Int, at: Int) -> List[Int]:
     """Tensor j's extents in the group's registry (`at`: the sum of the ranks of tensors 0 .. j-1)."""
     var shape = List[Int](capacity=g.ranks[j])
@@ -2094,15 +2122,15 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
                     # "step" beside torch's momentum_buffer (torch's SGD keeps none; a load reads it back so a
                     # resumed optimizer continues its step count; torch's SGD ignores the extra key)
                     _put_f64(call, p + "step", Float64(g.t))
-                    _put_f32_shaped(call, p + "momentum_buffer", Int(g.m.unsafe_ptr()) + off, shape)
+                    _put_state_buffer(slot, call, p + "momentum_buffer", Int(g.m.unsafe_ptr()) + off, index, shape)
                     written = True
             elif g.t > 0:
                 written = True
                 _put_f64(call, p + "step", Float64(g.t))
-                _put_f32_shaped(call, p + "exp_avg", Int(g.m.unsafe_ptr()) + off, shape)
-                _put_f32_shaped(call, p + "exp_avg_sq", Int(g.v.unsafe_ptr()) + off, shape)
+                _put_state_buffer(slot, call, p + "exp_avg", Int(g.m.unsafe_ptr()) + off, index, shape)
+                _put_state_buffer(slot, call, p + "exp_avg_sq", Int(g.v.unsafe_ptr()) + off, index, shape)
                 if slot[].amsgrad:
-                    _put_f32_shaped(call, p + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()) + off, shape)
+                    _put_state_buffer(slot, call, p + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()) + off, index, shape)
             indices.append(index)
             index += 1
         _torch_group_options(slot, call, gi, "param_groups." + String(gi) + ".", indices, nesting)
@@ -2268,9 +2296,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
                 _live_shape_agrees(slot, arr, at, g.first + j, where)
                 var copy = _cast_f32(arr, at, n, bufs[b])
                 var dst = Int(m.unsafe_ptr()) if b == 0 else (Int(vv.unsafe_ptr()) if b == 1 else Int(x.unsafe_ptr()))
-                unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + 4 * off),
-                              src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=n)
-                _ = copy^
+                _take_state_buffer(slot, g.first + j, copy, dst + 4 * off, n)
                 present += 1
             if sgd:
                 init[j] = Int32(1) if present > 0 else Int32(0)
@@ -2570,14 +2596,10 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
         var gs = _seq_group(slot, gi)
         _seq_sync(gs)
         for i in range(len(gs[].ranks)):  # driver-loop: over the parameter tensors (once per read)
-            var row_at = Int(gs[].slots[2 * i].unsafe_ptr())
-            var rows = len(gs[].slots[2 * i])
-            if gs[].ranks[i] == 2:
-                _put_f32s(call, String(base + i) + ".row_var", row_at, rows)
-                _put_f32s(call, String(base + i) + ".col_var", Int(gs[].slots[2 * i + 1].unsafe_ptr()),
-                          len(gs[].slots[2 * i + 1]))
-            else:
-                _put_f32s(call, String(base + i) + ".variance", row_at, rows)
+            var names = _adafactor_names(slot, gs, i, base + i)
+            for k in range(len(names)):  # small-loop(one parameter's one or two factors)
+                ref s = gs[].slots[2 * i + k]
+                _put_f32s(call, String(base + i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
         base += len(gs[].ranks)
     # lane core-state (row 30): Python's list of one dict per parameter tensor, its COUNT from the core (was the
     # adapter's len(_held) / len(get_params()[p]))
@@ -2586,11 +2608,18 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     _put_nesting(call, nesting)
 
 
-def _adafactor_names(slot: _SlotPtr, i: Int) -> List[String]:
-    """The factor names of parameter tensor `i` (its slots 2i, 2i + 1): row_var and col_var for a matrix, variance for
-    a vector (torch.optim.Adafactor's per-parameter state keys)."""
+def _adafactor_names(model: _SlotPtr, slot: _SlotPtr, i: Int, tensor: Int) -> List[String]:
+    """The factor names of the group's parameter tensor `i` (its slots 2i, 2i + 1; `tensor` its index in the whole
+    optimizer, whose own slot is `model`): row_var and col_var for a matrix, variance for a vector
+    (torch.optim.Adafactor's per-parameter state keys). A model's linear weight is stored (in, out), PyTorch's
+    transpose, so its stored rows' factor is PyTorch's col_var and its columns' the row_var (lane w703a: they were
+    answered and read exchanged)."""
     var names = List[String]()
     if slot[].ranks[i] == 2:
+        if model[].live.handle != 0 and module_live_relaid(model[].live, tensor):
+            names.append(String("col_var"))
+            names.append(String("row_var"))
+            return names^
         names.append(String("row_var"))
         names.append(String("col_var"))
     else:
@@ -2598,7 +2627,8 @@ def _adafactor_names(slot: _SlotPtr, i: Int) -> List[String]:
     return names^
 
 
-def _adafactor_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, mut nesting: ResultNesting) raises -> Bool:
+def _adafactor_state_group(model: _SlotPtr, slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int,
+                           mut nesting: ResultNesting) raises -> Bool:
     """Adafactor's `state_dict()` in torch's layout, one group (lane w655, task O; torch 2.11 torch/optim/_adafactor.py:
     state[p] {"step", "row_var", "col_var"} for a matrix, {"step", "variance"} for a vector; a group of lr,
     beta2_decay, eps, d, weight_decay, foreach, maximize): the group's "state.<base + i>" entries and
@@ -2611,7 +2641,7 @@ def _adafactor_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, m
         if t < 1:
             break  # torch: no entry before the first step
         _put_f64(call, "state." + String(base + i) + ".step", Float64(t))
-        var names = _adafactor_names(slot, i)
+        var names = _adafactor_names(model, slot, i, base + i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             ref s = slot[].slots[2 * i + k]
             _put_f32s(call, "state." + String(base + i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
@@ -2619,8 +2649,8 @@ def _adafactor_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, m
     return t >= 1
 
 
-def _adafactor_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, mut options: List[Float64],
-                         mut copies: List[List[Float32]]) raises -> Int:
+def _adafactor_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int,
+                         mut options: List[Float64], mut copies: List[List[Float32]]) raises -> Int:
     """Adafactor's `load_state_dict(sd)` in torch's layout, one group, the READ (lane w655, task O; lane w667: one group
     of several, its entries "state.<base + i>", its options "param_groups.<gi>"): the group's saved options
     (`_seq_options_saved`, taken by the apply), then every parameter's step and factors, checked (present, of its
@@ -2639,7 +2669,7 @@ def _adafactor_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: 
         elif found != saved_any or (found and Int(s) != t):
             raise Error("ValueError: mojolearn.Adafactor.load_state_dict: every parameter is stepped together "
                 + "here: the saved state needs one step for every parameter, or none")
-        var names = _adafactor_names(slot, i)
+        var names = _adafactor_names(model, slot, i, base + i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             var n = len(slot[].slots[2 * i + k])
             if not saved_any:
@@ -2693,9 +2723,9 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
         var gs = _seq_group(slot, gi)
         var w: Bool
         if slot[].kind == OPTIM_ADAFACTOR:
-            w = _adafactor_state_group(gs, call, gi, base, nesting)
+            w = _adafactor_state_group(slot, gs, call, gi, base, nesting)
         else:
-            w = _seq_state_group(gs, call, gi, base, nesting)
+            w = _seq_state_group(slot, gs, call, gi, base, nesting)
         written = written or w
         base += len(gs[].ranks)
     if not written:
@@ -2703,9 +2733,11 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     _put_nesting(call, nesting)
 
 
-def _seq_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, mut nesting: ResultNesting) raises -> Bool:
+def _seq_state_group(model: _SlotPtr, slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int,
+                     mut nesting: ResultNesting) raises -> Bool:
     """One element-wise sequence group's state_dict entries ("state.<base + i>") and its "param_groups.<gi>" (lane
-    w667: `_seq_state_dict`'s body for one group). True when its state entries were written."""
+    w667: `_seq_state_dict`'s body for one group; `model` the optimizer's own slot). True when its state entries were
+    written."""
     var k = len(slot[].slots)
     var n = slot[].n_total
     var sc_len = len(slot[].sc)
@@ -2743,7 +2775,7 @@ def _seq_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, mut nes
             _put_f64(call, p + "step", Float64(t))
             for s in range(k):  # small-loop(the state slots)
                 if names[s].byte_length() > 0:
-                    _put_f32_shaped(call, p + names[s], Int(out[s].unsafe_ptr()) + 4 * off, shape)
+                    _put_state_buffer(model, call, p + names[s], Int(out[s].unsafe_ptr()) + 4 * off, base + i, shape)
             if slot[].kind == OPTIM_NADAM:
                 # torch's per-parameter mu_product (nadam.py: the running product of the momentum schedule), the
                 # carried scalar sc[2] (1.0 before the first step)
@@ -2981,7 +3013,7 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
         var o = List[Float64]()
         var s = List[List[Float32]]()
         if slot[].kind == OPTIM_ADAFACTOR:
-            steps.append(_adafactor_load_read(gs, arr, v, gi, base, o, s))
+            steps.append(_adafactor_load_read(slot, gs, arr, v, gi, base, o, s))
         else:
             steps.append(_seq_load_read(slot, gs, arr, v, gi, base, name, o, s))
         options.append(o^)
@@ -2996,24 +3028,27 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _live_shape_agrees(slot: _SlotPtr, arr: _Arrays, at: Int, tensor: Int, where: String) raises:
-    """Lane w703: a saved buffer of rank 2 or more given to an optimizer over a model has the shape the model stores
-    tensor `tensor` in (what this optimizer's own state_dict answers). A PyTorch optimizer's buffer of a linear layer
-    is (out, in) where the model stores (in, out): its count agrees, so it was read transposed in silence; refused in
-    words. Nothing for an optimizer over arrays. Once per saved buffer per load."""
+    """A saved buffer given to an optimizer over a model has the shape PyTorch gives parameter `tensor` (a linear
+    layer's weight (out, in)), what this optimizer's own state_dict answers; it is laid out as the model stores the
+    parameter by `_take_state_buffer`. Another shape is refused in words (lane w703a: PyTorch's was the one refused,
+    and a square one was read transposed in silence). A one-axis buffer is taken for a tensor PyTorch lays out as the
+    model stores it. Nothing for an optimizer over arrays. Once per saved buffer per load."""
     ref live = slot[].live
-    if live.handle == 0 or arr.rank(at) < 2:
+    if live.handle == 0 or (arr.rank(at) < 2 and not module_live_relaid(live, tensor)):
         return
-    var same = arr.rank(at) == Int(live.t_rank[tensor])
+    var dims = module_live_torch_dims(live, tensor)
+    var same = arr.rank(at) == len(dims)
     if same:
-        var dims = _I64P(unsafe_from_address=live.t_shape[tensor])
-        for axis in range(arr.rank(at)):  # small-loop(a tensor's rank)
-            if arr.dim(at, axis) != Int(dims[axis]):
+        for axis in range(len(dims)):  # small-loop(a tensor's rank)
+            if arr.dim(at, axis) != dims[axis]:
                 same = False
     if not same:
+        var want = String("(")
+        for axis in range(len(dims)):  # small-loop(a tensor's rank; refusal path)
+            want += (String(", ") if axis > 0 else String("")) + String(dims[axis])
         raise Error("ValueError: " + where + "the buffer " + arr.name(at) + " has shape " + _shape_text(arr, at)
-            + ", not the shape the model stores that parameter in; an optimizer over a model keeps its state in the "
-            + "model's own layout (a linear layer's weight is (in, out)), as its state_dict answers it: transpose the "
-            + "buffer")
+            + "; its parameter's is " + want + (String(",)") if len(dims) == 1 else String(")")) + ", as PyTorch lays "
+            + "it out (a linear layer's weight is (out, in))")
 
 
 def _seq_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, name: String,
@@ -3061,9 +3096,7 @@ def _seq_load_read(model: _SlotPtr, slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: 
                 if model[].live.handle != 0:
                     _live_shape_agrees(model, arr, at, base + i, "mojolearn." + name + ".load_state_dict: ")
                 var copy = _cast_f32(arr, at, size, "state")
-                unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(saved[s].unsafe_ptr()) + 4 * off),
-                              src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=size)
-                _ = copy^
+                _take_state_buffer(model, base + i, copy, Int(saved[s].unsafe_ptr()) + 4 * off, size)
         off += size
     return t
 
@@ -3304,14 +3337,9 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
         # "<i>.variance" for a vector, each cast once to float32 into its slot; a missing or mis-sized one refused in
         # the old words. Words 4 / 5 / 6 as the slots below. Once per assignment, over the parameter tensors
         for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per assignment)
-            var names = List[String]()
-            if slot[].ranks[i] == 2:
-                names.append(String(i) + ".row_var")
-                names.append(String(i) + ".col_var")
-            else:
-                names.append(String(i) + ".variance")
+            var names = _adafactor_names(slot, slot, i, i)
             for k in range(len(names)):  # small-loop(one parameter's one or two factors)
-                var at = arr.find(names[k])
+                var at = arr.find(String(i) + "." + names[k])
                 var n = len(slot[].slots[2 * i + k])
                 if at < 0 or arr.elements(at) != n:
                     raise Error("ValueError: Adafactor state does not match the parameters")
