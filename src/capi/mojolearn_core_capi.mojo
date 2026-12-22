@@ -10132,7 +10132,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         return _refused(String(error))
     var rc = _function_call_body(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                  array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts, dst_ranks,
-                                 dst_shapes, dst_dtypes, values, n_values, result)
+                                 dst_shapes, dst_dtypes, values, n_values, result, arrays, dtypes)
     _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
     return rc
@@ -10141,8 +10141,10 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
 def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                         tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
                         shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int,
-                        dst_dtypes: Int, values: Int, n_values: Int, result: Int) -> Int:
-    """mojolearn_function_call's body (lane core10: split out so the named states' locks span it)."""
+                        dst_dtypes: Int, values: Int, n_values: Int, result: Int, own_arrays: Int,
+                        own_dtypes: Int) -> Int:
+    """mojolearn_function_call's body (lane core10: split out so the named states' locks span it). `own_arrays`,
+    `own_dtypes`: the caller's block before its DLPack tensors were lowered (`_forward_function` reads it)."""
     if result != 0:
         _put(result, 0)
     if n_arrays > 0 and (array_keys == 0 or arrays == 0):
@@ -10164,7 +10166,8 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
                 # (lane dev-cpu-audit: made with numeric_mode='identical' in a fast library: the identical library)
                 return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                          array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                         dst_dtypes, values, n_values, result, _nested_library(nested))
+                                         dst_dtypes, values, n_values, result, own_arrays, own_dtypes,
+                                         _nested_library(nested))
             if nested == _NESTED_BOTH:
                 return _refused(_both_columns("this function call"))
             return _named_refusal(named)
@@ -10229,13 +10232,14 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
             # beside the GPU set): the CPU column's library beside it runs the call (refusal path only)
             return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                     dst_dtypes, values, n_values, result)
+                                     dst_dtypes, values, n_values, result, own_arrays, own_dtypes)
         if _identical_marked(text):
             # lane dev-cpu-audit: numeric_mode='identical' asked of this fast library's function, or a function with no
             # fast kernel (core/function_route.mojo): this column's identical library runs the call (refusal path only)
             return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                     dst_dtypes, values, n_values, result, COLUMN_FORWARD_IDENTICAL_LIBRARY)
+                                     dst_dtypes, values, n_values, result, own_arrays, own_dtypes,
+                                     COLUMN_FORWARD_IDENTICAL_LIBRARY)
         return _refused(text^)
 
 
@@ -10280,16 +10284,45 @@ def _function_host_only(function: Int) -> Bool:
 def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                       tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int, shapes: Int,
                       dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int, values: Int,
-                      n_values: Int, result: Int, library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
+                      n_values: Int, result: Int, own_arrays: Int, own_dtypes: Int,
+                      library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
     """Lane dev-cpu: a function call a GPU library forwards whole to the CPU column's library (the caller's words; the
     function id is the same in both: the open checked the schema hash). Its RESULT is kept in the one process-wide
     store, read and freed through either library. Once per such call. Lane dev-cpu-audit: `library`
-    COLUMN_FORWARD_IDENTICAL_LIBRARY forwards it to this column's identical library instead."""
+    COLUMN_FORWARD_IDENTICAL_LIBRARY forwards it to this column's identical library instead.
+    Lane w701b: a DEVICE tensor goes on as the caller gave it (`own_arrays`, `own_dtypes`: its DLPack tensor in the
+    direct form), never as this library's lowered record, which every library refuses as "the core's own": the identical
+    library then writes it on the device, and the CPU library refuses it in the words a CPU install says
+    (core/device_array_rule.mojo). A host tensor stays lowered: this library knows its own read-only 0.x export, the
+    other one does not. One bit test per array of a forwarded call; the block is copied only when one is a device
+    tensor."""
+    var sent_arrays = arrays
+    var sent_dtypes = dtypes
+    var addresses = List[Int64]()
+    var words = List[Int64]()
+    if dtypes != 0 and arrays != 0:
+        var lowered = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dtypes)
+        var held = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays)
+        var device = False
+        for i in range(n_arrays):  # small-loop(the forwarded call's arrays: one bit test each)
+            device = device or (Int(lowered[i]) >= 0 and (Int(lowered[i]) & MEMBER_LAYOUT_DEVICE) != 0)
+        if device:
+            var given = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=own_arrays)
+            var given_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=own_dtypes)
+            for i in range(n_arrays):  # small-loop(the forwarded call's arrays)
+                var on_device = Int(lowered[i]) >= 0 and (Int(lowered[i]) & MEMBER_LAYOUT_DEVICE) != 0
+                addresses.append(given[i] if on_device else held[i])
+                words.append(given_words[i] if on_device else lowered[i])
+            sent_arrays = Int(addresses.unsafe_ptr())
+            sent_dtypes = Int(words.unsafe_ptr())
     try:
-        return column_call23(_fwd(_FW_FUNCTION_CALL, "mojolearn_function_call", library), function, n, keys, kinds,
-                             numbers,
-                             integers, texts, tuples, handles, n_arrays, array_keys, arrays, ranks, shapes, dtypes,
-                             n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes, values, n_values, result)
+        var status = column_call23(_fwd(_FW_FUNCTION_CALL, "mojolearn_function_call", library), function, n, keys, kinds,
+                                   numbers, integers, texts, tuples, handles, n_arrays, array_keys, sent_arrays, ranks,
+                                   shapes, sent_dtypes, n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes, values, n_values,
+                                   result)
+        _ = len(addresses)  # the forwarded block is read through its addresses above (AGENTS.md part 6)
+        _ = len(words)
+        return status
     except error:
         return _refused(String(error))
 
