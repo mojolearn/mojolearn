@@ -3168,8 +3168,12 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if (s.op == MOJOLEARN_OP_NAMES) flags = 0;
     double value = NAN;
     int scalar = s.output == MOJOLEARN_OUTPUT_SCALAR;
+    /* (lane w620c) a call of another operation that answers the model (Python's `return self`: TfidfTransformer.fit,
+       a Sequential builder method) is the RESULT call too: no dst is sized for it, the wrapper returns nothing (was:
+       left out of the Lean adapter, the template's "returns the model from an operation that is not a fit"). One
+       compare per call, at its admission */
     int to_result0 = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given
-                     || sparse_x;
+                     || sparse_x || s.output == MOJOLEARN_OUTPUT_SELF;
     int to_result = to_result0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int kept = 0;  /* lane predict-cache: the form kept on the estimator (`ml_formed`), its call made with CHECK_DST */
