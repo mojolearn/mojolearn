@@ -42,6 +42,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
+from autograd.model_ops import OP_AGM_INIT_NORMAL  # lane w640 (S5): nn.Embedding's N(0, 1)
 from autograd.model_ops import agm_next_token_launch  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, upload_cast_i32, validation_codes
@@ -56,7 +57,7 @@ from autograd.rankn_api import RankNRules, rn_as_shape, rn_dims, rn_resolve, rn_
 # Lane neural-blocks (2026-11-22): the neural building blocks (codes 32..41) and the version-2 backward rules
 from autograd.model_blocks import (
     LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, block_forward, block_init_bounds, block_param_sizes, block_reads,
-    block_shape, bn_state, is_block, BLOCK_INIT_S4D,
+    block_shape, bn_state, is_block, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss, _x
@@ -1128,43 +1129,61 @@ def _init_uniform[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64,
     ex.launch[OP_AGM_INIT_UNIFORM](a, n)
 
 
+@always_inline
+def model_fan_in_bound(fan_in: Int) -> Float32:
+    """PyTorch's default bound of nn.Linear's and the convolutions' weight AND bias, 1 / sqrt(fan_in)
+    (reset_parameters: kaiming_uniform_(weight, a=sqrt(5)) is U(+-sqrt(6 / ((1 + 5) fan_in))) = U(+-1 / sqrt(fan_in)),
+    the bias U(+-1 / sqrt(fan_in)); torch/nn/modules/linear.py:117-128, conv.py:182-195), pinned float32 operations.
+    Lane w640 (S5): was Glorot's sqrt(6 / (fan_in + fan_out)). Once per layer at initialisation."""
+    return ftz(identical_div(Float32(1), ftz(identical_sqrt(Float32(fan_in)))))
+
+
+def _init_normal[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64, std: Float32) raises:
+    """n seeded standard normal draws times `std` (OP_AGM_INIT_NORMAL) at flat parameter positions first .. first + n
+    (lane w640, S5: nn.Embedding's N(0, 1)). Once per tensor at initialisation."""
+    var a = Args()
+    a.p0 = dst
+    a.i2 = first
+    a.i3 = Int(seed & UInt64(0xFFFF))
+    a.i4 = Int((seed >> 16) & UInt64(0xFFFF))
+    a.i5 = Int((seed >> 32) & UInt64(0xFFFF))
+    a.i6 = Int((seed >> 48) & UInt64(0xFFFF))
+    a.f0 = std
+    ex.launch[OP_AGM_INIT_NORMAL](a, n)
+
+
 def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) raises:
-    """Initialise every parameter on the executor from the seed: a Linear
-    layer's weight and bias uniform in [-b, b], b = sqrt(6 / (in + out))
-    (Glorot uniform, scikit-learn's MLP bound); LayerNorm weight 1, bias 0."""
+    """Initialise every parameter on the executor from the seed, as PyTorch's modules initialise themselves (lane
+    w640, S5; was Glorot's bound): a Linear layer's and a convolution's weight and bias uniform in [-b, b],
+    b = 1 / sqrt(fan_in) (`model_fan_in_bound`); LayerNorm weight 1, bias 0; every block layer by its own rule
+    (block_init_bounds: an embedding N(0, 1), batch norm's constants, the recurrent layers' 1 / sqrt(hidden))."""
     for i in range(spec.n_layers()):  # driver-loop: over layers
         var k = spec.kinds[i]
         var off = spec.param_off[i]
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fi + fo)))))
             var n = fi * fo + (fo if spec.arg1[i] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(fi))
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
             _fill(ex, P + off, w, Float32(1))
             _fill(ex, P + off + w, w, Float32(0))
         elif k == LAYER_CONV2D:
-            # Glorot uniform over the receptive field: fan_in = C kh kw,
-            # fan_out = out_channels kh kw; the bias from the same draw, as Linear
+            # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
+            # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
             var oc = spec.arg0[i]
             var ks = spec.arg1[i]
-            # (with groups: fan_in = C / groups kh kw, the weight's second dimension)
             var c = conv_in_per_group(spec, i)
-            var fan = c * ks * ks + oc * ks * ks
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks * ks))
         elif k == LAYER_CONV1D:
-            # conv2d's rule over a length-ks receptive field
+            # conv2d's rule over a length-ks window
             var oc = spec.arg0[i]
             var ks = spec.arg1[i]
             var c = conv_in_per_group(spec, i)
-            var fan = c * ks + oc * ks
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks))
         elif is_block(k) and off >= 0 and is_nn_block_kind(k):
             # p090n-blocks: a block kind's packed weights, gaps zero, each piece by its block's rule
             nbk_init(ex, k, spec.xargs, i, spec.in_shape[i], P, off, seed)
@@ -1180,6 +1199,9 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                     sa.p0 = P + o
                     sa.i0 = spec.xargs[SPEC2_ARGS * i]
                     ex.launch[OP_SSM_S4D_INIT](sa, sizes[j])
+                elif bounds[j] == BLOCK_INIT_NORMAL:
+                    # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
+                    _init_normal(ex, P + o, sizes[j], o, seed, Float32(1))
                 elif bounds[j] < Float32(0):
                     _fill(ex, P + o, sizes[j], -bounds[j] - Float32(1))
                 else:

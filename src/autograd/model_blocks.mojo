@@ -241,6 +241,9 @@ comptime BLOCK_UNUSED_LAST = 71
 
 #: block_init_bounds' marker for Mamba's S4D-real init of A_log: row d holds log(1), .., log(state)
 comptime BLOCK_INIT_S4D = Float32(-1.0e9)
+#: block_init_bounds' marker for a seeded N(0, 1) draw (lane w640, S5: PyTorch's nn.Embedding weight;
+#: autograd/model_ops.mojo OP_AGM_INIT_NORMAL; sequence/seq_wide.mojo W_INIT_NORMAL32)
+comptime BLOCK_INIT_NORMAL = Float32(-2.0e9)
 
 #: recurrent cells (a1 of LAYER_RECURRENT): the public names rnn, lstm, gru
 comptime BLOCK_CELL_RNN = 0
@@ -798,8 +801,10 @@ def _fill[E: Exec](mut ex: E, dst: FP, n: Int, value: Float32) raises:
     ex.launch[OP_FILL](a, n)
 
 
-def _glorot(fan: Int) -> Float32:
-    return ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
+def _fan_in_bound(fan_in: Int) -> Float32:
+    """PyTorch's nn.Linear weight bound, 1 / sqrt(fan_in) (autograd/model.mojo `model_fan_in_bound`'s operations: the
+    one rule, written here because model.mojo imports this module)."""
+    return ftz(identical_div(Float32(1), ftz(identical_sqrt(Float32(fan_in)))))
 
 
 def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[Float32]:
@@ -809,15 +814,20 @@ def block_init_bounds(code: Int, xargs: List[Int], i: Int, cur: ShapeN) -> List[
     if code == LAYER_RMS_NORM:
         out.append(Float32(-2))
     elif code == LAYER_EMBEDDING:
-        out.append(_glorot(_x(xargs, i, 0) + _x(xargs, i, 1)))
+        # lane w640 (S5): PyTorch's nn.Embedding.reset_parameters, normal_(weight) = N(0, 1)
+        # (torch/nn/modules/sparse.py:167); was Glorot's sqrt(6 / (V + D))
+        out.append(BLOCK_INIT_NORMAL)
     elif code == LAYER_ATTENTION:
+        # lane w640 (S5): each projection as PyTorch's nn.Linear(fan_in, fan_out, bias=False) initialises its
+        # weight, U(+-1 / sqrt(fan_in)) (kaiming_uniform_(a=sqrt(5)); the q, k, v projections read the model width
+        # d, the output projection the H hd head outputs); was Glorot's sqrt(6 / (fan_in + fan_out)) per projection
         var hh = _heads(xargs, i)
         var d = cur.d[1]
         var hd = d // hh[0]
-        out.append(_glorot(d + hh[0] * hd))
-        out.append(_glorot(d + hh[1] * hd))
-        out.append(_glorot(d + hh[1] * hd))
-        out.append(_glorot(hh[0] * hd + d))
+        out.append(_fan_in_bound(d))
+        out.append(_fan_in_bound(d))
+        out.append(_fan_in_bound(d))
+        out.append(_fan_in_bound(hh[0] * hd))
     elif code == LAYER_RECURRENT:
         # PyTorch's recurrent init: every tensor uniform in [-1/sqrt(hidden), 1/sqrt(hidden)]
         var b = ftz(identical_div(Float32(1), identical_sqrt(Float32(_x(xargs, i, 0)))))

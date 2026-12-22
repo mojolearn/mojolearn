@@ -2094,3 +2094,15 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w640_decl_word_dropped.patch	# 
 # coverage-c-w640-declared-unchecked: autograd/sequential_describe.mojo seq_check_declared checks nothing (every column);
 # identity.sequential-forms.linear-in-features-refused WRONG (Linear(5, 2) on 3 inputs is not refused)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_declared_unchecked.patch	# column: cpu
+# coverage-c-w640-init-glorot-linear (S5): autograd/model.mojo model_init_params draws Linear with the Glorot bound of
+# before (every column); checks/native_tests/sequential_init_torch.mojo case 0 FAILS (|w| beyond 1 / sqrt(64)); every
+# Sequential verify test that fits from the seeded init moves
+checks/native_tests/sequential_init_torch.mojo	core/sabotage/w640_init_glorot_linear.patch	# column: cpu
+# coverage-c-w640-init-glorot-embedding (S5): autograd/model_blocks.mojo block_init_bounds draws an embedding uniform
+# (every column); checks/native_tests/sequential_init_torch.mojo case 3 FAILS (the variance is not 1)
+checks/native_tests/sequential_init_torch.mojo	core/sabotage/w640_init_glorot_embedding.patch	# column: cpu
+# the same two arms against the verify tests of core/schema/verify_lanes.d/nn_sequential_init.json (their digests of the
+# initial parameters move): identity.sequential-init.linear-conv WRONG under the Linear arm, .embedding-attention under
+# the embedding arm
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_linear.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_init_glorot_embedding.patch	# column: cpu

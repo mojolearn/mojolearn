@@ -1,0 +1,34 @@
+{
+  "source": "lane w640 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S5): Sequential's seeded initialisation as PyTorch's modules initialise themselves (autograd/model.mojo model_init_params: Linear's and the convolutions' weight and bias U(+-1 / sqrt(fan_in)), an embedding N(0, 1), the attention layer's projections U(+-1 / sqrt(fan_in)); seq_wide.mojo the same for the float64 and float16 models). The initial parameters themselves are digested (a train_step at lr 0 initialises from the seed and moves nothing: W - 0 g = W), so the draws are the same bits on every column; the distributions are judged by checks/native_tests/sequential_init_torch.mojo (bounds and the first two moments against PyTorch 2.14.1's formulas). Arms: core/sabotage/w640_init_glorot_linear.patch and w640_init_glorot_embedding.patch move these digests (native_faults.checks block coverage-c-w640).",
+  "lanes": [
+    {"lane": "identity.sequential-init.linear-conv", "profile": "identity",
+     "note": "Sequential(input_shape=(1, 4, 4)): conv2d(4, 3, padding=1), relu(), flatten(), linear(8), relu(), linear(1); compile(mse, sgd, lr 0.0); one train_step on four samples with seed 3 (the parameters drawn from seed 3, then left as drawn); state_dict digested. Tamper: the batch's first word (the step moves nothing, so the tamper changes only the loss; the digest is the state's: the tamper is caught by the loss word the train_step returns, digested first).",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 4, 4]}}}],
+     "calls": [{"method": "conv2d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 4}, {"key": "kernel_size", "kind": "int", "integer": 3}, {"key": "padding", "kind": "int", "integer": 1}]},
+               {"method": "relu", "on": 0},
+               {"method": "flatten", "on": 0},
+               {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
+               {"method": "relu", "on": 0},
+               {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+               {"method": "compile", "on": 0, "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.0}]},
+               {"method": "train_step", "on": 0, "tamper": true, "digest": true, "values": [{"key": "seed", "kind": "int", "integer": 3}],
+                "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1, 4, 4], "data": [0.5, -0.25, 0.75, 0.0, 0.25, -0.5, 0.125, 1.0, -0.75, 0.375, 0.0, -0.125, 0.625, -1.0, 0.25, 0.5, -0.5, 0.25, 0.0, 0.75, 1.0, -0.25, 0.5, -0.625, 0.125, 0.0, -0.375, 0.25, -0.75, 0.5, 0.875, -0.5, 0.0, 0.5, -0.5, 0.25, -0.25, 0.75, 0.125, -0.875, 0.5, 0.25, 0.0, -1.0, 0.375, -0.125, 0.625, 0.25, 0.75, 0.0, -0.25, 0.5, 0.125, -0.5, 1.0, -0.75, 0.25, 0.375, -0.625, 0.0, 0.5, -0.125, 0.25, 0.875]},
+                           {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [0.5, -0.25, 1.0, 0.0]}]},
+               {"method": "state_dict", "on": 0, "digest": true}]},
+
+    {"lane": "identity.sequential-init.embedding-attention", "profile": "identity",
+     "note": "Sequential(input_shape=(4,)): embedding(16, 8), attention(2 heads), flatten(), linear(1); compile(mse, sgd, lr 0.0); one train_step on two rows of four token ids with seed 5; state_dict digested (the embedding's N(0, 1) draws and the projections' U(+-1 / sqrt(8)) draws).",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [4]}}}],
+     "calls": [{"method": "embedding", "on": 0, "values": [{"key": "num_embeddings", "kind": "int", "integer": 16}, {"key": "embedding_dim", "kind": "int", "integer": 8}]},
+               {"method": "attention", "on": 0, "values": [{"key": "heads", "kind": "int", "integer": 2}]},
+               {"method": "flatten", "on": 0},
+               {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+               {"method": "compile", "on": 0, "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.0}]},
+               {"method": "train_step", "on": 0, "tamper": true, "digest": true, "values": [{"key": "seed", "kind": "int", "integer": 5}],
+                "arrays": [{"key": "X", "dtype": "I32", "shape": [2, 4], "data": [1, 5, 9, 3, 0, 15, 7, 2]},
+                           {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.25, -0.5]}]},
+               {"method": "state_dict", "on": 0, "digest": true}]}
+  ]
+}

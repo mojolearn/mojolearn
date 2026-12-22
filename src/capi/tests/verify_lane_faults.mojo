@@ -241,6 +241,10 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-forms.conv-declarations")
     _matched("identity.sequential-forms.linear-in-features")
     _matched("identity.sequential-forms.linear-in-features-refused")
+    # lane w640 (S5; core/schema/verify_lanes.d/nn_sequential_init.json): the seeded initial parameters, PyTorch's
+    # distributions; arms w640_init_glorot_linear, w640_init_glorot_embedding
+    _matched("identity.sequential-init.linear-conv")
+    _matched("identity.sequential-init.embedding-attention")
 
 
 def test_signal_integrate_functions() raises:

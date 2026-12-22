@@ -1,0 +1,11 @@
+--- a/autograd/model_blocks.mojo
++++ b/autograd/model_blocks.mojo
+@@ -816,7 +816,7 @@
+     elif code == LAYER_EMBEDDING:
+         # lane w640 (S5): PyTorch's nn.Embedding.reset_parameters, normal_(weight) = N(0, 1)
+         # (torch/nn/modules/sparse.py:167); was Glorot's sqrt(6 / (V + D))
+-        out.append(BLOCK_INIT_NORMAL)
++        out.append(_fan_in_bound(_x(xargs, i, 0) + _x(xargs, i, 1)))  # SABOTAGE w640-init-glorot-embedding: a uniform
+     elif code == LAYER_ATTENTION:
+         # lane w640 (S5): each projection as PyTorch's nn.Linear(fan_in, fan_out, bias=False) initialises its
+         # weight, U(+-1 / sqrt(fan_in)) (kaiming_uniform_(a=sqrt(5)); the q, k, v projections read the model width
