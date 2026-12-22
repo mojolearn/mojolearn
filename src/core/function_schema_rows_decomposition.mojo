@@ -274,11 +274,11 @@ comptime _L492: StaticString = "i3859697331;s29:johnson_lindenstrauss_min_dims47
 comptime _E516: StaticString = "i3254603273;s9:widen_f16i-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1067;i170;i64;i23;t1105;.."
 comptime _L516: StaticString = "i3859697331;s9:widen_f16s28:models.safetensors.widen_f16s29:mojolearn.linalg.functions.v1i31;i0;i24;i71;i8;i8;s1:ni9;i-1;i10;s4:bitsi40960;i-1;i1;i3;i1;s4:bitsi6;i0;i11;t38966;i21;i16;i25;i17;i29;i1;.i11;s6:valuesi1;i0;i13;i9;i28;i0;.i14;i3;i15;i3;."
 # sparse.linalg.expm_multiply
-comptime _E575: StaticString = "i3254603273;s13:expm_multiplyi-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:starti14;i3;i3;i2;i0;i4;d0;s0:i176;t39127;i169;i0;i105;i1;i78;i0;i22;i75;i23;i4;i24;d0;.i78;i4;i22;i71;i23;i0;i24;d0;i22;i75;i23;i4;i24;d1;.i78;i1;i22;i71;i23;i0;i24;d0;i22;i75;i23;i4;i24;d1;..i12;s4:stopi14;i3;i3;i2;i0;i4;d0;s0:i176;t39127;i169;i0;i105;i1;i78;i0;i22;i76;i23;i4;i24;d0;.i78;i4;i22;i72;i23;i0;i24;d0;i22;i76;i23;i4;i24;d1;.i78;i1;i22;i72;i23;i0;i24;d0;i22;i76;i23;i4;i24;d1;..i12;s3:numi14;i3;i3;i2;i0;i4;d0;s0:i176;t39240;i4;i2;i5;i0;i117;i70;i105;i1;i78;i0;.i78;i2;..i12;s8:endpointi14;i3;i3;i2;i0;i4;d0;s0:i176;t39495;i169;i0;i105;i1;i78;i0;i22;i77;i23;i4;i24;d0;.i78;i1;i22;i77;i23;i4;i24;d1;i22;i78;i23;i0;i24;d0;.i78;i4;i22;i77;i23;i4;i24;d1;i22;i78;i23;i0;i24;d0;..i12;s6:traceAi0;i3;i3;i2;i0;i4;d0;s0:i176;t39528;i169;i0;i105;i1;.i12;s1:ti14;i3;i3;i2;i0;i4;d0;s0:i176;t39618;i4;i10;i5;i14;i169;i0;i170;i1;i78;i0;i22;i74;i23;i4;i24;d0;.i78;i4;i22;i73;i23;i0;i24;d0;i22;i74;i23;i4;i24;d1;.i78;i7;i22;i74;i23;i4;i24;d2;..i12;s12:numeric_modei4;i3;i3;i2;i0;i4;d0;s0:i176;t465;i170;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1067;i170;i64;i23;t1105;.."
-comptime _L575: StaticString = "i3859697331;s13:expm_multiplys27:sparse.linalg.expm_multiplys29:mojolearn.linalg.functions.v1i18;i0;i24;i71;i8;i8;s1:ni9;i-1;i8;s2:nbi9;i-1;i8;s2:nui9;i-1;i10;s1:Ai1;i0;i1;i3;i1;s1:xi6;i0;i11;t39643;i13;i14;i21;i16;i25;i17;i29;i1;.i10;s1:Bi1;i0;i1;i4;i1;s1:xi6;i1;i11;t39794;i13;i14;i21;i25;i25;i26;i29;i1;.i10;s1:ui1;i0;i1;i5;i1;s1:xi5;i1;i6;i2;i11;t39945;i13;i14;i21;i34;i25;i35;i29;i1;.i11;s6:valuesi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i22;i14;i23;i15;i24;i1;."
+comptime _E576: StaticString = "i3254603273;s13:expm_multiplyi-1;i0;i79;i1;s0:i18;i3;i19;i3;i21;i0;i12;s5:starti14;i3;i3;i2;i0;i4;d0;s0:i176;t39127;i169;i0;i105;i1;i78;i0;i22;i75;i23;i4;i24;d0;.i78;i4;i22;i71;i23;i0;i24;d0;i22;i75;i23;i4;i24;d1;.i78;i1;i22;i71;i23;i0;i24;d0;i22;i75;i23;i4;i24;d1;..i12;s4:stopi14;i3;i3;i2;i0;i4;d0;s0:i176;t39127;i169;i0;i105;i1;i78;i0;i22;i76;i23;i4;i24;d0;.i78;i4;i22;i72;i23;i0;i24;d0;i22;i76;i23;i4;i24;d1;.i78;i1;i22;i72;i23;i0;i24;d0;i22;i76;i23;i4;i24;d1;..i12;s3:numi14;i3;i3;i2;i0;i4;d0;s0:i176;t39240;i4;i2;i5;i0;i117;i70;i105;i1;i78;i0;.i78;i2;..i12;s8:endpointi14;i3;i3;i2;i0;i4;d0;s0:i176;t39495;i169;i0;i105;i1;i78;i0;i22;i77;i23;i4;i24;d0;.i78;i1;i22;i77;i23;i4;i24;d1;i22;i78;i23;i0;i24;d0;.i78;i4;i22;i77;i23;i4;i24;d1;i22;i78;i23;i0;i24;d0;..i12;s6:traceAi0;i3;i3;i2;i0;i4;d0;s0:i176;t39528;i169;i0;i105;i1;.i12;s1:ti14;i3;i3;i2;i0;i4;d0;s0:i176;t39618;i4;i10;i5;i14;i169;i0;i170;i1;i78;i0;i22;i74;i23;i4;i24;d0;.i78;i4;i22;i73;i23;i0;i24;d0;i22;i74;i23;i4;i24;d1;.i78;i7;i22;i74;i23;i4;i24;d2;..i12;s12:numeric_modei4;i3;i3;i2;i0;i4;d0;s0:i176;t465;i170;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1067;i170;i64;i23;t1105;.."
+comptime _L576: StaticString = "i3859697331;s13:expm_multiplys27:sparse.linalg.expm_multiplys29:mojolearn.linalg.functions.v1i18;i0;i24;i71;i8;i8;s1:ni9;i-1;i8;s2:nbi9;i-1;i8;s2:nui9;i-1;i10;s1:Ai1;i0;i1;i3;i1;s1:xi6;i0;i11;t39643;i13;i14;i21;i16;i25;i17;i29;i1;.i10;s1:Bi1;i0;i1;i4;i1;s1:xi6;i1;i11;t39794;i13;i14;i21;i25;i25;i26;i29;i1;.i10;s1:ui1;i0;i1;i5;i1;s1:xi5;i1;i6;i2;i11;t39945;i13;i14;i21;i34;i25;i35;i29;i1;.i11;s6:valuesi2;i0;i13;i-1;i22;i1;.i14;i3;i15;i3;i22;i14;i23;i15;i24;i1;."
 # utils.graph.single_source_shortest_path_length
-comptime _E691: StaticString = "i3254603273;s34:single_source_shortest_path_lengthi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei2;i0;i0;i2;i0;i4;d0;s0:i176;t18477;i4;i2;i5;i3;i104;i1;i105;i1;.i12;s6:cutoffi14;i0;i0;i2;i0;i4;d0;s0:i176;t40270;i78;i0;i22;i4;i23;i4;i24;d0;.i78;i2;i22;i4;i23;i4;i24;d1;i22;i5;i23;i0;i24;d0;..i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i176;t465;i170;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1067;i170;i64;i23;t1105;.."
-comptime _L691: StaticString = "i3859697331;s34:single_source_shortest_path_lengths46:utils.graph.single_source_shortest_path_lengths28:mojolearn.graph.functions.v1i21;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:mi9;i2;i10;s5:graphi1;i0;i2;i0;i1;t10738;i6;i0;i7;i1;i9;i0;i13;i14;i26;i1;.i11;s5:pathsi2;i3;i1;i-1;i22;i1;i7;i0;.i14;i3;i15;i3;i24;i1;."
+comptime _E692: StaticString = "i3254603273;s34:single_source_shortest_path_lengthi-1;i0;i32;i1;s0:i18;i3;i19;i3;i21;i0;i12;s6:sourcei2;i0;i0;i2;i0;i4;d0;s0:i176;t18477;i4;i2;i5;i3;i104;i1;i105;i1;.i12;s6:cutoffi14;i0;i0;i2;i0;i4;d0;s0:i176;t40270;i78;i0;i22;i4;i23;i4;i24;d0;.i78;i2;i22;i4;i23;i4;i24;d1;i22;i5;i23;i0;i24;d0;..i12;s12:numeric_modei4;i0;i0;i2;i0;i4;d0;s0:i176;t465;i170;i64;i23;t500;i58;i2;.i12;s6:devicei5;i0;i0;i2;i0;i4;d0;s0:i176;t1067;i170;i64;i23;t1105;.."
+comptime _L692: StaticString = "i3859697331;s34:single_source_shortest_path_lengths46:utils.graph.single_source_shortest_path_lengths28:mojolearn.graph.functions.v1i21;i0;i12;i24;i8;i8;s1:ni9;i1;i8;s1:mi9;i2;i10;s5:graphi1;i0;i2;i0;i1;t10738;i6;i0;i7;i1;i9;i0;i13;i14;i26;i1;.i11;s5:pathsi2;i3;i1;i-1;i22;i1;i7;i0;.i14;i3;i15;i3;i24;i1;."
 
 
 def function_schema_rows_decomposition(index: Int, params: Bool) raises -> PackedText:
@@ -636,12 +636,12 @@ def function_schema_rows_decomposition(index: Int, params: Bool) raises -> Packe
         if params:
             return packed_text(_E516, _P0)
         return packed_text(_L516, _P0)
-    if index == 575:
+    if index == 576:
         if params:
-            return packed_text(_E575, _P0)
-        return packed_text(_L575, _P0)
-    if index == 691:
+            return packed_text(_E576, _P0)
+        return packed_text(_L576, _P0)
+    if index == 692:
         if params:
-            return packed_text(_E691, _P0)
-        return packed_text(_L691, _P0)
+            return packed_text(_E692, _P0)
+        return packed_text(_L692, _P0)
     raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the decomposition rows (an internal error: the tables of this build disagree; please report it)")

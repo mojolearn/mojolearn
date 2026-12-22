@@ -9428,7 +9428,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 22, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 23, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     if verify_c_published():
         return
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
@@ -9456,6 +9456,9 @@ def verify_publish_c_entries() raises:
     var attribute_shape: VerifyC6 = mojolearn_estimator_attribute_shape_n  # (2026-12-15) a fit-only lane's attributes
     # lane w520-s3a: an attribute as presented, as a RESULT (core/estimator_form.mojo: the estimators' function forms)
     var present: VerifyC3 = mojolearn_estimator_present
+    # lane w657 (task L9): a function's id by its path, for the single-cell workflow the core executes
+    # (formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`)
+    var function_find: VerifyC2 = mojolearn_function_find
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9479,6 +9482,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=state_load).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=attribute_shape).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=present).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_find).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9502,6 +9506,7 @@ def verify_publish_c_entries() raises:
     _ = state_load
     _ = attribute_shape
     _ = present
+    _ = function_find
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

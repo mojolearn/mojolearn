@@ -506,7 +506,8 @@ def _function_case_inputs(target, plan, case):
 #: function (its model object: Python's, Julia's, R's; Go's *SingleCellData; C++'s mojolearn::SingleCellData; Rust's
 #: SingleCellData; Lean's; MATLAB's; Mojo's SingleCellData(wrapped=...)). Each form is the calls of its target:
 #:   h5ad    SingleCellData(), then set(slot, key, data) of each of STATE_ELEMENTS (X float32, obsm['X_pca']
-#:           float64, layers['counts'] float32: lane w651, was X alone), write_h5ad(<the runner's own temporary
+#:           float64, layers['counts'] float32: lane w651, was X alone), ONE WORKFLOW STEP run by the core on it
+#:           (lane w657a: adapters.single_cell.run(STATE_STEP, STATE_STEP_ARGUMENTS, it)), write_h5ad(<the runner's own temporary
 #:           directory>/xlang_round_trip.h5ad, it), read_h5ad(that path) -> the container read back, and get(slot, key)'s
 #:           `data` of each element digested (its part: `state_part`): the writer's and the reader's round trip of
 #:           two dtypes and three slots, through the model a function returns
@@ -522,7 +523,8 @@ def _function_case_inputs(target, plan, case):
 #: functions, its classes and their methods) is checked here; a case whose needs are not served is a GAP with the
 #: reason.
 STATE_FORMS = {
-    "h5ad": {"functions": {"adapters.h5ad.write_h5ad": None, "adapters.h5ad.read_h5ad": "SingleCellData"},
+    "h5ad": {"functions": {"adapters.h5ad.write_h5ad": None, "adapters.h5ad.read_h5ad": "SingleCellData",
+                           "adapters.single_cell.run": None},
              "methods": {"SingleCellData": ("set", "get")}},
     "import": {"functions": {"import_model": "ImportedProgram"}, "methods": {"ImportedProgram": ("run",)}},
 }
@@ -535,6 +537,12 @@ STATE_ELEMENTS = (
 )
 STATE_FILE = "xlang_round_trip.h5ad"
 STATE_SOURCE = "mnist-12-opset13.onnx"
+#: (lane w657a) the h5ad case's ONE WORKFLOW STEP, run by the core between the sets and the write in every language:
+#: adapters.single_cell.run(STATE_STEP, STATE_STEP_ARGUMENTS, the container). Scanpy's pp.normalize_total on
+#: layers['counts'] (its one cell sums to 6; target_sum 12 doubles it: [2, 0, 4, 0, 6, 0], exact in float32), so the
+#: digested layers.counts part is the step's answer, read back through the file
+STATE_STEP = "pp.normalize_total"
+STATE_STEP_ARGUMENTS = '{"target_sum": 12.0, "layer": "counts"}'
 
 
 def _state_case(name, target, plans):
@@ -568,7 +576,9 @@ def _state_case(name, target, plans):
                     for slot, key, dtype, rows, cols, data in STATE_ELEMENTS]
         case.update({"elements": elements, "file": STATE_FILE, "get_output": "data",
                      "get_position": outs.index("data"), "get_count": len(outs),
-                     "parts": [e[6] for e in elements]})
+                     "parts": [e[6] for e in elements],
+                     # (lane w657a) the workflow step between the sets and the write (STATE_STEP)
+                     "step": {"function": STATE_STEP, "arguments": STATE_STEP_ARGUMENTS}})
     else:
         # the catalog's own record of the packaged file (its input's shape and dtype, its output's name): read, never
         # typed here
@@ -967,7 +977,8 @@ static int one_state(int64_t result, const char *field, int64_t *family, int64_t
 }
 
 /* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set its `n` elements (lane
- * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), written by write_h5ad into this
+ * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), one workflow step `step` run on it by
+ * the core (lane w657a: adapters.single_cell.run with `step_arguments`), written by write_h5ad into this
  * program's own temporary directory `dir`, read back by read_h5ad (its one new state), get(slot, key) of each element
  * of the container read back digested (its part). A refusal before the read is printed for every part. Every state
  * freed once, also on a refusal */
@@ -980,7 +991,8 @@ static void refused_all(const char *name, int64_t n, const char *const *parts) {
 
 static void state_h5ad_case(const char *name, const char *dir, const char *file, int64_t n, const char *const *slots,
                             const char *const *keys, const char *const *parts, const void *const *datas,
-                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols) {
+                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols, const char *step,
+                            const char *step_arguments) {
     ++cases_run;
     char path[4096];
     /* (audit w651a: the file's name is the case's, STATE_FILE, as every other runner reads it; was typed here) */
@@ -1008,6 +1020,20 @@ static void state_h5ad_case(const char *name, const char *dir, const char *file,
         if (result != 0) mojolearn_result_free(result);
         result = 0;
     }
+    /* (lane w657a) ONE WORKFLOW STEP run by the core on the container (adapters.single_cell.run: its outputs written
+     * into it), between the sets and the write */
+    static const char *const step_keys[] = {"function", "arguments", "container"};
+    const int64_t step_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
+    const int64_t step_integers[] = {0, 0, state};
+    const char *const step_texts[] = {step, step_arguments, NULL};
+    if (call_function("adapters.single_cell.run", 3, step_keys, step_kinds, step_integers, step_texts, 0, NULL, NULL,
+                      NULL, NULL, NULL, &result) != 0) {
+        refused_all(name, n, parts);
+        mojolearn_member_free(family, state);
+        return;
+    }
+    if (result != 0) mojolearn_result_free(result);
+    result = 0;
     static const char *const write_keys[] = {"filepath", "adata"};
     const int64_t write_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
     const int64_t write_integers[] = {0, state};
@@ -1262,8 +1288,9 @@ def _c_states(states):
             out += ["            printf(\"XLANG\\t%%s\\t%%s\\tREFUSED\\tno temporary directory\\n\", %s, %s);" % (
                 c_str(case["case"]), c_str(e[6])) for e in elements]
             out += ["        } else {",
-                    "            state_h5ad_case(%s, made, %s, %d, ss%d, sk%d, sp%d, sd%d, st%d, sr%d, sc%d);" % (
-                        c_str(case["case"]), c_str(case["file"]), len(elements), k, k, k, k, k, k, k),
+                    "            state_h5ad_case(%s, made, %s, %d, ss%d, sk%d, sp%d, sd%d, st%d, sr%d, sc%d, %s, %s);" % (
+                        c_str(case["case"]), c_str(case["file"]), len(elements), k, k, k, k, k, k, k,
+                        c_str(case["step"]["function"]), c_str(case["step"]["arguments"])),
                     "        }"]
         else:
             out += ["        static const int64_t se%d[] = {%s};" % (k, ", ".join("INT64_C(%d)" % s for s in case["shape"])),

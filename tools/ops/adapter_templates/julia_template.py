@@ -2009,9 +2009,9 @@ def _xl_states_jl(plans, offered, by_path, methods):
         if c["form"] == "h5ad":
             e = offered.get("SingleCellData")
             if e is None or not e.get("julia_name") or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
-                cross_language.GAPS.append((c["case"], "the Julia adapter offers no SingleCellData, write_h5ad or "
-                                                       "read_h5ad"))
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no SingleCellData, write_h5ad, "
+                                                       "read_h5ad or adapters.single_cell.run"))
                 continue
             set_, get_ = (method_name(methods["SingleCellData"][n]) for n in ("set", "get"))
             parts = c["elements"]
@@ -2020,7 +2020,12 @@ def _xl_states_jl(plans, offered, by_path, methods):
             for slot, key, dtype, rows, cols, data, _part in parts:
                 out.append("            ML.%s(data, %s; slot = %s, key = %s)" % (
                     set_, _jl_array(dtype, (rows, cols), data), jl_string(slot), jl_string(key)))
-            out += ["            path = joinpath(dir, %s)" % jl_string(c["file"]),
+            # (lane w657a) one workflow step run by the core on the container; `function` is a Julia keyword, so the
+            # generated signature names it var"function"
+            out += ["            %s(; var\"function\" = %s, arguments = %s, container = data)" % (
+                        where("adapters.single_cell.run"), jl_string(c["step"]["function"]),
+                        jl_string(c["step"]["arguments"])),
+                    "            path = joinpath(dir, %s)" % jl_string(c["file"]),
                     "            %s(; filepath = path, adata = data)" % where("adapters.h5ad.write_h5ad"),
                     "            back = %s(; path = path)" % where("adapters.h5ad.read_h5ad"),
                     "            close(data)",

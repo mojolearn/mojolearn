@@ -1542,9 +1542,9 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             e = offered.get("SingleCellData")
             names = {m["name"]: mname for mname, m in (e or {}).get("matlab_methods") or []}
             if e is None or "set" not in names or "get" not in names or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no SingleCellData set / get, "
-                                                       "write_h5ad or read_h5ad"))
+                                                       "write_h5ad, read_h5ad or adapters.single_cell.run"))
                 continue
             parts = c["elements"]
             out += ["    ran = ran + 1;", "    back = [];", "    dir = tempname();", "    try",
@@ -1552,7 +1552,11 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             for slot, key, dtype, rows, cols, data, _part in parts:
                 out.append("        d.%s('slot', %s, 'key', %s, 'data', %s);" % (
                     names["set"], m_str(slot), m_str(key), _m_array(dtype, (rows, cols), data)))
-            out += ["        path = fullfile(dir, %s);" % m_str(c["file"]),
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            out += ["        %s('function', %s, 'arguments', %s, 'container', d);" % (
+                        matlab_qualified(by_path["adapters.single_cell.run"]), m_str(c["step"]["function"]),
+                        m_str(c["step"]["arguments"])),
+                    "        path = fullfile(dir, %s);" % m_str(c["file"]),
                     "        %s('filepath', path, 'adata', d);" % matlab_qualified(by_path["adapters.h5ad.write_h5ad"]),
                     "        back = %s('path', path);" % matlab_qualified(by_path["adapters.h5ad.read_h5ad"]),
                     "    catch err"]

@@ -2079,9 +2079,9 @@ def _xl_states_lean(plans):
         if c["form"] == "h5ad":
             m = offered.get("SingleCellData") or {}
             if "set" not in m or "get" not in m or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
                 cross_language.GAPS.append((c["case"], "the Lean adapter offers no SingleCellData set / get, "
-                                                       "writeH5ad or readH5ad"))
+                                                       "writeH5ad, readH5ad or adapters.single_cell.run"))
                 continue
             parts = c["elements"]
             name = lean_string(c["case"])
@@ -2092,6 +2092,11 @@ def _xl_states_lean(plans):
             for slot, key, dtype, rows, cols, data, _part in parts:
                 defs.append("    let _ ← Mojolearn.SingleCellData.%s d %s (slot := %s) (key := %s)" % (
                     m["set"], _lean_bytes(dtype, (rows, cols), data), text(slot), text(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            defs += ["    let _ ← %s (function := Arg.given (.text %s)) (arguments := Arg.given (.text %s)) "
+                     "(container := Arg.given (.estimator d.model))" % (
+                         fn("adapters.single_cell.run"), lean_string(c["step"]["function"]),
+                         lean_string(c["step"]["arguments"]))]
             defs += ["    let path := (dir / %s).toString" % lean_string(c["file"]),
                      "    let _ ← %s (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))"
                      % fn("adapters.h5ad.write_h5ad"),

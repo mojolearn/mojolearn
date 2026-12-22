@@ -3395,10 +3395,11 @@ def _xl_states_rs(plans):
     for c in states:
         out.append("    // %s" % c["case"])
         if c["form"] == "h5ad":
-            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                          "adapters.single_cell.run")) or \
                     not written("SingleCellData", ("set", "get"), True):
-                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad or "
-                                                       "SingleCellData"))
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData"))
                 continue
             n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
             parts = c["elements"]
@@ -3413,6 +3414,12 @@ def _xl_states_rs(plans):
                 body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
                             ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
                                                           rust_str(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            step, step_arguments = rust_str(c["step"]["function"]), rust_str(c["step"]["arguments"])
+            body += ["            %s?;" % fn("adapters.single_cell.run", {
+                "function": (step, "Value::Text(%s.to_owned())" % step),
+                "arguments": (step_arguments, "Value::Text(%s.to_owned())" % step_arguments),
+                "container": ("&data", "&data")})]
             body += ["            %s?;" % fn("adapters.h5ad.write_h5ad", {"filepath": ("&path", "path.as_str()"),
                                                                        "adata": ("&data", "&data")}),
                      "            %s" % fn("adapters.h5ad.read_h5ad", {"path": ("&path", "path.as_str()")}),

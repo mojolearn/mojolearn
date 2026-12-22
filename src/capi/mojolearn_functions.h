@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 710
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 645846699660598208LL
+#define MOJOLEARN_FUNCTION_COUNT 711
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 53788651858617409LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -8075,6 +8075,20 @@
  *   value  contents             ignored                construct default null
  *   value  container            ignored                construct default null
  *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_RUN "adapters.single_cell.run"
+/* adapters.single_cell.run: Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  function             ignored                construct default null
+ *   value  arguments            ignored                construct default null
+ *   value  container            estimator              construct default null
+ *   value  container_type       ignored                construct default "anndata"
+ *   value  modalities           ignored                construct default null
+ *   value  contents             ignored                construct default ""
+ *   output slots                data   TEXT [...]
+ *   output keys                 data   TEXT [...]
+ *   output forms                data   TEXT [...]
  */
 
 #define MOJOLEARN_FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS "adapters.single_cell.name_positions"

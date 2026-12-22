@@ -2431,9 +2431,9 @@ def _xl_states_r(plans, offered, by_path, methods):
         out.append("  # %s" % c["case"])
         if c["form"] == "h5ad":
             if "SingleCellData" not in offered or any(p not in by_path for p in (
-                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
-                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad or "
-                                                       "read_h5ad"))
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad, read_h5ad "
+                                                       "or adapters.single_cell.run"))
                 continue
             set_, get_ = (r_method(methods["SingleCellData"][n]["public"]) for n in ("set", "get"))
             parts = c["elements"]
@@ -2445,7 +2445,12 @@ def _xl_states_r(plans, offered, by_path, methods):
             for slot, key, dtype, rows, cols, data, _part in parts:
                 out.append("      %s(d, slot = %s, key = %s, data = %s)" % (
                     set_, _r_text(slot), _r_text(key), r_data(dtype, rows, cols, data)))
-            out += ["      path <- file.path(dir, %s)" % _r_text(c["file"]),
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            # (positional: `function` is a reserved word in R, back-quoted in the generated signature)
+            out += ["      %s(%s, %s, d)" % (
+                        where("adapters.single_cell.run"), _r_text(c["step"]["function"]),
+                        _r_text(c["step"]["arguments"])),
+                    "      path <- file.path(dir, %s)" % _r_text(c["file"]),
                     "      %s(filepath = path, adata = d)" % where("adapters.h5ad.write_h5ad"),
                     "      %s(path = path)" % where("adapters.h5ad.read_h5ad"),
                     "    }, error = function(e) {"]
