@@ -3450,7 +3450,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _attention_qkv(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_ATTENTION_QKV: [q, k, v] or [q, k, v, mask], ints [causal (0, 1), scale given (0, 1), mask kind
         (0 none, 1 boolean: ids words, nonzero attends, PyTorch's boolean mask; 2 additive: float values added to
-        the scaled scores, PyTorch's float mask)], floats [scale] -> softmax(scale q k^T + mask) v
+        the scaled scores, PyTorch's float mask), optionally enable_gqa (0, 1; absent: 1)], floats [scale] ->
+        softmax(scale q k^T + mask) v
         (autograd/nn_qkv.mojo qkv_attention: its shapes, refusals and launches). The door reads the kind from
         the mask tensor once and the call records it, so a program's replay reads the mask the same way."""
         if len(x) != 3 and len(x) != 4:
@@ -3466,8 +3467,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if len(x) == 4:
             mask = Optional[Tensor](x[3])
         var mask_bool = ints[2] == 1
+        # lane w642 (N4): an optional fourth word, torch's enable_gqa (0 refuses query heads that differ from the
+        # key/value heads); a program recorded with three words keeps grouped-query attention allowed
         var t = qkv_attention(self.tape, self.ex, x[0], x[1], x[2], mask, mask_bool, ints[0] != 0, ints[1] != 0,
-                              fs[0])
+                              fs[0], len(ints) < 4 or ints[3] != 0)
         return self._add(t, 0, False, 0)
     # nn-blocks-qkv end
 

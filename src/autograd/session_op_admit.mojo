@@ -2406,19 +2406,26 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         sink.value = Float64(s.metric(metric, hs))
         return True
     elif op == _SOP_ATTENTION_QKV:
+        # lane w642 (PyTorch alignment N4): torch's scaled_dot_product_attention order, (query, key, value,
+        # attn_mask, dropout_p, is_causal, scale, enable_gqa): slots 0-7, read once per call
         code = 122
-        hs.append(a.integer(0, "q", 1))
-        hs.append(a.integer(1, "k", 1))
-        hs.append(a.integer(2, "v", 1))
+        hs.append(a.integer(0, "query", 1))
+        hs.append(a.integer(1, "key", 1))
+        hs.append(a.integer(2, "value", 1))
         var mask_kind = 0
         if not a.nil(3):
-            var mask_handle = a.integer(3, "mask", 1)
+            var mask_handle = a.integer(3, "attn_mask", 1)
             hs.append(mask_handle)
             mask_kind = 1 if s.int_words[s._slot(mask_handle)] else 2
-        ints.append(Int(a.truthy(4)))
-        ints.append(0 if a.nil(5) else 1)
+        if not a.nil(4) and a.f32(4, "dropout_p") != Float32(0):
+            raise Error("ValueError: attention: dropout_p must be 0.0: dropout of the attention weights is not "
+                        + "supported here; Session.multihead_attention takes dropout_p with a seed")
+        ints.append(Int(a.truthy(5)))
+        ints.append(0 if a.nil(6) else 1)
         ints.append(mask_kind)
-        fs.append(Float32(0) if a.nil(5) else a.f32(5, "scale"))
+        # torch's enable_gqa=False (the default): query heads that differ from the key/value heads raise
+        ints.append(Int(a.truthy(7)))
+        fs.append(Float32(0) if a.nil(6) else a.f32(6, "scale"))
     elif op == _SOP_SCATTER_ADD:
         code = OPS_SCATTER_ADD
         if not a.is_int(2):
