@@ -3623,9 +3623,12 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)
                 and notices_word != 0):
             noticed = True
-        if entry[].index_base != 0 and entry[].record.named():
+        if entry[].index_base != 0 and entry[].record.named() and not call.positions_off:
             # lane wiring-core (no adapter shifts an index): the state's index base added once to the outputs the
-            # schema marks "positions" (kneighbors' indices, a tree's apply leaves); one compare for a 0-based state
+            # schema marks "positions" (kneighbors' indices, a tree's apply leaves); one compare for a 0-based state.
+            # Lane w680 (T11): not when the member answered them as values this call (MemberCall.positions_off:
+            # RandomStream.permutation of an array, whose answer is the array's entries); one Bool test more, only
+            # on a 1-based state's call
             _outputs_add_base(entry, op, method_query, call.dst, second, kept)
         if makes_state:
             # the made states minted (one mint, their holds), written (family, handle) into their dsts or the RESULT

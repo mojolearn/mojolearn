@@ -795,8 +795,9 @@ def gbdt_predict_multi(
     if capture != 0 or link >= PREDICT_EXP:
         var n_stages = mode >> PREDICT_STAGES_SHIFT
         if capture == 0:
+            # a link of the whole model: the ordinary predict, its rows the link's one stage, no capture (lane w693:
+            # it was a staged capture of one stage, which writes stage t after tree t, past the one-stage buffer)
             n_stages = 1
-            capture = 1  # the exponential link of the whole model: its one stage is the predict
         if (link == PREDICT_SOFTMAX or link == PREDICT_SIGMOID) and dim < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(dim))

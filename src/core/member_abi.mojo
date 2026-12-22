@@ -1124,6 +1124,11 @@ struct MemberCall(Movable):
     # (core/nan_canon.mojo) runs once over those fields at the result's mint, so the door does not read them first.
     # Never read by a member. False: the caller's own dst, published by the door
     var dst_minted: Bool
+    # APPENDED 2026-12-23 (lane w680, T11; additive, the layout word does not move): written True by a member whose
+    # call answered its outputs the schema marks "positions" as VALUES this time (RandomStream.permutation of an array:
+    # the array's own entries, where the integer form answers positions), so the C library adds no index base to them
+    # (capi `_outputs_add_base`, a 1-based state's call only). False: the schema's mark holds. Read once per call
+    var positions_off: Bool
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1191,6 +1196,7 @@ struct MemberCall(Movable):
         self.array_copied = 0
         self.x_copied = False
         self.dst_minted = False
+        self.positions_off = False
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

@@ -66,7 +66,9 @@ from core.native_json_value import (
 from core.fn_entry_kit import fn_text, FnIntPtr, field_text, fields_mint
 from core.fn_words import fn_given
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM
-from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_NONE, member_dtype_bytes
+from core.member_dtypes import (
+    MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_NONE, member_dtype_bytes, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16,
+)
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
@@ -444,6 +446,32 @@ def _stack_column(at: Int, n: Int, k: Int, j: Int, src: Int, from_dtype: Int, dt
             var p = _I32P(unsafe_from_address=src)
             for i in range(lo, hi):
                 d[i * k + j] = Float64(Int(p[i]))
+        # lane w675: the widths read_h5ad now keeps (formats/h5ad_read.mojo THE WIDTHS) and a set may hold; chosen once
+        # per worker, after the old words (whose columns pay no compare more per value)
+        elif from_dtype == MEMBER_I16:
+            var p = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(Int(p[i]))
+        elif from_dtype == MEMBER_I8:
+            var p = MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(Int(p[i]))
+        elif from_dtype == MEMBER_U16:
+            var p = MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(Int(p[i]))
+        elif from_dtype == MEMBER_U32:
+            var p = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(Int(p[i]))
+        elif from_dtype == MEMBER_U64:
+            var p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(p[i])
+        elif from_dtype == MEMBER_F16:
+            var p = MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i * k + j] = Float64(p[i])
         else:
             var p = _U8P(unsafe_from_address=src)
             for i in range(lo, hi):
@@ -469,7 +497,9 @@ def _stack(mut run: _Run, parts: List[_Arr], dtype: Int) raises -> _Arr:
         if dtype == MEMBER_I64 and from_dtype != MEMBER_I64:
             raise Error("RuntimeError: run: integer columns are stacked from int64 codes")
         if (dtype == MEMBER_F64 and from_dtype != MEMBER_F64 and from_dtype != MEMBER_F32 and from_dtype != MEMBER_I64
-                and from_dtype != MEMBER_I32 and from_dtype != MEMBER_U8 and from_dtype != MEMBER_BOOL):
+                and from_dtype != MEMBER_I32 and from_dtype != MEMBER_U8 and from_dtype != MEMBER_BOOL
+                and from_dtype != MEMBER_I16 and from_dtype != MEMBER_I8 and from_dtype != MEMBER_U16
+                and from_dtype != MEMBER_U32 and from_dtype != MEMBER_U64 and from_dtype != MEMBER_F16):
             raise Error("TypeError: run: a covariate column is not numeric")
         _stack_column(at, n, k, j, parts[j].address, from_dtype, dtype)
     var a = _Arr()
@@ -1145,6 +1175,9 @@ def _csr_element(handle: Int, prefix: String, slot: Int, key: String, shape: Lis
         var sh = _take_named(handle, prefix + "shape")
         var p = _I64P(unsafe_from_address=Int(sh.data.unsafe_ptr()))
         e.shape = [Int(p[0]), Int(p[1])]
+        # (lane w686a) named again past the two reads through `p`: the address was `sh`'s last named use, so Mojo
+        # freed it before the reads, which then took the allocator's free-list words (the first 16 bytes) as the shape
+        _ = len(sh.data)
     else:
         var n = e.indptr.count() - 1
         e.shape = [n, n]  # a square graph (PAGA's groups, PhenoGraph's cells: the schema's csr_shape)
@@ -1676,6 +1709,10 @@ def _autocorr(mut run: _Run, s: _StatePtr, key: String, doc: JsonDoc, pack: Int,
             held.append(name^)
     _frame(run, s, key, _taken_texts(genes, Int(positions.data.unsafe_ptr()), positions.count()), True, held,
            String("uns"))
+    # (lane w686a) named again past the read: `positions.count()` was its last named use, so Mojo freed its words
+    # before `_taken_texts` read the gene positions through the address (AGENTS.md part 6; `_rank_genes` above does the
+    # same). One length read per call, outside every loop.
+    _ = len(positions.data)
     for i in range(len(held)):  # driver-loop: over the frame's columns
         _store(run, s, _array_element(SCD_SLOT_UNS, key + "/" + held[i], _take_named(handle, held[i])), String("uns"))
 

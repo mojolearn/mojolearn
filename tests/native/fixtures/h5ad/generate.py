@@ -60,6 +60,10 @@ def main():
     cases = json.loads((ROOT / "cases.json").read_text())
     cases["producers"] = {"anndata": anndata.__version__, "h5py": h5py.__version__, "numpy": np.__version__,
                           "pandas": pd.__version__, "scipy": __import__("scipy").__version__}
+    # lane w675a: the dtypes the file really holds for the index, pointer and codes datasets (the check maps each
+    # through read_h5ad's width rule to the dtype it must serve); read back once from the uncompressed file
+    with h5py.File(ROOT / "anndata_small.h5ad", "r") as h5:
+        cases["stored_dtypes"] = {key: str(h5[key.replace(".", "/")].dtype) for key in cases["stored_dtypes"]}
     (ROOT / "cases.json").write_text(json.dumps(cases, indent=1) + "\n")
 
 

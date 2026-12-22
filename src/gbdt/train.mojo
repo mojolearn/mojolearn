@@ -4177,7 +4177,7 @@ def predict_capture_linked_into(
     (`capture` PREDICT_CAPTURE_STAGED or PREDICT_CAPTURE_PER_TREE, `n_stages` stages), then ONE link launch over the
     n_rows * n_stages captured rows (RAW, SOFTMAX, SIGMOID, or the exponential link), so `dst` is row-major
     [row][stage][width]: rows x (n_stages * width) float32 words. One pass over the trees, one download. Returns the
-    width of one stage."""
+    width of one stage. `capture` 0 (n_stages 1) is the link of the whole model over the ordinary predict."""
     var approx_dim = model_approx_dim(tm.model)
     var width = approx_dim
     if link_mode == LINK_SOFTMAX or link_mode == LINK_LOG_SOFTMAX or link_mode == LINK_RAW_PINNED:
@@ -4199,10 +4199,16 @@ def predict_capture_linked_into(
         ctx, expanded_x, n_rows, tm.borders, tm.fold_counts,
         tm.nan_treatment,
     )
-    var cursor = ctx.enqueue_create_buffer[DType.float32](max(1, approx_dim * n_rows))
+    # (lane w693) capture 0 is a link of the whole model (one stage): the ordinary predict writes `stage` itself (the
+    # cursor's plane-major layout is the one-stage capture's), so no cursor of its own
+    var cursor = ctx.enqueue_create_buffer[DType.float32](max(1, approx_dim * n_rows) if capture != 0 else 1)
     var virtual_rows = n_rows * n_stages
     var stage = ctx.enqueue_create_buffer[DType.float32](max(1, approx_dim * virtual_rows))
-    if capture == PREDICT_CAPTURE_STAGED:
+    if capture == 0:
+        if n_stages != 1:
+            raise Error("predict_capture_linked_into: a link of the whole model is one stage, got " + String(n_stages))
+        predict(tm.model, ctx, n_rows, tm.fold_counts, cindex, stage, one_hot=tm.one_hot)
+    elif capture == PREDICT_CAPTURE_STAGED:
         predict_capture[PREDICT_CAPTURE_STAGED](
             tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
         )
@@ -4211,7 +4217,7 @@ def predict_capture_linked_into(
             tm.model, ctx, n_rows, tm.fold_counts, cindex, cursor, stage, n_stages, one_hot=tm.one_hot,
         )
     else:
-        raise Error("predict_capture_linked_into: capture " + String(capture) + " is not STAGED or PER_TREE")
+        raise Error("predict_capture_linked_into: capture " + String(capture) + " is not 0, STAGED or PER_TREE")
     var d_out = ctx.enqueue_create_buffer[DType.float32](virtual_rows * width)
     var link_blocks = min((virtual_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
     if link_mode == LINK_EXP:

@@ -26,8 +26,10 @@
 #                FC_OUT/<target>/ (results/<check>.txt: a check that did not compile has its first errors there)
 #   FC_LIB_DIR   the fast library's build directory the unit front is planned against (MOJOLEARN_LIB_DIR; the library
 #                need not be there: NC_TS_LIB_LATER=1, the GPU places the programs beside its own)
-#   FC_BIN       the programs' directory (default ./bin-fast-<target>; outside the results: no program goes to R2 but
-#                in the pack)
+#   FC_BIN       the programs' directory (default ./bin-fast-<target>; outside the results: the programs leave the box
+#                in the pack and, each by its key, through the program cache's R2 map)
+#   NC_TS_URLS, NC_TS_UPLOADS   the program cache's R2 map and this job's upload record (tools/ops/native_testsuite_cache.py
+#                level 2), passed through: each program taken from R2 by its key, each compiled one put
 #   FC_SETS      the box's store of packed sets (default $CPU_CHECKS_HOME/fast-check-sets; empty: no store)
 #   FC_JOB       this job's tag, recorded with a set it stores
 #   NC_TS_CACHE  the box's program cache (tools/ops/native_testsuite_cache.py; default $CPU_CHECKS_HOME/ts-cache): across
@@ -95,13 +97,20 @@ if [ -n "$key" ]; then
 fi
 
 # ---- the compile: the device column's build step in the fast mode (native_testsuite.sh THE FAST MODE), the unit
-# front without its library (NC_TS_LIB_LATER=1: the GPU places the programs beside its own); no program goes to R2 ----
+# front without its library (NC_TS_LIB_LATER=1: the GPU places the programs beside its own). EACH PROGRAM BY ITS KEY
+# (lane w679): a program a store holds is taken, not compiled: the box's program cache (NC_TS_CACHE) and, since this
+# lane, R2 through the caller's map (NC_TS_URLS; each program compiled here is put into this job's inbox and recorded in
+# NC_TS_UPLOADS for the Mac's promote), as every CPU check program is. Round 6 compiled the 26 fast programs of the two
+# targets on a new box from nothing; the set store above is the box's own and a new box has none. A program's key holds
+# its members' sources, its driver, the fast flags and the target, the compiler and the box it is linked on
+# (native_testsuite_cache.py THE KEY), so a program taken from R2 is the bytes this build would compile ----
 say "compiling the $n fast check programs of $t$([ -n "$key" ] && echo " (set key ${key:0:12})")"
 # (a program left in FC_BIN by an earlier build is never counted as this build's: the check below reads FC_BIN/ts)
 rm -rf "$BIN/ts" "$BIN/tsg" "$BIN/commit" "$BIN/fast-run.txt"
 env NC_MODE=fast NC_LIB_TARGET="$t" NC_TS_PREPARED=1 NC_TS_FORM=front NC_TS_LIB_LATER=1 NC_LINK_BUILD_LIB=0 \
     NC_LINK_IN_BUILD=0 IN_FILTER='*' IN_FILTER_FILE="$LIST" \
-    NC_TS_CACHE="${NC_TS_CACHE-${CPU_CHECKS_HOME:-/root/cpu-checks}/ts-cache}" NC_TS_URLS= \
+    NC_TS_CACHE="${NC_TS_CACHE-${CPU_CHECKS_HOME:-/root/cpu-checks}/ts-cache}" NC_TS_URLS="${NC_TS_URLS-}" \
+    NC_TS_UPLOADS="${NC_TS_UPLOADS-}" \
     MOJOLEARN_LIB_DIR="$LIBDIR" bash tools/ops/native_testsuite.sh build gpu "$BIN" "$OUT/$t"
 rc=$?
 [ "$rc" = 0 ] || say "the build step ended rc $rc"

@@ -1356,7 +1356,7 @@ mojolearn_common Scrublet "Scrublet"
 
 end Scrublet
 
-/-- A seeded counter-based random stream with NumPy Generator methods.
+/-- A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 
 Make it with `RandomStream.new`. Methods: `random`, `uniform`, `normal`, `standardNormal`, `exponential`, `standardExponential`, `gamma`, `standardGamma`, `integers`, `permutation`, `stateDict`, `loadStateDict`, `beta`, `binomial`, `poisson`, `dirichlet`, `multivariateNormal`, `choice`, `standardT`, `lognormal`. Fitted attributes: `seed_`, `stream_`, `counter_`. -/
 mojolearn_model RandomStream
@@ -1365,7 +1365,7 @@ namespace RandomStream
 
 /-- The parameters of `RandomStream` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `0`. -/
+  /-- Seed in [0, 2**64). None (the default) takes a new seed from the operating system's entropy at each construction, as numpy.random.default_rng(None): nothing drawn from it is reproducible, in identical mode too. state_dict() reports the seed that was taken and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
   /-- Stream id in [0, 2**32): streams with the same seed are independent. Default: `0`. -/
   stream : Arg := .unset
@@ -1378,9 +1378,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new RandomStream "RandomStream"
 
-/-- Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. Keywords: `size` (default null): Output shape. None returns one value (its RESULT shape is empty). Outputs: `values`: The draws, float32 in size's shape; for size=None one value (a scalar in Python). -/
-def random (m : RandomStream) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1830 "random" Option.none Option.none Option.none (Runtime.given #[("size", size)] kwargs)
+/-- Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. The draws are float32 (NumPy's default dtype is float64): each is a 24-bit integer times 2**-24. Keywords: `size` (default null): Output shape. None returns one value (its RESULT shape is empty); `dtype` (default "float32"): The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError; `out` (default null): Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Outputs: `values`: The draws, float32 in size's shape; for size=None one value (a scalar in Python). -/
+def random (m : RandomStream) (size : Arg := .unset) (dtype : Arg := .unset) (out : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1830 "random" Option.none Option.none Option.none (Runtime.given #[("size", size), ("dtype", dtype), ("out", out)] kwargs)
 
 /-- Uniform draws in [low, high) from the stream, float32 in the shape `size` (one value when None). Keywords: `low` (default 0.0): Lower end; `high` (default 1.0): Upper end; `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
 def uniform (m : RandomStream) (low : Arg := .unset) (high : Arg := .unset) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1390,33 +1390,33 @@ def uniform (m : RandomStream) (low : Arg := .unset) (high : Arg := .unset) (siz
 def normal (m : RandomStream) (loc : Arg := .unset) (scale : Arg := .unset) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1832 "normal" Option.none Option.none Option.none (Runtime.given #[("loc", loc), ("scale", scale), ("size", size)] kwargs)
 
-/-- Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None). Keywords: `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
-def standardNormal (m : RandomStream) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1833 "standard_normal" Option.none Option.none Option.none (Runtime.given #[("size", size)] kwargs)
+/-- Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64). Keywords: `size` (default null): Output shape; `dtype` (default "float32"): The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError; `out` (default null): Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Outputs: `values`: The draws, float32 in size's shape. -/
+def standardNormal (m : RandomStream) (size : Arg := .unset) (dtype : Arg := .unset) (out : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1833 "standard_normal" Option.none Option.none Option.none (Runtime.given #[("size", size), ("dtype", dtype), ("out", out)] kwargs)
 
 /-- Exponential draws with mean `scale` from the stream, float32 in the shape `size` (one value when None). Keywords: `scale` (default 1.0): Mean, non-negative; `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
 def exponential (m : RandomStream) (scale : Arg := .unset) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1834 "exponential" Option.none Option.none Option.none (Runtime.given #[("scale", scale), ("size", size)] kwargs)
 
-/-- Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None). Keywords: `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
-def standardExponential (m : RandomStream) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1835 "standard_exponential" Option.none Option.none Option.none (Runtime.given #[("size", size)] kwargs)
+/-- Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64); each is the inverse transform of one float32 uniform of the stream. Keywords: `size` (default null): Output shape; `dtype` (default "float32"): The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError; `method` (default "inv"): The algorithm: 'inv', the inverse transform of one float32 uniform, the only one drawn here and so the default. NumPy's default is 'zig' (its ziggurat); method='zig' raises ValueError here rather than run another algorithm than the one named. The stream is Mojolearn's own in any case: neither method reproduces NumPy's numbers; `out` (default null): Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Outputs: `values`: The draws, float32 in size's shape. -/
+def standardExponential (m : RandomStream) (size : Arg := .unset) (dtype : Arg := .unset) (method : Arg := .unset) (out : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1835 "standard_exponential" Option.none Option.none Option.none (Runtime.given #[("size", size), ("dtype", dtype), ("method", method), ("out", out)] kwargs)
 
 /-- Gamma draws with `shape` and `scale` from the stream (shape 0 gives 0), float32 in the shape `size` (one value when None). Keywords: `shape` (required): Shape, non-negative; 0 gives 0; `scale` (default 1.0): Scale, non-negative; `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
 def gamma (m : RandomStream) (shape : Arg := .unset) (scale : Arg := .unset) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1836 "gamma" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("scale", scale), ("size", size)] kwargs)
 
-/-- Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None). Keywords: `shape` (required): Shape, non-negative; `size` (default null): Output shape. Outputs: `values`: The draws, float32 in size's shape. -/
-def standardGamma (m : RandomStream) (shape : Arg := .unset) (size : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1837 "standard_gamma" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("size", size)] kwargs)
+/-- Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64). Keywords: `shape` (required): Shape, non-negative; `size` (default null): Output shape; `dtype` (default "float32"): The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError; `out` (default null): Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Outputs: `values`: The draws, float32 in size's shape. -/
+def standardGamma (m : RandomStream) (shape : Arg := .unset) (size : Arg := .unset) (dtype : Arg := .unset) (out : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1837 "standard_gamma" Option.none Option.none Option.none (Runtime.given #[("shape", shape), ("size", size), ("dtype", dtype), ("out", out)] kwargs)
 
 /-- Uniform integer draws in [low, high) (in [0, low) when high is None; high included with `endpoint=True`), int64 in the shape `size` (one value when None). Raises when high - low exceeds 2**32 or for a dtype other than int64. Keywords: `low` (required): Lowest value; with high None the values are in [0, low); `high` (default null): One past the highest value (the highest with endpoint=True); `size` (default null): Output shape; `dtype` (default "int64"): Only int64 is drawn; convert the result for another type; `endpoint` (default false): Include high. Outputs: `values`: The draws, int64 in size's shape. -/
 def integers (m : RandomStream) (low : Arg := .unset) (high : Arg := .unset) (size : Arg := .unset) (dtype : Arg := .unset) (endpoint : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1838 "integers" Option.none Option.none Option.none (Runtime.given #[("low", low), ("high", high), ("size", size), ("dtype", dtype), ("endpoint", endpoint)] kwargs)
 
-/-- A random permutation of the `x` positions drawn from the stream, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. Index an array with it to shuffle it. `x` is at most 2**32. Keywords: `x` (required): Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]. Outputs: `values`: A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a language that counts from 1, as every position is. -/
-def permutation (m : RandomStream) (x : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1839 "permutation" Option.none Option.none Option.none (Runtime.given #[("x", x)] kwargs)
+/-- A random permutation drawn from the stream, as numpy.random.Generator.permutation. For an integer x, a permutation of the x positions, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. For an array x (of any number of dimensions), a shuffled copy of x along `axis`, in x's own element type: x's entries along that axis taken in the order of the permutation the integer form draws for x.shape[axis] at the same place of the stream (the same body), the other axes kept. x (or x.shape[axis]) is at most 2**32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Keywords: `x` (required): An int n (a permutation of range(n), at most 2**32; a negative n gives an empty one, as numpy.arange(n)) or an array to shuffle along axis; `axis` (default 0): The axis of an array x along which it is shuffled (negative counts from the last); not read for an integer x, as NumPy. Outputs: `values`: For an integer x the permutation of its x positions, int64 of shape (x,): range(x), counted from 1 in a language that counts from 1, as every position is; for an array x the shuffled copy, x's shape and element type (its entries, never shifted). -/
+def permutation (m : RandomStream) (x : Arg := .unset) (axis : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1839 "permutation" Option.none Option.none Option.none (Runtime.given #[("x", x), ("axis", axis)] kwargs)
 
 /-- The stream's state as a dict {'seed', 'stream', 'counter'}: its seed, its stream id and the number of calls made; `load_state_dict` restores it so the draws that follow repeat. Outputs: `seed`: The seed (its 64 bits as an int64); `stream`: The stream id; `counter`: The number of calls made on the stream. -/
 def stateDict (m : RandomStream) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1446,7 +1446,7 @@ def dirichlet (m : RandomStream) (alpha : Arg := .unset) (size : Arg := .unset) 
 def multivariateNormal (m : RandomStream) (mean : Arg := .unset) (cov : Arg := .unset) (size : Arg := .unset) (checkValid : Arg := .unset) (tol : Arg := .unset) (method : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1846 "multivariate_normal" Option.none Option.none Option.none (Runtime.given #[("mean", mean), ("cov", cov), ("size", size), ("check_valid", checkValid), ("tol", tol), ("method", method)] kwargs)
 
-/-- A random sample from `a` (an int n means range(n); an array of any number of dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries in a's own element type, as NumPy does (integer, unsigned, bool, float32 and float64 arrays; a float16, bfloat16 or complex a raises TypeError). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words. Keywords: `a` (required): An int n (the sample is drawn from range(n)) or an array, sampled along axis; `size` (default null): Output shape (of the indices: an array a's other axis is kept); `replace` (default true): Whether an element may be drawn more than once; `p` (default null): The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's tolerance for p's element type (the square root of its machine epsilon, at least float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform; `axis` (default 0): The axis of an array a along which the sample is drawn; `shuffle` (default true): Accepted; a sample without replacement is in random order either way. Outputs: `values`: The sample: int64 indices for an int a, a's entries in a's own element type for an array a. -/
+/-- A random sample from `a` (an int n means range(n); an array of any number of dimensions is sampled along `axis`) drawn from the stream, in the shape `size` (one value when None). With replace=True each element is drawn independently (with probabilities `p`, a one-dimensional sequence of a's length summing to one, else uniformly); with replace=False no element is drawn twice (with p, the successive weighted draw NumPy makes). An int a returns int64 indices; an array a returns its entries in a's own element type, as NumPy does (integer, unsigned, bool, float32 and float64 arrays; a float16, bfloat16 or complex a raises TypeError). shuffle is accepted: the sample without replacement is in random order either way. a holds at most 2**32 elements here. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers. Raises ValueError and IndexError in NumPy's words. Keywords: `a` (required): An int n (the sample is drawn from range(n)) or an array, sampled along axis; `size` (default null): Output shape (of the indices: an array a's other axis is kept); `replace` (default true): Whether an element may be drawn more than once; `p` (default null): The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's tolerance for p's element type (the square root of its machine epsilon, at least float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform; `axis` (default 0): The axis of an array a along which the sample is drawn; `shuffle` (default true): Whether a sample without replacement comes in random order. True (the default) is honoured: the sample is the first draws of a random permutation (p None) or the successive weighted draws (p given), so its order is random. NumPy's shuffle=False leaves the order unspecified (any order is a valid answer), so the same random order answers it too. Not read with replace=True, as NumPy. Outputs: `values`: The sample: int64 indices for an int a, a's entries in a's own element type for an array a. -/
 def choice (m : RandomStream) (a : Arg := .unset) (size : Arg := .unset) (replace : Arg := .unset) (p : Arg := .unset) (axis : Arg := .unset) (shuffle : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1847 "choice" Option.none Option.none Option.none (Runtime.given #[("a", a), ("size", size), ("replace", replace), ("p", p), ("axis", axis), ("shuffle", shuffle)] kwargs)
 
@@ -1471,7 +1471,7 @@ mojolearn_common RandomStream "RandomStream"
 
 end RandomStream
 
-/-- Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
+/-- Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
 
 Make it with `Sobol.new`. Methods: `random`, `randomBase2`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model Sobol
@@ -1482,26 +1482,28 @@ namespace Sobol
 structure Params where
   /-- Dimension, 1 to 37. Required. -/
   d : Arg := .unset
-  /-- Scramble the points (a random linear matrix scramble and a digital shift drawn from seed). Default: `true`. -/
+  /-- Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: `true`. -/
   scramble : Arg := .unset
-  /-- 32 (None means 32). Default: `none`. -/
+  /-- Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: `none`. -/
   bits : Arg := .unset
+  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
   /-- Only None. Default: `none`. -/
   optimization : Arg := .unset
-  /-- Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
   /-- Where the points are computed. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("d", p.d), ("scramble", p.scramble), ("bits", p.bits), ("optimization", p.optimization), ("seed", p.seed), ("device", p.device)]
+  #[("d", p.d), ("scramble", p.scramble), ("bits", p.bits), ("rng", p.rng), ("optimization", p.optimization), ("seed", p.seed), ("device", p.device)]
 
 mojolearn_new Sobol "Sobol"
 
-/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points. Outputs: `points`: The next n points. -/
-def random (m : Sobol) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1850 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The next n points. -/
+def random (m : Sobol) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1850 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- The next 2**m points of the Sobol sequence, float32 of shape (2**m, d); the total drawn must stay a power of two to keep the sequence's balance properties. Its argument `m_` is the core's `m` (named `(m_ := ...)`). Keywords: `m` (required): The next 2**m points; the total drawn must stay a power of two. Outputs: `points`: The next 2**m points. -/
 def randomBase2 (m : Sobol) (m_ : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1522,7 +1524,7 @@ mojolearn_common Sobol "Sobol"
 
 end Sobol
 
-/-- Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.
+/-- Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 
 Make it with `Halton.new`. Methods: `random`, `reset`, `fastForward`. Fitted attributes: `numGenerated`. -/
 mojolearn_model Halton
@@ -1533,24 +1535,26 @@ namespace Halton
 structure Params where
   /-- Dimension, 1 to 10000. Required. -/
   d : Arg := .unset
-  /-- Scramble each digit by a random linear map drawn from seed. Default: `true`. -/
+  /-- Scramble each digit by a random linear map drawn from rng. Default: `true`. -/
   scramble : Arg := .unset
   /-- Only None. Default: `none`. -/
   optimization : Arg := .unset
-  /-- Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
+  rng : Arg := .unset
+  /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
   /-- Where the points are computed. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("d", p.d), ("scramble", p.scramble), ("optimization", p.optimization), ("seed", p.seed), ("device", p.device)]
+  #[("d", p.d), ("scramble", p.scramble), ("optimization", p.optimization), ("rng", p.rng), ("seed", p.seed), ("device", p.device)]
 
 mojolearn_new Halton "Halton"
 
-/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points. Outputs: `points`: The next n points. -/
-def random (m : Halton) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1854 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+/-- The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Outputs: `points`: The next n points. -/
+def random (m : Halton) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1854 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- Go back to the first point of the sequence. Returns the engine. Outputs: `num_generated`: 0: back at the first point (Python returns the object). -/
 def reset (m : Halton) (kwargs : Kwargs := #[]) : IO Value :=

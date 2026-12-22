@@ -10481,8 +10481,8 @@ resample_poly(x; up, down, axis = Mojolearn._UNSET, window = Mojolearn._UNSET, p
 A window of a given length and type, float64 (scipy.signal.get_window).
 
 - `window` (required): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18.
-- `Nx` (required): The window's length (positive).
-- `fftbins` (default `true`): True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it.
+- `Nx` (required): The window's length (positive; a float, zero or a negative length is refused in SciPy's words). A bool is the integer it is in Python, as SciPy takes it (True: one point).
+- `fftbins` (default `true`): True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Only True or False is taken, as SciPy.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
@@ -10600,7 +10600,7 @@ Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
 - `return_onesided` (default `true`): The one-sided spectrum of a real signal.
 - `scaling` (default `"density"`): 'density' (V**2/Hz) or 'spectrum' (V**2).
 - `axis` (default `-1`): The axis of the samples.
-- `average` (default `"mean"`): 'mean' ('median' is refused by the entry).
+- `average` (default `"mean"`): How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (f, Pxx).
@@ -10709,7 +10709,7 @@ Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (compl
 - `return_onesided` (default `true`): The one-sided spectrum of real signals.
 - `scaling` (default `"density"`): 'density' or 'spectrum'.
 - `axis` (default `-1`): The axis of the samples.
-- `average` (default `"mean"`): 'mean' ('median' is refused by the entry).
+- `average` (default `"mean"`): How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (f, Pxy).

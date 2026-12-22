@@ -97,7 +97,7 @@ from signal.sig_plan import (
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_BOCPD,
     SIG_STFT_COMPLEX, SIG_STFT_PSD, SIG_OP_DESIGN, DS_WINDOW, DS_FIRWIN, DS_IIR, DS_LFILTER_ZI, DS_SOSFILT_ZI,
     SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
-    welch_sxx,
+    welch_sxx, SIG_AVG_MEAN, SIG_AVG_MEDIAN,
 )
 from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
 from core.admitted_cast_elements import admitted_cast_elements
@@ -108,7 +108,7 @@ from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slo
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
-    WIN_BOXCAR, window_suffix, window_base_name,
+    WIN_BOXCAR, window_suffix, window_base_name, WIN_DPSS,
 )
 from signal.design import (
     window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
@@ -477,21 +477,33 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
     var sym_force = window_suffix(given_name)
     var name = window_base_name(given_name, sym_force)
     var code = window_code(name)
+    var count = len(parts) - 1
+    # lane w678: SciPy 1.18.1's get_window refusals, its words (scipy/signal/windows/_windows.py :2563-2580); every
+    # function given a window by name reaches them, as SciPy's call get_window
     if code == -1:
-        raise Error("ValueError: Unknown window type.")
+        raise Error("ValueError: Invalid window name '" + name + "' in parameter window=" + _window_repr(text)
+                    + "!")
     if code == WIN_NOT_BUILT:
         # (lane fix-hand: the served list names dpss, served since lane new-signal, signal/windows.mojo WIN_DPSS)
         raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available; the "
                     + "windows are boxcar, triang, parzen, bohman, blackman, nuttall, blackmanharris, flattop, "
                     + "bartlett, hann, barthann, hamming, general_hamming, cosine, kaiser, gaussian, "
                     + "general_gaussian, tukey, exponential, lanczos and dpss")
-    var count = len(parts) - 1
     var need = window_params_required(code)
+    var allowed = window_params_allowed(code)
+    if count > 0 and allowed == 0:
+        raise Error("ValueError: '" + name + "' does not allow parameters, but window=" + _window_repr(text) + "!")
+    if count == 0 and need > 0:
+        raise Error("ValueError: '" + name + "' must have parameters, but window=" + _window_repr(text) + "!")
+    if code == WIN_DPSS and count != 1:
+        raise Error("ValueError: Window " + name + " must have one parameter but window=" + _window_repr(text))
     if count < need:
-        raise Error("ValueError: The '" + name + "' window needs one or more parameters -- pass a tuple.")
-    if count > window_params_allowed(code):
+        # SciPy calls the window with too few parameters (a Python TypeError there): refused in words naming them
+        raise Error("TypeError: mojolearn.signal." + fname + ": the '" + name + "' window takes " + String(need)
+                    + " parameters, got " + String(count))
+    if count > allowed:
         raise Error("TypeError: mojolearn.signal." + fname + ": the '" + name + "' window takes at most "
-                    + String(window_params_allowed(code)) + " parameter(s), got " + String(count))
+                    + String(allowed) + " parameter(s), got " + String(count))
     var p0 = Float64(0)
     var p1 = Float64(0)
     var center_none = False
@@ -514,6 +526,19 @@ def _window_param(text: String, fname: String) raises -> Float64:
         raise Error("TypeError: mojolearn.signal." + fname + ": the window parameter must be a real number, got '"
                     + text + "'")
     return parsed.number
+
+
+def _window_repr(text: String) raises -> String:
+    """lane w678: Python's repr of the window a caller gave, as SciPy's f"{window=}" prints it: a name 'hann'; a
+    (name, *params) TEXT LIST ('kaiser', 8.6), each parameter as its text (None as None). A one-item tuple reaches
+    the core as its name alone, so it prints as the name. Refusal path only."""
+    var parts = text.split("\x1f")
+    if len(parts) == 1:
+        return "'" + String(parts[0]) + "'"
+    var r = "('" + String(parts[0]) + "'"
+    for i in range(1, len(parts)):  # small-loop(the window's parameters)
+        r += ", " + String(parts[i])
+    return r + ")"
 
 
 struct _Window(Movable):
@@ -816,10 +841,10 @@ def _design_run(a: FnIntPtr, d: _Design) raises:
 def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_get_window`: float64 (Nx,)."""
     var fname = String("get_window")
-    var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var nx = q[_Q_N]
-    if nx < 1:
-        raise Error("ValueError: mojolearn.signal.get_window: Nx must be a positive integer, got " + String(nx))
+    # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
+    # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
+    var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
     var d = _design_program(DS_WINDOW, nx)
@@ -995,9 +1020,24 @@ def _detrend(q: FnIntPtr, fname: String) raises -> Int:
                 + "callable detrend is not available")
 
 
-def _average_mean(q: FnIntPtr, fname: String) raises:
+def _average(q: FnIntPtr) -> Int:
+    """lane w678: welch / csd's `average`, the schema's code (0 'mean', 1 'median'; any other spelling refused there
+    in SciPy's words) as the program's word 19 (signal/sig_plan.mojo SIG_AVG_*). 'median' was refused here."""
     if q[_Q_AVERAGE] == 1:
-        raise Error("ValueError: mojolearn.signal." + fname + ": average='median' is not available; use average='mean'")
+        return SIG_AVG_MEDIAN
+    return SIG_AVG_MEAN
+
+
+def _median_bias(nseg: Int) -> Float32:
+    """lane w678: SciPy's `_median_bias(n)` (scipy/signal/_spectral_py.py :2464-2489, SciPy 1.18.1), the bias of the
+    median of nseg periodograms relative to their mean: 1 + sum_{i=1}^{(n-1)//2} (1 / (2 i + 1) - 1 / (2 i)), in
+    float64 (IEEE divisions and sums only, the terms ascending: the same word on every host), rounded once to the
+    float32 word both columns divide by. Once per median call (O(nseg) here, nothing per bin)."""
+    var s = Float64(0)
+    for i in range(1, (nseg - 1) // 2 + 1):  # small-loop(the bias's terms: once per call)
+        var ii = Float64(2 * i)
+        s = s + (Float64(1) / (ii + Float64(1)) - Float64(1) / ii)
+    return Float32(Float64(1) + s)
 
 
 def _opt(q: FnIntPtr, slot: Int) -> Bool:
@@ -1071,9 +1111,10 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
 
 
 def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: Int, step: Int, nfft: Int,
-               detrend: Int, onesided: Bool, density: Bool) raises:
+               detrend: Int, onesided: Bool, density: Bool, average: Int) raises:
     """`_welch_job`: f (sized 0, float64 rfftfreq / fftfreq) and Pxx (sized 1, float32, the signal's shape with
-    the axis of the kept frequencies)."""
+    the axis of the kept frequencies). `average` (lane w678): SIG_AVG_MEAN (periodogram's one segment) or
+    SIG_AVG_MEDIAN, with its bias in word 20."""
     var nperseg = len(win)
     var keep = nfft // 2 + 1 if onesided else nfft
     var scale = sig_density_scale(win, fs, density)
@@ -1086,6 +1127,9 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: In
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
     job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
+    job.words[19] = Int64(average)
+    if average == SIG_AVG_MEDIAN:
+        job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
     _set_tables(job, _f32(win), List[Float32](), List[Float32]())
     _run(a, job)
 
@@ -1093,7 +1137,7 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: In
 def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_welch`."""
     var fname = String("welch")
-    _average_mean(q, fname)
+    var average = _average(q)
     var fs = f[_F_FS]
     var detrend = _detrend(q, fname)
     var onesided = q[_Q_ONESIDED] != 0
@@ -1104,7 +1148,7 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    _welch_run(a, sig, fs, sp.win, nseg, step, sp.nfft, detrend, onesided, density)
+    _welch_run(a, sig, fs, sp.win, nseg, step, sp.nfft, detrend, onesided, density, average)
 
 
 def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1138,7 +1182,7 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         if w.kind == 1:
             spec = w.spec
         win = window_values(spec, nperseg, False)
-    _welch_run(a, sig, fs, win, 1, nperseg, nfft, detrend, onesided, density)
+    _welch_run(a, sig, fs, win, 1, nperseg, nfft, detrend, onesided, density, SIG_AVG_MEAN)
 
 
 def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, sp: _Seg, nseg: Int, step: Int, onesided: Bool, scale: Float64,
@@ -1225,32 +1269,65 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_csd` -> f (0), Pxy (1: complex64, the door's `_complex_array` :1328-1332); x and y of one shape."""
+    """`_csd` -> f (0), Pxy (1: complex64, the door's `_complex_array` :1328-1332). Lane w678: x and y of different
+    shapes as SciPy 1.18.1's csd takes them (scipy/signal/_spectral_py.py :872-923): the axes other than `axis`
+    broadcast (refused in SciPy's words when they cannot), the shorter signal is zero-padded along the axis to the
+    longer's length n, which nperseg and its warning use; an empty x or y answers empty arrays of the broadcast shape
+    with the shorter length along the axis (:882-885). Decided here once; nothing is copied (the program reads each
+    input's own lines: signal/sig_body.mojo "csd of x and y of different shapes"). x and y of one shape take the
+    words and work they took before. average='median' as welch's."""
     var fname = String("csd")
-    _average_mean(q, fname)
+    var average = _average(q)
     var fs = f[_F_FS]
     var detrend = _detrend(q, fname)
     var onesided = q[_Q_ONESIDED] != 0
     var density = q[_Q_SCALING] == 1
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var other = _signal(a, q, _A_Y, _Q_Y, fname)
-    var same = len(other.dims) == len(sig.dims)
+    var rx = len(sig.dims)
+    var ry = len(other.dims)
+    var same = rx == ry
     if same:
-        for i in range(len(sig.dims)):  # small-loop(the shape words)
+        for i in range(rx):  # small-loop(the shape words)
             if other.dims[i] != sig.dims[i]:
                 same = False
-    if not same:
-        raise Error("ValueError: mojolearn.signal.csd: x and y must have the same shape, got "
-                    + fn_shape_text(sig.dims) + " and " + fn_shape_text(other.dims))
-    if _empty_out(a, sig, 2):
+    if rx != ry and q[_Q_AXIS] >= 0:
+        # SciPy pops the same axis index from both shapes; with two ranks a nonnegative axis names different axes
+        # of x and y (or none of the shorter one: an IndexError there)
+        raise Error("ValueError: mojolearn.signal.csd: x and y of different ranks broadcast with the axis counted "
+                    + "from the end (a negative axis), got axis=" + String(q[_Q_AXIS]))
+    # the output's shape (np.broadcast_shapes of the axes other than `axis`, aligned from the end; the axis the
+    # longer length)
+    var rank = max(rx, ry)
+    var ax_out = sig.axis + (rank - rx)
+    var dims = List[Int](capacity=rank)
+    for d in range(rank):  # small-loop(the output's axes)
+        var ex = sig.dims[d - (rank - rx)] if d >= rank - rx else 1
+        var ey = other.dims[d - (rank - ry)] if d >= rank - ry else 1
+        if d == ax_out:
+            dims.append(max(sig.n, other.n))
+        elif ex == ey or ey == 1:
+            dims.append(ex)
+        elif ex == 1:
+            dims.append(ey)
+        else:
+            raise Error("ValueError: x and y cannot be broadcast together.")
+    if sig.outer * sig.n * sig.inner == 0 or other.outer * other.n * other.inner == 0:
+        var empty = dims.copy()
+        empty[ax_out] = min(sig.n, other.n)
+        _ = _out(a, 0, empty.copy())
+        _ = _out(a, 1, empty^)
         return
-    var sp = _seg_params(a, q, f, sig.n, 2, fname)
+    var n = dims[ax_out]  # SciPy's n: the longer length (:891)
+    var sp = _seg_params(a, q, f, n, 2, fname)
     var step = sp.nperseg - sp.noverlap
-    var nseg = (sig.n - sp.noverlap) // step
+    var nseg = (n - sp.noverlap) // step
     var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
-    var y = _out(a, 1, sig.with_axis(keep))  # complex64 of the logical shape: the kernel's (re, im) words
+    var ydims = dims.copy()
+    ydims[ax_out] = keep
+    var y = _out(a, 1, ydims^)  # complex64 of the logical shape: the kernel's (re, im) words
     var job = _filter_job(SIG_OP_CSD, sig, y, keep, nseg)
     job.words[12] = Int64(sp.nperseg)
     job.words[13] = Int64(step)
@@ -1258,9 +1335,78 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
     job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
+    job.words[19] = Int64(average)
+    if average == SIG_AVG_MEDIAN:
+        job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
     job.words[22] = Int64(other.address)
+    var geo = List[Int64]()
+    if not same:
+        # the output's line geometry (the broadcast) and THE GEOMETRY TABLE of each input's own lines
+        var outer = 1
+        for d in range(ax_out):  # small-loop(the output's axes before the axis)
+            outer *= dims[d]
+        var inner = 1
+        for d in range(ax_out + 1, rank):  # small-loop(the output's axes after the axis)
+            inner *= dims[d]
+        job.words[7] = Int64(outer)
+        job.words[8] = Int64(inner)
+        job.words[9] = Int64(n)
+        job.words[21] = Int64(1)
+        geo = _csd_geometry(sig, other, dims, ax_out)
     _set_tables(job, _f32(sp.win), List[Float32](), List[Float32]())
+    if not same:
+        job.words[4] = Int64(Int(geo.unsafe_ptr()))  # after _set_tables, which writes word 4 for its `a` table
     _run(a, job)
+    _ = len(geo)  # read by RUN
+
+
+def _line_strides(s: _Sig, dims: List[Int], ax_out: Int) -> List[Int]:
+    """lane w678: the stride of input `s`'s line index along each of the output's line axes (C order, the axis left
+    out), 0 along an axis `s` is broadcast on (its extent 1 where the output's is not); `s`'s axes aligned from the
+    end."""
+    var rank = len(dims)
+    var lead = rank - len(s.dims)
+    var nd = rank - 1
+    var st = List[Int](length=max(nd, 1), fill=0)
+    var stride = 1
+    var j = nd - 1
+    for k in range(rank):  # small-loop(the output's axes, last first)
+        var d = rank - 1 - k
+        if d == ax_out:
+            continue
+        var e = s.dims[d - lead] if d >= lead else 1
+        if e == 1 and dims[d] != 1:
+            st[j] = 0
+        else:
+            st[j] = stride
+        stride *= e
+        j -= 1
+    return st^
+
+
+def _csd_geometry(sig: _Sig, other: _Sig, dims: List[Int], ax_out: Int) -> List[Int64]:
+    """lane w678: THE GEOMETRY TABLE of csd's different-shape form (signal/sig_body.mojo): x's n, inner and lines,
+    y's, the output's line-axis count and extents, then x's and y's line strides (`_line_strides`)."""
+    var rank = len(dims)
+    var nd = rank - 1
+    var g = List[Int64](capacity=7 + 3 * nd)
+    g.append(Int64(sig.n))
+    g.append(Int64(sig.inner))
+    g.append(Int64(sig.outer * sig.inner))
+    g.append(Int64(other.n))
+    g.append(Int64(other.inner))
+    g.append(Int64(other.outer * other.inner))
+    g.append(Int64(nd))
+    for d in range(rank):  # small-loop(the output's line axes)
+        if d != ax_out:
+            g.append(Int64(dims[d]))
+    var sx = _line_strides(sig, dims, ax_out)
+    var sy = _line_strides(other, dims, ax_out)
+    for j in range(nd):  # small-loop(x's strides)
+        g.append(Int64(sx[j]))
+    for j in range(nd):  # small-loop(y's strides)
+        g.append(Int64(sy[j]))
+    return g^
 
 
 def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:

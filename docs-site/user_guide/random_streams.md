@@ -21,9 +21,16 @@ k = rng.integers(0, 10, size=4)
 ```
 
 Streams with the same seed and different stream ids are independent: give each worker, chain or path its
-own id. The methods are `random`, `uniform`, `normal`, `standard_normal`, `exponential`,
+own id. `RandomStream()` with no seed takes a new seed from the operating system each time, as
+`numpy.random.default_rng()` does, so its draws do not repeat; give a seed whenever the numbers must be the same
+again, on any device. The methods are `random`, `uniform`, `normal`, `standard_normal`, `exponential`,
 `standard_exponential`, `gamma`, `standard_gamma`, `integers` and `permutation`. `state_dict()` and
 `load_state_dict(state)` save and restore the position in a stream.
+
+The draws are float32 (`dtype='float32'` is the default here; NumPy's float64 is not drawn), and they are returned as
+new arrays (`out=` takes only None). `standard_exponential` draws by the inverse transform, `method='inv'`, its
+default here; NumPy's default `method='zig'` (its ziggurat) raises `ValueError`. `permutation` takes an integer or an array: `rng.permutation(a, axis=1)` returns
+`a` with its columns shuffled, in `a`'s own element type.
 
 The draws with parameters (`beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`, `choice`, `standard_t`,
 `lognormal`) take NumPy Generator's arguments. A parameter may be an array of any number of dimensions; it is
@@ -104,5 +111,13 @@ sobol.reset()
 print(sobol.random(1))         # [[0. 0.]]: the first point again
 ```
 
-`scramble=True` (the default) randomizes the sequence with `seed=`. `fast_forward(n)` skips `n` points,
-and `Halton(d=...)` has the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
+`scramble=True` (the default) randomizes the sequence with `rng=`, an integer seed, as SciPy names it (`seed=` is
+still taken, as SciPy takes it). With no `rng` a scrambled sequence takes a new seed from the operating system each
+time, as SciPy's does; give `rng` for points that repeat. `fast_forward(n)` skips `n` points, and `Halton(d=...)` has
+the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
+
+The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
+their balance in every coordinate. `bits=` (1 to 32, 30 by default as in SciPy) bounds the sequence to `2**bits`
+points; with up to 24 bits every coordinate is a multiple of `2**-bits`. `random(n, workers=-1)` takes SciPy's
+`workers` keyword: the points are always computed on every core (or on the GPU), so -1 is the default and the only
+count taken, and a positive count raises `ValueError`.

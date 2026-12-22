@@ -453,7 +453,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 774874163657420170
+comptime MOJO_API_SCHEMA_HASH = 56440908588263637
 
 
 trait MojolearnModel:
@@ -46247,12 +46247,12 @@ struct Scrublet(MojolearnModel, Movable):
 
 
 struct RandomStream(MojolearnModel, Movable):
-    """A seeded counter-based random stream with NumPy Generator methods"""
+    """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's"""
 
     var member: Member
 
     def __init__(out self, seed: Optional[Value] = None, stream: Int = 0, *, device: Optional[String] = None) raises:
-        """A seeded counter-based random stream with NumPy Generator methods (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seed=0; `Value.none()` is Python's None)."""
+        """A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if seed:
@@ -46268,13 +46268,19 @@ struct RandomStream(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def random(mut self, *, size: Optional[Value] = None) raises -> NamedOutputs:
+    def random(mut self, *, size: Optional[Value] = None, dtype: Optional[Value] = None, out_value: Optional[Value] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if size:
             keys.append(String("size"))
             values.append(size.value().named())
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(dtype.value().named())
+        if out_value:
+            keys.append(String("out"))
+            values.append(out_value.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def uniform(mut self, *, low: Optional[Float64] = None, high: Optional[Float64] = None, size: Optional[Value] = None) raises -> NamedOutputs:
@@ -46307,13 +46313,19 @@ struct RandomStream(MojolearnModel, Movable):
             values.append(size.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 2, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def standard_normal(mut self, *, size: Optional[Value] = None) raises -> NamedOutputs:
+    def standard_normal(mut self, *, size: Optional[Value] = None, dtype: Optional[Value] = None, out_value: Optional[Value] = None) raises -> NamedOutputs:
         """`standard_normal` (the Python method standard_normal) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if size:
             keys.append(String("size"))
             values.append(size.value().named())
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(dtype.value().named())
+        if out_value:
+            keys.append(String("out"))
+            values.append(out_value.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def exponential(mut self, *, scale: Optional[Float64] = None, size: Optional[Value] = None) raises -> NamedOutputs:
@@ -46328,13 +46340,22 @@ struct RandomStream(MojolearnModel, Movable):
             values.append(size.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 4, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def standard_exponential(mut self, *, size: Optional[Value] = None) raises -> NamedOutputs:
+    def standard_exponential(mut self, *, size: Optional[Value] = None, dtype: Optional[Value] = None, method: Optional[String] = None, out_value: Optional[Value] = None) raises -> NamedOutputs:
         """`standard_exponential` (the Python method standard_exponential) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if size:
             keys.append(String("size"))
             values.append(size.value().named())
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(dtype.value().named())
+        if method:
+            keys.append(String("method"))
+            values.append(named_text(method.value()))
+        if out_value:
+            keys.append(String("out"))
+            values.append(out_value.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 5, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def gamma(mut self, *, shape: Optional[Float64] = None, scale: Optional[Float64] = None, size: Optional[Value] = None) raises -> NamedOutputs:
@@ -46352,7 +46373,7 @@ struct RandomStream(MojolearnModel, Movable):
             values.append(size.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 6, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def standard_gamma(mut self, *, shape: Optional[Float64] = None, size: Optional[Value] = None) raises -> NamedOutputs:
+    def standard_gamma(mut self, *, shape: Optional[Float64] = None, size: Optional[Value] = None, dtype: Optional[Value] = None, out_value: Optional[Value] = None) raises -> NamedOutputs:
         """`standard_gamma` (the Python method standard_gamma) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -46362,6 +46383,12 @@ struct RandomStream(MojolearnModel, Movable):
         if size:
             keys.append(String("size"))
             values.append(size.value().named())
+        if dtype:
+            keys.append(String("dtype"))
+            values.append(dtype.value().named())
+        if out_value:
+            keys.append(String("out"))
+            values.append(out_value.value().named())
         return self.member.call_named(MEMBER_OP_TRANSFORM, 7, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def integers(mut self, *, low: Optional[Int] = None, high: Optional[Int] = None, size: Optional[Value] = None, dtype: Optional[Value] = None, endpoint: Optional[Bool] = None) raises -> NamedOutputs:
@@ -46385,13 +46412,16 @@ struct RandomStream(MojolearnModel, Movable):
             values.append(named_bool(endpoint.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 8, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def permutation(mut self, *, x: Optional[Int] = None) raises -> NamedOutputs:
+    def permutation(mut self, *, x: Optional[Int] = None, axis: Optional[Int] = None) raises -> NamedOutputs:
         """`permutation` (the Python method permutation) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if x:
             keys.append(String("x"))
             values.append(named_int(x.value()))
+        if axis:
+            keys.append(String("axis"))
+            values.append(named_int(axis.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 9, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def state_dict(mut self) raises -> NamedOutputs:
@@ -46564,18 +46594,20 @@ struct RandomStream(MojolearnModel, Movable):
 
 
 struct Sobol(MojolearnModel, Movable):
-    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol"""
+    """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value"""
 
     var member: Member
 
-    def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, bits: Optional[Int] = None, optimization: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, seed=None; `Value.none()` is Python's None)."""
+    def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, bits: Optional[Int] = None, rng: Optional[Value] = None, optimization: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
             put(keys, values, "d", d.value().named())
         put(keys, values, "scramble", named_bool(scramble))
         put(keys, values, "bits", named_opt_int(bits))
+        if rng:
+            put(keys, values, "rng", rng.value().named())
         put(keys, values, "optimization", named_opt_text(optimization))
         if seed:
             put(keys, values, "seed", seed.value().named())
@@ -46589,13 +46621,16 @@ struct Sobol(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+    def random(mut self, *, n: Optional[Int] = None, workers: Optional[Int] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if n:
             keys.append(String("n"))
             values.append(named_int(n.value()))
+        if workers:
+            keys.append(String("workers"))
+            values.append(named_int(workers.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def random_base2(mut self, *, m: Optional[Int] = None) raises -> NamedOutputs:
@@ -46640,18 +46675,20 @@ struct Sobol(MojolearnModel, Movable):
 
 
 struct Halton(MojolearnModel, Movable):
-    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton"""
+    """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value"""
 
     var member: Member
 
-    def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, optimization: Optional[String] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
-        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, seed=None; `Value.none()` is Python's None)."""
+    def __init__(out self, d: Optional[Value] = None, *, scramble: Bool = True, optimization: Optional[String] = None, rng: Optional[Value] = None, seed: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: d=None, rng=None, seed=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if d:
             put(keys, values, "d", d.value().named())
         put(keys, values, "scramble", named_bool(scramble))
         put(keys, values, "optimization", named_opt_text(optimization))
+        if rng:
+            put(keys, values, "rng", rng.value().named())
         if seed:
             put(keys, values, "seed", seed.value().named())
         put(keys, values, "device", named_opt_text(device))
@@ -46664,13 +46701,16 @@ struct Halton(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
-    def random(mut self, *, n: Optional[Int] = None) raises -> NamedOutputs:
+    def random(mut self, *, n: Optional[Int] = None, workers: Optional[Int] = None) raises -> NamedOutputs:
         """`random` (the Python method random) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         if n:
             keys.append(String("n"))
             values.append(named_int(n.value()))
+        if workers:
+            keys.append(String("workers"))
+            values.append(named_int(workers.value()))
         return self.member.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def reset(mut self) raises -> NamedOutputs:

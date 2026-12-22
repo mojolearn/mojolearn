@@ -224,6 +224,13 @@ def test_positions_are_r_integers_by_name_pairs_and_function_mark():
     # a method's int64 position output under a name that is not always one (RandomStream.permutation's "values")
     perm = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values")])
     assert 'position_outputs = c("values")' in r_template.method_data(perm)
+    # (lane w680, T11) the same output declared "entry" (int64 positions of an int x, an array x's own entries):
+    # still R's position output (r_template.py `r_position_outputs` takes "I64" and "entry")
+    entry = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values", dtype="entry")])
+    assert 'position_outputs = c("values")' in r_template.method_data(entry)
+    plain = method("choice", inputs=(), form="result",
+                   outputs=[{"name": "values", "kind": "data", "dtype": "entry", "role": "values"}])
+    assert "position_outputs = " not in r_template.method_data(plain)
     # a function's int64 position outputs whose name is not on R's list -> `position_outputs`
     f = {"path": "model_selection.default_folds", "module": "model_selection", "name": "default_folds", "doc": "Folds.",
          "signature": [{"name": "y", "array": True, "keyword_only": False}],

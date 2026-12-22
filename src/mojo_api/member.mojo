@@ -247,8 +247,12 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
 
 
 def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
-    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT)."""
-    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, CAPI_DTYPE_TEXT)
+    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT). An empty list of texts is
+    GIVEN and empty: a non-NULL address of no bytes (f32_matrix's given-empty rule; lane w675, item 3: it was 0, so
+    `set` of an empty list of str, or y=[], reached the core as a MISSING array, capi/mojolearn_core.h "A NULL array
+    is an absent optional one")."""
+    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else Int(UnsafePointer(to=packed)), rows, 1,
+                        CAPI_DTYPE_TEXT)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
@@ -1963,12 +1967,16 @@ struct Member(Movable):
         takes only an attribute its schema declares assignable (IncrementalPCA.components_, KernelPCA.eigenvectors_,
         ...), refuses any other in Python's AttributeError words, a shape in ValueError's, a dtype in TypeError's, and
         copies the values (not kept). Once per assignment."""
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F64)
+        # (lane w675, item 3: f32_matrix's given-empty rule: an empty list is a non-NULL address of no elements, never
+        # the NULL the header reads as absent)
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+                            cols, MEMBER_F64)
         _ = len(values)  # read by the entry above (AGENTS.md part 6)
 
     def set_attribute(mut self, name: String, values: List[Float32], rows: Int, cols: Int) raises:
         """`set_attribute` of float32 values (the same entry; the core converts to the attribute's dtype once)."""
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F32)
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+                            cols, MEMBER_F32)
         _ = len(values)
 
     def _set_attribute(mut self, name: String, data: Int, rows: Int, cols: Int, dtype: Int) raises:
@@ -2893,7 +2901,9 @@ struct Member(Movable):
         var dtypes = List[Int](length=n, fill=MEMBER_F64)
         var names = List[String](length=n, fill=String("y"))
         for i in range(n):  # small-loop(the samples: one address and one length each, no label touched)
-            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else 0)
+            # (lane w675, item 3: a sample with no label is GIVEN and empty, a non-NULL address of no elements; 0 is
+            # an absent entry, which the core refuses as a None item)
+            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else Int(UnsafePointer(to=sets[i])))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         var words = List[Int64]()
         var made = List[Int]()
@@ -2916,7 +2926,7 @@ struct Member(Movable):
             packed.append(text_labels(sets[i]))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         for i in range(n):  # small-loop(the addresses, after `packed` is full: no growth afterwards)
-            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else 0)
+            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else Int(UnsafePointer(to=packed[i])))
         var words = List[Int64]()
         var made = List[Int]()
         var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),

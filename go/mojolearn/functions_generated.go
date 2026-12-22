@@ -15880,10 +15880,10 @@ func SignalGetWindow(opts ...Option) (Outputs, error) {
 // SignalGetWindowWindow sets window (str|tuple|float: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18. Required.
 func SignalGetWindowWindow(v Value) Option { return With("window", v) }
 
-// SignalGetWindowNx sets Nx: The window's length (positive). Required.
+// SignalGetWindowNx sets Nx: The window's length (positive; a float, zero or a negative length is refused in SciPy's words). A bool is the integer it is in Python, as SciPy takes it (True: one point). Required.
 func SignalGetWindowNx(v int64) Option { return With("Nx", Int(v)) }
 
-// SignalGetWindowFftbins sets fftbins: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Default: True.
+// SignalGetWindowFftbins sets fftbins: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Only True or False is taken, as SciPy. Default: True.
 func SignalGetWindowFftbins(v bool) Option { return With("fftbins", Bool(v)) }
 
 // SignalGetWindowDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -16111,7 +16111,7 @@ func SignalWelchScaling(v string) Option { return With("scaling", Str(v)) }
 // SignalWelchAxis sets axis: The axis of the samples. Default: -1.
 func SignalWelchAxis(v int64) Option { return With("axis", Int(v)) }
 
-// SignalWelchAverage sets average: 'mean' ('median' is refused by the entry). One of 'mean', 'median'. Default: 'mean'.
+// SignalWelchAverage sets average: How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more. One of 'mean', 'median'. Default: 'mean'.
 func SignalWelchAverage(v string) Option { return With("average", Str(v)) }
 
 // SignalWelchDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -16377,7 +16377,7 @@ func SignalCsdScaling(v string) Option { return With("scaling", Str(v)) }
 // SignalCsdAxis sets axis: The axis of the samples. Default: -1.
 func SignalCsdAxis(v int64) Option { return With("axis", Int(v)) }
 
-// SignalCsdAverage sets average: 'mean' ('median' is refused by the entry). One of 'mean', 'median'. Default: 'mean'.
+// SignalCsdAverage sets average: How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more. One of 'mean', 'median'. Default: 'mean'.
 func SignalCsdAverage(v string) Option { return With("average", Str(v)) }
 
 // SignalCsdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.

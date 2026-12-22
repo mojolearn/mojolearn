@@ -125,7 +125,7 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
 def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
   ran.modify (· + 1)
   let dir : System.FilePath := s!"xlang_state_{← IO.monoNanosNow}"
-  let parts : Array String := #["X", "obsm.X_pca", "layers.counts", "var.gene_name"]
+  let parts : Array String := #["X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"]
   try
     IO.FS.createDirAll dir
     let d ← Mojolearn.SingleCellData.new
@@ -133,6 +133,7 @@ def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
     let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 0, 248, 191]) .f64 #[1, 2]) (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
     let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 64, 64, 0, 0, 0, 0]) .f32 #[1, 6]) (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
     let _ ← Mojolearn.SingleCellData.set d (← IO.ofExcept (NDArray.ofStrings #["a", "bb", "", "ccc", "dddd", "eeeee"])) (slot := (Arg.given (.text "var"))) (key := (Arg.given (.text "gene_name")))
+    let _ ← Mojolearn.SingleCellData.set d (← IO.ofExcept (NDArray.ofStrings #["only"])) (slot := (Arg.given (.text "obs"))) (key := (Arg.given (.text "label")))
     let _ ← Mojolearn.Adapters.SingleCell.run (function := Arg.given (.text "pp.normalize_total")) (arguments := Arg.given (.text "{\"target_sum\": 12.0, \"layer\": \"counts\"}")) (container := Arg.given (.estimator d.model))
     let path := (dir / "xlang_round_trip.h5ad").toString
     let _ ← Mojolearn.Adapters.H5ad.writeH5ad (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))
@@ -154,6 +155,10 @@ def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
       let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "var"))) (key := (Arg.given (.text "gene_name")))
       digestTexts "state_h5ad_round_trip" "var.gene_name" ((Value.field? got "data").getD Value.none)
     catch e => refusedLine "state_h5ad_round_trip" "var.gene_name" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "obs"))) (key := (Arg.given (.text "label")))
+      digestTexts "state_h5ad_round_trip" "obs.label" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "obs.label" (toString e)
   catch e =>
     try IO.FS.removeDirAll dir catch _ => pure ()
     for part in parts do

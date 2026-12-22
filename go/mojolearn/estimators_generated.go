@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 16
 
-const schemaHash int64 = 774874163657420170
+const schemaHash int64 = 56440908588263637
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -50678,7 +50678,7 @@ var scrubletFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOu
 
 var scrubletInfo = &estimatorInfo{name: "Scrublet", params: paramsOf[ScrubletParams], wrap: wrapAs[Scrublet], fit: scrubletFitMethod, methods: []*methodInfo{scrubletFitMethod, scrubletFitPredictMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_"}}
 
-// RandomStream is A seeded counter-based random stream with NumPy Generator methods.
+// RandomStream is A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 //
 // Make it with NewRandomStream; its parameters are the fields of RandomStreamParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomStream checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomStream makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomStream (no LoadRandomStream): its MarshalBinary and WriteFile are refused in the core's words.
 type RandomStream struct {
@@ -50686,12 +50686,14 @@ type RandomStream struct {
 	cloner[RandomStream]
 }
 type RandomStreamParams struct {
-	Seed   Opt[Value]  `ml:"seed"`   // Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: 0.
+	Seed   Opt[Value]  `ml:"seed"`   // Seed in [0, 2**64). None (the default) takes a new seed from the operating system's entropy at each construction, as numpy.random.default_rng(None): nothing drawn from it is reproducible, in identical mode too. state_dict() reports the seed that was taken and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Stream Opt[int]    `ml:"stream"` // Stream id in [0, 2**32): streams with the same seed are independent. Default: 0.
 	Device Opt[string] `ml:"device"` // Where the draws run: None on this library's device; every device returns the same values. One of 'gpu', 'cpu'. Default: None.
 }
 type RandomStreamRandomArgs struct {
-	Size Opt[Value] `ml:"size"` // Output shape. None returns one value (its RESULT shape is empty). Default: None.
+	Size  Opt[Value]            `ml:"size"`  // Output shape. None returns one value (its RESULT shape is empty). Default: None.
+	Dtype Opt[string]           `ml:"dtype"` // The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError. One of 'float32', 'f4', '<f4', '=f4', 'f', 'single'. Default: 'float32'.
+	Out   Opt[*Matrix[float64]] `ml:"out"`   // Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Default: None.
 }
 type RandomStreamUniformArgs struct {
 	Low  Opt[float64] `ml:"low"`  // Lower end. Default: 0.0.
@@ -50704,14 +50706,19 @@ type RandomStreamNormalArgs struct {
 	Size  Opt[Value]   `ml:"size"`  // Output shape. Default: None.
 }
 type RandomStreamStandardNormalArgs struct {
-	Size Opt[Value] `ml:"size"` // Output shape. Default: None.
+	Size  Opt[Value]            `ml:"size"`  // Output shape. Default: None.
+	Dtype Opt[string]           `ml:"dtype"` // The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError. One of 'float32', 'f4', '<f4', '=f4', 'f', 'single'. Default: 'float32'.
+	Out   Opt[*Matrix[float64]] `ml:"out"`   // Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Default: None.
 }
 type RandomStreamExponentialArgs struct {
 	Scale Opt[float64] `ml:"scale"` // Mean, non-negative. Default: 1.0.
 	Size  Opt[Value]   `ml:"size"`  // Output shape. Default: None.
 }
 type RandomStreamStandardExponentialArgs struct {
-	Size Opt[Value] `ml:"size"` // Output shape. Default: None.
+	Size   Opt[Value]            `ml:"size"`   // Output shape. Default: None.
+	Dtype  Opt[string]           `ml:"dtype"`  // The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError. One of 'float32', 'f4', '<f4', '=f4', 'f', 'single'. Default: 'float32'.
+	Method Opt[string]           `ml:"method"` // The algorithm: 'inv', the inverse transform of one float32 uniform, the only one drawn here and so the default. NumPy's default is 'zig' (its ziggurat); method='zig' raises ValueError here rather than run another algorithm than the one named. The stream is Mojolearn's own in any case: neither method reproduces NumPy's numbers. One of 'inv'. Default: 'inv'.
+	Out    Opt[*Matrix[float64]] `ml:"out"`    // Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Default: None.
 }
 type RandomStreamGammaArgs struct {
 	Shape Opt[float64] `ml:"shape"` // Shape, non-negative; 0 gives 0. Required.
@@ -50719,8 +50726,10 @@ type RandomStreamGammaArgs struct {
 	Size  Opt[Value]   `ml:"size"`  // Output shape. Default: None.
 }
 type RandomStreamStandardGammaArgs struct {
-	Shape Opt[float64] `ml:"shape"` // Shape, non-negative. Required.
-	Size  Opt[Value]   `ml:"size"`  // Output shape. Default: None.
+	Shape Opt[float64]          `ml:"shape"` // Shape, non-negative. Required.
+	Size  Opt[Value]            `ml:"size"`  // Output shape. Default: None.
+	Dtype Opt[string]           `ml:"dtype"` // The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError. One of 'float32', 'f4', '<f4', '=f4', 'f', 'single'. Default: 'float32'.
+	Out   Opt[*Matrix[float64]] `ml:"out"`   // Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Default: None.
 }
 type RandomStreamIntegersArgs struct {
 	Low      Opt[int]    `ml:"low"`      // Lowest value; with high None the values are in [0, low). Required.
@@ -50730,7 +50739,8 @@ type RandomStreamIntegersArgs struct {
 	Endpoint Opt[bool]   `ml:"endpoint"` // Include high. Default: False.
 }
 type RandomStreamPermutationArgs struct {
-	X Opt[int] `ml:"x"` // Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]. Required.
+	X    Opt[Value] `ml:"x"`    // An int n (a permutation of range(n), at most 2**32; a negative n gives an empty one, as numpy.arange(n)) or an array to shuffle along axis. Required.
+	Axis Opt[int]   `ml:"axis"` // The axis of an array x along which it is shuffled (negative counts from the last); not read for an integer x, as NumPy. Default: 0.
 }
 type RandomStreamLoadStateDictArgs struct {
 	State Opt[Value] `ml:"state"` // A state from state_dict: a dict with the integers 'seed', 'stream' and 'counter', or the three int64 words of state_dict's result [seed, stream, counter] (exact for every seed). Required.
@@ -50767,7 +50777,7 @@ type RandomStreamChoiceArgs struct {
 	Replace Opt[bool]             `ml:"replace"` // Whether an element may be drawn more than once. Default: True.
 	P       Opt[*Matrix[float64]] `ml:"p"`       // The probability of each entry of a, a one-dimensional sequence summing to one within NumPy's tolerance for p's element type (the square root of its machine epsilon, at least float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw is float32. None: uniform. Default: None.
 	Axis    Opt[int]              `ml:"axis"`    // The axis of an array a along which the sample is drawn. Default: 0.
-	Shuffle Opt[bool]             `ml:"shuffle"` // Accepted; a sample without replacement is in random order either way. Default: True.
+	Shuffle Opt[bool]             `ml:"shuffle"` // Whether a sample without replacement comes in random order. True (the default) is honoured: the sample is the first draws of a random permutation (p None) or the successive weighted draws (p given), so its order is random. NumPy's shuffle=False leaves the order unspecified (any order is a valid answer), so the same random order answers it too. Not read with replace=True, as NumPy. Default: True.
 }
 type RandomStreamStandardTArgs struct {
 	Df   Opt[Value] `ml:"df"`   // Degrees of freedom, positive. Required.
@@ -50790,10 +50800,16 @@ var randomStreamRandomMethod = &methodInfo{name: "random", op: opTransform, fitO
 
 // Random: Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when
 // None). The stream's call counter advances, so the same seed, stream and sequence of calls give
-// the same values on every device.
+// the same values on every device. The draws are float32 (NumPy's default dtype is float64): each
+// is a 24-bit integer times 2**-24.
 //
 // Keyword options (Keyword(name, value)):
 //   - size: Output shape. None returns one value (its RESULT shape is empty) (default None).
+//   - dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32).
+//     NumPy's default is float64; float64 is not drawn here and raises TypeError (default
+//     'float32').
+//   - out: Only None: the draws are returned as a new array (NumPy's out writes them into a given
+//     one); any other value raises TypeError (default None).
 //
 // Outputs:
 //   - values: The draws, float32 in size's shape; for size=None one value (a scalar in Python).
@@ -50842,10 +50858,15 @@ func (e *RandomStream) Normal(opts ...CallOption) (Outputs, error) {
 var randomStreamStandardNormalMethod = &methodInfo{name: "standard_normal", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, args: argsOf[RandomStreamStandardNormalArgs]}
 
 // StandardNormal: Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in
-// the shape `size` (one value when None).
+// the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64).
 //
 // Keyword options (Keyword(name, value)):
 //   - size: Output shape (default None).
+//   - dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32).
+//     NumPy's default is float64; float64 is not drawn here and raises TypeError (default
+//     'float32').
+//   - out: Only None: the draws are returned as a new array (NumPy's out writes them into a given
+//     one); any other value raises TypeError (default None).
 //
 // Outputs:
 //   - values: The draws, float32 in size's shape.
@@ -50875,10 +50896,20 @@ func (e *RandomStream) Exponential(opts ...CallOption) (Outputs, error) {
 var randomStreamStandardExponentialMethod = &methodInfo{name: "standard_exponential", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: true, result: true, args: argsOf[RandomStreamStandardExponentialArgs]}
 
 // StandardExponential: Exponential draws with mean 1 from the stream, float32 in the shape `size`
-// (one value when None).
+// (one value when None). The draws are float32 (NumPy's default dtype is float64); each is the
+// inverse transform of one float32 uniform of the stream.
 //
 // Keyword options (Keyword(name, value)):
 //   - size: Output shape (default None).
+//   - dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32).
+//     NumPy's default is float64; float64 is not drawn here and raises TypeError (default
+//     'float32').
+//   - method: The algorithm: 'inv', the inverse transform of one float32 uniform, the only one
+//     drawn here and so the default. NumPy's default is 'zig' (its ziggurat); method='zig' raises
+//     ValueError here rather than run another algorithm than the one named. The stream is
+//     Mojolearn's own in any case: neither method reproduces NumPy's numbers (default 'inv').
+//   - out: Only None: the draws are returned as a new array (NumPy's out writes them into a given
+//     one); any other value raises TypeError (default None).
 //
 // Outputs:
 //   - values: The draws, float32 in size's shape.
@@ -50909,11 +50940,16 @@ func (e *RandomStream) Gamma(opts ...CallOption) (Outputs, error) {
 var randomStreamStandardGammaMethod = &methodInfo{name: "standard_gamma", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: true, result: true, args: argsOf[RandomStreamStandardGammaArgs]}
 
 // StandardGamma: Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size`
-// (one value when None).
+// (one value when None). The draws are float32 (NumPy's default dtype is float64).
 //
 // Keyword options (Keyword(name, value)):
 //   - shape: Shape, non-negative (required).
 //   - size: Output shape (default None).
+//   - dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32).
+//     NumPy's default is float64; float64 is not drawn here and raises TypeError (default
+//     'float32').
+//   - out: Only None: the draws are returned as a new array (NumPy's out writes them into a given
+//     one); any other value raises TypeError (default None).
 //
 // Outputs:
 //   - values: The draws, float32 in size's shape.
@@ -50946,17 +50982,25 @@ func (e *RandomStream) Integers(opts ...CallOption) (Outputs, error) {
 
 var randomStreamPermutationMethod = &methodInfo{name: "permutation", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true, args: argsOf[RandomStreamPermutationArgs]}
 
-// Permutation: A random permutation of the `x` positions drawn from the stream, int64 of shape
-// (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. Index an array with it to
-// shuffle it. `x` is at most 2**32.
+// Permutation: A random permutation drawn from the stream, as numpy.random.Generator.permutation.
+// For an integer x, a permutation of the x positions, int64 of shape (x,): 0, ..., x - 1, counted
+// from 1 in a language that counts from 1. For an array x (of any number of dimensions), a shuffled
+// copy of x along `axis`, in x's own element type: x's entries along that axis taken in the order
+// of the permutation the integer form draws for x.shape[axis] at the same place of the stream (the
+// same body), the other axes kept. x (or x.shape[axis]) is at most 2**32. The stream is Mojolearn's
+// own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's
+// numbers.
 //
 // Keyword options (Keyword(name, value)):
-//   - x: Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]
-//     (required).
+//   - x: An int n (a permutation of range(n), at most 2**32; a negative n gives an empty one, as
+//     numpy.arange(n)) or an array to shuffle along axis (required).
+//   - axis: The axis of an array x along which it is shuffled (negative counts from the last); not
+//     read for an integer x, as NumPy (default 0).
 //
 // Outputs:
-//   - values: A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a
-//     language that counts from 1, as every position is.
+//   - values: For an integer x the permutation of its x positions, int64 of shape (x,): range(x),
+//     counted from 1 in a language that counts from 1, as every position is; for an array x the
+//     shuffled copy, x's shape and element type (its entries, never shifted).
 //
 // Permutation returns the Python method permutation: its outputs by name (values), each read once from the core's RESULT. Its keyword options: Args(RandomStreamPermutationArgs{...}), or Arg(name, v) by name.
 func (e *RandomStream) Permutation(opts ...CallOption) (Outputs, error) {
@@ -51144,7 +51188,11 @@ var randomStreamChoiceMethod = &methodInfo{name: "choice", op: opTransform, fitO
 //     float64's: about 1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to
 //     float32's 2**-24, as the draw is float32. None: uniform (default None).
 //   - axis: The axis of an array a along which the sample is drawn (default 0).
-//   - shuffle: Accepted; a sample without replacement is in random order either way (default True).
+//   - shuffle: Whether a sample without replacement comes in random order. True (the default) is
+//     honoured: the sample is the first draws of a random permutation (p None) or the successive
+//     weighted draws (p given), so its order is random. NumPy's shuffle=False leaves the order
+//     unspecified (any order is a valid answer), so the same random order answers it too. Not read
+//     with replace=True, as NumPy (default True).
 //
 // Outputs:
 //   - values: The sample: int64 indices for an int a, a's entries in a's own element type for an
@@ -51213,7 +51261,7 @@ func (e *RandomStream) Counter() (int64, error) {
 
 var randomStreamInfo = &estimatorInfo{name: "RandomStream", params: paramsOf[RandomStreamParams], wrap: wrapAs[RandomStream], fit: nil, methods: []*methodInfo{randomStreamRandomMethod, randomStreamUniformMethod, randomStreamNormalMethod, randomStreamStandardNormalMethod, randomStreamExponentialMethod, randomStreamStandardExponentialMethod, randomStreamGammaMethod, randomStreamStandardGammaMethod, randomStreamIntegersMethod, randomStreamPermutationMethod, randomStreamStateDictMethod, randomStreamLoadStateDictMethod, randomStreamBetaMethod, randomStreamBinomialMethod, randomStreamPoissonMethod, randomStreamDirichletMethod, randomStreamMultivariateNormalMethod, randomStreamChoiceMethod, randomStreamStandardTMethod, randomStreamLognormalMethod}, attributes: []string{"seed_", "stream_", "counter_"}}
 
-// Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol.
+// Sobol is Sobol' low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Sobol. The points are float32: each coordinate is the sequence's word truncated to 24 bits (float32's precision) times 2**-24, exact, so the first 2**24 points keep their balance in every coordinate; SciPy answers float64 points of `bits` bits. The scrambling (a linear matrix scramble and a digital shift) is drawn from Mojolearn's own stream: the scrambled points are SciPy's in distribution, not in value.
 //
 // Make it with NewSobol; its parameters are the fields of SobolParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreSobol makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Sobol (no LoadSobol): its MarshalBinary and WriteFile are refused in the core's words.
 type Sobol struct {
@@ -51221,14 +51269,16 @@ type Sobol struct {
 	cloner[Sobol]
 }
 type SobolParams struct {
-	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble the points (a random linear matrix scramble and a digital shift drawn from seed). Default: True.
-	Bits         Opt[int]    `ml:"bits"`         // 32 (None means 32). Default: None.
+	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Default: True.
+	Bits         Opt[int]    `ml:"bits"`         // Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Default: None.
+	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
-	Seed         Opt[Value]  `ml:"seed"`         // Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
 type SobolRandomArgs struct {
-	N Opt[int] `ml:"n"` // The number of points. Default: 1.
+	N       Opt[int] `ml:"n"`       // The number of points. Default: 1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
 }
 type SobolRandomBase2Args struct {
 	M Opt[int] `ml:"m"` // The next 2**m points; the total drawn must stay a power of two. Required.
@@ -51255,6 +51305,10 @@ var sobolRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 
 //
 // Keyword options (Keyword(name, value)):
 //   - n: The number of points (default 1).
+//   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
+//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
+//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
+//     raise SciPy's ValueError. The answer never depends on it (default -1).
 //
 // Outputs:
 //   - points: The next n points.
@@ -51314,7 +51368,7 @@ func (e *Sobol) NumGenerated() (int64, error) {
 
 var sobolInfo = &estimatorInfo{name: "Sobol", params: paramsOf[SobolParams], wrap: wrapAs[Sobol], fit: nil, methods: []*methodInfo{sobolRandomMethod, sobolRandomBase2Method, sobolResetMethod, sobolFastForwardMethod}, attributes: []string{"num_generated"}}
 
-// Halton is Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.
+// Halton is Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 //
 // Make it with NewHalton; its parameters are the fields of HaltonParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreHalton makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Halton (no LoadHalton): its MarshalBinary and WriteFile are refused in the core's words.
 type Halton struct {
@@ -51322,13 +51376,15 @@ type Halton struct {
 	cloner[Halton]
 }
 type HaltonParams struct {
-	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble each digit by a random linear map drawn from seed. Default: True.
+	Scramble     Opt[bool]   `ml:"scramble"`     // Scramble each digit by a random linear map drawn from rng. Default: True.
 	Optimization Opt[string] `ml:"optimization"` // Only None. Default: None.
-	Seed         Opt[Value]  `ml:"seed"`         // Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Rng          Opt[Value]  `ml:"rng"`          // The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
+	Seed         Opt[Value]  `ml:"seed"`         // SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	Device       Opt[string] `ml:"device"`       // Where the points are computed. One of 'gpu', 'cpu'. Default: None.
 }
 type HaltonRandomArgs struct {
-	N Opt[int] `ml:"n"` // The number of points. Default: 1.
+	N       Opt[int] `ml:"n"`       // The number of points. Default: 1.
+	Workers Opt[int] `ml:"workers"` // The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it. Default: -1.
 }
 type HaltonFastForwardArgs struct {
 	N Opt[int] `ml:"n"` // Points to skip. Required.
@@ -51352,6 +51408,10 @@ var haltonRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput:
 //
 // Keyword options (Keyword(name, value)):
 //   - n: The number of points (default 1).
+//   - workers: The number of workers, as SciPy's: -1 means every core. The points are always
+//     computed on every core of the CPU (or on the GPU), so -1 is the default here and the only
+//     count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1
+//     raise SciPy's ValueError. The answer never depends on it (default -1).
 //
 // Outputs:
 //   - points: The next n points.

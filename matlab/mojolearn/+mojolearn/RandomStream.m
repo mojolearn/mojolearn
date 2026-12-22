@@ -1,11 +1,11 @@
 classdef RandomStream < mojolearn.Model
-%RANDOMSTREAM  A seeded counter-based random stream with NumPy Generator methods.
+%RANDOMSTREAM  A counter-based random stream with the methods of numpy.random.Generator. RandomStream(seed) draws the same values on the CPU and every GPU for one seed, stream and sequence of calls; RandomStream() with no seed takes a new seed from the operating system's entropy, as numpy.random.default_rng() does, so its draws are not reproducible: give a seed for draws that repeat. The draws are float32 (the integer draws int64) and the distributions are NumPy's; the numbers are this library's own stream (Philox4x32-10), never NumPy's.
 %
 %   m = mojolearn.RandomStream(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     seed: Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default 0).
+%     seed: Seed in [0, 2**64). None (the default) takes a new seed from the operating system's entropy at each construction, as numpy.random.default_rng(None): nothing drawn from it is reproducible, in identical mode too. state_dict() reports the seed that was taken and the calls made, and load_state_dict() of that state on any stream continues the same draws; get_params() reports seed=None, the value given. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     stream: Stream id in [0, 2**32): streams with the same seed are independent (int, default 0).
 %     device: Where the draws run: None on this library's device; every device returns the same values (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, uniform, normal, standard_normal, exponential, standard_exponential, gamma, standard_gamma, integers, permutation, state_dict, load_state_dict, beta, binomial, poisson, dirichlet, multivariate_normal, choice, standard_t, lognormal
@@ -37,8 +37,12 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: size). Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device.
+            %RANDOM  The Python method random (keywords: size, dtype, out). Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. The draws are float32 (NumPy's default dtype is float64): each is a 24-bit integer times 2**-24.
             %   size: Output shape. None returns one value (its RESULT shape is empty) (int|tuple|None, default null).
+            %   dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default
+            %     is float64; float64 is not drawn here and raises TypeError (str|None, default "float32").
+            %   out: Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any
+            %     other value raises TypeError (array|None, default null).
             %   Returns values: The draws, float32 in size's shape; for size=None one value (a scalar in Python).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end
@@ -62,8 +66,12 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = standard_normal(obj, varargin)
-            %STANDARD_NORMAL  The Python method standard_normal (keywords: size). Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None).
+            %STANDARD_NORMAL  The Python method standard_normal (keywords: size, dtype, out). Standard normal draws (mean 0, standard deviation 1) from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64).
             %   size: Output shape (int|tuple|None, default null).
+            %   dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default
+            %     is float64; float64 is not drawn here and raises TypeError (str|None, default "float32").
+            %   out: Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any
+            %     other value raises TypeError (array|None, default null).
             %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_normal', varargin{:});
         end
@@ -77,8 +85,16 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = standard_exponential(obj, varargin)
-            %STANDARD_EXPONENTIAL  The Python method standard_exponential (keywords: size). Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None).
+            %STANDARD_EXPONENTIAL  The Python method standard_exponential (keywords: size, dtype, method, out). Exponential draws with mean 1 from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64); each is the inverse transform of one float32 uniform of the stream.
             %   size: Output shape (int|tuple|None, default null).
+            %   dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default
+            %     is float64; float64 is not drawn here and raises TypeError (str|None, default "float32").
+            %   method: The algorithm: 'inv', the inverse transform of one float32 uniform, the only one drawn here and
+            %     so the default. NumPy's default is 'zig' (its ziggurat); method='zig' raises ValueError here rather
+            %     than run another algorithm than the one named. The stream is Mojolearn's own in any case: neither
+            %     method reproduces NumPy's numbers (str, default "inv").
+            %   out: Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any
+            %     other value raises TypeError (array|None, default null).
             %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_exponential', varargin{:});
         end
@@ -93,9 +109,13 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = standard_gamma(obj, varargin)
-            %STANDARD_GAMMA  The Python method standard_gamma (keywords: shape, size). Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None).
+            %STANDARD_GAMMA  The Python method standard_gamma (keywords: shape, size, dtype, out). Gamma draws with `shape` and scale 1 from the stream, float32 in the shape `size` (one value when None). The draws are float32 (NumPy's default dtype is float64).
             %   shape: Shape, non-negative (float, required).
             %   size: Output shape (int|tuple|None, default null).
+            %   dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default
+            %     is float64; float64 is not drawn here and raises TypeError (str|None, default "float32").
+            %   out: Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any
+            %     other value raises TypeError (array|None, default null).
             %   Returns values: The draws, float32 in size's shape.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('standard_gamma', varargin{:});
         end
@@ -112,10 +132,14 @@ classdef RandomStream < mojolearn.Model
         end
 
         function varargout = permutation(obj, varargin)
-            %PERMUTATION  The Python method permutation (keywords: x). A random permutation of the `x` positions drawn from the stream, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. Index an array with it to shuffle it. `x` is at most 2**32.
-            %   x: Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))] (int, required).
-            %   Returns values: A random permutation of the x positions, of shape (x,): range(x), counted from 1 in a
-            %     language that counts from 1, as every position is.
+            %PERMUTATION  The Python method permutation (keywords: x, axis). A random permutation drawn from the stream, as numpy.random.Generator.permutation. For an integer x, a permutation of the x positions, int64 of shape (x,): 0, ..., x - 1, counted from 1 in a language that counts from 1. For an array x (of any number of dimensions), a shuffled copy of x along `axis`, in x's own element type: x's entries along that axis taken in the order of the permutation the integer form draws for x.shape[axis] at the same place of the stream (the same body), the other axes kept. x (or x.shape[axis]) is at most 2**32. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers.
+            %   x: An int n (a permutation of range(n), at most 2**32; a negative n gives an empty one, as
+            %     numpy.arange(n)) or an array to shuffle along axis (int|array, required).
+            %   axis: The axis of an array x along which it is shuffled (negative counts from the last); not read for an
+            %     integer x, as NumPy (int, default 0).
+            %   Returns values: For an integer x the permutation of its x positions, int64 of shape (x,): range(x),
+            %     counted from 1 in a language that counts from 1, as every position is; for an array x the shuffled
+            %     copy, x's shape and element type (its entries, never shifted).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('permutation', varargin{:});
         end
 
@@ -194,7 +218,11 @@ classdef RandomStream < mojolearn.Model
             %     1.5e-8 for float64, 3.5e-4 for float32); each probability is resolved to float32's 2**-24, as the draw
             %     is float32. None: uniform (array|None, default null).
             %   axis: The axis of an array a along which the sample is drawn (int, default 0).
-            %   shuffle: Accepted; a sample without replacement is in random order either way (bool, default true).
+            %   shuffle: Whether a sample without replacement comes in random order. True (the default) is honoured: the
+            %     sample is the first draws of a random permutation (p None) or the successive weighted draws (p given),
+            %     so its order is random. NumPy's shuffle=False leaves the order unspecified (any order is a valid
+            %     answer), so the same random order answers it too. Not read with replace=True, as NumPy (bool, default
+            %     true).
             %   Returns values: The sample: int64 indices for an int a, a's entries in a's own element type for an array
             %     a.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('choice', varargin{:});

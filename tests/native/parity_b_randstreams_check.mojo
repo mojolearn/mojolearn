@@ -21,14 +21,16 @@ refusals:
                               exponential(2) >= 0; gamma(0) all 0
   check_refusals              [434] seeds -1, 1.5, True; stream 2^32; device 'tpu'; normal scale -1; exponential -1;
                               gamma -0.5; uniform high inf; size -1; integers(0, 2^32 + 1); integers dtype float32;
-                              Sobol d 38 and 0, bits 30, optimization 'random-cd'; Halton d 0, optimization 'lloyd'
-                              (seed 2^64 has no Int form; permutation of an array is a Python object: not here)
-  check_sobol_positions       [437] Sobol(4, seed 11): 16 points, num_generated 16; reset -> 0; fast_forward(5) then
+                              Sobol d 38 and 0, bits 33, optimization 'random-cd'; Halton d 0, optimization 'lloyd'
+                              (seed 2^64 has no Int form; permutation of an array: member case
+                              w680_permutation_array_is_the_int_form_applied. Lane w680, T11: Sobol / Halton's seed
+                              keyword is `rng`, SciPy's, below; SciPy's legacy `seed` is the member cases' w680_*)
+  check_sobol_positions       [437] Sobol(4, rng 11): 16 points, num_generated 16; reset -> 0; fast_forward(5) then
                               11 points == points 5..15; random_base2(3) 8 x 4; a further random_base2(2) refused
                               "balance properties"
-  check_sobol_scramble_seed   [438] Sobol(2, seed 1) twice the same 8 points, seed 2 others; each dimension holds one
+  check_sobol_scramble_seed   [438] Sobol(2, rng 1) twice the same 8 points, rng 2 others; each dimension holds one
                               point per eighth
-  check_halton_fast_forward   [431] Halton(3, seed 5).fast_forward(2) then 3 points == points 2..4 of a fresh one
+  check_halton_fast_forward   [431] Halton(3, rng 5).fast_forward(2) then 3 points == points 2..4 of a fresh one
   check_device_cpu            [430] RandomStream(3, device='cpu').normal(64): 64 finite values
 
 Light: at most 5000 draws; serial.
@@ -266,9 +268,10 @@ def check_refusals() raises:
                     kw.put_int(String("d"), 0)
                     what = "Sobol(0)"
                 elif which == 15:
+                    # (lane w680, T11: bits 1 .. 32 are served, None 30 as SciPy; 33 is above the 32-bit words)
                     kw.put_int(String("d"), 2)
-                    kw.put_int(String("bits"), 30)
-                    what = "Sobol bits 30"
+                    kw.put_int(String("bits"), 33)
+                    what = "Sobol bits 33"
                 elif which == 16:
                     kw.put_int(String("d"), 2)
                     kw.put_text(String("optimization"), String("random-cd"))
@@ -296,7 +299,7 @@ def _points(h: Int, method: String, key: String, n: Int) raises -> List[Float64]
 def check_sobol_positions() raises:
     var kw = Kw()
     kw.put_int(String("d"), 4)
-    kw.put_int(String("seed"), 11)
+    kw.put_int(String("rng"), 11)
     var s = pb_new(String("Sobol"), kw)
     try:
         var whole = _points(s, String("random"), String("n"), 16)
@@ -326,7 +329,7 @@ def check_sobol_positions() raises:
 def _sobol(seed: Int) raises -> List[Float64]:
     var kw = Kw()
     kw.put_int(String("d"), 2)
-    kw.put_int(String("seed"), seed)
+    kw.put_int(String("rng"), seed)
     var s = pb_new(String("Sobol"), kw)
     var got = List[Float64]()
     try:
@@ -351,7 +354,7 @@ def check_sobol_scramble_seed() raises:
 def check_halton_fast_forward() raises:
     var kw = Kw()
     kw.put_int(String("d"), 3)
-    kw.put_int(String("seed"), 5)
+    kw.put_int(String("rng"), 5)
     var h = pb_new(String("Halton"), kw)
     var fresh = pb_new(String("Halton"), kw)
     try:

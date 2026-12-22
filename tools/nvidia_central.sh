@@ -486,8 +486,12 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
         # through NC_TS_URLS, and tools/box_persist.py fetch promotes what it uploaded. No credentials or a failed
         # listing: the job runs without it and compiles what its box has not.
         tsmap=''
+        # (audit w679a: the release build too, whose GPU-target fast programs were taken only as whole sets from its
+        # box's own store: each is now taken from R2 by its key and each one it compiles put, as the CPU tiers do; a
+        # program's key holds its sources, flags, target, compiler and the box it is linked on, and a fetched program
+        # is placed only when every byte matches, native_testsuite_cache.py)
         case "$(basename "$1")" in
-            cpu_box_checks_job.sh) tscol=cpu ;;
+            cpu_box_checks_job.sh|capi_release_build_job.sh) tscol=cpu ;;
             native_checks_gpu_job.sh) tscol=gpu ;;
             *) tscol='' ;;
         esac

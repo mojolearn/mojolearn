@@ -2240,10 +2240,8 @@ int main(int argc, char **argv) {
        (the ABI 6 log split a "refused as expected" line at the 4 KiB buffer boundary around a FAIL) */
     setvbuf(stdout, NULL, _IOLBF, 0);
     const char *part = argc > 1 ? argv[1] : NULL;
-    if (part && !strcmp(part, "est")) {
-        if (argc < 3) { fprintf(stderr, "capi_smoke est NAME\n"); return 2; }
-        smoke_only = argv[2];
-    }
+    /* lane w679: `est` alone is every estimator's conformance cases (the whole run's `est` block); `est NAME` one */
+    if (part && !strcmp(part, "est") && argc > 2) smoke_only = argv[2];
     /* lane AUDIT-W2-CAPI: NO PART PASSES BY DOING NOTHING. A part name that matches none below ran no case and printed
        PASS (a typo in tools/ops/capi_smoke_each.sh's list counted as a clean part): refused here. Keep this list equal
        to the dispatch below and to the script's list. */
@@ -2276,6 +2274,15 @@ int main(int argc, char **argv) {
         "adapters_thin", "member",
         /* lane core-asks: the untyped forms, a function's values, a call given columns, labels_dict */
         "core_asks"};
+    /* lane w679: THE PARTS OF THE WHOLE RUN, one a line, for tools/ops/capi_smoke.sh CAPI_SMOKE_JOBS (each part its own
+       process, side by side): every part the whole run runs (each `!part || !strcmp(part, X)` block below), so their
+       union is the whole run's; `est` alone is every estimator; p3sv_audit is left out (the whole run runs it inside
+       p3surv only). Printed before the library is asked anything */
+    if (part && !strcmp(part, "--parts")) {
+        for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
+            if (strcmp(PARTS[p], "p3sv_audit")) printf("%s\n", PARTS[p]);
+        return 0;
+    }
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)

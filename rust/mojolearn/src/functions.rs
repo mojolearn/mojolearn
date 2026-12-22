@@ -36608,7 +36608,7 @@ pub mod signal {
     }
 
     impl<'a> GetWindow<'a> {
-        /// True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it (default `True`).
+        /// True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Only True or False is taken, as SciPy (default `True`).
         pub fn fftbins(mut self, fftbins: bool) -> Self {
             let call = &mut self.call;
             call.value(c"fftbins", Value::Bool(fftbins));
@@ -37063,7 +37063,7 @@ pub mod signal {
             self
         }
 
-        /// 'mean' ('median' is refused by the entry) (default `'mean'`).
+        /// How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more (default `'mean'`).
         pub fn average(mut self, average: &str) -> Self {
             let call = &mut self.call;
             call.value(c"average", Value::Text(average.to_owned()));
@@ -37585,7 +37585,7 @@ pub mod signal {
             self
         }
 
-        /// 'mean' ('median' is refused by the entry) (default `'mean'`).
+        /// How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more (default `'mean'`).
         pub fn average(mut self, average: &str) -> Self {
             let call = &mut self.call;
             call.value(c"average", Value::Text(average.to_owned()));

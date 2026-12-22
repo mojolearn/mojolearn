@@ -2436,8 +2436,13 @@ def gbdt_predict_multi_run(
         var trees2 = len(cm.tree_offsets) - 1
         var n_stages = mode >> 8
         if capture == 0:
-            capture = 1  # the exponential link of the whole model: one stage, the predict
-            n_stages = 1
+            # (lane w693) a link of the WHOLE model (predict_log_proba, a MultiClass decision_function or predict, the
+            # Poisson predict): the ordinary walk, its n_rows x dim margins the link's rows, no capture. It was sent as
+            # a staged capture of ONE stage, and the walk writes stage t after tree t (`_capture_block`): row r's words
+            # at r + t for every tree, n_trees - 1 floats past the n_rows x dim buffer (the heap corruption of the C
+            # smoke's GradientBoostingClassifier cases: the margins of row 0 after successive trees, then the last
+            # rows' final margins, over the next blocks' free-list words), and every row's answer row 0's partial sum
+            n_stages = 0
         if (link == 1 or link == 2) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
