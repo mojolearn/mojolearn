@@ -215,8 +215,10 @@ conventions:
 - `sum`, `mean` and `max` take `axis` (an integer or a tuple, negative axes counting from the end)
   and `keepdims`. `softmax` and `log_softmax` take `axis`, the last axis by default.
 - `reshape` (one dimension may be -1), `flatten`, `squeeze`, `unsqueeze`, `permute` and `transpose`
-  (any two axes; the last two by default) rearrange a tensor. `concat` joins tensors along an axis,
-  `split` cuts one into pieces and `take` picks slices at integer indices.
+  (any two axes; the last two by default) rearrange a tensor; `flatten` merges every axis by default, as
+  `torch.flatten`. `concat` joins tensors along an axis, `split` cuts one into pieces, `index_select` picks slices
+  at integer indices along an axis and `take` picks elements of the flattened tensor, as `torch.take`. A 1-D array
+  given to `tensor` keeps its shape `(n,)` and broadcasts as a row, as in PyTorch.
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class
   code per position of the leading axes.
 - `conv2d`, `max_pool2d` and `avg_pool2d` work on `(N, C, H, W)` images.
@@ -247,7 +249,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     h = s.relu(s.conv2d(s.tensor(images), k, kb, padding=1))        # (8, 4, 8, 8)
     h = s.max_pool2d(h, 2)                                           # (8, 4, 4, 4)
-    logits = s.linear(s.flatten(h), w)                               # (8, 64) -> (8, 2)
+    logits = s.linear(s.flatten(h, 1), w)                            # (8, 64) -> (8, 2), torch's flatten(1)
     s.backward(s.cross_entropy(logits, s.tensor(codes)))
     grad_k, grad_kb, grad_w = s.grad(k), s.grad(kb), s.grad(w)       # (4, 1, 3, 3), (1, 4), (2, 64)
 
