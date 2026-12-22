@@ -906,6 +906,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane w640 (S4, PyTorch construction option D): the layer classes a Sequential layer method declares
                # (`declaration_estimators` makes each one a NN_LAYER spec class from the method's own row)
                "declaration",
+               # lane w650 (S6): the loss classes Sequential.configure takes (`loss_estimators` makes each one a
+               # NN_LAYER spec class from the configure row's list)
+               "losses",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
@@ -4510,6 +4513,89 @@ def declaration_estimators(families):
     return out
 
 
+#: lane w650 (S6, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md decisions T2 + T4): THE LOSS OBJECTS. The configure row
+#: of the Sequential (core/schema/nn_sequential.json) carries a "losses" list: [{"class": PyTorch's class name,
+#: "code": the loss code (autograd/sequential_compile_words.mojo SEQ_LOSS_*), "doc": text, "params": [{"name",
+#: "default", "value" (optional), "doc"}] in PyTorch's order}]. ONE ROW PER LOSS: each class is made here, as the
+#: layer declarations are (`declaration_estimators`): family NN_LAYER, role spec, module nn, kinds LOSS_KIND_FIRST ..
+#: in the rows' order, its parameters read at construction by the one hook (autograd/sequential_loss_spec.mojo
+#: `sequential_loss_hook`, on the first parameter, which reads every final value), the kind and the code fixed words.
+LOSS_KEYS = {"class", "code", "doc", "params"}
+LOSS_PARAM_KEYS = {"name", "default", "value", "doc"}
+LOSS_KIND_FIRST, LOSS_KIND_LAST = 1024, 1087  # autograd/sequential_loss_spec.mojo SEQ_LOSS_KIND_FIRST / _LAST
+LOSS_CODE_LAST = 17  # SEQ_LOSS_MULTI_MARGIN
+LOSS_WORDS = 8  # SEQ_LOSS_WORDS
+LOSS_HOOK = "autograd/sequential_loss_spec.mojo sequential_loss_hook"
+LOSS_VALUE = "int|float|bool|str|None|tuple|list"
+
+
+def loss_estimators(families):
+    """The loss classes (note above LOSS_KEYS) from the configure row's "losses", as schema estimators of family
+    NN_LAYER in the rows' order; their problems collected. A class keeps its kind while the rows before it keep
+    theirs."""
+    path = SCHEMA_DIR / DECLARATION_FILE
+    doc = parse_json(path) if path.exists() else None
+    out = []
+    if not isinstance(doc, dict) or DECLARATION_FAMILY not in families:
+        return out
+    seq = next((e for e in doc.get("estimators", []) if isinstance(e, dict) and e.get("name") == "Sequential"), None)
+    if seq is None:
+        return out
+    configure = next((m for m in seq.get("methods", []) if isinstance(m, dict) and m.get("name") == "configure"), None)
+    if configure is None or "losses" not in configure:
+        return out
+    where = "%s Sequential.configure losses" % DECLARATION_FILE
+    rows = configure["losses"]
+    if not isinstance(rows, list) or not rows:
+        problem(where, "losses is a non-empty list of loss classes")
+        return out
+    kind, seen, codes = LOSS_KIND_FIRST, set(), set()
+    for d in rows:
+        if not isinstance(d, dict) or set(d) - LOSS_KEYS or not isinstance(d.get("class"), str) \
+                or not re.match(r"^[A-Z][A-Za-z0-9]*Loss$", d["class"]) or d["class"] in seen:
+            problem(where, "each loss is {class: a new CamelCase name ending in Loss, code, doc, params}")
+            continue
+        seen.add(d["class"])
+        code = d.get("code")
+        if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= LOSS_CODE_LAST or code in codes:
+            problem(where, "%s: code is a new loss code 0 .. %d" % (d["class"], LOSS_CODE_LAST))
+            continue
+        codes.add(code)
+        prows = d.get("params")
+        if not isinstance(prows, list) or not prows or not all(
+                isinstance(p, dict) and not set(p) - LOSS_PARAM_KEYS and isinstance(p.get("name"), str)
+                and isinstance(p.get("doc"), str) and "default" in p for p in prows):
+            problem(where, "%s: params is a non-empty list of {name, default, value, doc}" % d["class"])
+            continue
+        if kind > LOSS_KIND_LAST:
+            problem(where, "more losses than the kinds %d .. %d" % (LOSS_KIND_FIRST, LOSS_KIND_LAST))
+            continue
+        params = []
+        for p in prows:
+            params.append({"name": p["name"], "type": "ignored", "default": copy.deepcopy(p["default"]),
+                           "kind_texts": [""] * 8, "stage": "construct", "value": p.get("value", LOSS_VALUE),
+                           "doc": p["doc"]})
+        # the first parameter carries the hook, which reads every final value (the class's in its order)
+        params[0]["type"] = "hook"
+        params[0]["hook"] = LOSS_HOOK
+        params[0]["hook_default"] = True
+        out.append({
+            "name": d["class"], "kind": kind, "role": "spec",
+            "doc": d.get("doc") or ("The %s, as PyTorch's nn.%s, for Sequential.configure." % (d["class"], d["class"])),
+            "modules": ["nn"],
+            "conformance_verify": {"none": "A loss object is read only by Sequential.configure; the verify tests "
+                                           "identity.sequential-configure-objects.* configure models with loss "
+                                           "objects."},
+            "signature": [p["name"] for p in params], "words": LOSS_WORDS,
+            "fixed": {"0": kind, "1": code},
+            "params": params, "methods": [], "attributes": [],
+            "_file": DECLARATION_FILE, "_family": families[DECLARATION_FAMILY],
+            "_family_name": DECLARATION_FAMILY, "_devices": list(doc.get("devices", [])),
+            "_modes": list(doc.get("modes", [])), "_file_doc": {"devices": doc.get("devices", [])}})
+        kind += 1
+    return out
+
+
 def declaration_names_problems(seq):
     """The core's SEQ_LAYER_METHOD_NAMES (autograd/sequential_admit.mojo) names every layer method at its query, as the
     Sequential rows number them (a declaration names its method by query; the two must not drift)."""
@@ -4697,6 +4783,9 @@ def load_all():
     # after the schema estimators in table order (merge w640b: they are generated, so table_order.txt does not list
     # them; an estimator appended there moves only their indexes, which rebuilds the NN_LAYER unit alone)
     estimators += declaration_estimators(families)
+    # lane w650 (S6): the loss classes made from the configure row's "losses" (`loss_estimators`), after the
+    # declarations (generated too: table_order.txt does not list them)
+    estimators += loss_estimators(families)
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
