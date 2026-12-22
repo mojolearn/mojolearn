@@ -1227,6 +1227,33 @@ def function_file(f):
     return "\n".join(lines) + "\n"
 
 
+def frozen_file(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a
+    MATLAB struct of function handles: `d = mojolearn.stats.norm.frozen(loc, scale); d.cdf(x)`. The arguments are kept
+    as given (by position, then Name, Value pairs) in `d.args`, and each handle calls the function of that name with
+    x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Nothing
+    is checked or computed here (SciPy's frozen object checks nothing either)."""
+    first = fs[0]
+    held = [n for n in first["signature_positional"][1:] if n]
+    lines = ["function d = frozen(varargin)",
+             "%%FROZEN  The frozen form of mojolearn.%s (scipy.stats' frozen distribution): it keeps the arguments "
+             "and each of its functions (%s) calls the function of that name with them (the same call, so the same "
+             "answer, bit for bit)." % (module, ", ".join(f["matlab_name"] for f in fs)),
+             "%%   d = %s.frozen(%s, Name, Value, ...)" % (".".join(["mojolearn"] + list(first["matlab_parts"])),
+                                                         ", ".join(held)),
+             "%%   d.%s(%s) is %s(%s, %s, Name, Value, ...); d.args holds the arguments." % (
+                 first["matlab_name"], first["signature"][0]["name"], matlab_qualified(first),
+                 first["signature"][0]["name"], ", ".join(held)),
+             "%", "%" + HEAD[1:],
+             "held = varargin;",
+             "d = struct('args', {held});"]
+    for f in fs:
+        own = identifier(f["signature"][0]["name"], "argument")
+        lines.append("d.%s = @(%s) %s(%s, held{:});" % (f["matlab_name"], own, matlab_qualified(f), own))
+    lines.append("end")
+    return "\n".join(lines) + "\n"
+
+
 def constant_file(c):
     return "\n".join(["function v = %s()" % c["matlab_name"],
                       "%%%s  %s%s" % (c["matlab_name"].upper(), doc_line(c["doc"]), qualified_note(c)),
@@ -1367,6 +1394,9 @@ def identifiers(plans):
             yield (scope, "param", filled[0], filled_argument(filled[0]))
             for local in FILLED_LOCALS:
                 yield (scope, "local", "local:" + local, local)
+    # lane w656 (T9): each frozen distribution's file (`frozen_file`) in its module's folder
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        yield ("file:" + fs[0]["matlab_dir"], "function", module + ".frozen", "frozen")
     if plans["verify"]:
         for name in ("verify", "verify_coverage"):
             yield (pkg, "function", "verify:" + name, name)
@@ -1612,6 +1642,12 @@ def render(manifest, conformance, function_conformance=None):
     out[INTERNAL + "ml_schema_data.m"] = schema_data_file(schemas)
     for f in functions:
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
+    # lane w656 (T9): each frozen distribution's file (`frozen_file`), beside its module's function files
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        target = fs[0]["matlab_dir"] + "frozen.m"
+        if target in out or "frozen" in {f["matlab_name"].lower() for f in functions if f["module"] == module}:
+            raise Refused("the frozen form of %s meets a function file frozen.m" % module)
+        out[target] = frozen_file(module, fs)
     # (Layer 2 / Layer 3: every function's spec in ONE data file, read by its function file once and by run_tests.m)
     out[INTERNAL + "ml_function_spec.m"] = function_spec_file(functions)
     for c in constants:
