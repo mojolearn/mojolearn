@@ -2437,6 +2437,9 @@ def forms_typed_mojo(plans):
     record (stub.last) checked. A function taking an estimator setting is not a Mojo case: function_call takes no
     model (its named values hold none)."""
     paths = {f["path"] for f in plans["functions"] if not f.get("c_pending")}
+    # audit w682d: a function that writes an array it is given (the manifest's "inplace") is called through
+    # function_call_in_place (its arrays borrowed `mut`); function_call refuses it
+    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
 
     def ctor_ok(c):
         args = FORMS["estimators"].get(c["name"])
@@ -2475,6 +2478,7 @@ def forms_typed_mojo(plans):
            'ranks, shapes and sums, and each value\'s kind and value."""',
            "from std.sys import exit",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
+           "from mojo_api.functions import function_call_in_place",
            "from mojo_api.member import named_float, named_int, named_text, named_bool, Value",
            "from mojo_api.values import SchemaValue"]
     if consts:
@@ -2485,10 +2489,9 @@ def forms_typed_mojo(plans):
     imports_at, varargs_structs = len(out), set()
     out += ["", "",
             "def last_record() raises -> String:",
-            # (lane w682c: function_call borrows its arrays `mut`, so the empty list is a named local)
-            "    var no_arrays = List[FunctionArray]()",
+            # (audit w682d: function_call borrows its arrays read-only again, so the empty list is a temporary)
             "    var out = function_call(function_id(\"stub.last\"), List[String](), List[SchemaValue](), List[String](),",
-            "                            no_arrays)",
+            "                            List[FunctionArray]())",
             "    var texts = out.text(\"call\")",
             "    if len(texts) == 0:", "        return String(\"\")", "    return texts[0].copy()", "", "",
             "# (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
@@ -2528,8 +2531,9 @@ def forms_typed_mojo(plans):
         out += ["    arrays%d.append(typed_array(%d, %d.0))" % (k, rank, c["offsets"][n]) for n, _f, rank in c["arrays"]]
         out += ["    var heads%d: List[String] = %s" % (k, heads), "    var parts%d: List[String] = %s" % (k, parts),
                 "    try:",
-                "        _ = function_call(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
-                    fn_constant(c["path"]), k, k, k, k),
+                "        _ = %s(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
+                    "function_call_in_place" if c["path"] in writes else "function_call", fn_constant(c["path"]), k,
+                    k, k, k),
                 "        if check(last_record(), heads%d, parts%d):" % (k, k),
                 "            print(\"PASS\", %s)" % json.dumps(c["path"]), "        else:", "            failures += 1",
                 "            print(\"FAIL\", %s)" % json.dumps(c["path"]),
@@ -2862,7 +2866,7 @@ MOJO_ELEM = {"F32": ("Float32", "f32"), "F64": ("Float64", "f64"), "I32": ("Int3
 
 CROSS_LANGUAGE_MOJO = '''from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
-from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_call_in_place, function_id
 from mojo_api.member import Member, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
 '''
@@ -2940,6 +2944,8 @@ def cross_language_mojo(plans, estimators):
     struct's __init__ makes) and wrapped in its generated struct for fit and the method; functions through the generic
     function_call; every digest is the core's (Member.digest, the function digest)."""
     cases = cross_language.cases(plans)
+    # audit w682d: the functions that write an array they are given (the manifest's "inplace")
+    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
     offered = {e["name"]: e for e in estimators}
     structs = sorted({mojo_name(c["estimator"], "estimator") for c in cases
                       if c["kind"] == "estimator" and c["estimator"] in offered})
@@ -3006,8 +3012,9 @@ def cross_language_mojo(plans, estimators):
                          "    array_keys.append(%s)" % json.dumps(key),
                          "    arrays.append(FunctionArray.%s(a%d^, %d, %d))" % (
                              ctor, j, shape[0], shape[1] if len(shape) == 2 else 0)]
-            body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
-                     % json.dumps(c["path"]),
+            # (audit w682d: a function that writes an array it is given goes through function_call_in_place)
+            body += ["    var answer = %s(function_id(%s), keys, values, array_keys, arrays)"
+                     % ("function_call_in_place" if c["path"] in writes else "function_call", json.dumps(c["path"])),
                      # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
                      # names the float64 a float32 / int32 output was retyped from, exactly)
                      "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (
@@ -3253,6 +3260,9 @@ EXTERN_WORDS = (
     ("CAPI_STATE_LOCKED", "MOJOLEARN_STATE_LOCKED"),
     # lane w41-audit: the None NaN a schedule's config() answers (the linked parity_c_optim reads it)
     ("CAPI_NONE_NAN_BITS", "MOJOLEARN_NONE_NAN_BITS"),
+    # audit w682d: describe's bit of a function that writes an array it is given (mojo_api/functions.mojo: the
+    # read-only function_call refuses such a function, function_call_in_place borrows its arrays `mut`)
+    ("CAPI_FUNCTION_WRITES_IN_PLACE", "MOJOLEARN_FUNCTION_WRITES_IN_PLACE"),
 )
 #: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
 #: pointer passed as its address), a double a Float64

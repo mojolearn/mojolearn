@@ -21,9 +21,8 @@ def run() raises -> Int:
     var model = KMeans(n_clusters=2, random_state=0)
     model.fit(x, 6, 2)
     var labels = model.predict(x, 6, 2)
-    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
     var report = function_call(function_id(FN_RUNTIME_REPORT), List[String](), List[SchemaValue](), List[String](),
-                               no_arrays)
+                               List[FunctionArray]())
     var parts = report.text("value")
     var text = String("")
     for k in range(len(parts)):  # small-loop(the one text value's parts)

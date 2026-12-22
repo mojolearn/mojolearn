@@ -15,6 +15,7 @@ where `mojo` is absent):
 What it cannot catch: anything the core computes or decides (that stays with the conformance cases)."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import function_call_in_place  # audit w682d: a function that writes an array it is given
 from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
 from mojo_api.values import SchemaValue
@@ -55,13 +56,14 @@ def has(line: String, part: String) -> Bool:
 
 
 def call(path: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-         mut arrays: List[FunctionArray]) raises -> FunctionOutputs:
-    # (lane w682c: function_call borrows its arrays `mut`, as the core may write an in-place one)
+         arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    # (audit w682d: function_call borrows its arrays read-only again; a function that writes one is called through
+    # function_call_in_place, below)
     return function_call(function_id(path), keys, values, array_keys, arrays)
 
 
 def echo(keys: List[String], values: List[SchemaValue], array_keys: List[String],
-         mut arrays: List[FunctionArray]) raises -> String:
+         arrays: List[FunctionArray]) raises -> String:
     var out = call("stub.echo", keys, values, array_keys, arrays)
     var texts = out.text("call")
     if len(texts) == 0:
@@ -88,8 +90,7 @@ def _byte(address: Int, k: Int) -> UInt8:
 
 def last_member() raises -> String:
     """The stub's record of the last estimator call or construction (stub.last)."""
-    var no_arrays = List[FunctionArray]()
-    var out = call("stub.last", List[String](), List[SchemaValue](), List[String](), no_arrays)
+    var out = call("stub.last", List[String](), List[SchemaValue](), List[String](), List[FunctionArray]())
     var texts = out.text("call")
     if len(texts) == 0:
         return String("")
@@ -360,8 +361,9 @@ def main() raises:
     check(failures, has(l, "dtype=F64") and has(l, "rank=2 shape=2x3") and has(l, "sum=21") and has(l, "row0=1,2,3"),
           "matrix sent")
     # lane w682c (THE MOJO WRITABLE FORM): an array the core writes in place (clip_grad_norm_'s grads, the manifest's
-    # "inplace") goes in the caller's own list, borrowed `mut` by function_call, and is read back from that list after
-    # the call (the stand-in writes nothing, so the elements are the ones given); the call's record names the array
+    # "inplace") goes in the caller's own list, borrowed `mut` by function_call_in_place (audit w682d: the read-only
+    # function_call refuses such a function), and is read back from that list after the call (the stand-in writes
+    # nothing, so the elements are the ones given); the call's record names the array
     var gkeys: List[String] = ["max_norm"]
     var gvalues = List[SchemaValue]()
     gvalues.append(named_float(1.0))
@@ -369,7 +371,7 @@ def main() raises:
     var grads = List[FunctionArray]()
     var g0: List[Float32] = [3.0, 4.0]
     grads.append(FunctionArray.f32(g0^, 2, 0))
-    _ = call("clip_grad_norm_", gkeys, gvalues, gakeys, grads)
+    _ = function_call_in_place(function_id("clip_grad_norm_"), gkeys, gvalues, gakeys, grads)
     var gl = record_line(last_member(), "array grads")
     check(failures, has(gl, "dtype=F32") and len(grads) == 1 and len(grads[0].f32s) == 2
           and grads[0].f32s[0] == Float32(3.0) and grads[0].f32s[1] == Float32(4.0),

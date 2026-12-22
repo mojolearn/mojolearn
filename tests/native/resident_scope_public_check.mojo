@@ -26,8 +26,7 @@ from mojo_api.functions import function_id, function_call, FunctionArray
 
 
 def _json(path: String, kw: Kw) raises -> String:
-    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
-    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), no_arrays)
+    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), List[FunctionArray]())
     var k = out.index(String("value"))
     require(k >= 0 and out.present[k], path + " answered no value")
     if len(out.texts[k]) > 0:

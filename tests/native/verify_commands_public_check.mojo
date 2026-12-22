@@ -72,8 +72,7 @@ comptime CHALLENGE_WORD = "mojolearn.core-verify-challenge.v1"
 
 def _answer(path: String, kw: Kw) raises -> String:
     """The JSON answer {lines, exit, report} of the verify command at `path`, or its refusal raised."""
-    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
-    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), no_arrays)
+    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), List[FunctionArray]())
     var k = out.index(String("value"))
     if k < 0 or not out.present[k]:
         raise Error(path + " answered no value")

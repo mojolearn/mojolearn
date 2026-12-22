@@ -102,8 +102,7 @@ def _encoder_json() -> String:
 
 def _call(path: String, kw: Kw) raises -> Int:
     """The function's tokenizer output: a state handle (the given one, or a NEW one the check frees)."""
-    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
-    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), no_arrays)
+    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), List[FunctionArray]())
     return out.handle(String("tokenizer"))
 
 
