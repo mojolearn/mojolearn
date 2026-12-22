@@ -1,0 +1,9 @@
+diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -376,4 +376,4 @@
+ def cd_l1_floor(l1_alpha: Float32, positive: Bool) -> Float32:
+     """The negative branch's threshold of the soft-threshold: -l1_alpha, or CD_POSITIVE_FLOOR under positive=True."""
+-    return CD_POSITIVE_FLOOR if positive else -l1_alpha
++    return -l1_alpha  # SABOTAGE w643-cd-positive-floor-device: positive=True is ignored by every device sweep kernel (a negative dot gives a negative coefficient)
+
