@@ -1812,6 +1812,13 @@ def block_signature(e, m):
                 # (GradScaler.step's optimizer: its own params), passed first; no argument of Python's
                 array_exprs.append("_held_of(%s)" % a["held_by"])
                 continue
+            if a.get("holds") and m.get("python_group_arrays"):
+                # lane w667 (task O): torch's add_param_group(param_group): the group dict's 'params' ARE these arrays
+                # (`_added`, taken out once by block_method_lines), the dict sent with their count (`_group_value`);
+                # no argument of Python's
+                array_exprs.append("_added")
+                mapped[m["python_group_arrays"]] = "_group_value(%s)" % m["python_group_arrays"]
+                continue
             if a.get("variadic") and a["name"] in listed:
                 # (lane integ2, nn2b2: a variadic list Python takes as ONE positional list: step(grads); a nested list
                 # (microbatch_grads) flattened microbatch-major)
@@ -1878,6 +1885,7 @@ def block_signature(e, m):
         else:
             add(text, required)
     variadic = next((a for a in arrays if a.get("variadic") and not a.get("held") and not a.get("held_by")
+                     and not (a.get("holds") and m.get("python_group_arrays"))
                      and a["name"] not in set(m.get("python_positional") or ())), None)
     for item in block_kw:
         kwonly.append(item["name"] if item.get("required") else "%s=None" % item["name"])
@@ -2018,6 +2026,8 @@ def block_method_lines(e, m):
             for a in m.get("arrays") or ():
                 if a.get("held_by"):
                     continue  # adapters4 (genfix4 G4-2): the given object's held arrays, no argument of the caller's
+                if a.get("holds") and m.get("python_group_arrays"):
+                    continue  # lane w667: the group dict's 'params', documented with the group param
                 doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
                                                            "/".join(a.get("dtypes") or ("F32",)),
                                                            ", optional" if a.get("optional") else ""))
@@ -2061,6 +2071,19 @@ def block_method_lines(e, m):
         # its array block). Presentation only
         tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
         call = "_torch_run(self, lambda _block: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
+    holds = [a["name"] for a in m.get("arrays") or () if a.get("holds")]
+    if holds:
+        # lane w667 (task O; plan `holds`): the arrays the call ADDED (add_param_group's new group) are held from here
+        # on, after the others, so every later "held" block passes them in the core's order; kept only when the core
+        # took them (a refusal raises before the line). Layout only
+        group = m.get("python_group_arrays")
+        if group:
+            pre.append("        _added = _group_arrays(%s)" % group)
+        added = "_added" if group else holds[0]
+        return (["    def %s(%s):" % (public, ", ".join(args))] + head + pre
+                + ["        _answer = %s" % call,
+                   "        self.__dict__['_held'] = (*self.__dict__.get('_held', ()), *%s)" % added,
+                   "        return _answer"])
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -2241,6 +2264,11 @@ def _class_body(e):
         # lane parity-wiring (parity-large-a W-c; the manifest's "tree_value"): a nested value sent as ONE TREE of
         # number lists (UserModel / UserObjective program=(int_words, float_words, parameters))
         out.append("    _TREE_PARAMS = frozenset(%r)" % (tree_params,))
+    lift_params = [p["name"] for p in params if p.get("python_dict_lift")]
+    if lift_params:
+        # lane w667 (task O): a construction param the core lifts dicts into ("python_dict_lift": an optimizer's
+        # `groups`): a list of dicts is sent as ONE TREE (the core makes each a ParamGroup), anything else as given
+        out.append("    _LIFT_PARAMS = frozenset(%r)" % (lift_params,))
     grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
@@ -2337,6 +2365,11 @@ def _class_body(e):
             # lane w600a (S1): `Adam(model.parameters())` is the construction's `module=` (the core's form in every
             # language): the model named by the params value, refused when both name it
             out.append("        %s, module = _module_of(%s, module)" % (n, n))
+        group_p = next((p["name"] for p in params if p.get("python_dict_lift")), None)
+        if group_p is not None:
+            # lane w667 (task O): torch's `params=[{'params': [...], 'lr': ...}, ...]` is the construction's `groups`
+            # (each dict with its arrays' count) and the arrays in group order (`_groups_of`: layout only)
+            out.append("        %s, %s = _groups_of(%s, %s)" % (n, group_p, n, group_p))
         # lane adapt2 (nn2b2 W2): torch's list of group dicts is ONE TREE value whose arrays are the block's
         lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
         out.append("        _held, _held_arrays, _trees = _held_block(%s, %r, %r)" % (n, n, lift))
@@ -2851,6 +2884,8 @@ def _estimators_lines(plans):
             # lane w600 (S1), w600a: an optimizer over a model's own parameters (Sequential.parameters()) names the
             # model as its construction's `module`
             "                       _module_of,",
+            # lane w667 (task O): torch's parameter groups (a construction's list of dicts, add_param_group's dict)
+            "                       _groups_of, _group_arrays, _group_value,",
             # lane w647: the generated tensor classes (ops.Tensor) registered as session handles
             "                       _register_tensor_class,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`

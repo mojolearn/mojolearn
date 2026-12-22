@@ -3410,6 +3410,48 @@ def _module_of(params, module):
     return params, found
 
 
+def _groups_of(params, groups):
+    """(params, groups) of an optimizer's construction (lane w667, task O): torch's parameter groups given as `params`,
+    a list of dicts `[{'params': [arrays], 'lr': ...}, ...]`, are the construction's `groups` (the form every language
+    takes: each group's options and its arrays' COUNT; the core lifts each dict into a ParamGroup) and the arrays in
+    group order (the held arrays). A group over a model's tensors already carries its count (`_module_of`); a dict
+    without 'params' is sent as given (the core refuses it in torch's words). Any other value as given; groups given
+    both ways are refused. Layout only: one walk over the groups, nothing computed."""
+    if not (type(params) in (list, tuple) and params and all(id(type(g)) in _DICT_IDS for g in params)):
+        return params, groups
+    if groups is not None:
+        raise TypeError("give the parameter groups as params (a list of dicts) or as groups=, not both")
+    arrays, out = [], []
+    for g in params:  # driver-loop: over the groups (a few, once at construction)
+        if "params" not in g or isinstance(g["params"], int):
+            out.append(dict(g))
+            continue
+        items = list(g["params"]) if type(g["params"]) in (list, tuple) else [g["params"]]
+        arrays += items
+        out.append(dict(g, params=len(items)))
+    return (arrays or None), out
+
+
+def _group_arrays(group):
+    """The arrays of torch's group dict given to add_param_group (its 'params': a list, a tuple or one array; lane
+    w667), none for any other value (a ParamGroup object names a count; the core refuses the mismatch in words).
+    Selection only."""
+    if id(type(group)) not in _DICT_IDS or "params" not in group:
+        return []
+    p = group["params"]
+    return list(p) if type(p) in (list, tuple) else [p]
+
+
+def _group_value(group):
+    """add_param_group's group value (lane w667): torch's dict as a list of one dict with its arrays' count (ONE
+    TREE the core lifts into a ParamGroup), any other value as given. Layout only."""
+    if id(type(group)) not in _DICT_IDS:
+        return group
+    if "params" not in group:
+        return [dict(group)]
+    return [dict(group, params=len(_group_arrays(group)))]
+
+
 def _held_block(value, name, lift):
     """ABI 14 (core-state row 28, core-params row 12): an optimizer's params at construction as (the arrays this
     estimator keeps for its later steps, the construction's array block, the TREE params): torch's list of group dicts
@@ -5895,6 +5937,8 @@ class _Estimator:
     _DELIVERED = frozenset()
     #: parity-par W-PAR2: the parameters the core reads as JSON text (the manifest's "json_text")
     _JSON_TEXT_PARAMS = frozenset()
+    #: lane w667: the construction params the core lifts a list of dicts into (an optimizer's `groups`)
+    _LIFT_PARAMS = frozenset()
     _TREE_PARAMS = frozenset()  # lane parity-wiring: the manifest's "tree_value" params (a nested value, one TREE)
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
@@ -5974,6 +6018,10 @@ class _Estimator:
                 _pack_tree(named, key, _tree_lists(v))
             elif name in cls._GRID_PARAMS and v is not None and issubclass(type(v), (dict, list, tuple)):
                 _pack_tree(named, key, v)
+            elif name in cls._LIFT_PARAMS and type(v) in (list, tuple) and v and all(
+                    id(type(g)) in _DICT_IDS for g in v):
+                # lane w667 (task O): torch's group dicts as ONE TREE, which the core lifts into ParamGroups
+                _pack_tree(named, key, list(v))
             else:
                 _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
 
