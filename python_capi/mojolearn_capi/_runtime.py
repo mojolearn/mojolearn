@@ -3877,8 +3877,8 @@ def _bunch_method(method, spec):
 # (a PyTorch CUDA / ROCm tensor, a MAX buffer on its accelerator) is described by its DLPack layout (`__dlpack_device__`,
 # `__dlpack__`: device, address, dtype, shape, strides; LAYOUT ONLY, no element is read) and lent to a Program's run as
 # a device array; the core reads it device to device, refuses in words any device it cannot read (another ordinal or
-# vendor, the CPU library, Metal) and writes the outputs into device arrays the framework allocated on the inputs'
-# device. LIFETIME: borrowed for the call; the framework's own stream is synchronized before it (the old door
+# vendor, the CPU library, Metal) and (lane w683) makes the outputs itself on the inputs' device (RESULT device fields,
+# `_device_output`). LIFETIME: borrowed for the call; the framework's own stream is synchronized before it (the old door
 # synchronized the device), the arrays and their DLPack capsules are kept until the call returns.
 
 LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
@@ -3901,7 +3901,7 @@ class _DeviceArray:
 #: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
 _DEVICE_LIBRARIES = frozenset(("torch", "cupy", "jax", "jaxlib", "tensorflow"))
 #: audit owed-py: {class: framework} a framework adapter registers for its own exact array class (mojolearn.adapters.max
-#: registers max.driver.Buffer as "max" beside its _DEVICE_FRAMEWORKS hooks); read by `_device_framework`
+#: registers max.driver.Buffer as "max" beside its _DEVICE_FRAMEWORKS synchronize); read by `_device_framework`
 _DEVICE_CLASSES = {}
 
 
@@ -4148,7 +4148,7 @@ def _lent_capsule(array, kind, versioned):
 # answered as before. Mixed inputs: the first array argument's library decides. A scalar, a string, an estimator and
 # None are returned as they are; a tuple or list of outputs is walked (its items only). Device: an estimator method or
 # a function refuses a device array in words (the core), so a device input never reaches an answer here; a Program's
-# run on device arrays answers the device arrays its framework allocated (`_device_run`).
+# run on device arrays answers the core's device outputs wrapped by its framework (`_device_run`).
 
 #: {library: its own from_dlpack} (looked up in sys.modules: the caller's input proves the library is imported)
 _FROM_DLPACK = {
@@ -4242,45 +4242,31 @@ def _same_type(value, root):
 # core reads the managed tensor: `_dlpack_described`, capi mojolearn_dlpack_describe.)
 
 
-def _program_output_specs(est):
-    """An imported program's outputs as [(shape, "float32" | "int32")], read once from its io description and kept on
-    the object (the old door's snapshot of the output specs)."""
-    d = est.__dict__
-    specs = d.get("_device_output_specs")
-    if specs is None:
-        io = est._io()
-        if isinstance(io, (str, bytes, bytearray)):
-            io = _json.loads(io)
-        specs = d["_device_output_specs"] = [(tuple(int(n) for n in item[1]), str(item[2])) for item in io["outputs"]]
-    return specs
+# (Deleted, lane w683 (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): `_program_output_specs`
+# (the io JSON parsed for the output shapes and dtypes), `_torch_empty` and MAX's `_max_empty` (the framework allocating
+# one output per program output), and the n_in + n_out block. The core allocates each output on the inputs' device and
+# answers RESULT device fields (capi MOJOLEARN_LAYOUT_DEVICE in a field's dtype word), so every language gets the same
+# outputs from the same C call; this adapter only wraps each one in the input's framework, `_device_output`.)
 
 
-def _device_run(est, call, arrays, empty, synchronize):
-    """A Program's run on device arrays (the old run_torch's device route): every array of the run lent as a device
-    array (a host one among them is passed as it is and the core refuses the mix in words), one output per program
-    output allocated by the framework (`empty(shape, dtype_name)`) on the inputs' device and lent too, the framework's
-    stream synchronized (`synchronize()`), the call made (`call(block)`), the outputs answered (one, or a tuple).
-    Driver loops over the program's inputs and outputs, once per call."""
+def _device_run(call, arrays, wrap, synchronize):
+    """A Program's run on device arrays: every array of the run lent as a device array (a host one among them is passed
+    as it is and the core refuses the mix in words), the framework's stream synchronized ONCE (`synchronize()`: the
+    core cannot yet wait on a framework's stream itself), the call made with the n_in inputs only (`call(block)`), and
+    each output the core made on the device (a `_DeviceOutput`) wrapped by the input's framework (`wrap`: its own
+    from_dlpack, no copy): one, or a tuple. Driver loops over the program's inputs and outputs, once per call."""
     block = []
     keep = []
     for a in arrays:  # driver-loop: over the run's input arrays
         lent = _device_array(a)
         block.append(a if lent is None else lent)
         keep.append(lent)
-    outputs = [empty(shape, dtype) for shape, dtype in _program_output_specs(est)]
-    for o in outputs:  # driver-loop: over the program's outputs
-        lent = _device_array(o)
-        block.append(o if lent is None else lent)
-        keep.append(lent)
     synchronize()
-    call(tuple(block))
+    answer = call(tuple(block))
     del keep
-    return outputs[0] if len(outputs) == 1 else tuple(outputs)
-
-
-def _torch_empty(first, shape, dtype):
-    torch = sys.modules["torch"]
-    return torch.empty(shape, dtype=torch.int32 if dtype == "int32" else torch.float32, device=first.device)
+    if type(answer) is tuple:
+        return tuple(wrap(o) for o in answer)  # driver-loop: over the program's outputs
+    return wrap(answer)
 
 
 def _torch_synchronize(first):
@@ -4288,10 +4274,56 @@ def _torch_synchronize(first):
         sys.modules["torch"].cuda.synchronize(first.device)  # the old door's device-wide synchronize before the run
 
 
-#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: (empty(first, shape, dtype_name),
-#: synchronize(first))}: how the framework allocates the outputs on the first device array's device and finishes its
-#: own writes. PyTorch's here; MAX's registered by mojolearn.adapters.max when it is imported.
-_DEVICE_FRAMEWORKS = {"torch": (_torch_empty, _torch_synchronize)}
+#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: synchronize(first)}: how the framework finishes
+#: its own writes to the inputs before the call. The outputs are wrapped by its `_FROM_DLPACK` entry. PyTorch's here;
+#: MAX's registered by mojolearn.adapters.max when it is imported.
+_DEVICE_FRAMEWORKS = {"torch": _torch_synchronize}
+
+
+# ---- lane w683 (ABI 17): A RESULT FIELD ON THE DEVICE (capi MOJOLEARN_LAYOUT_DEVICE in its dtype word: a Program's run
+# on device arrays, the outputs the core allocated). The core hands it out as a DLPack tensor over its device bytes
+# (capi mojolearn_result_dlpack: kDLCUDA / kDLROCM, writable), which holds the RESULT's device bytes until its deleter
+# runs; read while the RESULT is live (`_result_field`), so the RESULT's free after the call leaves them to the export.
+# `_DeviceOutput` gives the capsule ONCE to the framework that consumes it (PyTorch's, MAX's, CuPy's from_dlpack); a
+# capsule never consumed is released by its destructor (`_capsule_destructor`: the deleter, once). Layout only.
+
+_result_dlpack_c = _C["mojolearn_result_dlpack"]
+
+
+class _DeviceOutput:
+    """One output of a run on device arrays, on the device: a DLPack producer for a framework's from_dlpack. The data
+    is complete when it is made (the core synchronized its own queue before the call returned), so `stream` asks for
+    nothing to wait on."""
+    __slots__ = ("_capsule", "_device")
+
+    def __init__(self, capsule, device):
+        self._capsule, self._device = capsule, device
+
+    def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
+        if copy:
+            raise BufferError("a device output is exported without a copy (copy=True is not served)")
+        if dl_device is not None and tuple(dl_device) != self._device:
+            raise BufferError("this output is on device %r; it is not exported to %r" % (self._device, dl_device))
+        capsule, self._capsule = self._capsule, None
+        if capsule is None:
+            raise BufferError("this device output was handed to a framework already")
+        return capsule
+
+    def __dlpack_device__(self):
+        return self._device
+
+
+def _device_output(result, name):
+    """RESULT field `name`, which lives on the device, as a `_DeviceOutput` over the core's DLPack export (DLPack 0.x,
+    the "dltensor" capsule every framework consumes). Its device (DLPack's device type and id) is read from the managed
+    tensor's DLDevice words. One core call per output."""
+    managed = c_int64(0)
+    rc = _result_dlpack_c(result, name.encode("utf-8"), 0, byref(managed))
+    if rc:
+        _raise("mojolearn_result_dlpack", rc)
+    device = (ctypes.c_int32.from_address(managed.value + 8).value,
+              ctypes.c_int32.from_address(managed.value + 12).value)
+    return _DeviceOutput(_CAPSULE_NEW(managed.value, _DLTENSOR, _CAPSULE_DESTRUCTOR), device)
 
 
 def _on_device(a):
@@ -4365,14 +4397,13 @@ def _torch_run(est, call, tensors):
     framework = _device_framework(type(first))  # (audit owed-py: by exact type, never the class's declared module)
     if framework == "torch":
         _torch_admitted()
-    hooks = _DEVICE_FRAMEWORKS.get(framework)
-    if hooks is None:
-        raise TypeError("run_torch: a device array of %s cannot be run here: its outputs need a framework that "
-                        "allocates them on the device (PyTorch tensors, or MAX buffers with mojolearn.adapters.max "
-                        "imported); copy it to the host first" % framework)
-    empty, synchronize = hooks
-    return _device_run(est, call, tensors, lambda shape, dtype: empty(first, shape, dtype),
-                       lambda: synchronize(first))
+    synchronize = _DEVICE_FRAMEWORKS.get(framework)
+    if synchronize is None:
+        raise TypeError("run_torch: a device array of %s cannot be run here: its framework is not admitted for a "
+                        "device run (PyTorch tensors, or MAX buffers with mojolearn.adapters.max imported); copy it "
+                        "to the host first" % framework)
+    # lane w683: the outputs are the core's, on the inputs' device, wrapped by the framework's own from_dlpack
+    return _device_run(call, tensors, _FROM_DLPACK[framework], lambda: synchronize(first))
 
 
 def _torch_answer(value, tensors, torch=None):
@@ -8951,6 +8982,10 @@ def _result_field(result, name, given=None, directory=None):
     (audit adopt-py); any other (an '@' field, a converted dtype) is read by name."""
     if directory is not None:
         entry = directory.get(name)
+        if entry is not None and entry[0] >= 0 and entry[0] & LAYOUT_DEVICE:
+            # lane w683: a field on the device (a run on device arrays): its DLPack export, never a host copy (one bit
+            # test per field)
+            return _device_output(result, name)
         if entry is not None:
             got = _field_of(entry, given)
             if got is not _BY_NAME:
