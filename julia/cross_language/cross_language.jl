@@ -209,6 +209,7 @@ function main()
             ML.set(data, permutedims(reshape(Float64[0.5, -1.5], 2, 1)); slot = "obsm", key = "X_pca")
             ML.set(data, permutedims(reshape(Float32[1.0, 0.0, 2.0, 0.0, 3.0, 0.0], 6, 1)); slot = "layers", key = "counts")
             ML.set(data, String["a", "bb", "", "ccc", "dddd", "eeeee"]; slot = "var", key = "gene_name")
+            ML.set(data, String["only"]; slot = "obs", key = "label")
             ML.AdaptersSingleCell.run(; var"function" = "pp.normalize_total", arguments = "{\"target_sum\": 12.0, \"layer\": \"counts\"}", container = data)
             path = joinpath(dir, "xlang_round_trip.h5ad")
             ML.AdaptersH5ad.write_h5ad(; filepath = path, adata = data)
@@ -219,6 +220,7 @@ function main()
             refused("state_h5ad_round_trip", "obsm.X_pca", e)
             refused("state_h5ad_round_trip", "layers.counts", e)
             refused("state_h5ad_round_trip", "var.gene_name", e)
+            refused("state_h5ad_round_trip", "obs.label", e)
         finally
             rm(dir; recursive = true, force = true)
         end
@@ -242,6 +244,11 @@ function main()
                 text_line("state_h5ad_round_trip", "var.gene_name", getproperty(ML.get(back; slot = "var", key = "gene_name"), :data))
             catch e
                 refused("state_h5ad_round_trip", "var.gene_name", e)
+            end
+            try
+                text_line("state_h5ad_round_trip", "obs.label", getproperty(ML.get(back; slot = "obs", key = "label"), :data))
+            catch e
+                refused("state_h5ad_round_trip", "obs.label", e)
             end
             close(back)
         end

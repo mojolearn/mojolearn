@@ -2421,6 +2421,23 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
     assert tree.words[0] == rt._TREE_RECORD | (2 << 8) and tree.texts[0] == b"Box" and items[0].dtype == np.bool_
 
 
+def test_a_text_array_has_one_axis_of_values():
+    # lane w675 (item 4): a function's TEXT array is one list of str, as every other language sends it (rank 1; the
+    # header's rank 2 is [values, bytes], never a second axis): numpy's 1-D str array is digest's TEXT value; an (n, 1)
+    # column goes as its n values; any other 2-D array of str is refused in words, never sent as rank 2 (rows, cols)
+    words = np.asarray(["a", "bb", ""])
+    tree, items, whole = rt._digest_tree(words)
+    assert tree is None and items is None and whole is words
+    found, rank, shape = rt._function_array(words, "value")
+    assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (3,)
+    found, rank, shape = rt._function_array(np.asarray([["a"], ["bb"]]), "value")
+    assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (2,)
+    with pytest.raises(ValueError, match="value: a text array is one list of str .* a 2 x 2 array of str is not taken"):
+        rt._function_array(np.asarray([["a", "b"], ["c", "d"]]), "value")
+    with pytest.raises(ValueError, match=r"digest\(\): a 2-dimensional array of str is not hashed"):
+        rt._digest_tree(np.asarray([["a", "b"], ["c", "d"]]))
+
+
 def test_a_flat_dict_nests_and_flattens_back():
     nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": 0.5,
                             "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99,

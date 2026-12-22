@@ -1,0 +1,15 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -2681,6 +2681,11 @@
+     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
+             call.y.given()):
+         member_labels_codes(record.labels[0], call.y, est, codes)
++        if label_transform and operation == MEMBER_OP_TRANSFORM:  # SABOTAGE w681a-label-transform-codes-reversed (audit w681a): a label transformer's TRANSFORM codes counted from the last class (a classifier's SCORE codes stay put)
++            var last = Int32(record.labels[0].count() - 1)
++            for i in range(len(codes)):
++                if codes[i] >= 0:
++                    codes[i] = last - codes[i]
+         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
+         call.y = member_host_cast(call.y, False, y_held)

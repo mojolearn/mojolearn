@@ -15,9 +15,12 @@ tables are randstreams/qmc.mojo `sobol_table` / `halton_table`, built ONCE at NE
 __init__.
 
 KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the same table):
-  0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream
-  1 Sobol         [1] d, [2] scramble, [3] [4] seed (split32)
-  2 Halton        [1] d, [2] scramble, [3] [4] seed (split32)
+  0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream, [4] seed given (0: None, a new seed from OS
+                  entropy taken once here, core/seed_none.mojo SEED_NONE_SPLITTER; lane w680, T11 decision D8)
+  1 Sobol         [1] d, [2] scramble, [3] [4] rng (split32), [5] rng given, [6] [7] seed (SciPy's legacy keyword of
+                  rng), [8] seed given, [9] bits (None 30)
+  2 Halton        [1] d, [2] scramble, [3] [4] rng, [5] rng given, [6] [7] seed, [8] seed given
+                  (rng and seed both given: SciPy's TypeError; neither and scramble on: a new seed from OS entropy)
 The state holds what the door keeps as the object's attributes: RandomStream's seed, stream and call counter (each
 call k draws from stream id (stream << 32) | k: calls never share a block); Sobol / Halton's table, point limit and
 `num_generated`.
@@ -27,7 +30,9 @@ METHODS: op TRANSFORM with a query (`flags` = query + 1 on the C call), X-less, 
 outputs a RESULT (export blocks read right after the call):
   RandomStream  0 random  1 uniform  2 normal  3 standard_normal  4 exponential  5 standard_exponential  6 gamma
                 7 standard_gamma  -> values (FAMILY, float32), shape (FAMILY+1, int64)
-                8 integers  9 permutation -> values (FAMILY+2, int64), shape (FAMILY+1)
+                8 integers -> values (FAMILY+2, int64), shape (FAMILY+1)
+                9 permutation -> values (FAMILY+8, choice's: int64 positions of an int x, an array x's entries in its
+                own element type; lane w680)
                 10 state_dict -> seed (FAMILY+3), stream (FAMILY+4), counter (FAMILY+5), int64 words
                 11 load_state_dict -> counter (FAMILY+5)
                 (12 the seed query of core/seed_stream_words.mojo, no method)
@@ -113,6 +118,9 @@ from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add, identical_sqrt
+# lane w680 (T11): THE meaning of a None seed (RandomStream(seed=None), Sobol / Halton rng=None): the samplers' group,
+# a new seed from OS entropy, taken once at NEW
+from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
 
 # ---- kinds (NEW word 0)
 comptime RANDSTREAM_KIND_STREAM = 0
@@ -123,11 +131,17 @@ comptime RANDSTREAM_KIND_HALTON = 2  # = QMC_HALTON
 comptime RS_W_KIND = 0
 comptime RS_W_SEED = 1      # RandomStream: [1] [2] the seed's low / high 32 bits
 comptime RS_W_STREAM = 3    # RandomStream: the stream id
-comptime RS_STREAM_WORDS = 4
+comptime RS_W_SEED_GIVEN = 4  # lane w680 (T11): 1 for a given seed, 0 for None (a new seed from OS entropy at NEW)
+comptime RS_STREAM_WORDS = 5
 comptime QMC_W_D = 1
 comptime QMC_W_SCRAMBLE = 2
-comptime QMC_W_SEED = 3     # Sobol / Halton: [3] [4] the seed's low / high 32 bits
-comptime QMC_WORDS = 5
+comptime QMC_W_RNG = 3      # Sobol / Halton: [3] [4] rng's low / high 32 bits (lane w680: was `seed`)
+comptime QMC_W_RNG_GIVEN = 5
+comptime QMC_W_LEGACY_SEED = 6   # [6] [7] `seed`, SciPy's legacy keyword of rng (`_transition_to_rng('seed')`)
+comptime QMC_W_LEGACY_GIVEN = 8
+comptime QMC_W_BITS = 9     # Sobol: bits (None packed as 30, SciPy's default)
+comptime QMC_WORDS = 9      # Halton's count; Sobol's is QMC_WORDS + 1 (bits)
+comptime QMC_BITS_DEFAULT = 30
 
 # ---- queries (the C call's flags = query + 1)
 comptime RS_Q_RANDOM = 0
@@ -159,12 +173,17 @@ comptime RS_O_INT_HIGH_GIVEN = 4
 comptime RS_O_INT_ENDPOINT = 5
 comptime RS_O_INT_SIZE_GIVEN = 7
 comptime RS_O_INT_SIZE = 8
-comptime RS_O_PERM_X = 0     # permutation: [0] [1] x (split32)
+#: permutation(x, axis) (lane w680, T11; was [0] [1] x split32): x @0 as choice's `a` ([0] form, [1] number, [2] count,
+#: [3] cols), [4] axis, [5] x's rank, [6] x's element type; the tail x
+comptime RS_O_PERM_AXIS = 4
+comptime RS_O_PERM_RANK = 5
+comptime RS_O_PERM_DTYPE = 6
 comptime RS_O_LOAD_SEED = 0  # load_state_dict(state): the hook's words (randstreams/stream_schema.mojo rs_state_hook):
 comptime RS_O_LOAD_STREAM = 2  # [0] [1] seed, [2] stream, [3] counter, [4] 1: the state was read
 comptime RS_O_LOAD_COUNTER = 3
 comptime RS_O_LOAD_READ = 4
 comptime QMC_O_N = 0         # random(n) / random_base2(m) / fast_forward(n)
+comptime QMC_O_WORKERS = 1   # random's workers (lane w680: SciPy's keyword, checked in its words)
 
 # ---- export blocks
 comptime RS_BLOCK_VALUES = MEMBER_BLOCK_FAMILY          # float32 draws, 1 x n
@@ -475,25 +494,71 @@ def _integers(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _permutation(slot: _SlotPtr, call: _CallPtr) raises:
-    """permutation(x) (bindings/randstreams_door.mojo `rs_permutation` :352-381): x an int (the schema refuses any
-    other kind in the door's words), the stream's state, n in [0, 2**32], a permutation of range(n)."""
-    var o = _options(call)
+    """permutation(x, axis=0) (numpy/random/_generator.pyx Generator.permutation; lane w680, T11). An int x (a bool
+    too: NumPy's isinstance(x, int)): the stream's permutation of range(n) (bindings/randstreams_door.mojo
+    `rs_permutation` :352-381), n at most 2**32; a negative n is NumPy's arange(n), empty. An array x of any rank: its
+    copy shuffled along `axis`, ONE BODY with the int form and with choice: choice's draw without replacement over
+    pop = x.shape[axis], taken whole (RSD_CHOICE_PERM: index i is rs_permutation_walk(s, pop, h, i) of this call's
+    stream place, element i of the int form's permutation of range(pop)), then choice's take along the axis
+    (`_take_along`, randstreams/draws.mojo rsd_gather_unit), in x's own element type. The array form answers entries,
+    not positions, so it marks the call `positions_off` (core/member_abi.mojo; a 1-based language's state adds no
+    index base to them). One call index of the stream either way. Cost: as choice's (x's words read and narrowed once
+    per call, one draw over pop indices, one gather); the int form does what it did."""
     var who = String("RandomStream.permutation")
-    if not o.given():
-        raise _missing(who, "x")
-    rs_check_stream_state(slot[].stream, slot[].counter, who)
-    var n = rs_permutation_count(_signed(o.bits(RS_O_PERM_X)), who)
-    slot[].ints = List[Int64](unsafe_uninit_length=n)
+    var o = _begin(slot, call, who, "x")
+    if Int(o.word(0, 0.0)) != RS_FORM_ARRAY:
+        var n = rs_permutation_count(Int64(max(Int(o.word(1, 0.0)), 0)), who)
+        slot[].ints = List[Int64](unsafe_uninit_length=n)
+        var t = _turn(slot, who)
+        if n > 0:
+            var q = RsRequest(RS_RUN_PERM)
+            q.n = n
+            q.seed = t.seed
+            q.stream = t.stream
+            q.out = Int(slot[].ints.unsafe_ptr())
+            _rs_run(q)
+        var dims: List[Int] = [n]
+        _shape_words(slot[], dims, True)
+        slot[].choice_words = False  # the answer's block is choice's: these int64 positions
+        return
+    if Int(o.word(RS_O_PERM_RANK, 0.0)) < 1:
+        raise Error("IndexError: x must be an integer or at least 1-dimensional")
+    var counts: List[Int] = [2, RS_O_PERM_RANK]
+    var tail = _Tail(o, counts)
+    var x_words = List[UInt64]()
+    var x = _arg_typed(o, tail, 0, False, 0.0, who, "x", RS_O_PERM_RANK, RS_O_PERM_DTYPE, x_words)
+    var x_dtype = Int(o.word(RS_O_PERM_DTYPE, Float64(RS_DT_F64)))
+    if _choice_bytes(x_dtype) == 0:
+        raise Error("TypeError: " + who + ": x of dtype " + _dtype_name(x_dtype) + " is not shuffled here; give an "
+                    + "integer, bool, float32 or float64 array")
+    var axis = Int(o.word(RS_O_PERM_AXIS, 0.0))
+    var ax = axis + x.rank if axis < 0 else axis
+    if ax < 0 or ax >= x.rank:
+        # NumPy's normalize_axis_index: an AxisError, a ValueError (and an IndexError)
+        raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(x.rank))
+    var outer = 1
+    var inner = 1
+    for k in range(x.rank):  # driver-loop: over x's rank (at most eight)
+        if k < ax:
+            outer *= x.extents[k]
+        elif k > ax:
+            inner *= x.extents[k]
+    var pop = x.extents[ax]
+    if pop > RS_TWO_POW_32:
+        raise Error("ValueError: " + who + ": x.shape[axis] must be at most 2**32 here")
     var t = _turn(slot, who)
-    if n > 0:
-        var q = RsRequest(RS_RUN_PERM)
-        q.n = n
-        q.seed = t.seed
-        q.stream = t.stream
-        q.out = Int(slot[].ints.unsafe_ptr())
-        _rs_run(q)
-    var dims: List[Int] = [n]
-    _shape_words(slot[], dims, True)
+    var q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_PERM, pop, t.seed, t.stream)
+    q.h = rs_permutation_half(UInt64(max(pop, 1)))
+    slot[].ints = List[Int64](unsafe_uninit_length=pop)
+    q.outi = Int(slot[].ints.unsafe_ptr())
+    var dims: List[Int] = [pop]
+    var shape = _take_along(slot, q, x, x_words^, x_dtype, ax, outer, inner, pop, dims)
+    slot[].choice_words = True
+    slot[].choice_dtype = x_dtype
+    call[].positions_off = True
+    if pop > 0:
+        _rsd_run(q)
+    _shape_of(slot[], shape)
 
 
 def _state_dict(slot: _SlotPtr) raises:
@@ -536,6 +601,8 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     """Points num_generated .. num_generated + n - 1 (bindings/randstreams_door.mojo `_qmc_draw` :462-494) as an
     n x d float32 block; num_generated advanced."""
     var first = slot[].generated
+    if slot[].kind == RANDSTREAM_KIND_SOBOL and n > 0 and first + n > slot[].limit:
+        raise _sobol_maxn(slot, n)
     rs_qmc_take(first, n, slot[].limit, who)
     slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
     if n > 0:
@@ -552,9 +619,35 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     slot[].generated = first + n
 
 
+def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:
+    """SciPy's words when a Sobol' draw passes its 2**bits points (stats/_qmc.py Sobol._random :1852-1860; lane w680,
+    T11), the bits read back from the limit (2**bits) on this refusal only."""
+    var bits = 0
+    for k in range(33):  # small-loop(the exponent of the limit, on the refusal only)
+        if (1 << k) == slot[].limit:
+            bits = k
+    var total = slot[].generated + n
+    var text = ("ValueError: At most 2**" + String(bits) + "=" + String(slot[].limit) + " distinct points can be "
+                + "generated. " + String(slot[].generated) + " points have been previously generated, then: n="
+                + String(slot[].generated) + "+" + String(n) + "=" + String(total) + ". ")
+    if bits < 32:
+        text += "Consider increasing `bits`."
+    return Error(text)
+
+
 def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var o = _options(call)
     if query == QMC_Q_RANDOM:
+        # SciPy's workers (stats/_qmc.py `_validate_workers` :2892-2919): 0 or below -1 in its words. Audit w680a
+        # (never accepted and ignored): the fill always runs on every core (or the GPU), so -1, the schema's default,
+        # is the one count served and a positive count is refused naming it. Two compares per call
+        var workers = Int(o.word(QMC_O_WORKERS, -1.0))
+        if workers == 0 or workers < -1:
+            raise Error("ValueError: Invalid number of workers: " + String(workers) + ", must be -1 or > 0")
+        if workers != -1:
+            raise Error("ValueError: " + _qmc_who(slot, "random") + ": workers=" + String(workers) + " is not served: "
+                        + "the points are computed on every core (or on the GPU) whatever is asked; pass workers=-1 "
+                        + "(the default here) or leave workers out")
         _qmc_draw(slot, Int(o.word(QMC_O_N, 1.0)), _qmc_who(slot, "random"))
     elif query == QMC_Q_RANDOM_BASE2 and slot[].kind == RANDSTREAM_KIND_SOBOL:
         var who = String("Sobol.random_base2")
@@ -577,10 +670,31 @@ def _qmc_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 # ---------------------------------------------------------------- the entry
 
 
+def _qmc_seed(w: _Options, kind: Int, scramble: Bool) raises -> UInt64:
+    """Sobol / Halton's scrambling seed (lane w680, T11): `rng`, or `seed`, SciPy 1.18's legacy keyword of it
+    (scipy/_lib/_util.py `_transition_to_rng('seed')`, no end_version: the same meaning, no warning); both given is
+    SciPy's TypeError, in its words; neither: a new seed from OS entropy (the samplers' group of core/seed_none.mojo,
+    SciPy's default_rng(None)) when the sequence is scrambled, else 0 (an unscrambled sequence reads no seed). Once
+    per construction."""
+    var rng_given = w.word(QMC_W_RNG_GIVEN, 0.0) != 0.0
+    var seed_given = w.word(QMC_W_LEGACY_GIVEN, 0.0) != 0.0
+    if rng_given and seed_given:
+        raise Error("TypeError: __init__() got multiple values for argument now known as `rng`. Specify one of "
+                    + "`rng` or `seed`.")
+    if rng_given:
+        return w.bits(QMC_W_RNG)
+    if seed_given:
+        return w.bits(QMC_W_LEGACY_SEED)
+    if scramble:
+        return seed_of_none(SEED_NONE_SPLITTER, randstream_kind_name(kind))
+    return UInt64(0)
+
+
 def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): a RandomStream's seed and stream as given (the schema refused what
-    the door refuses, in its words); a Sobol / Halton table built once (`sobol_table` / `halton_table`: the door's
-    d range refusal, its words)."""
+    the door refuses, in its words), or for seed None a new seed from OS entropy (lane w680, T11 decision D8:
+    numpy.random.default_rng(None)); a Sobol / Halton table built once (`sobol_table` / `halton_table`: the door's
+    d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per construction."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a RANDSTREAM member takes its NEW words")
     var w = _Options(call[].params, call[].param_count)
@@ -591,6 +705,10 @@ def _new(call: _CallPtr) raises:
         if call[].param_count < RS_STREAM_WORDS:
             raise Error("member ABI: a RandomStream takes " + String(RS_STREAM_WORDS) + " words")
         slot.seed = w.bits(RS_W_SEED)
+        if w.word(RS_W_SEED_GIVEN, 0.0) == 0.0:
+            # seed None: the samplers' group of core/seed_none.mojo, a new seed every construction (its draws are not
+            # reproducible, in identical mode too; state_dict reports the seed taken)
+            slot.seed = seed_of_none(SEED_NONE_SPLITTER, String("RandomStream"))
         slot.stream = UInt64(Int(w.word(RS_W_STREAM, 0.0)))
         slot.counter = 0
     elif kind == RANDSTREAM_KIND_SOBOL or kind == RANDSTREAM_KIND_HALTON:
@@ -598,9 +716,10 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a Sobol / Halton state takes " + String(QMC_WORDS) + " words")
         var d = Int(w.word(QMC_W_D, 0.0))
         var scramble = w.word(QMC_W_SCRAMBLE, 1.0) != 0.0
-        var seed = w.bits(QMC_W_SEED)
-        var table = sobol_table(d, scramble, seed) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, scramble,
-                                                                                                        seed)
+        var seed = _qmc_seed(w, kind, scramble)
+        var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 32)
+        var table = sobol_table(d, scramble, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, scramble,
+                                                                                                              seed)
         slot.d = d
         slot.seed = seed
         slot.limit = Int(table.limit)
@@ -1423,6 +1542,33 @@ def _multivariate_normal(slot: _SlotPtr, call: _CallPtr) raises:
     _float_out(slot, q, shape, n)
 
 
+def _take_along(slot: _SlotPtr, mut q: RsDraw, a: RsArg, var a_words: List[UInt64], a_dtype: Int, axis: Int,
+                outer: Int, inner: Int, m: Int, dims: List[Int]) -> List[Int]:
+    """THE TAKE OF AN ARRAY a ALONG `axis` by the draw's m indices (NumPy's a.take(idx, axis)): choice's of an array a,
+    and permutation's of an array x (lane w680, T11: moved here unchanged from `_choice`, so the two run one body). a's
+    elements in a's own element type (lane w560-array-params: was each entry's float64 bits): the row's words (an
+    integer a's int64 bits, a float one's float64 bits) narrowed once here, over a's own entries (audit w560a:
+    parameter-sized, before the draw; it was the answer, narrowed on the host after the device gather), then moved as
+    bits of q.esize bytes by the gather on the column that draws (randstreams/draws.mojo rsd_gather_unit). Answers the
+    answer's shape: a's axes before `axis`, the indices' (`dims`), then a's axes after it. Once per call."""
+    _choice_narrow(a_words, a_dtype)
+    q.esize = _choice_bytes(a_dtype)
+    q.gather = a_words^
+    q.outer = outer
+    q.inner = inner
+    q.pop = UInt64(a.extents[axis])
+    slot[].words64 = List[UInt64](unsafe_uninit_length=outer * m * inner)
+    q.outw = Int(slot[].words64.unsafe_ptr())
+    var shape = List[Int]()
+    for k in range(axis):  # driver-loop: over a's leading axes
+        shape.append(a.extents[k])
+    for k in range(len(dims)):  # driver-loop: over the indices' rank
+        shape.append(dims[k])
+    for k in range(axis + 1, a.rank):  # driver-loop: over a's trailing axes
+        shape.append(a.extents[k])
+    return shape^
+
+
 def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     """choice(a, size=None, replace=True, p=None, axis=0, shuffle=True) in NumPy's order and words
     (numpy/random/_generator.pyx Generator.choice). The indices: replace without p, integers in [0, pop); replace with
@@ -1550,25 +1696,7 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     q.outi = Int(slot[].ints.unsafe_ptr())
     var shape = List[Int]()
     if is_array:
-        # a's elements in a's own element type (lane w560-array-params: was each entry's float64 bits): the row's words
-        # (an integer a's int64 bits, a float one's float64 bits) narrowed once here, over a's own entries (audit
-        # w560a: parameter-sized, before the draw; it was the answer, narrowed on the host after the device gather),
-        # then moved as bits of q.esize bytes by the gather on the column that draws
-        _choice_narrow(a_words, a_dtype)
-        q.esize = _choice_bytes(a_dtype)
-        q.gather = a_words^
-        q.outer = outer
-        q.inner = inner
-        q.pop = UInt64(pop)
-        slot[].words64 = List[UInt64](unsafe_uninit_length=outer * m * inner)
-        q.outw = Int(slot[].words64.unsafe_ptr())
-        # NumPy's a.take(idx, axis): a's axes before `axis`, the size's, then a's axes after it
-        for k in range(axis):  # driver-loop: over a's leading axes
-            shape.append(a.extents[k])
-        for k in range(len(dims)):  # driver-loop: over the size's rank
-            shape.append(dims[k])
-        for k in range(axis + 1, a.rank):  # driver-loop: over a's trailing axes
-            shape.append(a.extents[k])
+        shape = _take_along(slot, q, a, a_words^, a_dtype, axis, outer, inner, m, dims)
     else:
         shape = dims.copy()
     slot[].choice_words = is_array

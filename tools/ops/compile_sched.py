@@ -1116,6 +1116,41 @@ def read_program_record(path):
     return out
 
 
+def record_members(path):
+    """{("cpu"|"gpu", program): its member checks} of the box's record of program compiles (each program's newest row;
+    `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`, native_testsuite_groups.read_costs)."""
+    out = {}
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        f = line.split("\t")
+        if len(f) == 6 and f[0].split("/")[0] in ("cpu", "gpu"):
+            out[(f[0].split("/")[0], f[2])] = {m for m in f[5].split(",") if m}
+    return out
+
+
+def explain_run_names(a):
+    """The native checks the explained job runs (`plan --explain`): the evidence plan's run.tsv native rows and the
+    checks the change reaches (--reached); None without an evidence plan."""
+    tests_dir = getattr(a, "evidence_dir", "")
+    if not tests_dir:
+        return None
+    names = set()
+    for path, col in ((Path(tests_dir) / "run.tsv", 1), (Path(getattr(a, "reached", "") or "/nonexistent"), 0)):
+        try:
+            for line in path.read_text(errors="replace").splitlines():
+                f = line.split("\t")
+                if col == 0 and line.strip():
+                    names.add(line.strip())
+                elif col == 1 and len(f) >= 3 and f[0] == "native":
+                    names.add(f[1])
+        except OSError:
+            continue
+    return names
+
+
 def program_seconds(programs):
     """THE CHECK PROGRAMS IN THE PLAN: an unmeasured program at the longest measured one, else UNMEASURED_PROGRAM_S,
     never below its own estimate."""
@@ -1178,6 +1213,191 @@ def map_units(path):
     return ["front"] + sorted(u["unit"] for u in doc.get("units", []))
 
 
+#: THE PLAN BEFORE A BOX IS RENTED (lane w679, `plan --explain`): a library a store holds is fetched, not compiled. The
+#: fetch of one library, seconds (round 6, box-r6-4d2f5ce6fa logs/lib-cpu.log: 30 libraries, 71.8 MB, 253 s summed, 27 s
+#: of wall on the fetch's pool), and the libraries fetched at once (unit_store.fetch's pool: about ten in round 6)
+FETCH_S, FETCH_AT_ONCE = 9.0, 10
+#: a native check never timed, as tools/ops/verdict_table.py estimate prices it: its run (DEFAULT_SECONDS native) and its
+#: compile (native_testsuite_groups.DEFAULT_CHECK_SECONDS)
+TESTS_RUN_S, TESTS_COMPILE_S = 120.0, 90.0
+
+
+def read_decisions(path):
+    """{library: (action, reason)} of a decide file (tools/ops/unit_store.py decide: `<library>\\t<compile|fetch>\\t<why>`
+    a line); {} when absent. A library the file does not name is compiled (an upper bound)."""
+    out = {}
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        f = line.split("\t")
+        if len(f) >= 3 and f[1] in ("compile", "fetch") and not line.startswith("#"):
+            out[f[0]] = (f[1], f[2])
+    return out
+
+
+#: a build's line of plan_text: its label and when it is done
+_PLAN_DONE = re.compile(r"^PLAN (.+?) \(priority \d+\): .*; done at about (\d+) min$")
+_EVIDENCE_S = re.compile(r"^EVIDENCE seconds (\d+)$")
+#: the job's unit of each build label of the plan (tools/ops/cpu_box_checks_job.sh)
+STAGE_UNITS = {"host identical": "lib-cpu", "sm_80 fast": "fastlib-sm_80", "gfx942 fast": "fastlib-gfx942",
+               "checks host": "build-cpu", "checks sm_80": "fastchecks-sm_80", "checks gfx942": "fastchecks-gfx942"}
+
+
+def expected_stages(plan_lines, evidence_lines=()):
+    """[(stage, its unit, expected end in seconds after the plan)] from plan_text's lines (each build's `done at about
+    N min`) and the evidence plan's `EVIDENCE seconds N` (the tests: their compiles and runs over the cores, after the
+    host library), the tests last."""
+    done = {}   # (a label planned again, the job's later plans with the check programs: its last line counts)
+    for line in plan_lines:
+        m = _PLAN_DONE.match(line.strip())
+        if m:
+            done[m.group(1)] = 60.0 * int(m.group(2))
+    out = [(label, STAGE_UNITS.get(label, "-"), secs) for label, secs in done.items()]
+    tests = [float(m.group(1)) for m in (_EVIDENCE_S.match(line.strip()) for line in evidence_lines) if m]
+    if tests:   # (the last plan's: the job's second plan, by the built bytes, when there is one)
+        out.append(("tests (checks, adapters, verify smoke)", "shard-*,link-cpu,adapters",
+                    done.get("host identical", 0.0) + tests[-1]))
+    return out
+
+
+def actual_end(unit, rc_dir, start):
+    """Seconds after START at which UNIT ended (its rc file's time; a glob such as `shard-*` or a comma list: the last
+    of them), None when it never ended."""
+    ends = []
+    for name in unit.split(","):
+        for path in Path(rc_dir).glob(name):
+            try:
+                ends.append(path.stat().st_mtime - float(start))
+            except OSError:
+                continue
+    return max(ends) if ends else None
+
+
+def stages_text(expected, rc_dir=None, start=None, plan_at=0.0):
+    """THE STAGES' TABLE (lane w679): one row per stage, the expected end (minutes after the job's start: the plan's
+    `done at` plus when the plan was made) and, with RC_DIR and START, the actual end beside it. The same table is
+    printed by `plan --explain` before a box is rented (no actual) and by the job's SUMMARY.md after it."""
+    lines = ["| stage | job unit | expected end (min) | actual end (min) |", "|---|---|---:|---:|"]
+    for stage, unit, secs in expected:
+        got = actual_end(unit, rc_dir, start) if rc_dir is not None and start is not None and unit != "-" else None
+        lines.append("| %s | %s | %d | %s |" % (stage, unit, round((secs + float(plan_at)) / 60),
+                                               "-" if got is None else "%d" % round(got / 60)))
+    return lines
+
+
+def cmd_stages(a):
+    plan = []
+    for path in a.plan:
+        try:
+            plan += Path(path).read_text(errors="replace").splitlines()
+        except OSError:
+            continue
+    try:
+        evidence = Path(a.evidence).read_text(errors="replace").splitlines() if a.evidence else []
+    except OSError:
+        evidence = []
+    expected = expected_stages(plan, evidence)
+    if not expected:
+        print("no plan lines to compare (%s)" % ", ".join(a.plan or ["none given"]))
+        return 0
+    for line in stages_text(expected, a.rc_dir or None, a.start, a.plan_at):
+        print(line)
+    return 0
+
+
+def explain_libraries(builds, decisions, units):
+    """THE PLAN BEFORE A BOX IS RENTED: each build's units cut to those its decide file says compile (the others are
+    fetched); (the builds to simulate, the EXPLAIN lines, the fetch seconds of the libraries fetched). A build with no
+    decide file keeps every unit (an upper bound), said."""
+    out, lines, fetched = [], [], 0
+    for label, prio, secs in builds:
+        decided = decisions.get(label)
+        if decided is None:
+            lines.append("EXPLAIN libraries %s: no decide file: every library counted as compiled (an upper bound)"
+                         % label)
+            out.append((label, prio, secs))
+            continue
+        keep = {}
+        for unit in units:
+            action, why = decided.get(unit, ("compile", "not in the decide file"))
+            s, measured = secs.get(unit, (UNMEASURED_DEFAULT_S, False))
+            lines.append("EXPLAIN library %s %s: %s: %s%s" % (
+                label, unit, action, why, "; %d s %s" % (s, "recorded" if measured else "never measured")
+                if action == "compile" else ""))
+            if action == "compile":
+                keep[unit] = (s, measured)
+            else:
+                fetched += 1
+        # (audit w679a: said to be a prediction: the laptop cannot compute a box's store key)
+        lines.append("EXPLAIN libraries %s: %d to compile, %d to fetch (A PREDICTION from the change since the last job "
+                     "and R2's listing: the box decides every library by its own key)"
+                     % (label, len(keep), len(units) - len(keep)))
+        out.append((label, prio, keep))
+    return out, lines, fetched
+
+
+#: AUDIT w679a: the C replay a change since the last job reaches, priced at round 6's whole replay in one process
+#: (box-r6-4d2f5ce6fa, the adapters step's c: 1,256 s): its parts now run side by side, so this is an upper bound; it runs
+#: beside the native checks, so it raises the tests' stage to at least this, never adds to it
+REPLAY_S = 1256.0
+
+
+def explain_tests(run_tsv, carried_txt, reached=(), reached_why="", rows_more=()):
+    """The EXPLAIN lines of the evidence plan the laptop made (tools/ops/round_explain.sh: verdict_table.py plan of the
+    last box job's keys against the table that job left, --out DIR: DIR/run.tsv, every row to run with its cause;
+    DIR/carried.txt, every carried row with the key it was carried by), widened by REACHED (the native checks the change
+    since that job's commit reaches, check_tiers.py select: their keys moved, so they run, REACHED_WHY) and ROWS_MORE
+    ((kind, name) of the other rows it reaches: the C replay, the verify smoke; audit w679a: only native checks were
+    widened, so a runner, case or library change since the last job left the replay out of the plan): the counts by kind
+    and cause, the first rows of each; (lines, the native rows REACHED adds, the other rows ROWS_MORE adds)."""
+    lines = []
+    try:
+        rows = [ln.split("\t") for ln in Path(run_tsv).read_text(errors="replace").splitlines() if ln.strip()]
+    except OSError:
+        rows = None
+    added, more = 0, []
+    if rows is None:
+        lines.append("EXPLAIN tests: no run list (%s)" % run_tsv)
+    else:
+        have = {(r[0], r[1]) for r in rows if len(r) >= 3}
+        for name in reached:
+            if ("native", name) not in have:
+                rows.append(["native", name, "reached: " + (reached_why or "the change reaches it")])
+                added += 1
+        for kind, name in rows_more:
+            if (kind, name) not in have:
+                rows.append([kind, name, "reached: " + (reached_why or "the change reaches it")])
+                have.add((kind, name))
+                more.append((kind, name))
+        by = {}
+        for r in rows:
+            if len(r) >= 3:
+                by.setdefault((r[0], r[2].split(":")[0]), []).append(r[1])
+        for (kind, cause), names in sorted(by.items()):
+            lines.append("EXPLAIN tests run: %d %s rows, %s (%s%s)" % (
+                len(names), kind, cause, ", ".join(names[:6]), ", ..." if len(names) > 6 else ""))
+        if not by:
+            lines.append("EXPLAIN tests run: none")
+    try:
+        carried = [ln for ln in Path(carried_txt).read_text(errors="replace").splitlines() if ln.startswith("CARRIED ")]
+    except OSError:
+        carried = []
+    reached = set(reached)
+    runs_more = set(more)
+    kinds = {}
+    for ln in carried:
+        w = ln.split()
+        if len(w) < 3 or (w[1] == "native" and w[2] in reached) or (w[1], w[2]) in runs_more:
+            continue   # (a reached row runs: counted above)
+        how = "by the built library's bytes" if "built library's bytes" in ln else "by its key"
+        kinds[(w[1], how)] = kinds.get((w[1], how), 0) + 1
+    for (kind, how), n in sorted(kinds.items()):
+        lines.append("EXPLAIN tests carried: %d %s rows %s" % (n, kind, how))
+    return lines, added, more
+
+
 def cmd_plan(a):
     units = map_units(a.units_map)
     rows = [row for path in (history_files(more=a.history, env={}) if a.only else history_files(None, REPO,
@@ -1185,6 +1405,14 @@ def cmd_plan(a):
             for row in read_history(path)]
     tool = a.toolchain or toolchain(REPO)
     builds = []
+    decisions = {}
+    for spec in getattr(a, "decide", []) or []:
+        target, _sep, rest = spec.partition(":")
+        mode, _sep, path = rest.partition(":")
+        if not (target and mode and path):
+            print("compile_sched plan: --decide TARGET:MODE:FILE, not %r" % spec)
+            return 2
+        decisions["%s %s" % (target, mode)] = read_decisions(path)
     for spec in a.build:
         try:
             target, mode, prio = spec.split(":")
@@ -1193,6 +1421,12 @@ def cmd_plan(a):
             print("compile_sched plan: --build TARGET:MODE:PRIORITY, not %r" % spec)
             return 2
         builds.append(("%s %s" % (target, mode), prio, plan_seconds(units, match(rows, target, mode, tool))))
+    explain = []
+    staging_s = a.staging_s
+    if getattr(a, "explain", False):
+        builds, explain, fetched = explain_libraries(builds, decisions, units)
+        # (the fetches before the compiles: the library step's own time with every library fetched, round 6)
+        staging_s += FETCH_S * fetched / FETCH_AT_ONCE
     targets = [label.split()[0] for label, _p, _u in builds]
     # THE CHECK PROGRAMS IN THE PLAN: each set's plan file when the build wrote it, else the box's record of programs
     planned = {}
@@ -1205,11 +1439,25 @@ def cmd_plan(a):
         if got:
             planned[target] = got
     record = read_program_record(a.record) if a.record else {}
+    # (with --explain and the evidence plan: the CPU column's programs are only those holding a check that runs, as the
+    # job compiles only its run list; record_members)
+    runs = explain_run_names(a) if getattr(a, "explain", False) else None
+    if runs and a.record:
+        members = record_members(a.record)
+        held = {p: s for p, s in record.get("cpu", {}).items() if members.get(("cpu", p), set()) & runs}
+        if held:
+            record["cpu"] = held
+        else:
+            print("EXPLAIN programs host: no recorded program holds a check of the run list: every recorded program "
+                  "counted (an upper bound)")
     # (the check programs of each library this plan builds and of each set planned; only when the caller says the job
     # compiles them)
     with_programs = (list(targets) + sorted(t for t in planned if t not in targets)) if (a.programs or a.record) else []
     missing = []
     for target in with_programs:
+        if runs is not None and not runs and target == "host":
+            print("EXPLAIN programs host: none (no native check runs)")
+            continue
         progs = planned.get(target) or dict(record.get("cpu" if target == "host" else "gpu", {}))
         if not progs:
             missing.append(target)
@@ -1217,7 +1465,55 @@ def cmd_plan(a):
         builds.append(("checks %s" % target, PROGRAM_PRIORITY.get(target, PRIORITY_FAST_PROGRAMS),
                        program_seconds(progs)))
         targets.append("host")   # (THE BOXES: every program set runs in the tier on the host library's box)
-    lines, cap = plan_text(builds, a.cores, a.tests_s, a.staging_s, a.margin)
+    if getattr(a, "explain", False):
+        for line in explain:
+            print(line)
+        for label, _prio, progs in builds:
+            if label.startswith("checks "):
+                # (a program's key holds the box's linker and C compiler, which the laptop cannot compute for the box: a
+                # program is taken by its key on the box, from its program cache, then R2; counted here as compiled)
+                print("EXPLAIN programs %s: %d programs, %d compiler seconds if every one compiles (an upper bound: "
+                      "each is taken by its key on the box where a store holds it)" % (
+                          label[len("checks "):], len(progs), sum(s for s, _m in progs.values())))
+    tests_s = a.tests_s
+    lower = []   # (audit w679a: what the wall below leaves out, said: never an optimistic number without its words)
+    if getattr(a, "explain", False):
+        tests_dir = getattr(a, "evidence_dir", "")
+        if tests_dir:
+            reached = []
+            if getattr(a, "reached", ""):
+                try:
+                    reached = [n.strip() for n in Path(a.reached).read_text().splitlines() if n.strip()]
+                except OSError:
+                    reached = []
+            rows_more = []
+            if getattr(a, "reached_rows", ""):
+                try:
+                    rows_more = [tuple(ln.split("\t")[:2]) for ln in Path(a.reached_rows).read_text().splitlines()
+                                 if len(ln.split("\t")) >= 2]
+                except OSError:
+                    rows_more = []
+            tlines, added, more_rows = explain_tests(Path(tests_dir) / "run.tsv", Path(tests_dir) / "carried.txt",
+                                                     reached, getattr(a, "reached_why", ""), rows_more)
+            for line in tlines:
+                print(line)
+            if added:
+                # (a check the change reaches, priced as the evidence plan prices a check never timed: a compile and a
+                # run, over the cores; verdict_table.estimate)
+                more = added * (TESTS_RUN_S + TESTS_COMPILE_S) / max(1, a.cores)
+                tests_s += more
+                print("EXPLAIN tests: %d rows the change reaches add about %d s on %d cores" % (added, more, a.cores))
+            if ("adapter", "c") in more_rows and tests_s < REPLAY_S:
+                tests_s = REPLAY_S
+                print("EXPLAIN tests: the C replay the change reaches: the tests' stage at least %d s (round 6's whole "
+                      "replay in one process, an upper bound)" % REPLAY_S)
+        else:
+            lower.append("the tests (no evidence plan of the last job: no keys file)")
+            print("EXPLAIN tests: NOT ESTIMATED: no evidence plan of the last job (round_explain.sh found no "
+                  "verdict-table/keys.tsv): the tests' seconds are not in the wall below")
+        if missing:
+            lower.append("the check programs of %s (no plan and no record of their compiles)" % ", ".join(missing))
+    lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin)
     for line in lines:
         print(line)
     if missing:
@@ -1226,6 +1522,17 @@ def cmd_plan(a):
     box_lines, _pick = plan_boxes(builds, targets, a.cores)
     for line in box_lines:
         print(line)
+    if getattr(a, "explain", False):
+        # THE STAGES' TABLE, expected only (the job's SUMMARY.md prints it again with the actual ends beside)
+        evidence = ["EVIDENCE seconds %d" % tests_s] if tests_s else []
+        print("EXPLAIN stages on %d cores (staging %d s first):" % (a.cores, staging_s))
+        stages = expected_stages(lines, evidence)
+        for line in stages_text(stages, plan_at=staging_s):
+            print("EXPLAIN " + line)
+        print("EXPLAIN wall: about %d min on %d cores (staging, then the last stage's end: the tests %d s after the host "
+              "library), cap %d min%s" % (round((staging_s + max([s for _st, _u, s in stages] or [0.0])) / 60), a.cores,
+                                          tests_s, cap, ("; A LOWER BOUND: it leaves out " + "; ".join(lower))
+                                          if lower else ""))
     print("CAP %d" % cap)
     return 0
 
@@ -1438,6 +1745,25 @@ def main(argv=None):
                    "(native_testsuite_groups.py plan's lines; THE CHECK PROGRAMS IN THE PLAN; repeatable)")
     p.add_argument("--record", default="", help="the box's record of program compiles (compile-costs.tsv), for the "
                    "sets with no plan file yet")
+    p.add_argument("--explain", action="store_true", help="THE PLAN BEFORE A BOX IS RENTED (tools/ops/round_explain.sh): "
+                   "each library to compile or fetch with its reason, the programs, the tests run and carried with "
+                   "their causes, the stages' expected ends and the wall")
+    p.add_argument("--decide", action="append", default=[], help="TARGET:MODE:FILE, tools/ops/unit_store.py decide's "
+                   "file for that build (with --explain: only its `compile` libraries are simulated)")
+    p.add_argument("--evidence-dir", default="", help="with --explain: verdict_table.py plan's --out directory "
+                   "(run.tsv, carried.txt) of the laptop's evidence plan")
+    p.add_argument("--reached", default="", help="with --explain: the native checks the change since the last job "
+                   "reaches (check_tiers.py select's native.txt): they run")
+    p.add_argument("--reached-why", default="", help="the reason REACHED's checks run, as the EXPLAIN lines say it")
+    p.add_argument("--reached-rows", default="", help="with --explain: the other rows the change reaches, `kind<TAB>name` "
+                   "a line (the C replay `adapter c`, the verify smoke `verify-smoke cpu`): they run")
+    t = sub.add_parser("stages", help="THE STAGES' TABLE: each stage's expected end from the job's plan lines beside "
+                       "its actual end (the job's SUMMARY.md)")
+    t.add_argument("--plan", action="append", default=[], help="a file holding plan_text's PLAN lines (repeatable)")
+    t.add_argument("--evidence", default="", help="the evidence plan's log (its `EVIDENCE seconds N` line)")
+    t.add_argument("--rc-dir", default="", help="the job's rc/ directory (each unit's end is its file's time)")
+    t.add_argument("--start", type=float, default=None, help="the job's start, epoch seconds")
+    t.add_argument("--plan-at", type=float, default=0.0, help="seconds after the start at which the plan's clock began")
     h = sub.add_parser("hold", help="ONE TOTAL: hold one of the box's compile cores until standard input closes")
     h.add_argument("--name", default="check", help="what the core is held for (the run entry names it)")
     h.add_argument("--took", type=float, default=None, help="the caller's estimate of the compile, seconds")
@@ -1450,7 +1776,7 @@ def main(argv=None):
     k.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     return {"seed": cmd_seed, "show": cmd_show, "slot": cmd_slot, "plan": cmd_plan, "hold": cmd_hold,
-            "lib-peaks": cmd_lib_peaks}[a.cmd](a)
+            "lib-peaks": cmd_lib_peaks, "stages": cmd_stages}[a.cmd](a)
 
 
 if __name__ == "__main__":

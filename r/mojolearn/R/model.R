@@ -500,7 +500,9 @@ centers <- function(.model, ...) UseMethod("centers")
       } else if (is.double(x) && one) {
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
-      } else if (is.character(x) && length(x) == 1L) {
+      } else if (is.character(x) && one) {
+        # (lane w675, item 2: the ONE rule of a length-one vector, `one`, as for the numbers above: with a dim,
+        # as.array("a"), it is a list of one string, below, as the other languages' ["a"]; it was a string at any dim)
         kind <- vk[["str"]]
         texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
@@ -802,7 +804,8 @@ print.mojolearn_tensor <- function(x, ...) {
     block <- c(block, stats::setNames(items, rep(input_name, length(items))))
   }
   keys <- names(block)
-  forms <- lapply(block, .ml_function_array)
+  # (lane w675a: each array with its key, which a refusal names)
+  forms <- Map(.ml_function_array, block, if (is.null(keys)) rep("", length(block)) else keys)
   if (!is.null(held)) {
     items <- if (is.list(held) && !is.data.frame(held)) held else list(held)
     env <- new.env(parent = emptyenv())
@@ -2698,7 +2701,7 @@ dlpack_free <- function(tensor) invisible(.Call(C_ml_dlpack_close, tensor))
 dlpack_lend <- function(x) .Call(C_ml_dlpack_lend, x)
 dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
-.ml_function_array <- function(a) {
+.ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
   # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with
@@ -2745,7 +2748,14 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
     return(list(a, as.integer(d), TRUE, form))
   }
   if (is.character(a)) {
-    if (!is.null(dim(a)) && length(dim(a)) > 1L) stop("a text array argument is a vector", call. = FALSE)
+    # (lane w675a: ONE rule of a text array in every language, as Python's and MATLAB's: one axis of values; a one-column
+    # matrix is its values; any other matrix or array of texts refused in words naming the argument)
+    d <- dim(a)
+    if (!is.null(d) && length(d) > 1L && !(length(d) == 2L && d[[2L]] == 1L)) {
+      stop(sprintf("%sa text array is one list of texts (one axis of values); a %s array of texts is not taken: give its values as as.vector(a) or one character vector per column",
+                   if (is.null(key) || !nzchar(key)) "" else paste0(key, ": "), paste(d, collapse = " x ")),
+           call. = FALSE)
+    }
     return(list(as.vector(a), as.integer(length(a)), FALSE, "text"))
   }
   if (inherits(a, "integer64")) {
@@ -2811,7 +2821,7 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
   # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
   raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
-                           v$handles, array_keys, lapply(arrays, .ml_function_array),
+                           v$handles, array_keys, Map(.ml_function_array, arrays, array_keys),
                            if (is.null(raw)) character(0) else as.character(raw)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)

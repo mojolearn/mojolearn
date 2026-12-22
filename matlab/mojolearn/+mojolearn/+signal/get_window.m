@@ -3,8 +3,8 @@ function varargout = get_window(varargin)
 %   [out] = mojolearn.signal.get_window(window, Nx, fftbins, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     window: A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18 (str|tuple|float, required).
-%     Nx: The window's length (positive) (int, required).
-%     fftbins: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it (bool, default true).
+%     Nx: The window's length (positive; a float, zero or a negative length is refused in SciPy's words). A bool is the integer it is in Python, as SciPy takes it (True: one point) (int, required).
+%     fftbins: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Only True or False is taken, as SciPy (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: out
 %

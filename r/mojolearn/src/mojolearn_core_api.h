@@ -1793,8 +1793,11 @@ typedef struct mojolearn_device_array {
  * row-major (a rank-2 matrix may be MOJOLEARN_LAYOUT_COLUMN_MAJOR in its dtype word, an array of rank above 2 is
  * row-major), dtype a MOJOLEARN_DTYPE_*; borrowed for the call, except an array the function writes in place (its
  * mojolearn_function_array says so in its documentation): that buffer is written. A NULL array is an absent optional
- * one. The named values are as mojolearn_estimator_new_with_handles takes them, or positional (keys NULL: the
- * function's parameters in their order). Each call refuses in the Python function's words.
+ * one. A GIVEN array of zero elements (an empty list of texts, a 0-row matrix: Python's [] and np.empty) is passed
+ * with any non-NULL address, never read through (lane w675: the one rule of every adapter, for the function and
+ * member arrays, X, y and the weights alike; NULL is only ever "not given", so an empty array sent as NULL is taken as
+ * absent and refused as a missing one). The named values are as mojolearn_estimator_new_with_handles takes them, or
+ * positional (keys NULL: the function's parameters in their order). Each call refuses in the Python function's words.
  * ABI 10 (decision (c)): an array of LABELS (a metric's y_true / y_pred on str labels) may be TEXT: dtype
  * MOJOLEARN_DTYPE_TEXT, rank 1 [values] (ABI 11: or rank 2 [values, bytes], the byte count every NUL included, the
  * canonical case form), data its NUL-ended UTF-8 values back to back (the TEXT y form);
@@ -2032,6 +2035,6 @@ typedef struct mojolearn_device_array {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 774874163657420170LL
+#define MOJOLEARN_SCHEMA_HASH 56440908588263637LL
 
 #endif /* MOJOLEARN_CORE_H */

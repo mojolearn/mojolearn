@@ -127,7 +127,7 @@ def output_array(answer: FunctionOutputs, name: String, dtype: String) raises ->
 
 def state_case_0() raises:
     """state_h5ad_round_trip."""
-    var parts: List[String] = ["X", "obsm.X_pca", "layers.counts", "var.gene_name"]
+    var parts: List[String] = ["X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"]
     var dir = String("xlang_state_") + String(perf_counter_ns())
     var path = dir + "/" + String("xlang_round_trip.h5ad")
     var e0: List[Float32] = [1.0, 2.5, -3.0, 4.0, 0.0, 6.25]
@@ -135,6 +135,8 @@ def state_case_0() raises:
     var e2: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0]
     var e3: List[String] = ["a", "bb", "", "ccc", "dddd", "eeeee"]
     var t3 = text_labels(e3)
+    var e4: List[String] = ["only"]
+    var t4 = text_labels(e4)
     try:
         mkdir(dir)
         var data = SingleCellData()
@@ -142,6 +144,7 @@ def state_case_0() raises:
         _ = data.set(MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("obsm"), key=String("X_pca"))
         _ = data.set(MemberMatrix(Int(e2.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("layers"), key=String("counts"))
         _ = data.set(text_matrix(t3, 6), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("var"), key=String("gene_name"))
+        _ = data.set(text_matrix(t4, 1), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("obs"), key=String("label"))
         var step_keys: List[String] = ["function", "arguments", "container"]
         var step_values = List[SchemaValue]()
         step_values.append(named_text(String("pp.normalize_total")))
@@ -159,7 +162,7 @@ def state_case_0() raises:
         var read_answer = function_call(function_id("adapters.h5ad.read_h5ad"), read_keys, read_values, List[String](), List[FunctionArray]())
         var answered = read_answer.take_state("adata", 0)
         var back = SingleCellData(wrapped=answered.member())
-        _ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3)
+        _ = len(e0) + len(e1) + len(e2) + len(e3) + len(t3) + len(e4) + len(t4)
         remove(path)
         rmdir(dir)
         try:
@@ -182,6 +185,11 @@ def state_case_0() raises:
             digest_texts("state_h5ad_round_trip", "var.gene_name", got.texts(String("data")))
         except error:
             refused("state_h5ad_round_trip", "var.gene_name", String(error))
+        try:
+            var got = back.get(slot=String("obs"), key=String("label"))
+            digest_texts("state_h5ad_round_trip", "obs.label", got.texts(String("data")))
+        except error:
+            refused("state_h5ad_round_trip", "obs.label", String(error))
     except error:
         for k in range(len(parts)):  # small-loop(the case's few elements)
             refused("state_h5ad_round_trip", parts[k], String(error))

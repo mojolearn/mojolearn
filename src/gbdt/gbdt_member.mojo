@@ -1770,7 +1770,15 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
         _sk_set_child_bound(slot[].config, bound)
     # early stopping off (or 'auto' at most 10000 rows): `_fit` decided it on the caller's rows, before any split
     if not slot[].early_on:
+        # (lane w686) the WHOLE detector cleared: its type, and its p-value (`tol`) and wait (`n_iter_no_change`) the
+        # schema packs with it (gbdt/gbdt_schema.mojo, `early`). The learner reads an unset type with a given p-value as
+        # IncToDec and a given wait as Iter (gbdt/options/overfitting_detector_options.mojo
+        # `load_overfitting_detector_options`, CatBoost's Load), so clearing the type alone left a detector that the fit
+        # refused for want of an eval set ("od_type='' needs an eval set": every default HistGradientBoosting fit of
+        # at most 10000 rows). Two word writes once per fit.
         slot[].config.od = String("")
+        slot[].config.od_pvalue = GBDT_UNSET
+        slot[].config.od_wait = -1
     var form = Int(slot[].sk[_SK_W_MF_FORM])
     var k = cols
     if form == _SK_MF_COUNT:

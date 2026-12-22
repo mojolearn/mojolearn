@@ -3996,7 +3996,9 @@ func (m *Model) SetAttribute(name string, a Array) error {
 	var v arrayView
 	if a != nil {
 		var err error
-		if v, err = a.view(); err != nil {
+		// (lane w675, item 3: givenViewOf, the one rule of a given empty array: a non-NULL address with no element, so
+		// the core refuses an empty attribute by its shape, never as the absent one NULL means; was a.view(): NULL)
+		if v, err = givenViewOf(a); err != nil {
 			return err
 		}
 	}

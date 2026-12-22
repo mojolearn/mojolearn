@@ -870,6 +870,14 @@ def _contiguity(shape, strides, item):
     return "F" if f_dense else None
 
 
+#: lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+#: one): an empty array's data pointer may be 0 (a buffer of no bytes, numpy's size-0 views in some versions), so a
+#: given array whose address is 0 points at these eight zero bytes, which the core never reads. The ONE rule of the packers
+#: (`_In`, `_describe`); one compare per array per call.
+_EMPTY_GIVEN = ctypes.c_uint64(0)  # (eight aligned bytes, as Go's emptyGiven)
+_EMPTY_GIVEN_ADDRESS = ctypes.addressof(_EMPTY_GIVEN)
+
+
 class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
@@ -877,7 +885,9 @@ class _In:
     __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "input_shape")
 
     def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, input_shape=None):
-        self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
+        # (lane w675a: a GIVEN array's address 0 is the module's `_EMPTY_GIVEN`; None stays the absent one)
+        self.addr = _EMPTY_GIVEN_ADDRESS if addr == 0 else addr
+        self.rows, self.cols, self.dtype = rows, cols, dtype
         self.keep, self.copied, self.ndim, self.input_shape = keep, copied, ndim, input_shape
         # (lane py-thin, core10 M3: the "steps" slot deleted: a rank-3 X's steps are its descriptor's second extent,
         # read by the core, capi `_strided_in` / mojolearn_member_output_form_x)
@@ -1036,7 +1046,9 @@ def _describe(holder, addr, typestr, shape, strides, arg):
         for e in reversed(shape):
             strides.insert(0, step)
             step *= max(int(e), 1)
-    d = _Strided(addr, code, rank, unit, _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
+    # (lane w675a: a described array's data address 0, an empty buffer's, is the module's one byte: `_EMPTY_GIVEN`)
+    d = _Strided(addr or _EMPTY_GIVEN_ADDRESS, code, rank, unit,
+                 _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
@@ -3472,6 +3484,15 @@ def _digest_tree(value):
     any other value MOJOLEARN_TREE_OTHER (its type's name; the core refuses it in Python's words). Layout only: the one
     value-tree packer `_tree_layout` (lane thin3-core: this walker's own copy deleted)."""
     if _np is not None and isinstance(value, _np.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
+        return None, None, value
+    if _np is not None and isinstance(value, _np.ndarray) and value.dtype.kind == "U":
+        # lane w675 (item 4): numpy's str array goes as the TEXT `value`, the core's text digest (the same 64 digits as
+        # the list of its values, numpy's '<U' array of them, and as every other language's list of str); it went as an
+        # ARRAY item, which digest's items (numbers) do not take. One axis only: the text digest hashes its count and
+        # values, so a 2-D array of str is refused in words, never hashed as a flat list of another shape.
+        if value.ndim != 1:
+            raise ValueError("digest(): a %d-dimensional array of str is not hashed (a text array is one list of str): "
+                             "give value.tolist(), its rows as lists, or value.ravel()" % value.ndim)
         return None, None, value
     items = []
     words, numbers, texts, _held = _tree_layout(value, b"value", items, True)
@@ -7619,7 +7640,14 @@ class _Estimator:
                 self._attribute_copy(h, key, item, addr, count, _W["DTYPE_BOOL"], rows, cols, dtype)
             return bool(out[0]) if not ext else out
         if kind == _W["PRESENT_SCALAR"] or not ext:
-            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
+            if code == _W["DTYPE_U64"]:
+                # (lane w675a: a uint64 scalar in its own word, as stored: an int64 cell would read one past 2**63
+                # as negative)
+                cell = ctypes.c_uint64()
+                self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, code, rows, cols, dtype)
+                return cell.value
+            # (lane w675a: int16 / uint16 are integers too; they were read as float64 and answered a float)
+            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, _W["DTYPE_I16"], _W["DTYPE_U16"])
             cell = c_int64() if integer else c_double()
             self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, DTYPE_I64 if integer else DTYPE_F64, rows,
                                  cols, dtype)
@@ -8289,8 +8317,18 @@ def _function_array(a, key):
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
         if found.dtype == DTYPE_TEXT:
-            # (a 2-D text array, `_text_in`: rank 2, its rows x cols values in C order)
-            return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
+            # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
+            # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
+            # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as
+            # [values, bytes] or as the labels' [values, 1]: its first `rows` values only, or a refusal of the bytes. Now
+            # an (n, 1) column goes as its n values; any other 2-D array of str is refused here, in words, as R refuses
+            # a character matrix ("a text array argument is a vector"): no function takes a matrix of str (resample's
+            # text item is one column of values, digest's text value one list). One compare per text array.
+            if found.ndim == 2 and found.cols != 1:
+                raise ValueError("%s: a text array is one list of str (one axis of values); a %d x %d array of str is "
+                                 "not taken: give its values as a.ravel() or one list of str per column"
+                                 % (key, found.rows, found.cols))
+            return found, 1, (found.rows,)
         d = _descriptor(found)
         return found, d.rank, tuple(d.extents[:d.rank])
     layout = _sparse_layout(a)

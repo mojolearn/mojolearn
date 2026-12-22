@@ -4616,6 +4616,14 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     }
     size_t numel = mxGetNumberOfElements(a);
     if (mxIsCell(a)) {
+        /* lane w675 (item 4): a function's TEXT array is ONE list of texts (the header: rank 1 [values], or rank 2
+         * [values, bytes]); a cell MATRIX went as its values in MATLAB's column-major order, a list of another shape.
+         * Refused in words, as R refuses a character matrix and Python a 2-D array of str (a row or a column cell is
+         * the list it holds) */
+        if (mxGetNumberOfDimensions(a) > 2 || (mxGetM(a) > 1 && mxGetN(a) > 1)) {
+            ml_fail("%s: a text array is one list of texts (one axis of values); a %d x %d cell of texts is not taken: "
+                    "give its values as a(:)' or one cell per column", key, (int)mxGetM(a), (int)mxGetN(a));
+        }
         int64_t count = 0;
         f->data = ml_pack_texts(a, key, &count, NULL, 1);
         f->rank = 1;

@@ -1,0 +1,14 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -369,8 +369,8 @@ def trend_run[PAD: Bool = False](x: SigPtr, line: Int, n: Int, inner: Int, base:
+     for i in range(lo, hi):  # the run's samples, ascending (one fixed order)
+         var v = Float32(0)
+         comptime if PAD:
+-            if base + i < n:
+-                v = sig_x(x, line, base + i, n, inner)
++            if True:  # SABOTAGE w678-pad-trend-last-sample (lane w678, 2026-12-23): past a line's end the trend reads its last sample, not the padding's zero, both columns (csd of different lengths)
++                v = sig_x(x, line, min(base + i, n - 1), n, inner)
+         else:
+             v = sig_x(x, line, base + i, n, inner)
+         total = ftz(total + v)

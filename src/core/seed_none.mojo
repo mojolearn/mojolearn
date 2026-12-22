@@ -27,7 +27,12 @@ THE TABLE: what None means, per caller group
                         stats.bootstrap's resamples and stats.permutation_test's random
                         rearrangements with rng=None (resample/fn_entry.mojo `_seed`: SciPy's
                         default_rng(None), new draws each call; the exact permutation test
-                        reads no seed; lane w602a, T2)
+                        reads no seed; lane w602a, T2), RandomStream(seed=None) and
+                        stats.qmc.Sobol / Halton(rng=None) with scramble on
+                        (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
+                        construction: numpy.random.default_rng(None) and SciPy's rng=None;
+                        decision D8 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md;
+                        lane w680, T11)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0

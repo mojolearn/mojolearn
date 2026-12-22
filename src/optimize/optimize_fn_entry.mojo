@@ -833,8 +833,8 @@ def _min_unknown(v: _Options, known: List[String]) -> String:
                 found = True
                 break
         if not found:
-            text += (", " if len(text) > 0 else "") + v.keys[k]
-    return ("Unknown solver options: " + text) if len(text) > 0 else String("")
+            text += (", " if text.byte_length() > 0 else "") + v.keys[k]
+    return ("Unknown solver options: " + text) if text.byte_length() > 0 else String("")
 
 
 def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool, tol: Float64, where: String,

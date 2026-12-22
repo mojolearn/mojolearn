@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(774874163657420170LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(56440908588263637LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13664,8 +13664,8 @@ namespace signal {
 /// The parameters of get_window (Python's names); a field left unset is not sent: the core's default applies.
 struct get_window_params {
     std::optional<Value> window;  ///< str or tuple of numbers or float, required: A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). A name ending '_symmetric' or '_periodic' ('hann_periodic') gives that window whatever fftbins says, as SciPy 1.18.
-    std::optional<Value> Nx;  ///< int, required: The window's length (positive).
-    std::optional<Value> fftbins;  ///< bool, default True: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it.
+    std::optional<Value> Nx;  ///< int, required: The window's length (positive; a float, zero or a negative length is refused in SciPy's words). A bool is the integer it is in Python, as SciPy takes it (True: one point).
+    std::optional<Value> fftbins;  ///< bool, default True: True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name overrides it. Only True or False is taken, as SciPy.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<get_window_params>(*this, false, {{"window", &get_window_params::window}, {"Nx", &get_window_params::Nx}, {"fftbins", &get_window_params::fftbins}, {"device", &get_window_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -13846,7 +13846,7 @@ struct welch_params {
     std::optional<Value> return_onesided;  ///< bool, default True: The one-sided spectrum of a real signal.
     std::optional<Value> scaling;  ///< str, default 'density': 'density' (V**2/Hz) or 'spectrum' (V**2).
     std::optional<Value> axis;  ///< int, default -1: The axis of the samples.
-    std::optional<Value> average;  ///< str, default 'mean': 'mean' ('median' is refused by the entry).
+    std::optional<Value> average;  ///< str, default 'mean': How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<welch_params>(*this, false, {{"fs", &welch_params::fs}, {"window", &welch_params::window}, {"nperseg", &welch_params::nperseg}, {"noverlap", &welch_params::noverlap}, {"nfft", &welch_params::nfft}, {"detrend", &welch_params::detrend}, {"return_onesided", &welch_params::return_onesided}, {"scaling", &welch_params::scaling}, {"axis", &welch_params::axis}, {"average", &welch_params::average}, {"device", &welch_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -14004,7 +14004,7 @@ struct csd_params {
     std::optional<Value> return_onesided;  ///< bool, default True: The one-sided spectrum of real signals.
     std::optional<Value> scaling;  ///< str, default 'density': 'density' or 'spectrum'.
     std::optional<Value> axis;  ///< int, default -1: The axis of the samples.
-    std::optional<Value> average;  ///< str, default 'mean': 'mean' ('median' is refused by the entry).
+    std::optional<Value> average;  ///< str, default 'mean': How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<csd_params>(*this, false, {{"fs", &csd_params::fs}, {"window", &csd_params::window}, {"nperseg", &csd_params::nperseg}, {"noverlap", &csd_params::noverlap}, {"nfft", &csd_params::nfft}, {"detrend", &csd_params::detrend}, {"return_onesided", &csd_params::return_onesided}, {"scaling", &csd_params::scaling}, {"axis", &csd_params::axis}, {"average", &csd_params::average}, {"device", &csd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };

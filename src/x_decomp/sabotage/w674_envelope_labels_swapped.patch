@@ -1,0 +1,13 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -316,7 +316,8 @@
+     var ge = kit.ew(DK_LE, flipped, zero)
+     var plus = kit.const(1.0)
+     var minus = kit.const(-1.0)
+-    var chosen = kit.ew(DK_SELECT, ge, plus, minus, 0.5)
++    # SABOTAGE (w674-envelope-labels-swapped): EllipticEnvelope.predict labels an inlier -1 and an outlier 1 (the one body of both columns)
++    var chosen = kit.ew(DK_SELECT, ge, minus, plus, 0.5)
+     kit.host(chosen)
+     return chosen
+

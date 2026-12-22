@@ -1,0 +1,12 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -620,7 +620,7 @@ def csd_src_line(geo: MutPointer[Int64, MutAnyOrigin], line: Int, which: Int) ->
+         var e = Int(geo.unsafe_load(7 + d))
+         var i = rem % e
+         rem = rem // e
+-        src += i * Int(geo.unsafe_load(7 + nd * (1 + which) + d))
++        src += i * Int(geo.unsafe_load(7 + nd * 2 + d))  # SABOTAGE w678-bc-x-reads-y-strides (lane w678, 2026-12-23): x's line is mapped with y's strides, both columns (csd of broadcast shapes)
+     return src
+
+

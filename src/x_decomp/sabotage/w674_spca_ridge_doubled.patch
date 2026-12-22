@@ -1,0 +1,13 @@
+diff --git a/x_decomp/dict_learning_run.mojo b/x_decomp/dict_learning_run.mojo
+--- a/x_decomp/dict_learning_run.mojo
++++ b/x_decomp/dict_learning_run.mojo
+@@ -435,7 +435,8 @@
+     # per call).
+     var xc = kit.ew(DK_SUB, x, mean)
+     var g0 = dl_gram(kit, comps, gram)
+-    var alpha = kit.const(ridge_alpha)
++    # SABOTAGE (w674-spca-ridge-doubled): the transform's ridge diagonal is 2 ridge_alpha (the one SparsePCA / MiniBatchSparsePCA projection body of both columns)
++    var alpha = kit.const(ridge_alpha * Float32(2))
+     var g = kit.diag_add(g0, alpha)
+     var factor = kit.lu(g)
+     var rhs = kit.mm(comps, xc, tb=True)

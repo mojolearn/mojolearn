@@ -27,7 +27,11 @@ PARALLEL: the chunks are independent units: they are split across the host's wor
   conversions below split their elements the same way.
 
 ELEMENT CONVERSIONS (h5_numbers_into, h5_text_bytes): a numeric element (fixed-point, IEEE half / single / double,
-  either byte order; an enumeration as its base integer) into a float32, float64, int32, int64, uint8 or uint32 word;
+  either byte order; an enumeration as its base integer) into a float32, float64, int8, int16, int32, int64, uint8,
+  uint16, uint32 or uint64 word, or (lane w675) copied as itself into its own word (h5_natural: float16 included; one
+  memcpy for a contiguous little-endian dataset, else its bytes placed, reversed for big-endian, per element); lane
+  w675a: a contiguous little-endian integer of 1, 2 or 4 bytes asked as int32 / int64 is one typed load and cast per
+  element, its type chosen once per worker;
   a string element (fixed-length: its bytes without trailing NULs, numpy's 'S' rule; variable-length: its global heap
   object) into a NUL-ended TEXT value; each at a byte offset in an element of a given stride (a compound's member).
 
@@ -42,6 +46,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_archive_write import ArchiveLibraries, archive_zlib
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32
+from core.member_dtypes import MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_bytes
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a file's string elements checked where they enter
 from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, H5U8P, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
@@ -59,6 +64,10 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
+comptime _I8P = MutPointer[Int8, MutUntrackedOrigin]
+comptime _I16P = MutPointer[Int16, MutUntrackedOrigin]
+comptime _U16P = MutPointer[UInt16, MutUntrackedOrigin]
+comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
 comptime _ZSTREAM_WORDS = 14  # the z_stream of the public zlib.h LP64 ABI: 112 bytes (core/native_archive_codec.mojo)
 
 
@@ -700,24 +709,37 @@ def _place(p: _Chunks, k: Int, src: Int):
 
 
 def h5_natural(f: H5File, type_index: Int) -> Int:
-    """The word a numeric datatype is read into (module note): float16 / float32 -> FN_F32, float64 -> FN_F64,
-    int8 / int16 / int32 / uint16 -> FN_I32, uint8 and h5py's bool enumeration -> FN_U8, uint32 -> FN_U32, int64 /
-    uint64 -> FN_I64; -1 for a datatype that is not a number."""
+    """A numeric datatype's OWN word (lane w675: the file's own width, as h5py hands numpy the stored dtype; before,
+    int8 / int16 / uint16 were widened to int32, uint64 read as int64 and float16 as float32): float16 MEMBER_F16,
+    float32 FN_F32, float64 FN_F64, int8 MEMBER_I8, int16 MEMBER_I16, int32 FN_I32, int64 FN_I64, uint8 and h5py's
+    bool enumeration FN_U8, uint16 MEMBER_U16, uint32 FN_U32, uint64 MEMBER_U64; an integer of another byte width
+    (HDF5 allows any) the smallest of int32 / int64 that holds it (FN_I32 below 4 bytes, FN_I64 below 8); -1 for a
+    datatype that is not a number, an integer wider than 8 bytes or a float other than 2, 4 or 8 bytes."""
     ref t = f.types[type_index]
     if t.cls == H5T_FLOAT:
-        return FN_F64 if t.size == 8 else FN_F32
+        if t.size == 8:
+            return FN_F64
+        if t.size == 4:
+            return FN_F32
+        return MEMBER_F16 if t.size == 2 else -1
     if t.cls == H5T_ENUM:
         if h5_is_bool(f, type_index):
             return FN_U8
         return h5_natural(f, t.base)
     if t.cls == H5T_FIXED:
+        if t.size == 1:
+            return MEMBER_I8 if t.signed else FN_U8
+        if t.size == 2:
+            return MEMBER_I16 if t.signed else MEMBER_U16
+        if t.size == 4:
+            return FN_I32 if t.signed else FN_U32
         if t.size == 8:
+            return FN_I64 if t.signed else MEMBER_U64
+        if t.size < 4:
+            return FN_I32
+        if t.size < 8:
             return FN_I64
-        if t.size == 1 and not t.signed:
-            return FN_U8
-        if t.size == 4 and not t.signed:
-            return FN_U32
-        return FN_I32
+        return -1
     return -1
 
 
@@ -809,6 +831,37 @@ def _element_i64(at: Int, size: Int, big: Bool, is_float: Bool, signed: Bool) ->
     return bitcast[DType.int64](u)
 
 
+@always_inline
+def _widen_typed[S: DType, D: DType](src: Int, dst: Int, begin: Int, end: Int):
+    """Elements begin ..< end of a contiguous native-order array of S cast to D (an integer widening: exact, or the
+    two's-complement wrap `Int32(...)` of the general path gives for a uint32 asked as int32). The source is read
+    unaligned (a dataset lies at any byte offset of the file's bytes); `dst` is the reader's own buffer."""
+    var s = MutPointer[Scalar[S], MutUntrackedOrigin](unsafe_from_address=src)
+    var o = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+    for i in range(begin, end):
+        o[i] = s.unsafe_load[alignment=1](i).cast[D]()
+
+
+@always_inline
+def _widen_into[D: DType](src: Int, dst: Int, begin: Int, end: Int, size: Int, signed: Bool):
+    """`h5_numbers_into`'s widen path (lane w675a): the stored integer type (1, 2 or 4 bytes, signed or not) chosen
+    once per worker, then one typed loop."""
+    if size == 1:
+        if signed:
+            _widen_typed[DType.int8, D](src, dst, begin, end)
+        else:
+            _widen_typed[DType.uint8, D](src, dst, begin, end)
+    elif size == 2:
+        if signed:
+            _widen_typed[DType.int16, D](src, dst, begin, end)
+        else:
+            _widen_typed[DType.uint16, D](src, dst, begin, end)
+    elif signed:
+        _widen_typed[DType.int32, D](src, dst, begin, end)
+    else:
+        _widen_typed[DType.uint32, D](src, dst, begin, end)
+
+
 def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: Int, dst: Int, dst_code: Int) raises:
     """d.count numeric elements (each at `offset` in an element of `stride` bytes, of datatype `type_index`) written
     into `dst` as `dst_code` words, split across the host's workers (module note, ELEMENT CONVERSIONS)."""
@@ -827,13 +880,26 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
     if n == 0:
         return
     var natural = h5_natural(f, tid)
-    var copy = (not big) and stride == size and natural == dst_code and not (is_float and size == 2) and (
-        not (natural == FN_I32 and size != 4)) and not (natural == FN_I64 and size != 8)
+    # lane w675: `same` - the element is already the destination word (h5_natural is the stored type's own word now,
+    # so the byte width is compared too): a contiguous little-endian dataset is one memcpy per worker (as before),
+    # any other (big-endian, a compound's member) its bytes placed per element, no conversion
+    # (uint64 asked as int64: the same eight bytes, copied as the old body copied them)
+    var same = (natural == dst_code or (natural == MEMBER_U64 and dst_code == FN_I64)) and (
+        member_dtype_bytes(dst_code) == size)
+    var copy = same and (not big) and stride == size
+    if dst_code == MEMBER_F16 and not same:
+        raise Error("TypeError: " + f.path + ": a float16 word is read only from float16 elements")
+    # lane w675a: `widen` - a contiguous little-endian integer dataset of 1, 2 or 4 bytes asked as int32 / int64 (read_h5ad's
+    # index rule for another writer's int8 / uint8 / int16 / uint16 / uint32 indices, anndata's optional unsigned
+    # minimal-width indices, the codes rule for unsigned codes): one typed load and cast per element, its source type
+    # chosen once per worker (`_widen_into`), never the per-element byte assembly and its tests of the stored type
+    var widen = (not same and not big and not is_float and stride == size and (dst_code == FN_I32 or dst_code == FN_I64)
+                 and (size == 1 or size == 2 or size == 4))
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(worker: Int) {imm chunk, imm n, imm src, imm stride, imm size, imm big, imm is_float, imm signed,
-                           imm dst, imm dst_code, imm copy}:
+                           imm dst, imm dst_code, imm copy, imm same, imm widen}:
         var begin = worker * chunk
         var end = min(begin + chunk, n)
         if begin >= end:
@@ -842,20 +908,68 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
             unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + begin * size),
                           src=H5U8P(unsafe_from_address=src + begin * size), count=(end - begin) * size)
             return
-        for i in range(begin, end):
-            var at = src + i * stride
-            if dst_code == FN_F32:
-                _F32P(unsafe_from_address=dst)[i] = Float32(_element_f64(at, size, big, is_float, signed))
-            elif dst_code == FN_F64:
-                _F64P(unsafe_from_address=dst)[i] = _element_f64(at, size, big, is_float, signed)
-            elif dst_code == FN_I64:
-                _I64P(unsafe_from_address=dst)[i] = _element_i64(at, size, big, is_float, signed)
-            elif dst_code == FN_I32:
-                _I32P(unsafe_from_address=dst)[i] = Int32(_element_i64(at, size, big, is_float, signed))
-            elif dst_code == FN_U32:
-                _U32P(unsafe_from_address=dst)[i] = UInt32(_element_i64(at, size, big, is_float, signed))
+        if widen:
+            if dst_code == FN_I32:
+                _widen_into[DType.int32](src, dst, begin, end, size, signed)
             else:
-                H5U8P(unsafe_from_address=dst)[i] = UInt8(_element_i64(at, size, big, is_float, signed))
+                _widen_into[DType.int64](src, dst, begin, end, size, signed)
+            return
+        # lane w675: the destination word chosen once per worker, then one loop of one conversion (the old body
+        # compared dst_code once per ELEMENT; every caller now pays fewer compares, none more)
+        # (lane w675a: the byte order chosen once per worker too: a little-endian member of a compound is one copy of
+        # its bytes per element, a big-endian element its bytes reversed; no per-byte test of `big`)
+        if same and big:
+            for i in range(begin, end):
+                var s = H5U8P(unsafe_from_address=src + i * stride)
+                var o = H5U8P(unsafe_from_address=dst + i * size)
+                for k in range(size):  # small-loop(one element's bytes: at most 8)
+                    o[k] = s[size - 1 - k]
+            return
+        if same:
+            for i in range(begin, end):
+                unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + i * size),
+                              src=H5U8P(unsafe_from_address=src + i * stride), count=size)
+            return
+        if dst_code == FN_F32:
+            var o = _F32P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = Float32(_element_f64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == FN_F64:
+            var o = _F64P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = _element_f64(src + i * stride, size, big, is_float, signed)
+        elif dst_code == FN_I64:
+            var o = _I64P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = _element_i64(src + i * stride, size, big, is_float, signed)
+        elif dst_code == FN_I32:
+            var o = _I32P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = Int32(_element_i64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == FN_U32:
+            var o = _U32P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = UInt32(_element_i64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == MEMBER_I16:
+            var o = _I16P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = Int16(_element_i64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == MEMBER_I8:
+            var o = _I8P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = Int8(_element_i64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == MEMBER_U16:
+            var o = _U16P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = UInt16(_element_i64(src + i * stride, size, big, is_float, signed))
+        elif dst_code == MEMBER_U64:
+            var o = _U64P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = bitcast[DType.uint64](_element_i64(src + i * stride, size, big, is_float, signed))
+        else:
+            var o = H5U8P(unsafe_from_address=dst)
+            for i in range(begin, end):
+                o[i] = UInt8(_element_i64(src + i * stride, size, big, is_float, signed))
 
     host_parallelize(task, tasks)
     _ = d.owned.unsafe_ptr()

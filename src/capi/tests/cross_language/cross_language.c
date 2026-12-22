@@ -1159,21 +1159,23 @@ int main(void) {
         static const double sv0_1[] = {0.5, -1.5};
         static const float sv0_2[] = {(float)1.0, (float)0.0, (float)2.0, (float)0.0, (float)3.0, (float)0.0};
         static const char sv0_3[] = "a\000bb\000\000ccc\000dddd\000eeeee\000";
-        static const char *const ss0[] = {"X", "obsm", "layers", "var"};
-        static const char *const sk0[] = {"", "X_pca", "counts", "gene_name"};
-        static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name"};
-        const void *const sd0[] = {sv0_0, sv0_1, sv0_2, sv0_3};
-        static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_TEXT};
-        static const int64_t sr0[] = {1, 1, 1, 6};
-        static const int64_t sc0[] = {6, 2, 6, 1};
+        static const char sv0_4[] = "only\000";
+        static const char *const ss0[] = {"X", "obsm", "layers", "var", "obs"};
+        static const char *const sk0[] = {"", "X_pca", "counts", "gene_name", "label"};
+        static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"};
+        const void *const sd0[] = {sv0_0, sv0_1, sv0_2, sv0_3, sv0_4};
+        static const int64_t st0[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_TEXT, MOJOLEARN_DTYPE_TEXT};
+        static const int64_t sr0[] = {1, 1, 1, 6, 1};
+        static const int64_t sc0[] = {6, 2, 6, 1, 1};
         if (made == NULL) {
             ++cases_run;
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "X");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "obsm.X_pca");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "layers.counts");
             printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "var.gene_name");
+            printf("XLANG\t%s\t%s\tREFUSED\tno temporary directory\n", "state_h5ad_round_trip", "obs.label");
         } else {
-            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 4, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
+            state_h5ad_case("state_h5ad_round_trip", made, "xlang_round_trip.h5ad", 5, ss0, sk0, sp0, sd0, st0, sr0, sc0, "pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}");
         }
         static const int64_t se1[] = {INT64_C(1), INT64_C(1), INT64_C(28), INT64_C(28)};
         state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs", "Plus214_Output_0");

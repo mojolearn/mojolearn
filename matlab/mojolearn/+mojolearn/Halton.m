@@ -1,14 +1,15 @@
 classdef Halton < mojolearn.Model
-%HALTON  Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton.
+%HALTON  Halton low-discrepancy points in [0, 1)^d, as scipy.stats.qmc.Halton. The points are float32: each coordinate is the exact radical inverse rounded once to float32 (24 bits). The scrambling is a random linear digit scramble drawn from Mojolearn's own stream (SciPy draws random digit permutations): the scrambled points are comparable in distribution, not equal in value.
 %
 %   m = mojolearn.Halton(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
 %     d: Dimension, 1 to 10000 (int, required).
-%     scramble: Scramble each digit by a random linear map drawn from seed (bool, default true).
+%     scramble: Scramble each digit by a random linear map drawn from rng (bool, default true).
 %     optimization: Only None (str|None, default null).
-%     seed: Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
+%     rng: The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) takes a new seed from the operating system's entropy at each construction, as SciPy does: a scrambled sequence is then not reproducible (an unscrambled one reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
+%     seed: SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the points are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: random, reset, fast_forward
 %   Fitted attributes (properties): num_generated
@@ -29,8 +30,12 @@ classdef Halton < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: n). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.
+            %RANDOM  The Python method random (keywords: n, workers). The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far.
             %   n: The number of points (int, default 1).
+            %   workers: The number of workers, as SciPy's: -1 means every core. The points are always computed on every
+            %     core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default
+            %     is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer
+            %     never depends on it (int, default -1).
             %   Returns points: The next n points.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('random', varargin{:});
         end

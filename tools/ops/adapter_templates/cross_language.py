@@ -547,6 +547,10 @@ STATE_ELEMENTS = (
     # (lane w669) the text element: var's column of n_vars (6) str values, an empty one among them (all distinct, so
     # write_h5ad's convert_strings_to_categoricals leaves it text); rows x cols its count x 1
     ("var", "gene_name", "TEXT", 6, 1, ["a", "bb", "", "ccc", "dddd", "eeeee"]),
+    # (lane w675, item 2) a text element of ONE value: obs's column of n_obs (1) str values. A language that cannot
+    # tell one string from a list of one (R: "a" and c("a") are the same value) must still digest it as the list of
+    # one (R's runner: as.array); this row catches the language that digests it as a single string
+    ("obs", "label", "TEXT", 1, 1, ["only"]),
 )
 #: (lane w669) the dtype word of the state element that is a list of str (STATE_ELEMENTS; its answer line's dtype)
 TEXT_DTYPE = "TEXT"

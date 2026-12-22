@@ -1353,7 +1353,7 @@ def test_the_merge_gate_is_main_plus_the_evidence_write():
     # or `none` (smoke_verify.h smoke_verify), so the release passes it only with every lane, and with no lane none
     assert 'none) VERIFY_UNITS=none; VERIFY_STRICT=""' in job and "*) VERIFY_UNITS=all; VERIFY_STRICT=1" in job
     assert 'VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""' in job
-    assert '"$VERIFY_STRICT" "$CASE_UNITS") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
+    assert '"$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
     smoke_h = (ROOT / "src/capi/tests/smoke_verify.h").read_text()
     assert 'CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s' in smoke_h
 

@@ -12,6 +12,7 @@ from core.sparse_admit import (
     sparse_coo_triples, SPARSE_CSR, SPARSE_CSC, SPARSE_COO, SPARSE_ONE_BASED, SPARSE_CANONICAL,
 )
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_I8, MEMBER_U16, MEMBER_F16  # lane w675a: widths_case
 from core.result_store import ResultArray
 from core.sparse_result import sparse_csr_result  # lane sparse2
 from hierarchy.hierarchy_connectivity_plan import connectivity_descriptor  # lane sparse2
@@ -183,6 +184,58 @@ def densify_case() raises:
     _ = len(vv)
 
 
+def _width_case(var data: List[UInt8], dtype: Int, last: Float32, what: String) raises:
+    """The fixture CSR whose values are `data`'s bytes as `dtype` (the fixture's values, the last one `last`): the
+    member words' values and the dense words are those values as float32, worked by hand (the fixture's integers are
+    exact in every width)."""
+    var p = _ptr()
+    var i = _idx()
+    var v = _val()
+    v[_NNZ - 1] = last
+    var w = List[Int64]()
+    var d = _desc(SPARSE_CSR, _NNZ, Int(data.unsafe_ptr()), dtype, Int(i.unsafe_ptr()), MEMBER_I32,
+                  Int(p.unsafe_ptr()), MEMBER_I32, 0, w)
+    var held = sparse_admit_csr32(d, String("Suite"), True, False, False)
+    var hv = _F32P(unsafe_from_address=held.block[2])
+    for e in range(_NNZ):  # small-loop(the fixture's entries)
+        _require(hv[e] == v[e], what + ": data[" + String(e) + "] = " + String(hv[e]) + ", want " + String(v[e]))
+    var dense = List[Float32]()
+    _ = sparse_densify(d, String("Suite"), dense)
+    for r in range(_N):  # small-loop(the serial reference: the fixture's rows)
+        for e in range(Int(p[r]), Int(p[r + 1])):  # small-loop(the row's entries; the fixture repeats no cell)
+            _require(dense[r * _D + Int(i[e])] == v[e], what + ": dense word (" + String(r) + ", " + String(i[e]) + ")")
+    _ = len(held.val)  # the cast values, read through hv above
+    _ = len(data)
+    _ = len(w)
+    _ = len(p)
+    _ = len(i)
+
+
+def widths_case() raises:
+    """Lane w675a (core/sparse_admit.mojo sparse_data_item / sparse_data_kind, the one rule both admissions read): a
+    sparse X's values of int8, uint16 and float16 (widths read_h5ad serves as a file stores them; they were refused,
+    "data are float32, float64, int32 or int64") are cast once to float32, in the member words and in the densify. The
+    fixture's values 1, 2, 3, 4 and its last one: int8 -5 (byte 251); uint16 60000 (0xEA60: no int16 holds it, so a
+    sign-extending read gives -5536); float16 1.5 (0x3E00; 1.0 0x3C00, 2.0 0x4000, 3.0 0x4200, 4.0 0x4400)."""
+    var i8: List[UInt8] = [UInt8(1), UInt8(2), UInt8(3), UInt8(1), UInt8(4), UInt8(1), UInt8(1), UInt8(2), UInt8(1),
+                           UInt8(1), UInt8(251)]
+    _width_case(i8^, MEMBER_I8, -5.0, "int8 values")
+    var u16 = List[UInt8]()
+    var lows: List[Int] = [1, 2, 3, 1, 4, 1, 1, 2, 1, 1]
+    for k in range(len(lows)):  # small-loop(the fixture's first ten values, little-endian words)
+        u16.append(UInt8(lows[k]))
+        u16.append(UInt8(0))
+    u16.append(UInt8(0x60))
+    u16.append(UInt8(0xEA))
+    _width_case(u16^, MEMBER_U16, 60000.0, "uint16 values")
+    var halves: List[Int] = [0x3C00, 0x4000, 0x4200, 0x3C00, 0x4400, 0x3C00, 0x3C00, 0x4000, 0x3C00, 0x3C00, 0x3E00]
+    var f16 = List[UInt8]()
+    for k in range(len(halves)):  # small-loop(the eleven half words, little-endian)
+        f16.append(UInt8(halves[k] & 255))
+        f16.append(UInt8(halves[k] >> 8))
+    _width_case(f16^, MEMBER_F16, 1.5, "float16 values")
+
+
 def _refused(d: SparseDesc, want: String) raises:
     var got = String("")
     try:
@@ -351,6 +404,7 @@ def connectivity_case() raises:
 def run_checks() raises:
     forms_case()
     densify_case()
+    widths_case()
     refusal_case()
     result_case()
     connectivity_case()
