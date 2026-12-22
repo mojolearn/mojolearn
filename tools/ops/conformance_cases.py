@@ -3465,8 +3465,9 @@ def _made_state(world, p, calls, where):
     return {"key": p["name"], "ref": name}
 
 
-#: the calls that end a build of layer calls (`_build_calls`): the model is then compiled for a fit
-BUILD_END = ("compile",)
+#: the calls that end a build of layer calls (`_build_calls`): the model is then configured for a fit (lane w690:
+#: Sequential.compile was renamed configure by lane w640; the configure objects' make calls end the build too)
+BUILD_END = ("configure",)
 
 
 def _build_calls(world, cls, name):
