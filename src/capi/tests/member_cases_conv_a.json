@@ -1120,7 +1120,7 @@
         "refusal": {"contains": "reduction must be 'mean', 'sum' or 'none'"}},
        {"method": "dropout", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "p", "kind": "float", "number": 1.0}],
         "refusal": {"contains": "p must be in [0, 1)"}},
-       {"method": "layer_norm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "bias", "from": "$x.result", "kind": "int"}, {"key": "eps", "kind": "float", "number": 0.0}],
+       {"method": "layer_norm", "values": [{"key": "input", "from": "$x.result", "kind": "int"}, {"key": "normalized_shape", "kind": "int", "integer": 2}, {"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "bias", "from": "$x.result", "kind": "int"}, {"key": "eps", "kind": "float", "number": 0.0}],
         "refusal": {"contains": "eps must be positive"}},
        {"method": "close"},
        {"method": "scalar", "values": [{"key": "h", "from": "$x.result", "kind": "int"}],
