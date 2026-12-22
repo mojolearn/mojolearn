@@ -452,6 +452,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Hierarchical clustering
 
+- **Mojolearn's own arguments are keyword-only** on the SciPy-named functions of `cluster.hierarchy` (`device`)
+  and `sparse.csgraph` (`numeric_mode`), so a call written for SciPy with positional arguments means what it means in
+  SciPy.
+
 - **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
   methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
   `cophenet`, `leaves_list` and `inconsistent`, on the CPU and every GPU, with the same bits everywhere. `linkage`

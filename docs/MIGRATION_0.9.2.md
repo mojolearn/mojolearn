@@ -105,6 +105,13 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | the interpolation functions answered float32 for every input | a float64 input answers float64 (computed in float32, widened) | Nothing; cast if float32 is wanted |
 | no `ndimage.label` | SciPy's `ndimage.label(input, structure=None, output=None)` returning `(labeled, num_features)`, labeled int32, every non-zero neighbour joined; `medimg.label` (scikit-image's) stays | Nothing |
 
+## Clustering trees and graphs
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `cluster.hierarchy.linkage`, `fcluster`, `cophenet`, `leaves_list`, `inconsistent` took `device` positionally | `device` keyword-only | Pass `device=` by keyword |
+| `sparse.csgraph.connected_components`, `shortest_path`, `dijkstra`, `minimum_spanning_tree` took `numeric_mode` positionally | `numeric_mode` keyword-only | Pass `numeric_mode=` by keyword |
+
 ## Fourier transforms
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
