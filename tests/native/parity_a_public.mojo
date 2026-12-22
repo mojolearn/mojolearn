@@ -122,9 +122,12 @@ def one_value(var value: SchemaValue) -> List[SchemaValue]:
 
 def call_refusal(path: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                  arrays: List[FunctionArray]) -> String:
-    """The refusal of one call of the public function at `path`, "" when it answers."""
+    """The refusal of one call of the public function at `path`, "" when it answers. (Lane w682c: function_call
+    borrows its arrays `mut`, as the core writes an in-place one; the checks that use this helper call functions that
+    write none, so the call gets its own copy of the caller's list, which a call site may give as a temporary.)"""
+    var own = arrays.copy()
     try:
-        var answer = function_call(function_id(path), keys, values, array_keys, arrays)
+        var answer = function_call(function_id(path), keys, values, array_keys, own)
         _ = len(answer.names)
     except problem:
         return String(problem)
@@ -133,8 +136,10 @@ def call_refusal(path: String, keys: List[String], values: List[SchemaValue], ar
 
 def call(path: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
          arrays: List[FunctionArray]) raises -> FunctionOutputs:
-    """One call of the public function at `path` (its id resolved per call: a check makes a few calls)."""
-    return function_call(function_id(path), keys, values, array_keys, arrays)
+    """One call of the public function at `path` (its id resolved per call: a check makes a few calls). (Lane w682c:
+    the call's own copy of the caller's list, as `call_refusal`: these checks call functions that write no array.)"""
+    var own = arrays.copy()
+    return function_call(function_id(path), keys, values, array_keys, own)
 
 
 def is_none(value: SchemaValue) -> Bool:

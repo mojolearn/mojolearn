@@ -281,10 +281,35 @@ def test_held_by_owner_is_a_member_sent_as_its_estimator_value():
                   outputs=[{"name": "total_norm", "kind": "data", "dtype": "F64", "shape": None, "role": "values"}],
                   arrays=[dict(arr, name="params", held_by="optimizer"), dict(arr, name="grads")])
     text = render(manifest([estimator(methods=[method(), step])]))[OUT]
-    assert "    def step(mut self, mut optimizer: Member, grads: List[MemberMatrix], *, " in text
+    # (lane w682c: grads, role "inout", the core writes in place: a WritableMatrix list, made only from a `mut` borrow,
+    # its views in the block)
+    assert "    def step(mut self, mut optimizer: Member, grads: List[WritableMatrix], *, " in text
+    assert "            arrays_.append(grads[k_].view)" in text
     assert "            arrays_.append(optimizer.held[k_])" in text
     assert '        keys.append(String("optimizer"))\n        values.append(optimizer.estimator_value())' in text
-    assert "params: List[MemberMatrix]" not in text
+    assert "params: List[MemberMatrix]" not in text and "params: List[WritableMatrix]" not in text
+
+
+def test_arrays_the_core_writes_are_writable_matrices():
+    # lane w682c (THE MOJO WRITABLE FORM): a method's array of role "inout" is a WritableMatrix (one, or a list), a
+    # read-only one stays a MemberMatrix; an added ("holds") list keeps its views as the Member's held arrays
+    inout = {"role": "inout", "dtypes": ["F32"], "rank": [0, 8], "optional": False}
+    read = {"role": "input", "dtypes": ["F32"], "rank": [0, 8], "optional": False}
+    zero = method("zero_grad", "PREDICT", "result", inputs=[], call="admit", query=3, positional=["grads"],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                  outputs=[{"name": "none", "kind": "none", "dtype": None, "shape": None, "role": "values"}],
+                  arrays=[dict(inout, name="grads", variadic=True)])
+    add = method("add_param_group", "PREDICT", "result", inputs=[], call="admit", query=9, positional=["params"],
+                 output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                 outputs=[{"name": "none", "kind": "none", "dtype": None, "shape": None, "role": "values"}],
+                 arrays=[dict(inout, name="params", variadic=True, holds=True), dict(read, name="scale")])
+    text = render(manifest([estimator(methods=[method(), zero, add])]))[OUT]
+    assert "    def zero_grad(mut self, grads: List[WritableMatrix]) raises -> NamedOutputs:" in text
+    assert "            arrays_.append(grads[k_].view)" in text
+    assert "params: List[WritableMatrix], scale: MemberMatrix" in text
+    assert "        arrays_.append(scale)" in text
+    assert "            self.member.held.append(params[k_].view)" in text
+    assert "from mojo_api.values import WritableMatrix" in text
 
 
 def test_none_attribute_and_protocol_call():
@@ -623,8 +648,11 @@ def test_held_arrays_are_one_construction_call():
          "params": [{"name": "params", "keyword_only": False}], "held": [{"param": "params", "method": "bind_params"}],
          "dict_delivered": []}
     text = "\n".join(mojo_template.init_text(e))
-    assert ('        self.member = Member.with_block(String("Opt"), keys^, values^, params, List[String](), True, '
-            'MemberMatrix())') in text
+    # (lane w682c: the held arrays, written in place at every step, are lent WritableMatrix; the Member keeps their
+    # views)
+    assert ('        self.member = Member.with_block(String("Opt"), keys^, values^, writable_views(params), '
+            'List[String](), True, MemberMatrix())') in text
+    assert "params: List[WritableMatrix]" in text
     assert "construct_block" not in text and 'self.member = Member(String("Opt")' not in text
 
 

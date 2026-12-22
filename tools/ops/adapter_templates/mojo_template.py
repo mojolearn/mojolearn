@@ -386,7 +386,9 @@ def _init_text(e, varargs=False):
             if args and not star:
                 args.append("*")
                 star = True
-            args.append("%s: List[MemberMatrix]" % arg)
+            # (lane w682c: the core writes them in place at every step, so they are lent WritableMatrix, made only from
+            # the caller's `mut` borrow; the Member keeps their views)
+            args.append("%s: List[WritableMatrix]" % arg)
             # adapters3 (NOT_IN_CORE row 28): the core's construction steps deliver them (lane mojo-over-c: in the one
             # construction call, Member.with_block = mojolearn_estimator_new_with_block), not a method this template
             # names
@@ -511,8 +513,9 @@ def _init_text(e, varargs=False):
         block_kind, arg = after[0]
         x = 'f32_matrix(data, data_rows, data_cols, "X")' if fits else "MemberMatrix()"
         if block_kind == "held":
-            body.append("        self.member = Member.with_block(String(%s), keys^, values^, %s, List[String](), True, "
-                        "%s)" % (ename, arg, x))
+            # (lane w682c: the views of the arrays lent writable, kept as the Member's held arrays)
+            body.append("        self.member = Member.with_block(String(%s), keys^, values^, writable_views(%s), "
+                        "List[String](), True, %s)" % (ename, arg, x))
         else:
             body += ["        if %s_keys and %s_arrays:" % (arg, arg),
                      "            self.member = Member.with_block(String(%s), keys^, values^, %s_arrays.value(), "
@@ -1802,26 +1805,32 @@ def admit_method_text(m):
             continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
+        # lane w682c (THE MOJO WRITABLE FORM, as Rust's ArrayMut and C++'s InOut): an array the core WRITES in place
+        # (the manifest's role "inout": an optimizer's step / zero_grad / grads_to_host grads, add_param_group's params)
+        # is a WritableMatrix, made only from the caller's `mut` borrow (mojo_api/member.mojo `writable_f32`), its view
+        # (`.view`) what the block holds; a read-only array stays a MemberMatrix
+        writes = a.get("role") == "inout"
+        ty, item = ("WritableMatrix", ".view") if writes else ("MemberMatrix", "")
         if a.get("variadic") and declared_named:
             # (audit matlab-mojo: the list's entries under the caller's names, one name per array, checked once)
             akeys = mojo_arg(a["name"] + "_keys", taken)
             taken.add(akeys)
-            args += ["%s: List[MemberMatrix]" % arg, "%s: List[String]" % akeys]
+            args += ["%s: List[%s]" % (arg, ty), "%s: List[String]" % akeys]
             body += ["        if len(%s) != len(%s):" % (akeys, arg),
                      "            raise Error(\"ValueError: %s: \" + String(len(%s)) + \" names for \" + String(len(%s)) "
                      "+ \" arrays\")" % (a["name"], akeys, arg),
                      "        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
-                     "            arrays_.append(%s[k_])" % arg,
+                     "            arrays_.append(%s[k_]%s)" % (arg, item),
                      "            array_keys_.append(%s[k_])" % akeys]
         elif a.get("variadic"):
-            args.append("%s: List[MemberMatrix]" % arg)
+            args.append("%s: List[%s]" % (arg, ty))
             body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
-                     "            arrays_.append(%s[k_])" % arg]
+                     "            arrays_.append(%s[k_]%s)" % (arg, item)]
             if a.get("holds"):
-                holds_arg = arg  # lane w667 (plan "holds"): kept in Member.held after the call
+                holds_arg = (arg, item)  # lane w667 (plan "holds"): kept in Member.held after the call
         else:
-            args.append("%s: MemberMatrix" % arg)
-            body.append("        arrays_.append(%s)" % arg)
+            args.append("%s: %s" % (arg, ty))
+            body.append("        arrays_.append(%s%s)" % (arg, item))
             if declared_named:
                 body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
@@ -1958,8 +1967,8 @@ def admit_method_text(m):
         # lane w667 (task O): the added arrays kept with the held ones once the core took them (a refusal raises first)
         body += ["        var r_ = self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
                      op_word(m), query),
-                 "        for k_ in range(len(%s)):  # driver-loop: over the added arrays" % holds_arg,
-                 "            self.member.held.append(%s[k_])" % holds_arg,
+                 "        for k_ in range(len(%s)):  # driver-loop: over the added arrays" % holds_arg[0],
+                 "            self.member.held.append(%s[k_]%s)" % holds_arg,
                  "        return r_^"]
     else:
         body.append("        return self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
@@ -2471,8 +2480,10 @@ def forms_typed_mojo(plans):
     imports_at, varargs_structs = len(out), set()
     out += ["", "",
             "def last_record() raises -> String:",
+            # (lane w682c: function_call borrows its arrays `mut`, so the empty list is a named local)
+            "    var no_arrays = List[FunctionArray]()",
             "    var out = function_call(function_id(\"stub.last\"), List[String](), List[SchemaValue](), List[String](),",
-            "                            List[FunctionArray]())",
+            "                            no_arrays)",
             "    var texts = out.text(\"call\")",
             "    if len(texts) == 0:", "        return String(\"\")", "    return texts[0].copy()", "", "",
             "# (expected_calls.json array_data: array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
@@ -2802,7 +2813,11 @@ def render(manifest, conformance, function_conformance=None):
              "    Table,",
              # thin-g3: a method answered a window at a time (manifest "iterated": LeavePOut.split)
              "    Windows, count_value,",
-             ")"]
+             ")",
+             # lane w682c: an array the core WRITES in place (role "inout": an optimizer's params and grads) is a
+             # WritableMatrix, made only from a `mut` borrow (`admit_method_text`, `init_text`'s held arrays)
+             "from mojo_api.values import WritableMatrix",
+             "from mojo_api.member import writable_views"]
     if any(mojo_varargs(x) is not None for x in estimators):
         # lane w664: a varargs constructor gathers its items into one EstimatorList (`init_text`'s varargs form);
         # imported only where one is written (every other generated file unchanged)
@@ -2998,8 +3013,10 @@ def cross_language_mojo(plans, estimators):
         out += ["", "", "def case_%d() raises:" % k, '    """%s."""' % c["case"]] + body
         calls.append((k, c["case"], first))
     out += ["", "", "def run() raises -> Int:",
+            # (lane w682c: function_call borrows its arrays `mut`, so the empty list is a named local)
+            "    var no_arrays = List[FunctionArray]()",
             "    var report = function_call(function_id(\"runtime_report\"), List[String](), List[SchemaValue](),",
-            "                               List[String](), List[FunctionArray]())",
+            "                               List[String](), no_arrays)",
             "    print(\"INSTALL_CHECK report \" + text_of(report))", "    var ran = 0"]
     for k, case, first in calls:
         out += ["    ran += 1", "    try:", "        case_%d()" % k, "    except error:",

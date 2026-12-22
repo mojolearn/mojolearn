@@ -56,6 +56,7 @@ from mojo_api.values import (
     MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, dtype_bytes,
     slot_lock, slot_unlock, slot_word,
 )
+from mojo_api.values import WritableMatrix  # lane w682c: an array the core writes in place, lent from a `mut` borrow
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers; were the core's modules and the C root itself, called in process)
 from mojo_api.capi_extern import (
@@ -156,6 +157,28 @@ def f32_vector(x: List[Float32]) -> MemberMatrix:
     (n,). `f32_matrix(x, n, 1, ...)` is the two-dimensional (n, 1), which a method declaring a vector refuses as NumPy
     code does ("must be one-dimensional"). f32_matrix's given-empty rule."""
     return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), len(x), 0, MEMBER_F32)
+
+
+def writable_f32(mut x: List[Float32], rows: Int, cols: Int, name: String) raises -> WritableMatrix:
+    """`x` (row-major, `rows` x `cols`) lent to an array the core WRITES in place (lane w682c; mojo_api/values.mojo
+    `WritableMatrix`: an optimizer's params and grads), under the caller's MUTABLE borrow; read back from `x` after
+    the call. `f32_matrix`'s checks and given-empty rule."""
+    return WritableMatrix(lent_mutably=f32_matrix(x, rows, cols, name))
+
+
+def writable_vector(mut x: List[Float32]) -> WritableMatrix:
+    """`x` as a one-dimensional array the core WRITES in place (lane w682c; `f32_vector`'s rank-1 view), under the
+    caller's MUTABLE borrow."""
+    return WritableMatrix(lent_mutably=f32_vector(x))
+
+
+def writable_views(written: List[WritableMatrix]) -> List[MemberMatrix]:
+    """The MemberMatrix views of arrays lent writable (`writable_f32`), in order, for a call's array block or a
+    Member's held arrays (lane w682c). Once per such block per call."""
+    var views = List[MemberMatrix](capacity=len(written))
+    for k in range(len(written)):  # small-loop(the arrays of one block)
+        views.append(written[k].view)
+    return views^
 
 
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:

@@ -55,7 +55,8 @@ from mojo_api.functions import function_id, function_call, FunctionArray
 
 
 def _json(path: String, kw: Kw) raises -> String:
-    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), List[FunctionArray]())
+    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
+    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), no_arrays)
     var k = out.index(String("value"))
     require(k >= 0 and out.present[k], path + " answered no value")
     if len(out.texts[k]) > 0:
@@ -96,7 +97,7 @@ def _kept_something(stats: String) -> Bool:
     return stats.count("[") > stats.count("[0, 0]")
 
 
-def _kappa(arrays: List[FunctionArray]) raises -> Float64:
+def _kappa(mut arrays: List[FunctionArray]) raises -> Float64:
     var kw = Kw()
     kw.put_text(String("weights"), String("quadratic"))
     var names: List[String] = [String("y1"), String("y2")]
@@ -202,14 +203,16 @@ def test_stacking_fit_kept() raises:
 # ---- (2026-12-17) every function twice in a scope: the same answer, the expected caches
 
 
-def _values(path: String, kw: Kw, names: List[String], arrays: List[FunctionArray], field: String) raises -> List[Float64]:
+def _values(path: String, kw: Kw, names: List[String], mut arrays: List[FunctionArray],
+            field: String) raises -> List[Float64]:
+    # (lane w682c: function_call borrows its arrays `mut`; the same buffers every call, as the scope keys them)
     var out = function_call(function_id(path), kw.keys, kw.values, names, arrays)
     var k = out.index(field)
     require(k >= 0 and out.present[k] and len(out.values[k]) >= 1, path + " answered no " + field)
     return out.values[k].copy()
 
 
-def _twice_kept(path: String, kw: Kw, names: List[String], arrays: List[FunctionArray], field: String,
+def _twice_kept(path: String, kw: Kw, names: List[String], mut arrays: List[FunctionArray], field: String,
                 expected: List[String]) raises:
     """`path` on `arrays` outside a scope, then twice inside a fresh one (the same buffers): the same values each time;
     on a GPU library each of `expected` (a `"cache": [uploads, hits]` text) is in the scope's counts, on the CPU

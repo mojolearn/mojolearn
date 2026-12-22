@@ -76,8 +76,9 @@ def check_model_report(path: String, sha256: String) raises -> String:
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
     values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sha256.copy()))
+    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
     var out = function_call(function_id(String("verification.check_model")), keys, values, List[String](),
-                            List[FunctionArray]())
+                            no_arrays)
     var k = out.index(String("value"))
     if k < 0 or not out.present[k]:
         raise Error("verification.check_model answered no report")

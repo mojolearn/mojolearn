@@ -67,6 +67,23 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
         return self.rows > 0 and self.data != 0
 
 
+struct WritableMatrix(ImplicitlyCopyable, Movable):
+    """A host view the core WRITES IN PLACE (lane w682c): a method's array of role "inout" in the manifest (an
+    optimizer's parameters, at construction and at every step; its gradients clipped or zeroed in place;
+    add_param_group's parameters). The Mojo analogue of Rust's `ArrayMut` and C++'s `mojolearn::InOut`: made only
+    from a MUTABLE borrow of the caller's own list (mojo_api/member.mojo `writable_f32`, `writable_vector`), so a list
+    the caller holds immutably cannot be lent where the core writes; a read-only array stays a MemberMatrix. `view` is
+    the MemberMatrix the call hands over (the caller's elements by address, any layout the core takes: it writes a
+    copied one back itself). The caller's list, for as long as a call writes it: name it again after its last call
+    when nothing else reads it (AGENTS.md part 6)."""
+
+    var view: MemberMatrix
+
+    def __init__(out self, *, lent_mutably: MemberMatrix):
+        """Only for the makers that hold the caller's `mut` borrow (`writable_f32`, `writable_vector`)."""
+        self.view = lent_mutably
+
+
 struct SchemaValue(Copyable, Movable):
     """A named value. `integer` is the EXACT value of an INT (and the 0 / 1 of a BOOL): an int64 travels whole (a
     float64 alone rounds a whole number above 2**53); `number` is its float64 view. `numbers` holds a NUMBERS value's

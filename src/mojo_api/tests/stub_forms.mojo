@@ -55,12 +55,13 @@ def has(line: String, part: String) -> Bool:
 
 
 def call(path: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-         arrays: List[FunctionArray]) raises -> FunctionOutputs:
+         mut arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    # (lane w682c: function_call borrows its arrays `mut`, as the core may write an in-place one)
     return function_call(function_id(path), keys, values, array_keys, arrays)
 
 
 def echo(keys: List[String], values: List[SchemaValue], array_keys: List[String],
-         arrays: List[FunctionArray]) raises -> String:
+         mut arrays: List[FunctionArray]) raises -> String:
     var out = call("stub.echo", keys, values, array_keys, arrays)
     var texts = out.text("call")
     if len(texts) == 0:
@@ -87,7 +88,8 @@ def _byte(address: Int, k: Int) -> UInt8:
 
 def last_member() raises -> String:
     """The stub's record of the last estimator call or construction (stub.last)."""
-    var out = call("stub.last", List[String](), List[SchemaValue](), List[String](), List[FunctionArray]())
+    var no_arrays = List[FunctionArray]()
+    var out = call("stub.last", List[String](), List[SchemaValue](), List[String](), no_arrays)
     var texts = out.text("call")
     if len(texts) == 0:
         return String("")
@@ -357,6 +359,21 @@ def main() raises:
     var l = record_line(echo(no_keys, no_values, akeys, arrays), "array a")
     check(failures, has(l, "dtype=F64") and has(l, "rank=2 shape=2x3") and has(l, "sum=21") and has(l, "row0=1,2,3"),
           "matrix sent")
+    # lane w682c (THE MOJO WRITABLE FORM): an array the core writes in place (clip_grad_norm_'s grads, the manifest's
+    # "inplace") goes in the caller's own list, borrowed `mut` by function_call, and is read back from that list after
+    # the call (the stand-in writes nothing, so the elements are the ones given); the call's record names the array
+    var gkeys: List[String] = ["max_norm"]
+    var gvalues = List[SchemaValue]()
+    gvalues.append(named_float(1.0))
+    var gakeys: List[String] = ["grads"]
+    var grads = List[FunctionArray]()
+    var g0: List[Float32] = [3.0, 4.0]
+    grads.append(FunctionArray.f32(g0^, 2, 0))
+    _ = call("clip_grad_norm_", gkeys, gvalues, gakeys, grads)
+    var gl = record_line(last_member(), "array grads")
+    check(failures, has(gl, "dtype=F32") and len(grads) == 1 and len(grads[0].f32s) == 2
+          and grads[0].f32s[0] == Float32(3.0) and grads[0].f32s[1] == Float32(4.0),
+          "an in-place array lent from the caller's mut list, read back from it")
     var keys: List[String] = ["alpha", "n", "name", "flag", "nothing"]
     var values = List[SchemaValue]()
     values.append(named_float(0.5))
@@ -364,7 +381,7 @@ def main() raises:
     values.append(named_text("hi"))
     values.append(named_bool(True))
     values.append(named_none())
-    var rec = echo(keys, values, List[String](), List[FunctionArray]())
+    var rec = echo(keys, values, List[String](), no_arrays)
     check(failures, has(record_line(rec, "value alpha"), "number=0.5"), "float value")
     check(failures, has(record_line(rec, "value n"), "integer=3"), "int value")
     check(failures, has(record_line(rec, "value name"), "text=hi"), "text value")
@@ -412,7 +429,7 @@ def main() raises:
     kvalues.append(named_float(-0.0))
     kvalues.append(named_numbers(List[Float64]()))
     kvalues.append(named_none())
-    var kr = echo(kkeys, kvalues, List[String](), List[FunctionArray]())
+    var kr = echo(kkeys, kvalues, List[String](), no_arrays)
     check(failures, has(record_line(kr, "value i"), "kind=INT") and has(record_line(kr, "value i"), "integer=2"),
           "2 as an int")
     check(failures, has(record_line(kr, "value f"), "kind=FLOAT") and has(record_line(kr, "value f"), "number=2 "),

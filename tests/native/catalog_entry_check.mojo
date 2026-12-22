@@ -148,8 +148,9 @@ def test_catalog_entry_by_name() raises:
     var read_keys: List[String] = [String("path")]
     var read_values = List[SchemaValue]()
     read_values.append(named_text(String(ARTIFACT)))
+    var no_arrays = List[FunctionArray]()  # (function_call borrows its arrays `mut`: a named list)
     var answer = function_call(function_id(String("importers.onnx.read")), read_keys, read_values, List[String](),
-                               List[FunctionArray]())
+                               no_arrays)
     var graph = adopt_output(answer, String("graph"))
     var by_graph = kw_text("name", "mnist-12")
     put_handle(by_graph, String("source"), graph.handle)

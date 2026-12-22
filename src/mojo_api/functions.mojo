@@ -12,9 +12,10 @@ it: the entry forwards it).
             _output) and kept (`_FUNCTION_META`)
   call      `function_call(id, keys, values, array_keys, arrays)`: named values (mojo_api/member.mojo named_*, laid
             out by mojo_api/capi_pack.mojo `CNamed`), arrays by key (`FunctionArray`: the caller's elements, row-major,
-            by address), the visible scalars into one buffer and every array output kept in the call's RESULT, read
-            back once each as float64 (one conversion by the core: mojolearn_result_get) and the RESULT freed before the
-            call returns
+            by address; the list borrowed `mut`, lane w682c: an array the function writes in place is written into its
+            own elements, read back from the same list), the visible scalars into one buffer and every array output
+            kept in the call's RESULT, read back once each as float64 (one conversion by the core:
+            mojolearn_result_get) and the RESULT freed before the call returns
   outputs   `FunctionOutputs`: each visible output by name, row-major float64 elements and its shape; an output absent
             for these values (`present` False) holds nothing; a complex output as its (re, im) parts, an entry-minted
             output read from the RESULT, and the call's warnings (`notices`, `notice_categories`)
@@ -566,7 +567,9 @@ def _meta_kept(mut meta: _FunctionMeta, word: MutPointer[Int64, MutUntrackedOrig
 
 struct _ArrayWords(Movable):
     """The call's arrays as the entry reads them (capi/mojolearn_core.h "THE FUNCTIONS": key, data, rank, shape, dtype):
-    addresses into the caller's FunctionArrays (no copy), one extents buffer sized once."""
+    addresses into the caller's FunctionArrays (no copy), one extents buffer sized once. Lane w682c: the addresses are
+    taken under the caller's MUTABLE borrow of the list (`function_call`), since the core writes an in-place array
+    through them."""
 
     var ptrs: List[Int]
     var ranks: List[Int64]
@@ -574,7 +577,7 @@ struct _ArrayWords(Movable):
     var dtypes: List[Int64]
     var extents: List[Int64]
 
-    def __init__(out self, arrays: List[FunctionArray]):
+    def __init__(out self, mut arrays: List[FunctionArray]):
         var n = len(arrays)
         self.ptrs = List[Int](capacity=n)
         self.ranks = List[Int64](capacity=n)
@@ -648,17 +651,22 @@ def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
 
 
 def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                  arrays: List[FunctionArray], every_field: Bool = False) raises -> FunctionOutputs:
+                  mut arrays: List[FunctionArray], every_field: Bool = False) raises -> FunctionOutputs:
     """ONE CALL of function `id` (mojolearn_function_call; module note): refused in the core's words (the Python
-    function's) as raised. The visible scalars come back in one buffer (an output absent for these values keeps its
-    place as NaN there, and is ABSENT here, `present[k]` False, by the RESULT's "@present" byte, which the core keeps
-    whenever an output is absent and a RESULT is asked: capi/mojolearn_core.h mojolearn_function_call; read as every
-    other adapter reads it, never as a present NaN); every array output is kept in the RESULT and copied out once; the
-    RESULT is freed before this returns. `every_field` (lane mojo-runner-fix): every public RESULT field no visible
-    output names follows the visible outputs under its own name (a nested output's "<name>.<i>" items, lowbit.pack's
-    "w"), the C runner's read of any field by name (mojolearn_result_get); only a caller that asks pays for those
-    reads. (Deleted, lane w630a 2026-12-23: `function_call_by_key` and its `by_key` output, genfix4 G4-1's one RESULT
-    field per key, whose one output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.)"""
+    function's) as raised. `arrays` is borrowed MUTABLY (lane w682c): an array the function writes in place (the
+    manifest's "inplace": mojolearn.nn.init's tensor, clip_grad_norm_'s gradients, an out=) is written by the core
+    into the FunctionArray's own elements, which the caller reads after the call from the same list
+    (`arrays[k].f32s`), in its layout as given (the core writes back any other layout itself); a read-only array is
+    never written. Was an immutable borrow while the core wrote through its address. The visible scalars come back
+    in one buffer (an output absent for these values keeps its place as NaN there, and is ABSENT here, `present[k]`
+    False, by the RESULT's "@present" byte, which the core keeps whenever an output is absent and a RESULT is
+    asked: capi/mojolearn_core.h mojolearn_function_call; read as every other adapter reads it, never as a present
+    NaN); every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns.
+    `every_field` (lane mojo-runner-fix): every public RESULT field no visible output names follows the visible
+    outputs under its own name (a nested output's "<name>.<i>" items, lowbit.pack's "w"), the C runner's read of any
+    field by name (mojolearn_result_get); only a caller that asks pays for those reads. (Deleted, lane w630a
+    2026-12-23: `function_call_by_key` and its `by_key` output, genfix4 G4-1's one RESULT field per key, whose one
+    output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.)"""
     var meta = _function_meta(id)
     ref names = meta[].names
     ref kinds = meta[].kinds
