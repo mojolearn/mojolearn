@@ -500,23 +500,31 @@ def _h5ad(name):
 
 
 def _text_bytes(values):
-    """A text column as the container takes it: each value followed by one NUL byte, back to back (one join, a view of
-    its bytes)."""
-    joined = ("\0".join(str(v) for v in values) + "\0").encode("utf-8") if len(values) else b""
+    """A text column as the container takes it: each value followed by one NUL byte, back to back (one join over
+    `map(str, ...)`, no Python frame per value; audit lane w630a: was a generator expression, one Python-level step per
+    value), a view of its bytes."""
+    joined = ("\0".join(map(str, values)) + "\0").encode("utf-8") if len(values) else b""
     return _np.frombuffer(joined, dtype=_np.uint8)
+
+
+def _lend(data, slot, key, values, **parts):
+    """One element LENT to the container (copy=False: borrowed, no copy; the generated SingleCellData.set keeps the
+    arrays on the container object while it holds them). Audit lane w630a: the set copies by default now, so the
+    AnnData packaging asks for the borrow it promises."""
+    data.set(slot, key, values, copy=False, **parts)
 
 
 def _set_matrix(data, slot, key, value):
     """A matrix (X, a layer, an obsm / varm / obsp / varp entry) lent to the container: a SciPy sparse matrix as its
     CSR / CSC arrays, anything else as the NumPy array it is."""
     if _sparse.issparse(value) and value.format in ("csr", "csc"):
-        data.set(slot, key, value.data, indices=value.indices, indptr=value.indptr,
-                 kind="csc_matrix" if value.format == "csc" else "csr_matrix", shape=tuple(int(n) for n in value.shape))
+        _lend(data, slot, key, value.data, indices=value.indices, indptr=value.indptr,
+              kind="csc_matrix" if value.format == "csc" else "csr_matrix", shape=tuple(int(n) for n in value.shape))
     elif _sparse.issparse(value):
         _refuse("TypeError: SingleCellData: %s[%r] is a SciPy %s matrix; give it as CSR or CSC" % (slot, key,
                                                                                                 value.format))
     else:
-        data.set(slot, key, _np.asarray(value))
+        _lend(data, slot, key, _np.asarray(value))
 
 
 def _set_column(data, slot, key, column):
@@ -527,18 +535,18 @@ def _set_column(data, slot, key, column):
         cats = column.cat.categories
         codes = _np.asarray(column.cat.codes)
         if cats.dtype.kind in "OSU" or isinstance(cats.dtype, _pandas.StringDtype):
-            data.set(slot, key, codes, categories=_text_bytes(cats), ordered=bool(column.cat.ordered))
+            _lend(data, slot, key, codes, categories=_text_bytes(cats), ordered=bool(column.cat.ordered))
         else:
-            data.set(slot, key, codes, categories=_np.asarray(cats), ordered=bool(column.cat.ordered))
+            _lend(data, slot, key, codes, categories=_np.asarray(cats), ordered=bool(column.cat.ordered))
     elif isinstance(dtype, (_pandas.Int8Dtype, _pandas.Int16Dtype, _pandas.Int32Dtype, _pandas.Int64Dtype,
                             _pandas.UInt8Dtype, _pandas.UInt16Dtype, _pandas.UInt32Dtype, _pandas.BooleanDtype)):
         array = _pandas.array(column)
-        data.set(slot, key, array._data, mask=array._mask,
-                 kind="nullable-boolean" if isinstance(dtype, _pandas.BooleanDtype) else "nullable-integer")
+        _lend(data, slot, key, array._data, mask=array._mask,
+              kind="nullable-boolean" if isinstance(dtype, _pandas.BooleanDtype) else "nullable-integer")
     elif dtype is not None and (dtype.kind in "OSU" or isinstance(dtype, _pandas.StringDtype)):
-        data.set(slot, key, _text_bytes(column), kind="string-array")
+        _lend(data, slot, key, _text_bytes(column), kind="string-array")
     else:
-        data.set(slot, key, _np.asarray(column))
+        _lend(data, slot, key, _np.asarray(column))
 
 
 def _set_frame(data, slot, frame):
@@ -555,17 +563,17 @@ def _set_uns(data, path, value):
         for k, member in value.items():  # over a dict's members (metadata)
             _set_uns(data, path + "/" + str(k), member)
     elif isinstance(value, str):
-        data.set("uns", path, _text_bytes([value]), kind="string")
+        _lend(data, "uns", path, _text_bytes([value]), kind="string")
     elif isinstance(value, _pandas.DataFrame):
-        data.set("uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
+        _lend(data, "uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
         for name in value.columns:  # over the frame's columns
             _set_column(data, "uns", path + "/" + str(name), value[name])
     else:
         array = _np.asarray(value)
         if array.dtype.kind in "OSU":
-            data.set("uns", path, _text_bytes(array.ravel()), kind="string-array")
+            _lend(data, "uns", path, _text_bytes(array.ravel()), kind="string-array")
         else:
-            data.set("uns", path, array)
+            _lend(data, "uns", path, array)
 
 
 def as_single_cell_data(adata):

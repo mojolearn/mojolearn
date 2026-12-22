@@ -367,11 +367,11 @@ sce_gr <- .sce_namespace("gr")
 # OBJECT PACKAGING ONLY: a SingleCellExperiment put onto the core's AnnData-compatible SingleCellData
 # (core/schema/single_cell_data.json) and back, under the container table's names (single_cell_containers.json "sce":
 # assays -> layers, the 'logcounts' assay also X; reducedDims -> obsm; colPairs -> obsp; colData -> obs; rowData ->
-# var; metadata -> uns). Cells are rows in the container: an R assay (genes x cells, column-major) is the cells x genes
-# row-major matrix it already is in memory, a dgCMatrix (genes x cells, CSC) the cells x genes CSR matrix its three
-# arrays already are, each passed as it is; a reducedDim (cells x k, column-major) is transposed into row-major once.
-# R's lifetime rule (the set's docs): R gives copy = TRUE (the glue converts an R vector for the call, so the core
-# keeps its own copy). A factor's codes are 0-based in the container (-1 a missing value): R's codes minus one.
+# var; metadata -> uns). Cells are rows in the container: a dgCMatrix assay (genes x cells, CSC) is the cells x genes
+# CSR matrix its three arrays already are, passed as they are; a dense assay goes as its cells x genes transpose and a
+# reducedDim (cells x k) as it is, each described column-major by the glue and laid out in C order once by the core.
+# R's lifetime rule (the set's docs): R keeps the default copy = TRUE (the glue lends an R vector for one call only,
+# so the core keeps its own copy). A factor's codes are 0-based in the container (-1 a missing value): R's codes minus one.
 # Loops run over the experiment's assays, dimensions, columns and metadata entries, never over values.
 #
 # (Held for task L9, with its reason: sce_run's plan still reads `.sce_describe(x)` (:99); packaging the whole
@@ -403,8 +403,11 @@ sce_gr <- .sce_namespace("gr")
                shape = c(nrow(m), ncol(m)))
     }
   } else {
+    # (audit lane w630a: R's glue describes a matrix as R holds it, column-major, and the core lays it out in C order
+    # once at the set; an assay (genes x cells) goes as its cells x genes transpose, a reducedDim (cells x k) as it
+    # is. Was the other way round, for a glue that describes no layout: the container refused every R matrix.)
     m <- as.matrix(m)
-    .scd_set(scd, slot, key, data = if (cells_by_columns) m else t(m))
+    .scd_set(scd, slot, key, data = if (cells_by_columns) t(m) else m)
   }
 }
 
@@ -487,7 +490,12 @@ sce_as_single_cell_data <- function(x) {
                               dims = if (csr) rev(shape) else shape, index1 = FALSE)
     return(if (csr) Matrix::t(m) else m)
   }
-  m <- matrix(parts$data, nrow = shape[1], ncol = if (length(shape) > 1) prod(shape[-1]) else 1L, byrow = TRUE)
+  # (audit lane w630a: a rank-2 part arrives as an R matrix of its (rows, cols), the glue writing it column-major as
+  # every RESULT field; refilled byrow it was scrambled. A part without a dim, a vector, is laid out from its shape.)
+  m <- parts$data
+  if (is.null(dim(m))) {
+    m <- matrix(m, nrow = shape[1], ncol = if (length(shape) > 1) prod(shape[-1]) else 1L, byrow = TRUE)
+  }
   if (cells_by_columns) t(m) else m
 }
 

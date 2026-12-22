@@ -97,6 +97,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
 from core.member_store import MemberStore
+from core.admission_array import ADMIT_LAYOUT_COLUMN_MAJOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import (
@@ -536,12 +537,14 @@ struct _Arr(Copyable, Movable):
     var dtype: Int
     var shape: List[Int]
     var copied: Bool
+    var colmajor: Bool
 
     def __init__(out self):
         self.address = 0
         self.dtype = -1
         self.shape = List[Int]()
         self.copied = False
+        self.colmajor = False
 
     def given(self) -> Bool:
         return self.address != 0
@@ -554,9 +557,11 @@ struct _Arr(Copyable, Movable):
 
 
 def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
-    """Array `i` of the call's block (C54 / C59: borrowed for the call; the set keeps the address). Its dtype word's
-    layout bits are refused (a column-major or sparse descriptor: the container reads C order), and its element type
-    must be a number or bool. Once per array per call."""
+    """Array `i` of the call's block (C54 / C59: borrowed for the call; a set with copy=False keeps the address). A
+    dense column-major matrix (the admission's ADMIT_LAYOUT_COLUMN_MAJOR: R's matrices, a Fortran-order NumPy array,
+    taken by pointer) is marked `colmajor` and laid out in C order once at the set (`_numbers`; audit lane w630a: it
+    was refused, so every R matrix was); any other layout bit is refused (a sparse descriptor: give a sparse matrix as
+    data, indices and indptr). Its element type must be a number or bool. Once per array per call."""
     var a = _Arr()
     if i >= call[].array_count or call[].arrays == 0:
         return a^
@@ -564,14 +569,17 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
     if address == 0:
         return a^
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
-    if word & ~MEMBER_DTYPE_MASK != 0:
-        raise Error("TypeError: SingleCellData.set: " + what + " must be a C-ordered (row-major) dense array; give a "
-            + "sparse matrix as data, indices and indptr")
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
+    var layout = word & ~MEMBER_DTYPE_MASK
+    if layout == ADMIT_LAYOUT_COLUMN_MAJOR and rank == 2:
+        a.colmajor = True
+    elif layout != 0:
+        raise Error("TypeError: SingleCellData.set: " + what + " must be a dense array (row-major, or a column-major "
+            + "matrix); give a sparse matrix as data, indices and indptr")
     var dtype = word & MEMBER_DTYPE_MASK
     if member_dtype_bytes(dtype) == 0 or dtype == RESULT_DTYPE_TEXT or dtype == MEMBER_ESTIMATOR or dtype == MEMBER_NONE:
         raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
             + ", which is no number or bool")
-    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
     if rank > 0:
         var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
         for k in range(rank):  # small-loop(the array's axes: at most 8)
@@ -724,13 +732,71 @@ def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
 
 
 def _numbers(a: _Arr) -> ScdBuf:
-    """A BORROWED numeric part: the caller's array as it is (its dtype, its shape)."""
+    """A BORROWED numeric part: the caller's array as it is (its dtype, its shape); a column-major matrix an OWNED part
+    in C order (`_c_order`, one pass: the container's parts are row-major)."""
+    if a.colmajor:
+        return _c_order(a)
     var b = ScdBuf()
     b.field = _described(a.dtype, a.shape)
     b.lent = a.address
     b.nbytes = a.count() * member_dtype_bytes(a.dtype)
     b.present = True
     return b^
+
+
+def _c_order(a: _Arr) -> ScdBuf:
+    """A column-major (rows, cols) matrix as an OWNED row-major part: element (i, j) from src[j * rows + i] to
+    dst[i * cols + j], split by rows across the host's cores (the one copy the layout needs; the element width chosen
+    once per task, never per element). Audit lane w630a."""
+    var rows = a.shape[0]
+    var cols = a.shape[1]
+    var width = member_dtype_bytes(a.dtype)
+    var n = rows * cols
+    var bytes = List[UInt8](unsafe_uninit_length=max(n * width, 8))  # every element is written below
+    if n > 0:
+        var dst = Int(bytes.unsafe_ptr())
+        var src = a.address
+        var tasks = max(host_predict_task_count_work(rows, n), 1)
+        var chunk = host_predict_chunk(rows, tasks)
+
+        def _task(t: Int) {imm dst, imm src, imm rows, imm cols, imm width, imm chunk}:
+            var lo = t * chunk
+            var hi = min(rows, lo + chunk)
+            if width == 8:
+                var d8 = _I64P(unsafe_from_address=dst)
+                var s8 = _I64P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d8[i * cols + j] = s8[j * rows + i]
+            elif width == 4:
+                var d4 = _I32P(unsafe_from_address=dst)
+                var s4 = _I32P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d4[i * cols + j] = s4[j * rows + i]
+            elif width == 2:
+                var d2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=dst)
+                var s2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d2[i * cols + j] = s2[j * rows + i]
+            else:
+                # one byte, or any other width byte by byte
+                var d1 = _U8P(unsafe_from_address=dst)
+                var s1 = _U8P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        for b in range(width):  # small-loop(one element's bytes)
+                            d1[(i * cols + j) * width + b] = s1[(j * rows + i) * width + b]
+
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    var f = _described(a.dtype, a.shape)
+    f.data = bytes^
+    return scd_owned(f^)
 
 
 # ---------------------------------------------------------------------------------------------------- read out
