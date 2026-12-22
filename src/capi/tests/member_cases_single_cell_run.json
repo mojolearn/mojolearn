@@ -3,7 +3,7 @@
  "cases": [
   {
    "name": "single_cell_run_normalize_log",
-   "fixture": "X float32 (2 cells, 2 genes) = [[1, 3], [1, 1]]. pp.normalize_total(target_sum=4): the first cell sums to 4 (unchanged), the second to 2 (doubled): [[1, 3], [2, 2]], written back to X. pp.log1p: log(1 + x) = [[log 2, log 4], [log 3, log 3]] = [[0.6931472, 1.3862944], [1.0986123, 1.0986123]] (float32, worked by hand), X written again and uns['log1p'] (Scanpy's {'base': None}: a dict whose None member is not written) answered as the uns entry 'log1p'.",
+   "fixture": "X float32 (2 cells, 2 genes) = [[1, 3], [1, 1]]. pp.normalize_total(target_sum=4): the first cell sums to 4 (unchanged), the second to 2 (doubled): [[1, 3], [2, 2]], written back to X. pp.log1p: log(1 + x) = [[log 2, log 4], [log 3, log 3]] = [[0.6931472, 1.3862944], [1.0986123, 1.0986123]] (float32, worked by hand), X written again and uns['log1p'] (Scanpy's {'base': None}: a dict whose None member is kept as a None numeric scalar, the language's null when read; lane w657a: was described as not written, which the code never did) answered as the uns entry 'log1p'.",
    "estimator": "SingleCellData",
    "construct": [],
    "calls": [
@@ -74,6 +74,16 @@
      ],
      "expect": [
       {"of": "kind", "text": "dict"}
+     ]
+    },
+    {
+     "method": "get",
+     "values": [
+      {"key": "slot", "kind": "str", "text": "uns"},
+      {"key": "key", "kind": "str", "text": "log1p/base"}
+     ],
+     "expect": [
+      {"of": "kind", "text": "numeric-scalar"}
      ]
     }
    ]
