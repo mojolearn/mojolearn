@@ -1101,7 +1101,7 @@ def _inverse_select(slot: _Slot, call: _Call) raises:
                     + "arguments before using inverse_transform.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
-    if call[].x.cols == 0:
+    if call[].x.cols == 0 and prep_rows(call) > 0:  # (check_array counts the samples first; RFE's branch has this test)
         # lane w696b: an X of no column (what a selector that kept none transforms to) is refused by scikit-learn's
         # check_array before its width is compared (feature_selection/_base.py inverse_transform); it answered zeros
         raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(prep_rows(call)) + ", 0)) while a "

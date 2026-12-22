@@ -1,0 +1,50 @@
+{
+ "source": "lane w696c (2026-12-23): the audit of lane w696b's member fixes, judged by scikit-learn 1.9.1's rules worked by hand, no reference run: a transformer that keeps no column answers scikit-learn's (n, 0) array (impute/_base.py SimpleImputer.transform drops a column that was empty at fit; preprocessing/_encoders.py OneHotEncoder drops the first of one category; feature_selection/_univariate_selection.py SelectKBest k=0), and what a fitted model remembers of its fit is in its model file (the column names, base.py feature_names_in_; the type of the estimator a FrozenEstimator holds). A size is stated by a count of 0 elements, as member_cases_w696b.json states it.",
+ "cases": [
+  {"name": "w696c_simple_imputer_every_column_empty",
+   "fixture": "SimpleImputer(missing_values=0) (strategy 'mean', keep_empty_features False) fitted on [[0], [0]]: the one column holds no value, so it is dropped: transform answers no element (scikit-learn's (2, 0)), before and after the model file",
+   "estimator": "SimpleImputer", "construct": [{"param": "missing_values", "kind": "float", "value": 0.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 0.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 0.0]}], "expect": [{"count": 0}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "SimpleImputer", "as": "$l"},
+     {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 0.0]}], "expect": [{"count": 0}]}
+   ]},
+  {"name": "w696c_one_hot_first_of_one_category_dropped",
+   "fixture": "OneHotEncoder(drop='first') fitted on [[1], [1]]: one category, dropped, so no column is left: transform of the same rows answers no element (scikit-learn's (2, 0)); a category not seen in fit is still refused (handle_unknown 'error')",
+   "estimator": "OneHotEncoder", "construct": [{"param": "drop", "kind": "str", "value": "first"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 1.0]}], "expect": [{"count": 0}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 2.0]}], "refusal": {"contains": "found unknown categories in column"}}
+   ]},
+  {"name": "w696c_select_k_best_none_fit_transform",
+   "fixture": "SelectKBest(k=0) (f_classif) on identity.fs-select-percentile's six rows: no column is kept: fit_transform answers no element (scikit-learn's (6, 0), with its warning), sized before the fit",
+   "estimator": "SelectKBest", "construct": [{"param": "k", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit_transform", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 4, "data": [0.0, 0.0, 0.0, 5.0, 0.25, 1.0, 1.0, 3.0, 0.5, 2.0, 2.0, 1.0, 10.0, 1.0, 0.0, 4.0, 10.25, 2.0, 1.0, 2.0, 10.5, 3.0, 2.0, 6.0]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 1, "data": [0, 0, 0, 1, 1, 1]}], "expect": [{"count": 0}]}
+   ]},
+  {"name": "w696c_robust_scaler_names_saved",
+   "fixture": "RobustScaler() fitted on identity.judged.robust-scaler's five rows with the column names 'dose', 'age': the model file keeps feature_names_in_, and the loaded state refuses the columns given in another order in scikit-learn's words (utils/validation.py _check_feature_names)",
+   "estimator": "RobustScaler", "construct": [],
+   "calls": [
+     {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose", "age"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [1.0, 10.0, 2.0, 30.0, 3.0, 20.0, 4.0, 50.0, 5.0, 40.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$blob", "estimator": "RobustScaler", "as": "$l"},
+     {"attribute": "feature_names_in_", "on": "$l", "expect": [{"of": "feature_names_in_", "count": 2}, {"of": "feature_names_in_", "at": [0], "text": "dose"}, {"of": "feature_names_in_", "at": [1], "text": "age"}]},
+     {"method": "transform", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["age", "dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 2, "data": [1.0, 10.0, 2.0, 30.0, 3.0, 20.0, 4.0, 50.0, 5.0, 40.0]}], "refusal": {"contains": "feature names"}}
+   ]},
+  {"name": "w696c_frozen_classifier_saved",
+   "fixture": "FrozenEstimator(a DecisionTreeClassifier fitted on x = 0, 1, 10, 11 with labels 5, 5, 7, 7): the one split separates them, so predict is the labels; the loaded state holds the classifier and answers its labels, and its score on them is 1",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": []}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [5, 5, 7, 7]}]},
+     {"make": {"estimator": "FrozenEstimator", "construct": [{"param": "estimator", "ref": "$t"}]}, "as": "$f"},
+     {"save": true, "on": "$f", "as": "$blob"},
+     {"load": "$blob", "estimator": "FrozenEstimator", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}], "expect": [{"values": [5, 5, 7, 7]}]},
+     {"method": "score", "on": "$l", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [5, 5, 7, 7]}], "expect": [{"values": [1.0], "tolerance": 0}]}
+   ]}
+ ]
+}
