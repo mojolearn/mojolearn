@@ -160,9 +160,9 @@ def _sobol_directions(d: Int) raises -> List[UInt32]:
 def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS) raises -> QmcTable:
     """The Sobol table of `d` dimensions: d * 32 direction words, then d shifts. `bits` (lane w680, T11: SciPy's
     `bits`, 1 to 32): the sequence holds 2**bits points and a scrambled table's words keep their top `bits` bits
-    (the mask at the end), so every point is a multiple of 2**-bits as SciPy's `bits`-bit generator's are; an unscrambled
-    table needs no mask (its directions for points below 2**bits already have zero low bits). Once per sequence
-    object; the per-point body (`sobol_word_at`) is unchanged."""
+    (the mask at the end), so every point is a multiple of 2**-bits as SciPy's `bits`-bit generator's are; an
+    unscrambled table needs no mask (its directions for points below 2**bits already have zero low bits). Once per
+    sequence object; the per-point body (`sobol_word_at`) is unchanged."""
     if d < 1 or d > SOBOL_MAX_DIM:
         raise Error("ValueError: randstreams: Sobol needs 1 <= d <= " + String(SOBOL_MAX_DIM) + ", got " + String(d))
     if bits < 1 or bits > SOBOL_BITS:
