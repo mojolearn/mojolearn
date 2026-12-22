@@ -2208,9 +2208,10 @@ function _writable_array(a, key::String)
            typeof(a).parameters[3] == Tuple(ndims(a):-1:1)
         return (parent(a), Int64(ndims(a)), Int64[size(a)...], _DTYPE_F32 | _ARRAY_INOUT)
     end
-    # any other array goes as Julia holds it (its own dtype and layout, described): the CORE refuses an in-place array
-    # that is not float32 in C order, in its words ("is written in place, so it must be float32 in C order"), as for
-    # every language. (Deleted: this adapter's own refusal, "must provide writable row-major Float32 storage".)
+    # any other array goes as Julia holds it (its own dtype and layout, described): the CORE writes a Float32 one of
+    # any layout (a column-major Matrix or Array of any rank, a strided view: its copy written back after the call,
+    # lane w682c) and refuses another dtype in its words ("is written in place, so it must be float32"), as for every
+    # language. (Deleted: this adapter's own refusal, "must provide writable row-major Float32 storage".)
     return _rich_array(a, key)
 end
 
