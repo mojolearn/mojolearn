@@ -1980,10 +1980,13 @@ def _jl_array(dtype, shape, data):
                                                     for v in data))
     if len(shape) == 1:
         return items
-    if len(shape) == 3:
+    if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped in reverse order and its axes
-        # reversed, so X[i, j, k] is the case's element (i, j, k); the adapter hands it as one rank-3 descriptor
-        return "permutedims(reshape(%s, %d, %d, %d), (3, 2, 1))" % (items, shape[2], shape[1], shape[0])
+        # reversed, so X[i, j, k] is the case's element (i, j, k); the adapter hands it as one rank-3 descriptor;
+        # (lane w651) any rank above 2 the same way (the reversed extents filled, the axes reversed)
+        n = len(shape)
+        return "permutedims(reshape(%s, %s), (%s))" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                       ", ".join(str(k) for k in range(n, 0, -1)))
     return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
 
 

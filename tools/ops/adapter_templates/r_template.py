@@ -2398,11 +2398,13 @@ def _r_array(dtype, shape, data):
         items = "c(%s)" % ", ".join(repr(float(v)) for v in data)
     if len(shape) == 1:
         return items
-    if len(shape) == 3:
+    if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: R fills an array by its first index, so the row-major
         # data fills features x steps x rows and aperm reverses the axes (X[i, j, k] is the case's element (i, j, k));
-        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS)
-        return "aperm(array(%s, dim = c(%d, %d, %d)), c(3, 2, 1))" % (items, shape[2], shape[1], shape[0])
+        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS); (lane w651) any rank above 2 the same way
+        n = len(shape)
+        return "aperm(array(%s, dim = c(%s)), c(%s))" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                         ", ".join(str(k) for k in range(n, 0, -1)))
     return "matrix(%s, nrow = %d, ncol = %d, byrow = TRUE)" % (items, shape[0], shape[1])
 
 

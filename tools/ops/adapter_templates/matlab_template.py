@@ -1500,10 +1500,14 @@ def _m_array(dtype, shape, data):
                                                    for v in data))
     if len(shape) == 1:
         return "reshape(%s, [], 1)" % items
-    if len(shape) == 3:
+    if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped features x steps x rows
-        # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k)
-        return "permute(reshape(%s, %d, %d, %d), [3 2 1])" % (items, shape[2], shape[1], shape[0])
+        # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k);
+        # (lane w651) any rank above 2 the same way: the reversed extents filled, the axes reversed (MATLAB keeps
+        # every extent but trailing ones of 1, which it drops at any rank)
+        n = len(shape)
+        return "permute(reshape(%s, %s), [%s])" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                   " ".join(str(k) for k in range(n, 0, -1)))
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
 
 

@@ -109,6 +109,10 @@ RUNNERS = {
 #: (case, why) of every listed case that could not be made plain (gen_adapters.py prints them and fails)
 GAPS = []
 
+#: (lane w651) the highest rank of a case array: the core's array descriptor's (capi MOJOLEARN rank words, 8; the
+#: Mojo API's FunctionArray.with_shape takes 3 .. 8)
+ARRAY_RANK_MAX = 8
+
 VALUE_KINDS = ("int", "float", "str", "bool")
 DENSE = ("F32", "F64", "I32", "I64")
 
@@ -440,9 +444,13 @@ def _function_case_inputs(target, plan, case):
             count = 1
             for s in stated:  # small-loop(the array's axes)
                 count *= s
-            if len(stated) != 3 or count != (rows * cols if cols else rows):
-                return None, None, "array %s is of shape %s (rank %d), not rows x cols or rank 3" % (
-                    key, tuple(a["shape"]), len(a["shape"]))
+            # (lane w651: the orchestrator's generator run printed "CROSS_LANGUAGE GAP spectral_conv1d: array weight is
+            # of shape (1, 1, 1, 2) (rank 4)") an array of ANY rank 1 .. ARRAY_RANK_MAX in its stated shape, by the ONE
+            # mechanism of the rank-3 form below: row-major logical order, each runner's builder of the stated extents
+            # (the column-major languages, Julia, R and MATLAB, fill the reversed extents and reverse the axes)
+            if not 1 <= len(stated) <= ARRAY_RANK_MAX or count != (rows * cols if cols else rows):
+                return None, None, "array %s is of shape %s (rank %d), not a rank 1 .. %d shape of its %d values" % (
+                    key, tuple(a["shape"]), len(a["shape"]), ARRAY_RANK_MAX, rows * cols if cols else rows)
             # (lane w646: the orchestrator's generator run printed "CROSS_LANGUAGE GAP spectral_conv1d: array x is of
             # shape (1, 1, 2) (rank 3)") a RANK-3 case array is handed in its stated shape, row-major, in every
             # language: each runner's array builder takes rank 3 as lane w620c's rank-3 X does (Python's reshape,

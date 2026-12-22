@@ -443,8 +443,28 @@ def test_a_rank3_function_array_is_handed_in_its_stated_extents():
                                           "data": [1.0, 2.0]}]}
     values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 2]))
     assert why is None and arrays[0][2] == (1, 1, 2)
-    assert "rank 4" in cl._function_case_inputs("f", plan, case([1, 1, 1, 2]))[2]
+    # lane w651 (the generator printed "CROSS_LANGUAGE GAP spectral_conv1d: array weight is of shape (1, 1, 1, 2)
+    # (rank 4)"): ANY rank 1 .. 8 in its stated extents; extents that do not hold its values, or a rank past the
+    # core's 8, stay a gap
+    values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 1, 2]))
+    assert why is None and arrays[0][2] == (1, 1, 1, 2)
     assert "rank 3" in cl._function_case_inputs("f", plan, case([1, 2, 2]))[2]
+    assert "rank 9" in cl._function_case_inputs("f", plan, case([1] * 8 + [2]))[2]
+
+
+def test_a_rank4_case_array_is_built_in_its_stated_extents_in_every_language():
+    # lane w651: a planted rank-4 case array (2 x 1 x 3 x 2, row-major values 0 .. 11): one mechanism in every
+    # language's builder, the stated extents (row-major languages), or the reversed extents filled and the axes
+    # reversed (Julia, R, MATLAB: the core reads the same logical row-major elements)
+    from adapter_templates import go_template, julia_template, matlab_template, r_template
+    shape, data = (2, 1, 3, 2), [float(v) for v in range(12)]
+    assert go_template._go_array("F32", shape, data).startswith("&mojolearn.Tensor[float32]{Extents: []int{2, 1, 3, 2},")
+    assert julia_template._jl_array("F32", shape, data).endswith(", 2, 3, 1, 2), (4, 3, 2, 1))")
+    assert r_template._r_array("F32", shape, data).endswith(", dim = c(2, 3, 1, 2)), c(4, 3, 2, 1))")
+    assert matlab_template._m_array("F32", shape, data).endswith("]), 2, 3, 1, 2), [4 3 2 1])")
+    # the rank-3 form is the same rule (lane w620c's X), and rank 2 keeps its matrix form
+    assert julia_template._jl_array("F32", (1, 1, 2), [1.0, 2.0]).endswith(", 2, 1, 1), (3, 2, 1))")
+    assert r_template._r_array("F32", (2, 3), data[:6]).startswith("matrix(")
 
 
 def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fields():

@@ -3199,11 +3199,12 @@ def _go_array(dtype, shape, data):
     items = "[]%s{%s}" % (elem, ", ".join(_go_number(v, dtype) for v in data))
     if len(shape) == 1:
         return "mojolearn.Vector(%s)" % items
-    if len(shape) == 3:
+    if len(shape) >= 3:
         # (lane w620c) a rank-3 X, rows x steps x features: a dense row-major Tensor (the runtime passes it as one
-        # rank-3 strided descriptor, tensorStrided)
-        return "&mojolearn.Tensor[%s]{Extents: []int{%d, %d, %d}, Data: %s}" % (elem, shape[0], shape[1], shape[2],
-                                                                               items)
+        # rank-3 strided descriptor, tensorStrided); (lane w651) any rank above 2 the same way, its stated extents
+        # (spectral_conv1d's rank-4 weight)
+        return "&mojolearn.Tensor[%s]{Extents: []int{%s}, Data: %s}" % (elem, ", ".join("%d" % s for s in shape),
+                                                                       items)
     return "mat(%d, %d, %s)" % (shape[0], shape[1], items)
 
 
