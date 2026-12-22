@@ -119,4 +119,5 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | --- | --- | --- |
 | `fft.fft(a, n, axis, norm, out, ...)` and every transform: the input `a`, `out` the fifth positional | SciPy's `fft(x, n, axis, norm, overwrite_x, workers, *, plan, out, ...)` (`fftn(x, s, axes, norm, overwrite_x, workers, *, plan, ...)`) | Pass the input as `x=` when by keyword; pass `out=` by keyword |
 | `fftfreq` / `rfftfreq` had no `xp` | `xp=None` keyword-only; any other value refused in words | Nothing |
-| `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype (float64, int64, uint64, int32, uint32, complex64, complex128); float32 for one- and two-byte dtypes | Nothing (drop any `.astype`) |
+| `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype, every numeric dtype (bool, int8 .. uint64, float16, float32, float64, complex64, complex128), its bytes unchanged | Nothing (drop any `.astype`) |
+| `workers=` of the transforms was taken whatever its value | SciPy's check: `workers=0`, or a negative count beyond the CPU's cores, is refused (ValueError, SciPy's words) | Pass None, a positive count, or -1 |

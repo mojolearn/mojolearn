@@ -414,10 +414,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`fft` follows SciPy's signatures** (`scipy.fft`): the transforms are `fft(x, n=None, axis=-1, norm=None,
   overwrite_x=False, workers=None, *, plan=None, out=None, device=None, pairs=False)` and the n-dimensional ones
   `fftn(x, s=None, axes=None, norm=None, overwrite_x=False, workers=None, *, plan=None, ...)` (the input was numpy's
-  `a`; `out` was the fifth positional argument). `overwrite_x` and `workers` change nothing (the input is never
-  written; every core is used); a `plan` other than None is refused as SciPy refuses it. `fftfreq` and `rfftfreq`
-  take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype (float64, int64, uint64, int32, uint32,
-  complex128 move unchanged; they were cast to float32); one- and two-byte dtypes still come back as float32 (exact).
+  `a`; `out` was the fifth positional argument). `overwrite_x` changes nothing (the input is never written);
+  `workers` is checked as SciPy checks it (0, or a negative count beyond the CPU's cores, is refused in SciPy's words)
+  and every accepted value gives the same answer (every core is used); a `plan` other than None is refused as SciPy
+  refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
+  numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
