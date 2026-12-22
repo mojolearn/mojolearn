@@ -439,7 +439,10 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
             status = MIN_SUCCESS
     while status == MIN_MAXITER and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
         it += 1
+        var step0 = Float32(1)
+        var gd = Float32(0)
         comptime if BOUNDED:
+            # the bounded direction x_bar - x (the Cauchy point and the subspace step)
             if not _lbfgsb_direction(x, g, n, lo, hi, S, Y, rho, head, hist, maxcor, xc, tb, K, kp, N, np_, pv, cv,
                                      uv, wv, vv, mcv, d):
                 if hist == 0:
@@ -449,8 +452,8 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
                 head = 0
                 it -= 1
                 continue
-            var gdb = opt_dot(g, d, n)
-            if not (gdb < Float32(0)):
+            gd = opt_dot(g, d, n)
+            if not (gd < Float32(0)):
                 # M1 for the bounded step: not a descent direction: the history is dropped (scipy's L-BFGS-B refreshes
                 # its memory and restarts the iteration); none to drop: the stop of a failed line search
                 if hist == 0:
@@ -460,90 +463,59 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
                 head = 0
                 it -= 1
                 continue
-            var tb0 = Float32(1)
             if hist == 0:
-                # the first step (scipy's L-BFGS-B: 1 / |d|_2 capped at 1)
+                # the first step (scipy's L-BFGS-B: 1 / |d|_2 capped at 1); then 1 (x_bar is inside the box)
                 var dn = opt_sqrt(opt_dot(d, d, n))
                 if dn > Float32(1):
-                    tb0 = _nd_div(Float32(1), dn)
-            var tt = tb0
-            var accepted_b = False
-            var fnew_b = f
-            for _ in range(maxls):  # small-loop(over the line search trials, at most maxls: a setting)
-                for j in range(n):  # small-loop(over the variables): inside the box (t <= 1), clipped for rounding
-                    xn[j] = opt_clamp(_nd_add(x[j], _nd_mul(tt, d[j])), lo[j], hi[j])
-                fnew_b = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
-                nfev += 1
-                if fnew_b <= _nd_add(f, _nd_mul(_nd_mul(LBFGS_C1, tt), gdb)):
-                    accepted_b = True
-                    break
-                tt = _nd_mul(Float32(0.5), tt)
-            if not accepted_b:
-                status = MIN_LINE_SEARCH
-                break
-            var slot_b = head
-            for j in range(n):  # small-loop(over the variables)
-                S[slot_b * n + j] = _nd_sub(xn[j], x[j])
-                Y[slot_b * n + j] = _nd_sub(gn[j], g[j])
-            var sy_b = opt_dot(S + slot_b * n, Y + slot_b * n, n)
-            var yy_b = opt_dot(Y + slot_b * n, Y + slot_b * n, n)
-            if sy_b > _nd_mul(LBFGS_PAIR_EPS, yy_b):
-                rho[slot_b] = _nd_div(Float32(1), sy_b)
-                head = (head + 1) % maxcor
-                hist = min(hist + 1, maxcor)
-            var scale_b = opt_max(opt_max(opt_abs(f), opt_abs(fnew_b)), Float32(1))
-            var rel_b = _nd_div(_nd_sub(f, fnew_b), scale_b)
-            _copy(x, xn, n)
-            _copy(g, gn, n)
-            f = fnew_b
-            if rel_b <= ftol or _proj_grad_norm(x, g, lo, hi, n) <= gtol:
-                status = MIN_SUCCESS
-            elif nfev > maxfun:
-                status = MIN_MAXFEV  # scipy: 'STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT'
-            continue
-        # the two-loop recursion: newest pair first, then oldest first
-        _copy(q, g, n)
-        for k in range(hist):  # small-loop(over the kept pairs, newest first)
-            var slot = (head - 1 - k + maxcor) % maxcor
-            var a = _nd_mul(rho[slot], opt_dot(S + slot * n, q, n))
-            al[slot] = a
-            for j in range(n):  # small-loop(over the variables)
-                q[j] = _nd_sub(q[j], _nd_mul(a, Y[slot * n + j]))
-        var step0 = Float32(1)
-        if hist > 0:
-            var newest = (head - 1 + maxcor) % maxcor
-            var yy = opt_dot(Y + newest * n, Y + newest * n, n)
-            var gamma = _nd_div(Float32(1), _nd_mul(rho[newest], yy))
-            for j in range(n):  # small-loop(over the variables)
-                q[j] = _nd_mul(gamma, q[j])
-            for k in range(hist):  # small-loop(over the kept pairs, oldest first)
-                var slot = (head - hist + k + maxcor) % maxcor
-                var bb = _nd_mul(rho[slot], opt_dot(Y + slot * n, q, n))
-                var c = _nd_sub(al[slot], bb)
-                for j in range(n):  # small-loop(over the variables)
-                    q[j] = _nd_add(q[j], _nd_mul(c, S[slot * n + j]))
+                    step0 = _nd_div(Float32(1), dn)
         else:
-            var gn2 = opt_sqrt(opt_dot(g, g, n))
-            if gn2 > Float32(1):
-                step0 = _nd_div(Float32(1), gn2)
-        for j in range(n):  # small-loop(over the variables)
-            d[j] = -q[j]
-        var gd = opt_dot(g, d, n)
-        if not (gd < Float32(0)):
-            # M1: not a descent direction: the history is dropped and the step is the steepest descent
-            hist = 0
-            head = 0
+            # the two-loop recursion: newest pair first, then oldest first
+            _copy(q, g, n)
+            for k in range(hist):  # small-loop(over the kept pairs, newest first)
+                var slot = (head - 1 - k + maxcor) % maxcor
+                var a = _nd_mul(rho[slot], opt_dot(S + slot * n, q, n))
+                al[slot] = a
+                for j in range(n):  # small-loop(over the variables)
+                    q[j] = _nd_sub(q[j], _nd_mul(a, Y[slot * n + j]))
+            if hist > 0:
+                var newest = (head - 1 + maxcor) % maxcor
+                var yy = opt_dot(Y + newest * n, Y + newest * n, n)
+                var gamma = _nd_div(Float32(1), _nd_mul(rho[newest], yy))
+                for j in range(n):  # small-loop(over the variables)
+                    q[j] = _nd_mul(gamma, q[j])
+                for k in range(hist):  # small-loop(over the kept pairs, oldest first)
+                    var slot = (head - hist + k + maxcor) % maxcor
+                    var bb = _nd_mul(rho[slot], opt_dot(Y + slot * n, q, n))
+                    var c = _nd_sub(al[slot], bb)
+                    for j in range(n):  # small-loop(over the variables)
+                        q[j] = _nd_add(q[j], _nd_mul(c, S[slot * n + j]))
+            else:
+                var gn2 = opt_sqrt(opt_dot(g, g, n))
+                if gn2 > Float32(1):
+                    step0 = _nd_div(Float32(1), gn2)
             for j in range(n):  # small-loop(over the variables)
-                d[j] = -g[j]
-            gd = -opt_dot(g, g, n)
-            var gn2 = opt_sqrt(-gd)
-            step0 = _nd_div(Float32(1), gn2) if gn2 > Float32(1) else Float32(1)
+                d[j] = -q[j]
+            gd = opt_dot(g, d, n)
+            if not (gd < Float32(0)):
+                # M1: not a descent direction: the history is dropped and the step is the steepest descent
+                hist = 0
+                head = 0
+                for j in range(n):  # small-loop(over the variables)
+                    d[j] = -g[j]
+                gd = -opt_dot(g, g, n)
+                var gn2 = opt_sqrt(-gd)
+                step0 = _nd_div(Float32(1), gn2) if gn2 > Float32(1) else Float32(1)
+        # the pinned search, the pair and the stop: one code for both variants
         var t = step0
         var accepted = False
         var fnew = f
         for _ in range(maxls):  # small-loop(over the line search trials, at most maxls: a setting)
             for j in range(n):  # small-loop(over the variables)
-                xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
+                comptime if BOUNDED:
+                    # inside the box for t <= 1 (x and x_bar are); clipped against rounding
+                    xn[j] = opt_clamp(_nd_add(x[j], _nd_mul(t, d[j])), lo[j], hi[j])
+                else:
+                    xn[j] = _nd_add(x[j], _nd_mul(t, d[j]))
             fnew = opt_objective(kind, xn, n, A, b, m, alpha, gn, True, tmp)
             nfev += 1
             if fnew <= _nd_add(f, _nd_mul(_nd_mul(LBFGS_C1, t), gd)):
@@ -570,7 +542,12 @@ def _opt_lbfgs[BOUNDED: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, al
         _copy(x, xn, n)
         _copy(g, gn, n)
         f = fnew
-        if rel <= ftol or opt_norm_inf(g, n) <= gtol:
+        var gnorm = Float32(0)
+        comptime if BOUNDED:
+            gnorm = _proj_grad_norm(x, g, lo, hi, n)  # scipy's L-BFGS-B: the projected gradient
+        else:
+            gnorm = opt_norm_inf(g, n)
+        if rel <= ftol or gnorm <= gtol:
             status = MIN_SUCCESS
         elif nfev > maxfun:
             # lane w641 (T1): scipy's maxfun (default 15000), one integer compare per iteration
