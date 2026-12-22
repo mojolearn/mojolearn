@@ -954,12 +954,13 @@ static void refused_all(const char *name, int64_t n, const char *const *parts) {
         printf("XLANG\t%s\t%s\tREFUSED\t%s\n", name, parts[k], text[0] ? text : "(no text)");
 }
 
-static void state_h5ad_case(const char *name, const char *dir, int64_t n, const char *const *slots,
+static void state_h5ad_case(const char *name, const char *dir, const char *file, int64_t n, const char *const *slots,
                             const char *const *keys, const char *const *parts, const void *const *datas,
                             const int64_t *dtypes, const int64_t *rows, const int64_t *cols) {
     ++cases_run;
     char path[4096];
-    snprintf(path, sizeof path, "%s/xlang_round_trip.h5ad", dir);
+    /* (audit w651a: the file's name is the case's, STATE_FILE, as every other runner reads it; was typed here) */
+    snprintf(path, sizeof path, "%s/%s", dir, file);
     int64_t family = 0, state = 0, result = 0, back_family = 0, back = 0;
     if (mojolearn_estimator_new_named("SingleCellData", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state) != 0) {
         refused_all(name, n, parts);
@@ -1237,8 +1238,8 @@ def _c_states(states):
             out += ["            printf(\"XLANG\\t%%s\\t%%s\\tREFUSED\\tno temporary directory\\n\", %s, %s);" % (
                 c_str(case["case"]), c_str(e[6])) for e in elements]
             out += ["        } else {",
-                    "            state_h5ad_case(%s, made, %d, ss%d, sk%d, sp%d, sd%d, st%d, sr%d, sc%d);" % (
-                        c_str(case["case"]), len(elements), k, k, k, k, k, k, k),
+                    "            state_h5ad_case(%s, made, %s, %d, ss%d, sk%d, sp%d, sd%d, st%d, sr%d, sc%d);" % (
+                        c_str(case["case"]), c_str(case["file"]), len(elements), k, k, k, k, k, k, k),
                     "        }"]
         else:
             out += ["        static const int64_t se%d[] = {%s};" % (k, ", ".join("INT64_C(%d)" % s for s in case["shape"])),

@@ -69,7 +69,10 @@ def test_the_verdict_lists_the_state_cases():
 
 def test_c(states):
     text = cl.render_c([], states)
-    assert "state_h5ad_case(\"state_h5ad_round_trip\", made, 3, ss0, sk0, sp0, sd0, st0, sr0, sc0);" in text
+    # (audit w651a: the file's name from the case, STATE_FILE, never typed in the C runner)
+    assert ("state_h5ad_case(\"state_h5ad_round_trip\", made, \"xlang_round_trip.h5ad\", 3, ss0, sk0, sp0, sd0, st0, "
+            "sr0, sc0);") in text
+    assert 'snprintf(path, sizeof path, "%s/%s", dir, file);' in text
     assert 'static const char *const sp0[] = {"X", "obsm.X_pca", "layers.counts"};' in text
     assert 'state_import_case("state_import_model", "mnist-12-opset13.onnx", se1, (float)0.5, "outputs",' in text
     assert 'snprintf(field, sizeof field, "%s.0", list);' in text and "if (made != NULL) remove(made);" in text
