@@ -235,7 +235,12 @@ def _estimator_case(name, target, method, plans):
         if fm is None:
             return None, "no fit method"
         ins = {i["name"]: i for i in fm["inputs"]}
-        if "X" not in ins or ins["X"]["optional"] or _rank_of(ins["X"].get("shape")) != 2:
+        # (lane w620b) an optional X that Python takes by position (the method's "none_positional": UMAP's fit(X=None,
+        # y=None, *, graph=None), where a precomputed graph may stand in for X) is given here like a required one:
+        # every runner hands X first, by position (Python, Julia, R, MATLAB, the Mojo struct's X-only fit) or as the
+        # C call's X (C, C++, Go, Rust, Lean). An optional X taken only by keyword stays a gap.
+        x_given = "X" in ins and (not ins["X"]["optional"] or "X" in (fm.get("none_positional") or []))
+        if not x_given or _rank_of(ins["X"].get("shape")) != 2:
             return None, "its fit takes no rank-2 X"
         yi = ins.get("y")
         if yi is not None and not yi["optional"]:
@@ -303,8 +308,13 @@ def _function_case(name, target, plans):
         pv = _value(kind, raw)
         if pv is None or key not in params:
             return None, "value %s of kind %s is not a plain value of the function" % (key, kind)
-        if params[key].get("required") or key in required:
-            return None, "value %s is required (a positional value: not passed alike by every language)" % key
+        # (lane w620b) a REQUIRED value is passed like every other: by its name, in every language's generated form,
+        # read from the generated wrappers: Python a keyword (heat(u0, *, diffusivity, ...); rms_norm_forward(x,
+        # weight, eps, ...) takes eps by keyword too), Julia a required keyword (`heat(u0; diffusivity, ...)`), R a
+        # named argument, MATLAB a name-value pair ("every one by name"), Go its option (PdeHeatDiffusivity, made for a
+        # required value too: plan.check_required_given), and C, C++, Rust, Lean and Mojo the core's call by key
+        # (mojolearn_function_call, FunctionTable, call_function, Runtime.function, function_call). Its literal is the
+        # same bits in every language (`_value`: a finite float, never -0.0). The gap "a positional value" is gone.
         values.append((key, pv[0], pv[1]))
     planned = {a["name"]: a for a in plan["arrays"]}
     signature = [s["name"] for s in plan["signature"] if s.get("array")]
