@@ -2780,14 +2780,19 @@ comptime SGD_PS_CHUNK = 2048
 comptime SGD_PS_ST = 6
 
 
-def _sgd_ps_kernel_body(
+def _sgd_ps_kernel_body[AVG: Bool = False](
     x: FP, lab: FP, swp: FP, idx: IP, w: FP, q: FP, sqp: FP, part: FP,
     ps: FP, pt: IP, act: IP, pf: FP, ci: IP, cf: FP, start: Int32, cnt: Int32,
+    avg: FP, avg_b: FP, avg_a: Int32,
 ):
     """ci: n, d, loss, penalty, lr, fit_intercept, need_obj, one_class, has_sw,
     has_cw, k, has_sq; cf: alpha, l1_ratio (the penalty's), eta0, power_t,
     eps, optimal_init, decay_factor; per problem c: pf[3c..] eta, wpos, wneg;
-    ps[SGD_PS_ST c..] intercept, u, objective, intercept lo (one-class), wscale hi, lo; pt[c] t; act[c] 1 while it trains."""
+    ps[SGD_PS_ST c..] intercept, u, objective, intercept lo (one-class), wscale hi, lo; pt[c] t; act[c] 1 while it trains.
+    `AVG` (lane w698, compile time): after each sample's step (from t = avg_a on, `sgd_avg_span`) thread j moves
+    problem c's running average avg[c d + j] by `sgd_avg_into` toward its weight wscale v_j, and every thread its
+    intercept average (registers, stored at avg_b[c] by thread 0 at the launch's end): the host's `sgd_one` AVG
+    statements. The default instantiation reads none of avg, avg_b, avg_a."""
     var c = Int(block_idx.x)
     if ldi(act, c) == 0:
         return
@@ -2829,6 +2834,9 @@ def _sgd_ps_kernel_body(
     var eta = ld(pf, 3 * c)
     var wpos = ld(pf, 3 * c + 1)
     var wneg = ld(pf, 3 * c + 2)
+    var aib = Float32(0)  # AVG: problem c's intercept average, in registers for the launch
+    comptime if AVG:
+        aib = ld(avg_b, c)
     for r in range(Int(start), Int(start) + Int(cnt)):
         var i = ldi(idx, c * nn + r)
         # A: the blocks
@@ -2929,6 +2937,15 @@ def _sgd_ps_kernel_body(
                         intercept = fa(intercept, iu)
             if do_l1:
                 u = fa(u, fm(fm(l1_ratio, eta), alpha))
+            # AVG (lane w698): sample t's averaging weight, the same in every thread (uniform scalars)
+            var amf = Float32(0)
+            var awf = Float32(1)
+            comptime if AVG:
+                var span = sgd_avg_span(t, 1, Int(avg_a))
+                amf = i2f(span[0])
+                awf = i2f(max(span[1], 1))
+                if span[0] > 0:
+                    aib = sgd_avg_into(aib, fa(intercept, il) if one_class else intercept, amf, awf)
             # C: the weights, thread j
             var ixd = i * d
             for j in range(tid, d, nt):
@@ -2942,6 +2959,9 @@ def _sgd_ps_kernel_body(
                     st(q, woff + j, rq[1])
                     wj = rq[0]
                 st(w, woff + j, wj)
+                comptime if AVG:
+                    if amf > 0:
+                        st(avg, woff + j, sgd_avg_into(ld(avg, woff + j), ws_mul(wj, whi, wlo), amf, awf))
             t += 1
         team_barrier()
     if tid == 0:
@@ -2952,6 +2972,8 @@ def _sgd_ps_kernel_body(
         st(ps, SGD_PS_ST * c + 4, whi)
         st(ps, SGD_PS_ST * c + 5, wlo)
         sti(pt, c, t)
+        comptime if AVG:
+            st(avg_b, c, aib)
 
 
 # lane/apple-fast-gap-clus3 (2026-10-03): SGD_FAST_PS_SIMD, FAST + Apple default
