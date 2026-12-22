@@ -201,6 +201,9 @@ comptime Q_SET_STATE = 15         # opt.exp_avg / exp_avg_sq / state = arrays (f
 comptime Q_SET_FLAGS = 16         # LAMB opt.flags = value (state word 8; lane parity-nn: the door's seq_word_set 8)
 comptime Q_STATE_ITEMS = 17       # Adafactor's `state`: per parameter row_var / col_var (or variance) (lane parity-nn)
 comptime Q_PARAM_GROUPS = 18      # the `param_groups` property: each group's options and parameter indices (lane w655)
+# lane w667 (task O, hunk "groups"): torch's Optimizer.add_param_group and the write of one group's option
+comptime Q_ADD_PARAM_GROUP = 19   # add_param_group(param_group, params): held params then the new group's (INOUT)
+comptime Q_SET_GROUP_OPTION = 20  # set_group_option(group, name, value): finals [0] group [1] name [2] value
 # lane w662 (task O, hunk "rates"): a schedule's read / write of its optimizer's groups' lr and momentum words (the
 # protocol of training/optim_rates.mojo; no schema method: the schedule member calls this member's entry directly)
 comptime Q_RATES = OPTIM_RATES_QUERY
@@ -407,6 +410,19 @@ struct OptimSlot(Movable, Defaultable):
     # Movable only: `step_call` (List[OptimizerStepCall]) is not copyable; a slot is moved into its store, never copied
     var kind: Int
     var bound: Bool
+    # ---- lane w667 (task O, hunk "groups"): THE GROUP MODEL. An optimizer holds an ordered list of parameter groups,
+    # each with its tensors and its own option words; the default (a flat parameter list) is ONE group, laid out and
+    # stepped exactly as before. The torch trio's groups are `groups` (TorchGroup, below). A sequence optimizer with ONE
+    # group is this slot's own sequence fields (unchanged); with several, `seq_groups` holds one slot per group (minted
+    # in this store, same kind, held and freed by this one: the same sequence body steps each, `_seq_step_one`), and
+    # this slot's own sequence fields are the construction's options only. `group_specs`: the construction's `groups`
+    # (ParamGroup states, held by the construction's "keep"), applied at the bind.
+    var group_specs: List[Int]
+    var seq_groups: List[Int]      # the groups' slots' handles in this store (empty: one group, this slot's own)
+    var seq_groups_at: List[Int]   # their slots' addresses (a store cell never moves while it lives), read per step
+    var seq_bounds: List[Int]      # G + 1 boundaries of the groups' tensors in the held order (empty: one group)
+    var defaults: OptHyper         # the torch trio's construction options (torch's `defaults`: a new group's options)
+    var seq_defaults: List[Float64]  # a sequence optimizer's [lr, flags, step_op, fp..., option_values...] at NEW
     # ---- the torch trio
     var groups: List[TorchGroup]
     var grouped: Bool
@@ -484,6 +500,12 @@ struct OptimSlot(Movable, Defaultable):
         self.live = ModuleLive()
         self.kind = 0
         self.bound = False
+        self.group_specs = List[Int]()
+        self.seq_groups = List[Int]()
+        self.seq_groups_at = List[Int]()
+        self.seq_bounds = List[Int]()
+        self.defaults = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.seq_defaults = List[Float64]()
         self.groups = List[TorchGroup]()
         self.grouped = False
         self.accumulation = 1
@@ -560,7 +582,8 @@ def _is_nan(x: Float64) -> Bool:
 # its layout and the views' kept lists; the export buffer is gone; V5 was never released with the earlier layout).
 # Lane w655 (task O): OptimSlot gained `negate` inside V5, which is still unreleased (0.9.1 shipped V4); lane w661
 # replaced it with `step_op` (an Int), still inside the unreleased V5. Lane w662 (task O): the schedule fields, device_word
-# and lr_word removed, still inside the unreleased V5.
+# and lr_word removed, still inside the unreleased V5. Lane w667 (task O): the group fields (group_specs, seq_groups,
+# seq_groups_at, seq_bounds, defaults, seq_defaults) added, still inside the unreleased V5.
 comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV5", 5, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
@@ -612,6 +635,18 @@ struct _Vals(ImplicitlyCopyable, Movable):
         if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
             return Int(_VP(unsafe_from_address=self.at)[k].integer)
         raise Error("TypeError: " + what + " must be an integer")
+
+    def text(self, k: Int, what: String) raises -> String:
+        """Lane w667: a TEXT final (set_group_option's option name)."""
+        if self.kind(k) == SCHEMA_VALUE_TEXT:
+            return _VP(unsafe_from_address=self.at)[k].text.copy()
+        raise Error("TypeError: " + what + " must be a str")
+
+    def value(self, k: Int) -> SchemaValue:
+        """Lane w667: final k as given (set_group_option's value: a number, a bool or betas' pair), a copy."""
+        if self.kind(k) == SCHEMA_VALUE_NONE:
+            return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        return _VP(unsafe_from_address=self.at)[k].copy()
 
     def handles(self, k: Int) -> List[Int]:
         """An ESTIMATOR or ESTIMATOR_LIST value's C handles (empty: None)."""
@@ -737,6 +772,8 @@ def _step_where(op_device: Bool, a_count: Int) -> String:
 def _query_where(query: Int) -> String:
     if query == Q_STEP:
         return String("step")
+    if query == Q_ADD_PARAM_GROUP:
+        return String("add_param_group")  # lane w667
     return String("step_device") if query == Q_STEP_DEVICE else String("step_accumulated")
 
 
@@ -886,6 +923,48 @@ def _new_module(mut slot: OptimSlot, w: _Words):
     module_live_bind(slot.live, handles)
 
 
+comptime _GROUPS_WORD = 256  # lane w667 (as lane w605): the NEW word of `groups` (nn_optim.json, past the module list)
+
+
+def _new_groups(mut slot: OptimSlot, w: _Words) raises:
+    """The construction's `groups` (lane w667, task O, hunk "groups"; lane w605's form for every optimizer): a
+    ParamGroup or a list of them, each with its parameters' COUNT ('params') and the options it overrides; the held
+    arrays (or the model's tensors, `module`) are taken in group order. The ESTIMATOR_LIST state_words pack (word
+    `_GROUPS_WORD` the count n, then each handle's low32 and high32: core/member_schema.mojo); the states are held by
+    the construction ("fitted": "keep"), read at the bind (`_bind`). Python's torch form `params=[{'params': [...],
+    'lr': ...}, ...]` arrives here: its adapter sends the dicts as `groups` with their arrays' counts (the core lifts
+    each dict into a ParamGroup). A module list long enough to reach the word is refused in words. Once per
+    construction."""
+    var at = _module_word(slot.kind)
+    if at < 0:
+        return
+    var models = w.int_word(at, 0)
+    if models > 0 and at + 1 + 2 * models > _GROUPS_WORD:
+        raise Error("ValueError: mojolearn." + optim_kind_name(slot.kind) + ": an optimizer takes at most "
+            + String((_GROUPS_WORD - at - 1) // 2) + " models, got " + String(models))
+    var n = w.int_word(_GROUPS_WORD, 0)
+    if n < 1:
+        return
+    slot.group_specs = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the groups given: a few)
+        slot.group_specs.append(w.int_word(_GROUPS_WORD + 1 + 2 * i, 0)
+                                + (w.int_word(_GROUPS_WORD + 2 + 2 * i, 0) << 32))
+
+
+def _seq_defaults_keep(mut slot: OptimSlot):
+    """torch's `defaults` of a sequence optimizer (lane w667): [lr, flags, step_op, the fp words, the stored option
+    values] as constructed, never changed after NEW (a load or a schedule changes a group's words, not these): every
+    group the construction or add_param_group makes starts from them (`_seq_group_new`). Once per construction."""
+    slot.seq_defaults = List[Float64](capacity=3 + len(slot.fp) + len(slot.option_values))
+    slot.seq_defaults.append(slot.lr)
+    slot.seq_defaults.append(Float64(slot.flags))
+    slot.seq_defaults.append(Float64(slot.step_op))
+    for k in range(len(slot.fp)):  # small-loop(at most six step words)
+        slot.seq_defaults.append(slot.fp[k])
+    for k in range(len(slot.option_values)):  # small-loop(at most six stored options)
+        slot.seq_defaults.append(slot.option_values[k])
+
+
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an NN_OPTIM member takes its NEW words")
@@ -952,8 +1031,10 @@ def _new(call: _CallPtr) raises:
         slot.lr = g.hyper.lr
         # (lane w662: words 9 .. 13, the removed `lr_schedule`, are no longer read)
         slot.base = g.hyper
+        slot.defaults = g.hyper  # lane w667: torch's `defaults`, never changed after NEW (add_param_group reads them)
         slot.groups.append(g^)
         _new_module(slot, w)
+        _new_groups(slot, w)  # lane w667: the construction's parameter groups (every language's form)
         call[].state = _STORE.mint(slot^)
         return
     # the sequence optimizers (bindings/sequence_optimizer_native_door.mojo `seq_construct`, its checks in order)
@@ -1028,7 +1109,9 @@ def _new(call: _CallPtr) raises:
         slot.flags = ((1 if w.word(10, 0.0) != 0.0 else 0) | (2 if w.word(11, 0.0) != 0.0 else 0)
                       | (4 if w.word(7, 1.0) != 0.0 else 0) | (8 if w.word(2, 1.0) != 0.0 else 0)
                       | (16 if clip_given else 0))
+    _seq_defaults_keep(slot)  # lane w667: torch's `defaults` of a sequence optimizer, once
     _new_module(slot, w)
+    _new_groups(slot, w)  # lane w667: the construction's parameter groups (every language's form)
     call[].state = _STORE.mint(slot^)
 
 
@@ -1052,6 +1135,10 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn." + name + ": params is empty; there is nothing to do and an "
                 + "empty parameter registry is refused rather than answered; pass at least one parameter")
         var group_handles = v.handles(0)
+        if len(group_handles) == 0:
+            # lane w667 (task O, hunk "groups"): the construction's `groups` (every language's form; Python's list of
+            # dicts arrives as them). bind_params' own `groups` keyword (the C form the verify lanes call) wins
+            group_handles = slot[].group_specs.copy()
         var base = slot[].base
         var groups = List[TorchGroup]()
         if len(group_handles) == 0:
@@ -1083,8 +1170,10 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             if at != J:
                 raise Error("ValueError: mojolearn." + name + ": the groups name " + String(at) + " parameters and "
                     + String(J) + " arrays were given")
+            # torch's words first (lane w667: Optimizer.add_param_group, which torch's __init__ runs per group), then
             # autograd/nn_pg.mojo pg_check_membership (the door's call), over the arrays' addresses: a parameter in one
             # group, no group empty
+            _groups_disjoint(members, 0)
             _ = pg_check_membership(members)
         for gi in range(len(groups)):  # driver-loop: over parameter groups (construction, once)
             _registry(groups[gi], arr, name)
@@ -1092,17 +1181,30 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].grouped = len(group_handles) > 0
         slot[].bound = True
         return
-    # the sequence optimizers: sizes, the shape rules, SO_INIT, the state buffers
-    if len(v.handles(0)) > 0:
-        raise Error("TypeError: mojolearn." + name + ": parameter groups are not supported by this optimizer")
+    # the sequence optimizers: one group is this slot's own registry (as before); several (lane w667, task O, hunk
+    # "groups"; was refused "parameter groups are not supported by this optimizer") one slot per group
+    var specs = v.handles(0)
+    if len(specs) == 0:
+        specs = slot[].group_specs.copy()
+    if len(specs) == 0:
+        _seq_bind_one(slot, arr, 0, J)
+    else:
+        _seq_bind_groups(slot, arr, specs, J)
+    slot[].bound = True
+
+
+def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
+    """One sequence group's registry over arrays [first, first + J) of the block: sizes, the shape rules, SO_INIT, the
+    state buffers (the door's `seq_construct` reading; lane w667: the body of the one-group bind, `first` 0 there).
+    Once per group per bind."""
     slot[].sizes = List[Int](capacity=J)
     slot[].ranks = List[Int](capacity=J)
     slot[].shapes = List[Int]()
     for i in range(J):  # driver-loop: over the parameter tensors (construction, once)
-        if arr.dtype(i) != MEMBER_F32:
+        if arr.dtype(first + i) != MEMBER_F32:
             raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
-        var n = arr.elements(i)
-        var rank = arr.rank(i)
+        var n = arr.elements(first + i)
+        var rank = arr.rank(first + i)
         if slot[].kind == OPTIM_LAMB and n < 1:
             raise Error("TypeError: LAMB params must be nonempty")
         if slot[].kind == OPTIM_ADAFACTOR and rank != 1 and rank != 2:
@@ -1110,7 +1212,7 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].sizes.append(n)
         slot[].ranks.append(rank)
         for axis in range(rank):  # small-loop(a tensor's rank)
-            slot[].shapes.append(arr.dim(i, axis))
+            slot[].shapes.append(arr.dim(first + i, axis))
     slot[].words = List[Int64](length=9, fill=Int64(0))
     var nh = J if slot[].kind == OPTIM_ADAFACTOR else 1
     slot[].handles = List[Int64](length=nh, fill=Int64(-1))
@@ -1151,6 +1253,214 @@ def _bind(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].slots.append(List[Float32](length=max(n, 1), fill=fill))
         slot[].sc = List[Float32](length=k, fill=Float32(1.0))
     slot[].bound = True
+
+
+# ---------------------------------------------------------------- lane w667 (task O, hunk "groups"): the groups
+
+
+def _groups_disjoint(members: List[List[Int]], first_new: Int) raises:
+    """torch's refusal of a parameter in two groups (torch 2.11 torch/optim/optimizer.py `add_param_group`: "some
+    parameters appear in more than one parameter group"), over the groups' array addresses: groups [first_new, ...)
+    against every group before them and each other (0: every pair, a construction). Admission only (a few groups of a
+    few tensors, once per construction or add_param_group); a repeat inside one group is pg_check_membership's."""
+    for g in range(max(first_new, 1), len(members)):  # driver-loop: over parameter groups (admission, once)
+        for h in range(g):  # driver-loop: over the groups before it
+            for i in range(len(members[g])):  # driver-loop: over its tensors
+                for k in range(len(members[h])):  # driver-loop: over the other group's tensors
+                    if members[g][i] == members[h][k]:
+                        raise Error("ValueError: some parameters appear in more than one parameter group")
+
+
+@always_inline
+def _seq_group(slot: _SlotPtr, gi: Int) -> _SlotPtr:
+    """Sequence group gi's slot: this slot itself with one group, else its group slot (an address kept at the bind:
+    no lookup, no lock)."""
+    if len(slot[].seq_groups_at) == 0:
+        return slot
+    return _SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi])
+
+
+@always_inline
+def _seq_group_count(slot: _SlotPtr) -> Int:
+    return max(len(slot[].seq_groups), 1)
+
+
+def _seq_groups_release(slot: _SlotPtr):
+    """The group slots of a sequence optimizer closed and released (at its FREE and before a rebind). Never raises."""
+    for gi in range(len(slot[].seq_groups)):  # driver-loop: over parameter groups
+        var gs = _SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi])
+        _seq_close_one(gs)  # (not `_close`, which calls this: no mutual recursion, AGENTS.md part 6)
+        try:
+            _ = _STORE.release(slot[].seq_groups[gi])
+        except:
+            pass
+    slot[].seq_groups = List[Int]()
+    slot[].seq_groups_at = List[Int]()
+    slot[].seq_bounds = List[Int]()
+
+
+def _seq_group_new(slot: _SlotPtr) -> OptimSlot:
+    """A new sequence group's slot over this optimizer's `defaults` (`_seq_defaults_keep`; torch's add_param_group:
+    `param_group.setdefault(name, default)` for every default): its kind, door class and kernel kind, lr, flags,
+    step code, step words and stored options. Unbound. Once per group made."""
+    var g = OptimSlot()
+    g.kind = slot[].kind
+    g.seq = slot[].seq
+    g.seq_kind = slot[].seq_kind
+    g.options = slot[].options.copy()
+    ref d = slot[].seq_defaults
+    g.lr = d[0]
+    g.flags = Int(d[1])
+    g.step_op = Int(d[2])
+    var nf = len(slot[].fp)
+    g.fp = List[Float64](capacity=nf)
+    for k in range(nf):  # small-loop(at most six step words)
+        g.fp.append(d[3 + k])
+    g.option_values = List[Float64](capacity=len(slot[].options))
+    for k in range(len(slot[].options)):  # small-loop(at most six stored options)
+        g.option_values.append(d[3 + nf + k])
+    g.seq_defaults = slot[].seq_defaults.copy()
+    return g^
+
+
+def _seq_option_at(slot: _SlotPtr, key: String) -> Int:
+    """The stored option index of `key` (-1: none)."""
+    for i in range(len(slot[].options)):  # small-loop(the stored options: at most six)
+        if slot[].options[i] == key:
+            return i
+    return -1
+
+
+def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
+    """ONE KEY of a sequence group's options written into its slot (lane w667): a construction group's or an
+    add_param_group group's keys over the defaults, and `set_group_option`. torch's per-group options of each class
+    (torch 2.11 rmsprop.py, adagrad.py, adamax.py, nadam.py `defaults`; timm's Lamb; torch's Adafactor; Lion's): lr,
+    maximize (not Lion's or LAMB's), betas (the Adam family, Lion, LAMB), and each class's own options by their names
+    (`options`: RMSprop alpha eps weight_decay momentum centered, Adagrad lr_decay weight_decay
+    initial_accumulator_value eps, Adamax / NAdam eps weight_decay (NAdam momentum_decay decoupled_weight_decay), Lion
+    weight_decay; LAMB eps weight_decay; Adafactor beta2_decay eps d weight_decay); the construction's checks on the
+    new value. Another key refused in words, naming the group. Admission only."""
+    var kind = slot[].kind
+    if key == "params":
+        return
+    if key == "lr":
+        slot[].lr = v.number
+        return
+    if key == "maximize" and kind != OPTIM_LION and kind != OPTIM_LAMB:
+        var on = v.number != 0.0
+        if kind == OPTIM_ADAFACTOR:
+            slot[].flags = 1 if on else 0
+            slot[].words[8] = Int64(slot[].flags)
+        else:
+            slot[].step_op = _seq_step_op(on)
+        return
+    if key == "betas" and (_seq_option_at(slot, "betas.0") >= 0 or kind == OPTIM_LAMB):
+        if len(v.numbers) != 2:
+            raise Error("ValueError: " + where + ": betas must be a pair (beta1, beta2)")
+        if not (0.0 <= v.numbers[0] < 1.0 and 0.0 <= v.numbers[1] < 1.0) and (kind == OPTIM_ADAMAX
+                                                                                 or kind == OPTIM_LAMB):
+            raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
+        if kind == OPTIM_LAMB:
+            slot[].fp[0] = v.numbers[0]
+            slot[].fp[1] = v.numbers[1]
+            return
+        for b in range(2):  # small-loop(betas' two values)
+            var i = _seq_option_at(slot, "betas." + String(b))
+            slot[].option_values[i] = v.numbers[b]
+            slot[].fp[_seq_option_word(kind, i)] = v.numbers[b]
+        return
+    if kind == OPTIM_LAMB and (key == "eps" or key == "weight_decay"):
+        slot[].fp[2 if key == "eps" else 3] = v.number
+        return
+    if kind == OPTIM_ADAFACTOR:
+        # fp: [beta2_decay, eps0, eps1, d, weight_decay] (`_new`); eps torch's pair (eps1, eps2), None the machine eps
+        if key == "eps":
+            if len(v.numbers) != 2:
+                raise Error("ValueError: " + where + ": Adafactor's eps is a pair (eps1, eps2)")
+            slot[].fp[1] = v.numbers[0] if v.numbers[0] == v.numbers[0] else 1.1920928955078125e-7
+            slot[].fp[2] = v.numbers[1]
+            return
+        var w = 0 if key == "beta2_decay" else (3 if key == "d" else (4 if key == "weight_decay" else -1))
+        if w >= 0:
+            slot[].fp[w] = v.number
+            if slot[].fp[0] > 0 or slot[].fp[3] < 1 or slot[].fp[4] < 0:
+                raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
+            return
+    var i = _seq_option_at(slot, key)
+    if i >= 0:
+        var buffers_change = False
+        if key == "centered":
+            buffers_change = (v.number != 0.0) != (slot[].option_values[i] != 0.0)
+        elif key == "momentum":
+            buffers_change = (v.number > 0.0) != (slot[].option_values[i] > 0.0)
+        if kind == OPTIM_RMSPROP and slot[].bound and buffers_change:
+            # as a load's (`_seq_options_saved`): which buffers the state holds was decided at the bind
+            raise Error("ValueError: " + where + ": RMSprop's momentum on / off and centered decide which buffers "
+                + "the group's state holds; they are set when the group is made")
+        if kind == OPTIM_NADAM and key == "momentum_decay" and v.number < 0:
+            raise Error("ValueError: NAdam momentum_decay must be >= 0")
+        slot[].option_values[i] = v.number
+        var word = _seq_option_word(kind, i)
+        if word >= 0:
+            slot[].fp[word] = v.number
+        else:
+            slot[].flags = 1 if v.number != 0.0 else 0
+        return
+    raise Error("ValueError: " + where + ": " + optim_kind_name(kind) + " takes no parameter group option '" + key
+        + "'")
+
+
+def _seq_bind_groups(slot: _SlotPtr, arr: _Arrays, specs: List[Int], J: Int) raises:
+    """A sequence optimizer's construction groups (lane w667): each ParamGroup's count of the held arrays in group
+    order, torch's refusals (a parameter in two groups; a group without 'params'), then one group slot per group made
+    over the defaults with the group's keys (`_seq_group_new`, `_seq_key`), minted in this store and bound over its
+    arrays (`_seq_bind_one`). A refusal releases every group slot made. Once per bind."""
+    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    var bounds = List[Int](capacity=len(specs) + 1)
+    bounds.append(0)
+    var members = List[List[Int]]()
+    for gi in range(len(specs)):  # driver-loop: over parameter groups (construction, once)
+        var spec = param_group_read(specs[gi])
+        if spec.count < 0:
+            raise Error("ValueError: " + name + ": param_groups[" + String(gi) + "] has no 'params'")
+        var at = bounds[gi]
+        var ids = List[Int]()
+        for k in range(spec.count):  # driver-loop: over one group's arrays (construction, once)
+            if at + k < J:
+                ids.append(arr.address(at + k))
+        members.append(ids^)
+        bounds.append(at + spec.count)
+    if bounds[len(specs)] != J:
+        raise Error("ValueError: " + name + ": the groups name " + String(bounds[len(specs)]) + " parameters and "
+            + String(J) + " arrays were given")
+    _groups_disjoint(members, 0)
+    _ = pg_check_membership(members)
+    _seq_groups_release(slot)
+    try:
+        for gi in range(len(specs)):  # driver-loop: over parameter groups (construction, once)
+            var spec = param_group_read(specs[gi])  # (read again: a spec is Movable only, not kept in a list)
+            _seq_group_add(slot, arr, spec, bounds[gi], gi)
+    except error:
+        _seq_groups_release(slot)
+        raise error^
+    slot[].seq_bounds = bounds^
+
+
+def _seq_group_add(slot: _SlotPtr, arr: _Arrays, spec: ParamGroupSpec, first: Int, gi: Int) raises:
+    """One sequence group made over the defaults with `spec`'s keys, minted, bound over arrays [first, first +
+    spec.count) and appended (its state fresh: zero buffers, Adagrad's sum at its initial_accumulator_value, step 0).
+    Once per group made (a construction group, add_param_group)."""
+    var made = _seq_group_new(slot)
+    var h = _STORE.mint(made^)
+    slot[].seq_groups.append(h)
+    var addr = _STORE.lookup(h)
+    slot[].seq_groups_at.append(addr)
+    var gs = _SlotPtr(unsafe_from_address=addr)
+    var where = "mojolearn." + optim_kind_name(slot[].kind) + ": param_groups[" + String(gi) + "]"
+    for k in range(len(spec.keys)):  # driver-loop: over one group's keys (admission, once)
+        if spec.keys[k] != "params":
+            _seq_key(gs, spec.keys[k], spec.values[k], where)
+    _seq_bind_one(gs, arr, first, spec.count)
 
 
 def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
@@ -1197,6 +1507,15 @@ def _close(slot: _SlotPtr):
                     pass
                 slot[].groups[gi].handle = -1
         return
+    if len(slot[].seq_groups) > 0:
+        # lane w667: several groups: each group slot's tables closed and the slots released; this slot opened none
+        _seq_groups_release(slot)
+        return
+    _seq_close_one(slot)
+
+
+def _seq_close_one(slot: _SlotPtr):
+    """One sequence group's table slots closed (SO_CLOSE; `_close`'s body for this group, lane w667). Never raises."""
     if slot[].bound and slot[].seq >= 0:
         slot[].a.clear()
         slot[].p.clear()
@@ -1637,9 +1956,11 @@ def _torch_group_options(slot: _SlotPtr, call: _CallPtr, gi: Int, gp: String, in
 def _param_groups(slot: _SlotPtr, call: _CallPtr) raises:
     """The `param_groups` property (lane w655, task O; torch's `Optimizer.param_groups`): a list of each group's
     options and its parameters' indices (torch lists the parameter tensors; an optimizer here holds no tensor of its
-    own, so a group names its parameters by their index in `state_dict()`, as torch's state_dict does). Read only:
-    an option is changed through the optimizer (`lr`, its schedule) or by `load_state_dict`. Once per read, nothing
-    downloaded."""
+    own, so a group names its parameters by their index in `state_dict()`, as torch's state_dict does). A method, not
+    torch's attribute (an attribute here is an export block of fixed shape; the groups are a list of dicts of any
+    length: docs/MIGRATION_0.9.2.md). An option is changed through `set_group_option` (torch's
+    `param_groups[g][name] = value`), the optimizer's `lr`, a schedule or `load_state_dict`. Once per read, nothing
+    downloaded. Lane w667: every group of every optimizer kind."""
     _need_bound(slot)
     var nesting = ResultNesting()
     if _torch(slot[].kind):
@@ -1652,8 +1973,13 @@ def _param_groups(slot: _SlotPtr, call: _CallPtr) raises:
             index += slot[].groups[gi].count
             _torch_group_options(slot, call, gi, String(gi) + ".", indices, nesting)
     else:
-        nesting.as_list(String(""), 1)
-        _seq_group_options(slot, call, String("0."), nesting)
+        var G = _seq_group_count(slot)
+        nesting.as_list(String(""), G)
+        var base = 0
+        for gi in range(G):  # driver-loop: over parameter groups (once per read)
+            var gs = _seq_group(slot, gi)
+            _seq_group_options(gs, call, String(gi) + ".", base, nesting)
+            base += len(gs[].ranks)
     _put_nesting(call, nesting)
 
 
@@ -1964,28 +2290,45 @@ def _seq_step(slot: _SlotPtr, call: _CallPtr) raises:
     array block; the request words the door builds, in the slot's kept lists. Returns self."""
     _need_bound(slot)
     var arr = _Arrays(call)
-    var J = len(slot[].sizes)
-    var kind = slot[].kind
+    var G = len(slot[].seq_groups)
+    var J = slot[].seq_bounds[G] if G > 0 else len(slot[].sizes)
     if arr.count - J != J:
         raise Error("ValueError: sequence optimizer needs one gradient per parameter")
+    if G == 0:
+        _seq_step_one(slot, arr, 0, J)
+        return
+    # lane w667 (task O, hunk "groups"): each group's own step, its words, state and options (a driver loop over the
+    # model's structure: the same table launch per group, with that group's lr and option words as its arguments)
+    for gi in range(G):  # driver-loop: over parameter groups (one table step each)
+        _seq_step_one(_SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi]), arr, slot[].seq_bounds[gi], J)
+
+
+def _seq_step_one(slot: _SlotPtr, arr: _Arrays, first: Int, J_all: Int) raises:
+    """One sequence group's step over params [first, first + J) and grads [J_all + first, ...) of the block, J the
+    group's tensors (lane w667: the body of the one-group step, `first` 0 and `J_all` J there; one Int add per tensor
+    index is all it adds)."""
+    var J = len(slot[].sizes)
+    var kind = slot[].kind
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()
     var total = 0
     var at = 0
     var casts = 0
-    for i in range(J):  # driver-loop: over parameter tensors (the door's per-tensor admission)
+    for t in range(J):  # driver-loop: over parameter tensors (the door's per-tensor admission)
+        var i = first + t
         var n = arr.elements(i)
         if arr.dtype(i) != MEMBER_F32:
             raise Error("TypeError: sequence params must be C-contiguous float32 buffers")
-        if kind == OPTIM_ADAFACTOR and arr.rank(i) != slot[].ranks[i]:
+        if kind == OPTIM_ADAFACTOR and arr.rank(i) != slot[].ranks[t]:
             raise Error("ValueError: Adafactor parameter rank changed")
         total += n
         slot[].a.append(arr.address(i))
     if total != slot[].n_total:
         raise Error("ValueError: sequence parameter size changed after construction")
-    for i in range(J):  # driver-loop: over gradient tensors
-        var gi = J + i
+    for t in range(J):  # driver-loop: over gradient tensors
+        var i = first + t
+        var gi = J_all + i
         var same = arr.rank(gi) == arr.rank(i)
         if same:
             for axis in range(arr.rank(i)):  # small-loop(a tensor's rank)
@@ -2082,20 +2425,24 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     _need_bound(slot)
     if slot[].kind != OPTIM_ADAFACTOR:
         raise Error("member ABI: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
-    _seq_sync(slot)
-    for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per read)
-        var row_at = Int(slot[].slots[2 * i].unsafe_ptr())
-        var rows = len(slot[].slots[2 * i])
-        if slot[].ranks[i] == 2:
-            _put_f32s(call, String(i) + ".row_var", row_at, rows)
-            _put_f32s(call, String(i) + ".col_var", Int(slot[].slots[2 * i + 1].unsafe_ptr()),
-                      len(slot[].slots[2 * i + 1]))
-        else:
-            _put_f32s(call, String(i) + ".variance", row_at, rows)
+    var base = 0
+    for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one with one group)
+        var gs = _seq_group(slot, gi)
+        _seq_sync(gs)
+        for i in range(len(gs[].ranks)):  # driver-loop: over the parameter tensors (once per read)
+            var row_at = Int(gs[].slots[2 * i].unsafe_ptr())
+            var rows = len(gs[].slots[2 * i])
+            if gs[].ranks[i] == 2:
+                _put_f32s(call, String(base + i) + ".row_var", row_at, rows)
+                _put_f32s(call, String(base + i) + ".col_var", Int(gs[].slots[2 * i + 1].unsafe_ptr()),
+                          len(gs[].slots[2 * i + 1]))
+            else:
+                _put_f32s(call, String(base + i) + ".variance", row_at, rows)
+        base += len(gs[].ranks)
     # lane core-state (row 30): Python's list of one dict per parameter tensor, its COUNT from the core (was the
     # adapter's len(_held) / len(get_params()[p]))
     var nesting = ResultNesting()
-    nesting.as_list(String(""), len(slot[].ranks))
+    nesting.as_list(String(""), base)
     _put_nesting(call, nesting)
 
 
@@ -2111,52 +2458,41 @@ def _adafactor_names(slot: _SlotPtr, i: Int) -> List[String]:
     return names^
 
 
-def _adafactor_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
-    """Adafactor's `state_dict()` in torch's layout (lane w655, task O; torch 2.11 torch/optim/_adafactor.py: state[p]
-    {"step", "row_var", "col_var"} for a matrix, {"step", "variance"} for a vector; one group of lr, beta2_decay, eps,
-    d, weight_decay, foreach, maximize): {"state": {i: ...}, "param_groups": [{options, "params": [0 .. J-1]}]}, the
-    factored state synchronized from the device once (`_seq_sync`, as the `state` read). Was {"t", "lr", "state": a
-    list}. torch's eps[0] None is the float32 machine epsilon here, as the step reads it. Once per call."""
+def _adafactor_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, mut nesting: ResultNesting) raises -> Bool:
+    """Adafactor's `state_dict()` in torch's layout, one group (lane w655, task O; torch 2.11 torch/optim/_adafactor.py:
+    state[p] {"step", "row_var", "col_var"} for a matrix, {"step", "variance"} for a vector; a group of lr,
+    beta2_decay, eps, d, weight_decay, foreach, maximize): the group's "state.<base + i>" entries and
+    "param_groups.<gi>", the factored state synchronized from the device once (`_seq_sync`, as the `state` read). Was
+    {"t", "lr", "state": a list}. torch's eps[0] None is the float32 machine epsilon here, as the step reads it. True
+    when an entry was written. Once per group per call (lane w667: the group's indices from `base`)."""
     _seq_sync(slot)
     var t = Int(slot[].words[0])
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
         if t < 1:
             break  # torch: no entry before the first step
-        _put_f64(call, "state." + String(i) + ".step", Float64(t))
+        _put_f64(call, "state." + String(base + i) + ".step", Float64(t))
         var names = _adafactor_names(slot, i)
         for k in range(len(names)):  # small-loop(one parameter's one or two factors)
             ref s = slot[].slots[2 * i + k]
-            _put_f32s(call, "state." + String(i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
-    var nesting = ResultNesting()
-    nesting.as_list(String("param_groups"), 1)
-    _seq_group_options(slot, call, String("param_groups.0."), nesting)
-    if t < 1:
-        nesting.as_empty_mapping(String("state"))
-    _put_nesting(call, nesting)
+            _put_f32s(call, "state." + String(base + i) + "." + names[k], Int(s.unsafe_ptr()), len(s))
+    _seq_group_options(slot, call, "param_groups." + String(gi) + ".", base, nesting)
+    return t >= 1
 
 
-def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
-    """Adafactor's `load_state_dict(sd)` in torch's layout, as `_adafactor_state_dict` answers it (lane w655, task O):
-    param_groups[0]'s lr (the other options are the construction's: a differing saved one is refused), then every
-    parameter's step and factors, checked (present, of its slot's size, one step for all) before any is taken; an
-    empty "state" is a fresh optimizer (step 0, zero factors). Each factor cast once to float32 into its slot and the
-    host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6). Once per call."""
-    var arr = _Arrays(call)
-    var v = _Vals(call[].values, call[].value_count)
+def _adafactor_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, mut options: List[Float64],
+                         mut copies: List[List[Float32]]) raises -> Int:
+    """Adafactor's `load_state_dict(sd)` in torch's layout, one group, the READ (lane w655, task O; lane w667: one group
+    of several, its entries "state.<base + i>", its options "param_groups.<gi>"): the group's saved options
+    (`_seq_options_saved`, taken by the apply), then every parameter's step and factors, checked (present, of its
+    slot's size, one step for all) before any is taken, cast once to float32 into `copies`; an empty "state" is a fresh
+    group (step 0, zero factors). Answers the step. Nothing of the group changes here."""
     var found = False
-    var lr = v.dict_number(0, "param_groups.0.lr", found)
-    if not found:
-        raise Error("KeyError: mojolearn.Adafactor.load_state_dict: 'param_groups'")
-    _ = v.dict_number(0, "param_groups.1.lr", found)
-    if found:
-        raise Error("ValueError: loaded state dict has a different number of parameter groups (Adafactor has one)")
     # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
-    var options = _seq_options_saved(slot, v, String("Adafactor"))
+    options = _seq_options_saved(slot, v, String("Adafactor"), gi)
     var t = 0
     var saved_any = False
-    var copies = List[List[Float32]]()
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (once per call)
-        var s = v.dict_number(0, "state." + String(i) + ".step", found)
+        var s = v.dict_number(0, "state." + String(base + i) + ".step", found)
         if i == 0:
             saved_any = found
             t = Int(s) if found else 0
@@ -2169,10 +2505,17 @@ def _adafactor_load(slot: _SlotPtr, call: _CallPtr) raises:
             if not saved_any:
                 copies.append(List[Float32](length=n, fill=Float32(0)))
                 continue
-            var at = arr.find("state." + String(i) + "." + names[k])
+            var at = arr.find("state." + String(base + i) + "." + names[k])
             if at < 0 or arr.elements(at) != n:
                 raise Error("ValueError: Adafactor state does not match the parameters")
             copies.append(_cast_f32(arr, at, n, "state"))
+    return t
+
+
+def _adafactor_load_apply(slot: _SlotPtr, lr: Float64, options: List[Float64], mut copies: List[List[Float32]],
+                          t: Int):
+    """The apply of `_adafactor_load_read` (after every group's read): each factor swapped into its slot, the step, lr
+    and options taken, the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6)."""
     var c = 0
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
         var count = 2 if slot[].ranks[i] == 2 else 1
@@ -2196,11 +2539,32 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     mu_product; Lion exp_avg; LAMB exp_avg, exp_avg_sq). torch has no entry before the first step, except Adagrad's
     (made at construction, adagrad.py:73-84). Was {"t", "lr", "state": [k flat slots], "options", "scalars"}: the
     carried bias-correction powers are a function of the step alone (sequence/ops_impl.mojo `opt_step_impl`: a load
-    replays them, the same bits), so they are not saved. Once per call."""
+    replays them, the same bits), so they are not saved. Once per call. Lane w667 (task O, hunk "groups"): every
+    group's entries and "param_groups.<g>" in group order, the parameters numbered on across the groups, as torch's
+    state_dict numbers them (one group: the same fields as before)."""
     _need_bound(slot)
-    if slot[].kind == OPTIM_ADAFACTOR:
-        _adafactor_state_dict(slot, call)
-        return
+    var G = _seq_group_count(slot)
+    var nesting = ResultNesting()
+    nesting.as_list(String("param_groups"), G)
+    var written = False
+    var base = 0
+    for gi in range(G):  # driver-loop: over parameter groups (once per call)
+        var gs = _seq_group(slot, gi)
+        var w: Bool
+        if slot[].kind == OPTIM_ADAFACTOR:
+            w = _adafactor_state_group(gs, call, gi, base, nesting)
+        else:
+            w = _seq_state_group(gs, call, gi, base, nesting)
+        written = written or w
+        base += len(gs[].ranks)
+    if not written:
+        nesting.as_empty_mapping(String("state"))
+    _put_nesting(call, nesting)
+
+
+def _seq_state_group(slot: _SlotPtr, call: _CallPtr, gi: Int, base: Int, mut nesting: ResultNesting) raises -> Bool:
+    """One element-wise sequence group's state_dict entries ("state.<base + i>") and its "param_groups.<gi>" (lane
+    w667: `_seq_state_dict`'s body for one group). True when its state entries were written."""
     var k = len(slot[].slots)
     var n = slot[].n_total
     var sc_len = len(slot[].sc)
@@ -2234,7 +2598,7 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
             shape.append(slot[].shapes[axes + a])
         axes += slot[].ranks[i]
         if written:
-            var p = "state." + String(i) + "."
+            var p = "state." + String(base + i) + "."
             _put_f64(call, p + "step", Float64(t))
             for s in range(k):  # small-loop(the state slots)
                 if names[s].byte_length() > 0:
@@ -2244,18 +2608,14 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
                 # carried scalar sc[2] (1.0 before the first step)
                 _put_f64(call, p + "mu_product", Float64(sc[2]) if t > 0 else 1.0)
         off += slot[].sizes[i]
-    # lane core-state (row 13): the nesting from the core: param_groups a list of one, its params a list, betas a pair
-    var nesting = ResultNesting()
-    nesting.as_list(String("param_groups"), 1)
-    _seq_group_options(slot, call, String("param_groups.0."), nesting)
-    if not written:
-        nesting.as_empty_mapping(String("state"))
-    _put_nesting(call, nesting)
+    # lane core-state (row 13): the nesting from the core: param_groups a list, its params a list, betas a pair
+    _seq_group_options(slot, call, "param_groups." + String(gi) + ".", base, nesting)
     _ = out^
     _ = sc^
+    return written
 
 
-def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, mut nesting: ResultNesting):
+def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, base: Int, mut nesting: ResultNesting):
     """The one group of a sequence optimizer under `gp`: lr, the stored options (Python's `dict(options)`: one value
     per name, betas two ("betas.0", "betas.1": a tuple to the flat-dict rule), the two flags as bools), LAMB's and
     Adafactor's options from their step words, maximize where torch has it, and params (the parameters' indices):
@@ -2296,8 +2656,8 @@ def _seq_group_options(slot: _SlotPtr, call: _CallPtr, gp: String, mut nesting: 
         _put_u8(call, gp + "maximize", slot[].step_op == SO_STEP_MAXIMIZE)  # lane w661: the step code says it
     var J = len(slot[].sizes) if slot[].kind != OPTIM_ADAFACTOR else len(slot[].ranks)
     var indices = List[Int](capacity=J)
-    for i in range(J):  # driver-loop: over the parameter tensors (their indices)
-        indices.append(i)
+    for i in range(J):  # driver-loop: over the parameter tensors (their indices; lane w667: from the group's `base`)
+        indices.append(base + i)
     _put_i64s(call, gp + "params", indices)
     nesting.as_list(gp + "params", J)
     if has_betas:
@@ -2350,7 +2710,7 @@ def _seq_option_word(kind: Int, i: Int) -> Int:
     return i if i < 5 else -1
 
 
-def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String) raises -> List[Float64]:
+def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -> List[Float64]:
     """The options a load takes (lane w661, task O; was lane w655's `_seq_options_agree`, which refused saved options
     that differ): torch's `Optimizer.load_state_dict` REPLACES every group's options with the saved ones (torch 2.11
     torch/optim/optimizer.py `update_group`: `new_group["params"] = group["params"]`, every other key the saved
@@ -2359,8 +2719,8 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String) raises -> List[Fl
     checked here, before any state is taken (never loaded half); `_seq_options_take` applies them after the last
     refusal. A saved RMSprop momentum on / off or centered that differs is refused in words: it changes which buffers
     the state holds (momentum_buffer, grad_avg), which torch only creates at a parameter's first step, so torch's own
-    next step fails on such a dict too. Once per load: one lookup per option."""
-    var gp = String("param_groups.0.")
+    next step fails on such a dict too. Once per load: one lookup per option. Lane w667: group gi's saved options."""
+    var gp = "param_groups." + String(gi) + "."
     var found = False
     var kind = slot[].kind
     var saved = List[Float64](capacity=len(slot[].options) + 6)
@@ -2433,38 +2793,71 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     slot (SO_IMPORT); the parameters carry one step here, so a saved state is every parameter's or none (an empty
     "state" is a fresh optimizer: step 0, zero buffers, Adagrad's sum at initial_accumulator_value). A buffer torch
     does not keep for these options (`_seq_state_names` "") is zero. The carried scalars are replayed from the step
-    (sequence/ops_impl.mojo `opt_step_impl`: the same bits as carried). Once per call."""
+    (sequence/ops_impl.mojo `opt_step_impl`: the same bits as carried). Once per call. Lane w667 (task O, hunk
+    "groups"): every group's options "param_groups.<g>" and its parameters' entries numbered on across the groups, as
+    torch's; the saved groups must match in number; EVERY group is read and checked before any group changes."""
     _need_bound(slot)
-    if slot[].kind == OPTIM_ADAFACTOR:
-        _adafactor_load(slot, call)
-        return
     var arr = _Arrays(call)
     var v = _Vals(call[].values, call[].value_count)
     var name = optim_kind_name(slot[].kind)
+    var G = _seq_group_count(slot)
+    var found = False
+    var lrs = List[Float64](capacity=G)
+    for gi in range(G):  # driver-loop: over parameter groups (one lookup each)
+        lrs.append(v.dict_number(0, "param_groups." + String(gi) + ".lr", found))
+        if not found:
+            if gi == 0:
+                raise Error("KeyError: mojolearn." + name + ".load_state_dict: 'param_groups'")
+            raise Error("ValueError: loaded state dict has a different number of parameter groups (" + name
+                + " has " + String(G) + ")")
+    _ = v.dict_number(0, "param_groups." + String(G) + ".lr", found)
+    if found:
+        raise Error("ValueError: loaded state dict has a different number of parameter groups (" + name
+            + " has " + (String("one") if G == 1 else String(G)) + ")")
+    var options = List[List[Float64]](capacity=G)
+    var saved = List[List[List[Float32]]](capacity=G)
+    var steps = List[Int](capacity=G)
+    var base = 0
+    for gi in range(G):  # driver-loop: over parameter groups (every check before any change)
+        var gs = _seq_group(slot, gi)
+        var o = List[Float64]()
+        var s = List[List[Float32]]()
+        if slot[].kind == OPTIM_ADAFACTOR:
+            steps.append(_adafactor_load_read(gs, arr, v, gi, base, o, s))
+        else:
+            steps.append(_seq_load_read(gs, arr, v, gi, base, name, o, s))
+        options.append(o^)
+        saved.append(s^)
+        base += len(gs[].ranks)
+    for gi in range(G):  # driver-loop: over parameter groups (each taken)
+        var gs = _seq_group(slot, gi)
+        if slot[].kind == OPTIM_ADAFACTOR:
+            _adafactor_load_apply(gs, lrs[gi], options[gi], saved[gi], steps[gi])
+        else:
+            _seq_load_apply(gs, lrs[gi], options[gi], saved[gi], steps[gi])
+
+
+def _seq_load_read(slot: _SlotPtr, arr: _Arrays, v: _Vals, gi: Int, base: Int, name: String,
+                   mut options: List[Float64], mut saved: List[List[Float32]]) raises -> Int:
+    """One element-wise sequence group's load, the READ (lane w667: `_seq_load`'s body for one group, its entries
+    "state.<base + i>"): its saved options and every parameter's buffers, checked and cast into `saved` (the group's
+    flat slots). Answers the step. Nothing of the group changes here."""
     var k = len(slot[].slots)
     var n = slot[].n_total
     var J = len(slot[].sizes)
     var found = False
-    var lr = v.dict_number(0, "param_groups.0.lr", found)
-    if not found:
-        raise Error("KeyError: mojolearn." + name + ".load_state_dict: 'param_groups'")
-    _ = v.dict_number(0, "param_groups.1.lr", found)
-    if found:
-        raise Error("ValueError: loaded state dict has a different number of parameter groups (" + name
-            + " has one)")
     # lane w661 (task O): the saved options are taken, as torch's load does (was refused when they differed)
-    var options = _seq_options_saved(slot, v, name)
+    options = _seq_options_saved(slot, v, name, gi)
     var names = _seq_state_names(slot)
     # an empty saved state is a fresh optimizer: Adagrad's sum at the SAVED initial_accumulator_value (option 2)
     var fill = Float32(options[2]) if slot[].kind == OPTIM_ADAGRAD else Float32(0)
-    var saved = List[List[Float32]]()
     for s in range(k):  # small-loop(the state slots)
         saved.append(List[Float32](length=max(n, 1), fill=fill if s == 1 else Float32(0)))
     var t = 0
     var saved_any = False
     var off = 0
     for i in range(J):  # driver-loop: over the parameter tensors (every check before any change)
-        var p = "state." + String(i) + "."
+        var p = "state." + String(base + i) + "."
         var s_step = v.dict_number(0, p + "step", found)
         if i == 0:
             saved_any = found
@@ -2479,10 +2872,10 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
                     continue
                 var at = arr.find(p + names[s])
                 if at < 0:
-                    raise Error("KeyError: mojolearn." + name + ".load_state_dict: state[" + String(i) + "] has no '"
-                        + names[s] + "'")
+                    raise Error("KeyError: mojolearn." + name + ".load_state_dict: state[" + String(base + i)
+                        + "] has no '" + names[s] + "'")
                 if arr.elements(at) != size:
-                    raise Error("ValueError: mojolearn." + name + ".load_state_dict: state[" + String(i) + "]['"
+                    raise Error("ValueError: mojolearn." + name + ".load_state_dict: state[" + String(base + i) + "]['"
                         + names[s] + "'] holds " + String(arr.elements(at)) + " values; its parameter has "
                         + String(size))
                 var copy = _cast_f32(arr, at, size, "state")
@@ -2490,6 +2883,14 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
                               src=_F32P(unsafe_from_address=Int(copy.unsafe_ptr())), count=size)
                 _ = copy^
         off += size
+    return t
+
+
+def _seq_load_apply(slot: _SlotPtr, lr: Float64, options: List[Float64], mut saved: List[List[Float32]], t: Int) raises:
+    """The apply of `_seq_load_read` (after every group's read): the lr and options taken, the saved buffers imported
+    into the group's slots (SO_IMPORT) with the carried scalars replayed from the step."""
+    var k = len(slot[].slots)
+    var n = slot[].n_total
     var sc_len = len(slot[].sc)
     var sc_given = False
     var sc_t = 0.0
@@ -2510,7 +2911,7 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(len(copy_words)):  # small-loop(nine copy words)
         slot[].p.append(copy_words[i])
     _ = _table(_seq_table(), slot, SO_IMPORT)
-    _ = saved^
+    _ = len(saved)  # (the caller's copies, read through their addresses by SO_IMPORT above, live past it)
     _ = sc^
 
 
@@ -2526,15 +2927,16 @@ def _seq_load(slot: _SlotPtr, call: _CallPtr) raises:
 def _group_lr_set(slot: _SlotPtr, gi: Int, x: Float64):
     """THE ONE SETTER OF A GROUP'S LEARNING RATE (lane w662, task O, hunk "rates"): `opt.lr = x` (`_set` Q_SET_LR) and a
     schedule's step (`_rates`) both write here. The torch trio steps group gi with its `hyper.lr` (an ungrouped one also
-    keeps the optimizer-wide `lr` and the construction's `base`, which a later bind applies); the sequence optimizers
-    have one group, stepped with the optimizer-wide `lr` (`_seq_step` reads it at every step)."""
+    keeps the optimizer-wide `lr` and the construction's `base`, which a later bind applies); a sequence optimizer's
+    group gi is stepped with its group slot's `lr` (lane w667; this slot's own with one group: `_seq_step` reads it at
+    every step). `set_group_option(g, "lr", x)` writes here too."""
     if _torch(slot[].kind):
         slot[].groups[gi].hyper.lr = x
         if not slot[].grouped:
             slot[].lr = x
             slot[].base.lr = x
     else:
-        slot[].lr = x
+        _seq_group(slot, gi)[].lr = x
 
 
 def _group_momentum_set(slot: _SlotPtr, gi: Int, x: Float64):
@@ -2569,12 +2971,13 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
         # torch's LRScheduler.__init__ words (torch 2.11 lr_scheduler.py:126)
         raise Error("TypeError: " + optim_kind_name(kind) + " is not an Optimizer")
     var torch = _torch(kind)
-    var groups = len(slot[].groups) if torch and slot[].grouped else 1
+    var groups = len(slot[].groups) if torch and slot[].grouped else _seq_group_count(slot)  # (lane w667)
     var buf = _F64P(unsafe_from_address=Int(words[RATES_W_ADDRESS]))
     if Int(words[RATES_W_OP]) == OPTIM_RATES_WRITE:
         if Int(words[RATES_W_GROUPS]) != groups:
-            # (add_param_group is not served: a group count can change only by a bind of grouped params after the
-            # schedule was made)
+            # (the group count changes by add_param_group or a bind of grouped params after the schedule was made;
+            # torch refuses it too: its `_update_lr` zips the rates with the groups with strict=True, torch 2.11
+            # lr_scheduler.py:296; lane w667)
             raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has " + String(groups)
                 + " parameter groups and its schedule was made over " + String(Int(words[RATES_W_GROUPS])))
         var momentum = Int(words[RATES_W_MOMENTUM])
@@ -2589,7 +2992,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
                 if torch:
                     slot[].groups[gi].initial_lr = initial
                 else:
-                    slot[].initial_lr = initial
+                    _seq_group(slot, gi)[].initial_lr = initial  # (lane w667: each group's own)
         return
     words[RATES_W_GROUPS] = Float64(groups)
     # torch's OneCycleLR / CyclicLR `use_beta1 = "betas" in optimizer.defaults`, else "momentum"; neither: none
@@ -2610,18 +3013,19 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     if groups > Int(words[RATES_W_CAPACITY]):
         return  # the caller sizes its buffer to the count and asks again
     for gi in range(groups):  # driver-loop: over parameter groups (once per schedule read)
-        var lr = slot[].lr
+        var gs = slot if torch else _seq_group(slot, gi)  # (lane w667: a sequence group's own words)
+        var lr = gs[].lr
         var m = 0.0
-        var initial = slot[].initial_lr
+        var initial = gs[].initial_lr
         if torch:
             ref h = slot[].groups[gi].hyper
             lr = h.lr
             m = h.momentum if kind == OPTIM_SGD else h.beta1
             initial = slot[].groups[gi].initial_lr
         elif kind == OPTIM_RMSPROP:
-            m = slot[].fp[4]
-        elif momentum == RATES_MOMENTUM_BETA1 and len(slot[].fp) > 0:
-            m = slot[].fp[0]
+            m = gs[].fp[4]
+        elif momentum == RATES_MOMENTUM_BETA1 and len(gs[].fp) > 0:
+            m = gs[].fp[0]
         buf[gi * RATES_PER_GROUP] = lr
         buf[gi * RATES_PER_GROUP + 1] = m
         buf[gi * RATES_PER_GROUP + 2] = initial
@@ -2633,8 +3037,8 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): a grouped torch optimizer
         # keeps the optimizer-wide word only, as before (each group steps with its own rate)
         var x = v.real(0, "lr")
-        if _torch(slot[].kind) and slot[].grouped:
-            slot[].lr = x
+        if (_torch(slot[].kind) and slot[].grouped) or len(slot[].seq_groups) > 0:
+            slot[].lr = x  # (lane w667: a grouped sequence optimizer as the torch trio's: set_group_option per group)
         else:
             _group_lr_set(slot, 0, x)
         return
@@ -2645,14 +3049,16 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         if _torch(slot[].kind):
             slot[].groups[0].t = t
         else:
-            slot[].words[0] = Int64(t)
+            _seq_group(slot, 0)[].words[0] = Int64(t)  # (lane w667: group 0's, as the torch trio's)
         return
     if query == Q_SET_FLAGS:
         # `opt.flags = value` (LAMB; Python's `flags = _word(8)` property: int(value) into state word 8, read by the
         # next step: bindings/sequence_optimizer_native_door.mojo seq_word_set)
         if slot[].kind != OPTIM_LAMB:
             raise Error("AttributeError: '" + optim_kind_name(slot[].kind) + "' object has no attribute 'flags'")
-        slot[].words[8] = Int64(v.integer(0, "flags"))
+        var flags = Int64(v.integer(0, "flags"))
+        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one: as before)
+            _seq_group(slot, gi)[].words[8] = flags
         return
     raise Error("member ABI: NN_OPTIM has no setter " + String(query))
 
@@ -2688,6 +3094,9 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
             swap(slot[].groups[0].v, copy)
         slot[].groups[0].pristine = False
         return
+    if len(slot[].seq_groups) > 0:
+        # lane w667: as the torch trio's grouped refusal above (this setter writes one flat state)
+        raise Error("ValueError: an optimizer with parameter groups gives its state through state_dict()")
     if slot[].kind == OPTIM_ADAFACTOR:
         # lane core10 (api-fix FOR core10 1; api-parity2-a row 54, the old Adafactor `state` setter): the factored state
         # by the names `state` answers (`_seq_state_items`): "<i>.row_var" / "<i>.col_var" for a matrix parameter,
@@ -2770,12 +3179,14 @@ def _state_words(slot: _SlotPtr, torch: Bool) raises:
             for j in range(len(g.init)):  # small-loop(one group's tensors)
                 words.append(Float32(Int(g.init[j])))
     else:
-        _seq_sync(slot)
-        _append_f32(words, slot[].sc)
-        for k in range(len(slot[].fp)):  # small-loop(the element-wise scalars)
-            _f64_words(words, slot[].fp[k])
-        for k in range(len(slot[].slots)):  # driver-loop: over the state buffers (Adafactor: two per tensor)
-            _append_f32(words, slot[].slots[k])
+        for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one: as before)
+            var gs = _seq_group(slot, gi)
+            _seq_sync(gs)
+            _append_f32(words, gs[].sc)
+            for k in range(len(gs[].fp)):  # small-loop(the element-wise scalars)
+                _f64_words(words, gs[].fp[k])
+            for k in range(len(gs[].slots)):  # driver-loop: over the state buffers (Adafactor: two per tensor)
+                _append_f32(words, gs[].slots[k])
     slot[].export_f32 = words^
 
 
@@ -2804,8 +3215,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].block = block
         call[].out_cols = B_COUNT
         return
+    # lane w667: a sequence optimizer's group 0 (this slot with one group) answers the per-group words below
+    var s0 = slot if torch else _seq_group(slot, 0)
     if block == B_T:
-        slot[].w_i64[0] = Int64(slot[].groups[0].t if torch and len(slot[].groups) > 0 else Int(slot[].words[0]))
+        slot[].w_i64[0] = Int64(slot[].groups[0].t if torch and len(slot[].groups) > 0 else Int(s0[].words[0]))
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == B_LR:
         slot[].w_f64[0] = slot[].lr
@@ -2820,11 +3233,11 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].w_i64[0] = Int64(slot[].packed)
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == B_RESIDENT:
-        var resident = (slot[].groups[0].handle >= 0) if torch and len(slot[].groups) > 0 else (slot[].words[2] >= 0)
+        var resident = (slot[].groups[0].handle >= 0) if torch and len(slot[].groups) > 0 else (s0[].words[2] >= 0)
         slot[].w_u8[0] = UInt8(1) if resident else UInt8(0)
         call[].dst = MemberMatrix(Int(slot[].w_u8.unsafe_ptr()), 1, 1, MEMBER_U8)
     elif block == B_N_TOTAL:
-        slot[].w_i64[0] = Int64(slot[].groups[0].n_total if torch and len(slot[].groups) > 0 else slot[].n_total)
+        slot[].w_i64[0] = Int64(slot[].groups[0].n_total if torch and len(slot[].groups) > 0 else s0[].n_total)
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == B_FIRST or block == B_SECOND or block == B_THIRD:
         _need_bound(slot)
@@ -2845,16 +3258,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].dst = MemberMatrix(Int(g.m.unsafe_ptr()) if k == 0 else Int(g.v.unsafe_ptr()), 1, g.n_total,
                                       MEMBER_F32)
         else:
+            if len(slot[].seq_groups) > 0:
+                # lane w667: as the torch trio's grouped refusal above (AttributeError: the digest walk's "absent")
+                raise Error("AttributeError: an optimizer with parameter groups gives its state through state_dict()")
             _seq_sync(slot)
             if k >= len(slot[].slots):
                 raise Error("AttributeError: this optimizer keeps " + String(len(slot[].slots)) + " state buffers")
             call[].dst = MemberMatrix(Int(slot[].slots[k].unsafe_ptr()), 1, len(slot[].slots[k]), MEMBER_F32)
     elif block == B_INIT:
         _need_bound(slot)
+        if not torch:
+            # lane w667 (audit of a defect found here): the sequence optimizers keep no init words; was a read of
+            # `groups[0]` of a slot with no torch group (an out-of-range index)
+            raise Error("AttributeError: '" + optim_kind_name(slot[].kind) + "' object has no attribute "
+                + "'buf_initialized'")
         ref g = slot[].groups[0]
         call[].dst = MemberMatrix(Int(g.init.unsafe_ptr()), 1, g.count, MEMBER_I32)
     elif block == B_FLAGS:
-        slot[].w_i64[0] = slot[].words[8]
+        slot[].w_i64[0] = s0[].words[8]
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == B_STATE_ALL and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _need_bound(slot)
@@ -3158,6 +3579,8 @@ def _param_count(slot: _SlotPtr) -> Int:
         for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
             J += slot[].groups[gi].count
         return J
+    if len(slot[].seq_groups) > 0:
+        return slot[].seq_bounds[len(slot[].seq_groups)]  # lane w667: every group's tensors
     return len(slot[].sizes)
 
 
@@ -3573,7 +3996,8 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
     their counts name its tensors), arrays given as well refused in words; otherwise `_bind` over the caller's arrays,
     as before. Once per bind (the construction's delivered call, or set_params(params=))."""
     if slot[].live.handle == 0:
-        if call[].array_count == 0 and len(_Vals(call[].values, call[].value_count).handles(0)) == 0:
+        if call[].array_count == 0 and len(_Vals(call[].values, call[].value_count).handles(0)) == 0 and len(
+                slot[].group_specs) == 0:
             # lane w650 (S6; the one task O change Sequential.configure needs): an optimizer made WITHOUT parameters
             # (params None, no module, no groups) is a specification configure reads by its words: nothing is
             # bound; the first call that needs the parameters refuses in the old empty-params words (`_need_bound`).
@@ -3590,9 +4014,163 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
             + "not both")
     if not _live_bind(slot, call):
         var v = _Vals(call[].values, call[].value_count)
-        if _torch(slot[].kind) and len(v.handles(0)) > 0:
+        if len(v.handles(0)) > 0 or len(slot[].group_specs) > 0:  # (lane w667: the construction's groups, every kind)
             raise Error("ValueError: " + name + ": parameter groups over a model name its tensors, and the model "
                 + "has none yet; fit it or call load_state_dict before making the optimizer")
+
+
+def _add_param_group(slot: _SlotPtr, call: _CallPtr) raises:
+    """torch's `Optimizer.add_param_group(param_group)` (lane w667, task O, hunk "groups"; torch 2.11
+    torch/optim/optimizer.py:1107): finals [0] the group (one ParamGroup: its 'params' the count of the new arrays, its
+    options), the array block the held parameters then the group's new arrays (the adapter holds them from here on,
+    the schema's "holds"). torch's checks in its order and words (param_group must be a dict; 'params'; a parameter
+    already in a group: "some parameters appear in more than one parameter group"), then the group made over torch's
+    `defaults` (the construction's options: `defaults` / `seq_defaults`, never a load's or a schedule's) with its own
+    keys and appended: its state FRESH (zero moments, step 0; Adagrad's sum at its initial_accumulator_value), every
+    existing group's state kept, as torch's. A sequence optimizer of one group moves that group's state, unchanged,
+    into its first group slot (`_seq_group_split`). Once per call, never on a step."""
+    var name = "mojolearn." + optim_kind_name(slot[].kind)
+    if slot[].live.handle != 0:
+        raise Error("TypeError: " + name + ".add_param_group adds arrays; an optimizer over model.parameters() "
+            + "(module=) takes its parameter groups at construction (groups=)")
+    _need_bound(slot)
+    var v = _Vals(call[].values, call[].value_count)
+    var handles = v.handles(0)
+    if len(handles) != 1:
+        raise Error("TypeError: param_group must be a dict, but got " + String(len(handles)) + " groups")
+    var spec = param_group_read(handles[0])
+    var arr = _Arrays(call)
+    var J = _param_count(slot)
+    _held_params(slot, arr, J, Q_ADD_PARAM_GROUP)
+    var K = arr.count - J
+    if spec.count < 0:
+        raise Error("KeyError: 'params'")
+    if spec.count != K or K < 1:
+        raise Error("ValueError: " + name + ".add_param_group: the group's 'params' names " + String(spec.count)
+            + " arrays and " + String(K) + " were given (a group holds at least one)")
+    var members = List[List[Int]]()
+    var held = List[Int](capacity=J)
+    for i in range(J):  # driver-loop: over the held parameters (admission, once)
+        held.append(arr.address(i))
+    var new = List[Int](capacity=K)
+    for i in range(J, J + K):  # driver-loop: over the new group's arrays (admission, once)
+        new.append(arr.address(i))
+    members.append(held^)
+    members.append(new.copy())
+    _groups_disjoint(members, 1)
+    var only = List[List[Int]]()
+    only.append(new^)
+    _ = pg_check_membership(only)  # (a repeat inside the group: the door's refusal; torch warns)
+    var kind = slot[].kind
+    if _torch(kind):
+        for gi in range(len(slot[].groups)):  # driver-loop: over parameter groups
+            if slot[].groups[gi].params_device:
+                raise Error("RuntimeError: " + name + ".add_param_group: the parameters are resident on the device; "
+                    + "call params_to_host() first")
+        var gi = len(slot[].groups)
+        var g = TorchGroup()
+        g.hyper = slot[].defaults
+        _apply_torch(spec, kind, gi, g.hyper, g.betas_given)
+        g.first = J
+        g.count = K
+        _registry(g, arr, optim_kind_name(kind))
+        slot[].groups.append(g^)
+        slot[].grouped = True
+        return
+    if len(slot[].seq_groups) == 0:
+        _seq_group_split(slot, J)
+    var gi = len(slot[].seq_groups)
+    try:
+        _seq_group_add(slot, arr, spec, J, gi)
+    except error:
+        # the group slot made before the refusal released (the existing groups untouched)
+        if len(slot[].seq_groups) > gi:
+            var gs = _SlotPtr(unsafe_from_address=slot[].seq_groups_at[gi])
+            _seq_close_one(gs)
+            try:
+                _ = _STORE.release(slot[].seq_groups[gi])
+            except:
+                pass
+            _ = slot[].seq_groups.pop()
+            _ = slot[].seq_groups_at.pop()
+        raise error^
+    slot[].seq_bounds.append(J + K)
+
+
+def _seq_group_split(slot: _SlotPtr, J: Int) raises:
+    """A one-group sequence optimizer's group moved, unchanged, into its first group slot (lane w667, before
+    add_param_group adds a second): its current options (lr, step words, flags, step code, stored options,
+    initial_lr) copied, its registry and state MOVED (the state words, table handles, buffers, carried scalars, sizes
+    and shapes: swapped, so each list keeps its storage and the tables' handles stay valid); this slot keeps the
+    construction's options only. Once per optimizer."""
+    var g = OptimSlot()
+    g.kind = slot[].kind
+    g.seq = slot[].seq
+    g.seq_kind = slot[].seq_kind
+    g.lr = slot[].lr
+    g.initial_lr = slot[].initial_lr
+    g.flags = slot[].flags
+    g.step_op = slot[].step_op
+    g.fp = slot[].fp.copy()
+    g.options = slot[].options.copy()
+    g.option_values = slot[].option_values.copy()
+    g.seq_defaults = slot[].seq_defaults.copy()
+    swap(g.words, slot[].words)
+    swap(g.handles, slot[].handles)
+    swap(g.slots, slot[].slots)
+    swap(g.sc, slot[].sc)
+    swap(g.sizes, slot[].sizes)
+    swap(g.ranks, slot[].ranks)
+    swap(g.shapes, slot[].shapes)
+    swap(g.cast, slot[].cast)
+    g.n_total = slot[].n_total
+    g.bound = True
+    var h = _STORE.mint(g^)
+    slot[].seq_groups.append(h)
+    slot[].seq_groups_at.append(_STORE.lookup(h))
+    var bounds: List[Int] = [0, J]
+    slot[].seq_bounds = bounds^
+
+
+def _set_group_option(slot: _SlotPtr, call: _CallPtr) raises:
+    """`set_group_option(group, name, value)` (lane w667): torch's `optimizer.param_groups[group][name] = value`, the
+    next steps reading it. finals [0] the group's index (negative counts from the end, as a list's) [1] the option's
+    name [2] its value. "lr" through the one setter of a group's rate (`_group_lr_set`, the schedules' too); any other
+    option through the one writer of a group's keys (`_torch_key`, `_seq_key`: the construction's and add_param_group's
+    too), in their refusals' words. Once per call, never on a step."""
+    _need_bound(slot)
+    var v = _Vals(call[].values, call[].value_count)
+    var kind = slot[].kind
+    var torch = _torch(kind)
+    var G = len(slot[].groups) if torch else _seq_group_count(slot)
+    var gi = v.integer(0, "group")
+    if gi < 0:
+        gi += G
+    if gi < 0 or gi >= G:
+        raise Error("IndexError: list index out of range (the optimizer has " + String(G) + " parameter groups)")
+    var key = v.text(1, "name")
+    var x = v.value(2)
+    var gw = "mojolearn." + optim_kind_name(kind) + ": param_groups[" + String(gi) + "]"
+    if key == "params":
+        raise Error("TypeError: " + gw + ": a group's parameters are given when it is made (the construction, "
+            + "add_param_group)")
+    if x.kind == SCHEMA_VALUE_NONE:
+        raise Error("TypeError: " + gw + "['" + key + "'] must be a number")
+    if key == "lr":
+        if x.kind != SCHEMA_VALUE_INT and x.kind != SCHEMA_VALUE_FLOAT:
+            raise Error("TypeError: lr must be a real number")
+        _group_lr_set(slot, gi, x.number)
+        return
+    if not torch:
+        _seq_key(_seq_group(slot, gi), key, x, gw)
+        return
+    var given = slot[].groups[gi].betas_given
+    _torch_key(key, x, kind, gi, gw, slot[].groups[gi].hyper, given)
+    slot[].groups[gi].betas_given = given
+    if not slot[].grouped:
+        # an ungrouped optimizer's construction words a later bind applies, kept in step as `_group_lr_set` keeps lr
+        var also = False
+        _torch_key(key, x, kind, gi, gw, slot[].base, also)
 
 
 def _distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
@@ -3628,6 +4206,12 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if query == Q_SET_LR or query == Q_SET_T or query == Q_SET_FLAGS:
         _set(slot, call, query)
+        return
+    if query == Q_ADD_PARAM_GROUP:
+        _add_param_group(slot, call)  # lane w667 (task O, hunk "groups")
+        return
+    if query == Q_SET_GROUP_OPTION:
+        _set_group_option(slot, call)  # lane w667
         return
     if slot[].live.handle != 0:
         # lane w600 (S1), w600a: constructed over a Sequential: the same body over views of the model's own storage
@@ -3732,28 +4316,40 @@ def _apply_torch(spec: ParamGroupSpec, kind: Int, gi: Int, mut h: OptHyper, mut 
     words), then lr, betas, eps, weight_decay, momentum, dampening, nesterov put in."""
     var gw = "mojolearn." + optim_kind_name(kind) + ": param_groups[" + String(gi) + "]"
     for k in range(len(spec.keys)):  # driver-loop: over one group's keys (construction, once)
-        var key = spec.keys[k].copy()
-        ref v = spec.values[k]
-        if key == "beta1" or key == "beta2":
-            raise Error("ValueError: " + gw + ": give 'betas' as a pair (beta1, beta2)")
-        pg_admit_key(kind, key, gi)
-        if key == "lr":
-            h.lr = v.number
-        elif key == "weight_decay":
-            h.weight_decay = v.number
-        elif key == "momentum":
-            h.momentum = v.number
-        elif key == "dampening":
-            h.dampening = v.number
-        elif key == "nesterov":
-            h.nesterov = 1 if v.number != 0.0 else 0
-        elif key == "eps":
-            h.eps = v.number
-        elif key == "betas":
-            if len(v.numbers) != 2:
-                raise Error("ValueError: betas must be a pair (beta1, beta2)")
-            h.beta1 = v.numbers[0]
-            h.beta2 = v.numbers[1]
-            betas_given = True
+        _torch_key(spec.keys[k], spec.values[k], kind, gi, gw, h, betas_given)
+
+
+def _torch_key(key: String, v: SchemaValue, kind: Int, gi: Int, gw: String, mut h: OptHyper,
+               mut betas_given: Bool) raises:
+    """ONE KEY of a torch-trio group's options into its hyper words (lane w667: `_apply_torch`'s body for one key, and
+    `set_group_option`'s): torch's per-group options of SGD (lr, momentum, dampening, weight_decay, nesterov, maximize)
+    and Adam / AdamW (lr, betas, eps, weight_decay, maximize; torch 2.11 sgd.py / adam.py `defaults`), each read at
+    every step from the group's hyper (`_fill_step`: `req.hyper = g.hyper`), so no kernel changes. Admission only."""
+    if key == "beta1" or key == "beta2":
+        raise Error("ValueError: " + gw + ": give 'betas' as a pair (beta1, beta2)")
+    if key == "maximize":
+        # lane w667: torch's `maximize` is a per-group default (sgd.py / adam.py), read from the group's hyper by the
+        # step's kernels (training/optimizer_public.mojo), so a group may take its own
+        h.maximize = v.number != 0.0
+        return
+    pg_admit_key(kind, key, gi)
+    if key == "lr":
+        h.lr = v.number
+    elif key == "weight_decay":
+        h.weight_decay = v.number
+    elif key == "momentum":
+        h.momentum = v.number
+    elif key == "dampening":
+        h.dampening = v.number
+    elif key == "nesterov":
+        h.nesterov = 1 if v.number != 0.0 else 0
+    elif key == "eps":
+        h.eps = v.number
+    elif key == "betas":
+        if len(v.numbers) != 2:
+            raise Error("ValueError: betas must be a pair (beta1, beta2)")
+        h.beta1 = v.numbers[0]
+        h.beta2 = v.numbers[1]
+        betas_given = True
 
 
