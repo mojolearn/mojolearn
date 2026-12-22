@@ -1,0 +1,148 @@
+{
+ "source": "lane w632 (2026-12-23): the packaged MNIST-12 network, the catalog entry mnist-12's file (src/transformer/model_catalog.json \"package\" \"file\": python_capi/mojolearn_capi/models/mnist-12-opset13.onnx, the checkout's committed copy, the file the verify test identity.models-catalog.mnist-12-run imports), loaded through import_model, the function that returns the model as a state (its output `program`, an ImportedProgram), taken as a state of the case with `states` and run. No expected numbers are pinned: the network's answer is a recorded reference (the verify test's digest; tests/native/catalog_entry_check.mojo's recorded catalog digest of the catalog's own input), never worked by hand, and its identity across devices is that verify test's. The case judges what the catalog entry states of the file (its input Input3 and output Plus214_Output_0, its default-domain opset 13 after onnx.version_converter.convert_version(model, 13)) and that the two public routes to the same model (import_model of the path; import_model of the graph importers.onnx.read made of the same file) answer the same bits on one input, as tests/native/catalog_entry_check.mojo checks for the catalog's digest.",
+ "cases": [
+  {
+   "name": "mnist_12_import_run",
+   "fixture": "src/transformer/model_catalog.json entry mnist-12 (inputs Input3 float32 (1, 1, 28, 28), outputs Plus214_Output_0 float32 (1, 10), source.opset_conversion to opset 13); the input a linspace fill of 784 float32 values over [0, 1]",
+   "calls": [
+    {
+     "function": "import_model",
+     "values": [
+      {
+       "key": "source",
+       "kind": "str",
+       "text": "python_capi/mojolearn_capi/models/mnist-12-opset13.onnx"
+      }
+     ],
+     "states": [
+      {
+       "of": "program",
+       "as": "$net"
+      }
+     ]
+    },
+    {
+     "method": "io",
+     "on": "$net",
+     "expect": [
+      {
+       "of": "io",
+       "contains": [
+        "Input3",
+        "Plus214_Output_0"
+       ]
+      }
+     ]
+    },
+    {
+     "method": "run",
+     "on": "$net",
+     "as": "$r1",
+     "arrays": [
+      {
+       "key": "arrays",
+       "dtype": "F32",
+       "shape": [
+        1,
+        1,
+        28,
+        28
+       ],
+       "fill": {
+        "rule": "linspace",
+        "start": 0.0,
+        "stop": 1.0
+       }
+      }
+     ]
+    },
+    {
+     "function": "importers.onnx.read",
+     "values": [
+      {
+       "key": "path",
+       "kind": "str",
+       "text": "python_capi/mojolearn_capi/models/mnist-12-opset13.onnx"
+      }
+     ],
+     "states": [
+      {
+       "of": "graph",
+       "as": "$g"
+      }
+     ]
+    },
+    {
+     "attribute": "opset",
+     "on": "$g",
+     "expect": [
+      {
+       "values": [
+        13
+       ]
+      }
+     ]
+    },
+    {
+     "attribute": "inputs",
+     "on": "$g",
+     "expect": [
+      {
+       "contains": "\"Input3\""
+      }
+     ]
+    },
+    {
+     "attribute": "outputs",
+     "on": "$g",
+     "expect": [
+      {
+       "contains": "\"Plus214_Output_0\""
+      }
+     ]
+    },
+    {
+     "function": "import_model",
+     "values": [
+      {
+       "key": "source",
+       "ref": "$g"
+      }
+     ],
+     "states": [
+      {
+       "of": "program",
+       "as": "$net2"
+      }
+     ]
+    },
+    {
+     "method": "run",
+     "on": "$net2",
+     "arrays": [
+      {
+       "key": "arrays",
+       "dtype": "F32",
+       "shape": [
+        1,
+        1,
+        28,
+        28
+       ],
+       "fill": {
+        "rule": "linspace",
+        "start": 0.0,
+        "stop": 1.0
+       }
+      }
+     ],
+     "expect": [
+      {
+       "same_as": "$r1"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
