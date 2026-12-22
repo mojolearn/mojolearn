@@ -516,6 +516,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   elementwise comparison is `Session.eq(input, other)`.
 - **`Session.pad` is `torch.nn.functional.pad(input, pad, mode='constant', value=None)`**: `pad` lists `(before,
   after)` pairs from the last axis backwards (it took ONNX's order: every axis's before count, then the afters).
+- **The Session's binary operations take PyTorch's names** `input` and `other` (they were `a` and `b`): `matmul`,
+  `add`, `sub`, `mul`, `div`, `minimum`, `maximum`, `where(condition, input, other)`, the comparisons and
+  `logical_and` / `or` / `xor`; `outer(input, vec2)` as `torch.outer`. Positional calls are unchanged.
 - **`Session.lstm` / `gru` / `rnn` refuse in words what their backward does not compute**: in a recording session an
   `h_0` or `c_0` that requires a gradient, and `return_state=True` while the layer trains (the final cell state
   carries no gradient). PyTorch differentiates both; the layer trained without those terms before, with no error.
