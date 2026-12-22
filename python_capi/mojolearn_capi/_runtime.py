@@ -4907,6 +4907,19 @@ def _decode_text(value, form):
     return values[0] if len(values) == 1 else values
 
 
+class _IncompatibleKeys(collections.namedtuple("IncompatibleKeys", ["missing_keys", "unexpected_keys"])):
+    """load_state_dict's answer, as PyTorch's (torch/nn/modules/module.py _IncompatibleKeys, its repr included)."""
+
+    __slots__ = ()
+
+    def __repr__(self):
+        if not self.missing_keys and not self.unexpected_keys:
+            return "<All keys matched successfully>"
+        return super().__repr__()
+
+    __str__ = __repr__
+
+
 def _python_list(form, fields, outputs):
     """A method the manifest marks "python_result" "list" / "lists" / "bytes_list" answers Python's list, as 0.9.0
     did (2026-12-16, lane w407a: `tok.encode(text) == [1, 2]` and `Array.from_list([tok.encode(text)], "<i4")`):
@@ -4926,6 +4939,11 @@ def _python_list(form, fields, outputs):
             out.append(flat[at:at + count])
             at += count
         return out
+    if form == "incompatible_keys":
+        # lane w677 (S6): Sequential.load_state_dict's answer as PyTorch's NamedTuple of its two TEXT outputs, each a
+        # list of str (torch/nn/modules/module.py _IncompatibleKeys); a change of form only
+        second = fields.get(outputs[1]) if len(outputs) > 1 else None
+        return _IncompatibleKeys([str(k) for k in first], [str(k) for k in (second if second is not None else ())])
     raw = first.tobytes() if hasattr(first, "tobytes") else bytes(first)
     if form == "text_list":
         # decode_batch: the U8 output cut by its second (each text's byte count); the core made every piece valid
