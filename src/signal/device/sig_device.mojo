@@ -46,7 +46,7 @@ from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD, SIG_OP_DESIGN
 from signal.sig_plan import SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
 from signal.sig_body import (
     SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point, fftconv_mul_point,
-    fftconv_crop_point,
+    fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32,
 )
 from signal.integ_body import (
     INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
@@ -783,6 +783,7 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
 # One thread per unit of the host column's split (signal/host/sig_host.mojo), the same bodies:
 #   sig_det_run_kernel / sig_det_meet_kernel / sig_det_point_kernel   detrend: a run, a piece, an output word
 #   sig_conv_kernel                                                   convolve / correlate 'direct': an output word
+#   sig_iconv_kernel (lane w671)                                      two integer / bool inputs: an output word
 #   sig_rev_kernel, sig_fftmul_kernel, sig_fftcrop_kernel             'fft': a reversed word, a spectrum word, an
 #                                                                     output word (the FFT family's device passes
 #                                                                     between them, on this binding's context)
@@ -842,6 +843,16 @@ def sig_conv_kernel(a: _F32P, k: _F32P, y: _F32P, g: _IP, flip: Int32, total: In
     y[o] = conv_point(a, k, g, flip != 0, o)
 
 
+def sig_iconv_kernel(a: _IP, k: _IP, y: MutPointer[UInt8, MutAnyOrigin], g: _IP, flip: Int32, kind: Int32,
+                     total: Int32):
+    """lane w671: output word o of convolve / correlate of integer or bool inputs (`conv_point_t[DType.int64]`, the
+    exact sum, stored by `conv_int_store` in the output's dtype)."""
+    var o = _gid()
+    if o >= Int(total):
+        return
+    conv_int_store(y, Int(kind), o, conv_point_t[DType.int64](a, k, g, flip != 0, o))
+
+
 def sig_rev_kernel(src: _F32P, dst: _F32P, m: Int32):
     """Word j of in2 reversed on every axis (C order: the words reversed), correlate's kernel for method 'fft'."""
     var j = _gid()
@@ -858,12 +869,12 @@ def sig_fftmul_kernel(sa: _F32P, sb: _F32P, words: Int32):
     fftconv_mul_point(sa, sb, sa, i)
 
 
-def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, rounded: Int32, total: Int32):
+def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, total: Int32):
     """Output word o of fftconvolve's mode (`fftconv_crop_point`)."""
     var o = _gid()
     if o >= Int(total):
         return
-    fftconv_crop_point(src, y, g, rounded != 0, o)
+    fftconv_crop_point(src, y, g, o)
 
 
 def sig_integ_run_kernel[kind: Int](y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, runs: Int32,
@@ -962,6 +973,9 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
     """convolve / correlate, method 'direct', on the device: both inputs and the geometry up once, one launch (one
     thread per output word), one download."""
     var r = p.nc
+    if p.p3 != CONV_OUT_F32:
+        _iconv_device(ctx, p)
+        return
     var a = _up(ctx, p.x, p.n)
     var k = _up(ctx, p.w22, p.p1)
     var g = _up_i64(ctx, p.b, 1 + 5 * r)
@@ -972,6 +986,31 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = a^
+    _ = k^
+    _ = g^
+    _ = y^
+
+
+def _iconv_device(ctx: DeviceContext, p: SigProgram) raises:
+    """lane w671: convolve / correlate of two integer or bool inputs on the device: the int64 words and the geometry
+    up once, one launch (one thread per output word: the exact int64 sum stored in the output's dtype), one download
+    of the output's bytes."""
+    var r = p.nc
+    var a = _up_i64(ctx, p.x, p.n)
+    var k = _up_i64(ctx, p.w22, p.p1)
+    var g = _up_i64(ctx, p.b, 1 + 5 * r)
+    var total = p.n_out
+    var item = 8 if p.p3 == CONV_OUT_I64 else (4 if p.p3 == CONV_OUT_I32 else 1)
+    var y = ctx.enqueue_create_buffer[DType.uint8](total * item)
+    ctx.enqueue_function[sig_iconv_kernel](
+        a.unsafe_ptr(), k.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p0), Int32(p.p3), Int32(total),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var view = y.create_sub_buffer[DType.uint8](0, total * item)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=p.y), src_buf=view)
+    ctx.synchronize()
+    _ = view^
     _ = a^
     _ = k^
     _ = g^
@@ -1070,7 +1109,7 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
     var total = p.n_out
     var y = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.enqueue_function[sig_fftcrop_kernel](
-        full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p2), Int32(total),
+        full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside

@@ -55,9 +55,11 @@ DETREND (lane w530-t15; signal/sig_body.mojo detrend_*): x, y float32, n_out = n
   a = the Int32 tables starts (P + 1 words) then runs (P + 1 words).
 CONV (convolve / correlate, method 'direct'): x = in1, w22 = in2 (float32), y = the output (n_out words), b = THE
   GEOMETRY (Int64 words, sig_body.mojo's convolve note), nc = the rank (0 .. 8), n = in1's words, p1 = in2's words,
-  p0 = 1 for correlate (the kernel reversed). outer = inner = 1.
-FFTCONV (method 'fft'): as CONV (p0 1, correlate: in2 reversed on every axis, which in C order is its words reversed,
-  before its transform), p2 = 1 when the output is rounded (integer inputs); the FFT passes pad each axis to f.
+  p0 = 1 for correlate (the kernel reversed). outer = inner = 1. p3 (lane w671) = the output's dtype
+  (sig_body.mojo CONV_OUT_*): 0 float32 (x, w22 float32 words); 1 int64, 2 int32, 3 bool (x, w22 int64 words, the
+  exact integer sum stored in that dtype: two integer or bool inputs, whatever the method).
+FFTCONV (method 'fft', float inputs only): as CONV (p0 1, correlate: in2 reversed on every axis, which in C order is
+  its words reversed, before its transform); the FFT passes pad each axis to f.
 INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = the output (float64), outer / inner /
   n the line geometry (n >= 0), nc = the kind (INTEG_*), p0 = 1 cumulative, p1 = 1 initial=0 (cumulative), p2 = 1 when
   x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, n_out the output

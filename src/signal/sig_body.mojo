@@ -558,9 +558,14 @@ def istft_point(xsub: SigPtr, y: SigPtr, fac: SigPtr, norm: SigPtr, line: Int, j
 # METHOD 'fft' (scipy.signal.fftconvolve's sequence over the FFT family's passes, x_fft/fft_body.mojo): both inputs
 # zero-padded to f (each extent the smallest 2^a 3^b 5^c >= s1 + s2 - 1), the real pass along the last axis then the
 # complex passes along the others, the spectra multiplied word by word (`fftconv_mul_point`), the inverse passes (the
-# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`, rounded half to
-# even when both inputs were integers, as SciPy rounds). Its words differ from 'direct' in rounding only, and are the
-# same on every column.
+# last one complex-to-real, times 1 / prod(f)), the window of the mode cut out (`fftconv_crop_point`). Its words differ
+# from 'direct' in rounding only, and are the same on every column. Float inputs only (lane w671, below).
+# INTEGERS (lane w671, task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): two integer or bool inputs are
+# summed EXACTLY in int64 by the same geometry and term order (`conv_point_t[DType.int64]`; an integer sum is
+# order-free, so identity needs no float32), whatever the method (SciPy's own FFT rounds back to these integers while
+# they stay within float64's exact range), and stored in the reference's dtype (`conv_int_store`): int64 (either input
+# int64), int32 (wrapped modulo 2**32, as numpy's int32 sum wraps), bool (two bools: True where the sum is nonzero).
+# Before, they were summed in float32 and rounded above 2**24 (and FFT answers rounded half to even).
 
 #: The largest rank of a convolution (the C interface's array rank bound).
 comptime CONV_RANK_MAX = 8
@@ -573,10 +578,46 @@ def conv_term(acc: Float32, xv: Float32, gv: Float32) -> Float32:
     return ftz(acc + sig_mul(xv, gv))
 
 
+#: lane w671: the integer convolution's output dtype (CONV program word p3; 0, every float program, is float32)
+comptime CONV_OUT_F32 = 0
+comptime CONV_OUT_I64 = 1
+comptime CONV_OUT_I32 = 2
+comptime CONV_OUT_BOOL = 3
+
+
+@always_inline
+def _conv_term_t[dt: DType](acc: Scalar[dt], xv: Scalar[dt], gv: Scalar[dt]) -> Scalar[dt]:
+    """One term of either sum: float32 `conv_term` (pinned, flushed), or the integer acc + x g (exact; int64
+    arithmetic wraps modulo 2**64 as numpy's does)."""
+    comptime if dt == DType.float32:
+        return rebind[Scalar[dt]](conv_term(rebind[Float32](acc), ftz(rebind[Float32](xv)), ftz(rebind[Float32](gv))))
+    else:
+        return acc + xv * gv
+
+
 @always_inline
 def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
+    """Output word o of the float32 convolution (`conv_point_t`)."""
+    return conv_point_t[DType.float32](a, k, g, flip, o)
+
+
+@always_inline
+def conv_int_store(y: MutPointer[UInt8, MutAnyOrigin], kind: Int, o: Int, s: Int64):
+    """Output word o of the integer convolution in its dtype (`kind`: CONV_OUT_I64, _I32 wrapped, _BOOL nonzero)."""
+    if kind == CONV_OUT_I64:
+        y.bitcast[Int64]().unsafe_store(o, s)
+    elif kind == CONV_OUT_I32:
+        y.bitcast[Int32]().unsafe_store(o, Int32(s))
+    else:
+        y.unsafe_store(o, UInt8(1) if s != Int64(0) else UInt8(0))
+
+
+@always_inline
+def conv_point_t[dt: DType](a: MutPointer[Scalar[dt], MutAnyOrigin], k: MutPointer[Scalar[dt], MutAnyOrigin],
+                            g: SigLPtr, flip: Bool, o: Int) -> Scalar[dt]:
     """Output word o (C order over the output's extents) of the convolution of the module note: the kernel positions
-    that meet a sample, ascending in g's C order, from +0. Rank 0 is the product a[0] k[0]."""
+    that meet a sample, ascending in g's C order, from 0. Rank 0 is the product a[0] k[0]. ONE geometry for the
+    float32 words and (lane w671) the exact int64 sums."""
     var r = Int(g.unsafe_load(0))
     var lo = Array[Int, CONV_RANK_MAX](fill=0)
     var hi = Array[Int, CONV_RANK_MAX](fill=0)
@@ -594,11 +635,11 @@ def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
         lo[d] = max(0, kd - s1 + 1)
         hi[d] = min(s2 - 1, kd)
         if lo[d] > hi[d]:
-            return Float32(0)
+            return Scalar[dt](0)
         full[d] = kd
         m[d] = lo[d]
         d -= 1
-    var acc = Float32(0)
+    var acc = Scalar[dt](0)
     while True:  # the kernel positions of the box, g's C order ascending
         var ia = 0
         var ik = 0
@@ -613,7 +654,7 @@ def conv_point(a: SigPtr, k: SigPtr, g: SigLPtr, flip: Bool, o: Int) -> Float32:
             sa *= s1
             sk *= s2
             e -= 1
-        acc = conv_term(acc, ftz(a.unsafe_load(ia)), ftz(k.unsafe_load(ik)))
+        acc = _conv_term_t[dt](acc, a.unsafe_load(ia), k.unsafe_load(ik))
         var c = r - 1
         while c >= 0:  # the odometer's carry, last axis fastest
             m[c] += 1
@@ -638,26 +679,13 @@ def fftconv_mul_point(sa: SigPtr, sb: SigPtr, dst: SigPtr, i: Int):
     dst.unsafe_store(2 * i + 1, ftz(sig_mul(ar, bi) + sig_mul(ai, br)))
 
 
+# TOMBSTONE: round_half_even and fftconv_crop_point's `rounded` (the FFT method's rounding of integer inputs) deleted
+# 2026-12-23 by lane w671: integer inputs are summed exactly by the direct body (module note "INTEGERS"), so no FFT
+# answer is rounded any more; code recoverable at 583bd0b0d7. Restore: git show 583bd0b0d7:src/signal/sig_body.mojo.
 @always_inline
-def round_half_even(v: Float32) -> Float32:
-    """numpy.round of a float32: the nearest integer, a tie to the even one (|v| >= 2^23 is already an integer)."""
-    var av = v if v >= Float32(0) else -v
-    if not (av < Float32(8388608)):
-        return v
-    var f = Float32(Int(av))  # av < 2^23: the integer part, exact
-    var rem = ftz(av - f)
-    var r = f
-    if rem > Float32(0.5) or (rem == Float32(0.5) and (Int(f) & 1) == 1):
-        r = ftz(f + Float32(1))
-    if r == Float32(0):
-        return Float32(0)  # +0: SciPy answers an integer there, which has no signed zero
-    return r if v >= Float32(0) else -r
-
-
-@always_inline
-def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: Int):
+def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, o: Int):
     """Output word o of fftconvolve's mode: the full result's word at the output's position plus the starts, read in
-    the padded array of extents f (C order); rounded half to even when `rounded`."""
+    the padded array of extents f (C order)."""
     var r = Int(g.unsafe_load(0))
     var rest = o
     var at = 0
@@ -670,8 +698,7 @@ def fftconv_crop_point(src: SigPtr, dst: SigPtr, g: SigLPtr, rounded: Bool, o: I
         at += (q + Int(g.unsafe_load(1 + 3 * r + d))) * stride
         stride *= Int(g.unsafe_load(1 + 4 * r + d))
         d -= 1
-    var v = ftz(src.unsafe_load(at))
-    dst.unsafe_store(o, round_half_even(v) if rounded else v)
+    dst.unsafe_store(o, ftz(src.unsafe_load(at)))
 
 
 # ---------------------------------------------------------------- wavelets (pywt's dwt / idwt / cwt)

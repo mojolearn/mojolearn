@@ -98,7 +98,9 @@ from signal.sig_plan import (
     SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE, DS_ZPK2TF, DS_ZPK2SOS, DS_SOS2TF, welch_centre,
     welch_sxx,
 )
-from signal.sig_body import TREND_CHUNK
+from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
+from core.admitted_cast_elements import admitted_cast_elements
+from core.hotpath_impl import HP_I32, HP_I64, HP_U8
 from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
@@ -1835,9 +1837,35 @@ def _fft_faster(s1: List[Int], s2: List[Int], mode: Int) -> Bool:
     return identical_mul64(c_fft, fft_ops) < identical_mul64(c_direct, direct) + offset
 
 
+struct _I64Words(Movable):
+    """An integer or bool array's int64 words: the caller's own (int64) or a widened copy (`held`)."""
+    var address: Int
+    var held: List[Int64]
+
+    def __init__(out self, address: Int, var held: List[Int64]):
+        self.address = address
+        self.held = held^
+
+
+def _as_i64(x: FnArray) raises -> _I64Words:
+    """lane w671: the int64 words of an int32, int64 or bool array (numpy's exact widening; a bool is 0 / 1), once
+    per call: an int64 array as given, otherwise one conversion split across the host's cores
+    (core/admitted_cast_elements.mojo)."""
+    var n = x.count()
+    if x.dtype == FN_I64:
+        return _I64Words(x.address, List[Int64]())
+    var held = List[Int64](length=max(n, 1), fill=Int64(0))
+    var src = HP_I32 if x.dtype == FN_I32 else HP_U8  # a bool's bytes are 0 / 1
+    if admitted_cast_elements(x.address, src, Int(held.unsafe_ptr()), HP_I64, n) != 0:
+        raise Error("RuntimeError: mojolearn core: signal function entry: an integer input could not be widened")
+    var address = Int(held.unsafe_ptr())
+    return _I64Words(address, held^)
+
+
 def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
-    """`convolve` / `correlate` -> out (field 0, float32): the geometry of the mode, the method (SciPy's choice rule
-    for 'auto'), one CONV or FFTCONV program."""
+    """`convolve` / `correlate` -> out (field 0: float32, or for two integer / bool inputs int64, int32 or bool, the
+    exact sum: lane w671): the geometry of the mode, the method (SciPy's choice rule for 'auto'), one CONV or FFTCONV
+    program."""
     var fname = String("correlate") if corr else String("convolve")
     var x1 = fn_array(a, q, _A_X, _Q_X, _Q_DT1)
     var x2 = fn_array(a, q, _A_Y, _Q_Y, _Q_DT2)
@@ -1865,23 +1893,35 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     var int2 = fn_is_integer(x2.dtype)
     var bool1 = x1.dtype == MEMBER_BOOL
     var bool2 = x2.dtype == MEMBER_BOOL
-    # scipy.signal.convolve rounds the FFT's answer when the inputs' result type is integral: integer with integer or
-    # bool (two bools give bool there, never rounded)
-    var integers = (int1 or bool1) and (int2 or bool2) and not (bool1 and bool2)
-    var use_fft = method == 2
-    if method == 0 and r > 0:
-        # scipy.signal.choose_conv_method (SciPy 1.18), and the one place we differ from it, with the reason:
-        # - two bool inputs: 'direct', as SciPy;
-        # - an integer input: SciPy goes 'direct' only when max|in1| max|in2| min(size) > 2**52 - 1, the point past
-        #   which its float64 FFT can no longer round back to the exact integer answer; otherwise the operation-count
-        #   rule. Our FFT runs in float32, so the same exactness test against OUR precision would be a bound near
-        #   2**23 / log2(size), met by almost every integer input, and it would need a pass over both arrays' values
-        #   before the choice. Every integer input therefore goes 'direct' here (its float32 sums are exact while they
-        #   stay below 2**24, where the FFT's rounding already is not), the result SciPy's rule is after: the exact
-        #   integer answer. method='fft' still runs the FFT (rounded, as SciPy rounds).
-        # - otherwise (floats, a float with a bool) the operation-count rule, as SciPy.
-        if not (int1 or int2 or (bool1 and bool2)):
-            use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
+    # lane w671 (T6): two integer or bool inputs are summed EXACTLY in int64 (signal/sig_body.mojo "INTEGERS"; an
+    # integer sum is order-free, so identity needs no float32) and answered in the reference's dtype, numpy's
+    # result_type of the two (scipy.signal.convolve / correlate direct, scipy/signal/_signaltools.py:259-308,
+    # :1530-1539): bool for two bools (True where the sum is nonzero), int64 when either is int64, else int32 (its sum
+    # wrapped modulo 2**32, as numpy's). Every method gives this answer: SciPy's own FFT rounds back to the same
+    # integers while they stay within float64's exact range, and SciPy chooses 'direct' past it. Before, they were
+    # summed in float32 (rounded above 2**24) and answered float32.
+    var integers = (int1 or bool1) and (int2 or bool2)
+    var out_kind = CONV_OUT_F32
+    var out_dtype = FN_F32
+    if integers:
+        if bool1 and bool2:
+            out_kind = CONV_OUT_BOOL
+            out_dtype = MEMBER_BOOL
+        elif x1.dtype == FN_I64 or x2.dtype == FN_I64:
+            out_kind = CONV_OUT_I64
+            out_dtype = FN_I64
+        else:
+            out_kind = CONV_OUT_I32
+            out_dtype = FN_I32
+    var use_fft = method == 2 and not integers
+    if method == 0 and r > 0 and not (int1 or int2 or integers):
+        # scipy.signal.choose_conv_method (SciPy 1.18), and the one place we differ from it, with the reason: a float
+        # with an integer input goes 'direct' here, where SciPy goes 'direct' only when max|in1| max|in2| min(size)
+        # > 2**52 - 1 (its float64 FFT's exact range) and otherwise uses the operation-count rule: our FFT runs in
+        # float32, so the same test against OUR precision would be met by almost every integer input and would need a
+        # pass over both arrays' values before the choice. Two integer / bool inputs take the exact integer sum above.
+        # Otherwise (floats, a float with a bool) the operation-count rule, as SciPy.
+        use_fft = _fft_faster(x2.dims, x1.dims, mode) if swap else _fft_faster(x1.dims, x2.dims, mode)
     if r == 0:
         use_fft = False  # two scalars: SciPy returns their product
     var g = List[Int64](length=1 + 5 * r, fill=Int64(0))
@@ -1913,8 +1953,7 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     if use_fft and 2 * fft_words > 2147483647:
         raise Error("ValueError: mojolearn.signal." + fname + ": method='fft' needs more than 2**31 - 1 words; use "
                     + "method='direct'")
-    var a1 = fn_as_f32(x1)
-    var a2 = fn_as_f32(x2)
+    _fields_at(a)[].dtypes[0] = out_dtype  # the schema's "entry" dtype: float32, or the integers' (lane w671)
     var y = _out(a, 0, out_dims.copy())
     var total = 1
     for d in range(r):  # small-loop(the axes)
@@ -1922,7 +1961,6 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     var job = _Job()
     job.words = List[Int64](length=SIG_WORDS, fill=Int64(0))
     job.words[0] = Int64(SIG_OP_FFTCONV if use_fft else SIG_OP_CONV)
-    job.words[1] = Int64(a1.address)
     job.words[2] = Int64(y)
     job.words[3] = Int64(Int(g.unsafe_ptr()))
     job.words[7] = Int64(1)
@@ -1932,12 +1970,25 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     job.words[11] = Int64(r)
     job.words[12] = Int64(1 if corr else 0)
     job.words[13] = Int64(x2.count())
-    job.words[14] = Int64(1 if (use_fft and integers) else 0)
-    job.words[22] = Int64(a2.address)
-    _run(a, job)
+    job.words[15] = Int64(out_kind)
+    if integers:
+        # the int64 words of each input: an int64 array as given, an int32 / bool one widened once (in parallel)
+        var w1 = _as_i64(x1)
+        var w2 = _as_i64(x2)
+        job.words[1] = Int64(w1.address)
+        job.words[22] = Int64(w2.address)
+        _run(a, job)
+        _ = len(w1.held)
+        _ = len(w2.held)
+    else:
+        var a1 = fn_as_f32(x1)
+        var a2 = fn_as_f32(x2)
+        job.words[1] = Int64(a1.address)
+        job.words[22] = Int64(a2.address)
+        _run(a, job)
+        _ = len(a1.held)
+        _ = len(a2.held)
     _ = len(g)  # read by RUN
-    _ = len(a1.held)
-    _ = len(a2.held)
     if use_fft:
         # SciPy's RuntimeWarning when the first output word is NaN or infinite (its exponent bits all ones)
         var v0 = _F32P(unsafe_from_address=y)[0]
@@ -2245,6 +2296,8 @@ def _fields(operation: Int) -> FnResult:
         names = [String("ret")]
         dtypes = [FN_F32]
     elif operation == _OP_CONVOLVE or operation == _OP_CORRELATE:
+        # the dtype is decided per call (`_conv_fn`: float32, or the integers' int64 / int32 / bool; the schema's
+        # "entry" dtype, lane w671)
         names = [String("out")]
         dtypes = [FN_F32]
     elif operation == _OP_ZPK2TF or operation == _OP_SOS2TF:

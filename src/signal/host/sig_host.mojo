@@ -27,7 +27,7 @@ from signal.changepoint import pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DESIGN, SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
 from signal.sig_body import (
     SigIPtr, SigLPtr, SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point,
-    fftconv_mul_point, fftconv_crop_point,
+    fftconv_mul_point, fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32,
 )
 from signal.integ_body import (
     IntegPtr, IntegGeo, INTEG_REC, INTEG_TRAPEZOID, integ_runs, integ_run_point, integ_final_point,
@@ -450,6 +450,20 @@ def _conv_host(p: SigProgram) raises:
     var g = _lptr(p.b)
     var flip = p.p0 != 0
     var total = p.n_out
+    var kind = p.p3
+    if kind != CONV_OUT_F32:
+        # lane w671: two integer or bool inputs, the exact int64 sums (the same geometry and order) stored in the
+        # reference's dtype; chosen once per program, so the float path below is unchanged
+        var ai = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=p.x)
+        var ki = MutPointer[Int64, MutAnyOrigin](unsafe_from_address=p.w22)
+        var yb = MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=p.y)
+
+        def itask(c: Int) {imm ai, imm ki, imm yb, imm g, imm flip, imm total, imm kind}:
+            for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+                conv_int_store(yb, kind, o, conv_point_t[DType.int64](ai, ki, g, flip, o))
+
+        host_parallelize(itask, _chunks(total, SIG_HOST_CHUNK))
+        return
 
     def task(c: Int) {imm a, imm k, imm y, imm g, imm flip, imm total}:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
@@ -551,12 +565,11 @@ def _fftconv_host(p: SigProgram) raises:
                   False, True, full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
     var fp: SigPtr = full.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var y = _ptr(p.y)
-    var rounded = p.p2 != 0
     var total = p.n_out
 
-    def crop_task(c: Int) {imm fp, imm y, imm g, imm rounded, imm total}:
+    def crop_task(c: Int) {imm fp, imm y, imm g, imm total}:
         for o in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
-            fftconv_crop_point(fp, y, g, rounded, o)
+            fftconv_crop_point(fp, y, g, o)
 
     host_parallelize(crop_task, _chunks(total, SIG_HOST_CHUNK))
     _ = len(rev)  # read by the reversed spectrum above
