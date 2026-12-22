@@ -29,6 +29,25 @@ comptime RESULT_LAYOUT_COLUMN_MAJOR = 256
 #: to back in `data` (cols 0); its size is its BYTES (`ResultArray.byte_count`), copied as stored.
 comptime RESULT_DTYPE_TEXT = 5
 
+#: lane w683 (ABI 17; task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1 item 2): A DEVICE
+#: FIELD. Or-ed into a RESULT field's dtype word (capi MOJOLEARN_LAYOUT_DEVICE 16384, the array block's device word:
+#: core/member_host_door.mojo MEMBER_LAYOUT_DEVICE, restated so this leaf imports no door): the field's ELEMENTS live in
+#: device memory the RESULT owns (a Program's run on device arrays given no output arrays: the core allocated each
+#: output on the inputs' device). Its `data` then holds no element: it is the RESULT_DEVICE_WORDS int64 header below,
+#: so ResultArray's layout (and every shared store holding it) is unchanged. A device field is read only through its
+#: DLPack export (capi mojolearn_result_dlpack: kDLCUDA / kDLROCM over the device bytes, no copy); a host read, an
+#: Arrow export and a digest of it are refused in words (core/result_store.mojo `result_copy`, core/interchange_out.mojo,
+#: capi mojolearn_result_digest). Its device words are freed EXACTLY ONCE, by the last holder of the RESULT
+#: (core/result_store.mojo `result_drop`: the handle's mojolearn_result_free or the last export's deleter), through
+#: the free callback in its header (a function of the GPU library that made it: the store calls a word, it holds no
+#: device code). The field is marked published (the device kernel published its float words, autograd/
+#: program_device_execution.mojo `device_nan_words`), so the host publishing pass never reads the header.
+comptime RESULT_LAYOUT_DEVICE = 16384
+#: The header of a device field (int64 words of its `data`): [0] the device address of element 0, [1] its DLPack
+#: device type (kDLCUDA 2, kDLROCM 10), [2] the device id, [3] the owner word the free callback takes, [4] the free
+#: callback (`void (*)(int64_t owner)`, C ABI), [5] the element bytes of the field.
+comptime RESULT_DEVICE_WORDS = 6
+
 
 @always_inline
 def result_item_bytes(dtype: Int) -> Int:
@@ -202,6 +221,20 @@ struct ResultArray(Copyable, Movable):
         self.published = False
 
     @always_inline
+    def on_device(self) -> Bool:
+        """lane w683: the field's elements live in device memory (RESULT_LAYOUT_DEVICE in its dtype word; its `data` the
+        RESULT_DEVICE_WORDS header). One bit test per read."""
+        return self.dtype >= 0 and (self.dtype & RESULT_LAYOUT_DEVICE) != 0
+
+    @always_inline
+    def device_word(self, k: Int) -> Int:
+        """Word k of a device field's header (RESULT_DEVICE_WORDS); 0 when the header is short (never for a field
+        `result_device_field` built)."""
+        if len(self.data) < 8 * (k + 1):
+            return 0
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.data.unsafe_ptr()))[k])
+
+    @always_inline
     def is_zero_width(self) -> Bool:
         """The field holds NO element by its shape (parity-api 2026-12-09: rows x 0, scikit-learn's (n, 0),
         core/member_abi.mojo MEMBER_COLS_ZERO_WIDTH): rank 2 or more with trailing extents that multiply to 0 (`cols`
@@ -260,3 +293,22 @@ def result_zero_width(var name: String, dtype: Int, rows: Int) -> ResultArray:
     mojolearn_result_shape answers rank 2 and extents (rows, 0), mojolearn_result_get *cols MOJOLEARN_COLS_ZERO_WIDTH and
     copies nothing). Its data is the empty list. Once per such output."""
     return ResultArray(name^, dtype, 2, rows, 0, List[UInt8]())
+
+
+def result_device_field(var name: String, dtype: Int, shape: List[Int], address: Int, dl_device: Int, device_id: Int,
+                        owner: Int, free_word: Int) -> ResultArray:
+    """lane w683 (RESULT_LAYOUT_DEVICE): a DEVICE FIELD of element dtype `dtype` and `shape` (as `result_shaped`) whose
+    elements are at device `address` (DLPack device `dl_device`, id `device_id`), owned by `owner`, freed once by the
+    callback at `free_word` with the RESULT's last holder. Its header is its `data`; it is marked published (module
+    note). Once per output of a device run."""
+    var header = List[UInt8](length=8 * RESULT_DEVICE_WORDS, fill=0)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(header.unsafe_ptr()))
+    w[0] = Int64(address)
+    w[1] = Int64(dl_device)
+    w[2] = Int64(device_id)
+    w[3] = Int64(owner)
+    w[4] = Int64(free_word)
+    w[5] = Int64(member_dtype_bytes(dtype))
+    var field = result_shaped(name^, dtype | RESULT_LAYOUT_DEVICE, shape, header^)
+    field.published = True
+    return field^
