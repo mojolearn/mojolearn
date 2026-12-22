@@ -972,12 +972,16 @@ SCHED_SLOTS_DIR=$SLOTS_DIR; SCHED_BUSY_LOG="$RES/busy_reasons.tsv"
 # by tools/cpu_central.sh up. A class with no such row has no recorded seconds: its units are never backfilled and
 # a running one makes the ends unknown (the rule before)
 declare -A UNIT_SECS_MAX=() UNIT_SECS_MIN=()
-while IFS=$'\t' read -r c smax smin; do
-    UNIT_SECS_MAX[$c]=$smax; UNIT_SECS_MIN[$c]=$smin
-done < <(awk -F'\t' '$3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $4 > 0 {k = $1; n[k]++; v[k, n[k] % 3] = $3 / $4}
-    END {for (k in n) {hi = 0; lo = -1
-             for (i = 0; i < 3; i++) if ((k, i) in v) {if (v[k, i] > hi) hi = v[k, i]; if (lo < 0 || v[k, i] < lo) lo = v[k, i]}
-             printf "%s\t%d\t%d\n", k, (hi < 1 ? 1 : hi + 0.999), (lo < 1 ? 1 : lo)}}' "$BASE/peaks.tsv" 2> /dev/null)
+load_unit_seconds() {  # <peaks.tsv>: UNIT_SECS_MAX / UNIT_SECS_MIN per class (seconds per task, whole, at least 1)
+    local c smax smin
+    while IFS=$'\t' read -r c smax smin; do
+        UNIT_SECS_MAX[$c]=$smax; UNIT_SECS_MIN[$c]=$smin
+    done < <(awk -F'\t' '$3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $4 > 0 {k = $1; n[k]++; v[k, n[k] % 3] = $3 / $4}
+        END {for (k in n) {hi = 0; lo = -1
+                 for (i = 0; i < 3; i++) if ((k, i) in v) {if (v[k, i] > hi) hi = v[k, i]; if (lo < 0 || v[k, i] < lo) lo = v[k, i]}
+                 printf "%s\t%d\t%d\n", k, (hi < 1 ? 1 : hi + 0.999), (lo < 1 ? 1 : lo)}}' "$1" 2> /dev/null)
+}
+load_unit_seconds "$BASE/peaks.tsv"
 sched_unit_seconds() {  # <name> <class>: SCHED_SECS (the longest recorded), SCHED_SECS_MIN (the shortest), or empty
     local t=()
     SCHED_SECS=''; SCHED_SECS_MIN=''
