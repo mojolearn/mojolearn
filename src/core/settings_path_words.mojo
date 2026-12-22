@@ -50,7 +50,10 @@ def settings_path_span(name: String, words: List[Float64], mut start: Int, mut e
         if n > _SCVI_SOURCE_WORD:
             start = _SCVI_SOURCE_WORD
         return False
-    if name == "Sequential.load":  # (lane w685: Sequential.from_checkpoint removed, one compare less)
+    # TOMBSTONE: SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT (removed API) deleted 2026-12-23 by lane w685; code
+    # recoverable at lane/w677-nn-state-dict-init a70f804b23 (`name == "Sequential.from_checkpoint" or`).
+    # Restore: no patch (not an experiment; docs/TOMBSTONES.md).
+    if name == "Sequential.load":
         if n > 1 and Int(words[0]) == _SEQ_CHECKPOINT_FORM:
             start = 1
             end = min(n, 2 + member_words_byte_slots(Int(words[1])))
