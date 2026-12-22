@@ -250,6 +250,8 @@ def _function_case(name, target, plans):
     if len(outs) != 1:
         return None, "%s has %d outputs (one is digested here)" % (target, len(outs))
     out = outs[0]
+    if not out["name"]:
+        return None, "%s's output has no name (each language reads it by its name)" % target
     if out.get("dtype") not in DENSE or out.get("conditional") or out.get("text") or out["nested"] or out["list"] \
             or out.get("sparse"):
         return None, "%s's output %s is not one dense array" % (target, out["name"])
