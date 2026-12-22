@@ -16,7 +16,7 @@ from std.memory import bitcast
 from signal.sig_body import (
     SigPtr, PAD_NONE, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
-    welch_stat_point, welch_seg_point, welch_power_point,
+    welch_stat_point, welch_seg_point, welch_power_point, gust_line,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -165,6 +165,22 @@ def _run_host(p: SigProgram) raises:
         var op = p.op
         var edge = p.p0
         var padtype = p.p1
+        if op == SIG_OP_FILTFILT and p.p2 != 0:
+            # lane w671: filtfilt(method='gust'), one task unit per line (`gust_line`); c = P, w19 = W, w21 = m
+            var wt = _ptr(p.w19)
+            var m = p.w21
+
+            def gust_task(c: Int) {imm x, imm y, imm b, imm a, imm nc, imm zic, imm wt, imm m, imm wk, imm st,
+                                   imm lines, imm n, imm inner}:
+                var hi = min(lines, (c + 1) * SIG_LINE_CHUNK)
+                for line in range(c * SIG_LINE_CHUNK, hi):  # the task's lines
+                    gust_line(x, y, b, a, nc, zic, wt, m, wk, st, line, n, inner)
+
+            host_parallelize(gust_task, line_tasks)
+            _ = len(state)  # read by the tasks above
+            _ = len(work)
+            _ = len(spare)
+            return
 
         def line_task(c: Int) {imm op, imm x, imm y, imm b, imm a, imm nc, imm st, imm zi, imm has_zi, imm zf,
                                imm has_zf, imm zic, imm wk, imm lines, imm n, imm inner, imm edge, imm padtype}:

@@ -198,6 +198,66 @@ def ext_value(x: SigPtr, line: Int, n: Int, inner: Int, edge: Int, padtype: Int,
 
 
 @always_inline
+def _zero_states(st: SigPtr, soff: Int, big_l: Int):
+    for k in range(big_l):  # driver-loop: over the line's states
+        st.unsafe_store(soff + k, Float32(0))
+
+
+@always_inline
+def gust_row(t: Int, n: Int, m: Int) -> Int:
+    """The row of the Gustafsson tables of sample t: t (m == n), the first m samples and the last m (rows m ..
+    2 m - 1), -1 for a sample between them (no correction)."""
+    if m == n or t < m:
+        return t
+    if t >= n - m:
+        return m + t - (n - m)
+    return -1
+
+
+@always_inline
+def gust_line(x: SigPtr, y: SigPtr, b: SigPtr, a: SigPtr, nc: Int, pt: SigPtr, wt: SigPtr, m: Int, work: SigPtr,
+              st: SigPtr, line: Int, n: Int, inner: Int):
+    """scipy.signal.filtfilt(method='gust') along one line (lane w671; signal/gust.mojo's module note): y_f and y_fb
+    (forward, then backward over it), y_b (backward over x) and y_bf (forward over it), each a DF2T pass of the
+    lfilter body from zero states; the correction ic = P (y_bf - y_fb) accumulated in the sample order as y_bf is
+    made; y = y_fb + W ic. `pt` is P (2 order x rows), `wt` W (rows x 2 order), float32; `work` holds 2 n + 2 order
+    words per line."""
+    var big_l = nc - 1
+    var c = 2 * big_l
+    var rows = n if m == n else 2 * m
+    var woff = line * (2 * n + c)
+    var fb = woff + n  # y_fb's words
+    var ic = woff + 2 * n  # the correction's 2 order words
+    var soff = line * big_l
+    _zero_states(st, soff, big_l)
+    for t in range(n):  # y_f (sequential by nature)
+        work.unsafe_store(woff + t, df2t_step(b, 0, a, 0, nc, st, soff, sig_x(x, line, t, n, inner)))
+    _zero_states(st, soff, big_l)
+    for t in range(n - 1, -1, -1):  # y_fb: the reverse of y_f filtered (sequential by nature)
+        work.unsafe_store(fb + t, df2t_step(b, 0, a, 0, nc, st, soff, work.unsafe_load(woff + t)))
+    _zero_states(st, soff, big_l)
+    for t in range(n - 1, -1, -1):  # y_b: the reverse of x filtered, into y_f's words (sequential by nature)
+        work.unsafe_store(woff + t, df2t_step(b, 0, a, 0, nc, st, soff, sig_x(x, line, t, n, inner)))
+    for j in range(c):  # driver-loop: the correction's words
+        work.unsafe_store(ic + j, Float32(0))
+    _zero_states(st, soff, big_l)
+    for t in range(n):  # y_bf and ic += P[:, row] (y_bf - y_fb), samples ascending (sequential by nature)
+        var d = ftz(df2t_step(b, 0, a, 0, nc, st, soff, work.unsafe_load(woff + t)) - work.unsafe_load(fb + t))
+        var r = gust_row(t, n, m)
+        if r >= 0:
+            for j in range(c):  # the correction's words
+                work.unsafe_store(ic + j, ftz(work.unsafe_load(ic + j) + sig_mul(ftz(pt.unsafe_load(j * rows + r)),
+                                                                                 d)))
+    for t in range(n):  # y = y_fb + W[row] ic, each word's terms in the correction's order
+        var v = work.unsafe_load(fb + t)
+        var r = gust_row(t, n, m)
+        if r >= 0:
+            for j in range(c):  # the correction's words
+                v = ftz(v + sig_mul(ftz(wt.unsafe_load(r * c + j)), work.unsafe_load(ic + j)))
+        y.unsafe_store(sig_at(line, t, n, inner), v)
+
+
+@always_inline
 def filtfilt_line(x: SigPtr, y: SigPtr, b: SigPtr, a: SigPtr, nc: Int, zic: SigPtr, work: SigPtr, st: SigPtr,
                   line: Int, n: Int, inner: Int, edge: Int, padtype: Int):
     """scipy.signal.filtfilt(method='pad') along one line: pad, filter forward from zi x_0, filter the reverse from

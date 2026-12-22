@@ -32,7 +32,7 @@ from std.memory import bitcast
 from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
-    cusum_line, PAD_NONE, SIG_DETREND_NONE,
+    cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -195,6 +195,28 @@ def sig_filtfilt_kernel(
     if line >= Int(lines):
         return
     filtfilt_line(x, y, b, a, Int(nc), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
+
+
+def sig_gust_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    pt: MutPointer[Float32, MutAnyOrigin],
+    wt: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nc: Int32,
+    n: Int32,
+    inner: Int32,
+    m: Int32,
+):
+    """lane w671: line `line` of filtfilt(b, a, x, method='gust') (`gust_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    gust_line(x, y, b, a, Int(nc), pt, wt, Int(m), work, st, line, Int(n), Int(inner))
 
 
 def sig_sosfiltfilt_kernel(
@@ -583,6 +605,9 @@ def sig_run_device(p: SigProgram) raises:
         return
     if p.op == SIG_OP_DWT or p.op == SIG_OP_IDWT or p.op == SIG_OP_CWT or p.op == SIG_OP_CUSUM:
         _wavelet_device(ctx, p)
+        return
+    if p.op == SIG_OP_FILTFILT and p.p2 != 0:
+        _gust_device(ctx, p)
         return
     var lines = p.lines()
     var per_line = p.states()
@@ -1029,6 +1054,38 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
     _ = a^
     _ = k^
     _ = g^
+    _ = y^
+
+
+def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
+    """lane w671: filtfilt(method='gust') on the device: the signal, the coefficients and the tables P, W up once,
+    one launch (one thread per line, `gust_line`: the four passes are sequential by nature), one download."""
+    var lines = p.lines()
+    var order = p.nc - 1
+    var rows = p.n if p.w21 == p.n else 2 * p.w21
+    var tab_words = max(2 * order * rows, 1)
+    var x = _up(ctx, p.x, lines * p.n)
+    var b = _up(ctx, p.b, p.nc)
+    var a = _up(ctx, p.a, p.nc)
+    var pt = _up(ctx, p.c, tab_words)
+    var wt = _up(ctx, p.w19, tab_words)
+    var out_words = lines * p.n
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var st = ctx.enqueue_create_buffer[DType.float32](max(lines * order, 1))
+    var work = ctx.enqueue_create_buffer[DType.float32](max(lines * p.ext_len(), 1))
+    ctx.enqueue_function[sig_gust_kernel](
+        x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), pt.unsafe_ptr(), wt.unsafe_ptr(),
+        work.unsafe_ptr(), st.unsafe_ptr(), Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.w21),
+        grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _ = x^
+    _ = b^
+    _ = a^
+    _ = pt^
+    _ = wt^
+    _ = st^
+    _ = work^
     _ = y^
 
 

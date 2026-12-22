@@ -102,6 +102,7 @@ from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I3
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_I32, HP_I64, HP_U8
 from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
+from signal.gust import gust_tables
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
@@ -632,16 +633,17 @@ def _padtype(q: FnIntPtr) -> Int:
 
 
 def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
-    """`_filtfilt` (method 'pad'; 'gust' refused in the door's words; irlen is not read, as scipy's 'pad')."""
+    """`_filtfilt`: method 'pad' (irlen is not read, as scipy's 'pad'), or (lane w671, T6) 'gust': Gustafsson's
+    initial conditions (signal/gust.mojo's tables, once per call; padtype and padlen not read, as SciPy's)."""
     var fname = String("filtfilt")
-    if q[_Q_METHOD] == 1:
-        raise Error("ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not "
-                    + "available; use method='pad'")
     var b = List[Float64]()
     var av = List[Float64]()
     var lb = 0
     var la = 0
     _ba(a, q, fname, b, av, lb, la)
+    if q[_Q_METHOD] == 1:
+        _filtfilt_gust(a, q, b, av, fname)
+        return
     var padtype = _padtype(q)
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var edge = _edge(q, padtype, max(la, lb), sig.n, fname)
@@ -653,6 +655,28 @@ def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
     job.words[13] = Int64(padtype)
     _set_tables(job, _f32(b), _f32(av), _f32(zi))
     _run(a, job)
+
+
+def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64], fname: String) raises:
+    """filtfilt(method='gust') (lane w671): the tables P and W of signal/gust.mojo (float64 on the host, once per
+    call, rounded once to float32), one FILTFILT program with p2 = 1 (signal/sig_plan.mojo), the lines on the call's
+    column (signal/sig_body.mojo `gust_line`). irlen by its absent-value flag (int 74; its word 59)."""
+    var sig = _signal(a, q, _A_X, _Q_X, fname)
+    var has_irlen = fn_given(q, _Q_LEVEL_GIVEN)
+    var irlen = q[_Q_LEVEL] if has_irlen else 0
+    if has_irlen and irlen < 1:
+        raise Error("ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got " + String(irlen))
+    var tables = gust_tables(b, av, sig.n, has_irlen, irlen)
+    var nc = len(av)
+    var y = _out(a, 0, sig.dims.copy())
+    var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
+    job.words[14] = Int64(1)  # the Gustafsson form
+    _set_tables(job, _f32(b), _f32(av), _f32(tables.p))
+    var wt = _f32(tables.w)
+    job.words[19] = Int64(Int(wt.unsafe_ptr()))
+    job.words[21] = Int64(tables.m)
+    _run(a, job)
+    _ = len(wt)  # read by RUN
 
 
 def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:

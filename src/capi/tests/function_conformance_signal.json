@@ -15,10 +15,17 @@
     },
     {
       "function": "signal.filtfilt",
-      "fixture": "bindings/signal_door.mojo:548-550 (method='gust')",
+      "fixture": "worked by hand (scipy/signal/_signaltools.py _filtfilt_gust, SciPy 1.18.1, :4588-4718; lane w671: method='gust' was refused): b = [0.5, 0.5], a = [1], x = [1, 2, 3, 4], order 1, m = n = 4: O = [1, 0, 0, 0] (the zero-input response from the state 1), S = lfilter(b, a, O reversed) = [0, 0, 0, 0.5], M = [S^R - O, O^R - S] = columns [-0.5, 0, 0, 0] and [0, 0, 0, 0.5], W = [S^R, O^R]; y_f = [0.5, 1.5, 2.5, 3.5], y_fb = [1, 2, 3, 1.75], y_b = [1.5, 2.5, 3.5, 2], y_bf = [0.75, 2, 3, 2.75], delta = [-0.25, 0, 0, 1], ic = lstsq(M, delta) = [0.5, 2] (orthogonal columns), y = y_fb + W ic = [1.25, 2, 3, 3.75] (every word exact in float32)",
       "values": [{"key": "method", "kind": "str", "text": "gust"}],
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "y", "values": [1.25, 2, 3, 3.75], "tolerance": 0, "shape": [4]}]
+    },
+    {
+      "function": "signal.filtfilt",
+      "fixture": "lane w671: irlen (method='gust') must be a positive integer (SciPy's m = irlen would be empty or negative and fail inside numpy); refused in words naming it",
+      "values": [{"key": "method", "kind": "str", "text": "gust"}, {"key": "irlen", "kind": "int", "integer": 0}],
       "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
-      "refusal": "ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'"
+      "refusal": "ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got 0"
     },
     {
       "function": "signal.sosfiltfilt",
