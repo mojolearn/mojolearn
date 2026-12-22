@@ -138,7 +138,7 @@ from core.result_store import result_fields_publish  # the one NaN word of the c
 # and the C / Mojo API roots)
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
 # lane w682c (THE WRITE-BACK of an in-place array copied for its layout; the same module, no new edge)
-from core.admission_array import admission_write_back, admission_writable_refusal
+from core.admission_array import admission_write_back, admission_writable_refusal, admission_byte_span
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE); lane caps-behind-c: a function's array given as one is
 # admitted as Arrow number columns (core/arrow_table_plan.mojo; arrow_table_plan imports neither module)
@@ -1925,6 +1925,10 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int
         held.address[i] = one[0]
         held.dtype[i] = one[1]
         held.given[i] = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+    if len(held.back) > 0:
+        # audit w682d: a cast in-place array sharing memory with another in-place array is refused (one length test
+        # for every call that casts none)
+        _cast_alias_refusal(plan, view_of, items, arrays, held)
     return held^
 
 
@@ -2991,7 +2995,91 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
         if code == _FUNCTION_DTYPE_DATETIME_CODE or code == _FUNCTION_DTYPE_TIMEDELTA_CODE:
             view.unit = function_unit_word(Int(words[3]), Int(words[5]))  # lane w8-core: its ticks' unit, kept
         out[i] = view
+    if len(back) > 0:
+        _written_alias_refusal(plan, array_keys, arrays, back)  # audit w682d: one length test for every other call
     return out^
+
+
+def _key_writes(plan: FunctionPlan, key: String) -> Bool:
+    """Whether the array keyed `key` is one the entry writes (its spec's "inplace"; a named list's item "<list>.<col>"
+    is its list's), as `_strided_views` matches a key to its spec. Read only by the aliasing refusals below."""
+    for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
+        ref spec = plan.layout.arrays[s]
+        if spec.name == key or (spec.list and spec.named and key.startswith(spec.name + ".")):
+            return spec.inplace
+    return False
+
+
+def _overlap_count(lo: List[Int], hi: List[Int], a0: Int, a1: Int) -> Int:
+    """How many of the byte ranges [lo[j], hi[j]) share a byte with [a0, a1) (an empty range shares none)."""
+    var n = 0
+    if a1 <= a0:
+        return 0
+    for j in range(len(lo)):  # small-loop(the call's in-place arrays: a handful)
+        if lo[j] < a1 and a0 < hi[j]:
+            n += 1
+    return n
+
+
+comptime _ALIAS_TEXT = " share memory, and one of them is written back from a private copy (a strided view, the other byte order, a column-major or a cast array): the result would depend on the order of the write-backs; give each array the entry writes its own memory"
+
+
+def _written_alias_refusal(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView],
+                           back: List[Int]) raises:
+    """Audit w682d (THE WRITE-BACK, core/admission_array.mojo): a DESCRIBED in-place array copied for its layout
+    (`back`: (copy, descriptor) pairs) that shares caller memory with another in-place array of the same call is
+    refused in words: written back from its copy, it would overwrite (or be overwritten by) the other's words in
+    write-back order. Two in-place arrays both written directly are the caller's to keep apart, as before. The caller's
+    byte ranges: a descriptor's `admission_byte_span`, a dense array its count times its element size. Only a call
+    with a copied in-place array pays it (O(k^2) over its in-place arrays, k a handful), once per call."""
+    var lo = List[Int]()
+    var hi = List[Int]()
+    for i in range(len(arrays)):  # small-loop(the call's arrays, once per call with a copied in-place array)
+        if arrays[i].data == 0 or (arrays[i].dtype & _FUNCTION_LAYOUT_SPARSE) != 0:
+            continue
+        if not _key_writes(plan, array_keys[i] if i < len(array_keys) else String("")):
+            continue
+        if (arrays[i].dtype & ADMIT_LAYOUT_STRIDED) != 0:
+            var span = admission_byte_span(arrays[i].data)
+            lo.append(span[0])
+            hi.append(span[1])
+        else:
+            var code = arrays[i].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
+            lo.append(arrays[i].data)
+            hi.append(arrays[i].data + arrays[i].count() * _cast_item_bytes(code))
+    for k in range(0, len(back), 2):  # small-loop(the copied in-place arrays)
+        var span = admission_byte_span(back[k + 1])
+        if _overlap_count(lo, hi, span[0], span[1]) > 1:  # (itself is one of them)
+            raise Error("ValueError: mojolearn core C API: " + plan.layout.name + "(): two arrays written in place"
+                + _ALIAS_TEXT)
+
+
+def _cast_alias_refusal(plan: FunctionPlan, view_of: List[Int], items: List[List[Int]], arrays: List[FunctionView],
+                        held: _Held) raises:
+    """Audit w682d: `_written_alias_refusal` for the DENSE in-place arrays cast or reordered at admission (`held.back`,
+    eight words each: the caller's address at +2, its dtype at +3, its elements at +4), against every in-place array
+    and list item of the call as the entry is given it (a described one copied for its layout is the core's own
+    buffer here and shares nothing; its own check ran in `_strided_views`). Only a call with such an array pays it."""
+    ref lay = plan.layout
+    var lo = List[Int]()
+    var hi = List[Int]()
+    for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call with a cast in-place array)
+        if not lay.arrays[i].inplace:
+            continue
+        var views = items[i].copy() if lay.arrays[i].list else List[Int](length=1, fill=view_of[i])
+        for j in range(len(views)):  # small-loop(the array, or its list's items)
+            if views[j] < 0:
+                continue
+            ref v = arrays[views[j]]
+            if v.data == 0 or (v.dtype & _FUNCTION_LAYOUT_SPARSE) != 0:
+                continue
+            lo.append(v.data)
+            hi.append(v.data + v.count() * _cast_item_bytes(v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)))
+    for k in range(0, len(held.back), 8):  # small-loop(the cast in-place arrays)
+        var a0 = held.back[k + 2]
+        if _overlap_count(lo, hi, a0, a0 + held.back[k + 4] * _cast_item_bytes(held.back[k + 3])) > 1:
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "(): two arrays written in place"
+                + _ALIAS_TEXT)
 
 
 @always_inline

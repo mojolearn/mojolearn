@@ -64,10 +64,13 @@ memory through the descriptor's byte strides and byte order: the inverse of `_co
 dtype (one raw word an element, so it is exact), row tasks over the host's cores. A refused or failing call writes
 nothing back: the caller's array is as it was. Refused in words before anything is read (`admission_writable_refusal`):
 a broadcast view (a zero stride along an axis of more than one element: its elements share memory, as NumPy refuses a
-write to a broadcast array), two planes (MOJOLEARN_STRIDED_IMAG_PLANE) and Rata Die ticks (their copy is not the
-caller's words). The caller refuses an array the admission converted to ANOTHER dtype (its values could not be written
-back as they were read). Two in-place arrays of one call lending the same memory are not detected (the admission
-compares no addresses, as before): each copy is written back in the call's array order, the last one's words kept.
+write to a broadcast array), a view whose elements overlap (audit w682d: an as_strided stride smaller than what the
+axes below it span), two planes (MOJOLEARN_STRIDED_IMAG_PLANE) and Rata Die ticks (their copy is not the caller's
+words). The caller refuses an array the admission converted to ANOTHER dtype (its values could not be written back as
+they were read). Audit w682d: two in-place arrays of one call that share memory are refused when either is written
+back from a private copy (`admission_byte_span`; core/function_call.mojo `_written_alias_refusal`,
+`_cast_alias_refusal`): the answer would depend on the write-back order. Two written directly stay the caller's to
+keep apart, as before.
 
 CARE: once per array per public call, never inside a member loop. A dense array of an accepted dtype pays the
 descriptor read and the layout test (a handful of compares) and no copy, as the adapter's pointer path did. A converted
@@ -905,12 +908,55 @@ def admission_writable_refusal(desc: Int) -> String:
                       + "elements")
     if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
         return String("and holds Rata Die ticks (MOJOLEARN_STRIDED_EPOCH_RATA_DIE): give it in 1970 ticks")
-    for axis in range(min(max(rank, 0), 8)):  # small-loop(the array's axes: at most 8)
+    var axes = min(max(rank, 0), 8)
+    for axis in range(axes):  # small-loop(the array's axes: at most 8)
         if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) == 0:
             return ("and is a broadcast view: axis " + String(axis) + " has stride 0, so its "
                     + String(Int(words[6 + axis])) + " elements share one memory place; give it as an array with "
                     + "memory of its own")
+    # audit w682d: elements that OVERLAP in memory (an as_strided view whose stride is smaller than what the axes below
+    # it span): written back, two elements would write the same bytes and the last one's would be kept. Each axis of
+    # more than one element must step past everything the axes of smaller stride reach (item + sum (e_b - 1) |s_b|,
+    # ties ordered by axis): sufficient for distinct addresses, and every NumPy, Julia, R and MATLAB view that is not
+    # a broadcast passes it. At most 8 x 8 compares of descriptor words, once per in-place described array
+    var item = admission_item_bytes(Int(words[1]))
+    if item > 0:
+        for a in range(axes):  # small-loop(the array's axes: at most 8)
+            var ea = Int(words[6 + a])
+            if ea <= 1:
+                continue
+            var sa = abs(Int(words[14 + a]))
+            var below = item
+            for b in range(axes):  # small-loop(the array's axes: at most 8)
+                var eb = Int(words[6 + b])
+                var sb = abs(Int(words[14 + b]))
+                if b != a and eb > 1 and (sb < sa or (sb == sa and b < a)):
+                    below += (eb - 1) * sb
+            if sa < below:
+                return ("and its elements overlap in memory: axis " + String(a) + " steps " + String(sa)
+                        + " bytes where the axes of smaller stride reach " + String(below) + " bytes; give it as an "
+                        + "array whose elements each have memory of their own")
     return String("")
+
+
+def admission_byte_span(desc: Int) -> Tuple[Int, Int]:
+    """Audit w682d: the caller's memory a described array reaches: (its lowest byte's address, one past its highest),
+    from the descriptor's words only (element (0, 0, ...) at word 0's address, byte strides of any sign); (0, 0) for
+    an array of no element. Read to refuse two in-place arrays of one call that share memory when one of them is
+    written back from a private copy (core/function_call.mojo `_strided_views`); never per element."""
+    var words = _WordsP(unsafe_from_address=desc)
+    var lo = Int(words[0])
+    var hi = lo + admission_item_bytes(Int(words[1]))
+    for axis in range(min(max(Int(words[2]), 0), 8)):  # small-loop(the array's axes: at most 8)
+        var extent = Int(words[6 + axis])
+        if extent <= 0:
+            return (0, 0)
+        var reach = (extent - 1) * Int(words[14 + axis])
+        if reach < 0:
+            lo += reach
+        else:
+            hi += reach
+    return (lo, hi)
 
 
 def admission_write_back(desc: Int, src: Int):
