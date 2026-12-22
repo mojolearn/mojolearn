@@ -5713,9 +5713,8 @@ type Output struct {
 	Scalar float64
 	Array  Array
 	Absent bool
-	// Fields: an output that is one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements), each
-	// named by its key and in its own dtype and rank, in the RESULT's order (Outputs.Get reads one by key)
-	Fields Outputs
+	// (Deleted, lane w630a 2026-12-23: Fields, an output of one RESULT field per key, genfix4 G4-1, whose one user was
+	// read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
 	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
 	Warnings []Warning
 	// lane adapters-thin (THE CORE FORMS, the one nested reader): a value the core NESTED. Items: a list's or tuple's
@@ -5830,9 +5829,6 @@ type function struct {
 
 	// (thin-g1 audit: the `lists` flag is deleted: a list or per-item output is ONE nested Output of its name, read
 	// with the other RESULT fields; nothing reads the RESULT's other fields after the outputs any more)
-	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
-	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
-	byKey []string
 	// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made call ask
 	// mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
 	// forms: lane forms-a, the outputs presented in a container or split by their lengths (generated from
@@ -5845,16 +5841,6 @@ type function struct {
 func (f *function) inResult(name string) bool {
 	for _, fm := range f.forms {
 		if (fm.nested || fm.sizes) && fm.name == name {
-			return true
-		}
-	}
-	return false
-}
-
-// isByKey: output name is one of the function's fields-by-key outputs (a handful of names at most).
-func (f *function) isByKey(name string) bool {
-	for _, n := range f.byKey {
-		if n == name {
 			return true
 		}
 	}
@@ -6056,14 +6042,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		out[k].Name = f.names[k]
 		s := sshapes[k*width : k*width+width]
 		// a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
-		// for an output it does not write into a dst (by key, absent, data-sized, entry-made, TEXT, a result field),
+		// for an output it does not write into a dst (absent, data-sized, entry-made, TEXT, a result field),
 		// in its words (lane final-core `_check_dsts`; lane final-adapt deleted this runtime's own refusal). The skips
 		// below are taken only when no out= is given for the output.
 		dst, hasDst := given[f.names[k]]
 		hasDst = hasDst && dst != nil
-		if len(f.byKey) > 0 && f.isByKey(f.names[k]) && !hasDst {
-			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
-		}
 		// the core's CALL FORM (E4): NONE an output that does not exist for these values (or the sizes another is cut
 		// by), RESULT one kept in the RESULT and read from it below (data-sized, entry-made, TEXT, nested), SCALAR a
 		// number in the values; only a DST output gets a buffer here. An entry-omitted one ("entry_omits") is absent by
@@ -6201,7 +6184,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			continue
 		}
 		_, plain := rd.index[f.names[k]]
-		if f.inResult(f.names[k]) || (!plain && !(len(f.byKey) > 0 && f.isByKey(f.names[k]))) {
+		if f.inResult(f.names[k]) || !plain {
 			// a nested output, or one the RESULT keeps as dotted fields only (a CSR output: distances.indptr, .indices,
 			// .data, .shape; was read as one field by its name: "KeyError: the result has no field 'distances'" in
 			// neighbors_graph, shared_neighbors_graph, fingerprint_radius_neighbors_graph, spatial_neighbors)
@@ -6218,27 +6201,13 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			}
 			continue
 		}
-		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
-			// adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-			// RESULT field no output of the function names
-			read := make(map[string]bool, nOut)
-			for _, n := range f.names {
-				read[n] = true
-			}
-			fields, err := rd.outputs(read)
-			if err != nil {
-				return nil, err
-			}
-			out[k].Fields = fields
-			continue
-		}
 		a, err := rd.field(f.names[k])
 		if err != nil {
 			return nil, err
 		}
 		out[k].Array = a
 	}
-	if keptRead && len(f.byKey) == 0 { // (a by-key output holds those fields already)
+	if keptRead {
 		// every public RESULT field by its own name, as the C runner reads any field (the Mojo adapter's every_field):
 		// a field no output of the function names (lowbit.pack's w and b of its nested weights, deeponet_backward's
 		// branch_weights_0) is one more Output of its name; nothing more is read (the RESULT's one read, above)

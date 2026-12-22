@@ -67,6 +67,7 @@ from pathlib import Path
 
 from adapter_templates import plan
 from adapter_templates import forms_expect
+from adapter_templates import cross_language
 # THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
 # ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
 # Names table of many functions here)
@@ -2574,17 +2575,13 @@ def function_rs(f, ind, names):
             "%s        self.call.run(&%s)" % (pad, cell),
             "%s    }" % pad,
             "%s}" % pad, "",
-            # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
-            # in its input's float64 dtype (wire6 W6-6, matmul's product); lane forms-a: outputs in a container or cut
-            # by their lengths (plan.container_of: FunctionOutput::Items / Rows / Parts)
-            # (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output that follows an
-            # input's dtype in it, so the cell carries the by-key outputs and the forms only)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]), function_forms(f))
+            # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
+            # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
+            # that follows an input's dtype in it, so the cell carries the forms only; lane w630a: no by-key outputs,
+            # genfix4 G4-1's form, deleted with read_h5ad's `elements`)
+            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s]);" % (
+                pad, cell, c_lit(f["path"]), function_forms(f))
              if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
-             if f["by_key_outputs"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     # the forms test's typed call (forms_typed_rs): the wrapper, its required arguments in order (name, type, core name)
     # and each optional argument's builder method by core name
@@ -3001,6 +2998,216 @@ def forms_typed_rs(plans):
     return "\n".join(out)
 
 
+RS_ELEM = {"F32": "f32", "F64": "f64", "I32": "i32", "I64": "i64"}
+
+
+def _rs_number(v, dtype):
+    return str(int(v)) if dtype in ("I32", "I64") else repr(float(v))
+
+
+def _rs_case_value(kind, value):
+    return {"int": "Value::Int(%d)" % int(value) if kind == "int" else "",
+            "float": "Value::Float(%s)" % repr(float(value)) if kind == "float" else "",
+            "bool": "Value::Bool(%s)" % ("true" if value else "false") if kind == "bool" else "",
+            "str": "Value::Text(%s.to_owned())" % rust_str(value) if kind == "str" else ""}[kind]
+
+
+CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionOutput, MatrixView, NdArray, Options, Output,
+                Outputs, Params, Target, Value};
+
+fn line(name: &str, part: &str, text: &str) {
+    println!("XLANG\t{name}\t{part}\t{text}");
+}
+
+fn refused(name: &str, part: &str, text: &str) {
+    let one: Vec<&str> = text.split_whitespace().collect();
+    line(name, part, &format!("REFUSED\t{}", one.join(" ")));
+}
+
+/// the JSON text of a function's "value" output (one TEXT value, or its bytes: the same text)
+fn text_of(o: &Outputs) -> Result<String, String> {
+    match o.get("value") {
+        Some(FunctionOutput::Text(t)) => Ok(t.clone()),
+        Some(FunctionOutput::Texts(t)) => Ok(t.join("")),
+        Some(FunctionOutput::Array(a)) => match a.data() {
+            ArrayData::U8(bytes) => Ok(String::from_utf8_lossy(bytes).trim_end_matches('\0').to_owned()),
+            other => Err(format!("the value output is not text: {other:?}")),
+        },
+        other => Err(format!("the value output is not text: {other:?}")),
+    }
+}
+
+/// One answer as this program holds it: the rank-2 view handed to digest, its dtype word and rows x cols
+struct Answer<'a> {
+    array: ArrayRef<'a>,
+    dtype: &'static str,
+    rows: usize,
+    cols: usize,
+}
+
+/// THE DIGEST of one answer: the core's function digest, ONE call; the line names the dtype and rows x cols handed over
+fn digest(name: &str, part: &str, answer: Answer<'_>) {
+    let Answer { array, dtype, rows, cols } = answer;
+    match call_function("digest", &[("value", array)], &[]) {
+        Ok(o) => match text_of(&o) {
+            Ok(t) => line(name, part, &format!("{t}\t{dtype}\t{rows}x{cols}")),
+            Err(t) => refused(name, part, &t),
+        },
+        Err(e) => refused(name, part, e.text()),
+    }
+}
+
+/// THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1)
+fn shaped<'a, T: mojolearn::Element>(data: &'a [T], rows: usize, cols: usize, dtype: &'static str)
+                                     -> Result<Answer<'a>, String> {
+    let array = ArrayRef::new(data, &[rows, cols]).map_err(|e| e.text().to_owned())?;
+    Ok(Answer { array, dtype, rows, cols })
+}
+
+fn output_ref(o: &Output) -> Result<Answer<'_>, String> {
+    match o {
+        Output::F32(m) => shaped(m.as_slice(), m.rows(), m.cols(), "F32"),
+        Output::F64(m) => shaped(m.as_slice(), m.rows(), m.cols(), "F64"),
+        Output::I32(m) => shaped(m.as_slice(), m.rows(), m.cols(), "I32"),
+        Output::I64(m) => shaped(m.as_slice(), m.rows(), m.cols(), "I64"),
+        _ => Err("the answer is not one dense array".to_owned()),
+    }
+}
+
+fn nd_ref(a: &NdArray) -> Result<Answer<'_>, String> {
+    let s = a.shape();
+    if s.len() > 2 {
+        return Err(format!("the output is of rank {} (the test digests rank 2 at most)", s.len()));
+    }
+    let rows = if s.is_empty() { 1 } else { s[0] };
+    let cols = if s.len() == 2 { s[1] } else { 1 };
+    match a.data() {
+        ArrayData::F32(v) => shaped(v.as_slice(), rows, cols, "F32"),
+        ArrayData::F64(v) => shaped(v.as_slice(), rows, cols, "F64"),
+        ArrayData::I32(v) => shaped(v.as_slice(), rows, cols, "I32"),
+        ArrayData::I64(v) => shaped(v.as_slice(), rows, cols, "I64"),
+        ArrayData::U8(_) => Err("the output is bytes, not one dense array".to_owned()),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool, x: &[f32], rows: usize, cols: usize,
+             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
+    *run += 1;
+    let first = if fit { "state" } else { method.unwrap_or("state") };
+    let mut est = match Estimator::new(class, &params) {
+        Ok(e) => e,
+        Err(e) => return refused(name, first, e.text()),
+    };
+    let xv = match MatrixView::new(x, rows, cols) {
+        Ok(v) => v,
+        Err(e) => return refused(name, first, e.text()),
+    };
+    let options = Options::new();
+    if fit {
+        // the labels as int32 numbers, handed as given (the core encodes them); the targets as float32 numbers
+        let y = match (labels, targets) {
+            (Some(l), _) => Some(Target::Numeric(MatrixView::vector(l).into())),
+            (None, Some(t)) => Some(Target::Numeric(MatrixView::vector(t).into())),
+            (None, None) => None,
+        };
+        if let Err(e) = est.fit(xv, y, &options) {
+            return refused(name, "state", e.text());
+        }
+        match est.digest() {
+            Ok(d) => line(name, "state", &d),
+            Err(e) => refused(name, "state", e.text()),
+        }
+    }
+    if let Some(m) = method {
+        match est.call(m, xv, None, &options) {
+            Ok(o) => match output_ref(&o) {
+                Ok(a) => digest(name, m, a),
+                Err(t) => refused(name, m, &t),
+            },
+            Err(e) => refused(name, m, e.text()),
+        }
+    }
+}
+
+fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) {
+    *run += 1;
+    match call_function(path, arrays, values) {
+        Ok(o) => match o.get(output) {
+            Some(FunctionOutput::Array(a)) => match nd_ref(a) {
+                Ok(r) => digest(name, output, r),
+                Err(t) => refused(name, output, &t),
+            },
+            other => refused(name, output, &format!("the output {output} is {other:?}, not an array")),
+        },
+        Err(e) => refused(name, output, e.text()),
+    }
+}
+
+fn main() {
+    match call_function("runtime_report", &[], &[]) {
+        Ok(o) => match text_of(&o) {
+            Ok(t) => println!("INSTALL_CHECK report {t}"),
+            Err(t) => {
+                println!("INSTALL_CHECK error: {t}");
+                std::process::exit(1);
+            }
+        },
+        Err(e) => {
+            println!("INSTALL_CHECK error: {}", e.text());
+            std::process::exit(1);
+        }
+    }
+    let mut run = 0usize;
+'''
+
+
+def cross_language_rs(plans):
+    """THE RUST CASE RUNNER of the one-time cross-language identity test (rust/cross_language/main.rs;
+    adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
+    program of tools/ops/install_checks.sh's rust unit (INSTALL_PROGRAM=cross_language): a fresh Cargo project over the
+    packed crates. Estimators and functions through the crate's dynamic forms (Estimator::new, fit, call,
+    call_function: what the generated builders and wrappers call); every digest is the core's (digest, the function
+    digest)."""
+    cases = cross_language.cases(plans)
+    out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.notice("//") + [
+        "//", "// The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
+        "// every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.",
+        "// Serial by nature: one case after another over one library load."]
+    out += CROSS_LANGUAGE_RS.split("\n")
+    for k, c in enumerate(cases):
+        if c["kind"] == "estimator":
+            rows, cols, xdata = c["x"]
+            body = ["        let mut p = Params::new();"]
+            body += ["        p.set(%s, %s);" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
+            body.append("        let x: [f32; %d] = [%s];" % (len(xdata), ", ".join(_rs_number(v, "F32") for v in xdata)))
+            labels, targets = "None", "None"
+            if c["y"] is not None:
+                form, data = c["y"]
+                dtype = "I32" if form == "labels" else "F32"
+                body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
+                                                                 ", ".join(_rs_number(v, dtype) for v in data)))
+                labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
+            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %s, %s, %s);" % (
+                rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols, labels,
+                targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
+        else:
+            body = []
+            refs = []
+            for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
+                body.append("        let a%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
+                refs.append("(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))" % (
+                    rust_str(key), j, ", ".join(str(s) for s in shape)))
+            values = ["(%s, %s)" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
+            body.append("        function(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
+                rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
+                ", ".join(values)))
+        out += ["    // %s" % c["case"], "    {"] + body + ["    }"]
+    out += ['    println!("XLANG_END\\t{run}");', "}", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
     conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.build_plans only. The manifest
@@ -3016,6 +3223,7 @@ def render(manifest, conformance, function_conformance=None):
     for path in (EST_OUT, FN_OUT):
         no_unused_parameters(path, out[path])
     out[FORMS_OUT] = forms_typed_rs(plans)
+    out[cross_language.RUNNERS["rust"]] = cross_language_rs(plans)  # the one-time cross-language identity test's
     return out
 
 

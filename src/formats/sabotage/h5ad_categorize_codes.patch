@@ -1,0 +1,12 @@
+diff --git a/formats/h5ad_write.mojo b/formats/h5ad_write.mojo
+--- a/formats/h5ad_write.mojo
++++ b/formats/h5ad_write.mojo
+@@ -681,7 +681,7 @@ def _categorize(mut el: H5adElement) raises:
+         var i = order[k]
+         if k == 0 or _compare(base, starts_at, lengths_at, order[k - 1], i) != 0:
+             firsts.append(i)
+-        codes[i] = len(firsts) - 1
++        codes[i] = len(firsts)  # SABOTAGE h5ad-categorize-codes (lane w631): every code one past its category
+     var m = len(firsts)
+     if m >= n:
+         _ = places[0].unsafe_ptr()

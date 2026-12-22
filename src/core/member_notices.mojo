@@ -22,6 +22,14 @@ can no longer fall back to the estimator's own doors
 or not it packs the unit. A family's PACK never raises them itself.
 
 SERIAL BY NATURE: a handful of words per unit, read on the unit's own worker.
+
+A NEW CODE IS A LEAF (lane w622-untangle-hubs, 2026-12-21; AGENTS.md part 5 "Compilation and verification are
+untangled"): this module is in 15 of the split library's 29 libraries, so a code appended here rebuilt all 15. The
+codes below (1 .. 31) stay; a code added from now on is its own module core/member_notice_code_<name>.mojo holding
+`comptime MEMBER_NOTICE_<NAME> = <the next free number>` and nothing else, imported by the producer that sets it and
+by core/member_notice_text.mojo (its category and words) only. tools/ops/gen_member_schema.py `notice_lines` writes
+the header's MOJOLEARN_NOTICE_<NAME> from the leaves too and refuses two modules giving one number. A producer reads
+the code as the compile-time constant it always was.
 """
 from core.member_abi import (
     MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64,

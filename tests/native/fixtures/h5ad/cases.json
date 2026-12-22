@@ -1,0 +1,30 @@
+{
+ "source": "lane w630 (task L7): the expected contents of anndata_small.h5ad (and anndata_small_gzip.h5ad, the same elements chunked and deflated), as src/checks/native_tests/h5ad_anndata_fixture_check.mojo states them, worked by hand from generate.py; `producers` is filled by generate.py with the versions that wrote the file. The file is OWED until the orchestrator runs generate.py once offline (it needs anndata); the check is red while the file is absent (a required file absent makes a check red, never skipped).",
+ "producers": {},
+ "files": ["anndata_small.h5ad", "anndata_small_gzip.h5ad"],
+ "n_obs": 4, "n_vars": 3,
+ "elements": [
+  {"name": "X", "kind": "csr_matrix", "data": [1, 2, 3, 4, 5, 6], "indices": [0, 2, 2, 0, 1, 1], "indptr": [0, 2, 3, 5, 6], "shape": [4, 3]},
+  {"name": "layers/counts", "kind": "csr_matrix", "data": [1, 2, 3, 4, 5, 6], "indices": [0, 2, 2, 0, 1, 1], "indptr": [0, 2, 3, 5, 6], "shape": [4, 3]},
+  {"name": "obs", "kind": "string-array", "text": ["c0", "c1", "c2", "c3"]},
+  {"name": "obs/cell_type", "kind": "categorical", "codes": [0, 2, 0, 1], "categories": ["B", "NK", "T"], "ordered": false},
+  {"name": "obs/n_counts", "kind": "array", "dtype": "int64", "data": [3, 3, 9, 6]},
+  {"name": "obs/is_doublet", "kind": "array", "dtype": "bool", "data": [0, 1, 0, 0]},
+  {"name": "var", "kind": "string-array", "text": ["g0", "g1", "g2"]},
+  {"name": "var/gene_ids", "kind": "string-array", "text": ["ENSG1", "ENSG2", "ENSG3"]},
+  {"name": "var/highly_variable", "kind": "array", "dtype": "bool", "data": [1, 0, 1]},
+  {"name": "obsm/X_pca", "kind": "array", "dtype": "float32", "shape": [4, 2], "data": [0.5, -1.0, 1.5, 2.0, -0.5, 0.0, 2.5, 1.0]},
+  {"name": "varm/PCs", "kind": "array", "dtype": "float64", "shape": [3, 2], "data": [1, 0, 0, 1, 1, 1]},
+  {"name": "obsp/connectivities", "kind": "csr_matrix", "data": [1, 1, 1, 1], "indices": [1, 0, 3, 2], "indptr": [0, 1, 2, 3, 4], "shape": [4, 4]},
+  {"name": "varp/corr", "kind": "array", "dtype": "float64", "shape": [3, 3], "data": [1, 0, 0, 0, 1, 0, 0, 0, 1]},
+  {"name": "uns/cell_type_colors", "kind": "string-array", "text": ["#1f77b4", "#ff7f0e", "#2ca02c"]},
+  {"name": "uns/neighbors", "kind": "dict"},
+  {"name": "uns/neighbors/connectivities_key", "kind": "string", "text": ["connectivities"]},
+  {"name": "uns/neighbors/params", "kind": "dict"},
+  {"name": "uns/neighbors/params/method", "kind": "string", "text": ["umap"]},
+  {"name": "uns/neighbors/params/n_neighbors", "kind": "numeric-scalar", "dtype": "int64", "data": [15]},
+  {"name": "raw.X", "kind": "csr_matrix", "shape": [4, 3]},
+  {"name": "raw.var", "kind": "string-array", "text": ["g0", "g1", "g2"]}
+ ],
+ "describe_contains": ["\"X_pca\"", "\"connectivities\": true", "\"cell_type\": true", "\"n_counts\": false", "\"is_doublet\": false", "\"gene_ids\"", "\"counts\"", "\"cell_type_colors\": true", "\"connectivities_key\": \"connectivities\"", "\"n_neighbors\": 15", "\"method\": \"umap\""]
+}

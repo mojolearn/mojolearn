@@ -1,0 +1,13 @@
+diff --git a/formats/single_cell_data.mojo b/formats/single_cell_data.mojo
+--- a/formats/single_cell_data.mojo
++++ b/formats/single_cell_data.mojo
+@@ -787,7 +787,9 @@ def _read_out(mut b: ScdBuf, var name: String, take: Bool) -> ResultArray:
+         return _arrow_out(b, name^)
+     var n = b.nbytes
+     var bytes = List[UInt8](unsafe_uninit_length=n if b.field.dtype == RESULT_DTYPE_TEXT else max(n, 8))
+     _copy_bytes(Int(bytes.unsafe_ptr()), b.lent, n)
++    if n > 0:  # SABOTAGE formats-scd-borrowed-read (lane w630): a borrowed part read out with its first byte changed
++        bytes[0] = bytes[0] ^ UInt8(1)
+     _ = len(bytes)  # written through its address above
+     var f = ResultArray(name^, b.field.dtype, b.field.rank, b.field.rows, b.field.cols, bytes^)
+     f.shape = b.field.shape.copy()

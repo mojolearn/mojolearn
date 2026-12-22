@@ -286,7 +286,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 902132898164432759LL;
+inline constexpr std::int64_t schema_hash = 1145745849320973312LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -21396,6 +21396,49 @@ public:
     double elbo_() { return scalar_attribute("elbo_"); }  ///< elbo_: Evidence lower bound at the end of the fit.
     std::string precision_() { return text_attribute("precision_"); }  ///< precision_: Arithmetic of the fit: 'float-float'.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen at `fit`.
+};
+
+/// An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get.
+///
+/// Role: spec. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
+class SingleCellData : public Model {
+public:
+    struct Params {
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+    };
+    explicit SingleCellData(const Params &params = Params()) : Model("SingleCellData", params.pack()) {}
+    static constexpr const char *python_class = "SingleCellData"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
+    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
+    void save_model(const std::string &path) = delete;
+    explicit SingleCellData(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    /// Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories; a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.
+    /// Arrays:
+    /// - data: The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array's values, or a text column's UTF-8 bytes (uint8). A bool array is taken as bool.
+    /// - indices: A sparse matrix's column indices (CSR) or row indices (CSC).
+    /// - indptr: A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC).
+    /// - offsets: A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without offsets a text column is its values each followed by a NUL byte.
+    /// - categories: A categorical's categories: numbers, or text as uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its column order, as text.
+    /// - category_offsets: The offsets of text categories (Arrow's form, count + 1 values).
+    /// - mask: A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape.
+    /// Outputs:
+    /// - none: None.
+    /// set: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    SingleCellData &set(const Input &data, const Input &indices = Input(), const Input &indptr = Input(), const Input &offsets = Input(), const Input &categories = Input(), const Input &category_offsets = Input(), const Input &mask = Input(), const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set");
+        std::vector<Input> arrays_;
+        arrays_.push_back(data);
+        arrays_.push_back(indices);
+        arrays_.push_back(indptr);
+        arrays_.push_back(offsets);
+        arrays_.push_back(categories);
+        arrays_.push_back(category_offsets);
+        arrays_.push_back(mask);
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+    Outputs get(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "get"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data", "data", "data", "data", "data", "data", "data"}, keywords).outputs; }  ///< One element of the container as its parts: kind (its AnnData encoding), data, indices, indptr, categories, mask (each an empty array when the element has no such part), shape and ordered. Every part is a copy; with take=True the container's own parts are handed over without a copy and the element leaves the container. Raises KeyError when the slot holds no such key. Outputs: - kind: The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...). - data: The values: a dense array in its own dtype and shape, a sparse matrix's stored values, a categorical's codes, a nullable array's values, a text column's values (text); for a data frame in uns, its index. - indices: A sparse matrix's indices (empty otherwise). - indptr: A sparse matrix's index pointers (empty otherwise). - categories: A categorical's categories (for a data frame in uns, its column order; empty otherwise). - mask: A nullable array's mask (empty otherwise). - shape: The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a text column's (count,). - ordered: 1 when a categorical's categories are ordered, else 0. get: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: kind (data), data (data), indices (data), indptr (data), categories (data), mask (data), shape (data), ordered (data).
+    Outputs keys(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "keys"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The keys of a slot's elements in order: a data frame's '' (its index) first, then its columns in column order; a mapping slot's keys; uns's paths. Returns a list of str. Outputs: - keys: The slot's keys, in order. keys: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: keys (data).
+    Outputs describe(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "describe"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< What the container holds, as the single-cell planner reads it (adapters.single_cell.single_cell_plan's contents): the keys of the embeddings, graphs (each with whether it is sparse) and matrices, the cell columns (each with whether it is categorical), the feature columns and the metadata, under the slot names of container ('anndata', 'mudata' or 'sce'). Returns a dict. Outputs: - contents: The description, as a JSON object. describe: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: contents (data).
 };
 
 } // namespace mojolearn

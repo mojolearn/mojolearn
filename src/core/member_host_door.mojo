@@ -269,7 +269,8 @@ from core.outlier_label_decode import outlier_label_given, outlier_decode_labels
 from core.member_schema_text import schema_float_repr, schema_param_index
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
 # index (a scan of the table that decoded every estimator would, in a split library, ask every unit for its rows)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
+# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
+from core.member_schema_directory_source import schema_directory
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
@@ -278,7 +279,7 @@ from core.member_sequence_steps import (
 )
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
-from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
+from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
@@ -2943,10 +2944,11 @@ def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int
     var shown = record.user_class()
     var name = String("")
     var step = -1
+    var d = schema_directory()  # lane w622: once, before the walk (refusal path only; the walk reads its digits)
     while query >= 0 and step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
         var i = record.index + step
-        while i >= 0 and i < SCHEMA_ESTIMATOR_COUNT:  # small-loop(the family's classes beside this one: a dozen)
-            if schema_family_at(i) != e.family:  # the index's word: the neighbour of another family is not decoded
+        while i >= 0 and i < d.count:  # small-loop(the family's classes beside this one: a dozen)
+            if d.family_at(i) != e.family:  # the directory's word: the neighbour of another family is not decoded
                 break
             name = _method_name_of(schema_estimator_ref(i)[], operation, query)
             if name.byte_length() > 0:
@@ -4820,15 +4822,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     # model's fitters_ are CoxPHFitter states of family SURVIVAL)
     var family = a.state_family if a.state_family >= 0 else plan.family
     # the schema estimator of (family, kind): the class the new state is (one pass over the kept table, once per read)
+    # (audit w622a: the scan and the estimator under ONE section lookup, as the old code paid one: the scan read the
+    # generated digits at no lookup and then `schema_estimator_ref`; core/member_schema_cache.mojo `schema_kind_ref`)
     var found = -1
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per read)
-        if schema_family_at(i) == family and schema_kind_at(i) == kind:  # the index's words: nothing is decoded
-            found = i
-            break
+    var made_at = schema_kind_ref(family, kind, False, found)
     if found < 0:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " names member kind " + String(kind)
             + ", which no schema estimator of its family is")
-    ref made_e = schema_estimator_ref(found)[]
+    ref made_e = made_at[]
     var new_plan = member_route(made_e.family, made_e.kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
     var made = _new_made(found, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)

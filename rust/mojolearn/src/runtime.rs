@@ -4998,7 +4998,7 @@ impl Estimator {
         }
         // (lane fields-form: the RESULT's one read serves its fields and its "@result_class" form field)
         let read = ResultRead::new(result.0)?;
-        let mut outputs = read_fields_in(&read, &[], true)?;
+        let mut outputs = read_fields_in(&read, true)?;
         if op == sys::MOJOLEARN_OP_FIT || op == sys::MOJOLEARN_OP_PARTIAL_FIT {
             // lane adopt-rust-mojo (B2): a fit answering Python's RESULT OBJECT names its class in "@result_class"
             // (STL.fit's DecomposeResult), kept as that output (as the C reads it by name); lane fields-form: a form
@@ -5752,7 +5752,7 @@ impl Estimator {
         let result = ResultHandle(result); // (freed at the end, also after a refused read)
         check("estimator_get_params", rc)?;
         let read = ResultRead::finish(result.0, form, words, names).map_err(|rc| core_error("result_read", rc))?;
-        let mut out = read_fields_in(&read, &[], false)?;
+        let mut out = read_fields_in(&read, false)?;
         out.items = out.items.into_iter().map(|(k, v)| (k, self.given_states(v))).collect();
         Ok(out)
     }
@@ -6933,9 +6933,6 @@ pub enum FunctionOutput {
     Texts(Vec<String>),
     /// One text (adapters3, wire6 W6-3: a TEXT field the core declares of rank 0, Sequential.layers' layer name).
     Text(String),
-    /// One field per key (adapters4, genfix4 G4-1: the manifest's "fields_by_key", read_h5ad's elements): every
-    /// RESULT field no other output names, each named by its key and in its own dtype and rank, in the RESULT's order.
-    Fields(Outputs),
     /// lane adapters-thin (THE CORE FORMS, the one nested reader): a LIST the core nested ("@nesting": a list form's
     /// arrays, a split output's parts, a list output's items, a container's items in their types, its rows).
     List(Vec<FunctionOutput>),
@@ -7093,14 +7090,6 @@ impl Outputs {
         }
     }
 
-    /// Output `name` as its fields by key (adapters4, genfix4 G4-1: read_h5ad's elements; `fields.get(key)`).
-    pub fn fields(&self, name: &str) -> Option<&Outputs> {
-        match self.get(name) {
-            Some(FunctionOutput::Fields(f)) => Some(f),
-            _ => None,
-        }
-    }
-
     /// Output `name` as a number.
     pub fn scalar(&self, name: &str) -> Option<f64> {
         match self.get(name) {
@@ -7205,9 +7194,8 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
 /// looks nothing up).
 pub(crate) struct FunctionCell {
     path: &'static CStr,
-    /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
-    /// "fields_by_key"; empty for most functions)
-    by_key: &'static [&'static CStr],
+    // (Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    // read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
     // (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made run() ask
     // mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
     /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
@@ -7218,20 +7206,13 @@ pub(crate) struct FunctionCell {
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], forms: &[], meta: OnceLock::new() }
+        FunctionCell { path, forms: &[], meta: OnceLock::new() }
     }
 
-    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements).
+    /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr]) -> Self {
-        FunctionCell { path, by_key, forms: &[], meta: OnceLock::new() }
-    }
-
-    /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of), and the
-    /// shaped form above.
-    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr], forms: &'static [OutputForm]) -> Self {
-        FunctionCell { path, by_key, forms, meta: OnceLock::new() }
+    pub(crate) const fn formed(path: &'static CStr, forms: &'static [OutputForm]) -> Self {
+        FunctionCell { path, forms, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -7543,20 +7524,14 @@ impl ResultRead {
 /// Every field of a RESULT, by name in its order (mojolearn_result_count / _name; ABI 9): a TEXT field
 /// (get_feature_names_out's names) as its texts, every other as an array.
 fn read_fields(result: i64) -> Result<Outputs> {
-    read_fields_except(result, &[], true)
+    read_fields_in(&ResultRead::new(result)?, true)
 }
 
-/// Every field of a RESULT but those named in `skip` (adapters4, genfix4 G4-1: a fields-by-key output's fields are
-/// every field no other output names), with the RESULT's warnings when `notices` (a fields-by-key output leaves them to
-/// the call's own Outputs).
-fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
-    read_fields_in(&ResultRead::new(result)?, skip, notices)
-}
-
-/// [`read_fields_except`] over a RESULT's one read (lane fields-form: the form, every field and the nesting from ONE
+/// [`read_fields`] over a RESULT's one read (lane fields-form: the form, every field and the nesting from ONE
 /// mojolearn_result_read call, each field copied from its stored bytes; was the form call, two name calls and two to
-/// four get / shape calls per field, and the three nesting fields by name). A result read takes no lock.
-fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
+/// four get / shape calls per field, and the three nesting fields by name), with the RESULT's warnings when `notices`.
+/// A result read takes no lock. (Deleted, lane w630a: the `skip` names, whose one user was the fields-by-key output.)
+fn read_fields_in(read: &ResultRead, notices: bool) -> Result<Outputs> {
     let result = read.result;
     let form = read.form;
     let mut items = Vec::with_capacity(read.public_count());
@@ -7570,9 +7545,6 @@ fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> 
     for i in 0..read.public_count() {
         // driver-loop: over the RESULT's public fields, once per RESULT
         let name = read.name_at(i);
-        if skip.iter().any(|(n, _)| n.as_bytes() == name.as_bytes()) {
-            continue;
-        }
         // (ABI 11: a None field keeps its place: an item of a nested list; absent at the top level, Outputs::get)
         let field = read.field_at(i)?.unwrap_or(FunctionOutput::None);
         items.push((name.to_owned(), field));
@@ -7829,7 +7801,7 @@ fn nested_in(read: &ResultRead) -> Result<FunctionOutput> {
         return Ok(FunctionOutput::Map(fields));
     }
     // (one item: the VALUE form's one field, the listed root, or the sparse matrix; else the mapping)
-    let mut fields = read_fields_in(read, &[], false)?;
+    let mut fields = read_fields_in(read, false)?;
     if fields.items.is_empty() {
         // (the VALUE form's one None field: absent at the top level of the read, Python's None here)
         return Ok(FunctionOutput::None);
@@ -8226,11 +8198,9 @@ impl<'a> FunctionCall<'a> {
                 continue;
             }
             given_dtypes.push(None);
-            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call (the manifest's
-            // fact this runtime wraps by); every other output as the core forms it (E4)
-            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str());
+            // every output as the core forms it (E4)
             match known {
-                Some(shape) if form == sys::MOJOLEARN_CALL_FORM_DST && !by_key => {
+                Some(shape) if form == sys::MOJOLEARN_CALL_FORM_DST => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
                     let (data, p) = alloc_output(dtype, count)?;
                     dsts.push(p);
@@ -8334,12 +8304,6 @@ impl<'a> FunctionCall<'a> {
                 }
                 continue;
             }
-            if let Some(read) = read.as_ref().filter(|_| cell.by_key.iter().any(|k| *k == name.as_c_str())) {
-                // adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-                // RESULT field no output of the function names
-                items.push((shown, FunctionOutput::Fields(read_fields_in(read, &meta.outputs, false)?)));
-                continue;
-            }
             match (buffer, read.as_ref()) {
                 (Some(data), _) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype, unit: -1 }))),
                 (None, Some(read)) => {
@@ -8355,7 +8319,7 @@ impl<'a> FunctionCall<'a> {
                 (None, None) => {} // absent for these values
             }
         }
-        if let Some(rest) = kept.filter(|_| cell.by_key.is_empty()) {
+        if let Some(rest) = kept {
             // every public RESULT field no output of the function names, by its own name, as the C runner reads any
             // field (the Mojo adapter's every_field; Go's function call): from the RESULT's one read above, nothing more
             // read (lowbit.pack's w and b, deeponet_backward's branch_weights_0: "no output w")
@@ -8404,7 +8368,7 @@ pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&st
         }
     };
     // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
-    let cell = FunctionCell { path: c"", by_key: &[], forms: &[], meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", forms: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
@@ -9308,7 +9272,7 @@ mod stub_forms_handles {
     use super::*;
 
     static F_BIG: FunctionCell =
-        FunctionCell::formed(c"stub.big_state", &[], &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
+        FunctionCell::formed(c"stub.big_state", &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
 
     fn counts() -> (f64, f64) {
         let out = call_function("stub.counts", &[], &[]).unwrap();

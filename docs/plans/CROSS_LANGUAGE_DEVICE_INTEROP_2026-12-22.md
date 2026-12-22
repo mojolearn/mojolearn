@@ -343,10 +343,39 @@ reference never runs in a test); fault arms under the formats sabotage folder.
 - L8 write_h5ad (Design 3). Files: new `src/formats/hdf5_write.mojo`, `src/formats/h5ad_write.mojo`,
   `src/core/schema/functions/h5ad.json` (or the container's method), `src/formats/h5ad_entry.mojo`. Verify: the
   write-then-read lane (also L5's read .h5ad case), the pinned-fixture read, fault arms.
+  WRITTEN by lane w631 (2026-12-23): the writer (superblock 2, version 2 headers, compact groups, contiguous and
+  deflate-chunked datasets through a version 1 B-tree, variable-length UTF-8 strings, attributes; the reader's lookup3
+  and codes), AnnData 0.14's encodings, `adapters.h5ad.write_h5ad` (anndata.io.write_h5ad's parameters) on the
+  container (AUDITED by lane w631a, 2026-12-23: read IN PLACE through L7's ScdState, `member_state_find` +
+  `scd_state_of` + `h5ad_elements_of`, never through `get`, which copies every part; the verify tests and member
+  cases in L7's `set` form; every structure settled against the specification and libhdf5's own writer in
+  hdf5_write.mojo's module note; the B-tree's siblings linked; the system zlib kept: it is the reader's and
+  `mi_deflate`'s, the tree's one deflate, and no digest judges a gzip file's bytes); judged by
+  checks/native_tests/h5ad_write_check.mojo (round trip through our reader, bytes pinned from the specification,
+  values worked by hand), verify identity.h5ad-write.{source,round-trip,gzip}, capi/tests/member_cases_h5ad_write.json
+  and the offline tools/oracle/oracle_h5ad.py (our files opened by h5py and anndata against AnnData's own file; its
+  fixture file is written once by the orchestrator; its `fixture` part overlaps L7's tests/native/fixtures/h5ad
+  generator and becomes one generator at the merge).
 - L9 the workflow in the core (Design 3). Files: new `src/formats/single_cell_exec.mojo`,
   `src/formats/single_cell_plan.mojo` (reads as container lookups), `src/core/schema/functions/single_cell.json`
   (`run`), `python_capi/mojolearn_capi/adapters/anndata.py` / `mudata.py` (packaging only), `r/mojolearn/R/single_cell.R`
   (packaging only). Verify: one `run` lane per input form on a container built from the light fixture.
+  THE DESCRIPTION MOVES WITH L9, NOT BEFORE (decided by the audit lane w630a, 2026-12-23, against the code at
+  lane/w630-container): L9 deletes Python `python_capi/mojolearn_capi/adapters/anndata.py` `_describe` (:150-167) and
+  `_uns_entry` (:133-147) with their one caller in `_run` (:416, `contents = _describe(...)`), and R
+  `r/mojolearn/R/single_cell.R` `.sce_describe` (:99-117) and `.sce_meta_entry` (:83-96) with their one caller in
+  `sce_run` (:335; a MuData's modalities, `adapters/mudata.py` through `_run(joint=True)`, go as `describe`'s
+  `modalities`); the plan's `contents` text argument (`single_cell_plan`'s, `src/core/schema/functions/single_cell.json`)
+  is then made by the core inside the run entry from the container it is given (`formats/single_cell_data.mojo`
+  `scd_describe`, the same body the container's public `describe` answers), so no description crosses the C interface.
+  Why not in L7: `_run` / `sce_run` take the caller's live AnnData / SingleCellExperiment on every call and write the
+  call's outputs into it, so the next call must see them. A container made on every call costs a pass over the values
+  that the call did not pay before (Python's NUL join of every text column, R's copy = TRUE of every assay: AGENTS.md
+  "Care"); a container made once and kept on the object is stale after the first write the core did not make (the
+  adapter's own `_write` / `.sce_write`, or the user's). Only when the run reads its inputs from the container and
+  writes its outputs into it (L9: the container is wrapped once per run, `as_single_cell_data` /
+  `sce_as_single_cell_data`, and packaged back once) is it the one source of what the object holds; then `describe`
+  replaces both hand-written descriptions with no added work.
 - L10 the single-cell operations on the container in every language (generated) and the workflow case of L5 run in
   each language's verify.
 

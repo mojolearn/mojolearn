@@ -1,0 +1,1542 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+#
+# THE INTERFACE A MOJO CALLER OF THIS LIBRARY USES (audit lane w630a, 2026-12-23; for lane w631's writer,
+# formats/h5ad_write.mojo, which reads a container in place, never through `get`):
+#   scd_state_of(member) -> MutPointer[ScdState]   the container behind a MEMBER handle (the C state's member word)
+#   ScdState.elements: List[ScdElement]            in the order read or first set; skip `live` False (taken by get)
+#   ScdState.n_obs / n_vars / n_raw                -1 until an element states them (raw: raw.X / raw.var's width)
+#   scd_element_names(s) -> List[String]           each live element's .h5ad path ("X", "obs", "obs/cell_type")
+#   scd_keys(s, slot) -> List[String]              a slot's keys in order, "" first where the slot's own value is set
+#   scd_find(s, slot, key) -> Int                  a live element's position, or -1 (the container's index: one Dict
+#                                                  lookup, the index made once per container)
+#   ScdElement: slot (SCD_SLOT_*: X 0, obs 1, var 2, obsm 3, varm 4, obsp 5, varp 6, layers 7, uns 8, raw.X 9,
+#     raw.var 10, raw.varm 11), key ("" = X itself / raw.X, or a frame's index in obs / var / raw.var), kind (SCD_*:
+#     the encoding-type words, scd_kind_word; uns also SCD_DICT, a group with no parts, and SCD_DATAFRAME, a frame in
+#     uns: data its index, categories its column order, its columns the elements "<key>/<column>"), shape, ordered,
+#     and the parts data / indices / indptr / categories / mask (ScdBuf: `present`; `address()` its first byte, the
+#     container's own or the caller's; `nbytes`; `field` its dtype (MEMBER_*: a bool part is MEMBER_BOOL 16, one byte
+#     each), rank and extents; a TEXT part's values are NUL-ended unless `offsets` != 0, then Arrow offsets (int64 when
+#     `wide`) into the caller's bytes). Nothing here is thread-safe on its own: the C library's process lock orders the
+#     calls of one container.
+"""THE NATIVE ANNDATA-COMPATIBLE CONTAINER: family SINGLE_CELL_DATA (80), the state `SingleCellData` (lane w630, task
+L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, item 5 and Design 3). One container for every language:
+an AnnData object's slots held by the core, behind the C interface (core/schema/single_cell_data.json; every
+language's class is generated from that schema), so a researcher reads, builds and keeps an AnnData-shaped dataset in
+C, C++, Rust, Go, Julia, MATLAB, R, Mojo, Lean or Python without Python. `adapters.h5ad.read_h5ad` answers one
+(formats/h5ad_entry.mojo: the file's elements MOVED in, no copy: `scd_from_h5ad`); lane w631's write_h5ad reads one
+through the accessors below.
+
+THE SLOTS (the `slot` word of every method; AnnData's attribute names): X, obs, var, obsm, varm, obsp, varp, layers,
+uns, raw.X, raw.var, raw.varm. Each holds ELEMENTS by `key` (a text). The key "" names the slot's own value: X itself
+(and raw.X), the index of a data frame slot (obs, var, raw.var). In obs / var / raw.var every other key is a column,
+in column order (the order the columns were read or first set); in obsm / varm / raw.varm / obsp / varp / layers a
+key names one matrix; in uns a key is the element's path below uns ("neighbors/params/n_neighbors").
+
+AN ELEMENT: its kind (AnnData's encoding-type words: array, numeric-scalar, string-array, string, csr_matrix,
+csc_matrix, categorical, nullable-integer, nullable-boolean, nullable-string-array; in uns also dict, a group, and
+dataframe, a data frame stored in uns) and its PARTS:
+  data        the values: a dense array in its own dtype and shape (any rank; a bool array is MEMBER_BOOL); a
+              sparse matrix's stored values; a categorical's codes (-1 a missing value); a nullable array's values;
+              a text column's values (TEXT); a data frame in uns: its index
+  indices     a sparse matrix's minor indices        indptr     a sparse matrix's pointers (major extent + 1)
+  categories  a categorical's categories (TEXT or numbers); a data frame in uns: its column order (TEXT)
+  mask        a nullable array's mask (bool, True = missing)
+  shape       the element's logical shape (a dense array's extents, a sparse matrix's (rows, columns), a text
+              column's [count]); ordered: a categorical's ordered flag.
+
+THE SHAPE RULE (AnnData's): the first element that states n_obs or n_vars fixes it (X: both; obs's index or a column:
+n_obs; var's: n_vars; raw.X / raw.var fix the raw width). X and every layer are (n_obs, n_vars); an obs column has
+n_obs values, a var column n_vars; obsm rows n_obs, varm rows n_vars; obsp (n_obs, n_obs), varp (n_vars, n_vars);
+raw.X (n_obs, n_raw), raw.var n_raw, raw.varm rows n_raw. A set that breaks it is refused in AnnData's words. One
+compare per element, never per value.
+
+OWNED AND BORROWED BUFFERS (capi/mojolearn_core.h OWNERSHIP AND LIFETIME: an input is borrowed for the call only,
+with named exceptions the caller opts into; this is one). By default (`copy` True) a part set from the caller's array
+is COPIED once at the set and OWNED by the container (a release given is called at once). With copy=False it is
+BORROWED (the mojolearn_dlpack_lend rule): the container keeps its address and descriptor (dtype, shape), never copies
+it to wrap it, and reads it in place; the caller keeps it alive and unchanged while the container holds it, and
+`release(release_context)`, when given (a C function pointer `void (*)(void *)` as an integer, 0 none), is called
+EXACTLY ONCE when the container lets the element go (the element set again, the element taken by get(take=True), the
+container freed), never on a refused set (the caller still owns its arrays then). Each set is its own lend: an array
+set under two keys, or into two containers, is let go (and released) once per set; setting a key again lets the
+element it replaces go first. An array the core CONVERTED for the call (another dtype, layout or stride:
+MemberCall.array_copied) is never borrowed: that part is made owned at the set (audit lane w630a: it died with the
+call and was read after it). A part MADE BY THE CORE (read_h5ad, a later operation's output) is OWNED.
+THE LIFETIME RULE PER LANGUAGE (core/schema/single_cell_data.json `set` says it in each language's docs): with the
+default every language is safe (the core's copy). copy=False: Python holds every array it lent on the object until
+the element's key is set again or the object is freed (python_template `keeps_arrays` / `keeps_unless`: nothing for
+the caller to do; a get(take=True) leaves the holding until then); C, C++, Rust, Mojo and Lean keep the array alive
+until the release is called or the container is freed; Julia keeps it referenced as long; R, MATLAB and Go keep the
+default (their glue lends an array for one call only: R's and MATLAB's may convert it, and cgo forbids C keeping an
+unpinned Go pointer past a call; r/mojolearn/R/single_cell.R passes copy = TRUE).
+
+A PART READ OUT (`get`) is a RESULT field of its own (exportable through mojolearn_result_dlpack / _arrow): an owned
+part is copied into it once (memcpy), or with take=True MOVED into it (no copy; the element leaves the container); a
+borrowed part is copied once (it stays the caller's). A borrowed text column in Arrow form (offsets + bytes) is
+written once as the RESULT's NUL-ended TEXT, split across the host's cores.
+
+TEXT COLUMNS cross as bytes, never one object per value: `data` U8 with `offsets` (Arrow utf8 / large_utf8: int32
+or int64, count + 1 values, the first need not be 0) or, without offsets, the core's own TEXT form (each value
+followed by one NUL byte, back to back); the same for categories with `category_offsets` (U8 categories without
+offsets are the NUL-ended form). A value holding a NUL byte is refused (the TEXT form cannot carry it).
+
+METHODS (admit methods, C59: `call.values` the finals in the schema's order, `call.arrays` the array block in its
+declared order; flags MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN, `call.block` the query):
+  q0 set(slot, key, data, indices, indptr, offsets, categories, category_offsets, mask; kind, shape, ordered,
+     copy, release, release_context) -> None
+  q1 get(slot, key, take) -> RESULT kind, data, indices, indptr, categories, mask, shape, ordered (an absent part:
+     an empty int64 field)
+  q2 keys(slot) -> RESULT keys (TEXT: the slot's element keys in order, "" first where the slot's own value is set)
+  q3 describe(container, modalities) -> RESULT contents (JSON: the `contents` formats/single_cell_plan.mojo reads,
+     under the container's slot names, single_cell_containers.json: what every front-end wrote by hand before)
+
+CARE (AGENTS.md "Care"; Andrew 2026-12-23: no call inside a loop). Per call: one store lookup, the finals read once,
+the element found through the container's index (a Dict made once per container at its first keyed call, kept in
+step by set; never a scan per call). Nothing runs per value except the copies a caller asks for (get, copy=True) and
+the one NUL check of a borrowed Arrow text column (a check that catches a wrong answer), each split across the
+host's cores. read_h5ad's fields are moved in by position (`H5adRead.starts`), no lookup by name. State: the store,
+one process slot by name (`MojolearnSingleCellDataStoreV1`): compiled into the C library only (its formats unit), so
+a second library in the process has its own handles. No device code: the same entry on every column and mode (a
+container holds host buffers; the operations that read it place them on their device)."""
+from std.memory import unsafe_memcpy
+from std.sys.info import size_of
+from std.collections import Dict
+from core.member_abi import (
+    MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
+    MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+)
+from core.member_dtypes import (
+    MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_DTYPE_MASK, MEMBER_ESTIMATOR, MEMBER_NONE, member_dtype_bytes,
+)
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
+)
+from core.member_store import MemberStore
+from core.admission_array import ADMIT_LAYOUT_COLUMN_MAJOR
+from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.native_json_value import (
+    JsonDoc, JSON_TRUE, json_parse, json_member, json_string, json_kind, json_add_bool, json_add_int, json_add_float,
+    json_add_string, json_add_array, json_add_object, json_push, json_put, json_write,
+)
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.py_str_repr import py_str_repr
+from formats.framework_tables_data import CONTAINERS_TABLE_JSON
+from formats.h5ad_read import H5adRead
+
+#: the family's number: its leaf core/member_family_single_cell_data.mojo (audit lane w630a: lane w622's form; was a
+#: literal 80 here and a PASS3_FAMILIES row in tools/ops/gen_member_schema.py, now read from the leaf by the tools)
+comptime SCD_FAMILY = MEMBER_FAMILY_SINGLE_CELL_DATA
+comptime SCD_KIND_DATA = 0
+
+# ---- the slots (module note, THE SLOTS)
+comptime SCD_SLOT_X = 0
+comptime SCD_SLOT_OBS = 1
+comptime SCD_SLOT_VAR = 2
+comptime SCD_SLOT_OBSM = 3
+comptime SCD_SLOT_VARM = 4
+comptime SCD_SLOT_OBSP = 5
+comptime SCD_SLOT_VARP = 6
+comptime SCD_SLOT_LAYERS = 7
+comptime SCD_SLOT_UNS = 8
+comptime SCD_SLOT_RAW_X = 9
+comptime SCD_SLOT_RAW_VAR = 10
+comptime SCD_SLOT_RAW_VARM = 11
+comptime SCD_SLOT_COUNT = 12
+comptime SCD_SLOT_WORDS = "X, obs, var, obsm, varm, obsp, varp, layers, uns, raw.X, raw.var, raw.varm"
+
+# ---- the element kinds (AnnData's encoding-type words)
+comptime SCD_ARRAY = 0
+comptime SCD_NUMERIC_SCALAR = 1
+comptime SCD_STRING_ARRAY = 2
+comptime SCD_STRING = 3
+comptime SCD_CSR = 4
+comptime SCD_CSC = 5
+comptime SCD_CATEGORICAL = 6
+comptime SCD_NULLABLE_INTEGER = 7
+comptime SCD_NULLABLE_BOOLEAN = 8
+comptime SCD_NULLABLE_STRING = 9
+comptime SCD_DICT = 10
+comptime SCD_DATAFRAME = 11
+comptime SCD_KIND_COUNT = 12
+
+# ---- the queries
+comptime SCD_Q_SET = 0
+comptime SCD_Q_GET = 1
+comptime SCD_Q_KEYS = 2
+comptime SCD_Q_DESCRIBE = 3
+
+# ---- the finals' positions (core/schema/single_cell_data.json, each method's params in order)
+comptime _SET_SLOT = 0
+comptime _SET_KEY = 1
+comptime _SET_KIND = 2
+comptime _SET_SHAPE = 3
+comptime _SET_ORDERED = 4
+comptime _SET_COPY = 5
+comptime _SET_RELEASE = 6
+comptime _SET_CONTEXT = 7
+comptime _GET_SLOT = 0
+comptime _GET_KEY = 1
+comptime _GET_TAKE = 2
+comptime _KEYS_SLOT = 0
+comptime _DESCRIBE_CONTAINER = 0
+comptime _DESCRIBE_MODALITIES = 1
+# ---- the set's array block, in its declared order
+comptime _A_DATA = 0
+comptime _A_INDICES = 1
+comptime _A_INDPTR = 2
+comptime _A_OFFSETS = 3
+comptime _A_CATEGORIES = 4
+comptime _A_CATEGORY_OFFSETS = 5
+comptime _A_MASK = 6
+
+comptime _CAPABILITIES = MEMBER_CAN_PREDICT
+comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+#: a release callback: void (*)(void *) (core/interchange_out.mojo ExportCallback's form)
+comptime ScdRelease = def(Int) thin abi("C") -> NoneType
+#: the separator of the index's keys (slot word, unit separator, key: no key or slot word holds it)
+comptime _KEY_JOIN = "\x1f"
+
+
+def scd_slot_word(slot: Int) -> String:
+    if slot == SCD_SLOT_X:
+        return String("X")
+    if slot == SCD_SLOT_OBS:
+        return String("obs")
+    if slot == SCD_SLOT_VAR:
+        return String("var")
+    if slot == SCD_SLOT_OBSM:
+        return String("obsm")
+    if slot == SCD_SLOT_VARM:
+        return String("varm")
+    if slot == SCD_SLOT_OBSP:
+        return String("obsp")
+    if slot == SCD_SLOT_VARP:
+        return String("varp")
+    if slot == SCD_SLOT_LAYERS:
+        return String("layers")
+    if slot == SCD_SLOT_UNS:
+        return String("uns")
+    if slot == SCD_SLOT_RAW_X:
+        return String("raw.X")
+    if slot == SCD_SLOT_RAW_VAR:
+        return String("raw.var")
+    return String("raw.varm")
+
+
+def scd_slot_code(word: String) raises -> Int:
+    """A slot word (module note, THE SLOTS) as its code; refused in words naming every slot. Once per call."""
+    for s in range(SCD_SLOT_COUNT):  # small-loop(the twelve slot words, once per call)
+        if scd_slot_word(s) == word:
+            return s
+    raise Error("ValueError: SingleCellData: slot must be one of " + String(SCD_SLOT_WORDS) + ", got "
+        + py_str_repr(word))
+
+
+def scd_kind_word(kind: Int) -> String:
+    if kind == SCD_ARRAY:
+        return String("array")
+    if kind == SCD_NUMERIC_SCALAR:
+        return String("numeric-scalar")
+    if kind == SCD_STRING_ARRAY:
+        return String("string-array")
+    if kind == SCD_STRING:
+        return String("string")
+    if kind == SCD_CSR:
+        return String("csr_matrix")
+    if kind == SCD_CSC:
+        return String("csc_matrix")
+    if kind == SCD_CATEGORICAL:
+        return String("categorical")
+    if kind == SCD_NULLABLE_INTEGER:
+        return String("nullable-integer")
+    if kind == SCD_NULLABLE_BOOLEAN:
+        return String("nullable-boolean")
+    if kind == SCD_NULLABLE_STRING:
+        return String("nullable-string-array")
+    if kind == SCD_DICT:
+        return String("dict")
+    return String("dataframe")
+
+
+def scd_kind_code(word: String) raises -> Int:
+    for k in range(SCD_KIND_COUNT):  # small-loop(the twelve kind words, once per element)
+        if scd_kind_word(k) == word:
+            return k
+    raise Error("ValueError: SingleCellData: kind must be one of array, numeric-scalar, string-array, string, "
+        + "csr_matrix, csc_matrix, categorical, nullable-integer, nullable-boolean, nullable-string-array, dict, "
+        + "dataframe, got " + py_str_repr(word))
+
+
+def _is_text_kind(kind: Int) -> Bool:
+    return kind == SCD_STRING_ARRAY or kind == SCD_STRING or kind == SCD_NULLABLE_STRING
+
+
+def _is_sparse(kind: Int) -> Bool:
+    return kind == SCD_CSR or kind == SCD_CSC
+
+
+# ---------------------------------------------------------------------------------------------------- the parts
+
+struct ScdBuf(Movable):
+    """One part of an element (module note, AN ELEMENT). `field` describes it (dtype, rank, rows, cols, shape: the
+    RESULT field it is read out as) and, OWNED, holds its bytes; BORROWED (`lent` != 0) `field.data` is empty and the
+    bytes are the caller's at `lent`. `nbytes` the part's bytes (a TEXT part: its values' bytes as stored: NUL-ended,
+    or the Arrow values' bytes when `offsets` is the caller's offsets array, `wide` int64)."""
+    var field: ResultArray
+    var lent: Int
+    var nbytes: Int
+    var offsets: Int
+    var wide: Bool
+    var present: Bool
+
+    def __init__(out self):
+        self.field = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
+        self.lent = 0
+        self.nbytes = 0
+        self.offsets = 0
+        self.wide = False
+        self.present = False
+
+    def address(self) -> Int:
+        """The part's first byte (owned: its own bytes; borrowed: the caller's)."""
+        if self.lent != 0:
+            return self.lent
+        return Int(self.field.data.unsafe_ptr())
+
+    def count(self) -> Int:
+        """The part's element count (a TEXT part: its value count)."""
+        return self.field.count() if self.present else 0
+
+
+def scd_owned(var field: ResultArray) -> ScdBuf:
+    """An OWNED part over `field` (moved in, never copied)."""
+    var b = ScdBuf()
+    b.nbytes = field.byte_count()
+    b.field = field^
+    b.present = True
+    return b^
+
+
+def _described(dtype: Int, shape: List[Int]) -> ResultArray:
+    """A field descriptor of `shape` in `dtype` with no bytes (a borrowed part's): rank len(shape), rows / cols as
+    core/result_array.mojo `result_shaped` makes them."""
+    var rank = len(shape)
+    var rows = shape[0] if rank > 0 else 1
+    var cols = 0
+    if rank >= 2:
+        cols = 1
+        for k in range(1, rank):  # small-loop(the part's axes: at most 8)
+            cols *= shape[k]
+    var f = ResultArray(String(""), dtype, rank, rows, cols, List[UInt8]())
+    if rank > 2:
+        f.shape = shape.copy()
+    return f^
+
+
+struct ScdElement(Movable):
+    """One element (module note, AN ELEMENT). `live` False once taken (get(take=True)): kept in place so no position
+    moves; `release` / `context` the caller's release of a set's borrowed parts (0: none, or owned)."""
+    var slot: Int
+    var key: String
+    var kind: Int
+    var live: Bool
+    var shape: List[Int]
+    var ordered: Bool
+    var data: ScdBuf
+    var indices: ScdBuf
+    var indptr: ScdBuf
+    var categories: ScdBuf
+    var mask: ScdBuf
+    var release: Int
+    var context: Int
+
+    def __init__(out self, slot: Int, var key: String, kind: Int):
+        self.slot = slot
+        self.key = key^
+        self.kind = kind
+        self.live = True
+        self.shape = List[Int]()
+        self.ordered = False
+        self.data = ScdBuf()
+        self.indices = ScdBuf()
+        self.indptr = ScdBuf()
+        self.categories = ScdBuf()
+        self.mask = ScdBuf()
+        self.release = 0
+        self.context = 0
+
+
+def _let_go(mut e: ScdElement):
+    """The container lets element `e`'s borrowed parts go: the caller's release, EXACTLY ONCE (module note); the
+    word is cleared first so no path calls it twice. Never raises."""
+    var code = e.release
+    e.release = 0
+    if code != 0:
+        var word = code
+        var callback = UnsafePointer(to=word).bitcast[ScdRelease]()[]
+        _ = word
+        callback(e.context)
+
+
+struct ScdState(Movable, Defaultable):
+    """A container: its elements in the order read or first set, n_obs / n_vars / the raw width (-1 until an element
+    states them), and the index (slot, key) -> position, made once at the first keyed call (`indexed`) and kept in
+    step by every set after it."""
+    var elements: List[ScdElement]
+    var n_obs: Int
+    var n_vars: Int
+    var n_raw: Int
+    var index: Dict[String, Int]
+    var indexed: Bool
+
+    def __init__(out self):
+        self.elements = List[ScdElement]()
+        self.n_obs = -1
+        self.n_vars = -1
+        self.n_raw = -1
+        self.index = Dict[String, Int]()
+        self.indexed = False
+
+
+comptime _STORE = MemberStore[ScdState, "MojolearnSingleCellDataStoreV1", 1, "SINGLE_CELL_DATA"]
+comptime _StatePtr = MutPointer[ScdState, MutUntrackedOrigin]
+
+
+def _name(slot: Int, key: String) -> String:
+    return scd_slot_word(slot) + _KEY_JOIN + key
+
+
+def _find(mut s: ScdState, slot: Int, key: String) raises -> Int:
+    """The live element (slot, key)'s position, or -1. The index is made here once per container (one pass over its
+    elements), then read: one Dict lookup per call."""
+    if not s.indexed:
+        s.index = Dict[String, Int]()
+        for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per container
+            if s.elements[i].live:
+                s.index[_name(s.elements[i].slot, s.elements[i].key)] = i
+        s.indexed = True
+    var name = _name(slot, key)
+    if name not in s.index:
+        return -1
+    var at = s.index[name]
+    if not s.elements[at].live:
+        return -1
+    return at
+
+
+def _put(mut s: ScdState, var e: ScdElement) raises:
+    """Element `e` into the container: in the place of a live element of its (slot, key), whose borrowed parts are let
+    go once, else appended (a new column at the end of its frame's column order)."""
+    var at = _find(s, e.slot, e.key)
+    if at >= 0:
+        _let_go(s.elements[at])
+        s.elements[at] = e^
+        return
+    var name = _name(e.slot, e.key)
+    s.elements.append(e^)
+    s.index[name] = len(s.elements) - 1
+
+
+# ---------------------------------------------------------------------------------------------------- the shape rule
+
+def _dims_refusal(slot: Int, key: String, what: String, want: Int, got: Int) -> Error:
+    """AnnData's words for a dimension that does not match (anndata/_core/aligned_mapping.py, anndata.py)."""
+    var shown = scd_slot_word(slot) + ("" if key.byte_length() == 0 else "['" + key + "']")
+    return Error("ValueError: Value passed for key " + py_str_repr(key) + " is of incorrect shape. Values of "
+        + scd_slot_word(slot) + " must match dimensions " + what + " of parent. Value had shape (" + String(got)
+        + ",) while it should have had (" + String(want) + ",). (" + shown + ")")
+
+
+def _fix(mut held: Int, got: Int, slot: Int, key: String, what: String) raises:
+    """`held` fixed to `got` by the first element that states it, then required equal."""
+    if held < 0:
+        held = got
+    elif held != got:
+        raise _dims_refusal(slot, key, what, held, got)
+
+
+def _rows_cols(e: ScdElement) -> Tuple[Int, Int]:
+    """The element's rows and columns (a vector or text column: (count, 0); a scalar (0, 0))."""
+    if len(e.shape) == 0:
+        return (0, 0)
+    if len(e.shape) == 1:
+        return (e.shape[0], 0)
+    return (e.shape[0], e.shape[1])
+
+
+def _check_shape(mut s: ScdState, e: ScdElement) raises:
+    """THE SHAPE RULE (module note) for element `e`: once per element, no read of a value. All or nothing (audit lane
+    w630a): the dimensions are fixed on copies and stored only when every check passed, so a refused element (an obsp
+    entry of two different extents, an X whose rows fit and columns do not) fixes none of them."""
+    var n_obs = s.n_obs
+    var n_vars = s.n_vars
+    var n_raw = s.n_raw
+    _check_dims(n_obs, n_vars, n_raw, e)
+    s.n_obs = n_obs
+    s.n_vars = n_vars
+    s.n_raw = n_raw
+
+
+def _check_dims(mut n_obs: Int, mut n_vars: Int, mut n_raw: Int, e: ScdElement) raises:
+    """`_check_shape`'s body over copies of the container's three dimensions (no element value is read)."""
+    if e.slot == SCD_SLOT_UNS:
+        return
+    var rc = _rows_cols(e)
+    var rows = rc[0]
+    var cols = rc[1]
+    var matrix = len(e.shape) == 2
+    if e.slot == SCD_SLOT_X or e.slot == SCD_SLOT_LAYERS:
+        if not matrix:
+            raise Error("ValueError: SingleCellData: " + scd_slot_word(e.slot) + " must be a two-dimensional array "
+                + "or sparse matrix, got " + String(len(e.shape)) + " dimensions")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_vars, cols, e.slot, e.key, "1")
+    elif e.slot == SCD_SLOT_RAW_X:
+        if not matrix:
+            raise Error("ValueError: SingleCellData: raw.X must be a two-dimensional array or sparse matrix")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_raw, cols, e.slot, e.key, "1")
+    elif e.slot == SCD_SLOT_OBS:
+        if len(e.shape) != 1:
+            raise Error("ValueError: SingleCellData: an obs column or index is one-dimensional, got "
+                + String(len(e.shape)) + " dimensions")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_VAR:
+        if len(e.shape) != 1:
+            raise Error("ValueError: SingleCellData: a var column or index is one-dimensional, got "
+                + String(len(e.shape)) + " dimensions")
+        _fix(n_vars, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_RAW_VAR:
+        if len(e.shape) != 1:
+            raise Error("ValueError: SingleCellData: a raw.var column or index is one-dimensional")
+        _fix(n_raw, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_OBSM:
+        if len(e.shape) < 1:
+            raise Error("ValueError: SingleCellData: an obsm entry has at least one dimension")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_VARM:
+        if len(e.shape) < 1:
+            raise Error("ValueError: SingleCellData: a varm entry has at least one dimension")
+        _fix(n_vars, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_RAW_VARM:
+        if len(e.shape) < 1:
+            raise Error("ValueError: SingleCellData: a raw.varm entry has at least one dimension")
+        _fix(n_raw, rows, e.slot, e.key, "0")
+    elif e.slot == SCD_SLOT_OBSP:
+        if not matrix:
+            raise Error("ValueError: SingleCellData: an obsp entry is a two-dimensional array or sparse matrix")
+        _fix(n_obs, rows, e.slot, e.key, "0")
+        _fix(n_obs, cols, e.slot, e.key, "1")
+    elif e.slot == SCD_SLOT_VARP:
+        if not matrix:
+            raise Error("ValueError: SingleCellData: a varp entry is a two-dimensional array or sparse matrix")
+        _fix(n_vars, rows, e.slot, e.key, "0")
+        _fix(n_vars, cols, e.slot, e.key, "1")
+
+
+# ---------------------------------------------------------------------------------------------------- the call
+
+struct _Arr(Copyable, Movable):
+    """One array of the set's block: its address (0: not given), its dtype code and extents, and `copied`: the address
+    is the core's conversion of the caller's array for this call (another dtype, layout or stride:
+    MemberCall.array_copied, core/member_array_block.mojo THE LIFETIME RULE), which dies with the call, so it is never
+    borrowed (audit lane w630a)."""
+    var address: Int
+    var dtype: Int
+    var shape: List[Int]
+    var copied: Bool
+    var colmajor: Bool
+
+    def __init__(out self):
+        self.address = 0
+        self.dtype = -1
+        self.shape = List[Int]()
+        self.copied = False
+        self.colmajor = False
+
+    def given(self) -> Bool:
+        return self.address != 0
+
+    def count(self) -> Int:
+        var n = 1
+        for k in range(len(self.shape)):  # small-loop(the array's axes: at most 8)
+            n *= self.shape[k]
+        return n
+
+
+def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
+    """Array `i` of the call's block (C54 / C59: borrowed for the call; a set with copy=False keeps the address). A
+    dense column-major matrix (the admission's ADMIT_LAYOUT_COLUMN_MAJOR: R's matrices, a Fortran-order NumPy array,
+    taken by pointer) is marked `colmajor` and laid out in C order once at the set (`_numbers`; audit lane w630a: it
+    was refused, so every R matrix was); any other layout bit is refused (a sparse descriptor: give a sparse matrix as
+    data, indices and indptr). Its element type must be a number or bool. Once per array per call."""
+    var a = _Arr()
+    if i >= call[].array_count or call[].arrays == 0:
+        return a^
+    var address = _IntP(unsafe_from_address=call[].arrays)[i]
+    if address == 0:
+        return a^
+    var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[i]) if call[].array_dtypes != 0 else MEMBER_F32
+    var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[i]) if call[].array_ranks != 0 else 0
+    var layout = word & ~MEMBER_DTYPE_MASK
+    if layout == ADMIT_LAYOUT_COLUMN_MAJOR and rank == 2:
+        a.colmajor = True
+    elif layout != 0:
+        raise Error("TypeError: SingleCellData.set: " + what + " must be a dense array (row-major, or a column-major "
+            + "matrix); give a sparse matrix as data, indices and indptr")
+    var dtype = word & MEMBER_DTYPE_MASK
+    if member_dtype_bytes(dtype) == 0 or dtype == RESULT_DTYPE_TEXT or dtype == MEMBER_ESTIMATOR or dtype == MEMBER_NONE:
+        raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
+            + ", which is no number or bool")
+    if rank > 0:
+        var extents = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].array_shapes)[i])
+        for k in range(rank):  # small-loop(the array's axes: at most 8)
+            a.shape.append(Int(extents[k]))
+    a.address = address
+    a.dtype = dtype
+    a.copied = call[].array_is_copy(i)  # (one bit test)
+    return a^
+
+
+def _value(call: _CallPtr, i: Int) raises -> MutPointer[SchemaValue, MutUntrackedOrigin]:
+    """Final `i` in place (no copy). Valid for the call."""
+    if i < 0 or i >= call[].value_count or call[].values == 0:
+        raise Error("member ABI: a SingleCellData method reads value " + String(i) + " of " + String(call[].value_count))
+    return MutPointer[SchemaValue, MutUntrackedOrigin](unsafe_from_address=call[].values + i * size_of[SchemaValue]())
+
+
+def _text(call: _CallPtr, i: Int, what: String) raises -> String:
+    var p = _value(call, i)
+    if p[].kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: SingleCellData: " + what + " must be a str")
+    return p[].text.copy()
+
+
+def _given(call: _CallPtr, i: Int) raises -> Bool:
+    return _value(call, i)[].kind != SCHEMA_VALUE_NONE
+
+
+def _flag(call: _CallPtr, i: Int, what: String) raises -> Bool:
+    var p = _value(call, i)
+    if p[].kind != SCHEMA_VALUE_BOOL:
+        raise Error("TypeError: SingleCellData: " + what + " must be a bool")
+    return p[].integer != 0
+
+
+def _word(call: _CallPtr, i: Int, what: String) raises -> Int:
+    """An int final (a release pointer or its context: the C caller's address as an integer)."""
+    var p = _value(call, i)
+    if p[].kind == SCHEMA_VALUE_NONE:
+        return 0
+    if p[].kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: SingleCellData.set: " + what + " must be an int (an address, 0 for none)")
+    return Int(p[].integer)
+
+
+# ---------------------------------------------------------------------------------------------------- text columns
+
+def _nul_count(address: Int, nbytes: Int) raises -> Int:
+    """The value count of a NUL-ended TEXT form at `address`: its NUL bytes, the last byte a NUL. One pass (the
+    count the shape rule needs), split across the host's cores."""
+    if nbytes == 0:
+        return 0
+    var p = _U8P(unsafe_from_address=address)
+    if p[nbytes - 1] != 0:
+        raise Error("ValueError: SingleCellData.set: a text column without offsets is its values each followed by a "
+            + "NUL byte; the last byte is not NUL")
+    var tasks = max(host_predict_task_count_work(nbytes, nbytes), 1)
+    var chunk = host_predict_chunk(nbytes, tasks)
+    var counts = List[Int](length=tasks, fill=0)
+    var at = Int(counts.unsafe_ptr())
+
+    def _task(t: Int) {imm address, imm nbytes, imm chunk, imm at}:
+        var src = _U8P(unsafe_from_address=address)
+        var n = 0
+        for b in range(t * chunk, min(nbytes, t * chunk + chunk)):  # this task's bytes
+            if src[b] == 0:
+                n += 1
+        _IntP(unsafe_from_address=at)[t] = n
+
+    if tasks <= 1:
+        _task(0)
+    else:
+        host_parallelize(_task, tasks)
+    var total = 0
+    for t in range(tasks):  # small-loop(the tasks' counts)
+        total += counts[t]
+    return total
+
+
+def _offset_at(offsets: Int, wide: Bool, i: Int) -> Int:
+    if wide:
+        return Int(_I64P(unsafe_from_address=offsets)[i])
+    return Int(_I32P(unsafe_from_address=offsets)[i])
+
+
+def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
+    """A BORROWED Arrow text column (module note, TEXT COLUMNS): `bytes` U8, `offsets` int32 / int64 of count + 1
+    nondecreasing values inside the bytes. Refused: a NUL byte among the values (one pass over them, split across the
+    host's cores: the check that the TEXT form can carry them)."""
+    if offsets.dtype != MEMBER_I32 and offsets.dtype != MEMBER_I64:
+        raise Error("TypeError: SingleCellData.set: " + what + " offsets must be int32 or int64")
+    if bytes.dtype != MEMBER_U8:
+        raise Error("TypeError: SingleCellData.set: a text column's bytes are uint8 (" + what + ")")
+    var n = offsets.count() - 1
+    if n < 0:
+        raise Error("ValueError: SingleCellData.set: " + what + " offsets hold count + 1 values; got none")
+    var wide = offsets.dtype == MEMBER_I64
+    var first = _offset_at(offsets.address, wide, 0)
+    var last = _offset_at(offsets.address, wide, n)
+    if first < 0 or last < first or last > bytes.count():
+        raise Error("ValueError: SingleCellData.set: " + what + " offsets run from " + String(first) + " to "
+            + String(last) + ", outside the " + String(bytes.count()) + " bytes")
+    var span = last - first
+    if span > 0:
+        var base = bytes.address + first
+        var tasks = max(host_predict_task_count_work(span, span), 1)
+        var chunk = host_predict_chunk(span, tasks)
+        var bad = List[Int](length=tasks, fill=0)
+        var at = Int(bad.unsafe_ptr())
+
+        def _task(t: Int) {imm base, imm span, imm chunk, imm at}:
+            var src = _U8P(unsafe_from_address=base)
+            for b in range(t * chunk, min(span, t * chunk + chunk)):  # this task's bytes
+                if src[b] == 0:
+                    _IntP(unsafe_from_address=at)[t] = 1
+                    return
+
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+        for t in range(tasks):  # small-loop(the tasks' flags)
+            if bad[t] != 0:
+                raise Error("ValueError: SingleCellData.set: a value of " + what + " holds a NUL byte, which a text "
+                    + "column cannot carry")
+    var b = ScdBuf()
+    var shape: List[Int] = [n]
+    b.field = _described(RESULT_DTYPE_TEXT, shape)
+    b.lent = bytes.address
+    b.nbytes = span
+    b.offsets = offsets.address
+    b.wide = wide
+    b.present = True
+    return b^
+
+
+def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
+    """A BORROWED text column in the core's own TEXT form (each value NUL-ended, back to back)."""
+    if bytes.dtype != MEMBER_U8:
+        raise Error("TypeError: SingleCellData.set: a text column's bytes are uint8 (" + what + ")")
+    var nbytes = bytes.count()
+    var n = _nul_count(bytes.address, nbytes)
+    var b = ScdBuf()
+    var shape: List[Int] = [n]
+    b.field = _described(RESULT_DTYPE_TEXT, shape)
+    b.lent = bytes.address
+    b.nbytes = nbytes
+    b.present = True
+    return b^
+
+
+def _numbers(a: _Arr) -> ScdBuf:
+    """A BORROWED numeric part: the caller's array as it is (its dtype, its shape); a column-major matrix an OWNED part
+    in C order (`_c_order`, one pass: the container's parts are row-major)."""
+    if a.colmajor:
+        return _c_order(a)
+    var b = ScdBuf()
+    b.field = _described(a.dtype, a.shape)
+    b.lent = a.address
+    b.nbytes = a.count() * member_dtype_bytes(a.dtype)
+    b.present = True
+    return b^
+
+
+def _c_order(a: _Arr) -> ScdBuf:
+    """A column-major (rows, cols) matrix as an OWNED row-major part: element (i, j) from src[j * rows + i] to
+    dst[i * cols + j], split by rows across the host's cores (the one copy the layout needs; the element width chosen
+    once per task, never per element). Audit lane w630a."""
+    var rows = a.shape[0]
+    var cols = a.shape[1]
+    var width = member_dtype_bytes(a.dtype)
+    var n = rows * cols
+    var bytes = List[UInt8](unsafe_uninit_length=max(n * width, 8))  # every element is written below
+    if n > 0:
+        var dst = Int(bytes.unsafe_ptr())
+        var src = a.address
+        var tasks = max(host_predict_task_count_work(rows, n), 1)
+        var chunk = host_predict_chunk(rows, tasks)
+
+        def _task(t: Int) {imm dst, imm src, imm rows, imm cols, imm width, imm chunk}:
+            var lo = t * chunk
+            var hi = min(rows, lo + chunk)
+            if width == 8:
+                var d8 = _I64P(unsafe_from_address=dst)
+                var s8 = _I64P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d8[i * cols + j] = s8[j * rows + i]
+            elif width == 4:
+                var d4 = _I32P(unsafe_from_address=dst)
+                var s4 = _I32P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d4[i * cols + j] = s4[j * rows + i]
+            elif width == 2:
+                var d2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=dst)
+                var s2 = MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        d2[i * cols + j] = s2[j * rows + i]
+            else:
+                # one byte, or any other width byte by byte
+                var d1 = _U8P(unsafe_from_address=dst)
+                var s1 = _U8P(unsafe_from_address=src)
+                for i in range(lo, hi):  # this task's rows
+                    for j in range(cols):  # one row's elements
+                        for b in range(width):  # small-loop(one element's bytes)
+                            d1[(i * cols + j) * width + b] = s1[(j * rows + i) * width + b]
+
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    var f = _described(a.dtype, a.shape)
+    f.data = bytes^
+    return scd_owned(f^)
+
+
+# ---------------------------------------------------------------------------------------------------- read out
+
+def _empty(var name: String) -> ResultArray:
+    """An absent part: an int64 field of no element."""
+    return ResultArray(name^, MEMBER_I64, 1, 0, 0, List[UInt8]())
+
+
+def _copy_bytes(dst: Int, src: Int, n: Int):
+    """`n` bytes from `src` to `dst`, split across the host's cores past the grain (a copy a caller asked for)."""
+    if n <= 0:
+        return
+    var tasks = max(host_predict_task_count_work(n, n // 8), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _task(t: Int) {imm dst, imm src, imm n, imm chunk}:
+        var lo = t * chunk
+        var hi = min(n, lo + chunk)
+        if hi > lo:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + lo), src=_U8P(unsafe_from_address=src + lo),
+                          count=hi - lo)
+
+    if tasks <= 1:
+        _task(0)
+    else:
+        host_parallelize(_task, tasks)
+
+
+def _arrow_out(b: ScdBuf, var name: String) -> ResultArray:
+    """A borrowed Arrow text column as the RESULT's NUL-ended TEXT: value i's bytes land at (its offset - the first
+    offset) + i, then its NUL: no scan, each task its values."""
+    var n = b.field.rows
+    var total = b.nbytes + n
+    var bytes = List[UInt8](unsafe_uninit_length=total)  # every byte is written below
+    if n > 0:
+        var dst = Int(bytes.unsafe_ptr())
+        var src = b.lent
+        var offsets = b.offsets
+        var wide = b.wide
+        var first = _offset_at(offsets, wide, 0)
+        var tasks = max(host_predict_task_count_work(n, total), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def _task(t: Int) {imm dst, imm src, imm offsets, imm wide, imm first, imm n, imm chunk}:
+            for i in range(t * chunk, min(n, t * chunk + chunk)):  # this task's values
+                var lo = _offset_at(offsets, wide, i)
+                var hi = _offset_at(offsets, wide, i + 1)
+                var at = dst + (lo - first) + i
+                if hi > lo:
+                    unsafe_memcpy(dest=_U8P(unsafe_from_address=at), src=_U8P(unsafe_from_address=src + lo),
+                                  count=hi - lo)
+                _U8P(unsafe_from_address=at + (hi - lo))[] = 0
+
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, n, 0, bytes^)
+
+
+def _read_out(mut b: ScdBuf, var name: String, take: Bool) -> ResultArray:
+    """Part `b` as the RESULT field `name` (module note, A PART READ OUT): owned and taken, moved (no copy); owned,
+    copied once; borrowed, copied once (an Arrow text column written as the NUL-ended TEXT)."""
+    if not b.present:
+        return _empty(name^)
+    if b.lent == 0:
+        if take:
+            var moved = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
+            swap(moved, b.field)
+            b.present = False
+            moved.name = name^
+            return moved^
+        var copied = b.field.copy()
+        copied.name = name^
+        return copied^
+    if b.offsets != 0:
+        return _arrow_out(b, name^)
+    var n = b.nbytes
+    var bytes = List[UInt8](unsafe_uninit_length=n if b.field.dtype == RESULT_DTYPE_TEXT else max(n, 8))
+    _copy_bytes(Int(bytes.unsafe_ptr()), b.lent, n)
+    _ = len(bytes)  # written through its address above
+    var f = ResultArray(name^, b.field.dtype, b.field.rank, b.field.rows, b.field.cols, bytes^)
+    f.shape = b.field.shape.copy()
+    return f^
+
+
+def _owned_copy(mut b: ScdBuf):
+    """copy=True: part `b` made the container's own (one copy of the caller's bytes, as a read out makes it)."""
+    if not b.present or b.lent == 0:
+        return
+    var f = _read_out(b, String(""), False)
+    b = scd_owned(f^)
+
+
+def _text_field(var name: String, items: List[String]) -> ResultArray:
+    """A TEXT field of `items` (each NUL-ended)."""
+    var total = 0
+    for i in range(len(items)):  # small-loop(a slot's keys: one per element, once per keys call)
+        total += items[i].byte_length() + 1
+    var bytes = List[UInt8](capacity=total)
+    for i in range(len(items)):  # small-loop(a slot's keys)
+        var view = items[i].as_bytes()
+        for k in range(len(view)):  # small-loop(one key's bytes)
+            bytes.append(view[k])
+        bytes.append(UInt8(0))
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, len(items), 0, bytes^)
+
+
+def _int_field(var name: String, values: List[Int], scalar: Bool) -> ResultArray:
+    var bytes = List[UInt8](length=max(len(values), 1) * 8, fill=UInt8(0))
+    var p = _I64P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a shape's extents)
+        p[i] = Int64(values[i])
+    if scalar:
+        return ResultArray(name^, MEMBER_I64, 0, 1, 0, bytes^)
+    return ResultArray(name^, MEMBER_I64, 1, len(values), 0, bytes^)
+
+
+def _sink(call: _CallPtr) raises -> MutPointer[List[ResultArray], MutUntrackedOrigin]:
+    if call[].result_sink == 0:
+        raise Error("member ABI: a SingleCellData method answers in a RESULT; the call kept none")
+    return MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=call[].result_sink)
+
+
+# ---------------------------------------------------------------------------------------------------- set
+
+def _set(s: _StatePtr, call: _CallPtr) raises:
+    """q0 set (module note): the element built from the caller's arrays (BORROWED: their addresses kept, no copy),
+    its kind given or stated by the parts given, the shape rule checked, then put in place."""
+    var slot = scd_slot_code(_text(call, _SET_SLOT, "slot"))
+    var key = _text(call, _SET_KEY, "key")
+    var data = _array(call, _A_DATA, "data")
+    var indices = _array(call, _A_INDICES, "indices")
+    var indptr = _array(call, _A_INDPTR, "indptr")
+    var offsets = _array(call, _A_OFFSETS, "offsets")
+    var categories = _array(call, _A_CATEGORIES, "categories")
+    var category_offsets = _array(call, _A_CATEGORY_OFFSETS, "category_offsets")
+    var mask = _array(call, _A_MASK, "mask")
+    if not data.given():
+        raise Error("TypeError: SingleCellData.set() missing 1 required positional argument: 'data'")
+    # the kind: given, else stated by the parts given (one rule, read once)
+    var kind: Int
+    if _given(call, _SET_KIND):
+        kind = scd_kind_code(_text(call, _SET_KIND, "kind"))
+    elif indptr.given():
+        kind = SCD_CSR
+    elif categories.given():
+        kind = SCD_CATEGORICAL
+    elif mask.given():
+        kind = SCD_NULLABLE_STRING if offsets.given() else (
+            SCD_NULLABLE_BOOLEAN if data.dtype == MEMBER_BOOL else SCD_NULLABLE_INTEGER)
+    elif offsets.given():
+        kind = SCD_STRING_ARRAY
+    elif len(data.shape) == 0:
+        kind = SCD_NUMERIC_SCALAR
+    else:
+        kind = SCD_ARRAY
+    if kind == SCD_DICT:
+        raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): set "
+            + "the members")
+    if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
+        raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
+            + "the container's frames (set their columns)")
+    var frame = slot == SCD_SLOT_OBS or slot == SCD_SLOT_VAR or slot == SCD_SLOT_RAW_VAR
+    if (slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X) and key.byte_length() != 0:
+        raise Error("ValueError: SingleCellData.set: " + scd_slot_word(slot) + " holds one matrix: its key is '', got "
+            + py_str_repr(key))
+    if not frame and slot != SCD_SLOT_X and slot != SCD_SLOT_RAW_X and key.byte_length() == 0:
+        raise Error("ValueError: SingleCellData.set: an element of " + scd_slot_word(slot) + " needs a key")
+    var e = ScdElement(slot, key.copy(), kind)
+    e.ordered = _flag(call, _SET_ORDERED, "ordered")
+    if _is_sparse(kind):
+        if not indices.given() or not indptr.given():
+            raise Error("TypeError: SingleCellData.set: a sparse matrix needs data, indices and indptr")
+        if (indices.dtype != MEMBER_I32 and indices.dtype != MEMBER_I64) or (
+                indptr.dtype != MEMBER_I32 and indptr.dtype != MEMBER_I64):
+            raise Error("TypeError: SingleCellData.set: a sparse matrix's indices and indptr are int32 or int64")
+        if not _given(call, _SET_SHAPE):
+            raise Error("TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)")
+        var sv = _value(call, _SET_SHAPE)
+        if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
+            raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
+        var rows = Int(sv[].numbers[0])
+        var cols = Int(sv[].numbers[1])
+        if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
+            raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
+                + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+        var major = rows if kind == SCD_CSR else cols
+        if indptr.count() != major + 1:
+            raise Error("ValueError: index pointer size " + String(indptr.count()) + " should be " + String(major + 1))
+        if indices.count() != data.count():
+            raise Error("ValueError: indices and data should have the same size")
+        e.shape = [rows, cols]
+        e.data = _numbers(data)
+        e.indices = _numbers(indices)
+        e.indptr = _numbers(indptr)
+    elif _is_text_kind(kind):
+        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        if kind == SCD_STRING and e.data.count() != 1:
+            raise Error("ValueError: SingleCellData.set: kind 'string' holds one value, got " + String(e.data.count()))
+        if kind != SCD_STRING:
+            e.shape.append(e.data.count())
+    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8):
+        # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
+        # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
+        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        e.shape.append(e.data.count())
+    else:
+        if offsets.given():
+            raise Error("TypeError: SingleCellData.set: offsets are given with a text column only (kind "
+                + py_str_repr(scd_kind_word(kind)) + ")")
+        e.data = _numbers(data)
+        e.shape = data.shape.copy()
+    if kind == SCD_CATEGORICAL or kind == SCD_DATAFRAME:
+        if not categories.given():
+            raise Error("TypeError: SingleCellData.set: a categorical needs its categories (a data frame in uns its "
+                + "column order)")
+        if len(data.shape) != 1:
+            raise Error("ValueError: SingleCellData.set: a categorical's codes are one-dimensional")
+        var codes = data.dtype
+        if kind == SCD_CATEGORICAL and not (codes == MEMBER_I8 or codes == MEMBER_I16 or codes == MEMBER_I32
+                                            or codes == MEMBER_I64):
+            raise Error("TypeError: SingleCellData.set: a categorical's codes are signed integers (-1 a missing "
+                + "value)")
+        if category_offsets.given():
+            e.categories = _arrow_text(categories, category_offsets, "categories")
+        elif categories.dtype == MEMBER_U8:
+            e.categories = _nul_text(categories, "categories")
+        else:
+            e.categories = _numbers(categories)
+    if kind == SCD_NULLABLE_INTEGER or kind == SCD_NULLABLE_BOOLEAN or kind == SCD_NULLABLE_STRING:
+        if not mask.given():
+            raise Error("TypeError: SingleCellData.set: a nullable array needs its mask")
+        if mask.count() != e.data.count():
+            raise Error("ValueError: SingleCellData.set: the mask has " + String(mask.count()) + " values, the array "
+                + String(e.data.count()))
+        e.mask = _numbers(mask)
+    # (audit lane w630a: every final is read BEFORE the shape rule commits n_obs / n_vars / the raw width, so a set
+    # refused for its release or copy word fixes no dimension; the shape rule is the set's last refusal)
+    var release = _word(call, _SET_RELEASE, "release")
+    var context = _word(call, _SET_CONTEXT, "release_context")
+    var own = _flag(call, _SET_COPY, "copy")
+    _check_shape(s[], e)
+    if own:
+        _owned_copy(e.data)
+        _owned_copy(e.indices)
+        _owned_copy(e.indptr)
+        _owned_copy(e.categories)
+        _owned_copy(e.mask)
+        _put(s[], e^)
+        # the caller's arrays are not held: its release now, once (after the put, so a refusal above calls none)
+        var done = ScdElement(slot, String(""), kind)
+        done.release = release
+        done.context = context
+        _let_go(done)
+        return
+    # copy=False BORROWS, but never the core's own conversion of an array for this call (audit lane w630a: a strided,
+    # column-major or other-dtype array the admission converted lives in the call's block and dies with the call; it
+    # was kept by address, a read of freed storage at the next get): such a part is made the container's own, one copy
+    # of the conversion (the caller's array was not usable in place anyway). Five flag tests, once per set.
+    if data.copied or offsets.copied:
+        _owned_copy(e.data)
+    if indices.copied:
+        _owned_copy(e.indices)
+    if indptr.copied:
+        _owned_copy(e.indptr)
+    if categories.copied or category_offsets.copied:
+        _owned_copy(e.categories)
+    if mask.copied:
+        _owned_copy(e.mask)
+    e.release = release
+    e.context = context
+    _put(s[], e^)
+
+
+# ---------------------------------------------------------------------------------------------------- get / keys
+
+def _missing(slot: Int, key: String) -> Error:
+    """AnnData's (pandas') KeyError for a key its slot does not hold."""
+    if key.byte_length() == 0:
+        return Error("KeyError: " + py_str_repr(scd_slot_word(slot)))
+    return Error("KeyError: " + py_str_repr(key))
+
+
+def _get(s: _StatePtr, call: _CallPtr) raises:
+    """q1 get (module note, A PART READ OUT)."""
+    var slot = scd_slot_code(_text(call, _GET_SLOT, "slot"))
+    var key = _text(call, _GET_KEY, "key")
+    var take = _flag(call, _GET_TAKE, "take")
+    var at = _find(s[], slot, key)
+    if at < 0:
+        raise _missing(slot, key)
+    var sink = _sink(call)
+    var kinds: List[String] = [scd_kind_word(s[].elements[at].kind)]
+    var kind = _text_field(String("kind"), kinds)
+    kind.rank = 0  # one string (a rank-0 TEXT field: the language's str)
+    sink[].append(kind^)
+    sink[].append(_read_out(s[].elements[at].data, String("data"), take))
+    sink[].append(_read_out(s[].elements[at].indices, String("indices"), take))
+    sink[].append(_read_out(s[].elements[at].indptr, String("indptr"), take))
+    sink[].append(_read_out(s[].elements[at].categories, String("categories"), take))
+    sink[].append(_read_out(s[].elements[at].mask, String("mask"), take))
+    sink[].append(_int_field(String("shape"), s[].elements[at].shape, False))
+    var ordered: List[Int] = [1 if s[].elements[at].ordered else 0]
+    sink[].append(_int_field(String("ordered"), ordered, True))
+    if take:
+        # the element leaves the container (kept in place, not live: no position moves); its borrowed parts are let go
+        _let_go(s[].elements[at])
+        s[].elements[at].live = False
+        _ = s[].index.pop(_name(slot, key))
+
+
+def scd_find(mut s: ScdState, slot: Int, key: String) raises -> Int:
+    """The live element (slot, key)'s position, or -1, for this library's own readers (lane w631's writer, the native
+    checks): `_find`, one Dict lookup (the index made once per container). Audit lane w630a."""
+    return _find(s, slot, key)
+
+
+def scd_keys(s: ScdState, slot: Int) -> List[String]:
+    """The keys of `slot`'s live elements in order (module note, THE SLOTS: "" first where the slot's own value is
+    set). One pass over the elements, once per keys call."""
+    var out = List[String]()
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        if s.elements[i].live and s.elements[i].slot == slot and s.elements[i].key.byte_length() == 0:
+            out.append(String(""))
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        if s.elements[i].live and s.elements[i].slot == slot and s.elements[i].key.byte_length() > 0:
+            out.append(s.elements[i].key.copy())
+    return out^
+
+
+# ---------------------------------------------------------------------------------------------------- describe
+
+def _scalar_node(mut doc: JsonDoc, e: ScdElement) -> Int:
+    """A scalar element (numeric-scalar, string) as its JSON value; -1 for any other element (Python's `_scalar`:
+    None, bool, str and numbers are scalars)."""
+    if e.kind == SCD_STRING:
+        var p = _U8P(unsafe_from_address=e.data.address())
+        var k = 0
+        var end = e.data.nbytes
+        if e.data.offsets != 0:
+            # a borrowed Arrow value: its bytes between the two offsets, no NUL after it
+            k = _offset_at(e.data.offsets, e.data.wide, 0)
+            end = _offset_at(e.data.offsets, e.data.wide, 1)
+        var raw = List[UInt8]()
+        while k < end and p[k] != 0:  # small-loop(one string's bytes)
+            raw.append(p[k])
+            k += 1
+        return json_add_string(doc, String(StringSlice(unsafe_from_utf8=Span(raw))))
+    if e.kind != SCD_NUMERIC_SCALAR or e.data.count() != 1:
+        return -1
+    var at = e.data.address()
+    var d = e.data.field.dtype
+    if d == MEMBER_BOOL:
+        return json_add_bool(doc, _U8P(unsafe_from_address=at)[] != 0)
+    if d == MEMBER_F64:
+        return json_add_float(doc, MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[])
+    if d == MEMBER_F32:
+        return json_add_float(doc, Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_I64:
+        return json_add_int(doc, Int(_I64P(unsafe_from_address=at)[]))
+    if d == MEMBER_I32:
+        return json_add_int(doc, Int(_I32P(unsafe_from_address=at)[]))
+    if d == MEMBER_U8:
+        return json_add_int(doc, Int(_U8P(unsafe_from_address=at)[]))
+    return -1
+
+
+def _slot_name(doc: JsonDoc, slots: Int, role: String) -> String:
+    return json_string(doc, json_member(doc, slots, role))
+
+
+def scd_describe(s: ScdState, container: String, modalities: List[String]) raises -> List[UInt8]:
+    """The `contents` formats/single_cell_plan.mojo reads (its module note, THE REQUEST), made from the container's
+    elements under `container`'s slot names (single_cell_containers.json: each ROLE's slot): the embeddings' keys
+    (obsm), the graphs' keys with whether each is sparse (obsp), the cell columns with whether each is categorical
+    (obs), the feature columns (var), the matrices' keys (layers), the metadata entries (uns: a dict entry's scalar
+    members and the scalar members of its dict members, any other entry true) and, given, the modalities. Keys and
+    flags only: no value is read but uns's scalars. One pass over the elements per role, once per call."""
+    var doc = JsonDoc()
+    var table = json_parse(doc, _bytes(String(CONTAINERS_TABLE_JSON)))
+    var held = json_member(doc, json_member(doc, table, "containers"), container)
+    if held < 0:
+        raise Error("ValueError: SingleCellData.describe: container must be 'anndata', 'mudata' or 'sce', got "
+            + py_str_repr(container))
+    var slots = json_member(doc, held, "slots")
+    var box = json_add_object(doc)
+    var embeddings = json_add_array(doc)
+    var graphs = json_add_object(doc)
+    var cells = json_add_object(doc)
+    var features = json_add_array(doc)
+    var matrices = json_add_array(doc)
+    var metadata = json_add_object(doc)
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        ref e = s.elements[i]
+        if not e.live:
+            continue
+        if e.slot == SCD_SLOT_OBSM:
+            json_push(doc, embeddings, json_add_string(doc, e.key))
+        elif e.slot == SCD_SLOT_OBSP:
+            _append_member(doc, graphs, e.key, json_add_bool(doc, _is_sparse(e.kind)))
+        elif e.slot == SCD_SLOT_OBS and e.key.byte_length() > 0:
+            _append_member(doc, cells, e.key, json_add_bool(doc, e.kind == SCD_CATEGORICAL))
+        elif e.slot == SCD_SLOT_VAR and e.key.byte_length() > 0:
+            json_push(doc, features, json_add_string(doc, e.key))
+        elif e.slot == SCD_SLOT_LAYERS:
+            json_push(doc, matrices, json_add_string(doc, e.key))
+        elif e.slot == SCD_SLOT_UNS:
+            _describe_uns(doc, metadata, s, i)
+    json_put(doc, box, _slot_name(doc, slots, "embeddings"), embeddings)
+    json_put(doc, box, _slot_name(doc, slots, "graphs"), graphs)
+    json_put(doc, box, _slot_name(doc, slots, "cell_columns"), cells)
+    json_put(doc, box, _slot_name(doc, slots, "feature_columns"), features)
+    json_put(doc, box, _slot_name(doc, slots, "matrices"), matrices)
+    json_put(doc, box, _slot_name(doc, slots, "metadata"), metadata)
+    if len(modalities) > 0:
+        var mods = json_add_array(doc)
+        for m in range(len(modalities)):  # small-loop(a MuData object's modality names)
+            json_push(doc, mods, json_add_string(doc, modalities[m]))
+        json_put(doc, box, String("modalities"), mods)
+    var out = List[UInt8]()
+    json_write(doc, box, out)
+    return out^
+
+
+def _bytes(text: String) -> List[UInt8]:
+    var view = text.as_bytes()
+    var out = List[UInt8](capacity=len(view))
+    for i in range(len(view)):  # small-loop(the table's bytes, once per describe)
+        out.append(view[i])
+    return out^
+
+
+def _describe_uns(mut doc: JsonDoc, metadata: Int, s: ScdState, i: Int) raises:
+    """uns element `i` into the metadata description (scd_describe): a top-level entry `k` is a dict when it is a
+    dict element or any key starts with "k/"; a dict's scalar member "k/m" and the scalar members "k/m/n" of its dict
+    members are written under it, every other top-level entry is true (Python's `_uns_entry` and `_describe`)."""
+    ref e = s.elements[i]
+    var parts = e.key.split("/")
+    var top = String(parts[0])
+    var node = json_member(doc, metadata, top)
+    if len(parts) == 1:
+        if e.kind == SCD_DICT:
+            if node < 0:
+                json_put(doc, metadata, top, json_add_object(doc))
+        elif node < 0:
+            json_put(doc, metadata, top, json_add_bool(doc, True))
+        return
+    # a member under `top`: `top` is a dict
+    if node < 0 or _is_true(doc, node):
+        var fresh = json_add_object(doc)
+        json_put(doc, metadata, top, fresh)
+        node = fresh
+    var scalar = _scalar_node(doc, e)
+    if len(parts) == 2:
+        if scalar >= 0:
+            json_put(doc, node, String(parts[1]), scalar)
+        elif e.kind == SCD_DICT and json_member(doc, node, String(parts[1])) < 0:
+            json_put(doc, node, String(parts[1]), json_add_object(doc))
+    elif len(parts) == 3 and scalar >= 0:
+        var inner = json_member(doc, node, String(parts[1]))
+        if inner < 0:
+            inner = json_add_object(doc)
+            json_put(doc, node, String(parts[1]), inner)
+        json_put(doc, inner, String(parts[2]), scalar)
+
+
+def _is_true(doc: JsonDoc, node: Int) -> Bool:
+    """The placeholder `true` of an entry first seen as a non-dict (core/native_json_value JSON_TRUE)."""
+    return json_kind(doc, node) == JSON_TRUE
+
+
+def _append_member(mut doc: JsonDoc, target: Int, name: String, value: Int):
+    """A member whose name the object cannot hold yet (the container's keys of one slot are distinct): appended with
+    no scan, where json_put compares every member (a frame of many columns described in one pass, not quadratic)."""
+    doc.names[target].append(name.copy())
+    doc.kids[target].append(value)
+
+
+# ---------------------------------------------------------------------------------------------------- read_h5ad
+
+def _place(path: String) raises -> Tuple[Int, String, Bool]:
+    """An .h5ad element path as (slot, key, kept): `kept` False for a group the slot itself is (obsm, uns, raw, ...).
+    Module note, THE SLOTS; refused: a path in no AnnData slot, a data frame inside obsm / varm / raw.varm."""
+    var parts = path.split("/")
+    var head = String(parts[0])
+    var n = len(parts)
+    if head == "X" and n == 1:
+        return (SCD_SLOT_X, String(""), True)
+    if head == "obs" or head == "var":
+        var slot = SCD_SLOT_OBS if head == "obs" else SCD_SLOT_VAR
+        if n == 1:
+            return (slot, String(""), True)
+        if n == 2:
+            return (slot, String(parts[1]), True)
+    if head == "uns":
+        if n == 1:
+            return (SCD_SLOT_UNS, String(""), False)
+        return (SCD_SLOT_UNS, String(path[byte=4:path.byte_length()]), True)
+    if head == "raw":
+        if n == 1:
+            return (SCD_SLOT_RAW_X, String(""), False)
+        var second = String(parts[1])
+        if second == "X" and n == 2:
+            return (SCD_SLOT_RAW_X, String(""), True)
+        if second == "var":
+            if n == 2:
+                return (SCD_SLOT_RAW_VAR, String(""), True)
+            if n == 3:
+                return (SCD_SLOT_RAW_VAR, String(parts[2]), True)
+        if second == "varm":
+            if n == 2:
+                return (SCD_SLOT_RAW_VARM, String(""), False)
+            if n == 3:
+                return (SCD_SLOT_RAW_VARM, String(parts[2]), True)
+    var mapped = -1
+    if head == "obsm":
+        mapped = SCD_SLOT_OBSM
+    elif head == "varm":
+        mapped = SCD_SLOT_VARM
+    elif head == "obsp":
+        mapped = SCD_SLOT_OBSP
+    elif head == "varp":
+        mapped = SCD_SLOT_VARP
+    elif head == "layers":
+        mapped = SCD_SLOT_LAYERS
+    if mapped >= 0:
+        if n == 1:
+            return (mapped, String(""), False)
+        if n == 2:
+            return (mapped, String(parts[1]), True)
+        raise Error("NotImplementedError: SingleCellData: '" + path + "' is a member of a data frame in " + head
+            + ", which the container does not hold (an obsm / varm entry is an array or a sparse matrix)")
+    raise Error("ValueError: SingleCellData: the file's element '" + path + "' is in no AnnData slot ("
+        + String(SCD_SLOT_WORDS) + ")")
+
+
+def _take_field(mut read: H5adRead, at: Int) -> ScdBuf:
+    """Field `at` of the read MOVED into an owned part (swapped with an empty field: the read stays destructible)."""
+    var f = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
+    swap(f, read.r.fields[at])
+    return scd_owned(f^)
+
+
+def _shape_of(b: ScdBuf) -> List[Int]:
+    """A part's shape as its field states it (rank 0 a scalar)."""
+    var out = List[Int]()
+    for a in range(b.field.rank):  # small-loop(the part's axes: at most 8)
+        out.append(b.field.extent(a))
+    return out^
+
+
+def scd_from_h5ad(var read: H5adRead) raises -> ScdState:
+    """The container of an .h5ad file's read (formats/h5ad_read.mojo, THE READ'S ANSWER): each element's fields MOVED
+    into its parts by position (no copy, no lookup by name), the shape rule checked once per element. A data frame's
+    `KEY.columns` field is not kept: its columns are its elements, in the file's column order. Once per read_h5ad."""
+    var s = ScdState()
+    var n = len(read.keys)
+    for i in range(n):  # driver-loop: over the file's elements, once per read
+        var place = _place(read.keys[i])
+        if not place[2]:
+            continue
+        var kind_word = read.kinds[i].copy()
+        var lo = read.starts[i]
+        var hi = read.starts[i + 1] if i + 1 < n else len(read.r.fields)
+        var slot = place[0]
+        if kind_word == "dataframe":
+            if slot != SCD_SLOT_UNS and place[1].byte_length() == 0:
+                # obs / var / raw.var: fields index then columns (the columns are the elements after it)
+                if lo >= hi or not read.r.fields[lo].name.endswith(".index"):
+                    raise Error("ValueError: SingleCellData: the frame '" + read.keys[i] + "' has no index")
+                var ix = ScdElement(slot, String(""), SCD_ARRAY)
+                ix.data = _take_field(read, lo)
+                if ix.data.field.dtype == RESULT_DTYPE_TEXT:
+                    ix.kind = SCD_STRING_ARRAY
+                ix.shape = _shape_of(ix.data)
+                _check_shape(s, ix)
+                s.elements.append(ix^)
+                continue
+            if slot != SCD_SLOT_UNS:
+                raise Error("NotImplementedError: SingleCellData: '" + read.keys[i] + "' is a data frame in "
+                    + scd_slot_word(slot) + ", which the container does not hold")
+            # a data frame in uns: data its index (when it has one), categories its column order
+            var fr = ScdElement(slot, place[1].copy(), SCD_DATAFRAME)
+            if hi - lo >= 2:
+                fr.data = _take_field(read, lo)
+                fr.categories = _take_field(read, lo + 1)
+            elif hi - lo == 1:
+                fr.categories = _take_field(read, lo)
+            fr.shape = _shape_of(fr.data) if fr.data.present else List[Int]()
+            s.elements.append(fr^)
+            continue
+        var kind = scd_kind_code(kind_word)
+        var e = ScdElement(slot, place[1].copy(), kind)
+        if kind == SCD_DICT:
+            s.elements.append(e^)
+            continue
+        if _is_sparse(kind):
+            # data, indices, indptr, shape (formats/h5ad_read.mojo `_element_at`)
+            e.data = _take_field(read, lo)
+            e.indices = _take_field(read, lo + 1)
+            e.indptr = _take_field(read, lo + 2)
+            var sp = _I64P(unsafe_from_address=Int(read.r.fields[lo + 3].data.unsafe_ptr()))
+            e.shape = [Int(sp[0]), Int(sp[1])]
+        elif kind == SCD_CATEGORICAL:
+            # codes, categories, ordered
+            e.data = _take_field(read, lo)
+            e.categories = _take_field(read, lo + 1)
+            e.ordered = _I64P(unsafe_from_address=Int(read.r.fields[lo + 2].data.unsafe_ptr()))[] != 0
+            e.shape = _shape_of(e.data)
+        elif kind == SCD_NULLABLE_INTEGER or kind == SCD_NULLABLE_BOOLEAN or kind == SCD_NULLABLE_STRING:
+            # values, mask
+            e.data = _take_field(read, lo)
+            e.mask = _take_field(read, lo + 1)
+            e.shape = _shape_of(e.data)
+        else:
+            e.data = _take_field(read, lo)
+            e.shape = _shape_of(e.data)
+            if e.data.field.dtype == RESULT_DTYPE_TEXT and kind == SCD_ARRAY:
+                e.kind = SCD_STRING_ARRAY
+            if kind == SCD_STRING:
+                e.shape = List[Int]()  # one string: a scalar, as a set of kind 'string' holds it
+        _check_shape(s, e)
+        s.elements.append(e^)
+    return s^
+
+
+def scd_element_names(s: ScdState) -> List[String]:
+    """Each live element's name in order, as its .h5ad path names it: the slot word, then "/" and the key when the
+    key is not "" ("X", "obs" (the index), "obs/cell_type", "uns/neighbors/params"). For the native checks and the
+    writer's order (lane w631); once per call, one pass."""
+    var out = List[String]()
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per call
+        if not s.elements[i].live:
+            continue
+        var name = scd_slot_word(s.elements[i].slot)
+        if s.elements[i].key.byte_length() > 0:
+            name += "/" + s.elements[i].key
+        out.append(name^)
+    return out^
+
+
+def scd_mint(var s: ScdState) raises -> Int:
+    """A container as a member state of this family (its MEMBER handle; core/member_state_ops.mojo
+    member_state_output_mint makes it a C state)."""
+    return _STORE.mint(s^)
+
+
+def scd_state_of(member: Int) raises -> _StatePtr:
+    """The container behind a member handle (for this library's own readers: lane w631's writer, the native check)."""
+    return _StatePtr(unsafe_from_address=_STORE.lookup(member))
+
+
+# ---------------------------------------------------------------------------------------------------- the entry
+
+def _modalities(call: _CallPtr) raises -> List[String]:
+    var p = _value(call, _DESCRIBE_MODALITIES)
+    if p[].kind == SCHEMA_VALUE_NONE:
+        return List[String]()
+    if p[].kind != SCHEMA_VALUE_TEXT:
+        raise Error("TypeError: SingleCellData.describe: modalities must be a list of str or None")
+    if len(p[].texts) > 0:
+        return p[].texts.copy()
+    var one: List[String] = [p[].text.copy()]
+    return one^
+
+
+def _scd_member(operation: Int, address: Int) raises -> Int:
+    var call = _CallPtr(unsafe_from_address=address)
+    if operation == MEMBER_OP_CAPABILITIES:
+        return _CAPABILITIES
+    if operation == MEMBER_OP_NEW:
+        if call[].param_count >= 1 and call[].params != 0:
+            var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+            if kind != SCD_KIND_DATA:
+                raise Error("member ABI: unknown SINGLE_CELL_DATA member kind " + String(kind))
+        call[].state = _STORE.mint(ScdState())
+        return 0
+    if operation == MEMBER_OP_FREE:
+        var dropped = _STORE.release(call[].state)
+        call[].state = 0
+        for i in range(len(dropped.elements)):  # driver-loop: over the container's elements, once at its free
+            _let_go(dropped.elements[i])
+        return 0
+    if operation == MEMBER_OP_OUTPUTS:
+        raise Error("NotImplementedError: mojolearn core: a SingleCellData member's outputs are data-sized: call the "
+            + "method with mojolearn_member_call_named and read its RESULT")
+    var s = _StatePtr(unsafe_from_address=_STORE.lookup(call[].state))
+    if (operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_TRANSFORM) or (
+            call[].flags & MEMBER_FAMILY_QUERY) == 0:
+        member_unsupported(String("SingleCellData"), operation)
+    var query = call[].block
+    if query == SCD_Q_SET:
+        _set(s, call)
+    elif query == SCD_Q_GET:
+        _get(s, call)
+    elif query == SCD_Q_KEYS:
+        var slot = scd_slot_code(_text(call, _KEYS_SLOT, "slot"))
+        _sink(call)[].append(_text_field(String("keys"), scd_keys(s[], slot)))
+    elif query == SCD_Q_DESCRIBE:
+        var container = _text(call, _DESCRIBE_CONTAINER, "container")
+        var contents = scd_describe(s[], container, _modalities(call))
+        var n = len(contents)
+        _sink(call)[].append(ResultArray(String("contents"), MEMBER_U8, 1, n, 0, contents^))
+    else:
+        member_unsupported(String("SingleCellData"), operation)
+    return 0
+
+
+def scd_member_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                  result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The member entry of the SINGLE_CELL_DATA family (80; module note). No MEMBER_GIL_FREE: a container's calls
+    take the C library's process lock, so a set and a get of one container never race."""
+    try:
+        var word = _scd_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if result:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

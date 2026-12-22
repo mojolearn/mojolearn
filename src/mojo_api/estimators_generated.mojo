@@ -914,6 +914,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LabelSpreading: save / load: the model file does not serve this class
    KNNImputer: save / load: the model file does not serve this class
    SVGP: save / load: the model file does not serve this class
+   SingleCellData: save / load: the model file does not serve this class
 """
 from std.collections import Optional
 from mojo_api.capi_extern import (
@@ -939,7 +940,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 902132898164432759
+comptime MOJO_API_SCHEMA_HASH = 1145745849320973312
 
 
 trait MojolearnModel:
@@ -56055,6 +56056,133 @@ struct SVGP(MojolearnModel, Movable):
     def n_features_in_(self) raises -> Int:
         """Number of features seen at `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct SingleCellData(MojolearnModel, Movable):
+    """An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get"""
+
+    var member: Member
+
+    def __init__(out self) raises:
+        """An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        self.member = Member(String("SingleCellData"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named SingleCellData (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    def set(mut self, data: MemberMatrix, indices: MemberMatrix, indptr: MemberMatrix, offsets: MemberMatrix, categories: MemberMatrix, category_offsets: MemberMatrix, mask: MemberMatrix, *, slot: Optional[String] = None, key: Optional[String] = None, kind: Optional[String] = None, shape: Optional[Value] = None, ordered: Optional[Bool] = None, copy: Optional[Bool] = None, release: Optional[Int] = None, release_context: Optional[Int] = None) raises -> NamedOutputs:
+        """`set` (the Python method set): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(data)
+        arrays_.append(indices)
+        arrays_.append(indptr)
+        arrays_.append(offsets)
+        arrays_.append(categories)
+        arrays_.append(category_offsets)
+        arrays_.append(mask)
+        if slot:
+            keys.append(String("slot"))
+            values.append(named_text(slot.value()))
+        if key:
+            keys.append(String("key"))
+            values.append(named_text(key.value()))
+        if kind:
+            keys.append(String("kind"))
+            values.append(named_text(kind.value()))
+        if shape:
+            keys.append(String("shape"))
+            values.append(shape.value().named())
+        if ordered:
+            keys.append(String("ordered"))
+            values.append(named_bool(ordered.value()))
+        if copy:
+            keys.append(String("copy"))
+            values.append(named_bool(copy.value()))
+        if release:
+            keys.append(String("release"))
+            values.append(named_int(release.value()))
+        if release_context:
+            keys.append(String("release_context"))
+            values.append(named_int(release_context.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 0, keys, values, arrays_, flags_, words_)
+
+    def get(mut self, *, slot: Optional[String] = None, key: Optional[String] = None, take: Optional[Bool] = None) raises -> NamedOutputs:
+        """`get` (the Python method get): a typed core admission. Outputs: kind (data), data (data), indices (data), indptr (data), categories (data), mask (data), shape (data), ordered (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if slot:
+            keys.append(String("slot"))
+            values.append(named_text(slot.value()))
+        if key:
+            keys.append(String("key"))
+            values.append(named_text(key.value()))
+        if take:
+            keys.append(String("take"))
+            values.append(named_bool(take.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def keys(mut self, *, slot: Optional[String] = None) raises -> NamedOutputs:
+        """`keys` (the Python method keys): a typed core admission. Outputs: keys (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if slot:
+            keys.append(String("slot"))
+            values.append(named_text(slot.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+
+    def describe(mut self, *, container: Optional[String] = None, modalities: Optional[List[String]] = None) raises -> NamedOutputs:
+        """`describe` (the Python method describe): a typed core admission. Outputs: contents (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if container:
+            keys.append(String("container"))
+            values.append(named_text(container.value()))
+        if modalities:
+            keys.append(String("modalities"))
+            values.append(named_texts(modalities.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
     @staticmethod
     def kernel_devices() -> List[String]:

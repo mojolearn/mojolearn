@@ -4984,11 +4984,11 @@ func CoOccurrenceDevice(v string) Option { return With("device", Str(v)) }
 // CoOccurrenceDeviceNone sets device to None.
 func CoOccurrenceDeviceNone() Option { return With("device", None()) }
 
-var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad", byKey: []string{"elements"}}
+var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad"}
 
-// AdaptersH5adReadH5ad is adapters.h5ad.read_h5ad: Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.
+// AdaptersH5adReadH5ad is adapters.h5ad.read_h5ad: Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
 // Its options: AdaptersH5adReadH5adPath, AdaptersH5adReadH5adKeys.
-// It returns the function's outputs by name: keys (data), kinds (data), elements (data).
+// It returns the function's outputs by name: adata (state).
 func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
 	return fnAdaptersH5adReadH5ad.call(nil, opts)
 }
@@ -5001,6 +5001,61 @@ func AdaptersH5adReadH5adKeys(v ...string) Option { return With("keys", Texts(v.
 
 // AdaptersH5adReadH5adKeysNone sets keys to None.
 func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
+
+var fnAdaptersH5adWriteH5ad = &function{path: "adapters.h5ad.write_h5ad"}
+
+// AdaptersH5adWriteH5ad is adapters.h5ad.write_h5ad: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
+// Its options: AdaptersH5adWriteH5adFilepath, AdaptersH5adWriteH5adAdata, AdaptersH5adWriteH5adCompression, AdaptersH5adWriteH5adCompressionOpts, AdaptersH5adWriteH5adAsDense, AdaptersH5adWriteH5adConvertStringsToCategoricals, AdaptersH5adWriteH5adDatasetKwargs, AdaptersH5adWriteH5adUse, AdaptersH5adWriteH5adCompat.
+// It returns the function's outputs by name: .
+func AdaptersH5adWriteH5ad(opts ...Option) (Outputs, error) {
+	return fnAdaptersH5adWriteH5ad.call(nil, opts)
+}
+
+// AdaptersH5adWriteH5adFilepath sets filepath: The .h5ad file to write (created, or replaced). Required.
+func AdaptersH5adWriteH5adFilepath(v string) Option { return With("filepath", Str(v)) }
+
+// AdaptersH5adWriteH5adAdata sets adata: The container to write (its arrays are written from its own buffers, never copied to be written). Required.
+func AdaptersH5adWriteH5adAdata(v Estimator) Option { return With("adata", Nested(v)) }
+
+// AdaptersH5adWriteH5adCompression sets compression: None (no compression) or 'gzip'. 'lzf' is refused: Mojolearn has no LZF encoder. h5py's older spellings (an integer level, True) are refused: write compression='gzip' with compression_opts. Default: None.
+func AdaptersH5adWriteH5adCompression(v string) Option { return With("compression", Str(v)) }
+
+// AdaptersH5adWriteH5adCompressionNone sets compression to None.
+func AdaptersH5adWriteH5adCompressionNone() Option { return With("compression", None()) }
+
+// AdaptersH5adWriteH5adCompressionOpts sets compression_opts: The gzip level, 0 to 9 (None: 4, h5py's default). Given without compression, h5py's TypeError. Default: None.
+func AdaptersH5adWriteH5adCompressionOpts(v int64) Option {
+	return With("compression_opts", Int(v))
+}
+
+// AdaptersH5adWriteH5adCompressionOptsNone sets compression_opts to None.
+func AdaptersH5adWriteH5adCompressionOptsNone() Option { return With("compression_opts", None()) }
+
+// AdaptersH5adWriteH5adAsDense sets as_dense: Sparse matrices to write as dense arrays: 'X' and 'raw/X' ('raw.X' is read as 'raw/X'); any other name is refused, as in AnnData. Default: None.
+func AdaptersH5adWriteH5adAsDense(v ...string) Option { return With("as_dense", Texts(v...)) }
+
+// AdaptersH5adWriteH5adAsDenseNone sets as_dense to None.
+func AdaptersH5adWriteH5adAsDenseNone() Option { return With("as_dense", None()) }
+
+// AdaptersH5adWriteH5adConvertStringsToCategoricals sets convert_strings_to_categoricals: Write each string column of obs, var and raw.var whose values repeat as a categorical (categories sorted). The container is not changed. Default: True.
+func AdaptersH5adWriteH5adConvertStringsToCategoricals(v bool) Option {
+	return With("convert_strings_to_categoricals", Bool(v))
+}
+
+// AdaptersH5adWriteH5adDatasetKwargs sets dataset_kwargs (dict|None: give a Value, such as Int, Float, Str, Dict or None): Not supported: give compression and compression_opts by name. Default: None.
+func AdaptersH5adWriteH5adDatasetKwargs(v Value) Option { return With("dataset_kwargs", v) }
+
+// AdaptersH5adWriteH5adUse sets use: Not supported: the whole container is written. Default: None.
+func AdaptersH5adWriteH5adUse(v string) Option { return With("use", Str(v)) }
+
+// AdaptersH5adWriteH5adUseNone sets use to None.
+func AdaptersH5adWriteH5adUseNone() Option { return With("use", None()) }
+
+// AdaptersH5adWriteH5adCompat sets compat: Not supported: AnnData's default encodings are written. Default: None.
+func AdaptersH5adWriteH5adCompat(v string) Option { return With("compat", Str(v)) }
+
+// AdaptersH5adWriteH5adCompatNone sets compat to None.
+func AdaptersH5adWriteH5adCompatNone() Option { return With("compat", None()) }
 
 var fnClusterHierarchyLinkage = &function{path: "cluster.hierarchy.linkage"}
 
