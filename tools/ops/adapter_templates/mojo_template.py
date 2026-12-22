@@ -279,11 +279,39 @@ def lends_f32(e):
     return e.get("family") in LENDS_F32_FAMILIES
 
 
+def mojo_varargs(e):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): the parameter
+    whose items the second constructor takes as its positional arguments, for a plain construction (no held, delivered
+    or data form); None for every other class (its constructor text unchanged)."""
+    vp = e.get("varargs_param")
+    if vp is None or e.get("held") or e.get("dict_delivered") or e.get("construct_fit") is not None:
+        return None
+    return vp
+
+
 def init_text(e):
-    """The constructor. Every default is a LITERAL (AGENTS.md part 6: no call as a default argument value; lane
-    AUDIT-GEN): a parameter of one Mojo type takes the manifest's default as its literal; a parameter of several
-    types (`Value`) or a number tuple is `Optional[...] = None`, where None means NOT GIVEN, so the core's schema
-    default applies (`Value.none()` is Python's None)."""
+    """The constructor, and (lane w664, `mojo_varargs`) for a varargs class a second one taking the list's items as
+    its positional arguments: `Sequential(lin.core_words(), relu.core_words(), numeric_mode="identical")`, Mojo's
+    homogeneous variadic of the models' words (`first: MemberWords, *rest: MemberWords`: at least one, so `Sequential()`
+    is the first constructor's alone and no two forms take equal required arguments), gathered once into the
+    EstimatorList the first form's `layers=Value.estimators(...)` takes: the same named value, the same C call; its
+    other arguments and body are the first's. The words are handles the core copies at construction."""
+    out = _init_text(e)
+    if mojo_varargs(e) is not None:
+        out += [""] + _init_text(e, varargs=True)
+    return out + [
+        # ABI 11 (decision (m)): a Member the core made (a loaded file, a clone) as this struct (load / clone)
+        "", "    def __init__(out self, *, var wrapped: Member):",
+        '        """This estimator over a state the core made and named %s (`load`, `clone`)."""' % e["name"],
+        "        self.member = wrapped^"]
+
+
+def _init_text(e, varargs=False):
+    """One constructor (`init_text`). Every default is a LITERAL (AGENTS.md part 6: no call as a default argument
+    value; lane AUDIT-GEN): a parameter of one Mojo type takes the manifest's default as its literal; a parameter of
+    several types (`Value`) or a number tuple is `Optional[...] = None`, where None means NOT GIVEN, so the core's
+    schema default applies (`Value.none()` is Python's None). `varargs`: the varargs form (`init_text`)."""
+    vp = mojo_varargs(e) if varargs else None
     args = []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     star = False
@@ -301,6 +329,18 @@ def init_text(e):
     for p in e["params"]:
         if p.get("reading") == "named_arrays":
             continue   # lane wire-gen (nn3 construct_with): an array block, never a named value (mojo_offered LEFTs it)
+        if vp is not None and p["name"] == vp["name"]:
+            # lane w664 (the varargs form): the items, then every later argument keyword-only (after `*rest`, no bare
+            # `*`); gathered once into the one EstimatorList value (the same named value as `Value.estimators(...)`)
+            args += ["first: MemberWords", "*rest: MemberWords"]
+            star = True
+            body += ["        var items_ = EstimatorList()",
+                     "        items_.add(first)",
+                     "        for w_ in rest:  # driver-loop: over the constructor's items (once per construction)",
+                     "            items_.add(w_)",
+                     "        put(keys, values, %s, Value.estimators(items_).named())" % json.dumps(p["name"])]
+            given.add(p["name"])
+            continue
         if p["name"] in held:
             # lane adapt2 (nn2b2 W1): the arrays the Member keeps (the caller's float32 buffers, viewed), bound once
             # through the hidden delivering method after the construction
@@ -463,14 +503,15 @@ def init_text(e):
         doc += "; a parameter left None takes the core's default: %s" % shown
         if any(multi for _, _, multi in unset):
             doc += "; `Value.none()` is Python's None"
-    # the forms test's typed construction (forms_typed_mojo): each argument's Mojo type by name
-    FORMS["estimators"][e["name"]] = {a.split(":", 1)[0].strip(): a.split(":", 1)[1].split("=", 1)[0].strip()
-                                      for a in args if ":" in a}
-    return (["    def __init__(out self%s) raises:" % "".join(", " + a for a in args), '        """%s)."""' % doc] + body +
-            # ABI 11 (decision (m)): a Member the core made (a loaded file, a clone) as this struct (load / clone)
-            ["", "    def __init__(out self, *, var wrapped: Member):",
-             '        """This estimator over a state the core made and named %s (`load`, `clone`)."""' % e["name"],
-             "        self.member = wrapped^"])
+    if vp is not None:
+        # (lane w664) the varargs form's doc names its items; the forms table keeps the first form's arguments
+        doc += "; %s given as the positional arguments, each a model's core_words() (one list, as %s=Value.estimators" \
+               "(...) sends it)" % (vp["name"], vp["name"])
+    else:
+        # the forms test's typed construction (forms_typed_mojo): each argument's Mojo type by name
+        FORMS["estimators"][e["name"]] = {a.split(":", 1)[0].strip(): a.split(":", 1)[1].split("=", 1)[0].strip()
+                                          for a in args if ":" in a}
+    return ["    def __init__(out self%s) raises:" % "".join(", " + a for a in args), '        """%s)."""' % doc] + body
 
 
 # (adapters4: `keyword_offered`, the plain-scalar test, is deleted: `fit_keyword_form` is the one keyword form of fit,
@@ -2683,8 +2724,12 @@ def render(manifest, conformance, function_conformance=None):
              "    Table,",
              # thin-g3: a method answered a window at a time (manifest "iterated": LeavePOut.split)
              "    Windows, count_value,",
-             ")",
-             "from std.memory import ArcPointer",
+             ")"]
+    if any(mojo_varargs(x) is not None for x in estimators):
+        # lane w664: a varargs constructor gathers its items into one EstimatorList (`init_text`'s varargs form);
+        # imported only where one is written (every other generated file unchanged)
+        head.append("from mojo_api.member import EstimatorList")
+    head += ["from std.memory import ArcPointer",
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
              "comptime MOJO_API_SCHEMA_HASH = %d" % plans["words"]["schema_hash"]]
@@ -3351,7 +3396,8 @@ def _defs(lines):
             if a in _SELF_ARGS:
                 continue
             a = re.sub(r"^(var|mut|out|ref|owned|deinit) ", "", a)
-            args.append(a.split(":")[0].split("=")[0].strip())
+            # (lane w664: a variadic argument, `*rest: MemberWords`, is named `rest`)
+            args.append(a.split(":")[0].split("=")[0].strip().lstrip("*"))
         out.append((hit.group(1), args))
     return out
 
