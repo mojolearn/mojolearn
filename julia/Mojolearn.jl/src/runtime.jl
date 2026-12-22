@@ -2200,7 +2200,8 @@ _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held
 # refuses it in words as any other array)
 _rich_array(a, key::String) = a isa NamedTuple ? _table_block(a, key) : _function_array(a, key)
 
-# The core writes straight into the caller's row-major Float32 storage.
+# The core writes the caller's Float32 storage: row-major storage straight by pointer (below), any other layout through
+# its copy written back after the call (audit w682d: the line said row-major only).
 function _writable_array(a, key::String)
     if a isa Vector{Float32}
         return (a, Int64(1), Int64[length(a)], _DTYPE_F32 | _ARRAY_INOUT)
