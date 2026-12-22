@@ -234,6 +234,16 @@ def test_sequential_configure_objects() raises:
     _matched("identity.sequential-configure-objects.sgd-step")
 
 
+def test_optim_task_o() raises:
+    # lane w655 (task O; core/schema/verify_lanes.d/nn_optim_task_o.json): the sequence optimizers' maximize, Adam's
+    # decoupled_weight_decay and OneCycleLR's three phases, each answer worked by hand; arms of native_faults.checks
+    # block coverage-c-w655 (w655_maximize_not_negated, w655_adam_decoupled_dropped,
+    # w655_one_cycle_three_phase_dropped)
+    _matched("identity.optim-maximize.rmsprop-centered")
+    _matched("identity.optim-decoupled.adam")
+    _matched("identity.native-schedule-series.onecycle_three_phase_hand")
+
+
 def test_sequential_torch_order() raises:
     # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
     # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block

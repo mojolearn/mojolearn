@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2002,7 +2002,7 @@
+             if slot[].negate:
+                 # lane w655 (task O, hunk "negate"): maximize=True, torch's `grad = -grad` before the update: the
+                 # caller's gradient is read, never written (as torch), the scratch negated by the sign bit
+-                _seq_negate(slot[].cast[casts], arr.elements(gi))
++                pass  # SABOTAGE w655-maximize-not-negated: the sequence optimizers step on +g under maximize=True
+             slot[].a.append(Int(slot[].cast[casts].unsafe_ptr()))
+             casts += 1
+     slot[].p.append(Int(slot[].words.unsafe_ptr()))

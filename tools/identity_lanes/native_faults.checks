@@ -2169,6 +2169,20 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# 
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
 
+# ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
+# core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
+# coverage-c-w655-maximize-not-negated: training/optim_member.mojo `_seq_step` skips `_seq_negate` (RMSprop, Adagrad,
+# Adamax and NAdam step on +g under maximize=True, every column); identity.optim-maximize.rmsprop-centered WRONG
+# (grad_avg [1, -3] for [-1, 3])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w655_maximize_not_negated.patch	# column: cpu
+# coverage-c-w655-adam-decoupled-dropped: training/optim_member.mojo `_new` steps Adam's coupled body whatever
+# decoupled_weight_decay says; identity.optim-decoupled.adam WRONG (exp_avg [1.25, -3.5] for [1, -3])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w655_adam_decoupled_dropped.patch	# column: cpu
+# coverage-c-w655-one-cycle-three-phase-dropped: training/optimizer_schedule_plan.mojo `optimizer_cycle_schedule`
+# leaves three_phase out of the spec (the two-phase rates); identity.native-schedule-series.onecycle_three_phase_hand
+# WRONG (0.25, 0.75, 0.9416..., ... for 0.25, 0.75, 0.75, 0.25)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w655_one_cycle_three_phase_dropped.patch	# column: cpu
+
 # ---- coverage-c-w650 (lane w650, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S6): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_configure_objects.json, through capi/tests/verify_lane_faults.mojo
 # test_sequential_configure_objects

@@ -1,0 +1,24 @@
+{"source": "lane w655 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task O): the optimizers' and schedules' alignment with torch 2.11 (torch/optim/*.py, read; never run in a test), each answer worked by hand, every value exact in float32 (atol 0). The fault arms: core/sabotage/w655_maximize_not_negated.patch (training/optim_member.mojo `_seq_negate` skipped: RMSprop / Adagrad / Adamax / NAdam step on +g under maximize=True), core/sabotage/w655_adam_decoupled_dropped.patch (`_new` steps Adam's coupled body whatever decoupled_weight_decay says), core/sabotage/w655_one_cycle_three_phase_dropped.patch (`optimizer_cycle_schedule` leaves three_phase out of the spec: the two-phase rates), through capi/tests/verify_lane_faults.mojo test_optim_task_o (tools/identity_lanes/native_faults.checks block coverage-c-w655).",
+ "lanes": [
+  {"lane": "identity.optim-maximize.rmsprop-centered", "profile": "identity",
+   "note": "RMSprop(lr=0.5, alpha=0.5, centered=True, maximize=True), one step on p = [1, -2], g = [2, -6]: torch's maximize reads -g first (torch/optim/rmsprop.py _single_tensor_rmsprop), so grad_avg = (1 - alpha)(-g) = [-1, 3] (+g would give [1, -3]) and square_avg = (1 - alpha) g^2 = [2, 18]; state_dict in torch's layout, state[0]. Tamper: the gradient's first word.",
+   "estimator": "RMSprop", "construct": {"lr": 0.5, "alpha": 0.5, "centered": true, "maximize": true}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [1.0, -2.0]}]},
+     {"method": "step", "tamper": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [1.0, -2.0]}, {"name": "grads", "dtype": "F32", "shape": [2], "values": [2.0, -6.0]}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.grad_avg", "dtype": "F32", "values": [-1.0, 3.0], "tolerance": 0},
+              {"name": "state.0.square_avg", "dtype": "F32", "values": [2.0, 18.0], "tolerance": 0}]},
+  {"lane": "identity.optim-decoupled.adam", "profile": "identity",
+   "note": "Adam(lr=0.5, betas=(0.5, 0.75), eps=2.0, weight_decay=0.5, decoupled_weight_decay=True), one step on p = [1, -2], g = [2, -6]: AdamW's rule (torch/optim/adam.py, decoupled_weight_decay: the weights times 1 - lr wd, the gradient untouched), so exp_avg = (1 - b1) g = [1, -3] and exp_avg_sq = (1 - b2) g^2 = [1, 9]; the coupled rule would add wd p to g first ([2.5, -7]: exp_avg [1.25, -3.5]). Tamper: the gradient's first word.",
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 2.0, "weight_decay": 0.5, "decoupled_weight_decay": true}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [1.0, -2.0]}]},
+     {"method": "step", "tamper": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [1.0, -2.0]}, {"name": "grads", "dtype": "F32", "shape": [2], "values": [2.0, -6.0]}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.exp_avg", "dtype": "F32", "values": [1.0, -3.0], "tolerance": 0},
+              {"name": "state.0.exp_avg_sq", "dtype": "F32", "values": [1.0, 9.0], "tolerance": 0}]},
+  {"lane": "identity.native-schedule-series.onecycle_three_phase_hand", "profile": "identity",
+   "note": "OneCycleLR(max_lr=1, total_steps=10, pct_start=0.25, anneal_strategy='linear', div_factor=4, final_div_factor=2, three_phase=True, cycle_momentum=False).lr_values(4): torch's three phases (torch/optim/lr_scheduler.py OneCycleLR: ends at pct T - 1 = 1.5, 2 pct T - 2 = 3, T - 1 = 9; initial 1 / 4, min initial / 2; linear (end - start) pct + start): steps 0 .. 3 give 0.25, 0.75, 0.75, 0.25 (the two-phase cycle gives 0.25, 0.75, 0.9416..., ...). No input word: as every schedule lane, a tamper run reports REFUSED.",
+   "estimator": "OneCycleLR", "construct": {"max_lr": 1.0, "total_steps": 10, "pct_start": 0.25, "anneal_strategy": "linear", "div_factor": 4.0, "final_div_factor": 2.0, "three_phase": true, "cycle_momentum": false}, "fit": false,
+   "call": {"method": "lr_values", "keywords": {"n": 4}},
+   "expect": [{"name": "values", "dtype": "F32", "values": [0.25, 0.75, 0.75, 0.25], "tolerance": 0}]}
+ ]}
