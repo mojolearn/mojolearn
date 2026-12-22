@@ -1126,15 +1126,20 @@ def method_names(m):
     if m.get("result_object_given"):
         # audit mojo-fit-result: a result fit's own locals (result_fit_lines: the RESULT `answer`, TEXT labels `packed`)
         taken |= {"answer", "packed"}
+    if x_rank3(m):
+        # lane w620c: a rank-3 X's arguments (steps_variant: rows, steps, features)
+        taken |= {"steps", "features"}
     return taken
 
 
 def named_method_names(m):
-    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X, and
-    its `keys` / `values` lists."""
+    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X (a
+    rank-3 X's steps and features too: steps_variant), and its `keys` / `values` lists."""
     taken = {"keys", "values"}
     if any(i["name"] == "X" for i in m["inputs"]):
         taken |= {"x", "rows", "cols"}
+    if x_rank3(m):
+        taken |= {"steps", "features"}
     return taken
 
 
