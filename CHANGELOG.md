@@ -500,6 +500,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   error_if_nonfinite=False, foreach=None, *, numeric_mode=None, device=None)`. With `error_if_nonfinite=False` (the
   default, as PyTorch) a non-finite total norm is returned and the gradients are scaled all the same (by 0 for an
   infinite norm, by NaN for a NaN one); `error_if_nonfinite=True` raises, as before every call did.
+- **A 1-D host array keeps its shape** in `Session.tensor`, `ids`, `state`, `upload` and a program's inputs: `(n,)`,
+  as `torch.tensor`, which broadcasts as a row (it became an `(n, 1)` column, so a bias added to a square matrix was
+  added down its columns). `Session.arange` returns a 1-D `(n,)` tensor too. The targets of `Program.fit` keep their
+  one-per-row reading. Give an `(n, 1)` array where a column is meant.
+- **`Session.argmax` / `argmin` take `torch.argmax`'s `(input, dim=None, keepdim=False)`**: with no `dim` the index
+  into the flattened input (it was the last axis). NumPy's `axis` and `keepdims` are accepted for `dim` and
+  `keepdim`; giving both spellings is refused.
+- **`Session.take(input, index)` is `torch.take`**: `input` read flat, the result `index`'s shape. Slices along an
+  axis, what `take(x, indices, axis)` did, are `Session.index_select(input, dim, index)`; `take`'s `axis` is gone.
+- **`Session.flatten` is `torch.flatten(input, start_dim=0, end_dim=-1)`**: every axis by default (it kept the
+  first, `start=1`).
+- **`Session.equal(input, other)` is `torch.equal`**: one truth value, 1.0 when the shapes and every element are
+  equal, else 0.0 (it was the elementwise comparison, a tensor, so `if s.equal(a, b):` was always taken). The
+  elementwise comparison is `Session.eq(input, other)`.
+- **`Session.pad` is `torch.nn.functional.pad(input, pad, mode='constant', value=None)`**: `pad` lists `(before,
+  after)` pairs from the last axis backwards (it took ONNX's order: every axis's before count, then the afters).
+- **`Session.lstm` / `gru` / `rnn` refuse in words what their backward does not compute**: in a recording session an
+  `h_0` or `c_0` that requires a gradient, and `return_state=True` while the layer trains (the final cell state
+  carries no gradient). PyTorch differentiates both; the layer trained without those terms before, with no error.
+  The projected LSTM (`weight_hr`) differentiates them.
 
 ## 0.9.1
 
