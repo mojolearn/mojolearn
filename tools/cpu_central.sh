@@ -439,10 +439,13 @@ plan_cap() {
 }
 # THE JOB'S OWN CAP (lane w645; `wait`): the minutes its queue gives it now, the submit cap (job.env CAP_MIN) raised by
 # the job's own plan (cap_min, never past the queue's plan_max_cap): what the runner's deadline follows
-# (tools/gpu_queue_box.sh THE CAP FROM THE PLAN). Prints nothing when the box does not answer.
+# (tools/gpu_queue_box.sh THE CAP FROM THE PLAN), and the seconds since the job started (the runner's <job dir>/started,
+# from which its deadline counts), "-" while the job is queued (audit w645a: a job queued behind another started after
+# the wait did, so a limit counted from the wait's start could end before the job's deadline). Prints "<cap> <seconds
+# or ->", nothing when the box does not answer.
 job_cap_min() {  # <job n>
-    BOX_TIMEOUT=60 box "d=$QD/$1; c=\$( (. \$d/job.env && printf '%s' \"\$CAP_MIN\") 2> /dev/null | tr -dc 0-9); r=\$(tr -dc 0-9 < \$d/cap_min 2> /dev/null); p=\$(tr -dc 0-9 < $QD/plan_max_cap 2> /dev/null); p=\${p:-720}; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\$p\" ]; then r=\$p; fi; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\${c:-0}\" ]; then c=\$r; fi; echo \"\$c\"" \
-        < /dev/null 2> /dev/null | tr -dc 0-9 || true
+    BOX_TIMEOUT=60 box "d=$QD/$1; c=\$( (. \$d/job.env && printf '%s' \"\$CAP_MIN\") 2> /dev/null | tr -dc 0-9); r=\$(tr -dc 0-9 < \$d/cap_min 2> /dev/null); p=\$(tr -dc 0-9 < $QD/plan_max_cap 2> /dev/null); p=\${p:-720}; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\$p\" ]; then r=\$p; fi; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\${c:-0}\" ]; then c=\$r; fi; s=\$(date -d \"\$(cat \$d/started 2> /dev/null)\" +%s 2> /dev/null) && [ -s \$d/started ] && e=\$(( \$(date +%s) - s )) || e=-; echo \"\$c \$e\"" \
+        < /dev/null 2> /dev/null | tr -dc '0-9 -' || true
 }
 
 summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 green, 1 red, 2 pending or no summary
@@ -796,26 +799,33 @@ wait)
     # own cap + 30, below) ends it with exit 2 and the last pending line.
     # THE WATCHER FOLLOWS THE JOB'S CAP (lane w645, 2026-12-23): round 5's first watcher gave up while the compile still
     # ran. Without --max-minutes the limit is 30 minutes past the job's own cap (job_cap_min: the submit cap raised by
-    # the job's plan), read when the wait starts and every 10 minutes (one more ssh read), counted from the wait's
-    # start, which is never before the job's: the watcher ends after the job's deadline, never before it. A box that
-    # does not answer: 720 minutes (the queue's plan_max_cap).
+    # the job's plan), read when the wait starts and every 10 minutes (one more ssh read), counted from THE JOB'S START
+    # (job_cap_min's seconds since the runner started it; audit w645a: was the wait's start, which is after the job's
+    # only while the job is not queued behind another), and from now while it is still queued (read again until it
+    # starts): the watcher ends after the job's deadline, never before it. A box that does not answer: 720 minutes from
+    # the wait's start (the queue's plan_max_cap).
     job_id "${1:?wait <id> [--max-minutes M]}"; shift
     maxm=''
     case "${1:-}" in --max-minutes) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--max-minutes M"; maxm=$2 ;; '') ;; *) die "wait <id> [--max-minutes M]" ;; esac
     every=${CPC_WAIT_SECONDS:-60}; t0=$(date +%s); follow=0; read_at=0
     if [ -z "$maxm" ]; then follow=1; maxm=720; fi
+    end_at=$(( t0 + maxm * 60 ))
     while :; do
         if [ "$follow" = 1 ] && [ $(( $(date +%s) - read_at )) -ge "${CPC_WAIT_CAP_READ_S:-600}" ]; then
             read_at=$(date +%s)
             jc=$( (need_box > /dev/null 2>&1 && job_cap_min "$JOB_N") 2> /dev/null || true)
-            if [[ "${jc:-}" =~ ^[1-9][0-9]*$ ]]; then
-                [ "$maxm" = "$(( jc + 30 ))" ] || say "wait: the job's cap is $jc min: waiting up to $(( jc + 30 )) min from $(utc_of "$t0")"
-                maxm=$(( jc + 30 ))
+            # shellcheck disable=SC2086
+            set -- $jc
+            if [[ "${1:-}" =~ ^[1-9][0-9]*$ ]]; then
+                ran=${2:--}; [[ "$ran" =~ ^[0-9]+$ ]] || ran=0   # queued: its deadline counts from no earlier than now
+                new_end=$(( read_at - ran + ( $1 + 30 ) * 60 ))
+                [ "$new_end" = "$end_at" ] || say "wait: the job's cap is $1 min$([ "${2:-}" = - ] && echo " (queued)"): waiting until $(utc_of "$new_end")"
+                end_at=$new_end
             fi
         fi
         rc=0; bash "$ROOT/tools/cpu_central.sh" summary "$CPC_KEY-$JOB_N" > "$TMPD/wait.out" 2>&1 || rc=$?
         if [ "$rc" != 2 ] || ! grep -q '^RESULT .*: pending (' "$TMPD/wait.out" \
-                || [ $(( $(date +%s) - t0 )) -ge $(( maxm * 60 )) ]; then
+                || [ "$(date +%s)" -ge "$end_at" ]; then
             cat "$TMPD/wait.out"; exit "$rc"
         fi
         sleep "$every"

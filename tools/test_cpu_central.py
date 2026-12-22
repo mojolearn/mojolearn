@@ -370,7 +370,11 @@ def test_the_cap_comes_from_the_plan_and_the_watcher_follows_it():
     assert chk.index("plan_cap ") > chk.index("need_box") and chk.index("plan_cap ") < chk.index("central_submit")
     assert 'tools/ops/compile_sched.py" plan --only' in src and "alloc_cores" in src
     wait = src[src.index("\nwait)\n"):src.index("\ncancel)\n")]
-    assert "job_cap_min" in wait and "maxm=$(( jc + 30 ))" in wait and "follow=1; maxm=720" in wait
+    assert "job_cap_min" in wait and "follow=1; maxm=720" in wait
+    # audit w645a: the limit counts from the job's own start (the runner's `started`), from now while it is queued
+    assert "new_end=$(( read_at - ran + ( $1 + 30 ) * 60 ))" in wait and '[ "$(date +%s)" -ge "$end_at" ]' in wait
+    cap_fn = src[src.index("job_cap_min() {"):src.index("summary_verdict() {")]
+    assert "$d/started" in cap_fn and "e=-" in cap_fn and "[ -s \\$d/started ]" in cap_fn
     job = JOB.read_text()
     assert "CPU_CHECKS_LIB_SECONDS:-3600" not in job
     assert "compile_sched.py plan --cores" in job and 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in job
