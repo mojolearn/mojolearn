@@ -6,6 +6,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **`selection='random'`** of `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, `MultiTaskLasso`,
+  `MultiTaskElasticNet`, `MultiTaskLassoCV`, `MultiTaskElasticNetCV` and of `lasso_path` / `enet_path` updates, at
+  every step, a coefficient drawn at random (scikit-learn's rule: each of the n_features steps of an epoch draws one
+  feature uniformly, with replacement), seeded by `random_state`, on the CPU and every GPU, on every route of the fit
+  (the row sweeps, the Gram sweeps, the weighted fit, every fold's path and the final fit of the CV forms, every alpha
+  of a path). The random order comes from Mojolearn's own random stream: the same on every device and in every
+  language for one seed, but not scikit-learn's order, so a random fit is not scikit-learn's fit bit for bit (both
+  reach the same minimizer). `random_state` is now read by these estimators (None is the fixed seed 0) and, as in scikit-learn, must be None or
+  an int in [0, 2**32 - 1]. A fit that
+  leaves `selection='cyclic'` runs as before. On the CPU, `dual_gap_` of `Lasso` / `ElasticNet` now holds the fit's
+  duality gap (it read 0.0).
 - **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
   `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
   (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their

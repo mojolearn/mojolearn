@@ -98,6 +98,9 @@ from gemm.checks.gemm_oracle import (
     gemm_oracle_cell,
     gemm_oracle_serial_cell,
 )
+# lane w689 (selection='random'): THE ONE DRAW of the coordinate order, shared with the device (a pure function of
+# integers; the host column's sweeps around it are written here on their own)
+from solver.impl.cd_selection import cd_fill_random_order
 
 comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
 
@@ -349,7 +352,7 @@ def _col_dot(
     return gemm_oracle_serial_cell(x, b, OP_NT, ci, bj, d, bm, n)
 
 
-def cd_oracle_fit(
+def cd_oracle_fit[RANDOM: Bool = False](
     x_in: List[Float32],
     y_in: List[Float32],
     n: Int,
@@ -364,8 +367,14 @@ def cd_oracle_fit(
     gram: Bool = False,
     positive: Bool = False,
     start_address: Int = 0,
+    seed: Int = 0,
 ) -> CdOracleResult:
-    """`cdFit` on the host, stage for stage. `coef` starts at zero (cuML's
+    """RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
+    `vi` of epoch `e` updates coordinate `order[vi]`, the epoch's d draws of solver/impl/cd_selection.mojo from `seed`
+    (one fill per epoch into a list made once per fit), on the row sweeps and the Gram sweeps alike: the device's
+    order. The cyclic instantiation (the default) compiles the loops it ran before (no list, no read).
+
+    `cdFit` on the host, stage for stage. `coef` starts at zero (cuML's
     Python passes `cp.zeros`), or, with `start_address` nonzero (lane w659, scikit-learn's warm_start=True), at the
     `d` host float32 words there, the residual then set up as the device's `cd_warm_residual` does (r = y - X coef:
     the predict product's cells, then `ftz(identical_mul_add(-1, ftz(xw), ftz(r)))` per row) and the Gram sweeps'
@@ -447,6 +456,10 @@ def cd_oracle_fit(
     var gap_at = -1
 
     var n_iter = 0
+    # lane w689: a random fit's order list, made once per fit (the cyclic instantiation makes none)
+    var order = List[Int]()
+    comptime if RANDOM:
+        order = List[Int](length=d, fill=0)
     # lane w659a: the sweeps' bound; a converged warm start sets it to 0 (scikit-learn's check before the first sweep);
     # a cold fit compares n_iter with epochs as before
     var sweep_cap = epochs
@@ -503,7 +516,12 @@ def cd_oracle_fit(
         while n_iter < sweep_cap:
             var g_coef_max = Float32(0.0)
             var g_diff_max = Float32(0.0)
-            for j in range(d):
+            comptime if RANDOM:
+                cd_fill_random_order(order, seed, 0, n_iter, d)  # lane w689: this epoch's draws
+            for jv in range(d):
+                var j = jv
+                comptime if RANDOM:
+                    j = order[jv]
                 var old = ftz(coef[j])
                 var c = ftz(identical_mul_add(ftz(gm[j * d + j]), old, gq[j]))
                 var r: Float32
@@ -561,7 +579,12 @@ def cd_oracle_fit(
         var conv_coef = Float32(0.0)
         var coef_max = Float32(0.0)
         var diff_max = Float32(0.0)
-        for ci in range(d):
+        comptime if RANDOM:
+            cd_fill_random_order(order, seed, 0, n_iter, d)  # lane w689: this epoch's draws
+        for cv in range(d):
+            var ci = cv
+            comptime if RANDOM:
+                ci = order[cv]
             # remember current coef
             conv_coef = coef[ci]
             # residual += coef[ci] * X[:, ci]
@@ -676,8 +699,13 @@ def cd_oracle_fit_weighted(
     gram: Bool = False,
     positive: Bool = False,
     start_address: Int = 0,
+    shuffle: Bool = False,
+    seed: Int = 0,
 ) -> CdOracleResult:
-    """The host column of `solver/impl/cd_weighted.mojo::cd_fit_weighted`,
+    """`shuffle` / `seed` (lane w689, selection='random'): the transformed problem's fit draws its order as the
+    unweighted one does (`cd_oracle_fit`'s RANDOM instantiation, chosen here once per fit).
+
+    The host column of `solver/impl/cd_weighted.mojo::cd_fit_weighted`,
     step for step (lane sk-kernels): w' = w * (n / sum w); under
     `fit_intercept` the weighted means (the profile dot against w', times
     1/n) and the centering; every row scaled by sqrt(w'); then
@@ -712,9 +740,15 @@ def cd_oracle_fit_weighted(
             x[j * n + i] = ftz(identical_mul(ftz(x[j * n + i]), sc))
         y[i] = ftz(identical_mul(ftz(y[i]), sc))
     # lane w659: a warm start's words go to the transformed problem as they are (its coefficients are the same)
-    var out = cd_oracle_fit(
-        x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address
-    )
+    var out: CdOracleResult
+    if shuffle:
+        out = cd_oracle_fit[True](
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address, seed
+        )
+    else:
+        out = cd_oracle_fit(
+            x, y, n, d, False, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start_address
+        )
     if fit_intercept:
         var dot_mu = profile_dot_host(mu_input, out.coef, d)
         out.intercept = ftz(ftz(mu_labels) - ftz(dot_mu))
