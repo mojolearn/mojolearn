@@ -288,6 +288,14 @@ def free_slots(directory, slots):
 #: fast check programs run at nice 10 (cpu_box_checks_job.sh run_unit), below every check and test as the GPU-target
 #: libraries are, and are not counted. Read from /proc only when this waiter would otherwise take a core (a few times
 #: per freed core, not per poll); where there is no /proc (macOS), none are counted, the wrapper of before.
+#: WHAT IS COUNTED, AS IT RUNS (lane w670, 2026-12-23). The native check programs of build-cpu compile at nice 10 too
+#: (tools/ops/native_testsuite_groups.py CHECK_COMPILE_NICE, "the check compiles yield the CPU to the library"), and
+#: the GPU-target ones at 19, so neither is below FOREIGN_NICE: what this counts is the linked checks' compiles (link-cpu,
+#: nice 0) and capi_build.sh's compile check. That is kept: counting build-cpu's compiles would make the host library,
+#: the job's longest path, wait for check programs that started before its first unit. The cores of those units are
+#: dealt instead by the box job's scheduler (tools/ops/box_mem_sched.sh THE CORES OF A UNIT), which counts the compiles
+#: holding a slot here (<slots>/run) before it deals cores to any unit, so after the library's first compile no unit is
+#: dealt a core the library holds; a check-program unit dealt before then runs at nice 10 below the library's compiles.
 FOREIGN_NICE = 10
 
 
