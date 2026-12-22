@@ -281,8 +281,8 @@ def _function_case(name, target, plans):
     plan = next((f for f in plans["functions"] if f["path"] == target), None)
     if entry is None or plan is None:
         return None, "%s has no function conformance case or no manifest entry" % target
-    case = next((c for c in entry.get("cases") or [] if not c.get("refusal")), None)
-    if case is None:
+    succeeding = [c for c in entry.get("cases") or [] if not c.get("refusal")]
+    if not succeeding:
         return None, "no case of %s succeeds" % target
     outs = [o for o in plan["outputs"] if not o.get("digest")]
     if len(outs) != 1:
@@ -293,12 +293,28 @@ def _function_case(name, target, plans):
     if out.get("dtype") not in DENSE or out.get("conditional") or out.get("text") or out["nested"] or out["list"] \
             or out.get("sparse"):
         return None, "%s's output %s is not one dense array" % (target, out["name"])
+    # (lane w620b) the FIRST SUCCEEDING CASE THAT IS PLAIN: pde.heat's first case gives dx as a tuple and u0 of rank 3,
+    # its second is plain (u0 = (0, 1, 0) as float64, D 1, dt 0.1, one step); a function none of whose succeeding
+    # cases is plain is a gap with the first case's reason
+    first_why = None
+    for case in succeeding:
+        values, arrays, why = _function_case_inputs(target, plan, case)
+        if why is None:
+            return {"case": name, "kind": "function", "path": target, "module": plan["module"], "name": plan["name"],
+                    "values": values, "arrays": arrays, "output": out["name"] or "value", "output_name": out["name"],
+                    "output_dtype": out["dtype"], "parts": [out["name"] or "value"]}, None
+        first_why = first_why or why
+    return None, first_why
+
+
+def _function_case_inputs(target, plan, case):
+    """(values, arrays, None) of one function conformance case made plain, or (None, None, why)."""
     params = {p["name"]: p for p in plan["params"]}
     given = {v.get("key") for v in case.get("values") or []}
     required = set(plan.get("python_required") or [])
     for p in plan["params"]:
         if (p.get("required") or p["name"] in required) and p["name"] not in given and not p.get("dst_of"):
-            return None, "%s's value %s is required and the case does not give it" % (target, p["name"])
+            return None, None, "%s's value %s is required and the case does not give it" % (target, p["name"])
     values = []
     for v in case.get("values") or []:
         key, kind = v.get("key"), v.get("kind")
@@ -307,7 +323,7 @@ def _function_case(name, target, plans):
             raw = v.get("integer")
         pv = _value(kind, raw)
         if pv is None or key not in params:
-            return None, "value %s of kind %s is not a plain value of the function" % (key, kind)
+            return None, None, "value %s of kind %s is not a plain value of the function" % (key, kind)
         # (lane w620b) a REQUIRED value is passed like every other: by its name, in every language's generated form,
         # read from the generated wrappers: Python a keyword (heat(u0, *, diffusivity, ...); rms_norm_forward(x,
         # weight, eps, ...) takes eps by keyword too), Julia a required keyword (`heat(u0; diffusivity, ...)`), R a
@@ -324,18 +340,23 @@ def _function_case(name, target, plans):
         pa = planned.get(key)
         if pa is None or dtype not in DENSE or pa["list"] or pa["named"] or pa["held"] or pa["part_of"] \
                 or pa["adapter_filled"] or pa.get("sparse_dtype"):
-            return None, "array %s (%s) is not one dense array of the function" % (key, dtype)
+            return None, None, "array %s (%s) is not one dense array of the function" % (key, dtype)
         rows, cols = int(a.get("rows") or 0), int(a.get("cols") or 0)
         shape = (rows, cols) if cols else (rows,)
+        # (lane w620b) a case array whose stated shape is of another rank (pde.heat's (3, 3, 3) field, kept as rows 3 x
+        # cols 9) is not handed as rows x cols: that would be another call than the case's
+        if a.get("shape") and tuple(int(s) for s in a["shape"]) != shape:
+            return None, None, "array %s is of shape %s (rank %d), not rows x cols" % (
+                key, tuple(a["shape"]), len(a["shape"]))
         data = list(a.get("data") or [])
         if len(data) != (rows * cols if cols else rows):
-            return None, "array %s holds %d values, not its shape's" % (key, len(data))
+            return None, None, "array %s holds %d values, not its shape's" % (key, len(data))
         if dtype == "F32" and not all(_f32_exact(x) for x in data):
-            return None, "array %s holds a value not exact in float32" % key
+            return None, None, "array %s holds a value not exact in float32" % key
         if dtype == "F64" and not all(_finite(x) for x in data):
-            return None, "array %s holds a value that is not a finite number (or is -0.0)" % key
+            return None, None, "array %s holds a value that is not a finite number (or is -0.0)" % key
         if dtype in ("I32", "I64") and not all(isinstance(x, int) or float(x).is_integer() for x in data):
-            return None, "array %s holds a value that is not an integer" % key
+            return None, None, "array %s holds a value that is not an integer" % key
         data = [int(x) for x in data] if dtype in ("I32", "I64") else [float(x) for x in data]
         positional = (not pa["optional"] and not pa["none_positional"]) or key in required
         arrays.append((key, dtype, shape, data, positional))
@@ -343,11 +364,9 @@ def _function_case(name, target, plans):
     for k in signature:
         pa = planned.get(k)
         if pa is not None and ((not pa["optional"] and not pa["none_positional"]) or k in required) and k not in keys:
-            return None, "the positional array %s is not given by the case" % k
+            return None, None, "the positional array %s is not given by the case" % k
     arrays.sort(key=lambda a: (not a[4], signature.index(a[0]) if a[0] in signature else len(signature)))
-    return {"case": name, "kind": "function", "path": target, "module": plan["module"], "name": plan["name"],
-            "values": values, "arrays": arrays, "output": out["name"] or "value", "output_name": out["name"],
-            "output_dtype": out["dtype"], "parts": [out["name"] or "value"]}, None
+    return values, arrays, None
 
 
 def cases(plans):
