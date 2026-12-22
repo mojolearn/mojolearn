@@ -375,7 +375,11 @@ def test_modules_agree():
     assert "SCHEMA_INDEX_" not in index and re.findall(r"^from .*$", index, re.M) == [
         "from core.member_schema_directory_read import SchemaDirectory"]
     names_leaf = outputs[gen.INDEX_NAMES_OUT]
-    assert names_leaf.count("\ncomptime SCHEMA_INDEX_") == len(estimators) and "\nfrom " not in names_leaf
+    # (audit w622a: only the estimators a door names at compile time, gen.INDEX_NAMES, each at its table index)
+    assert names_leaf.count("\ncomptime SCHEMA_INDEX_") == len(gen.INDEX_NAMES) and "\nfrom " not in names_leaf
+    at = {e["name"]: i for i, e in enumerate(estimators)}
+    for n in gen.INDEX_NAMES:
+        assert "\ncomptime SCHEMA_INDEX_%s = %d\n" % (gen.c_name(n), at[n]) in names_leaf
     # the table's public words are what its outside importers name
     table = outputs[gen.MOJO_OUT]
     assert "comptime SCHEMA_HASH = %d\n" % digest in table and "comptime SCHEMA_ESTIMATOR_COUNT = %d\n" % len(

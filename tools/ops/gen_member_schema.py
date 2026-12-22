@@ -4336,6 +4336,73 @@ def expand_copies(doc, path):
                 p["default"] = copy.deepcopy(pd[p["name"]])
 
 
+#: audit w622a (2026-12-21): THE TABLE ORDER IS APPEND-ONLY. An estimator's table index is in every library unit's
+#: generated rows (core/member_schema_rows_<unit>.mojo names each row `_R<index>` and answers by index) and inside rows
+#: (C56 `constructs`, a state output's `out_state_index`, `delivered_by`): an estimator INSERTED in its family's file
+#: moved the index of every estimator after it, so every unit holding one rebuilt (lane w622's "estimator added: 5"
+#: held only for the last file's last estimator). So the table keeps file order for the `base` estimators it had and
+#: puts every estimator added since at its END, in the order core/schema/table_order.txt lists them: the indexes of
+#: the others never move, and an estimator added rebuilds its own unit, the index unit, the front and evidence
+#: (tools/ops/untangle_demo.py "estimator"). The public order (the manifest, mojolearn_estimator_name) is this order.
+TABLE_ORDER_NAME = "table_order.txt"  # in SCHEMA_DIR (read at the call: a test's SCHEMA_DIR has none)
+TABLE_ORDER_BASE = re.compile(r"^base (\d+)$")
+
+
+def read_table_order(path=None):
+    """(base, [names]) of core/schema/table_order.txt: `base N` (the estimators kept in file order), then one
+    estimator name a line, in table order ('#' lines are notes). A missing file: (None, None), file order."""
+    path = Path(path) if path is not None else SCHEMA_DIR / TABLE_ORDER_NAME
+    if not path.is_file():
+        return None, None
+    base, names = None, []
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = TABLE_ORDER_BASE.match(line)
+        if m and base is None and not names:
+            base = int(m.group(1))
+            continue
+        names.append(line)
+    return base, names
+
+
+def table_order(estimators, path=None):
+    """The estimators in table order (the note above): the ones table_order.txt does not name, in file order (their
+    count must be its base), then the ones it names, in its order. A name it lists twice or that no schema has, a base
+    that is not the count, are rule-zero problems (the list unchanged then). A schema directory with no such file (a
+    test's) keeps file order."""
+    base, appended = read_table_order(path)
+    if appended is None:
+        return estimators
+    if base is None:
+        problem("core/schema/table_order.txt", "no `base <n>` line (the count of the estimators kept in file order)")
+        return estimators
+    names = [e.get("name") for e in estimators]
+    if len(set(names)) != len(names):
+        return estimators  # (an estimator name twice: refused by `load_all` itself, in its words)
+    if len(set(appended)) != len(appended):
+        problem("core/schema/table_order.txt", "a name is listed twice: %s"
+                % sorted({n for n in appended if appended.count(n) > 1}))
+        return estimators
+    missing = [n for n in appended if n not in names]
+    if missing:
+        problem("core/schema/table_order.txt", "%s: no schema estimator of that name (an estimator listed here that "
+                "is removed or renamed: remove or rename its line; the base does not change)" % ", ".join(missing))
+        return estimators
+    listed = set(appended)
+    head = [e for e in estimators if e.get("name") not in listed]
+    if len(head) != base:
+        problem("core/schema/table_order.txt", "%d estimators are in no line of it and its base is %d: append the "
+                "name of every estimator added to the end of this file (added only in its family's file, it moves "
+                "the table index of every estimator after it, and every library unit holding one rebuilds); only when "
+                "an estimator of the base was removed (the indexes after it move, once) is the base set to %d"
+                % (len(head), base, len(head)))
+        return estimators
+    by_name = {e.get("name"): e for e in estimators}
+    return head + [by_name[n] for n in appended]
+
+
 def load():
     """Every file and estimator, every rule-zero problem collected; raises SchemaError listing them all."""
     estimators, _functions, _constants, digest = load_all()
@@ -4431,6 +4498,8 @@ def load_all():
             e["_file_doc"] = {"devices": doc.get("devices", [])}
             estimators.append(e)
     estimators = resolve_aliases(estimators)
+    # audit w622a: the table order is append-only (TABLE_ORDER_NAME's note), before any reader takes an index
+    estimators = table_order(estimators)
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
@@ -7050,7 +7119,9 @@ def family_owner_bytes(estimators, units=None):
     unit_of = {}
     for i, u in enumerate(units):
         for family in u.get("families") or []:
-            unit_of[int(family)] = i
+            # (audit w622a: the FIRST unit naming a family holds it, as core/split_unit_map_families.mojo's if-chain,
+            # tools/ops/capi_split.py `_family_fns`, answers in the unit order)
+            unit_of.setdefault(int(family), i)
     top = max([f for f in unit_of] + [e["_family"] for e in estimators if _is_int(e.get("_family"))] + [0])
     if top > 999:
         raise SchemaError("member family %d does not fit the directory's three digits" % top)
@@ -7074,14 +7145,28 @@ DIRECTORY_OUT = SRC / "core" / "member_schema_directory.mojo"
 INDEX_NAMES_OUT = SRC / "core" / "member_schema_index_names.mojo"
 
 
+#: audit w622a: the estimators whose table index a door names at COMPILE TIME (ensemble/meta_admit_causal.mojo: a
+#: compile-time constant stays one). Only these are written into core/member_schema_index_names.mojo, so the file (and
+#: the meta unit that imports it) does not move when an estimator is added: with the append-only table order
+#: (`table_order`) their indexes never move. A door that needs another adds its class name here
+#: (tools/tests/test_untangle_demo.py refuses a SCHEMA_INDEX_* used in src/ that is not written).
+INDEX_NAMES = ("LinearRegression", "LogisticRegression", "Ridge")
+
+
 def index_names_text(estimators):
-    """core/member_schema_index_names.mojo: SCHEMA_INDEX_<ESTIMATOR> for every estimator (constants only)."""
+    """core/member_schema_index_names.mojo: SCHEMA_INDEX_<ESTIMATOR> for each estimator of INDEX_NAMES (constants
+    only); a name of INDEX_NAMES that no schema has is refused."""
+    at = {e["name"]: i for i, e in enumerate(estimators)}
+    missing = [n for n in INDEX_NAMES if n not in at]
+    if missing:
+        raise SchemaError("INDEX_NAMES names no schema estimator: %s" % ", ".join(missing))
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
-           '"""THE TABLE INDEX OF EACH ESTIMATOR as a compile-time constant (lane w622-untangle-hubs moved them out of',
-           "core/member_schema_index.mojo): a door that names its estimator by index reads a constant, no name search.",
-           "Its bytes move when the LIST of estimators moves; import it only where an index is needed at compile time",
+           '"""THE TABLE INDEX OF THE ESTIMATORS A DOOR NAMES AT COMPILE TIME (lane w622-untangle-hubs moved them out',
+           "of core/member_schema_index.mojo; audit w622a: only tools/ops/gen_member_schema.py INDEX_NAMES): a door that",
+           "names its estimator by index reads a constant, no name search. The table order is append-only, so these",
+           "bytes do not move when an estimator is added; import it only where an index is needed at compile time",
            '(ensemble/meta_admit_causal.mojo). Constants only: no state, no import."""', ""]
-    out += ["comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i) for i, e in enumerate(estimators)]
+    out += ["comptime SCHEMA_INDEX_%s = %d" % (c_name(n), at[n]) for n in INDEX_NAMES]
     return "\n".join(out) + "\n"
 
 
