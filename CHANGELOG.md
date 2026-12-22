@@ -214,6 +214,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses in PyTorch's words (missing and unexpected keys, size mismatches, every tensor checked before any is
   copied), keeps the model's values of the keys a `strict=False` mapping lacks; `assign=True` raises. A Sequential
   checkpoint's tensors carry the `state_dict()` keys. The Sequential member store is `MojolearnSequentialMemberStoreV8`.
+  Then (audit w677a): `num_batches_tracked` counts every training forward as PyTorch does, `loss_and_grads` included
+  (`apply_gradients` runs none); a safetensors file's `num_batches_tracked` is read; a count of another shape is a
+  size mismatch with the others. The Sequential checkpoint record is version 6: it stores each layer record's
+  module index and `num_batches_tracked`, so a loaded model keeps its keys and counts (the indices of records
+  without tensors were guessed before); a version 5 file is refused by name ("save the model again"). An optimizer
+  given `model.parameters()` steps the tensors `parameters()` yields, in its order: it no longer steps a batch
+  norm's running statistics (a weight decay moved them) and a parameter group's tensor count is PyTorch's.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
