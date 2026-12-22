@@ -2741,11 +2741,12 @@ def _numpy_texts_value(named, key, x):
     offsets = _np.zeros(count + 1, dtype=_np.int64)
     _np.cumsum(lengths, out=offsets[1:])
     width = encoded.dtype.itemsize
+    data = None
     if count and width:
         rows = _np.ascontiguousarray(encoded).view(_np.uint8).reshape(count, width)
         data = rows[_np.arange(width) < lengths[:, None]]
-    else:
-        data = _np.zeros(1, dtype=_np.uint8)
+    if data is None or data.size == 0:
+        data = _np.zeros(1, dtype=_np.uint8)  # (a real address for a column of empty values: no byte of it is read)
     _column_value(named, key, data.ctypes.data, offsets.ctypes.data, 8, count, (data, offsets, encoded))
 
 
