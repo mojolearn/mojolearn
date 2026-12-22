@@ -42,6 +42,7 @@ from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_
 from core.member_schema_text import schema_word_put
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from training.optimizer_schedule_plan import optimizer_decay_readback
+from training.optim_rates import schedule_base_lr  # lane w662: a schedule's base rate, its optimizer's
 
 #: NEW word 20: 1 with a built-in schedule (sequence/sequence_member.mojo); 21 .. 29 the class index and the LrSpec
 comptime SEQUENCE_SCHEMA_SCHEDULE = 20
@@ -54,8 +55,11 @@ def sequence_schedule_refusal() -> String:
         + "native runtime")
 
 
-def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> List[Float64]:
-    """NEW words 21 .. 29 (module note) of a schedule specification (its family, kind and words)."""
+def sequence_schedule_words(family: Int, kind: Int, w: List[Float64], base: Float64) raises -> List[Float64]:
+    """NEW words 21 .. 29 (module note) of a schedule specification (its family, kind and words) and its base rate
+    `base` (lane w662, task O: a schedule takes its optimizer first, so the rate StepLR / ExponentialLR decay and the
+    warmup schedules' peak are its first group's initial_lr, `schedule_base_lr`; their removed base_lr / peak_lr words
+    are no longer read)."""
     if family != MEMBER_FAMILY_NN_SCHEDULE or kind < 0 or kind > 5:
         raise Error(sequence_schedule_refusal())
     var acc = List[Float64](length=9, fill=0.0)
@@ -63,7 +67,6 @@ def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> 
         # StepLR / ExponentialLR: class index 3 / 4, the decay readback
         if (kind == 0 and len(w) < 4) or (kind == 1 and len(w) < 3):
             raise Error(sequence_schedule_refusal())
-        var base = w[1]
         var gamma = w[3] if kind == 0 else w[2]
         var spec = optimizer_decay_readback(base, gamma).spec(Int(w[2]) if kind == 0 else 1)
         acc[0] = 3.0 if kind == 0 else 4.0
@@ -97,18 +100,19 @@ def sequence_schedule_words(family: Int, kind: Int, w: List[Float64]) raises -> 
         acc[7] = w[6]
         acc[8] = w[3]
         return acc^
-    # ConstantLR / WarmupLinearLR / WarmupCosineLR: class index 0 / 1 / 2, LrSpec(index, warmup, total or -1, 0,
-    # peak_lr, min_lr, 0, 0)
+    # ConstantWithWarmupLR / WarmupLinearLR / WarmupCosineLR: class index 0 / 1 / 2, LrSpec(index, warmup, total or -1,
+    # 0, the base rate, min_lr, 0, 0); ConstantWithWarmupLR has no total_steps and min_lr (its word 3 is last_epoch)
     if len(w) < 6:
         raise Error(sequence_schedule_refusal())
     var index = kind - 3
+    var constant = kind == 3
     acc[0] = Float64(index)
     acc[1] = Float64(index)
     acc[2] = Float64(Int(w[2]))
-    acc[3] = Float64(Int(w[3])) if w[4] != 0.0 else -1.0
+    acc[3] = Float64(Int(w[3])) if (not constant and w[4] != 0.0) else -1.0
     acc[4] = 0.0
-    acc[5] = w[1]
-    acc[6] = w[5]
+    acc[5] = Float64(Float32(base))  # (the float32-rounded peak, as the schedule's own spec keeps it)
+    acc[6] = 0.0 if constant else w[5]
     return acc^
 
 
@@ -123,7 +127,12 @@ def sequence_lr_schedule_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVa
         if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
             raise Error(sequence_schedule_refusal())
         ref nested = v.nested[0]
-        var tail = sequence_schedule_words(nested.family, nested.kind, nested.words)
+        # lane w662: the schedule's base rate read once from its state (its first group's initial_lr: one export
+        # call of the schedule member, training/optim_rates.mojo `schedule_base_lr`); OneCycleLR's is its max_lr word
+        var base = 0.0
+        if nested.family == MEMBER_FAMILY_NN_SCHEDULE and nested.kind != 2:
+            base = schedule_base_lr(Int(nested.handle), e.name)
+        var tail = sequence_schedule_words(nested.family, nested.kind, nested.words, base)
         schema_word_put(words, SEQUENCE_SCHEMA_SCHEDULE, 1.0)
         for k in range(len(tail)):  # small-loop(the nine schedule words)
             schema_word_put(words, SEQUENCE_SCHEMA_SCHEDULE + 1 + k, tail[k])
