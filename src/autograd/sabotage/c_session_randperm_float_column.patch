@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -2108,3 +2108,3 @@
+             var p_h = self._add(self.tape.view_nd(self.ex, p_t, rn_shape(p_flat, "ops: randperm")), 0, False, p_rows)
+-            self.int_words[self._slot(p_h)] = True
++            self.int_words[self._slot(p_h)] = False  # SABOTAGE coverage-c-session-randperm-float-column (lane w647, Session leftover b): randperm's result is not an integer tensor again (every column)
+             return p_h

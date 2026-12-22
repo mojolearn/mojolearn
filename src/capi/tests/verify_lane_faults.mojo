@@ -343,7 +343,9 @@ def test_session_torch_signatures() raises:
         # refused); clamp-number-and-tensor pins the mixed form
         "identity.session-torch.pow-number-exponent", "identity.light.tape_elementwise.pow_scalar",
         "identity.session-torch.clamp-min-above-max", "identity.session-torch.clamp-number-and-tensor",
-        "identity.light.tape_elementwise.clip"]
+        "identity.light.tape_elementwise.clip",
+        # lane w647 (Session leftover b): arm c_session_randperm_float_column (both refused)
+        "identity.session-torch.randperm-indexes", "identity.light.tape_layout.gather_rows"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

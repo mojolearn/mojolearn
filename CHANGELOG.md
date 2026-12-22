@@ -637,6 +637,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Session.clamp(input, min=None, max=None)` takes numbers or tensors for each bound, as `torch.clamp`** (number bounds
   were refused after `clip`'s removal; one bound of each kind works too), and with `min` greater than `max` sets every
   element to `max`, as torch (it was refused).
+- **`Session.randperm(n)` returns integer positions**, a 1-D `(n,)` tensor of the Session's integer dtype (int32;
+  torch's is int64), so it indexes directly: `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (it was an
+  `(n, 1)` float column only `gather_rows` read). `Session.gather_rows` is removed: `index_select` gathers the same
+  rows, and carries a gradient.
 - **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
   holds; it was refused as an int subclass).
 

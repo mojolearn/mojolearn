@@ -62,7 +62,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_GREATER, _SOP_GREATER_EQUAL, _SOP_LESS, _SOP_LESS_EQUAL, _SOP_LOGICAL_NOT,
     _SOP_LOGICAL_AND, _SOP_LOGICAL_OR, _SOP_ARGMAX, _SOP_PAD, _SOP_CUMSUM, _SOP_INDEX,
     _SOP_LAYER_NORM, _SOP_TRANSFORMER_SOFTMAX, _SOP_TRANSFORMER_LINEAR, _SOP_RMS_NORM, _SOP_ROTARY,
-    _SOP_DROPOUT, _SOP_PERMUTATION, _SOP_GATHER_ROWS, _SOP_MSE, _SOP_MAE, _SOP_HUBER,
+    _SOP_DROPOUT, _SOP_PERMUTATION, _SOP_MSE, _SOP_MAE, _SOP_HUBER,
     _SOP_CROSS_ENTROPY, _SOP_ACCURACY, _SOP_LOG_LOSS, _SOP_ROC_AUC,
     _SOP_SMALL_MLP, _SOP_LM_HEAD_LOSS, _SOP_LM_EMBEDDING, _SOP_CONV_BLOCK, _SOP_CONV_LINEAR,
     _SOP_ATTENTION_QKV, _SOP_SCATTER_ADD, _SOP_SEGMENT_SUM, _SOP_SEGMENT_MEAN, _SOP_SEGMENT_MAX,
@@ -2473,12 +2473,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         ints.append(a.integer(0, "n", 1))
         a.seed_words(1, ints)
         ints.append(a.integer(2, "epoch", 0))
-    elif op == _SOP_GATHER_ROWS:
-        code = 22
-        hs.append(session_h(a, 0))
-        hs.append(session_h(a, 1))
-        ints.append(a.integer(2, "start", 0))
-        ints.append(0 if a.nil(3) else a.integer(3, "count", 1))
+    # TOMBSTONE: Session.gather_rows (query 124, operation 22) deleted 2026-12-23 by lane w647 (PyTorch alignment, AGENTS.md
+    # "No duplicates"): index_select(input, 0, index) gathers the rows randperm's integer ids name (torch's
+    # x[torch.randperm(n)[i:j]]); code recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md
+    # "Session.pow_scalar, gather_rows and optimizer_state deleted".
     # TOMBSTONE: Session.bce_with_logits (query 128, operation 27 from the Session) deleted 2026-12-21 by lane w642b
     # (PyTorch alignment N6, "No duplicates"): binary_cross_entropy_with_logits (session-ops-rest) is the one name;
     # code recoverable at lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".

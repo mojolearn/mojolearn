@@ -1587,13 +1587,17 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_flat_ro
 # None keeps a 2-D result's reduced dim again (every column); Session.sum / mean / max / any / all / min / var / std
 # (identity.session-torch.sum-dim-drops WRONG: -1 for -5; identity.session-torch.var-dim-drops WRONG: 1 for -15)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_keepdim_none_keeps.patch	# column: cpu
-# coverage-c-session-pow-number-refused (lane w647, Session leftover a): autograd/session_op_admit.mojo:2085 a number
+# coverage-c-session-pow-number-refused (lane w647, Session leftover a): autograd/session_op_admit.mojo:2101 a number
 # exponent read as a tensor id again (every column); Session.pow (identity.session-torch.pow-number-exponent and
 # identity.light.tape_elementwise.pow_scalar refused: the exponent is not a tensor id)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_pow_number_refused.patch	# column: cpu
 # coverage-c-session-clamp-min-above-max-refused (lane w647, row 14): autograd/tensor_ops.mojo:744 torch's min > max
 # rule dropped (every column); Session.clamp (identity.session-torch.clamp-min-above-max refused: clip needs low <= high)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_clamp_min_above_max_refused.patch	# column: cpu
+# coverage-c-session-randperm-float-column (lane w647, Session leftover b): autograd/ops_api.mojo:2109 randperm's result
+# not an integer tensor (every column); Session.randperm (identity.session-torch.randperm-indexes and
+# identity.light.tape_layout.gather_rows refused: index_select's index must be an integer tensor)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_randperm_float_column.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)

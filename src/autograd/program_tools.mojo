@@ -54,10 +54,9 @@ def program_op_name(code: Int) -> String:
         return "layer_norm"
     if code == 21:
         return "dropout"
-    if code == 22:
-        return "gather_rows"
+    # TOMBSTONE: code 22 "gather_rows" deleted 2026-12-23 by lane w647 (the operation is gone; index_select gathers)
     if code == 23:
-        return "permutation"
+        return "randperm"  # lane w647: torch's name (Session.permutation was renamed randperm by lane w642b)
     if code == 24:
         return "mse"
     if code == 25:

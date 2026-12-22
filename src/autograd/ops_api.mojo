@@ -76,7 +76,7 @@ from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
-from autograd.data import permutation, gather_rows
+from autograd.data import permutation
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -312,7 +312,7 @@ comptime OPS_ROTARY = 78
 comptime OPS_TRANSFORMER_LINEAR = 79
 comptime OPS_TRANSFORMER_SOFTMAX = 80
 comptime OPS_DROPOUT = 21
-comptime OPS_GATHER_ROWS = 22
+# TOMBSTONE: OPS_GATHER_ROWS = 22 deleted 2026-12-23 by lane w647 (Session.gather_rows; index_select is the one gather)
 comptime OPS_PERMUTATION = 23
 comptime OPS_MSE = 24
 comptime OPS_MAE = 25
@@ -2089,39 +2089,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         elif code == OPS_DROPOUT:
             _need("dropout", n, 1, 3, ni, 1, nf)
             t = self.tape.dropout(self.ex, x[0], fs[0], _seed(ints[0], ints[1]), ints[2])
-        elif code == OPS_GATHER_ROWS:
-            # The gather kernel (OP_GATHER_ROWS) reads X[idx] unchecked, so the
-            # indices must be a permutation output: every value lies in
-            # [0, its row count), checked here against X's rows, no download.
-            _need("gather_rows", n, 2, 2, ni, 0, nf)
-            if self.tape.ndim(x[0]) != 2:
-                raise Error("ops: gather_rows takes a 2-D tensor")
-            var gx = self._slot(hs[0])
-            var gj = self._slot(hs[1])
-            var g_bound = self.index_rows[gj]
-            if g_bound == 0 or self.cols[gj] != 1:
-                raise Error("ops: gather_rows takes row indices made by permutation")
-            if g_bound > self.rows[gx]:
-                raise Error("ops: the indices address more rows than the tensor has")
-            if self.tape.is_recording() and self.tape.requires_grad(x[0]):
-                # a gradient through a gather needs a scatter-add VJP (not on the tape yet)
-                raise Error("ops: gather_rows carries no gradient; detach the input first")
-            var g_start = ints[0]
-            var g_count = ints[1] if ints[1] > 0 else self.rows[gj] - g_start
-            if g_start < 0 or g_count < 1 or g_start + g_count > self.rows[gj]:
-                raise Error("ops: gather_rows start and count must lie within the indices")
-            var g_cols = self.cols[gx]
-            var g_dst = self.tape.reserve(self.ex, g_count * g_cols)
-            var g_src = self.tape.value_of(self.ex, x[0])
-            var g_idx = self.tape.value_of(self.ex, x[1])
-            gather_rows(self.ex, g_src, g_idx, g_start, g_count, g_cols, g_dst)
-            return self._constant(g_dst, g_count, g_cols, 0, self.int_words[gx])
+        # TOMBSTONE: OPS_GATHER_ROWS (22, Session.gather_rows) deleted 2026-12-23 by lane w647 (PyTorch alignment, AGENTS.md
+        # "No duplicates"): torch's index_select(input, 0, randperm(n)[start : start + count]) gathers the same rows
+        # (tns_index_select, with a gradient; gather_rows had none); code recoverable at lane/w647-nn-join 54d8c8cd79.
+        # The trainers' own OP_GATHER_ROWS kernel (autograd/data.mojo gather_rows, autograd/model.mojo) stays.
         elif code == OPS_PERMUTATION:
             _need("permutation", n, 0, 4, ni, 0, nf)
             var p_rows = ints[0]
             var p_dst = self.tape.reserve(self.ex, p_rows if p_rows > 0 else 1)
             permutation(self.ex, _seed(ints[1], ints[2]), ints[3], p_rows, p_dst)
-            return self._constant(p_dst, p_rows, 1, p_rows)
+            # lane w647 (PyTorch alignment, Session leftover b): torch.randperm returns INTEGER positions, so the
+            # result indexes directly (index_select, index, gather): the permutation's float words become the
+            # Session's integer dtype, int32 words (one launch, slo_codes_ids: every value a whole number below n),
+            # an (n,) tensor as torch's (it was an (n, 1) float column read only by the deleted gather_rows)
+            var p_ids = slo_codes_ids(self.tape, self.ex, p_dst, p_rows)
+            var p_t = self.tape.variable(self.ex, p_ids, p_rows, 1, False)
+            var p_flat: List[Int] = [p_rows]
+            var p_h = self._add(self.tape.view_nd(self.ex, p_t, rn_shape(p_flat, "ops: randperm")), 0, False, p_rows)
+            self.int_words[self._slot(p_h)] = True
+            return p_h
         elif code == OPS_MSE:
             _need("mse", n, 2, 1, ni, 0, nf)
             t = mse(self.tape, self.ex, x[0], x[1], ints[0])

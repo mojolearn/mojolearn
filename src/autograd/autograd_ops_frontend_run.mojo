@@ -133,7 +133,8 @@ comptime _SOP_RMS_NORM = 120
 comptime _SOP_ROTARY = 121
 comptime _SOP_DROPOUT = 122
 comptime _SOP_PERMUTATION = 123
-comptime _SOP_GATHER_ROWS = 124
+# TOMBSTONE: _SOP_GATHER_ROWS = 124 (Session.gather_rows) deleted 2026-12-23 by lane w647: index_select is the one
+# gather; query 124 retired
 comptime _SOP_MSE = 125
 comptime _SOP_MAE = 126
 comptime _SOP_HUBER = 127
