@@ -1,0 +1,16 @@
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -251,5 +251,5 @@
+         d2 = run.ew(k, OP_SQ, dm)
+         dissimilarity = dm
+-    var centered = mani_center(run, k, run.ew(k, OP_SCALE, d2, s=-0.5))
++    var centered = mani_center(run, k, run.ew(k, OP_SCALE, d2, s=-0.25))  # SABOTAGE mds-seed-cmds-scale (lane w654b): ClassicalMDS's B = -D**2 / 4 for -D**2 / 2 (every eigenvalue halved, the embedding scaled by 1 / sqrt(2))
+     var eig = mani_top_eig(run, k, centered[0], nc, True)
+     var w = eig[0]
+@@ -321,5 +321,5 @@
+     else:
+         for r in range(plan.restarts):  # driver-loop: over random restarts (n_init)
+-            starts.append(run.rand(k, n, nc, plan.seed, 70 + r, 0))
++            starts.append(run.rand(k, n, nc, plan.seed + 1, 70 + r, 0))  # SABOTAGE mds-seed-cmds-scale (lane w654b): MDS's random starts drawn from the next seed
+     if not plan.metric_mds and n * n > 2147483647:
+         raise Error("MDS(metric_mds=False): " + String(n) + " rows exceed the 32-bit pair index (n * n <= 2**31 - 1)")
