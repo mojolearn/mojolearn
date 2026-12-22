@@ -2082,11 +2082,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(cw_product)
     _ = len(x_cols)
     _ = len(loop_words)  # written through its address by the fit above
-    _ = len(x_fold)
     _ = len(y_fold)
     _ = len(t_fold)
-    _ = len(w_fold)
     _ = len(fold.wide)
+    # (lane w693) x_fold and w_fold are named again after the out-of-bag pass below: ExtraTrees' `_et_oob` reads a
+    # gathered fold's rows through `x_rows_addr` (x_fold's address), which was freed here before it
     # (lane w665) THE WARM START: the kept trees leave the slot (moved, not copied) before the new trees' export takes
     # their place; joined in front of them below. Nothing for a cold fit
     var kept = _ForestTrees()
@@ -2145,6 +2145,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         _ = len(oob_xs)
         _ = len(oob_yc)
         _ = len(oob_yt)
+    _ = len(x_fold)  # (lane w693) read through `x_rows_addr` by the fit and by the out-of-bag pass above
+    _ = len(w_fold)  # (lane w693) read through `w_addr` (the fit's `fit.weights`)
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
     if kept_trees == 0:
