@@ -6579,56 +6579,8 @@ impl<'b, 'a: 'b> From<&'b Described<'a>> for View<'b> {
     }
 }
 
-/// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
-/// `versioned` a `DLManagedTensorVersioned *`) DESCRIBED BY THE CORE (mojolearn_dlpack_describe) into the descriptor
-/// every array path reads: a host tensor by pointer (no copy; the same bits as the same values in a slice), a CUDA /
-/// ROCm tensor the core's device array (refused in words by every method that reads host arrays). `View::from(&d)`
-/// passes it where X, y or the weights go. BORROWED: the tensor stays the caller's; it must outlive every call that
-/// reads it, and its deleter is called once by the caller afterwards ([`dlpack_free`] calls it).
-pub struct Dlpack<'a> {
-    words: [i64; 22],
-    info: [i64; 4],
-    _borrow: PhantomData<&'a c_void>,
-}
-
-impl<'a> Dlpack<'a> {
-    /// The tensor at `managed` described by the core; its refusal (a device it cannot read, a dtype it has no word
-    /// for, an unknown DLPack major version) in its words.
-    ///
-    /// # Safety
-    /// `managed` must point to a live `DLManagedTensor` (or, with `versioned`, a `DLManagedTensorVersioned`) whose
-    /// memory outlives `'a`.
-    pub unsafe fn describe(managed: *const c_void, versioned: bool) -> Result<Dlpack<'a>> {
-        let mut d = Dlpack { words: [0; 22], info: [0; 4], _borrow: PhantomData };
-        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
-        // SAFETY: the caller's tensor; the two out arrays are ours and hold 22 and 4 words
-        check("mojolearn_dlpack_describe", unsafe {
-            sys::mojolearn_dlpack_describe(managed, flags, d.words.as_mut_ptr(), d.info.as_mut_ptr())
-        })?;
-        Ok(d)
-    }
-
-    /// Whether the tensor may be written in place (not DLPack READ_ONLY).
-    pub fn writable(&self) -> bool {
-        self.info[1] != 0
-    }
-}
-
-impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for View<'b> {
-    /// The described tensor where X, y or the weights go, with the core's dtype word.
-    fn from(d: &'b Dlpack<'a>) -> View<'b> {
-        let rank = d.info[2];
-        View {
-            data: d.words.as_ptr().cast::<c_void>(),
-            rows: if rank >= 1 { d.words[6] } else { 1 },
-            cols: if rank >= 2 { d.words[7..(6 + rank.min(8) as usize)].iter().product() } else { 1 },
-            dtype: d.info[0],
-            steps: 0,
-            matrix: false,
-            _borrow: PhantomData,
-        }
-    }
-}
+// (Deleted, lane w691, ABI 17: `Dlpack`, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe, a second way in
+// beside [`DlpackTensor`]'s direct form, which every array argument, a function's included, now takes.)
 
 /// The DLPack tensor's deleter, called once by the core (mojolearn_dlpack_free).
 ///
@@ -6642,26 +6594,15 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
     }
 }
 
-impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for ArrayRef<'b> {
-    /// lane w687 (L4): a described HOST tensor as a FUNCTION's array (a function's outputs are sized before the call
-    /// from ranks and extents, which the direct form of [`DlpackTensor`] does not state): the description's words,
-    /// rank and extents, the core's dtype word.
-    fn from(d: &'b Dlpack<'a>) -> ArrayRef<'b> {
-        let rank = d.info[2].clamp(0, 8);
-        let mut shape = [0i64; 8];
-        shape[..rank as usize].copy_from_slice(&d.words[6..(6 + rank as usize)]);
-        ArrayRef { data: d.words.as_ptr().cast::<c_void>(), rank, shape, dtype: d.info[0], _borrow: PhantomData }
-    }
-}
-
 /// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): THE OWNER OF ONE DLPACK
 /// MANAGED TENSOR, in both directions.
 /// - IN: wrap a producer's export (a `*mut DLManagedTensor` from dlpark, tch's `Tensor::to_dlpack` where available,
 ///   or any C producer; no crate is a dependency here: the raw pointer is the interface) with
 ///   [`DlpackTensor::from_raw`], and pass [`DlpackTensor::as_array`] where an estimator's or model's array goes (a
-///   Program's `run_torch` / `run` on CUDA / ROCm tensors, X, y, sample_weight): the tensor ITSELF (the direct form,
-///   MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its words when it cannot
-///   be read. [`DlpackTensor::as_output`] marks a caller's own output of a run (MOJOLEARN_ARRAY_INOUT).
+///   Program's `run_torch` / `run` on CUDA / ROCm tensors, X, y, sample_weight, a function's array): the tensor ITSELF
+///   (the direct form, MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its
+///   words when it cannot be read (lane w691: a function's sizing call reads it too). [`DlpackTensor::as_output`] marks
+///   a caller's own output of a run (MOJOLEARN_ARRAY_INOUT). [`DlpackTensor::lend`] makes one over a host array.
 /// - OUT: a run's device output (`output0`, ...) taken with [`Outputs::take_dlpack`]: the core's export (kDLCUDA /
 ///   kDLROCM, no copy).
 /// - Drop calls `mojolearn_dlpack_free` (the producer's deleter) EXACTLY ONCE; the core never calls it.
@@ -8347,27 +8288,9 @@ impl<'a> FunctionCall<'a> {
             words.push_ref(Some(a));
         }
         let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
-        // THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-        // MOJOLEARN_LAYOUT_STRIDED word (a BOOL array) would reach it with its element dtype unread (the low byte 0:
-        // float32); it is given the descriptor's element dtype, the dense word the C program passes. Copied only when
-        // an array is described (a few words).
-        let described = |k: usize| dtypes[k] & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !datas[k].is_null();
-        let form_dtypes: Vec<i64> = if (0..dtypes.len()).any(described) {
-            (0..dtypes.len())
-                .map(|k| {
-                    // driver-loop: over the function's arrays (a few)
-                    if described(k) {
-                        // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor this block owns
-                        // (`_descs`, alive to the end of this call)
-                        unsafe { (*(datas[k] as *const sys::mojolearn_strided)).dtype }
-                    } else {
-                        dtypes[k]
-                    }
-                })
-                .collect()
-        } else {
-            dtypes.clone()
-        };
+        // (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+        // array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays'
+        // addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -8379,9 +8302,10 @@ impl<'a> FunctionCall<'a> {
             (out_ranks.as_mut_ptr(), out_shapes.as_mut_ptr(), out_dtypes.as_mut_ptr(), out_forms.as_mut_ptr());
         let id = meta.id;
         let rc = {
-            // SAFETY: packed's n value arrays; n_arrays keys, ranks, shape pointers (each at 8 extents an ArrayRef
-            // owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and out_shapes n_outputs * 8 writable
-            // words (header, mojolearn_function_call_form). No data is read.
+            // SAFETY: packed's n value arrays; n_arrays keys, data addresses (each a buffer, descriptor or managed
+            // tensor an ArrayRef borrows, alive to the end of this call: `_descs` and the borrows), ranks, shape pointers
+            // (each at 8 extents an ArrayRef owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and
+            // out_shapes n_outputs * 8 writable words (header, mojolearn_function_call_form). No element is read.
             unsafe {
                 sys::mojolearn_function_call_form(
                     id,
@@ -8395,9 +8319,10 @@ impl<'a> FunctionCall<'a> {
                     packed.handles(),
                     n_arrays,
                     or_null(&keys),
+                    or_null(&datas),
                     or_null(&ranks),
                     or_null(&shapes),
-                    or_null(&form_dtypes),
+                    or_null(&dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,

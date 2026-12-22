@@ -89,8 +89,10 @@ fn record_form() -> String {
     }
 }
 
-/// The sizing call takes no data, so each array's real rank, shape and ELEMENT dtype must reach it in its word (a
-/// described BOOL array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32).
+/// The sizing call is given the block the call takes, its addresses included (lane w691, ABI 17), so each array's real
+/// rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element dtype from its descriptor as
+/// the core does (a described BOOL array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32; this runtime's copy
+/// of the words is deleted).
 #[test]
 fn stub_forms_the_sizing_call_carries_each_arrays_dtype() {
     let b = [true, false, true, false, true, true];
