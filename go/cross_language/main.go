@@ -190,17 +190,26 @@ func main() {
 	estimator("pca", "PCA", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("factor_analysis", "FactorAnalysis", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("kernel_pca", "KernelPCA", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
+	estimator("umap", "UMAP", []mojolearn.Option{mojolearn.With("n_neighbors", mojolearn.Int(5)), mojolearn.With("target_metric", mojolearn.Str("l2")), mojolearn.With("n_epochs", mojolearn.Int(32))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("standard_scaler", "StandardScaler", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("robust_scaler", "RobustScaler", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("pls", "PLSRegression", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("combat", "ComBat", []mojolearn.Option{mojolearn.With("batch_col", mojolearn.Int(0))}, true, mat(12, 4, []float32{0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5}), nil, "transform")
+	estimator("spoc", "SPoC", []mojolearn.Option{}, true, &mojolearn.Tensor[float32]{Extents: []int{12, 1, 3}, Data: []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}}, mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "transform")
+	estimator("sgd", "SGDClassifier", []mojolearn.Option{mojolearn.With("store_history", mojolearn.Bool(true)), mojolearn.With("max_iter", mojolearn.Int(8)), mojolearn.With("random_state", mojolearn.Int(0))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}), "decision_function")
 	estimator("ledoit_wolf", "LedoitWolf", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "")
+	estimator("cholesky", "Cholesky", []mojolearn.Option{}, true, mat(3, 3, []float32{4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0}), nil, "")
+	estimator("page_rank", "PageRank", []mojolearn.Option{}, true, mat(3, 3, []float32{4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0}), nil, "")
 	estimator("imported_tree", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"))}, false, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "predict")
 	estimator("imported_lightgbm", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n")), mojolearn.With("format", mojolearn.Str("lightgbm"))}, false, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "predict")
 	estimator("imported_catboost", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"))}, false, mat(12, 1, []float32{-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25}), nil, "predict")
 	{
 		o, err := mojolearn.TrainingEmbeddingForward(mat(3, 2, []float32{1.0, 2.0, 3.0, 4.0, 5.0, 6.0}), mojolearn.Vector([]int32{2, 0}))
 		function("lm_embedding", "y", o, err)
+	}
+	{
+		o, err := mojolearn.TrainingRmsNormForward(mat(1, 2, []float32{1.0, 1.0}), mojolearn.Vector([]float32{2.0, 3.0}), mojolearn.TrainingRmsNormForwardEps(0.0))
+		function("lm_rms_norm", "y", o, err)
 	}
 	{
 		o, err := mojolearn.TrainingLinearForward(mat(1, 2, []float32{1.0, 2.0}), mat(2, 2, []float32{1.0, 1.0, 2.0, 0.0}))
@@ -213,10 +222,6 @@ func main() {
 	{
 		o, err := mojolearn.NeuralopsGcnConv(mat(2, 1, []float32{1.0, 1.0}), mat(2, 1, []int32{0, 1}), mat(1, 1, []float32{1.0}), nil, nil, mojolearn.NeuralopsGcnConvNormalize(false))
 		function("gcn_conv", "y", o, err)
-	}
-	{
-		o, err := mojolearn.NeuralopsSpectralConv1d(mat(1, 2, []float32{1.0, 3.0}), mat(1, 2, []float32{1.0, 0.0}))
-		function("spectral_conv1d", "y", o, err)
 	}
 	{
 		o, err := mojolearn.Cumsum(mojolearn.Vector([]float32{1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0}))
@@ -233,6 +238,14 @@ func main() {
 	{
 		o, err := mojolearn.IntegrateCumulativeTrapezoid(mojolearn.Vector([]float64{1.0, 2.0, 3.0, 5.0}), mojolearn.Vector([]float64{0.0, 2.0, 6.0, 7.0}), mojolearn.IntegrateCumulativeTrapezoidInitial(mojolearn.Float(0.0)))
 		function("cumulative_trapezoid", "res", o, err)
+	}
+	{
+		o, err := mojolearn.PdeHeat(mojolearn.Vector([]float64{0.0, 1.0, 0.0}), mojolearn.PdeHeatDiffusivity(1.0), mojolearn.PdeHeatDt(0.1), mojolearn.PdeHeatSteps(1))
+		function("heat", "u", o, err)
+	}
+	{
+		o, err := mojolearn.McriskSimulateGbm(mojolearn.McriskSimulateGbmS0(1.0), mojolearn.McriskSimulateGbmMu(0.25), mojolearn.McriskSimulateGbmSigma(0.5), mojolearn.McriskSimulateGbmT(1.0), mojolearn.McriskSimulateGbmNSteps(2), mojolearn.McriskSimulateGbmNPaths(2), mojolearn.McriskSimulateGbmRandomState(mojolearn.Int(3)))
+		function("simulate_gbm", "paths", o, err)
 	}
 	fmt.Printf("XLANG_END\t%d\n", run)
 }

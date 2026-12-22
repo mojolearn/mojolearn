@@ -420,6 +420,26 @@ def init_text(e):
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
         body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
+    if e.get("kwargs"):
+        # lane w620c (a parity defect: "the aliases its Python **kwargs take: Mojo offers the named parameters only",
+        # GradientBoosting's reg_alpha / lambda_l1 ..., ParamGroup's): Python's **kwargs as the keys and values they
+        # are, sent beside the named ones in the one construction; the core resolves each alias, refuses an unknown
+        # name or two spellings of one parameter in its words (nothing resolved here). Once per construction
+        if args and not star:
+            args.append("*")
+            star = True
+        args += ["kwargs_keys: Optional[List[String]] = None", "kwargs_values: Optional[List[SchemaValue]] = None"]
+        body += ["        if kwargs_keys or kwargs_values:",
+                 "            if not kwargs_keys or not kwargs_values:",
+                 '                raise Error("TypeError: kwargs_keys and kwargs_values are given together")',
+                 "            ref kk_ = kwargs_keys.value()",
+                 "            ref kv_ = kwargs_values.value()",
+                 "            if len(kk_) != len(kv_):",
+                 '                raise Error("ValueError: " + String(len(kk_)) + " kwargs_keys for " + String(len(kv_)) '
+                 '+ " kwargs_values")',
+                 "            for k_ in range(len(kk_)):  # driver-loop: over the **kwargs given (once per construction)",
+                 "                keys.append(kk_[k_].copy())",
+                 "                values.append(kv_[k_].copy())"]
     plan.check_required_given(LANG, "constructor %s" % e["name"], e["params"], given)
     ename = json.dumps(e["name"])
     fits = e.get("construct_fit") is not None
@@ -477,11 +497,11 @@ def init_text(e):
 # admit and named methods)
 
 
-#: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
-#: as a rows x cols List[Float32]; MemberMatrix.steps has no argument here yet, so a sequence X is reached through
-#: Member.call with a MemberMatrix of its steps)
-MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(1,),
-                  x_word="the Mojo methods take a rows x cols list (a rank-3 X: Member.call with MemberMatrix.steps)")
+#: MOJO'S OFFER RULES: the shared ones (lane w620c: a rank-3 X is offered, as in the other nine languages: the generated
+#: methods of a rank-3 X take `x: List[Float32], rows, steps, features`, `steps_variant`, through mojo_api/member.mojo
+#: `f32_steps` and MOJOLEARN_X_STEPS; was x_commas (1,), "the Mojo methods take a rows x cols list", which left CSP,
+#: SPoC, Xdawn and the SEQUENCE family's methods out of the Mojo API, a parity defect)
+MOJO_RULES = dict(plan.OFFER_RULES)
 
 
 #: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
@@ -616,13 +636,17 @@ def keyword_args(m, fit_params):
 TEXT = "text"   # the third labels form (lane A2-R, ABI 9 amended): y a List[String] of TEXT labels the core encodes
 
 
-def data_args(m, weighted, labels=False):
+def data_args(m, weighted, labels=False, no_y=False):
     """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
     the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
     argument value, AGENTS.md part 6; the overload without it passes no weights). `labels`: False (class codes),
     True (numeric labels, List[Float64]) or TEXT (text labels, List[String]: the runtime packs them once and the core
-    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text)."""
+    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text). `no_y` (lane w620b): the
+    overload of a fit whose y is optional that takes none (`fit_without_y`): y is MemberMatrix(), classes 0, as an
+    X-only fit's."""
     names = {i["name"]: i for i in m["inputs"]}
+    if no_y:
+        names.pop("y", None)
     if "X" not in names and "y" in names:
         return y_only_args(names["y"], labels)
     args = ["x: List[Float32]"]
@@ -680,6 +704,13 @@ def y_only_args(y, labels):
         return (["y: List[Float32]", "rows: Int", "cols: Int"], 'f32_matrix(y, rows, cols, "y")', "MemberMatrix()",
                 "MEMBER_CLASSES_GIVEN")
     return ["y: List[Float32]"], 'f32_matrix(y, len(y), 1, "y")', "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
+
+
+def fit_without_y(m):
+    """Lane w620b: a fit (with or without a fit output) that takes X and an OPTIONAL y (Python's fit(X, y=None), as
+    UMAP's "y:F32[n,t]?"): `_method_blocks` writes its X-only overload beside the y forms (`data_args` no_y)."""
+    names = {i["name"]: i for i in m["inputs"]}
+    return m["op"] == "FIT" and "X" in names and "y" in names and bool(names["y"].get("optional"))
 
 
 def y_fit(m):
@@ -769,11 +800,100 @@ def table_variant(block):
     return [head, block[1]] + shape + body
 
 
+#: lane w620c: THE RANK-3 X (CSP / SPoC / Xdawn's (n_epochs, n_channels, n_times), the recurrent estimators' (n, t,
+#: f)): its shape arguments and view (`steps_variant`; mojo_api/member.mojo `f32_steps`, MOJOLEARN_X_STEPS)
+_STEPS_SHAPE = ", rows: Int, steps: Int, features: Int"
+_STEPS_VIEW = 'f32_steps(x, rows, steps, features, "X")'
+
+
+def x_rank3(m):
+    """True when the method's X is of rank 3 (its shape "[n,t,f]": two commas)."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    return x is not None and bool(x["shape"]) and x["shape"].count(",") == 2
+
+
+def steps_variant(block):
+    """Lane w620c (a parity defect: Mojo's methods took no rank-3 X, so CSP, SPoC, Xdawn and the recurrent estimators
+    were reached only through `Member` by hand, while the other nine languages pass a rank-3 X): one generated method
+    form of a RANK-3 X, `x: List[Float32], rows: Int, steps: Int, features: Int` (row-major, rows x steps x features)
+    in place of `rows: Int, cols: Int`, its view `f32_steps(...)` (rows x steps * features with MOJOLEARN_X_STEPS), the
+    helpers' view overloads (`apply_float32(member, op, view)`, ...), and `cols` (steps * features) where the body still
+    names it. The form REPLACES the rows x cols form (a rank-3 method has no matrix form to keep beside it)."""
+    head = block[0]
+    if head.count(_LIST_SHAPE) != 1:
+        raise ValueError("mojo_template: a rank-3 X form has no single rows x cols pair: %s" % head.strip())
+    head = head.replace(_LIST_SHAPE, _STEPS_SHAPE)
+    doc = block[1]
+    if doc.endswith('"""'):
+        doc = doc[:-3].rstrip() + ' X is rows x steps x features, row-major."""'
+    body = [line.replace(_LIST_VIEW, _STEPS_VIEW).replace("x, rows, cols)", _STEPS_VIEW + ")") for line in block[2:]]
+    if any("x, rows, cols" in line or "f32_matrix(x," in line for line in body):
+        raise ValueError("mojo_template: a rank-3 X form still reads X as rows x cols: %s" % head.strip())
+    names = {w for line in body for w in _WORD.findall(line)}
+    shape = ["        var cols = steps * features"] if "cols" in names else []
+    return [head, doc] + shape + body
+
+
+def _required_types(head):
+    """(name, (type, ...)) of a generated `def` line: the method's name and the types of its arguments that have no
+    default, before any `*` (what Mojo's overload resolution must tell apart for a positional call)."""
+    start = head.index("(")
+    depth, end = 0, None
+    for k in range(start, len(head)):
+        if head[k] in "([":
+            depth += 1
+        elif head[k] in ")]":
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    name = head[:start].split("def", 1)[1].strip()
+    args, depth, cur = [], 0, ""
+    for ch in head[start + 1:end]:
+        if ch == "," and depth == 0:
+            args.append(cur.strip())
+            cur = ""
+            continue
+        depth += ch in "(["
+        depth -= ch in ")]"
+        cur += ch
+    if cur.strip():
+        args.append(cur.strip())
+    types = []
+    for a in args:
+        if a == "*":
+            break
+        if a.endswith("self") or "=" in a or ":" not in a:
+            continue
+        types.append(a.split(":", 1)[1].strip())
+    return name, tuple(types)
+
+
+def _code_lines(form):
+    """A method form's lines without its doc line (the forms of one method differ in their doc line's input list)."""
+    return [line for line in form if not line.lstrip().startswith('"""')]
+
+
 def _with_tables(blocks, tables):
-    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between."""
-    out = []
+    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between.
+    (lane w620c) Two forms of one method whose arguments without a default have the same types (the table overload of
+    a float-y fit, `x: Table, y: List[Float32]`, beside the table overload of its X-only weighted fit, `x: Table,
+    sample_weight: List[Float32]`) are refused HERE, naming the method, never left for the compiler to find."""
+    out, seen, emitted = [], {}, []
     for block in blocks:
         for form in ([block, table_variant(block)] if tables else [block]):
+            key = _required_types(form[0])
+            if key in seen and any(_code_lines(form) == _code_lines(e) for e in emitted):
+                # the SAME code twice under different doc lines (first generation with this check, 2026-12-23:
+                # AdaBoost's staged_score: a query form that sends X only, so its labels and weights variants are
+                # one body four times: the committed Mojo API held four identical definitions): written once. That
+                # the Mojo form drops y and sample_weight is a parity defect of the query form: lane w646's.
+                continue
+            if key in seen:
+                raise ValueError("mojo_template: two forms of %s take the same argument types %s:\n  %s\n  %s" % (
+                    key[0], ", ".join(key[1]), seen[key].strip(), form[0].strip()))
+            seen[key] = form[0]
+            emitted.append(form)
             if out:
                 out.append("")
             out += form
@@ -788,8 +908,11 @@ def method_text(m, fit_params, tables=False):
     form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
     # (a label-sets method takes no X: no table form; lane mlb-fix: the plan's `label_sets`, never "python_ragged")
-    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")
-                                                           and not m.get("label_sets")))
+    blocks = _method_blocks(m, fit_params)
+    if x_rank3(m) and not m.get("label_sets"):
+        # lane w620c: a rank-3 X's forms (steps_variant: rows x steps x features); no table form (a table is a matrix)
+        return _with_tables([steps_variant(b) for b in blocks], False)
+    return _with_tables(blocks, bool(tables and m.get("x_table") and not m.get("label_sets")))
 
 
 def label_sets_blocks(m):
@@ -840,6 +963,14 @@ def _method_blocks(m, fit_params):
             else:
                 kw_params = None
             blocks.append(_method_variant(m, weighted, labels, kw_params))
+    if fit_without_y(m):
+        # lane w620b (a parity defect: Python's fit(X, y=None), as UMAP's, was offered here only WITH a y, so a Mojo
+        # caller could not fit without one): the same fit with y left out, X (and sample_weight) only, one overload per
+        # weights form; its arity and argument types differ from every y form's (no ambiguity), and no existing
+        # overload's body changes
+        for weighted in ([False, True] if takes_weights else [False]):
+            blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else None,
+                                          no_y=True))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
         blocks.append(["    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
                        '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
@@ -906,8 +1037,8 @@ def mojo_forms_doc(m):
     return extra
 
 
-def _method_variant(m, weighted, labels, fit_params):
-    args, y_view, w_view, classes = data_args(m, weighted, labels)
+def _method_variant(m, weighted, labels, fit_params, no_y=False):
+    args, y_view, w_view, classes = data_args(m, weighted, labels, no_y)
     kw_pos, kw_args, kw_body = keyword_args(m, fit_params) if fit_params is not None else ([], [], [])
     if not (kw_pos or kw_args):
         kw_body = []
@@ -925,7 +1056,7 @@ def _method_variant(m, weighted, labels, fit_params):
         # each exactly (Mojo's API lists have one element type: never a fixed float32)
         elem, elem_dtype, zero = ELEMENTS["F64"]
     doc ='        """`%s`: %s -> %s.%s"""' % (m["name"], ", ".join(
-        i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
+        i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight") and not (no_y and i["name"] == "y")),
                                              "self" if form == "self" else (m["output_dtype"] + (
                                                  m["output_shape"] or "")), mojo_forms_doc(m))
     if m["op"] == "FIT" and m["fit_output"] is None:
@@ -933,7 +1064,7 @@ def _method_variant(m, weighted, labels, fit_params):
             # lane mojo-fit-result (core-forms B2): the fit returns Python's result object from its own RESULT
             return result_fit_lines(m, args, result_fit_doc(m, [
                 i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight")
-                and i["name"] not in plan.KEYWORD_INPUTS]), kw_body, x_view, y_view, w_view, classes, labels)
+                and i["name"] not in plan.KEYWORD_INPUTS and not (no_y and i["name"] == "y")]), kw_body, x_view, y_view, w_view, classes, labels)
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
@@ -1027,15 +1158,20 @@ def method_names(m):
     if m.get("result_object_given"):
         # audit mojo-fit-result: a result fit's own locals (result_fit_lines: the RESULT `answer`, TEXT labels `packed`)
         taken |= {"answer", "packed"}
+    if x_rank3(m):
+        # lane w620c: a rank-3 X's arguments (steps_variant: rows, steps, features)
+        taken |= {"steps", "features"}
     return taken
 
 
 def named_method_names(m):
-    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X, and
-    its `keys` / `values` lists."""
+    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X (a
+    rank-3 X's steps and features too: steps_variant), and its `keys` / `values` lists."""
     taken = {"keys", "values"}
     if any(i["name"] == "X" for i in m["inputs"]):
         taken |= {"x", "rows", "cols"}
+    if x_rank3(m):
+        taken |= {"steps", "features"}
     return taken
 
 
@@ -1552,7 +1688,8 @@ def named_reason(m):
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
+    # (lane w620c: a rank-3 X is served, rows x steps x features: named_method_text's steps_variant)
+    if x is not None and x["shape"] and x["shape"].count(",") not in MOJO_RULES["x_commas"]:
         return "takes X of shape %s" % x["shape"]
     if x is not None and x.get("dtype") not in (None, "F32"):
         return "takes X of dtype %s: Mojo's X is List[Float32]" % x["dtype"]
@@ -1566,6 +1703,15 @@ def op_word(m):
 
 
 def named_method_text(m):
+    """`_named_method_lines`; a RANK-3 X (lane w620c) in its rows x steps x features form (`steps_variant`: the call's
+    view `f32_steps`, MOJOLEARN_X_STEPS in the call_named flags, Member._call_named)."""
+    lines = _named_method_lines(m)
+    if x_rank3(m):
+        return steps_variant(lines)
+    return lines
+
+
+def _named_method_lines(m):
     """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
     (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
@@ -1968,7 +2114,16 @@ def mojo_offered(plans):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         keep = []
         for m in e["offered_methods"]:
-            if m["call_form"] == "admit":
+            # (lane w620c, a parity defect: a method of an ARRAY BLOCK and no X that the manifest does not mark "call":
+            # "admit", the NN blocks' load_state_dict, was LEFT "a method without X"; the C entry reads a method's
+            # array block whatever its call word, capi/mojolearn_core.h "mojolearn_member_call_named's ARRAY BLOCK
+            # ... (a) by a method whose manifest entry lists arrays", so it is the admit form: Member.call_admit)
+            # (first full tool-test run after lane w620c, 2026-12-23: a LABEL-SETS method (one variadic array "y", no
+            # X) is the label-sets form below, never the admit form: MultiLabelBinarizer's fit / transform /
+            # fit_transform had become `y: List[MemberMatrix] -> NamedOutputs` and lost Member.call_label_sets)
+            block_only = (bool(m.get("arrays")) and not any(i["name"] == "X" for i in m["inputs"])
+                          and not m.get("label_sets"))
+            if m["call_form"] == "admit" or block_only:
                 # lane wire-gen (C59): Member.call_admit (admit_method_text)
                 why = admit_reason(m)
                 if why:
@@ -2022,15 +2177,18 @@ def mojo_offered(plans):
             # lane wire-gen2 (nn3 construct_with): the static `with_arrays` makes the state by name and hands the
             # arrays to that method (construct_with_text); LEFT only when the method has no admit form here
             target = next((x for x in e.get("methods") or [] if x.get("name") == e["construct_with"]), None)
-            if target is None or target.get("call") != "admit":
+            # (lane w620c, a parity defect: Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock were LEFT whole
+            # because their load_state_dict is not marked "call": "admit"; the core's construction steps deliver the
+            # block to the method in the one Member.with_block call whatever its call word, so a target with an
+            # array block is all `with_arrays` needs: its `arrays_named` the only word it reads)
+            if target is None or (target.get("call") != "admit" and not target.get("arrays")):
                 left.append((e["name"], None, "its construction hands a dict of arrays to %s (construct_with), which "
                              "has no admit form here: make the state by name, then call that method" %
                              e["construct_with"]))
             else:
                 e["construct_with_method"] = target
-        if e.get("kwargs"):
-            left.append((e["name"], None, "the aliases its Python **kwargs take: Mojo offers the named parameters "
-                         "only"))
+        # (lane w620c: a class whose Python constructor takes **kwargs takes them as kwargs_keys / kwargs_values,
+        # init_text; the LEFT line "the aliases its Python **kwargs take" is gone)
         attrs = []
         for a in e["attributes"]:
             dt = a.get("as") or a.get("dtype")
@@ -2150,6 +2308,65 @@ def mojo_constant(c):
     return None
 
 
+def _tree_nodes(v, out):
+    """The TreeValue calls that write `v` in pre-order (mojo_table_constant_lines): a dict's count, then each key and
+    its value; a list's count, then its items."""
+    if v is None:
+        out.append("    t.none()")
+    elif isinstance(v, bool):
+        out.append("    t.boolean(%s)" % ("True" if v else "False"))
+    elif isinstance(v, int):
+        out.append("    t.integer(%d)" % v if -2 ** 63 <= v < 2 ** 63 else "    t.big_integer(%s)" % json.dumps(str(v)))
+    elif isinstance(v, float):
+        out.append("    t.real(%r)" % v)
+    elif isinstance(v, str):
+        out.append("    t.text_value(%s)" % json.dumps(v))
+    elif isinstance(v, list):
+        out.append("    t.list(%d)" % len(v))
+        for item in v:
+            _tree_nodes(item, out)
+    elif isinstance(v, dict):
+        out.append("    t.dict(%d)" % len(v))
+        for key, item in v.items():
+            out.append("    t.text_value(%s)" % json.dumps(str(key)))
+            _tree_nodes(item, out)
+    else:
+        raise ValueError("mojo_template: a constant holds a %s, which no Mojo form writes" % type(v).__name__)
+
+
+def mojo_table_constant_lines(c):
+    """Lane w620c (a parity defect: every TABLE constant, a tuple / list or a dict, was left out of the Mojo API, "a
+    table (tuple / dict) has no comptime form here", while Go, Rust and C++ hold them as their own constants): a
+    function of the constant's name answering Mojo's nearest native form, built at each call (a few dozen values; never
+    in a loop of the product): a list of texts List[String], of ints List[Int], of numbers List[Float64]; any other (a
+    dict, a list of mixed or nested values) the adapter's one nested value, TreeValue (mojo_api/member.mojo: the form
+    every Mojo call that takes a nested value takes, `.value()` its SchemaValue)."""
+    v = c["value"]
+    name = constant_name(c)
+    # (the doc as a `#:` line, as a comptime constant's: a docstring would read a backslash of it as an escape)
+    doc = "#: %s%s" % (c["doc"].replace("\n", " "), (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else "")
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        return [doc, "def %s() -> List[String]:" % name,
+                "    var out: List[String] = [%s]" % ", ".join(json.dumps(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, int) and not isinstance(x, bool) and -2 ** 63 <= x < 2 ** 63
+                                         for x in v):
+        return [doc, "def %s() -> List[Int]:" % name,
+                "    var out: List[Int] = [%s]" % ", ".join(str(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, float) for x in v):
+        return [doc, "def %s() -> List[Float64]:" % name,
+                "    var out: List[Float64] = [%s]" % ", ".join(repr(x) for x in v), "    return out^"]
+    body = []
+    if c.get("form") == "pairs" and isinstance(v, list):
+        # a dict whose keys are not all texts (None, a number), as the manifest writes it: [key, value] pairs
+        body.append("    t.dict(%d)" % len(v))
+        for key, item in v:
+            _tree_nodes(key, body)
+            _tree_nodes(item, body)
+    else:
+        _tree_nodes(v, body)
+    return [doc, "def %s() -> TreeValue:" % name, "    var t = TreeValue()"] + body + ["    return t^"]
+
+
 def constant_name(c):
     """A constant's comptime name <MODULE>_<NAME>: its dotted public name's plain Mojo form (names.plain: the dots and
     any other non-identifier character "_") in upper case, then mojo_name (lane adapter-names)."""
@@ -2238,7 +2455,8 @@ def functions_text(plans):
     """mojo_api/functions_generated.mojo (pass 3, C_LIBRARY_PASS3_SPEC.md 4.5 and 5.5): each public function's path
     (the name mojolearn_function_find takes, found once) and each public constant a comptime can hold. The calls
     themselves go through the runtime's function call (lane A-MOJO, wave 3: mojo_api has no function call yet), so
-    no wrapper is generated here; a constant that is a table is listed as not offered. (`plans`: the plans, or a
+    no wrapper is generated here; a constant that is a table is a function of its name answering Mojo's nearest native
+    form of it (lane w620c: `mojo_table_constant_lines`; it was listed as not offered). (`plans`: the plans, or a
     manifest a test hands over, planned first.)"""
     if "words" not in plans:
         plans = plan.build_plans(plans)
@@ -2252,13 +2470,14 @@ def functions_text(plans):
     for f in plans["functions"]:
         if f.get("c_pending"):
             left.append("'%s': not served by the C library yet: %s" % (f["path"], f["c_pending"]))
-    for c in plans["constants"]:
-        if mojo_constant(c) is None:
-            left.append("%s.%s: a table (tuple / dict) has no comptime form here" % (c["module"], c["name"]))
+    # (lane w620c: a table constant is no longer left out: mojo_table_constant_lines, a function of its name)
     if left:
         out.append("NOT OFFERED IN THIS PASS:")
         out += ["  " + x.replace('"""', "'''") for x in left]
     out += ['"""', ""]
+    if any(mojo_constant(c) is None for c in plans["constants"]):
+        # (lane w620c) the nested value a table constant of mixed or nested values answers
+        out += ["from mojo_api.member import TreeValue", ""]
     for f in plans["functions"]:
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
@@ -2272,6 +2491,9 @@ def functions_text(plans):
             renamed = (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else ""
             out.append("#: %s%s" % (c["doc"].replace("\n", " "), renamed))
             out.append("comptime %s: %s = %s" % (constant_name(c), held[0], held[1]))
+        else:
+            # lane w620c: a table constant, a function of its name (Mojo's nearest native form of its value)
+            out += [""] + mojo_table_constant_lines(c) + [""]
     # lane mojo-runner-fix: every output that is a state handle, as data a runner reads at run time (the conformance
     # runner's same-call-twice check: a NEW object each call, two equal calls answer two handles; the C runner compares
     # only expected outputs, the Rust one States by count)
@@ -2675,6 +2897,8 @@ def render(manifest, conformance, function_conformance=None):
              # lane mojo-fit-result: a result fit's TEXT labels form packs them once (result_fit_lines)
              "    text_labels, text_matrix,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
+             # lane w620c: a rank-3 X's view (the methods of a rank-3 X: steps_variant)
+             "    f32_steps,",
              # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
              "    list_float32, list_float64,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
@@ -2831,26 +3055,29 @@ def cross_language_mojo(plans, estimators):
                     c["estimator"], "" if e is None else "." + str(c["method"]))))
                 continue
             rows, cols, xdata = c["x"]
+            # (lane w620c) a rank-3 X: the generated forms' rows, steps, features (steps_variant)
+            steps = c.get("x_steps", 0)
+            shape = "%d, %d" % (rows, cols) if not steps else "%d, %d, %d" % (rows, steps, cols // steps)
             body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
                      "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
                          mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
             if c["fit"]:
                 if c["y"] is None:
-                    body.append("    model.fit(x, %d, %d)" % (rows, cols))
+                    body.append("    model.fit(x, %s)" % shape)
                 else:
                     form, data = c["y"]
                     if form == "labels":
                         # the labels AS GIVEN (the int32 overload with MEMBER_CLASSES_GIVEN: the route every
                         # language's fit takes; the core encodes them)
                         body += ["    var y: List[Int32] = [%s]" % ", ".join(str(int(v)) for v in data),
-                                 "    model.fit(x, y, %d, %d, MEMBER_CLASSES_GIVEN)" % (rows, cols)]
+                                 "    model.fit(x, y, %s, MEMBER_CLASSES_GIVEN)" % shape]
                     else:
                         body += ["    var y: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in data),
-                                 "    model.fit(x, y, %d, %d)" % (rows, cols)]
+                                 "    model.fit(x, y, %s)" % shape]
                 body.append("    line(%s, \"state\", model.member.digest())" % json.dumps(c["case"]))
             if c["method"]:
                 _elem, ctor = MOJO_ELEM[c["method_dtype"]]
-                body += ["    var answer = model.%s(x, %d, %d)" % (mojo_name(c["method"], "method"), rows, cols),
+                body += ["    var answer = model.%s(x, %s)" % (mojo_name(c["method"], "method"), shape),
                          "    var width = len(answer) // %d if len(answer) >= %d else 1" % (rows, rows),
                          # (the generated method's List is of the method's declared dtype: what this program holds)
                          "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width), %s, \"\")" % (
@@ -3449,8 +3676,8 @@ def identifiers(plans):
             if hit:
                 yield fmodule, "constant", "%s (%s)" % (f["path"], hit.group(1)), hit.group(1)
     for c in plans["constants"]:
-        if mojo_constant(c) is not None:
-            yield fmodule, "constant", c["full"], constant_name(c)
+        # (lane w620c: a table constant is the function of the same name, mojo_table_constant_lines)
+        yield fmodule, "constant", c["full"], constant_name(c)
     if plans.get("verify"):
         for struct, fields in (("VerifyRow", plans["verify"]["report"]), ("VerifyCoverageRow",
                                                                           plans["verify"]["coverage"])):

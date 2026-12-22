@@ -283,3 +283,98 @@ belongs to lane C beside solver, the others to lane F ("the rest").
 10. **Which form keeps the verify-test driver's 103 arms** (part b): moving them into `coverage_sabotage.tsv` puts every
    verify arm at the C interface in one table but costs one C library build per arm; keeping the driver costs one
    program build per arm but enters verify through a Mojo import. A decision for the orchestrator.
+
+## Coverage on 2026-12-23 (lane w644, queue item 10)
+
+Andrew, 2026-12-23: "do we have verify with light light light fixtures for every exposed api endpoint? and fault
+injections?" Read on lane/w644-verify-times (cut from lane/w506 at c04d8a6ed8), nothing compiled or run; scratch files
+under `~/mojolearn-evidence/w644/`.
+
+**How it was read.** The public names and the tests that execute each are the generated `src/core/verify_coverage.tsv`
+(1,177 rows; `own`, `covered`, `lanes`). A test is ARMED when an arm of `tools/identity_lanes/coverage_sabotage.tsv`
+names it, resolved as the runner resolves an arm (`tools/ops/native_fault_runner.py` `map_core_names`, `lane_map_rows`:
+`core:<test>` as written, an old lane through the rows of `old_to_core_lanes.tsv` of status EXISTING or NEW, pieces split
+on `,` and `;`, the words ESTIMATOR / FUNCTION dropped, prose dropped). Lane w598's rewrite of the map (T0, after the
+2026-12-21 read) is why many names counted LANE BUT NO ARM above now resolve: `bayes.rhat`, `bayes.ess`, `bayes.mcse`,
+`astro.propagate_orbits`, `causal.trim_propensity`, `optimize.solve_qp` and `pde.heat` among them. A test JUDGES when its
+`src/core/verify_expectations.tsv` answer holds `values` or `property` (873 tests). Two things are counted differently
+from part (a): the 103 verify-test driver rows of `native_faults.checks` (`capi/tests/verify_lane_faults.mojo`) are not
+read as verify arms here, and a native-check arm is not a verify arm (the 2026-12-21 map's native-only attribution is
+kept as a column of the remaining list). The caveat of part (e) 2 still holds: an arm that moves a test is credited to
+every name that test executes.
+
+**The table, after this lane's changes** (before them: 1,044 / 69 / 64; 530 covered, 367 armed and not judged, 216 with
+no verify arm):
+
+| | estimators | functions | all |
+| --- | ---: | ---: | ---: |
+| names with a verify test of their own (`own` 1) | | | 1,045 |
+| names executed only by another name's test (`own` 0, `covered` > 0) | | | 69 |
+| exempt, with the reason on file (`tools/ops/verify_coverage_exempt.tsv`) | 5 | 58 | 63 |
+| a test that judges an answer and a verify arm (COVERED IN VERIFY) | 83 | 457 | 540 |
+| a verify arm, no test of the name judges a value (ARMED, NOT JUDGED) | 321 | 54 | 375 |
+| a test and no verify arm | 57 | 142 | 199 |
+
+The 199 are `docs/plans/fault_coverage_remaining_2026-12-23.tsv` (name, kind, unit, own test, tests, and `yes` for the
+34 whose body a native-check arm already breaks: those take that patch as a verify arm on their tests, as below; the
+other 165 need a new patch on their body, or their test added to an arm whose patch is on the same body).
+
+**The 64 exemptions, re-read.** 63 stay, each for its stated reason: 27 `verification-tool` (the verify itself), 11
+`describes-library` (the answer differs by column by design), 8 `process-state`, 3 `fast-only` (verify runs the
+`identical` libraries), 4 `helper` (`TensorInfo`, `linalg.require_identical`, `metrics.get_scorer`,
+`metrics.check_scoring`: no bits of their own), 5 `covered-by:<test>` (one body under another name's test), and 5
+`host-io` (`ops.BatchSource.seal`: SHA-256 of files; `adapters.medimage.write_nifti`, `write_dicom`, `write_mask`: they
+write files and answer nothing a test digests; `adapters.h5ad.read_h5ad`: the lane working on formats/h5ad owns it). One
+leaves: `adapters.medimage.read_mask` was exempt as "a file parse", but a scaled mask goes through the same float32
+scaled read as `read_image` (formats/formats_nifti.mojo `nifti_fill`, the `narrow` branch for int16 data), which is why
+`read_image` was given a test by verify-cover2; it now has `identity.cover2.medimage.read-mask`
+(`src/core/schema/verify_lanes.d/cover2.json`, the read-image lane's 12 int16 voxels with scl_slope 0.1 and scl_inter 0.3
+in a file of its own name) and an arm.
+
+**Arms added** (`coverage_sabotage.tsv`, block `# ---- lane w644`; every patch applies with `git apply --check
+--directory=src`; not yet run): nine arms on existing patches, 17 names armed, the existing arms untouched.
+
+| arm | patch | tests | names it arms |
+| --- | --- | --- | --- |
+| coverage-covariance-lw-delta | covariance/sabotage/lw_delta.patch | LedoitWolf, covariance.ledoit_wolf, covariance.ledoit_wolf_shrinkage | the three |
+| coverage-covariance-oas-den | covariance/sabotage/oas_den.patch | OAS, covariance.oas | the two |
+| coverage-covariance-shrunk-keep | covariance/sabotage/shrunk_keep.patch | ShrunkCovariance, LedoitWolf, OAS, covariance.shrunk_covariance, .ledoit_wolf, .oas | ShrunkCovariance, covariance.shrunk_covariance |
+| coverage-covariance-loglik-term | covariance/sabotage/loglik_term.patch | covariance.log_likelihood | it |
+| coverage-covariance-empirical-divisor | covariance/sabotage/empirical_divisor.patch | EmpiricalCovariance, covariance.empirical_covariance | the two |
+| coverage-preprocessing-e2e_scaler_host-fn | preprocessing/sabotage/e2e_scaler_host.patch (cpu) | preprocessing.scale, preprocessing.minmax_scale | the two |
+| coverage-x_prep-e2e_store_branch-fn | x_prep/seams/sabotage/e2e_store_branch.patch (cpu) | preprocessing.binarize, preprocessing.label_binarize | the two |
+| coverage-x_cluster-e2e_cluster_cpu_host-fn | x_cluster/checks/sabotage/e2e_cluster_cpu_host.patch (cpu) | cluster.k_means, cluster.affinity_propagation | the two |
+| coverage-medimg-nifti-scl-inter | medimg/sabotage/nifti_scl_inter.patch | identity.cover2.medimage.read-image, .read-mask | adapters.medimage.read_image, read_mask |
+
+The five covariance patches are also native rows of `native_faults.checks` (checks/native_tests/finance_covariance.mojo),
+and nifti_scl_inter of checks/native_tests/medimage_formats_check.mojo: by part (b)'s rule each native row is dropped
+once its verify arm reads CAUGHT on the first fault run (kept until then, so no proven arm is lost).
+
+**What is left, in this map's task order** (the remaining list's units): T1 stats 21 (ecg 6, survival time-varying 7 and
+CoxTimeVaryingFitter, ComBat, portfolio CVaR 4: all native-arm `yes`; `optimize.linear_sum_assignment`,
+`logistic_conf_int`), T2 metricsfn 53 (the 30 `stats.<dist>` forms and the inverse-tail special functions want one arm
+per shared body; the six other `preprocessing.*` forms want their classes' bodies read: `fill_unit` does not store
+through `st`, so `add_dummy_feature` is not on the store arm), T3 meta 33 (splitters and composition), T4 series 35
+(signal multitaper and Lomb-Scargle 11 native-arm `yes`; the scalar special bodies), T5 decomposition and cluster 31,
+then 26 in the language (10), neural (6), linear (3), trees (2), prob (1) and formats (4) units. Not done here: the 375 ARMED, NOT JUDGED names, each owed a
+values expectation worked by hand or pinned from the reference.
+
+**Audit w644a (2026-12-23), the same day.** ONE DEFINITION OF ARMED, in code: `tools/ops/native_fault_runner.py`
+`armed_tests` (tests `tools/tests/test_fault_runner_arms.py`): a verify test is armed when (1) an arm of
+`coverage_sabotage.tsv` names it (as above), or (2) a `.checks` row on the verify-test driver
+`capi/tests/verify_lane_faults.mojo` names it in the comment lines above the row and the driver runs it (the driver
+requires each of its tests MATCHED against the recorded reference, so the row's patch is a verify arm of those tests).
+The count above left (2) out: 28 of the 199 were already armed that way (calibration.calibration_curve, the 10
+cluster and cluster.hierarchy functions, covariance.fast_mcd, decomposition.fastica, integrate.trapezoid / cumulative_trapezoid
+/ simpson, metrics.confusion_matrix_at_thresholds / metric_at_thresholds / consensus_score,
+neighbors.sort_graph_by_row_values, optimize.linear_sum_assignment, signal.detrend / convolve / correlate / zpk2tf /
+zpk2sos / sos2tf, GradScaler). The audit then armed 61 more (each patch `git apply --check`ed, each fixture read):
+31 of the 34 native-arm names on their native rows' patches (37 rows), stats.t.ppf / isf on the same t-quantile patch,
+28 `stats.<dist>` forms on two new patches of their one body (`core/special_tails_eval.mojo` `_dist_eval`); and,
+outside the list (ARIMA was armed), the three named-exog ARIMA tests (two rows). One new light judged test, `identity.fn-ecg-calc-mean-hr-intervals`
+(`verify_lanes.d/fault_arm_fixtures.json`): calc_mean_hr's own test keeps no interval, so no patch could move it.
+`identity.arima-exog-named-2d` is now judged equal to `identity.arima-exog` (`same_as`). Three native-arm names stay,
+marked `no-move` in the list with the reason (pan_tompkins_detect, correct_peaks, proportional_hazard_test). **The list
+now holds 110 names** (`fault_coverage_remaining_2026-12-23.tsv`). The six native rows whose patches the lane's arms
+reuse (five covariance, one NIfTI) and the 37 the audit reuses are removed once those arms read CAUGHT on the first
+fault run (`OPEN_WORK_0.9.2.md` C7). Lane w644's table numbers above are its own count, before both corrections.

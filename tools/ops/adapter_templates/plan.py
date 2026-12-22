@@ -1747,7 +1747,8 @@ def method_left_reason(mp, rules=OFFER_RULES):
     if other:
         return "takes %s: %s" % (", ".join(other), rules["input_word"])
     x = next((i for i in mp["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") not in rules["x_commas"]:
+    # (lane w620c: a rank-0 X "[]" counts no comma, as a vector "[o]" does: never offered by a rule that takes 0 commas)
+    if x is not None and x["shape"] and (x["shape"] == "[]" or x["shape"].count(",") not in rules["x_commas"]):
         return "takes X of shape %s: %s" % (x["shape"], rules["x_word"])
     return None
 

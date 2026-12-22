@@ -116,7 +116,8 @@ place on the box ($CPU_CHECKS_HOME/tiers/table/: verdicts.tsv and logs/; a new b
 docs/tests/latest/), and a copy goes into every job's results (verdict-table/), which tools/box_persist_run.sh keeps in R2:
 the complete history is there, never in the tree.
 
-THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md), is written by `write` ONLY in the all-green
+THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md, and verify-times.tsv: lane w644, every verify
+row's tests and their wall times from that row's log, `write_verify_times`), is written by `write` ONLY in the all-green
 state for one sha: every row that sha has (verdict-table/keys.tsv of a job at that sha) present, of the same key and passed
 (an owed verify unit is refused: only the release's keys hold verify units; a main job's hold the smoke). A red,
 missing or stale-key row refuses the whole write and is named; nothing is written. So main shows only passing
@@ -2197,9 +2198,30 @@ def device_sections(dest: Path) -> str:
     return "\n".join(out)
 
 
+def times_section(dest: Path) -> str:
+    """README.md's part of the verify times (lane w644; write_verify_times): the CPU column's count, total and slowest
+    test from DEST/verify-times.tsv; "" when DEST holds none."""
+    import verify_times as VT
+    path = Path(dest) / VT.LATEST_NAME
+    if not path.is_file():
+        return ""
+    rows = VT.ordered(VT.read_table(path.read_text(errors="replace")))
+    if not rows:
+        return ""
+    over = VT.over_budget(rows)
+    return "\n".join([
+        "## Verify times", "",
+        f"`{VT.LATEST_NAME}` holds the wall time of each verify test of the rows above (test, unit, seconds, verdict), "
+        "slowest first.", "",
+        f"- {len(rows)} tests, {sum(r[2] for r in rows):.3f} s in all; the slowest is `{rows[0][0]}` at "
+        f"{rows[0][2]:.3f} s",
+        f"- {len(over)} over the budget of {VT.BUDGET_SECONDS:g} s a test", ""])
+
+
 def full_readme(text: str, dest: Path) -> str:
     """TEXT (the CPU column's README, readme()) with the device columns' part after it, when DEST holds any."""
-    devices = "\n\n".join(x.rstrip("\n") for x in (device_sections(dest), forms_section(dest)) if x)
+    devices = "\n\n".join(x.rstrip("\n") for x in (times_section(dest), device_sections(dest), forms_section(dest))
+                          if x)
     return text if not devices else text.rstrip("\n") + "\n\n" + devices.rstrip("\n") + "\n"
 
 
@@ -2294,6 +2316,35 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                f"{dropped} credential lines dropped; the other columns' files kept")
 
 
+def write_verify_times(dest: Path, rows: dict) -> str:
+    """THE VERIFY TIMES of the CPU column (lane w644, Andrew 2026-12-23: "time verify runs"; tools/ops/verify_times.py):
+    every verify row's tests (the verify smoke, and at the release tier each `verify cpu/<unit>` row) read from the
+    timed lines of that row's log as `write_latest` copied it into DEST, written as DEST/verify-times.tsv beside
+    verdicts.tsv by the same write (latest only: clear_cpu removed the previous one with the CPU column's other files),
+    with the total, the twenty slowest and every OVER BUDGET test printed. Fail-soft: an over-budget test is a loud
+    line and a count, never a refusal. Returns the summary words ("" when no verify row has a timed line)."""
+    import verify_times as VT
+    units = VT.units_of()
+    timed, seen = [], set()
+    for (kind, _name), row in sorted(rows.items()):
+        if kind not in ("verify", "verify-smoke") or not row.get("log"):
+            continue
+        path = Path(dest) / row["log"]
+        if not path.is_file():
+            continue
+        for r in VT.rows_from_log(path.read_text(errors="replace"), units):
+            if r[0] not in seen:   # (a test that two rows ran is kept once: the first row's, in row order)
+                seen.add(r[0])
+                timed.append(r)
+    if not timed:
+        return ""
+    VT.write_table(timed, Path(dest) / VT.LATEST_NAME)
+    for line in VT.report_lines(timed, VT.TOP, "cpu"):
+        print("verdict_table write: " + line)
+    over = len(VT.over_budget(timed))
+    return f"{VT.LATEST_NAME}: {len(timed)} tests timed, {over} over the {VT.BUDGET_SECONDS:g} s budget"
+
+
 def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
                  table_copy: Path | None = None, device_only: bool = False) -> tuple[int, str]:
     """docs/tests/latest/ from a fetched job (module note THE REPOSITORY COPY): (0, what was written) or (1, why
@@ -2346,13 +2397,14 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
+    timed = write_verify_times(dest, out)
     (dest / "README.md").write_text(full_readme(readme(sha, tier, out, not_planned(repo)), dest))
     rc, line = (0, "")
     if column_reports:
         rc, line = add_columns(repo, column_reports, sha)
     return rc, (f"{LATEST} rewritten for {sha[:12]} ({tier}): {len(out)} rows, all green, proven at "
                 f"{len({r['ran_sha'] for r in out.values()})} commits; {dropped} credential lines dropped"
-                + (f"; {line}" if line else ""))
+                + (f"; {timed}" if timed else "") + (f"; {line}" if line else ""))
 
 
 def column_row(column: str, path: Path, sha: str) -> dict:
@@ -3158,6 +3210,10 @@ ITEMS = (
     # prior_records reads it here, at TREE_RECORDS). Optional: a column without one only makes the next release record
     # every unit of that column
     ("core-verify/{column}.record.json.gz", "verify-{column}", "optional", "record:{column}"),
+    # lane w644 (Andrew, 2026-12-23: "time verify runs"): each column's per-test wall times (tools/ops/verify_times.py:
+    # test, unit, seconds, verdict, slowest first), from the column's own document, written by this step beside it.
+    # Optional only because it is derived from the column's document: no document is already a missing required item
+    ("core-verify/{column}.times.tsv", "verify-{column}", "optional", "times:{column}"),
     ("core-verify/admit.json", "admit", "always", "ctx:admit"),
     ("core-verify/ledger.json", "admit", "always", "ctx:ledger"),
     ("core-verify/references.json", "freeze", "always", "derived:references"),
@@ -3360,12 +3416,34 @@ DERIVED = {"steps": derived_steps, "admitted": derived_admitted, "references": d
 
 
 # ------------------------------------------------------------------------------------------- collecting
+def _vt():
+    """tools/ops/verify_times.py (THE VERIFY TIMES: the one budget, the times file's form), imported at first use."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import verify_times as VT  # noqa: E402
+    return VT
+
+
 def resolve(ctx, dest, source):
-    """(kind, value): ('file', Path) | ('doc', dict) | ('missing', where)."""
+    """(kind, value): ('file', Path) | ('doc', dict) | ('text', str) | ('missing', where)."""
     kind, _, name = source.partition(":")
     if kind == "derived":
         doc = DERIVED[name](ctx)
         return ("doc", doc) if doc is not None else ("missing", "derived " + name)
+    if kind == "times":
+        # lane w644: the column's per-test times, from its document (the cells' "ns"), with the total, the twenty
+        # slowest and every OVER BUDGET test printed (fail-soft: a loud line and a count, never a refusal of the set)
+        path = column_paths(ctx).get(name)
+        if not path or not Path(path).is_file():
+            return "missing", "no evidence document of the %s column" % name
+        VT = _vt()
+        rows = VT.read_report(Path(path), VT.units_of())
+        if not rows:
+            return "missing", "the %s column's document holds no timed cell" % name
+        for line in VT.report_lines(rows, VT.TOP, name):
+            print("verdict_table record: " + line)
+        return "text", VT.table_text(rows)
     if kind == "column":
         path = column_paths(ctx).get(name)
         if not path:
@@ -3415,7 +3493,9 @@ def collect(ctx, root=RELEASE_ROOT):
         if kind == "missing":
             (missing if required else absent).append(dict(path=dest, producer=producer, looked_for=value))
             continue
-        verbatim = dest.startswith(VERBATIM_PREFIXES)
+        # (lane w644) a column's times file shares the column's prefix but is derived here, named by no record's sha256:
+        # it is scrubbed like any text item, never verbatim
+        verbatim = dest.startswith(VERBATIM_PREFIXES) and kind != "text"
         if kind == "file":
             path = value.resolve()
             if path == fixed or fixed in path.parents:
@@ -3439,6 +3519,9 @@ def collect(ctx, root=RELEASE_ROOT):
                 if why:
                     problems.append("%s (from %s) is stale: %s" % (dest, src, why))
                     continue
+        elif kind == "text":
+            data = value.encode()
+            src, src_sha = "derived", None
         else:
             data = (json.dumps(value, indent=1, sort_keys=True, default=str) + "\n").encode()
             src, src_sha = "derived", None
@@ -3517,6 +3600,9 @@ What is here:
   `cuda`, `hip`; one cell per lane with its outcome, digest, reference and wall time, and the provenance of the library
   and device it ran on), the admission that every lane has one digest across the columns that ran it, the ledger over
   those records, and a summary of the references compiled into every library.
+- `core-verify/<column>.times.tsv`: each column's verify tests and their wall time in seconds (test, unit, seconds,
+  verdict), slowest first, read from that column's document. A test is meant to take under 10 seconds on the slowest
+  device.
 - `steps.json`: every step of the release and its recorded result.
 - `audit.json`, `SHA256SUMS`, `publish/`: the wheel audit, the candidate's sums and the byte check of what PyPI
   serves after publishing, when they are here.

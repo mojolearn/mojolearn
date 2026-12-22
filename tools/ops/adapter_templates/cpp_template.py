@@ -562,8 +562,11 @@ def cpp_method_reason(m):
     if other:
         return "takes %s: the C++ runtime has no form for it in this pass" % ", ".join(other)
     x = input_of(m, "X")
-    if x is not None and len(shape_dims(x.get("shape"))) not in (2, 3):
-        return "takes X of shape %s: the C++ runtime passes a matrix or an n x t x f array" % x.get("shape")
+    # (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the C++
+    # runtime passes a matrix or an n x t x f array", while Go, Rust, Python, Julia, R and Lean pass it: an Input of rank
+    # 1, Input(data, {n}), which the runtime describes as the vector it is)
+    if x is not None and len(shape_dims(x.get("shape"))) not in (1, 2, 3):
+        return "takes X of shape %s: the C++ runtime passes a vector, a matrix or an n x t x f array" % x.get("shape")
     return None
 
 
@@ -690,7 +693,13 @@ def method_form(e, m):
         return "rows", None
     if form == "scalar":
         return "scalar", None
-    return None, "C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass"
+    if form == "self" and not m.get("result_object"):
+        # lane w620c (a parity defect: every method of another operation that returns the model, Python's `return
+        # self`, was left out of C++ (141 header lines: TfidfTransformer / FeatureHasher / DictVectorizer.fit, the
+        # set_* and *_ methods ...) while Python serves it through call_named): the ONE call_result
+        # (mojolearn_member_call_named with n_dst 0, the RESULT read by no one), then the model, as `fit` returns it
+        return "self_call", None
+    return None, "C++ runtime: output form %s of operation %s has no C++ form in this pass" % (form, op)
 
 
 #: the MOJOLEARN_INPUT_* bits of capi/mojolearn_core.h by value (gen_member_schema.py INPUT_BITS), in bit order: the
@@ -1332,6 +1341,15 @@ def _method_body(e, cls, m, form, names, name):
         out += keyword_doc(m)
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
+        out.append("        return *this;")
+        out.append("    }")
+    elif form == "self_call":
+        # lane w620c (method_form): another operation that returns the model (Python's `return self`): its one
+        # call_result, then the model
+        out.append("    /// %s(%s): runs the method on the model and returns the model." % (shown_name, shown))
+        out += keyword_doc(m)
+        out.append("    %s &%s(%s) {" % (cls, name, params))
+        out.append("        (void)call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
     elif form == "result" and m.get("ragged"):
@@ -2317,9 +2335,12 @@ def function_reason(f):
     # (2026-12-14: only a REQUIRED in-place array leaves the function out; an optional one (fft.fft's / fft.fftn's out=)
     # is not taken by the C++ wrapper, which gets the answer back instead: function_lines drops it from the arrays.
     # Before, the whole function was missing in C++ while every other language offered it)
-    inplace = [a["name"] for a in f.get("arrays", []) if a.get("inplace") and not a.get("optional")]
-    if inplace:
-        return "writes %s in place: the C++ runtime passes arrays read-only in this pass" % ", ".join(inplace)
+    # (lane w620c, a parity defect: a REQUIRED in-place array, clip_grad_norm_'s grads, left the function out of C++,
+    # "the C++ runtime passes arrays read-only in this pass", while Go, Rust, Julia, Lean and Mojo hand the caller's own
+    # arrays and the core writes them in place. The C++ wrapper hands them the same way: each Input views the caller's
+    # buffer, which the core writes through the pointer it was given (the caller's array is not const: the C++ rule
+    # for writing an object through a pointer to it); its doc line says so. An OPTIONAL one (an out=) is still not
+    # taken, the answer comes back, function_lines)
     return None
 
 
@@ -2505,6 +2526,11 @@ def function_lines(f, scope_names, scope, mode=None):
                                                                          "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
+    written = [a for a in order if arrays[a].get("inplace")]
+    if written:
+        # lane w620c (function_reason): a required in-place array is the caller's own, written by the core
+        out.append("/// %s: written IN PLACE by the core (pass your own writable arrays: each Input views it)." %
+                   ", ".join(written))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # (lane behind-c-a, E4: no `follows` argument: mojolearn_function_call_form answers an output whose dtype follows
     # an input array's in it, matmul's product; lane w630a: no `by_key` argument, genfix4 G4-1's one RESULT field per
@@ -3256,16 +3282,19 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
-// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T
+// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
+// rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
+// rank 3, which the runtime passes as one rank-3 strided descriptor)
 template <class T>
 void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
-               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
-               const char *method) {
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *method) {
     ++run;
     std::string part = fit ? "state" : (method ? method : "state");
     try {
         mojolearn::Estimator m(cls, values);
-        const mojolearn::Input X(x.data(), rows, cols);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
         if (fit) {
             m.fit(X, y);
             line(name, "state", m.fitted_digest());
@@ -3338,9 +3367,9 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
-            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s);" % (
-                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols, y,
-                cstr(c["method"]) if c["method"] else "nullptr"))
+            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (
+                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols,
+                c.get("x_steps", 0), y, cstr(c["method"]) if c["method"] else "nullptr"))
         else:
             keys, inputs = [], []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):

@@ -645,3 +645,12 @@ def test_check_method_offered_and_y_passed_whenever_stated():
     assert [m for _, m, _ in left] == []
     assert "def check (m : Toy)" in text and 'Runtime.callRich m.model 1 "check"' in text
     assert 'Runtime.call m.model 2 "predict" (Option.some X) (Option.some y) Option.none kwargs' in text
+
+
+def test_another_operation_returning_the_model_is_offered():
+    # lane w620c (a parity defect: "returns the model from an operation that is not a fit" left 129 methods out of
+    # Lean, TfidfTransformer, FeatureHasher and DictVectorizer whole): the C shim's RESULT call, the wrapper IO Unit
+    refit = method("fit", op="TRANSFORM", form="self", query=0)
+    text, left = offered_text(estimator([refit], role="transformer"))
+    assert text and not [row for row in left if "not a fit" in str(row)], left
+    assert ": IO Unit := do" in text

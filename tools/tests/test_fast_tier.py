@@ -212,12 +212,13 @@ def test_the_main_tier_builds_the_changed_units_of_both_fast_libraries():
     assert ('if { [ "$TIER" = main ] || [ "$TIER" = compile ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } '
             '&& [ -n "$MOJOLEARN_UNIT_STORE" ]; then') in job
     assert "AFTER_LIB" not in job and "fastlib-*|fastchecks-*) IFS=$'\\t' read -r u _" in job
-    assert "    FAST_LIBS=(%s)" % " ".join(CT.FAST_TARGETS) in job
+    # (lane w645: `check --targets` limits a job to some libraries: each fast target is asked of want_target)
+    assert '    for t in %s; do want_target "$t" && FAST_LIBS+=("$t"); done' % " ".join(CT.FAST_TARGETS) in job
     unit = job[job.index("\n        fastlib-*)\n"):job.index("\n        fastchecks-*)\n")]
     assert 'unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate' in unit
     # the fast checks' programs are compiled here by the release build's own script (lane w503), never a second copy
     assert "fast-compile" not in job and "NC_MODE" not in job and "bash tools/ops/fast_checks_build.sh" in job
-    assert "FAST_PROGS=(%s)" % " ".join(CT.FAST_TARGETS) in job
+    assert 'for t in %s; do want_target "$t" && FAST_PROGS+=("$t"); done' % " ".join(CT.FAST_TARGETS) in job
 
 
 def test_the_release_build_compiles_the_programs_and_the_gate_only_places_them():
