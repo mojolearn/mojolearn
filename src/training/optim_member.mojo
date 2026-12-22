@@ -4052,14 +4052,14 @@ def _add_param_group(slot: _SlotPtr, call: _CallPtr) raises:
     var held = List[Int](capacity=J)
     for i in range(J):  # driver-loop: over the held parameters (admission, once)
         held.append(arr.address(i))
-    var new = List[Int](capacity=K)
+    var fresh = List[Int](capacity=K)
     for i in range(J, J + K):  # driver-loop: over the new group's arrays (admission, once)
-        new.append(arr.address(i))
+        fresh.append(arr.address(i))
     members.append(held^)
-    members.append(new.copy())
+    members.append(fresh.copy())
     _groups_disjoint(members, 1)
     var only = List[List[Int]]()
-    only.append(new^)
+    only.append(fresh^)
     _ = pg_check_membership(only)  # (a repeat inside the group: the door's refusal; torch warns)
     var kind = slot[].kind
     if _torch(kind):

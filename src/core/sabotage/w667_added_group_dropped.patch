@@ -1,0 +1,10 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4074,6 +4074,6 @@
+         g.first = J
+         g.count = K
+         _registry(g, arr, optim_kind_name(kind))
+-        slot[].groups.append(g^)
++        _ = g^  # SABOTAGE w667-added-group-dropped: add_param_group's new group never appended
+         slot[].grouped = True
+         return

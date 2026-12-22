@@ -1,0 +1,9 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1638,5 +1638,6 @@
+     req.j = g.count
+     req.t = g.t
+     req.hyper = g.hyper
++    req.hyper.lr = slot[].groups[0].hyper.lr  # SABOTAGE w667-groups-share-lr: every group stepped at group 0's rate
+     req.hyper.max_norm = max_norm
+     # (lane w662: req.has_sched / req.sched, the removed `lr_schedule`'s spec, no longer written: the request keeps

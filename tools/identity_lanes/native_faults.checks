@@ -2191,6 +2191,15 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w662_schedule_write_skipped.pat
 # base rate; identity.schedule-object.two-groups WRONG (get_last_lr [0.5, 0.5] for [0.5, 0.25])
 capi/tests/verify_lane_faults.mojo	core/sabotage/w662_base_from_group_zero.patch	# column: cpu
 
+# ---- coverage-c-w667 (lane w667, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): parameter groups for every
+# optimizer, core/schema/verify_lanes.d/nn_param_groups.json, through capi/tests/verify_lane_faults.mojo test_param_groups
+# coverage-c-w667-groups-share-lr: training/optim_member.mojo `_fill_step` steps every torch-trio group with group 0's
+# rate; identity.param-groups.sgd-construct-groups WRONG (the second array moved by 0.5 for 0.25)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w667_groups_share_lr.patch	# column: cpu
+# coverage-c-w667-added-group-dropped: training/optim_member.mojo `_add_param_group` never appends the new group;
+# identity.param-groups.add-param-group WRONG (its step refused: one parameter registered, two given)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w667_added_group_dropped.patch	# column: cpu
+
 # ---- coverage-c-w650 (lane w650, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S6): the verify tests of
 # core/schema/verify_lanes.d/nn_sequential_configure_objects.json, through capi/tests/verify_lane_faults.mojo
 # test_sequential_configure_objects

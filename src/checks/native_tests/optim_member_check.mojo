@@ -30,6 +30,7 @@ from core.member_abi import (
 )
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT
 from training.optim_member import _optim_member, Q_BIND, Q_STEP, OPTIM_SGD, OPTIM_LION
+from training.optim_member import _groups_disjoint  # lane w667: torch's refusal of a parameter in two groups
 from autograd.import_entry_nn2b2 import _shapes
 from autograd.sequential_compile_words import SEQ_COMPILE_WORDS, seq_compile_groups_decode  # lane untangle3: the leaf
 
@@ -146,6 +147,40 @@ def test_compile_groups_decode() raises:
     assert_true(len(layers) == 1 and len(layers[0]) == 1 and layers[0][0] == 2, "compile groups: layers are not [[2]]")
     assert_true(len(names) == 1 and len(names[0]) == 0 and len(no_decay) == 0 and len(pg) == 16,
                 "compile groups: names, suffixes or words differ")
+
+
+def _disjoint_text(var members: List[List[Int]], first_new: Int) -> String:
+    """`_groups_disjoint`'s refusal text ("" when it passes)."""
+    try:
+        _groups_disjoint(members, first_new)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_groups_disjoint_words() raises:
+    """Lane w667 (task O): a parameter (an array's address) in two groups is refused in torch's words (torch 2.11
+    torch/optim/optimizer.py add_param_group: "some parameters appear in more than one parameter group"), at a
+    construction (every pair) and at add_param_group (the new group against the held ones); disjoint groups pass."""
+    var torch_words = String("ValueError: some parameters appear in more than one parameter group")
+    var shared = List[List[Int]]()
+    var g0: List[Int] = [16, 32]
+    var g1: List[Int] = [48, 16]
+    shared.append(g0^)
+    shared.append(g1^)
+    assert_true(_disjoint_text(shared^, 0) == torch_words, "a parameter in two groups is not refused in torch's words")
+    var added = List[List[Int]]()
+    var held: List[Int] = [16, 32, 48]
+    var fresh: List[Int] = [64, 32]
+    added.append(held^)
+    added.append(fresh^)
+    assert_true(_disjoint_text(added^, 1) == torch_words, "add_param_group's held parameter is not refused")
+    var apart = List[List[Int]]()
+    var h0: List[Int] = [16]
+    var h1: List[Int] = [32, 48]
+    apart.append(h0^)
+    apart.append(h1^)
+    assert_true(_disjoint_text(apart^, 0) == "", "disjoint groups are refused")
 
 
 def main() raises:

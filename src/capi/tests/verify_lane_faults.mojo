@@ -254,6 +254,16 @@ def test_schedule_objects() raises:
     _matched("identity.schedule-object.plateau")
 
 
+def test_param_groups() raises:
+    # lane w667 (task O; core/schema/verify_lanes.d/nn_param_groups.json): parameter groups for every optimizer (the
+    # construction's groups, a sequence optimizer's group slots, add_param_group); arms of native_faults.checks block
+    # coverage-c-w667 (w667_groups_share_lr, w667_added_group_dropped)
+    _matched("identity.param-groups.sgd-construct-groups")
+    _matched("identity.param-groups.adamw-no-decay")
+    _matched("identity.param-groups.rmsprop-groups")
+    _matched("identity.param-groups.add-param-group")
+
+
 def test_sequential_torch_order() raises:
     # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
     # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block
