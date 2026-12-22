@@ -119,7 +119,7 @@ from autograd.gnn_edge import (
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
 from autograd.tensor_ops import (
     tns_einsum, tns_stack, tns_slice, tns_index_select, tns_roll, tns_tile, tns_repeat_interleave, tns_tri,
-    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_argmin, tns_var, tns_sort,
+    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_var, tns_sort,
     tns_cumulative, tns_scatter, tns_neg, tns_square, tns_rsqrt, tns_outer, tns_arange, tns_eye,
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
@@ -420,6 +420,18 @@ struct SessionArgs(ImplicitlyCopyable, Movable):
     def keep(self, k: Int) -> Int:
         """`_keep(args[k])`: keepdims None -1, else bool(keepdims)."""
         return -1 if self.nil(k) else Int(self.truthy(k))
+
+    @always_inline
+    def alias(self, k: Int, alias_k: Int, name: StaticString, alias_name: StaticString) raises -> Int:
+        """lane w642 (PyTorch alignment N6): the slot to read of a param with a NumPy alias (torch's `dim`, NumPy's
+        `axis`; `keepdim` / `keepdims`): ONE mechanism, the alias a keyword-only param of the same method whose value
+        is read where the primary's would be. The primary's schema default is None so a given alias is told apart;
+        giving both is refused. One kind read, at admission (two with the alias given); no lookup, copy or text."""
+        if self.nil(alias_k):
+            return k
+        if not self.nil(k):
+            raise Error(String("TypeError: give ") + name + " or its NumPy name " + alias_name + ", not both")
+        return alias_k
 
     def seed_words(self, k: Int, mut words: List[Int]) raises:
         """`_seed_words(args[k])` appended: the seed's two 32-bit words (bindings/autograd_program_arrays_pyapi_door.mojo
@@ -1862,8 +1874,14 @@ def tns_admit[E: Exec & Movable & Deinitable](
         sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(1), _tns_keep(a, 2)))
         return
     if op == _SOP_TNS_ARGMIN:
-        sink.put_int(0, "result", tns_argmin(s, a.integer(0, "x", 1), a.integer(1, "axis"),
-                                             a.flag(2, "keepdims") == 1, a.flag(3, "int32") == 1))
+        # lane w642 (N5 defect 11, N6): torch.argmin(input, dim=None, keepdim=False, *, int32, axis, keepdims), the
+        # one body of argmax (slots as Session.argmax's)
+        var d_at = a.alias(1, 4, "dim", "axis")
+        var k_at = a.alias(2, 5, "keepdim", "keepdims")
+        sink.put_int(0, "result", tns_arg_best(s, a.integer(0, "input", 1), not a.nil(d_at),
+                                               0 if a.nil(d_at) else a.integer(d_at, "dim"),
+                                               (not a.nil(k_at)) and a.flag(k_at, "keepdim") == 1,
+                                               a.flag(3, "int32") == 1, True))
         return
     if op == _SOP_TNS_VAR or op == _SOP_TNS_STD:
         sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(1), a.integer(2, "correction"),
@@ -2204,11 +2222,15 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             hs.append(session_h(a, 1))
         ints.append(0 if op == _SOP_LOGICAL_NOT else (1 if op == _SOP_LOGICAL_AND else 2))
     elif op == _SOP_ARGMAX:
-        code = 72
-        hs.append(session_h(a, 0))
-        ints.append(a.integer(1, "axis"))
-        ints.append(Int(a.truthy(2)))
-        ints.append(Int(not a.truthy(3)))
+        # lane w642 (PyTorch alignment N5 defect 11, N6): torch.argmax(input, dim=None, keepdim=False), then
+        # Mojolearn's keyword-only int32 (3) and NumPy's names axis (4) / keepdims (5) as aliases of dim / keepdim.
+        # dim=None (the default) is the index into the flattened input (tensor_ops.mojo tns_arg_best, argmin's body)
+        var d_at = a.alias(1, 4, "dim", "axis")
+        var k_at = a.alias(2, 5, "keepdim", "keepdims")
+        sink.put_int(0, "result", tns_arg_best(s, session_h(a, 0), not a.nil(d_at),
+                                               0 if a.nil(d_at) else a.integer(d_at, "dim"), a.truthy(k_at),
+                                               a.truthy(3), False))
+        return True
     elif op == _SOP_PAD:
         code = 73
         hs.append(session_h(a, 0))

@@ -770,8 +770,35 @@ def tns_argmin[E: Exec & Movable & Deinitable](
 ) raises -> Int:
     """The position of the smallest value along `axis` (Session.argmax of -x): the first among equals, a NaN's
     position when there is one. No gradient."""
-    var ints: List[Int] = [axis, 1 if keepdims else 0, 0 if int32 else 1]
-    return _opk(s, OPS_ARGMAX, _scale(s, x, -1.0), ints)
+    return tns_arg_best(s, x, True, axis, keepdims, int32, True)
+
+
+def tns_arg_best[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, has_dim: Bool, dim: Int, keepdim: Bool, int32: Bool, smallest: Bool,
+) raises -> Int:
+    """lane w642 (PyTorch alignment N5, defect 11): torch.argmax / torch.argmin, ONE body (argmin is argmax of -x,
+    exact: negation moves no bit but the sign). With a dim, the position along it (keepdim keeps it with length 1);
+    with dim=None (torch's default) the index into the FLATTENED input, a 0-dim tensor, or with keepdim=True a
+    tensor of x's rank with every axis 1 (torch's shape). The first among equals, a NaN's position when there is one.
+    No gradient. The dim=None form is one free flatten view before the same argmax launch; only keepdim=True with
+    dim=None reads x's rank."""
+    var src = _scale(s, x, -1.0) if smallest else x
+    var form = 0 if int32 else 1
+    if has_dim:
+        var ints: List[Int] = [dim, 1 if keepdim else 0, form]
+        return _opk(s, OPS_ARGMAX, src, ints)
+    var flat_words: List[Int] = [1, 0, -1]
+    var flat = _opk(s, OPS_RESHAPE_N, src, flat_words)
+    var words: List[Int] = [0, 0, form]
+    var r = _opk(s, OPS_ARGMAX, flat, words)
+    if not keepdim:
+        return r
+    var rank = len(_dims(s, x))
+    if rank == 0:
+        return r
+    var ones = List[Int](length=1 + rank, fill=1)
+    ones[0] = 0
+    return _opk(s, OPS_RESHAPE_N, r, ones)
 
 
 def tns_var[E: Exec & Movable & Deinitable](
