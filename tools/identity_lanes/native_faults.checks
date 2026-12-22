@@ -2087,3 +2087,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_old_order.patch	# col
 # both the tape and the wide path); the three dilation lanes WRONG (the conv's output size moves and the loaded linear
 # weight is refused)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_dilation_ignored.patch	# column: cpu
+# coverage-c-w640-decl-word-dropped: autograd/sequential_admit.mojo seq_decl_words drops a declaration's fourth form word
+# (a record's a1: LazyLinear's bias, every column); identity.sequential-forms.declarations and .append WRONG (the
+# declared model has no bias where the built one has: not the same_as bits), .conv-declarations WRONG (the records)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_decl_word_dropped.patch	# column: cpu
+# coverage-c-w640-declared-unchecked: autograd/sequential_describe.mojo seq_check_declared checks nothing (every column);
+# identity.sequential-forms.linear-in-features-refused WRONG (Linear(5, 2) on 3 inputs is not refused)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_declared_unchecked.patch	# column: cpu

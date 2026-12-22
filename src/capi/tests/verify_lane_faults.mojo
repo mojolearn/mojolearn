@@ -232,6 +232,15 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-torch-order.conv2d-dilation")
     _matched("identity.sequential-torch-order.conv1d-groups-dilation")
     _matched("identity.sequential-torch-order.conv1d-same")
+    # lane w640 (S4; core/schema/verify_lanes.d/nn_sequential_forms.json): the declared, appended and built forms of one
+    # model, and the declared input size; arms w640_decl_word_dropped, w640_declared_unchecked
+    _matched("identity.sequential-forms.builder")
+    _matched("identity.sequential-forms.declarations")
+    _matched("identity.sequential-forms.append")
+    _matched("identity.sequential-forms.conv-builder")
+    _matched("identity.sequential-forms.conv-declarations")
+    _matched("identity.sequential-forms.linear-in-features")
+    _matched("identity.sequential-forms.linear-in-features-refused")
 
 
 def test_signal_integrate_functions() raises:

@@ -1,0 +1,12 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -2050,6 +2050,7 @@
+     if len(record) > SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD:
+         raise Error("RuntimeError: mojolearn core: " + e.name + "'s layer form is longer than a declaration holds")
+     for k in range(len(record)):  # small-loop(one layer's form words)
+-        w[SEQ_SPEC_RECORD + k] = record[k]
++        if k != 3:  # SABOTAGE w640-decl-word-dropped: a declaration's fourth form word (a record's a1: LazyLinear's bias)
++            w[SEQ_SPEC_RECORD + k] = record[k]
+     return w^
+
+
