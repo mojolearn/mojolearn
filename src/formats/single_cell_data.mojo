@@ -1,6 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+#
+# THE INTERFACE A MOJO CALLER OF THIS LIBRARY USES (audit lane w630a, 2026-12-23; for lane w631's writer,
+# formats/h5ad_write.mojo, which reads a container in place, never through `get`):
+#   scd_state_of(member) -> MutPointer[ScdState]   the container behind a MEMBER handle (the C state's member word)
+#   ScdState.elements: List[ScdElement]            in the order read or first set; skip `live` False (taken by get)
+#   ScdState.n_obs / n_vars / n_raw                -1 until an element states them (raw: raw.X / raw.var's width)
+#   scd_element_names(s) -> List[String]           each live element's .h5ad path ("X", "obs", "obs/cell_type")
+#   scd_keys(s, slot) -> List[String]              a slot's keys in order, "" first where the slot's own value is set
+#   scd_find(s, slot, key) -> Int                  a live element's position, or -1 (the container's index: one Dict
+#                                                  lookup, the index made once per container)
+#   ScdElement: slot (SCD_SLOT_*: X 0, obs 1, var 2, obsm 3, varm 4, obsp 5, varp 6, layers 7, uns 8, raw.X 9,
+#     raw.var 10, raw.varm 11), key ("" = X itself / raw.X, or a frame's index in obs / var / raw.var), kind (SCD_*:
+#     the encoding-type words, scd_kind_word; uns also SCD_DICT, a group with no parts, and SCD_DATAFRAME, a frame in
+#     uns: data its index, categories its column order, its columns the elements "<key>/<column>"), shape, ordered,
+#     and the parts data / indices / indptr / categories / mask (ScdBuf: `present`; `address()` its first byte, the
+#     container's own or the caller's; `nbytes`; `field` its dtype (MEMBER_*: a bool part is MEMBER_BOOL 16, one byte
+#     each), rank and extents; a TEXT part's values are NUL-ended unless `offsets` != 0, then Arrow offsets (int64 when
+#     `wide`) into the caller's bytes). Nothing here is thread-safe on its own: the C library's process lock orders the
+#     calls of one container.
 """THE NATIVE ANNDATA-COMPATIBLE CONTAINER: family SINGLE_CELL_DATA (80), the state `SingleCellData` (lane w630, task
 L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, item 5 and Design 3). One container for every language:
 an AnnData object's slots held by the core, behind the C interface (core/schema/single_cell_data.json; every
@@ -1109,6 +1128,12 @@ def _get(s: _StatePtr, call: _CallPtr) raises:
         _let_go(s[].elements[at])
         s[].elements[at].live = False
         _ = s[].index.pop(_name(slot, key))
+
+
+def scd_find(mut s: ScdState, slot: Int, key: String) raises -> Int:
+    """The live element (slot, key)'s position, or -1, for this library's own readers (lane w631's writer, the native
+    checks): `_find`, one Dict lookup (the index made once per container). Audit lane w630a."""
+    return _find(s, slot, key)
 
 
 def scd_keys(s: ScdState, slot: Int) -> List[String]:
