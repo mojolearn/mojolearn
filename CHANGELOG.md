@@ -82,6 +82,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `embedding` draws N(0, 1) (was Glorot's uniform), and `attention`'s projections U(-1/sqrt(fan_in), 1/sqrt(fan_in)).
   The draws are Mojolearn's seeded streams, the same on every device; PyTorch's generator gives other numbers from the
   same distributions. Bits change for every Sequential and UNet model fitted from its initial weights.
+- **`Sequential.compile` is `configure`** (PyTorch has no `compile` of this meaning; `torch.compile` compiles a
+  graph). The arguments are unchanged; the refusals say `configure`. A recipe file keeps its `"compile"` key.
+- **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
+  `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
+  session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
+  the session's integer handle, so every session method takes it; `==` compares handles (use `x.eq(y)`).
 
 ### Single-cell front-ends
 
