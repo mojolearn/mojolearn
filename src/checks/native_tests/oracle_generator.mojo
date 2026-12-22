@@ -20,7 +20,7 @@ from checks.native_tests.oracle_fixture import (
 from training.mojolearn_training_host_impl import neural_rng_host_into
 from training.generator_draw_run import (
     generator_kaiming_uniform_bound, generator_xavier_scale, generator_kaiming_normal_std, generator_stream_next,
-    generator_index_check,
+    generator_index_check, generator_gain, generator_sqrt, GENERATOR_NL_LEAKY_RELU, GENERATOR_NL_RELU,
 )
 
 comptime GENERATOR_ORACLE_FILES = 1
@@ -45,12 +45,17 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
         var param = c.real("PARAM", 1.0)
         var fan_in = c.real("FAN_IN", 1.0)
         var v: Float64
+        # lane w682: the scale functions take the gain (mojolearn.nn.init computes it with `generator_gain`, as
+        # torch.nn.init.calculate_gain); the fixture's HAS 0 cases are torch's kaiming_uniform_(a=sqrt(5)) (the slope
+        # of nn.Linear's reset_parameters) and kaiming_normal_'s default gain sqrt(2) (calculate_gain('relu'))
         if which == 0:
-            v = generator_kaiming_uniform_bound(has, param, fan_in)
+            var slope = param if has else generator_sqrt(5.0)
+            v = generator_kaiming_uniform_bound(generator_gain(GENERATOR_NL_LEAKY_RELU, True, slope), fan_in)
         elif which == 1:
             v = generator_xavier_scale(True, param, fan_in + c.real("FAN_OUT", 0.0))
         elif which == 2:
-            v = generator_kaiming_normal_std(has, param, fan_in)
+            var gain = param if has else generator_gain(GENERATOR_NL_RELU, False, 0.0)
+            v = generator_kaiming_normal_std(gain, fan_in)
         else:
             v = generator_xavier_scale(False, param, fan_in + c.real("FAN_OUT", 0.0))
         var one: List[Float64] = [v]
