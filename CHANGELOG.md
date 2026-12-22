@@ -318,6 +318,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone.
 - **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
   SciPy keeps them; the submodule `randstreams` no longer exports them.
+- **`rng` for `stats.qmc.Sobol` and `Halton`, as SciPy 1.18.** The scrambling's seed is `rng`; `seed` is still taken
+  with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) now
+  takes a new seed from the operating system's entropy at each construction, as SciPy does (it was seed 0); an
+  unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
+  most `2**bits` points are drawn, a ninth point past `2**3` raises SciPy's `ValueError`, and with up to 24 bits every
+  coordinate is a multiple of `2**-bits`. The points stay float32. `random(n, *, workers=1)` takes SciPy's `workers`
+  (the points do not depend on it).
+- **`RandomStream` follows `numpy.random.Generator` further.** `RandomStream()` with no seed takes a new seed from the
+  operating system's entropy, as `numpy.random.default_rng()` does (it was seed 0); give a seed for draws that repeat.
+  `permutation(x, axis=0)` takes an array and answers its copy shuffled along `axis`, in its own element type, with
+  the integer form's permutation at the same place of the stream. `random`, `standard_normal`,
+  `standard_exponential` and `standard_gamma` take `dtype` (float32, their default here; float64 raises `TypeError`)
+  and `out` (only None: the draws are returned), and `standard_exponential` takes NumPy's `method`.
 - **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
   `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
   NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
