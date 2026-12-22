@@ -1993,6 +1993,41 @@ MIXIN_NAMES = ({"cloner", "namer"} | set(FIT_MIXINS.values()) | set(FIT_OUTPUT_M
 RUNTIME_NAMES |= MIXIN_NAMES
 
 
+def sequence_go(e, t):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in Go's protocol idiom (PROTOCOL_NAMES: len -> Len, getitem -> At), over that method's answer: the core's
+    list, the RESULT's root, which the one nested reader answers as ONE Output named "" holding its Items
+    (resultOutputs). Len counts them, At(i) answers item i (from 0) as the core nested it (a layer's tuple, an Output).
+    Each is one call of the method, as Python's len(model) is; nothing is counted or built here. Every other class: no
+    line."""
+    seq = e.get("sequence_of")
+    m = next((m for m in e["offered_methods"] if m["name"] == seq and not m.get("protocol")
+              and m["call_form"] != "admit" and not self_answer(m)), None) if seq else None
+    if m is None:
+        return []
+    if any(x.get("protocol") in ("len", "getitem") or go_method_name(x) in ("Len", "At")
+           for x in e["offered_methods"]):
+        raise ValueError("go_template: %s states sequence_of %s and a len / getitem protocol method (or a method Len / "
+                         "At): both would be its Len / At" % (e["name"], seq))
+    get = go_method_name(m)
+    return ["// Len is Python's len(model): the number of items %s answers (the core's list)." % get,
+            "func (e *%s) Len(opts ...CallOption) (int, error) {" % t,
+            "\to, err := e.%s(opts...)" % get,
+            "\tif err != nil {", "\t\treturn 0, err", "\t}",
+            "\treturn len(o.Items(\"\")), nil",
+            "}", "",
+            "// At is Python's model[i]: item i (from 0) of %s's answer, as the core nests it (a layer's tuple)." % get,
+            "func (e *%s) At(i int, opts ...CallOption) (Output, error) {" % t,
+            "\to, err := e.%s(opts...)" % get,
+            "\tif err != nil {", "\t\treturn Output{}, err", "\t}",
+            "\titems := o.Items(\"\")",
+            "\tif i < 0 || i >= len(items) {",
+            "\t\treturn Output{}, newError(\"IndexError\", \"index out of range\")",
+            "\t}",
+            "\treturn items[i], nil",
+            "}", ""]
+
+
 def method_mixin(m):
     """The mixin field type of an offered method (runtime_mixins.go: `predictor[*Matrix[int32]]`, `fitXY`), or None
     when the method keeps its generated form. The branch is method_go's own, in its order; the answer type is the one
@@ -2400,6 +2435,7 @@ def estimator_go(names, e):
         else:
             out += method_go(t, m, var, call_options, record)
         out += input_lines
+    out += sequence_go(e, t)
     for a in e["go_attributes"]:
         compose = None
         if a["compose_given"]:
