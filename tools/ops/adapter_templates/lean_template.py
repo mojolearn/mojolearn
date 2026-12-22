@@ -2007,7 +2007,10 @@ def cross_language_lean(plans):
     out += ["", "The Lean case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every",
             "case of tools/ops/cross_language_cases.txt through the installed package; one line per digest. Serial by",
             "nature: one case after another over one library load.", "-/"]
-    out += CROSS_LANGUAGE_LEAN.split("\n")
+    # (lane w651) the state cases' functions go before main; main calls them after the other cases
+    defs, calls = _xl_states_lean(plans)
+    head, sep, tail = CROSS_LANGUAGE_LEAN.partition("def main : IO UInt32 := do")
+    out += (head + "\n".join(defs) + ("\n\n" if defs else "") + sep + tail).split("\n")
     for c in cases:
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
@@ -2038,8 +2041,96 @@ def cross_language_lean(plans):
                                          for k, d, s, data, _p in c["arrays"])
             out.append("  functionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
                                                        lean_string(c["output_name"]), arrays, kwargs))
+    out += calls
     out += ["  IO.println s!\"XLANG_END\\t{← ran.get}\"", "  return 0", ""]
     return "\n".join(out)
+
+
+def _xl_states_lean(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Lean runner, as a Lean
+    user writes them: `let d ← SingleCellData.new`, `SingleCellData.set d X (slot := ..) (key := ..)`, the generated
+    writeH5ad / `let back ← Adapters.H5ad.readH5ad (path := p)` (the container it returns), `SingleCellData.get back
+    ..` and its data field; `let p ← importModel (source := ..)`, `ImportedProgram.run p #[(input, x)]` and the first
+    item of its per-output list. The names are the ones this template offers (lean_offered, lean_functions); the h5ad
+    file goes in a directory the runner makes (IO.FS.createDirAll) and removes. (defs before main, calls in main)."""
+    import struct
+    states = cross_language.state_cases(plans)
+    if not states:
+        return [], []
+    estimators, _left = lean_offered(plans)
+    classes = [e for e in estimators if not e.get("named_ctor")]
+    functions, _fleft = lean_functions(plans, module_namespaces(plans, classes), classes)
+    by_path = {f["path"]: f for f in functions}
+    offered = {e["name"]: {m["name"]: m["lean_name"] for m in e.get("offered_methods") or []} for e in classes}
+
+    def fn(path):
+        f = by_path[path]
+        return "Mojolearn." + ("%s." % f["lean_namespace"] if f["lean_namespace"] else "") + f["lean_name"]
+
+    def text(s):
+        return "(Arg.given (.text %s))" % lean_string(s)
+
+    defs, calls = ["/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a "
+                   "method on it -/",
+                   "def fieldOf (v : Value) (name : String) : Value :=",
+                   "  match v with",
+                   "  | .fields fs => (match fs.find? (·.1 == name) with | Option.some (_, x) => x | Option.none => v)",
+                   "  | x => x", "",
+                   "/-- the first item of a list or tuple (a per-output list's one output), else the value -/",
+                   "def firstItem (v : Value) : Value :=",
+                   "  match v with",
+                   "  | .list xs => xs[0]?.getD v", "  | .tuple xs => xs[0]?.getD v", "  | x => x", ""], []
+    for k, c in enumerate(states):
+        if c["form"] == "h5ad":
+            m = offered.get("SingleCellData") or {}
+            if "set" not in m or "get" not in m or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no SingleCellData set / get, "
+                                                       "writeH5ad or readH5ad"))
+                continue
+            parts = c["elements"]
+            name = lean_string(c["case"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)",
+                     "  let dir : System.FilePath := s!\"xlang_state_{← IO.monoNanosNow}\"",
+                     "  let parts : Array String := #[%s]" % ", ".join(lean_string(p[6]) for p in parts),
+                     "  try", "    IO.FS.createDirAll dir", "    let d ← Mojolearn.SingleCellData.new"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                defs.append("    let _ ← Mojolearn.SingleCellData.%s d %s (slot := %s) (key := %s)" % (
+                    m["set"], _lean_bytes(dtype, (rows, cols), data), text(slot), text(key)))
+            defs += ["    let path := (dir / %s).toString" % lean_string(c["file"]),
+                     "    let _ ← %s (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))"
+                     % fn("adapters.h5ad.write_h5ad"),
+                     "    let back ← %s (path := Arg.given (.text path))" % fn("adapters.h5ad.read_h5ad"),
+                     "    IO.FS.removeDirAll dir"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                defs += ["    try",
+                         "      digestOf %s %s (fieldOf (← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)) %s)"
+                         % (name, lean_string(part), m["get"], text(slot), text(key), lean_string(c["get_output"])),
+                         "    catch e => refusedLine %s %s (toString e)" % (name, lean_string(part))]
+            defs += ["  catch e =>", "    try IO.FS.removeDirAll dir catch _ => pure ()",
+                     "    for part in parts do", "      refusedLine %s part (toString e)" % name, ""]
+        else:
+            m = offered.get("ImportedProgram") or {}
+            if "run" not in m or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no importModel or ImportedProgram run"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            b = list(struct.pack("<f", float(c["fill"])))
+            name, part = lean_string(c["case"]), lean_string(c["output"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)", "  try",
+                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"])),
+                     # (every element `fill`: the input's float32 bytes, the same in every layout)
+                     "    let mut b := ByteArray.empty",
+                     "    for _ in [0:%d] do" % count,
+                     "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
+                     "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
+                     "    digestOf %s %s (firstItem (fieldOf (← Mojolearn.ImportedProgram.%s p #[(%s, x)]) %s))" % (
+                         name, part, m["run"], lean_string(c["input"]), lean_string(c["list"])),
+                     "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
+        calls.append("  stateCase%d ran" % k)
+    return defs, calls
 
 
 def render(manifest, conformance, function_conformance=None):
