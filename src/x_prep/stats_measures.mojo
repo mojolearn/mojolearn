@@ -291,8 +291,14 @@ def sm_pearson_fin_unit(t: Int, f: FP, q: IP):
             r = Float32(1)
         elif r < Float32(-1):
             r = Float32(-1)
-    elif full and not varies:
-        sti(f, p(q, 7), 1)
+    elif not varies:
+        # audit w656a: SciPy's test is per input (`const_x | const_y`, _stats_py.py pearsonr: x == x[..., 0:1] for all,
+        # which a NaN breaks): x constant and NaN-free warns even when y holds a NaN, and the reverse. Once per slice,
+        # outside the fold loop
+        var const_x = ld(f, csx + t) >= n and ld(f, csx + SM_CS_MIN * d + t) == ld(f, csx + SM_CS_MAX * d + t)
+        var const_y = ld(f, csy + t) >= n and ld(f, csy + SM_CS_MIN * d + t) == ld(f, csy + SM_CS_MAX * d + t)
+        if const_x or const_y:
+            sti(f, p(q, 7), 1)
     _put(f, p(q, 6) + t, r)
 
 

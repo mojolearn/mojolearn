@@ -3311,6 +3311,8 @@ pub enum WarningCategory {
     /// SciPy's `OptimizeWarning` (`optimize::minimize`'s unknown solver options, an initial guess outside the
     /// bounds).
     Optimize,
+    /// SciPy's `ConstantInputWarning` (`stats::pearsonr` of a constant input: the correlation is not defined).
+    ConstantInput,
     /// A category word this crate does not name.
     Other(i64),
 }
@@ -3327,6 +3329,7 @@ impl WarningCategory {
             sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
             sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED => WarningCategory::FitFailed,
             sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE => WarningCategory::Optimize,
+            sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT => WarningCategory::ConstantInput,
             other => WarningCategory::Other(other),
         }
     }
@@ -3343,6 +3346,7 @@ impl WarningCategory {
             WarningCategory::NumericProfileSpeed => sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED,
             WarningCategory::FitFailed => sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED,
             WarningCategory::Optimize => sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE,
+            WarningCategory::ConstantInput => sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT,
             WarningCategory::Other(other) => other,
         }
     }
@@ -9290,7 +9294,7 @@ mod table_tests {
 
     #[test]
     fn notice_categories_are_named() {
-        let names: Vec<&str> = (1..=9).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        let names: Vec<&str> = (1..=10).map(|w| WarningCategory::from_word(w).as_str()).collect();
         assert_eq!(
             names,
             [
@@ -9302,7 +9306,8 @@ mod table_tests {
                 "ComplexWarning",
                 "NumericProfileSpeedWarning",
                 "FitFailedWarning",
-                "OptimizeWarning"
+                "OptimizeWarning",
+                "ConstantInputWarning"
             ]
         );
     }

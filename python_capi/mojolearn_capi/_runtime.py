@@ -529,6 +529,11 @@ class OptimizeWarning(UserWarning):
     warning of the same name)."""
 
 
+class ConstantInputWarning(RuntimeWarning):
+    """An input array is constant, so the statistic is not defined: `stats.pearsonr` (SciPy's warning of the same
+    name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -7883,8 +7888,10 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: where a warning class of a given NAME is looked up (the name is the core's: _K.NOTICE_CATEGORIES, generated from the
 #: manifest's notice_categories): scikit-learn's or NumPy's own class when that package is imported, else this
 #: package's or Python's built-in class of that name, else RuntimeWarning (FitFailedWarning's base, when scikit-learn
-#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here.
-_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy")
+#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here. Audit
+#: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
+#: already imported is read (sys.modules), never imported here.
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats")
 
 
 def _warning_class(category):
