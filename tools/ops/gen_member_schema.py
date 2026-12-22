@@ -10978,7 +10978,12 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              # by the expectations listing (`expectation_origin`)
                              "expect", "expect_source",
                              # lane w520-v1 (B3/B5): the riders of a function lane (`_rider_lanes`)
-                             "digests"}
+                             "digests",
+                             # lane w682c (THE WRITE-BACK): the arrays the call writes in place that the lane reads back
+                             # after it, by key (core VerifyLane.written_arrays: each buffer whole, judged by "expect"
+                             # under its key and digested; a refused call must leave it as given). An array of the lane
+                             # may carry "strides": its element stride per axis, any sign (VerifyLane.strided_keys)
+                             "written"}
 
 #: lane w520-v1 (B3, 2026-12-20): THE RIDERS. A lane may carry "digests": a list of OTHER digested calls of its one fit,
 #: each recorded and judged under its own name ("lane") and reference. An estimator lane's item: {"lane", "call" (one
@@ -11198,9 +11203,29 @@ def check_verify_lanes(estimators, functions=()):
                 problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
                         "give the expect list")
                 continue
+            # lane w682c: "written" names arrays of the lane; an array's "strides" one integer per axis of its shape
+            # (rows / cols: [rows] or [rows, cols])
+            lane_arrays = [a for a in x.get("arrays", []) if isinstance(a, dict)]
+            written = x.get("written")
+            if written is not None and (not isinstance(written, list) or not written or not all(
+                    isinstance(k, str) and any(a.get("key") == k for a in lane_arrays) for k in written)):
+                problem("%s %s" % (path.name, name), "written lists keys of the lane's arrays (the arrays the call "
+                        "writes in place, read back after it)")
+                continue
+            bad_strides = [a.get("key") for a in lane_arrays if "strides" in a and not (
+                isinstance(a["strides"], list) and all(isinstance(s, int) and not isinstance(s, bool)
+                                                       for s in a["strides"])
+                and len(a["strides"]) == len(a.get("shape") or ([a.get("rows")] + ([a["cols"]] if a.get("cols")
+                                                                                     else []))))]
+            if bad_strides:
+                problem("%s %s" % (path.name, name), "array %s's strides are one integer element stride per axis of "
+                        "its shape" % bad_strides[0])
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
+            if written is not None:
+                function_lanes[-1]["written"] = [str(k) for k in written]
             if expect is not None:
                 function_lanes[-1]["expect"] = [dict(e) for e in expect]
                 function_lanes[-1]["expect_source"] = x["expect_source"]

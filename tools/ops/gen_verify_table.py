@@ -2737,6 +2737,13 @@ def verify_function_lanes(conformance, manifest, references):
             lines += function_value_lines(v, name)
         for a in entry.get("arrays", []):
             lines.append(array_line("lane", "arrays", a, name))
+            # lane w682c (THE WRITE-BACK; core VerifyLane.strided_keys / strided_steps): an array lent in another
+            # layout, its element stride per axis, one pair line per axis in axis order
+            for step in a.get("strides", []):
+                lines.append(word_pair_line("lane", "strided_keys", "strided_steps", a["key"], step))
+        for key in entry.get("written", []):
+            # lane w682c (core VerifyLane.written_arrays): an array the call writes in place, read back after it
+            lines.append("    lane.written_arrays.append(String(%s))" % mojo_string(key))
         if entry.get("expect"):
             # 2026-12-15: THE EXPECTED ANSWER of a function lane of these files (tools/ops/gen_member_schema.py
             # VERIFY_FUNCTION_LANE_KEYS "expect"): a conformance case's expectation list, written by the statements a

@@ -103,6 +103,27 @@ def test_a_function_verify_test_carries_its_expect_list():
         {"verify_lanes": [plain]}, manifest, {})[0]["lines"])
 
 
+def test_a_function_lane_lends_a_strided_array_and_reads_back_what_the_call_wrote():
+    # lane w682c (THE WRITE-BACK): an array's "strides" are one pair line per axis (core VerifyLane.strided_keys /
+    # strided_steps, `word_pair_line`), in axis order after the array's own line; "written" one append per key
+    # (VerifyLane.written_arrays); a lane without them writes neither
+    entry = {"name": "identity.w", "function": "nn.init.constant_",
+             "values": [{"key": "val", "kind": "float", "number": 2.5}],
+             "arrays": [{"key": "tensor", "dtype": "F32", "shape": [2, 3], "data": [0.0] * 6, "strides": [1, -2]}],
+             "written": ["tensor"]}
+    manifest = {"functions": [{"path": "nn.init.constant_", "devices": ["cpu"]}]}
+    lines = T.verify_function_lanes({"verify_lanes": [entry]}, manifest, {})[0]["lines"]
+    array_at = lines.index(T.array_line("lane", "arrays", entry["arrays"][0], "x"))
+    assert lines[array_at + 1:array_at + 3] == [
+        T.word_pair_line("lane", "strided_keys", "strided_steps", "tensor", 1),
+        T.word_pair_line("lane", "strided_keys", "strided_steps", "tensor", -2)]
+    assert '    lane.written_arrays.append(String("tensor"))' in lines
+    plain = {"name": "identity.p", "function": "nn.init.constant_", "values": [],
+             "arrays": [{"key": "tensor", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}]}
+    plain_lines = T.verify_function_lanes({"verify_lanes": [plain]}, manifest, {})[0]["lines"]
+    assert not any("strided_keys" in x or "written_arrays" in x for x in plain_lines)
+
+
 def _lane(lines, kind=1, src=None):
     return {"name": "metrics.r2_score", "kind": kind, "gpu_only": False, "fixture": 0, "fit_form": 0,
             "before_fit": False, "lines": lines, "src": src or {}}
