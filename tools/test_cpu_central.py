@@ -396,7 +396,7 @@ def test_the_cap_comes_from_the_plan_and_the_watcher_follows_it():
     assert "trap on_job_term TERM" in job and "STOPPED by TERM after" in job
     # the library units wait for the box's compile cores, host first, the GPU targets on what is left
     assert 'lib-cpu|libcore-cpu) cmd=(env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=0' in job
-    assert 'fastlib-*) cmd=(nice -n 10 env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=1' in job
+    assert 'fastlib-*) cmd=(nice -n 10 env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=2' in job
 
 
 SCHED = ROOT / "tools/ops/box_mem_sched.sh"

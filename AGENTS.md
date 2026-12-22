@@ -1268,15 +1268,17 @@ can bundle changes together and require more compiles than necessary". The orche
   retention and teardown can find it (`~/mojolearn-evidence/devpods/<key>/state.env`).
 - Before terminating a machine, prove where every required output, model artifact, accepted binary and unique
   input is stored, by bytes off the machine, not by directory names, mount labels, metadata or hashes.
-- **The CPU box's compile cores (2026-12-23, after round 5 was killed with 7 of 75 libraries built).** On a rented
-  CPU box at most the box's cores compile at once across a job's library builds (`tools/ops/compile_sched.py` slot:
-  one flock per core, freed when its holder dies): the host library first, longest first; the GPU-target libraries at
-  nice 10 on what is left; the check programs' own compiles count as held cores and never wait. A finished library
-  is stored the moment it passes (`tools/ops/unit_store.py` EarlyPut), so a killed job loses nothing that finished.
-  The job's cap is its plan (`compile_sched.py plan`: the schedule of the recorded compiler seconds on the box's
-  cores, plus the measured staging and the evidence plan, x 1.5, + 20 min), and `cpu_central.sh wait` ends 30
-  minutes after it. One box unless the plan says otherwise; `--box cpc1..cpc3` names a box, each with its own state,
-  dead-man, lease and archive-before-delete, and the rent guard counts them all.
+- **The CPU box's compile cores (2026-12-23, after round 5 was killed with 7 of 75 libraries built and round 6 with 1
+  of 39 check programs).** Every compile of a box job (libraries, CPU check programs, GPU-target libraries and fast
+  programs) holds one of the box's cores (`tools/ops/compile_sched.py` slot / hold: one flock per core, taken before
+  the compile's memory), and the scheduler deals its other units only the cores no compile holds: one total, never
+  above the box's cores. Order: the host library; the CPU check programs and their tests (a waiting test first); the
+  GPU-target libraries; the fast programs. A compile's memory reservation comes from the recorded peaks, never a
+  default when a record exists. A finished library or program is stored at once; the compile records go into the
+  results every ten minutes and on TERM, `up` restores them, and `wait`/`down` let a killed job's final upload land.
+  The cap is the plan (libraries and check programs on the box's cores from recorded seconds, + staging + the
+  evidence plan, x 1.5, + 20 min), raised as each program set's plan is written; `wait` ends 30 minutes after it.
+  One box unless the `PLAN boxes` line says otherwise.
 - Before taking a box down, check who owns it. Never take down another session's box.
 - **One dead-man for every rented box (2026-12-19; Andrew asked for one toggle, the wording is the orchestrator's).**
   Every rent tool arms its dead-man through `tools/deadman_lib.sh`, before its create call: the box ends its own
