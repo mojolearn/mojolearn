@@ -713,7 +713,7 @@ def _matmul(a: _IntP, q: _IntP) raises:
         # in a fast GPU library; an identical build compiles nothing here)
         if (q[LINALG_FN_DTYPE0] == MEMBER_F64 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64
                 and q[LINALG_FN_OUT_DTYPE] == MEMBER_F64):
-            _matmul_f64(a, ta, tb, op)
+            _matmul_f64(a, q, lin, ta, tb, op)
             return
         if q[LINALG_FN_DTYPE0] == MEMBER_F64 or q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64:
             # lane core-owed-d: one float64 operand in a library with the float64 route (the float32 profile's words
@@ -728,11 +728,12 @@ def _matmul(a: _IntP, q: _IntP) raises:
     # compares per call on the accepted path, outside every loop
     var rank_a = _rank_at(a, 0)
     var rank_b = _rank_at(a, 1)
-    if rank_a > 2 or rank_b > 2:
+    if rank_a > 2 or rank_b > 2 or rank_a == 1 or rank_b == 1:
         # lane w649 (item 2; owed by audit w641a): numpy's matmul of stacks, (..., m, k) @ (..., k, n), the leading
         # axes broadcast; the product's buffer was sized and allocated by the call (core/function_call.mojo
-        # `function_output_lead`). Two compares on the rank-2 path, which is unchanged below
-        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b)
+        # `function_output_lead`). Audit w649a: and numpy's 1-D operands (a row a, a column b, the added axis
+        # removed by the call's shape words). Four compares on the rank-2 path, which is unchanged below
+        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b, False)
         return
     if (q[LINALG_FN_DTYPE0] == MEMBER_F32 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F32 and rank_a == 2
             and rank_b == 2 and (_dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
@@ -778,25 +779,60 @@ def _matmul_degenerate(a: _IntP, ta: Bool, tb: Bool) raises:
     _zero_product(_F32P(unsafe_from_address=a[LINALG_FN_OUT0]), m, n)
 
 
-def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int, rank_a: Int, rank_b: Int) raises:
-    """numpy's matmul of stacks (lane w649, item 2): a (..., m, k) and b (..., k, n), at least one above rank 2, the
+def _stack_gemm(lin: EntryRef, f64: Bool, dst: Int, left: Int, right: Int, m: Int, n: Int, k: Int, op: Int) raises:
+    """One GEMM of `_matmul_stack`: the column's float32 table GEMM (`_gemm_call`), or in a fast library with the
+    float64 route the float64 GEMM (gemm/gemm_f64_fast.mojo, imported only under that build's constant, as
+    `_matmul_f64` does: an identical build compiles no float64 call here)."""
+    comptime if LINALG_FN_F64_OPEN:
+        from gemm.gemm_f64_fast import gemm_f64_host
+        if f64:
+            gemm_f64_host(dst, left, right, m, n, k, op)
+            return
+    _gemm_call(lin, LIN_OP_GEMM, dst, left, right, m, n, k, op)
+
+
+def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int, rank_a: Int, rank_b: Int,
+                  f64: Bool) raises:
+    """numpy's matmul beyond two matrices (lane w649, item 2; audit w649a): a (..., m, k) and b (..., k, n), the
     leading axes broadcast as numpy broadcasts them (right-aligned, an extent 1 stretched; a mismatch was refused by
-    the call in numpy's words); transpose_a / transpose_b apply to every matrix of the stack. The product is
-    (broadcast ..., m, n), contiguous, row-major, in the buffer the call allocated (or the caller's dst). Each product
-    is ONE GEMM of the column's table (`_gemm_call`: the same op, the same words as a rank-2 call of that matrix, so
-    an item of a stack answers what the rank-2 call answers), parallel inside; the loop over the stack is a driver
-    loop. A 1-D operand beside a stack is refused in words (give it as (1, k) or (k, 1))."""
+    the call in numpy's words); transpose_a / transpose_b apply to every matrix of the stack. A 1-D a is the row
+    (1, k), a 1-D b the column (k, 1), as numpy promotes them (the call bound them so and drops the added axis from
+    the product's shape: no data moves); a transpose flag on a 1-D operand is refused in words. Also every float64
+    product of the fast float64 route (`f64`: stacks, 1-D operands and zero extents, which `_matmul_f64` refused) and
+    the zero extents of a stack. The product is (broadcast ..., m, n), contiguous, row-major, in the buffer the call
+    allocated (or the caller's dst).
+    LAUNCHES: when b is one matrix (no leading axes, or all of extent 1) and a's leading axes are the broadcast's
+    (never stretched) and a is not transposed, the a matrices lie one after another as ONE (count m) x k row-major
+    matrix and the whole stack is ONE GEMM (the identical contract's numerical plan sees k only,
+    gemm/IDENTICAL_FP32_CONTRACT.md section 6.1: every row answers the words it answers alone). Every other stack is
+    one GEMM per product (the same op and words as a rank-2 call of that matrix), parallel inside, the loop a driver
+    loop: the linalg table has no batched GEMM (rg: no batched or strided-batched op in gemm/ or x_decomp/), so one
+    launch over a general stack needs a new table operation (docs/plans/OPEN_WORK_0.9.2.md)."""
     for which in range(2):  # small-loop(the two operands)
         var name = String("a") if which == 0 else String("b")
         var rank = rank_a if which == 0 else rank_b
-        _profile_dtype_refuse(name, q[LINALG_FN_DTYPE0 + which])
-        if rank < 2:
-            raise Error("mojolearn.linalg.matmul: " + name + " is " + String(rank) + "-D beside a stack; give it as a "
-                + "2-D matrix ((1, k) for a row, (k, 1) for a column)")
-    var m = _dim_at(a, 0, rank_a - 1) if ta else _dim_at(a, 0, rank_a - 2)
-    var k = _dim_at(a, 0, rank_a - 2) if ta else _dim_at(a, 0, rank_a - 1)
-    var n = _dim_at(a, 1, rank_b - 2) if tb else _dim_at(a, 1, rank_b - 1)
-    var kb = _dim_at(a, 1, rank_b - 1) if tb else _dim_at(a, 1, rank_b - 2)
+        if not f64:
+            _profile_dtype_refuse(name, q[LINALG_FN_DTYPE0 + which])
+        var flag = ta if which == 0 else tb
+        if rank == 1 and flag:
+            raise Error("mojolearn.linalg.matmul: transpose_" + name + "=True transposes a matrix and " + name
+                + " is 1-D (numpy's matmul takes a 1-D " + name + " as a " + (String("row") if which == 0 else
+                String("column")) + "); pass transpose_" + name + "=False")
+    # numpy's promotion of a 1-D operand (audit w649a): a (k,) is the row (1, k), b (k,) the column (k, 1)
+    var m = 1
+    var k = 0
+    if rank_a == 1:
+        k = _dim_at(a, 0, 0)
+    else:
+        m = _dim_at(a, 0, rank_a - 1) if ta else _dim_at(a, 0, rank_a - 2)
+        k = _dim_at(a, 0, rank_a - 2) if ta else _dim_at(a, 0, rank_a - 1)
+    var n = 1
+    var kb = 0
+    if rank_b == 1:
+        kb = _dim_at(a, 1, 0)
+    else:
+        n = _dim_at(a, 1, rank_b - 2) if tb else _dim_at(a, 1, rank_b - 1)
+        kb = _dim_at(a, 1, rank_b - 1) if tb else _dim_at(a, 1, rank_b - 2)
     if k != kb:
         raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
             + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
@@ -804,8 +840,8 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
             + "transpose_b=" + _bool_text(tb) + "). The row-major shapes for each "
             + "op are in this function's documentation.")
     # the broadcast's extents and each operand's stride over it (0 where its axis is 1 or missing: stretched)
-    var la = rank_a - 2
-    var lb = rank_b - 2
+    var la = max(rank_a - 2, 0)
+    var lb = max(rank_b - 2, 0)
     var lead = max(la, lb)
     var extents = List[Int](length=lead, fill=1)
     var step_a = List[Int](length=lead, fill=0)
@@ -830,11 +866,19 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
     if count == 0 or cells == 0:
         return  # an empty product: nothing to write
     var dst = a[LINALG_FN_OUT0]
+    # the element's bytes: float32, or float64 on the fast float64 route (audit w649a)
+    var size = 8 if f64 else 4
     if k == 0:
-        _zero_product(_F32P(unsafe_from_address=dst), count * m, n)  # every product the empty sum
+        # every product the empty sum: +0.0 is the all-zero word in float32 and in float64 (two float32 words each)
+        _zero_product(_F32P(unsafe_from_address=dst), count * m, n * (size // 4))
         return
     var left = a[LINALG_FN_IN0]
     var right = a[LINALG_FN_IN0 + 1]
+    if sb == 1 and sa == count and not ta:
+        # audit w649a: b is one matrix and a's matrices lie one after another (never stretched): the stack is ONE
+        # (count m) x k by k x n GEMM, one launch (numerical plan by k only: the same words per row as per product)
+        _stack_gemm(lin, f64, dst, left, right, count * m, n, k, op)
+        return
     var item_a = m * k
     var item_b = k * n
     for t in range(count):  # driver-loop: over the stack's products, each one parallel GEMM of the column
@@ -847,8 +891,8 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
             rest = rest // extents[axis]
             at_a += c * step_a[axis]
             at_b += c * step_b[axis]
-        _gemm_call(lin, LIN_OP_GEMM, dst + t * cells * 4, left + at_a * item_a * 4, right + at_b * item_b * 4, m, n,
-                   k, op)
+        _stack_gemm(lin, f64, dst + t * cells * size, left + at_a * item_a * size, right + at_b * item_b * size, m,
+                    n, k, op)
 
 
 def _zero_product(dst: _F32P, m: Int, n: Int) raises:
@@ -869,17 +913,22 @@ def _zero_product(dst: _F32P, m: Int, n: Int) raises:
         host_parallelize(_rows, tasks)
 
 
-def _matmul_f64(a: _IntP, ta: Bool, tb: Bool, op: Int) raises:
+def _matmul_f64(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int) raises:
     """fast-kernels2 (2026-12-07): matmul over float64 a and b into the float64 dst (gemm/gemm_f64_fast.mojo), the
-    float32 route's shape refusals in its words (2-D, not empty, the contracted extents)."""
+    float32 route's shape refusals in its words (a 0-D operand, the contracted extents). Audit w649a: `fast` needs no
+    identity, so the float64 route serves what numpy's matmul serves, as the float32 route does: a stack, a 1-D
+    operand and a zero extent go to `_matmul_stack` with the float64 GEMM (they were refused here)."""
+    var rank_a = _rank_at(a, 0)
+    var rank_b = _rank_at(a, 1)
     for which in range(2):  # small-loop(the two operands)
         var name = String("a") if which == 0 else String("b")
-        if _rank_at(a, which) != 2:
+        if _rank_at(a, which) == 0:
             raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(_rank_at(a, which))
                 + "-D shape " + shape_text(linalg_fn_shape(a, which)) + ".")
-        if _dim_at(a, which, 0) == 0 or _dim_at(a, which, 1) == 0:
-            raise Error("mojolearn.linalg: " + name + " has shape " + shape_text(linalg_fn_shape(a, which))
-                + " and no elements.")
+    if (rank_a != 2 or rank_b != 2 or _dim_at(a, 0, 0) == 0 or _dim_at(a, 0, 1) == 0 or _dim_at(a, 1, 0) == 0
+            or _dim_at(a, 1, 1) == 0):
+        _matmul_stack(a, q, lin, ta, tb, op, rank_a, rank_b, True)
+        return
     var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
     var k = _dim_at(a, 0, 0) if ta else _dim_at(a, 0, 1)
     var n = _dim_at(a, 1, 0) if tb else _dim_at(a, 1, 1)
