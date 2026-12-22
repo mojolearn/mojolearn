@@ -1886,7 +1886,7 @@ DATA_ROLES = ("x", "y", "data")  # (w313: "data", a record's parts: chem's molec
 SYNTH_DTYPES = ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "BOOL", "C64", "C128", "TEXT", "DATETIME_NS")
 #: a manifest output that is answered under other names (its parts, its items, a container) or is another's layout:
 #: its presence is not checked by its own name
-NESTED_OUTPUT_KEYS = ("list", "fields_by_key", "per_item", "core_nested", "split_by", "split_lengths", "layout_of",
+NESTED_OUTPUT_KEYS = ("list", "per_item", "core_nested", "split_by", "split_lengths", "layout_of",
                       "container", "sparse", "python_nested")
 #: the kinds of a numerical expectation and their source (counted in the summary)
 DEFAULT_NUMERIC = {"carried": "the source case's own hand-written expectations (every setting it passed is the default)",
@@ -2236,7 +2236,7 @@ def _output_expect(o, dims, function=True, nonfinite=False, constant=None):
     function's split parts, list items or container items as its first part "<name>.0" (core/function_call.mojo
     `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse
     output's parts, or a method's nested output: the UNDECIDED word."""
-    if o.get("fields_by_key") or o.get("named") or o.get("per_output"):
+    if o.get("named") or o.get("per_output"):
         # (2026-12-15: "per_output", one field per program output, "parameters_0", "parameters_1": named by the data
         # too; the fourth replay read "no output parameters_" on DistributedProgram.state / PartitionedProgram.state)
         # (a "named" output, a state_dict's or parameters' arrays, is answered as one field per name, "weight",
@@ -2361,7 +2361,7 @@ UNDECIDED = {"entry": "the entry decides it (entry_omits)",
                       "list, a text)",
              "unknown": "its `when` reads an int no default of the schema states (a shape symbol's, a param's whose "
                         "default this reading does not know)",
-             "keys": "its fields are named by the data's keys (fields_by_key)",
+             "keys": "its fields are named by the data's keys (a named or per_output output)",
              "sparse": "a sparse output, answered as its parts",
              "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
 

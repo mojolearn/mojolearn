@@ -272,7 +272,8 @@ struct FunctionOutputs(Movable):
     """The visible outputs of one call, in the function's order: `names[k]`, `present[k]` (False: absent for these
     values), `values[k]` its elements row-major as float64 (a scalar: one), `rows[k]` x `cols[k]` (cols 0: a vector;
     a rank above 2 is its row-major flat view). A mapping output's fields follow under their dotted names, one key per
-    '.'-separated part: a '.' or '%' inside a key is written "%2E" / "%25" (the key "a.b" of npde_tests is the name "npde_tests.a%2Eb"), so splitting a name at '.' gives its keys exactly."""
+    '.'-separated part: a '.' or '%' inside a key is written "%2E" / "%25" (the key "a.b" of npde_tests is the name
+    "npde_tests.a%2Eb"), so splitting a name at '.' gives its keys exactly."""
 
     var names: List[String]
     var present: List[Bool]
