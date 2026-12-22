@@ -16,12 +16,13 @@ from std.memory import bitcast
 from signal.sig_body import (
     SigPtr, PAD_NONE, SIG_DETREND_NONE, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
-    welch_stat_point, welch_seg_point, welch_power_point, gust_line,
+    welch_stat_point, welch_seg_point, welch_power_point, gust_line, csd_src_line, welch_median_point,
+    csd_median_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_OP_PELT,
-    SIG_OP_BOCPD, SIG_WORDS, welch_centre, welch_sxx, sig_program_read, sig_program_count,
+    SIG_OP_BOCPD, SIG_WORDS, welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN,
 )
 from signal.changepoint import pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DESIGN, SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
@@ -206,7 +207,12 @@ def _segments_host(p: SigProgram) raises:
     segment; skipped without detrending), the detrended and windowed segments (one per word; stft reads its
     boundary extension and padding through `virt_value`), the FFT family's real pass over every segment at once
     (x_fft/host/fft_host.mojo `fft_host_pass`, zero-padded to nfft), then the operation's output words. csd runs the
-    segments of both inputs as one set of rows (x's first)."""
+    segments of both inputs as one set of rows (x's first).
+    Lane w678, each choice made once per program, outside every loop: csd of x and y of different shapes (w21 = 1)
+    makes each input's rows from its own lines (its n and inner from the geometry table at `a`; zeros past its n:
+    `welch_stat_point[PAD=True]`, `virt_value`) and maps each output line to its x and y lines (`csd_src_line`);
+    average='median' (w19) takes each bin's median over a workspace made only for it. One shape and the mean keep
+    their words and work: the same units, the same calls (x's and y's lengths and strides are then n and inner)."""
     var lines = p.lines()
     var n = p.n
     var inner = p.inner
@@ -223,8 +229,24 @@ def _segments_host(p: SigProgram) raises:
     var padtype = p.w21 if op == SIG_OP_STFT else PAD_NONE
     var centre = welch_centre(nperseg)
     var sxx = welch_sxx(nperseg)
-    var units = lines * nseg
-    var rows = 2 * units if op == SIG_OP_CSD else units
+    # lane w678: each input's own line geometry (the output's for one shape)
+    var shapes = op == SIG_OP_CSD and p.w21 == 1
+    var nx = n
+    var ix = inner
+    var lx = lines
+    var ny = n
+    var iy = inner
+    var ly = lines
+    if shapes:
+        var g = _lptr(p.a)
+        nx = Int(g.unsafe_load(0))
+        ix = Int(g.unsafe_load(1))
+        lx = Int(g.unsafe_load(2))
+        ny = Int(g.unsafe_load(3))
+        iy = Int(g.unsafe_load(4))
+        ly = Int(g.unsafe_load(5))
+    var units = lx * nseg
+    var rows = units + ly * nseg if op == SIG_OP_CSD else units
     var x = _ptr(p.x)
     var x2 = _ptr(p.w22 if op == SIG_OP_CSD else p.x)  # the address is chosen, not the pointer (lane nf-integrate-1)
     var y = _ptr(p.y)
@@ -236,24 +258,14 @@ def _segments_host(p: SigProgram) raises:
     var sgp: SigPtr = segs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var spp: SigPtr = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if detrend != SIG_DETREND_NONE:
-
-        def stat_task(c: Int) {imm x, imm x2, imm stp, imm nseg, imm n, imm inner, imm nperseg, imm step, imm detrend,
-                               imm centre, imm sxx, imm units, imm rows}:
-            var hi = min(rows, (c + 1) * SIG_LINE_CHUNK)
-            for u in range(c * SIG_LINE_CHUNK, hi):  # the task's segments
-                var r = u - units if u >= units else u
-                var line = r // nseg
-                # two calls, not a pointer chosen by a conditional expression (sig_device.mojo's form)
-                if u >= units:
-                    welch_stat_point(x2, stp, line, r - line * nseg, u, n, inner, nperseg, step, detrend, centre, sxx)
-                else:
-                    welch_stat_point(x, stp, line, r - line * nseg, u, n, inner, nperseg, step, detrend, centre, sxx)
-
-        host_parallelize(stat_task, _chunks(rows, SIG_LINE_CHUNK))
+        if shapes:
+            _stat_host[True](x, x2, stp, rows, units, nseg, nx, ix, ny, iy, nperseg, step, detrend, centre, sxx)
+        else:
+            _stat_host[False](x, x2, stp, rows, units, nseg, nx, ix, ny, iy, nperseg, step, detrend, centre, sxx)
     var words = rows * nperseg
 
-    def seg_task(c: Int) {imm x, imm x2, imm sgp, imm win, imm stp, imm nseg, imm n, imm inner, imm nperseg, imm step,
-                          imm detrend, imm centre, imm words, imm units, imm edge, imm padtype}:
+    def seg_task(c: Int) {imm x, imm x2, imm sgp, imm win, imm stp, imm nseg, imm nx, imm ix, imm ny, imm iy,
+                          imm nperseg, imm step, imm detrend, imm centre, imm words, imm units, imm edge, imm padtype}:
         var hi = min(words, (c + 1) * SIG_HOST_CHUNK)
         for e in range(c * SIG_HOST_CHUNK, hi):  # the task's segment words
             var u = e // nperseg
@@ -261,10 +273,10 @@ def _segments_host(p: SigProgram) raises:
             var line = r // nseg
             # two calls, not a pointer chosen by a conditional expression (sig_device.mojo's form)
             if u >= units:
-                welch_seg_point(x2, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, n, inner, nperseg, step,
+                welch_seg_point(x2, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, ny, iy, nperseg, step,
                                 detrend, centre, edge, padtype)
             else:
-                welch_seg_point(x, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, n, inner, nperseg, step,
+                welch_seg_point(x, sgp, win, stp, line, r - line * nseg, u, e - u * nperseg, nx, ix, nperseg, step,
                                 detrend, centre, edge, padtype)
 
     host_parallelize(seg_task, _chunks(words, SIG_HOST_CHUNK))
@@ -286,6 +298,46 @@ def _segments_host(p: SigProgram) raises:
                 stft_out_point(spp, y, line, k, rest - k * nseg, nseg, keep, inner, nfft, onesided, scale, mode)
 
         host_parallelize(stft_task, _chunks(total, SIG_HOST_CHUNK))
+    elif p.w19 == SIG_AVG_MEDIAN:
+        # lane w678: average='median', one task unit per bin; the workspace (nseg words a bin, 2 nseg for csd) is made
+        # here, for the median only
+        var total = lines * keep
+        var bias = bitcast[DType.float32](UInt32(p.w20))
+        var per_bin = 2 * nseg if op == SIG_OP_CSD else nseg
+        var work = List[Float32](length=max(total * per_bin, 1), fill=Float32(0))
+        var wk: SigPtr = work.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if op == SIG_OP_CSD:
+            if shapes:
+                _csd_median_host[True](spp, y, wk, p.a, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
+            else:
+                _csd_median_host[False](spp, y, wk, 0, total, nseg, units, keep, inner, nfft, onesided, scale, bias)
+        else:
+
+            def median_task(c: Int) {imm spp, imm y, imm wk, imm nseg, imm keep, imm inner, imm nfft, imm onesided,
+                                     imm scale, imm bias, imm total}:
+                var hi = min(total, (c + 1) * SIG_LINE_CHUNK)
+                for e in range(c * SIG_LINE_CHUNK, hi):  # the task's bins
+                    var line = e // keep
+                    welch_median_point(spp, y, wk, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale,
+                                       bias)
+
+            host_parallelize(median_task, _chunks(total, SIG_LINE_CHUNK))
+        _ = len(work)  # read by the tasks above
+    elif shapes:
+        # lane w678: csd (mean) of x and y of different shapes: each output line's x and y lines by the broadcast
+        var total = lines * keep
+        var geo = p.a
+
+        def bc_task(c: Int) {imm spp, imm y, imm geo, imm nseg, imm keep, imm inner, imm nfft, imm onesided,
+                             imm scale, imm total, imm units}:
+            var g = _lptr(geo)
+            var hi = min(total, (c + 1) * SIG_HOST_CHUNK)
+            for e in range(c * SIG_HOST_CHUNK, hi):  # the task's output words
+                var line = e // keep
+                csd_point(spp, y, line, csd_src_line(g, line, 0), csd_src_line(g, line, 1), e - line * keep, nseg,
+                          units, keep, inner, nfft, onesided, scale)
+
+        host_parallelize(bc_task, _chunks(total, SIG_HOST_CHUNK))
     else:
         var total = lines * keep
 
@@ -295,7 +347,8 @@ def _segments_host(p: SigProgram) raises:
             for e in range(c * SIG_HOST_CHUNK, hi):  # the task's output words
                 var line = e // keep
                 if op == SIG_OP_CSD:
-                    csd_point(spp, y, line, e - line * keep, nseg, units, keep, inner, nfft, onesided, scale)
+                    csd_point(spp, y, line, line, line, e - line * keep, nseg, units, keep, inner, nfft, onesided,
+                              scale)
                 else:
                     welch_power_point(spp, y, line, e - line * keep, nseg, keep, inner, nfft, onesided, scale)
 
@@ -303,6 +356,47 @@ def _segments_host(p: SigProgram) raises:
     _ = len(stats)  # read by the tasks above
     _ = len(segs)
     _ = len(spec)
+
+
+def _stat_host[PAD: Bool](x: SigPtr, x2: SigPtr, stp: SigPtr, rows: Int, units: Int, nseg: Int, nx: Int, ix: Int,
+                          ny: Int, iy: Int, nperseg: Int, step: Int, detrend: Int, centre: Float32, sxx: Float32):
+    """The segments' trends (one task unit per segment row; rows from `units` on are y's): `welch_stat_point[PAD]`,
+    x's rows over (nx, ix) and y's over (ny, iy). PAD (lane w678, csd of different lengths): zeros past a line's n."""
+
+    def stat_task(c: Int) {imm x, imm x2, imm stp, imm nseg, imm nx, imm ix, imm ny, imm iy, imm nperseg, imm step,
+                           imm detrend, imm centre, imm sxx, imm units, imm rows}:
+        var hi = min(rows, (c + 1) * SIG_LINE_CHUNK)
+        for u in range(c * SIG_LINE_CHUNK, hi):  # the task's segments
+            var r = u - units if u >= units else u
+            var line = r // nseg
+            # two calls, not a pointer chosen by a conditional expression (sig_device.mojo's form)
+            if u >= units:
+                welch_stat_point[PAD](x2, stp, line, r - line * nseg, u, ny, iy, nperseg, step, detrend, centre, sxx)
+            else:
+                welch_stat_point[PAD](x, stp, line, r - line * nseg, u, nx, ix, nperseg, step, detrend, centre, sxx)
+
+    host_parallelize(stat_task, _chunks(rows, SIG_LINE_CHUNK))
+
+
+def _csd_median_host[BC: Bool](spp: SigPtr, y: SigPtr, wk: SigPtr, geo: Int, total: Int, nseg: Int, units: Int,
+                               keep: Int, inner: Int, nfft: Int, onesided: Bool, scale: Float32, bias: Float32):
+    """csd(average='median') on the host column, one task unit per bin (`csd_median_point`); BC (lane w678): x and
+    y of different shapes, each output line's x and y lines by `csd_src_line` (the geometry table at `geo`)."""
+
+    def task(c: Int) {imm spp, imm y, imm wk, imm geo, imm nseg, imm units, imm keep, imm inner, imm nfft,
+                      imm onesided, imm scale, imm bias, imm total}:
+        var hi = min(total, (c + 1) * SIG_LINE_CHUNK)
+        for e in range(c * SIG_LINE_CHUNK, hi):  # the task's bins
+            var line = e // keep
+            var xl = line
+            var yl = line
+            comptime if BC:
+                xl = csd_src_line(_lptr(geo), line, 0)
+                yl = csd_src_line(_lptr(geo), line, 1)
+            csd_median_point(spp, y, wk, line, xl, yl, e - line * keep, nseg, units, keep, inner, nfft, onesided,
+                             scale, bias)
+
+    host_parallelize(task, _chunks(total, SIG_LINE_CHUNK))
 
 
 def _istft_host(p: SigProgram) raises:
