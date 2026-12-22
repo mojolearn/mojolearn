@@ -1369,7 +1369,12 @@ def _scalar_node(mut doc: JsonDoc, e: ScdElement) -> Int:
     if d == MEMBER_U32:
         return json_add_int(doc, Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[]))
     if d == MEMBER_U64:
-        return json_add_int(doc, Int(MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[]))
+        var u = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[]
+        if u > UInt64(9223372036854775807):
+            # (lane w675a: the description's integer node holds an Int, where a value past int64 would read negative;
+            # such a value is described as its nearest float64, never as a negative number)
+            return json_add_float(doc, Float64(u))
+        return json_add_int(doc, Int(u))
     if d == MEMBER_F16:
         return json_add_float(doc, Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=at)[]))
     return -1
