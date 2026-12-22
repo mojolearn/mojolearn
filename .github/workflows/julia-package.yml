@@ -3,6 +3,15 @@
 # Pkg.test, on the default library the selector picks and with the CPU library forced, across Julia versions and
 # operating systems. It tests the commit of the package named below (the records commit of a release), not this
 # branch's sources. Started by hand or by a push to the branch ci/julia-pkg-test; it reports and gates nothing.
+#
+# THE FALL-BACK TO THE CPU LIBRARY (lane w704, 2026-12-22; jobs `old-macos` and `metal-refused`, expected to PASS). The
+# Metal libraries need macOS 15 (tools/ops/macos_floor.py METAL_MINIMUM_MACOS), and macos-15 is the oldest macOS image
+# GitHub has (macOS 14's was removed on 2026-11-02). So on macos-15 the installed package's own library directory is
+# copied and one fact the selector reads is changed, never the selector:
+#   old-macos       the Metal rows of columns.json say macOS 99.0, so this Mac is older than the minimum;
+#   metal-refused   the Metal probe file is no Metal library, so Metal refuses to load it.
+# In both the package must load the CPU library, say so once, fit, and pass Pkg.test. They need a package of 0.9.2 or
+# later (0.9.1's selector has no such rule): give its records commit as `rev`.
 name: julia-package
 on:
   workflow_dispatch:
@@ -25,9 +34,13 @@ jobs:
         os: [macos-15, macos-26, ubuntu-24.04]
         julia: ["1.10", "1.13.0", "1"]
         library: [default, cpu]
+        include:
+          - {os: macos-15, julia: "1", library: old-macos}
+          - {os: macos-15, julia: "1", library: metal-refused}
     env:
       PKG_REV: ${{ github.event.inputs.rev || 'b116775429' }}
       JULIA_PKG_USE_CLI_GIT: "true"
+      LIBRARY: ${{ matrix.library }}
     steps:
       - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9  # v3.0.3
         with:
@@ -40,10 +53,14 @@ jobs:
       - name: Install, the README's first example, Pkg.test
         shell: bash
         run: |
-          if [ "${{ matrix.library }}" = cpu ]; then export MOJOLEARN_LIB_NAME=mojolearn_core; fi
+          set -euo pipefail
+          if [ "$LIBRARY" = cpu ]; then export MOJOLEARN_LIB_NAME=mojolearn_core; fi
+          cat > install.jl <<'JL'
+          using Pkg
+          Pkg.add(url="https://github.com/mojolearn/mojolearn.git", rev=ENV["PKG_REV"], subdir="julia/Mojolearn.jl")
+          JL
           cat > run.jl <<'JL'
           using Pkg, Libdl
-          Pkg.add(url="https://github.com/mojolearn/mojolearn.git", rev=ENV["PKG_REV"], subdir="julia/Mojolearn.jl")
           using Mojolearn
           println("JULIA ", VERSION, " ", Sys.MACHINE, " library setting: ", get(ENV, "MOJOLEARN_LIB_NAME", "(default)"))
           X = rand(Float32, 200, 3)
@@ -57,4 +74,26 @@ jobs:
           Pkg.test("Mojolearn")
           println("PKGTEST OK")
           JL
-          julia --startup-file=no run.jl
+          julia --startup-file=no install.jl
+          case "$LIBRARY" in old-macos|metal-refused)
+              # the directory the package loads from, read with the CPU library named so that no Metal is started
+              from=$(MOJOLEARN_LIB_NAME=mojolearn_core julia --startup-file=no -e 'using Mojolearn; print(Mojolearn._LIB_DIR[])')
+              mkdir changed
+              cp -R "$from" changed/lib
+              if [ -d "$from/../models" ]; then cp -R "$from/../models" changed/models; fi
+              chmod -R u+w changed
+              grep -q '"minimum_macos": ' changed/lib/columns.json || { echo "::error::the package at $PKG_REV states no minimum macOS (0.9.2 or later does)"; exit 1; }
+              if [ "$LIBRARY" = old-macos ]; then
+                  sed -i '' 's/"minimum_macos": "[0-9.]*"/"minimum_macos": "99.0"/' changed/lib/columns.json
+              else
+                  [ -f changed/lib/metal_probe.metallib ] || { echo "::error::the package at $PKG_REV has no metal_probe.metallib"; exit 1; }
+                  echo "no Metal library" > changed/lib/metal_probe.metallib
+              fi
+              export MOJOLEARN_LIB_DIR="$PWD/changed/lib" MOJOLEARN_RUNTIME_LIB_DIR="$PWD/changed/lib" ;;
+          esac
+          julia --startup-file=no run.jl 2>&1 | tee run.log
+          case "$LIBRARY" in old-macos|metal-refused)
+              grep -q '^mojolearn: using the CPU library (mojolearn_core), not the GPU library mojolearn_core_metal_identical: ' run.log \
+                  || { echo "::error::the fall-back to the CPU library was not said"; exit 1; }
+              if grep -q '^LOADED .*_metal_' run.log; then echo "::error::a Metal library was loaded"; exit 1; fi ;;
+          esac

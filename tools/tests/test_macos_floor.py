@@ -7,6 +7,7 @@ are replaced here by fakes that print their output form for small synthetic libr
 Also the two settings that put the release at macOS 15: the Metal libraries' target (capi_build.sh) and the floor the
 release packs at (build_macos.py)."""
 from pathlib import Path
+import json
 import re
 import struct
 import sys

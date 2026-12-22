@@ -5,7 +5,7 @@
 else the PTX library of the highest target at or below its capability: an sm_89 card asking `fast` gets sm_80_fast and
 asking `identical` sm_89_identical; every other card of 8.0 or newer gets sm_80 in either mode; an sm_75 card the
 sm_75 libraries; below the lowest PTX target `identical` is the CPU library and `fast` is refused. A cubin library
-never serves another card than its own target's.
+never serves another card than its own target's. THE METAL RULE's tests, for every language, are at the end.
 
 The selector's program form is compiled once here (cc, as tools/ops/capi_build.sh builds it) and asked with the test
 variable MOJOLEARN_SELECT_CUDA_CC standing for the driver's compute capability (the header's A TEST VARIABLE), over a
@@ -14,8 +14,10 @@ file exists). No GPU, no driver. Each case is one process; the cases run in para
 """
 import importlib.util
 import os
+import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -156,3 +158,168 @@ def test_a_packed_set_counts_as_installed_by_its_archive(tmp_path, program):
     (libdir / archive).unlink()
     rc, text = _choose(program, libdir, 89, "fast", probed=False)
     assert rc == 1 and "no installed `fast` GPU library" in text
+
+
+# ---- THE METAL RULE (lane w704, 2026-12-22): an old macOS, or a Metal that does not start, takes the CPU library with one
+# message; a Metal library named by the user that cannot run is an error in words. Asked of BOTH forms of the selector
+# for every language (adapter_templates/plan.py COLUMN_CHOICE says which form each asks): the program, and the shared
+# library built here with -DMOJOLEARN_SELECT_TEST, the build that reads the test variables. Any OS, no GPU.
+
+_plan = importlib.util.spec_from_file_location("plan_for_select", ROOT / "tools/ops/adapter_templates/plan.py")
+PLAN = importlib.util.module_from_spec(_plan)
+_plan.loader.exec_module(PLAN)
+FORM_OF = dict({lang: "library" for lang in PLAN.COLUMN_CHOICE["at_run_time"]},
+               **{lang: "program" for lang in PLAN.COLUMN_CHOICE["at_build_time"]})
+METAL, METAL_FAST = "mojolearn_core_metal_identical", "mojolearn_core_metal_fast"
+MINIMUM = W.macos_floor.METAL_MINIMUM_MACOS
+REFUSAL = "This library is using a deployment target that is not supported on this OS"
+MESSAGE = "mojolearn: using the CPU library (%s), not the GPU library %s: " % (CPU, METAL)
+# the shared library as an adapter calls it, twice in one process (the message is said once)
+CHILD = """import ctypes, sys
+fn = ctypes.CDLL(sys.argv[1]).mojolearn_select_library
+fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int64]
+fn.restype = ctypes.c_int64
+for _ in range(2):
+    text = ctypes.create_string_buffer(4096)
+    rc = fn(sys.argv[2].encode(), sys.argv[3].encode(), text, len(text))
+print(text.value.decode())
+sys.exit(rc)
+"""
+
+
+def _build(where, source, test=True):
+    """{"program": path, "library": path} of one selector source."""
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if not cc:
+        pytest.skip("no C compiler to build the selector")
+    text = where / "select.c"
+    text.write_text(source)
+    built = {"program": where / "mojolearn_select", "library": where / "libmojolearn_select.so"}
+    subprocess.run([cc, "-O2", "-DMOJOLEARN_SELECT_MAIN", "-o", str(built["program"]), str(text), "-ldl"], check=True)
+    subprocess.run([cc, "-O2", "-shared", "-fPIC", *(["-DMOJOLEARN_SELECT_TEST"] if test else []), "-o",
+                    str(built["library"]), str(text), "-ldl"], check=True)
+    return built
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    return _build(tmp_path_factory.mktemp("select-metal"), SOURCE.read_text())
+
+
+def _mac_dir(where, leave_out=()):
+    """A macOS package's library directory: the CPU library and the two Metal ones, as empty files."""
+    rows = []
+    for library, mode in ((CPU, "identical"), (METAL, "identical"), (METAL_FAST, "fast")):
+        row = {"library": library, "file": "lib%s.dylib" % library, "project": "mojolearn", "sha256": "-",
+               "target": "host" if library == CPU else "metal", "vendor": "cpu" if library == CPU else "metal",
+               "numeric_mode": mode}
+        if library != CPU:
+            row.update(code="metallib", minimum_macos=MINIMUM, probe=W.macos_floor.PROBE_FILE)
+        rows.append(row)
+    where.mkdir(parents=True, exist_ok=True)
+    (where / "columns.json").write_text(W.columns_text("9.9.9", "macos", rows))
+    for r in rows:
+        if r["library"] not in leave_out:
+            (where / r["file"]).write_bytes(b"")
+    return where
+
+
+def _ask(built, form, libdir, macos=None, init=None, name="", mode="identical"):
+    """(exit code, the answer or refusal, the rest of standard error)."""
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("MOJOLEARN_SELECT_") and k not in ("MOJOLEARN_LIB_NAME", "MOJOLEARN_VENDOR")}
+    env["MOJOLEARN_NUMERIC_MODE"] = mode
+    if macos:
+        env["MOJOLEARN_SELECT_MACOS"] = macos
+    if init:
+        env["MOJOLEARN_SELECT_METAL_INIT"] = init
+    command = ([str(built["program"])] if form == "program" else [sys.executable, "-c", CHILD, str(built["library"])])
+    p = subprocess.run([*command, str(libdir), name], capture_output=True, text=True, env=env)
+    said = [line for line in p.stderr.splitlines() if "(a test variable)" not in line]
+    if form == "program" and p.returncode:
+        return p.returncode, said[-1], "\n".join(said[:-1])
+    return p.returncode, p.stdout.strip(), "\n".join(said)
+
+
+def _broken(built, form, libdir):
+    """The parts of the rule that BUILT's form does not keep: [] for the selector that ships."""
+    out = []
+
+    def want(part, holds):
+        if not holds:
+            out.append(part)
+
+    rc, answer, said = _ask(built, form, libdir, macos="14.6.1", init="ok")
+    want("an older macOS takes the CPU library", (rc, answer) == (0, CPU))
+    want("one message names the macOS found, the minimum and how to choose",
+         said.count("using the CPU library") == 1 and said.startswith(MESSAGE) and "macOS 14.6.1" in said
+         and "needs macOS %s or later" % MINIMUM in said and "MOJOLEARN_LIB_NAME=%s " % CPU in said
+         and "MOJOLEARN_LIB_NAME=%s " % METAL in said)
+    for macos in ("26.5", "27.2.1"):   # the build's own macOS, and one newer than it
+        rc, answer, said = _ask(built, form, libdir, macos=macos, init=REFUSAL)
+        want("a Metal that does not start takes the CPU library", (rc, answer) == (0, CPU))
+        want("the message gives Metal's own reason", said.count(MESSAGE) == 1 and REFUSAL in said
+             and "macOS " + macos in said)
+    for macos in (MINIMUM, "26.5", "27.2.1"):
+        want("a macOS at or above the minimum whose Metal starts takes the Metal library, in silence",
+             _ask(built, form, libdir, macos=macos, init="ok") == (0, METAL, ""))
+    for macos, init, word in (("14.6.1", "ok", "needs macOS %s or later" % MINIMUM), ("27.2.1", REFUSAL, REFUSAL)):
+        rc, answer, said = _ask(built, form, libdir, macos=macos, init=init, name=METAL)
+        want("a named Metal library that cannot run is an error in words",
+             rc == 1 and answer.startswith("mojolearn: the library %s " % METAL) and "cannot run here" in answer
+             and "macOS " + macos in answer and word in answer and said == "")
+    want("a named CPU library is taken in silence",
+         _ask(built, form, libdir, macos="14.6.1", init="ok", name=CPU) == (0, CPU, ""))
+    rc, answer, said = _ask(built, form, libdir, macos="14.6.1", init="ok", mode="fast")
+    want("`fast` has no CPU library to fall back to and is refused with the reason",
+         rc == 1 and "macOS 14.6.1" in answer and "needs macOS %s or later" % MINIMUM in answer)
+    return out
+
+
+@pytest.mark.parametrize("language", sorted(FORM_OF))
+def test_every_language_keeps_the_metal_rule(tmp_path, built, language):
+    choice = PLAN.COLUMN_CHOICE
+    asked = dict(choice["at_run_time"], **choice["at_build_time"])[language]
+    word = choice["entry"] if FORM_OF[language] == "library" else choice["program"]
+    assert word in (ROOT / asked).read_text(), "%s does not ask the one rule in %s" % (language, asked)
+    assert _broken(built, FORM_OF[language], _mac_dir(tmp_path / "lib")) == []
+
+
+def test_without_a_cpu_library_a_metal_that_cannot_run_is_an_error(tmp_path, built):
+    libdir = _mac_dir(tmp_path / "lib", leave_out=(CPU,))
+    for form in ("program", "library"):
+        rc, answer, said = _ask(built, form, libdir, macos="14.6.1", init="ok")
+        assert rc == 1 and "no CPU library" in answer and "macOS 14.6.1" in answer and said == ""
+
+
+@pytest.mark.parametrize("line, fault, parts", [
+    ("sel_version(os) < sel_version(col->minimum)", "0", ("an older macOS takes", "is an error in words")),
+    ('ok = !strcmp(test_init, "ok");', "ok = 1;", ("does not start takes", "is an error in words")),
+    ('!strcmp(cols[i].vendor, "metal") && !sel_metal(', "0 && !sel_metal(", ("is an error in words",)),
+    ("if (refused >= 0) sel_say_cpu(", "if (0) sel_say_cpu(", ("one message names", "Metal's own reason")),
+], ids=["version", "start", "named", "message"])
+def test_fault_arms_of_the_metal_rule_are_caught(tmp_path, line, fault, parts):
+    """FAULT ARMS: the selector with one step of the rule taken out, in both forms, fails the checks above."""
+    source = SOURCE.read_text()
+    assert source.count(line) == 1, line
+    faulty = _build(tmp_path, source.replace(line, fault))
+    libdir = _mac_dir(tmp_path / "lib")
+    for form in ("program", "library"):
+        broken = _broken(faulty, form, libdir)
+        assert all(any(part in text for text in broken) for part in parts), (form, broken)
+
+
+def test_the_library_that_ships_reads_no_test_variable(tmp_path):
+    shipped = _build(tmp_path, SOURCE.read_text(), test=False)["library"].read_bytes()
+    assert b"mojolearn_select_library" in shipped and b"MOJOLEARN_SELECT_" not in shipped
+
+
+@pytest.mark.skipif(sys.platform != "darwin" or platform.machine() != "arm64", reason="starts the real Metal framework")
+def test_on_a_mac_a_probe_metal_refuses_takes_the_cpu_library(tmp_path):
+    """The real start, no test variable: a probe file that is no Metal library is refused by Metal itself (or the
+    machine has no Metal device): the CPU library, one message, no crash."""
+    shipped = _build(tmp_path, SOURCE.read_text(), test=False)
+    libdir = _mac_dir(tmp_path / "lib")
+    (libdir / W.macos_floor.PROBE_FILE).write_bytes(b"MTLB is not enough")
+    rc, answer, said = _ask(shipped, "library", libdir)
+    assert (rc, answer) == (0, CPU) and said.count(MESSAGE) == 1
