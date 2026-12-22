@@ -481,21 +481,34 @@ def _function_case_inputs(target, plan, case):
 #: (audit w632a) THE STATE CASES: a state a function returns, then a method on it, in every language's own form of that
 #: function (its model object: Python's, Julia's, R's; Go's *SingleCellData; C++'s mojolearn::SingleCellData; Rust's
 #: SingleCellData; Lean's; MATLAB's; Mojo's SingleCellData(wrapped=...)). Each form is the calls of its target:
-#:   h5ad    SingleCellData() set('X', '', X) (float32 rows x cols), write_h5ad(<the runner's own temporary
-#:           directory>/xlang_round_trip.h5ad, it), read_h5ad(that path) -> the container read back, its get('X')'s
-#:           `data` digested (part X): the writer's and the reader's round trip, through the model a function returns
+#:   h5ad    SingleCellData(), then set(slot, key, data) of each of STATE_ELEMENTS (X float32, obsm['X_pca']
+#:           float64, layers['counts'] float32: lane w651, was X alone), write_h5ad(<the runner's own temporary
+#:           directory>/xlang_round_trip.h5ad, it), read_h5ad(that path) -> the container read back, and get(slot, key)'s
+#:           `data` of each element digested (its part: `state_part`): the writer's and the reader's round trip of
+#:           two dtypes and three slots, through the model a function returns
 #:   import  import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file, found by the library
 #:           in its models directory) -> the program, its run(<one float32 input of the model's input shape, every
-#:           element `fill`>) and its one output digested (part: the catalog's output name)
-#: X is ONE row (1 x 6) and the import's input ONE value everywhere, so every language's layout (row- or column-major)
-#: holds the same bytes: no reshape, no transpose in any runner. What each needs of the manifest (its functions, its
-#: classes and their methods) is checked here; a case whose needs are not served is a GAP with the reason.
+#:           element `fill`>, given under the catalog's input name) and its one output (the first item of the run's
+#:           per-output list `outputs`) digested (part: the catalog's output name)
+#: Every element is ONE row (n_obs 1) and the import's input ONE value everywhere, so every language's layout (row- or
+#: column-major) holds the same bytes: no reshape, no transpose in any runner. An obs column (a categorical's codes, a
+#: text column) is not a case element: a rank-1 array MATLAB holds as a column matrix (another rank), and a text
+#: column's values are no dense array the core's digest takes; both are judged at the C interface by the verify lanes
+#: identity.h5ad-write.* (core/schema/verify_lanes.d/h5ad_write.json). What each case needs of the manifest (its
+#: functions, its classes and their methods) is checked here; a case whose needs are not served is a GAP with the
+#: reason.
 STATE_FORMS = {
     "h5ad": {"functions": {"adapters.h5ad.write_h5ad": None, "adapters.h5ad.read_h5ad": "SingleCellData"},
              "methods": {"SingleCellData": ("set", "get")}},
     "import": {"functions": {"import_model": "ImportedProgram"}, "methods": {"ImportedProgram": ("run",)}},
 }
-STATE_X = (1, 6, [1.0, 2.5, -3.0, 4.0, 0.0, 6.25])
+#: (lane w651) the h5ad case's elements, in the order they are set and read: (slot, key, dtype, rows, cols, values);
+#: X first (it fixes n_obs 1 and n_vars 6), then the slots whose shape it checks
+STATE_ELEMENTS = (
+    ("X", "", "F32", 1, 6, [1.0, 2.5, -3.0, 4.0, 0.0, 6.25]),
+    ("obsm", "X_pca", "F64", 1, 2, [0.5, -1.5]),
+    ("layers", "counts", "F32", 1, 6, [1.0, 0.0, 2.0, 0.0, 3.0, 0.0]),
+)
 STATE_FILE = "xlang_round_trip.h5ad"
 STATE_SOURCE = "mnist-12-opset13.onnx"
 
@@ -521,8 +534,17 @@ def _state_case(name, target, plans):
             return None, "%s has no method %s" % (cls, ", ".join(m for m in methods if m not in have))
     case = {"case": name, "kind": "state", "form": target}
     if target == "h5ad":
-        rows, cols, data = STATE_X
-        case.update({"x": (rows, cols, list(data)), "file": STATE_FILE, "parts": ["X"]})
+        # (lane w651) the get's output read back (its `data`) and its position among get's outputs (MATLAB answers
+        # them in order), from the manifest, never typed in a runner
+        get = next(m for m in estimators["SingleCellData"]["methods"] if m["name"] == "get")
+        outs = [o.get("name") for o in get.get("outputs") or []]
+        if "data" not in outs:
+            return None, "SingleCellData.get answers no data"
+        elements = [(slot, key, dtype, rows, cols, list(data), state_part(slot, key))
+                    for slot, key, dtype, rows, cols, data in STATE_ELEMENTS]
+        case.update({"elements": elements, "file": STATE_FILE, "get_output": "data",
+                     "get_position": outs.index("data"), "get_count": len(outs),
+                     "parts": [e[6] for e in elements]})
     else:
         # the catalog's own record of the packaged file (its input's shape and dtype, its output's name): read, never
         # typed here
@@ -537,9 +559,22 @@ def _state_case(name, target, plans):
         if x.get("dtype") != "float32" or len(x.get("shape") or []) != 4 or not all(
                 isinstance(s, int) and s > 0 for s in x["shape"]):
             return None, "the catalog's %s input is not one float32 array of rank 4" % STATE_SOURCE
+        # (lane w651) the run's answer: its per-output output (manifest "per_output": the core's list `outputs` of
+        # "outputs.<k>", core/member_result.mojo member_result_per_output_list), whose first item is the one output;
+        # the input given under the catalog's input name (run takes its inputs by name or in order)
+        run = next(m for m in estimators["ImportedProgram"]["methods"] if m["name"] == "run")
+        listed = [o for o in run.get("outputs") or [] if o.get("per_output")]
+        if len(listed) != 1 or not x.get("name"):
+            return None, "ImportedProgram.run answers no one per-output list, or the catalog's input has no name"
         case.update({"source": STATE_SOURCE, "shape": [int(s) for s in x["shape"]], "fill": 0.5,
-                     "output": str(y.get("name")), "parts": [str(y.get("name"))]})
+                     "input": str(x["name"]), "list": str(listed[0]["name"]), "output": str(y.get("name")),
+                     "parts": [str(y.get("name"))]})
     return case, None
+
+
+def state_part(slot, key):
+    """(lane w651) The printed part of one h5ad element: its slot, and its key after a dot when it has one."""
+    return slot if not key else "%s.%s" % (slot, key)
 
 
 def state_cases(plans):
@@ -907,41 +942,54 @@ static int one_state(int64_t result, const char *field, int64_t *family, int64_t
     return 0;
 }
 
-/* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set X (rows x cols float32),
- * written by write_h5ad into this program's own temporary directory `dir`, read back by read_h5ad (its one new
- * state), get('X') of the container read back digested (part X). Every state freed once, also on a refusal */
-static void state_h5ad_case(const char *name, const char *dir, const float *x, int64_t rows, int64_t cols) {
+/* (audit w632a) A STATE FROM A FUNCTION, THEN A METHOD ON IT: a SingleCellData made and set its `n` elements (lane
+ * w651: slot, key, one dense array of dtype x rows x cols each; was X alone), written by write_h5ad into this
+ * program's own temporary directory `dir`, read back by read_h5ad (its one new state), get(slot, key) of each element
+ * of the container read back digested (its part). A refusal before the read is printed for every part. Every state
+ * freed once, also on a refusal */
+static void refused_all(const char *name, int64_t n, const char *const *parts) {
+    char text[4096];
+    refusal_text(text, (int64_t)sizeof text);
+    for (int64_t k = 0; k < n; ++k)  /* small-loop(the case's few elements) */
+        printf("XLANG\t%s\t%s\tREFUSED\t%s\n", name, parts[k], text[0] ? text : "(no text)");
+}
+
+static void state_h5ad_case(const char *name, const char *dir, int64_t n, const char *const *slots,
+                            const char *const *keys, const char *const *parts, const void *const *datas,
+                            const int64_t *dtypes, const int64_t *rows, const int64_t *cols) {
     ++cases_run;
     char path[4096];
     snprintf(path, sizeof path, "%s/xlang_round_trip.h5ad", dir);
     int64_t family = 0, state = 0, result = 0, back_family = 0, back = 0;
     if (mojolearn_estimator_new_named("SingleCellData", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state) != 0) {
-        refused(name, "X");
+        refused_all(name, n, parts);
         return;
     }
     static const char *const set_keys[] = {"slot", "key"};
-    static const char *const set_texts[] = {"X", ""};
     static const char *const data_key[] = {"data"};
-    const void *const data_ptr[] = {x};
     const int64_t data_rank[] = {2};
-    const int64_t data_extents[] = {rows, cols};
-    const int64_t *const data_shape[] = {data_extents};
-    const int64_t data_dtype[] = {MOJOLEARN_DTYPE_F32};
-    if (admit_call("SingleCellData", "set", family, state, 2, set_keys, set_texts, 1, data_key, data_ptr, data_rank,
-                   data_shape, data_dtype, &result) != 0) {
-        refused(name, "X");
-        mojolearn_member_free(family, state);
-        return;
+    for (int64_t k = 0; k < n; ++k) {  /* small-loop(the case's few elements) */
+        const char *const set_texts[] = {slots[k], keys[k]};
+        const void *const data_ptr[] = {datas[k]};
+        const int64_t data_extents[] = {rows[k], cols[k]};
+        const int64_t *const data_shape[] = {data_extents};
+        const int64_t data_dtype[] = {dtypes[k]};
+        if (admit_call("SingleCellData", "set", family, state, 2, set_keys, set_texts, 1, data_key, data_ptr,
+                       data_rank, data_shape, data_dtype, &result) != 0) {
+            refused_all(name, n, parts);
+            mojolearn_member_free(family, state);
+            return;
+        }
+        if (result != 0) mojolearn_result_free(result);
+        result = 0;
     }
-    if (result != 0) mojolearn_result_free(result);
-    result = 0;
     static const char *const write_keys[] = {"filepath", "adata"};
     const int64_t write_kinds[] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR};
     const int64_t write_integers[] = {0, state};
     const char *const write_texts[] = {path, NULL};
     if (call_function("adapters.h5ad.write_h5ad", 2, write_keys, write_kinds, write_integers, write_texts, 0, NULL,
                       NULL, NULL, NULL, NULL, &result) != 0) {
-        refused(name, "X");
+        refused_all(name, n, parts);
         mojolearn_member_free(family, state);
         return;
     }
@@ -954,23 +1002,29 @@ static void state_h5ad_case(const char *name, const char *dir, const float *x, i
     const char *const read_texts[] = {path};
     if (call_function("adapters.h5ad.read_h5ad", 1, read_keys, read_kinds, read_integers, read_texts, 0, NULL, NULL,
                       NULL, NULL, NULL, &result) != 0) {
-        refused(name, "X");
+        refused_all(name, n, parts);
+        remove(path);
         return;
     }
+    remove(path);  /* (the file is read: the runner's own temporary file goes) */
     int taken = one_state(result, "adata", &back_family, &back);
     mojolearn_result_free(result);
     result = 0;
     if (taken != 0) {
-        printf("XLANG\t%s\tX\tREFUSED\tread_h5ad answered no new state\n", name);
+        for (int64_t k = 0; k < n; ++k)  /* small-loop(the case's few elements) */
+            printf("XLANG\t%s\t%s\tREFUSED\tread_h5ad answered no new state\n", name, parts[k]);
         return;
     }
-    static const char *const get_texts[] = {"X", ""};
-    if (admit_call("SingleCellData", "get", back_family, back, 2, set_keys, get_texts, 0, NULL, NULL, NULL, NULL, NULL,
-                   &result) != 0)
-        refused(name, "X");
-    else
-        (void)digest_field(name, "X", result, "data");
-    if (result != 0) mojolearn_result_free(result);
+    for (int64_t k = 0; k < n; ++k) {  /* small-loop(the case's few elements) */
+        const char *const get_texts[] = {slots[k], keys[k]};
+        if (admit_call("SingleCellData", "get", back_family, back, 2, set_keys, get_texts, 0, NULL, NULL, NULL, NULL,
+                       NULL, &result) != 0)
+            refused(name, parts[k]);
+        else
+            (void)digest_field(name, parts[k], result, "data");
+        if (result != 0) mojolearn_result_free(result);
+        result = 0;
+    }
     mojolearn_member_free(back_family, back);
 }
 
@@ -978,7 +1032,7 @@ static void state_h5ad_case(const char *name, const char *dir, const float *x, i
  * package's models directory), its one new state run once on a constant float32 input of `extents` (rank 4; one value
  * everywhere, so every language's layout holds the same bytes) and output `output` digested */
 static void state_import_case(const char *name, const char *source, const int64_t *extents, float fill,
-                              const char *output) {
+                              const char *list, const char *output) {
     ++cases_run;
     int64_t result = 0, family = 0, state = 0;
     static const char *const keys[] = {"source"};
@@ -1009,17 +1063,16 @@ static void state_import_case(const char *name, const char *source, const int64_
     const int64_t rank[] = {4};
     const int64_t *const shape[] = {extents};
     const int64_t dtype[] = {MOJOLEARN_DTYPE_F32};
+    /* (lane w651) the run's answer is the per-output LIST `list` of fields "<list>.<k>" with its "@nesting" fields
+     * (core/member_result.mojo member_result_per_output_list): the model's one output is the field "<list>.0" (was the
+     * RESULT's field 0 when it held one field, which the nesting fields made four) */
     char field[256] = {0};
-    int64_t fields = 0, length = 0;
+    snprintf(field, sizeof field, "%s.0", list);
     if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, 1, array_key, ptr, rank, shape, dtype,
                    &result) != 0)
         refused(name, output);
-    else if (mojolearn_result_count(result, &fields) != 0 || fields != 1
-             || mojolearn_result_name(result, 0, field, (int64_t)sizeof field, &length) != 0)
-        printf("XLANG\t%s\t%s\tREFUSED\tthe run answered %lld outputs, not the model's one\n", name, output,
-               (long long)fields);
     else
-        (void)digest_field(name, output, result, field);  /* (the model's one output, by the name the core gave it) */
+        (void)digest_field(name, output, result, field);  /* (the model's one output) */
     if (result != 0) mojolearn_result_free(result);
     free(x);
     mojolearn_member_free(family, state);
@@ -1167,18 +1220,33 @@ def _c_states(states):
            "        char dir[] = \"xlang_state_XXXXXX\";", "        const char *made = mkdtemp(dir);"]
     for k, case in enumerate(states):
         if case["form"] == "h5ad":
-            rows, cols, data = case["x"]
-            out += ["        static const float sx%d[] = %s;" % (k, _c_data("float", data, "F32")),
-                    "        if (made == NULL) {", "            ++cases_run;",
-                    "            printf(\"XLANG\\t%%s\\tX\\tREFUSED\\tno temporary directory\\n\", %s);" % c_str(case["case"]),
-                    "        } else {",
-                    "            state_h5ad_case(%s, made, sx%d, %d, %d);" % (c_str(case["case"]), k, rows, cols),
+            # (lane w651) every element: its slot, key, part, values, dtype word and rows x cols, in set order
+            elements = case["elements"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(elements):
+                ctype, _word = C_DTYPE[dtype]
+                out.append("        static const %s sv%d_%d[] = %s;" % (ctype, k, j, _c_data(ctype, data, dtype)))
+            out += ["        static const char *const ss%d[] = {%s};" % (k, ", ".join(c_str(e[0]) for e in elements)),
+                    "        static const char *const sk%d[] = {%s};" % (k, ", ".join(c_str(e[1]) for e in elements)),
+                    "        static const char *const sp%d[] = {%s};" % (k, ", ".join(c_str(e[6]) for e in elements)),
+                    "        const void *const sd%d[] = {%s};" % (k, ", ".join("sv%d_%d" % (k, j)
+                                                                         for j in range(len(elements)))),
+                    "        static const int64_t st%d[] = {%s};" % (k, ", ".join(C_DTYPE[e[2]][1] for e in elements)),
+                    "        static const int64_t sr%d[] = {%s};" % (k, ", ".join(str(e[3]) for e in elements)),
+                    "        static const int64_t sc%d[] = {%s};" % (k, ", ".join(str(e[4]) for e in elements)),
+                    "        if (made == NULL) {", "            ++cases_run;"]
+            out += ["            printf(\"XLANG\\t%%s\\t%%s\\tREFUSED\\tno temporary directory\\n\", %s, %s);" % (
+                c_str(case["case"]), c_str(e[6])) for e in elements]
+            out += ["        } else {",
+                    "            state_h5ad_case(%s, made, %d, ss%d, sk%d, sp%d, sd%d, st%d, sr%d, sc%d);" % (
+                        c_str(case["case"]), len(elements), k, k, k, k, k, k, k),
                     "        }"]
         else:
             out += ["        static const int64_t se%d[] = {%s};" % (k, ", ".join("INT64_C(%d)" % s for s in case["shape"])),
-                    "        state_import_case(%s, %s, se%d, (float)%s, %s);" % (
-                        c_str(case["case"]), c_str(case["source"]), k, c_number(case["fill"]), c_str(case["output"]))]
-    return out + ["    }"]
+                    "        state_import_case(%s, %s, se%d, (float)%s, %s, %s);" % (
+                        c_str(case["case"]), c_str(case["source"]), k, c_number(case["fill"]), c_str(case["list"]),
+                        c_str(case["output"]))]
+    # (lane w651) the runner's temporary directory goes when the cases are done (the h5ad case removed its file)
+    return out + ["        if (made != NULL) remove(made);", "    }"]
 
 
 def render(manifest, conformance, function_conformance=None):
