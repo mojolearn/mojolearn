@@ -1,0 +1,10 @@
+{"source": "audit lane w683a (2026-12-23; task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): THE DLPACK ENTRY ON EVERY COLUMN. A framework's host tensor (PyTorch's CPU tensor, a NumPy array's __dlpack__) reaches every array path through capi mojolearn_dlpack_describe (core/dlpack_in.mojo), the entry a language's device run also starts from; judged without a device by a kDLCPU tensor: the same values handed through DLPack (core/verify_types.mojo VERIFY_ARRAY_DLPACK: a DLManagedTensor over the lane's bytes whose byte_offset skips a header word) give the same digest as the plain array (same_as), on the CPU, NVIDIA, AMD and Apple columns. The device form of a Program's run is L5's (the plan's L5 row).",
+ "lanes": [
+  {"lane": "identity.dlpack-in.array-astype.f64-to-i32", "old_case": "lane w683a (the DLPack entry, no old case)", "profile": "identity",
+   "note": "array_astype(a, '<i4') of the float64 values of identity.array-astype.f64-to-i32, handed as a kDLCPU DLPack tensor (C order, strides NULL, byte_offset 8 over a header word): the same answer and the same digest as the plain array (same_as). The fault arm coverage-dlpack-byte-offset-dropped (core/dlpack_in.mojo drops byte_offset) makes the core read the header word as the first element, so the digest moves.",
+   "function": "array_astype",
+   "values": [{"key": "dtype", "kind": "str", "text": "<i4"}],
+   "arrays": [{"key": "a", "dtype": "F64", "rows": 6, "cols": 0, "data": [2.9, -2.9, 0.5, -0.5, 1000000.75, -7.0], "dlpack": true}],
+   "same_as": "identity.array-astype.f64-to-i32"}
+ ]
+}
