@@ -9124,14 +9124,14 @@
    ]
   },
   {
-   "name": "fn926_linalg_fast_has_bf16_on_every_installation",
-   "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: linalg_fast.has_bf16() answers on every library, False on a CPU-only one (checks-fn 926)",
+   "name": "fn926_linalg_profile_has_bf16_on_every_installation",
+   "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: the Apple fast BF16 answer on every library, 0 on a CPU-only one (checks-fn 926; lane w641: linalg_fast.has_bf16 is linalg.profile()'s field has_bf16, decision D5)",
    "calls": [
     {
-     "function": "linalg_fast.has_bf16",
+     "function": "linalg.profile",
      "expect": [
       {
-       "of": "",
+       "of": "has_bf16",
        "values": [
         0
        ],
@@ -39307,10 +39307,10 @@
   },
   {
    "name": "py16_matmul_bf16_invalid_parameters_refused",
-   "fixture": "test_parity_linalg.py:59-90 (archive) test_invalid_parameters_refuse_before_dispatch (Apple fast BF16; elsewhere the call is refused too): linalg_fast.matmul_bf16(ones (3, 4), ones (4, 2)) with transpose_a and transpose_b both True, an unknown keyword, and b of 3 rows are refused (the old test: any exception). The float16 operand and the out= rows are a dtype the case form has no word for and the dst form (the C interface's) (checks-a missing-python 16)",
+   "fixture": "test_parity_linalg.py:59-90 (archive) test_invalid_parameters_refuse_before_dispatch (Apple fast BF16; elsewhere the call is refused too; lane w641: linalg_fast.matmul_bf16 is linalg.matmul_bf16, decision D5): linalg.matmul_bf16(ones (3, 4), ones (4, 2)) with transpose_a and transpose_b both True, an unknown keyword, and b of 3 rows are refused (the old test: any exception). The float16 operand and the out= rows are a dtype the case form has no word for and the dst form (the C interface's) (checks-a missing-python 16)",
    "calls": [
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "values": [
       {
        "key": "transpose_a",
@@ -39358,7 +39358,7 @@
      }
     },
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "values": [
       {
        "key": "unknown",
@@ -39401,7 +39401,7 @@
      }
     },
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "arrays": [
       {
        "key": "a",
