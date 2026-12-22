@@ -2760,6 +2760,23 @@ def test_sequential_add_takes_the_layers_arguments():
                                           ("kwargs", _VK, _E)]
 
 
+def test_sequential_convolutions_take_pytorchs_positional_order():
+    # lane w640 (S3): torch.nn.LazyConv2d / LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1,
+    # groups=1, bias=True, padding_mode='zeros'); before, the fifth positional was bias and dilation did not exist
+    want = [("self", _PK, _E), ("out_channels", _PK, _E), ("kernel_size", _PK, _E), ("stride", _PK, 1),
+            ("padding", _PK, 0), ("dilation", _PK, 1), ("groups", _PK, 1), ("bias", _PK, True),
+            ("padding_mode", _PK, "zeros")]
+    assert _params(ml.Sequential.conv2d) == want
+    assert _params(ml.Sequential.conv1d) == want
+    for method in ("conv2d", "conv1d"):
+        model = ml.Sequential()
+        assert getattr(model, method)(4, 3, 1, 1, 2, 1, False) is model
+        record = last_call()
+        assert "integer=2" in line(record, "value dilation"), record
+        assert "integer=1" in line(record, "value groups"), record
+        assert "kind=BOOL" in line(record, "value bias") and "number=0" in line(record, "value bias"), record
+
+
 def test_sequential_load_takes_numeric_mode_and_device_by_position():
     assert [(n, k) for n, k, _d in _params(ml.Sequential.load)] == [("path", _PK), ("numeric_mode", _PK),
                                                                      ("device", _PK)]

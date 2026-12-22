@@ -224,6 +224,16 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
+def test_sequential_torch_order() raises:
+    # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
+    # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block
+    # coverage-c-w640 (w640_conv_old_order, w640_conv_dilation_ignored)
+    _matched("identity.sequential-torch-order.conv1d-dilation")
+    _matched("identity.sequential-torch-order.conv2d-dilation")
+    _matched("identity.sequential-torch-order.conv1d-groups-dilation")
+    _matched("identity.sequential-torch-order.conv1d-same")
+
+
 def test_signal_integrate_functions() raises:
     # lane w530-t15: signal.detrend / convolve / correlate / zpk2tf / zpk2sos / sos2tf and integrate.trapezoid /
     # cumulative_trapezoid / simpson on their one bodies (their arms: signal/sabotage/c_detrend_*.patch,

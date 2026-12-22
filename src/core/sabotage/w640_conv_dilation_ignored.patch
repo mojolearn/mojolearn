@@ -1,0 +1,11 @@
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -513,7 +513,7 @@
+
+ def conv_word_dilation(word: Int) -> Int:
+     """The tap spacing of a conv1d / conv2d record's sixth argument (1 when nothing is above the groups)."""
+-    return 1 + (word >> CONV_DILATION_SHIFT)
++    return 1  # SABOTAGE w640-conv-dilation-ignored: every Sequential conv1d / conv2d reads its taps adjacent
+
+
+ def conv_groups(spec: ModelSpec, i: Int) -> Int:

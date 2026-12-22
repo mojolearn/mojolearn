@@ -2076,3 +2076,14 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# 
 # weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
+
+# ---- coverage-c-w640 (lane w640, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 S3): the verify tests of
+# core/schema/verify_lanes.d/nn_sequential_conv_order.json, through capi/tests/verify_lane_faults.mojo test_sequential_torch_order
+# coverage-c-w640-conv-old-order: autograd/sequential_admit.mojo seq_layer_words reads conv1d / conv2d's bias from the
+# fifth place and dilation from the seventh (the order before PyTorch's, every column); the dilation lanes WRONG (False
+# read as the dilation is refused, the old bias place's 2 read as a bias)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_old_order.patch	# column: cpu
+# coverage-c-w640-conv-dilation-ignored: autograd/model.mojo conv_word_dilation answers 1 (adjacent taps, every column,
+# both the tape and the wide path); the three dilation lanes WRONG (the conv's output size moves and the loaded linear
+# weight is refused)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w640_conv_dilation_ignored.patch	# column: cpu
