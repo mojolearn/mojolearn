@@ -3105,10 +3105,27 @@ def _given(defaults, values, specs):
 # ---- lane wire-gen (ABI 13, docs/plans/WIRE_WAVE1_CONTRACT.md): values of the neural / language-model surface
 
 
+#: lane w647 (item 0's join of S7 with the Session): the type ids of the generated PyTorch-like tensor classes
+#: (ops.Tensor, the manifest's "python_tensor_class"), registered by the generated module at import. Such an object IS
+#: a session handle (an int subclass of this package's own); the EXACT-TYPE ADMISSION refuses every other subclass of
+#: int unread, so a Tensor given back to a session method is read here by int's own slot (no caller's hook: the class
+#: is ours). One set lookup per value of a call.
+_TENSOR_IDS = set()
+
+
+def _register_tensor_class(cls):
+    _TENSOR_IDS.add(id(cls))
+
+
+def _plain_handle(x):
+    """A generated tensor object as the int handle it is; any other value unchanged."""
+    return int.__int__(x) if id(type(x)) in _TENSOR_IDS else x
+
+
 def _pack_tensors(named, key, ids):
     """A list of session tensor ids (C52 "list": true) as ONE TENSORS value: integers[i] the count, handles[i] the
-    address of the int64 ids (each id given as Python gives it: an int)."""
-    ids = list(ids)
+    address of the int64 ids (each id given as Python gives it: an int, or a generated tensor object)."""
+    ids = [_plain_handle(i) for i in ids]
     if not all(_is_int(i) and not _is_bool(i) for i in ids):
         # (the core refuses a non-integer id in the parameter's words: an INTEGERS-free list goes as the plain value)
         return _pack(named, key, ids, "")
@@ -4470,6 +4487,16 @@ def _pack_value(named, key, x, vtype, reading=None):
     if _is_seq(x):
         x = _plain_seq(x)
     t = type(x)
+    if id(t) in _TENSOR_IDS:
+        # lane w647: a generated tensor object (ops.Tensor) is the session handle it holds (`_TENSOR_IDS`)
+        x = int.__int__(x)
+        t = int
+    elif reading == "tensor_or_number" and (id(t) in _INT_IDS or id(t) in _REAL_IDS):
+        # lane w647 (manifest "tensor_or_number": torch.pow's exponent, torch.clamp's bounds): a plain Python or NumPy
+        # number is the NUMBER (a FLOAT), a tensor object (above) the tensor's id: `s.pow(x, 2)` is x squared, as
+        # torch.pow(x, 2). The core reads which by the value's kind
+        x = float(x)
+        t = float
     if reading == "tensor" and (t is list or t is tuple):
         return _pack_tensors(named, key, x)
     if reading == "json_text" and issubclass(t, _Estimator) and callable(getattr(x, "to_dict", None)):

@@ -1,0 +1,8 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -743,3 +743,3 @@
+     var hs: List[Int] = [x]
+-    var fs: List[Float32] = [high if low > high else low, high]
++    var fs: List[Float32] = [low, high]  # SABOTAGE coverage-c-session-clamp-min-above-max-refused (lane w647, row 14): torch's min > max rule dropped, the clip body refuses the bounds again (every column)
+     return s.op(OPS_CLIP, hs, _no_ints(), fs)

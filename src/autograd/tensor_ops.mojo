@@ -42,6 +42,7 @@ from autograd.ops_api import (
     OpsSession, OPS_MATMUL, OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SQRT, OPS_SCALE, OPS_RESHAPE_N, OPS_PERMUTE,
     OPS_SUM_N, OPS_MEAN_N, OPS_MAX, OPS_CONCAT, OPS_NARROW, OPS_TAKE, OPS_FULL, OPS_RECIPROCAL, OPS_MINIMUM,
     OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX, OPS_ANY_ALL,
+    OPS_CLIP,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_FLIP
 from autograd.nn_scatter import OPS_SCATTER_ND
@@ -720,7 +721,7 @@ def tns_masked_fill[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int
 
 def tns_clamp[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, low: Int, high: Int) raises -> Int:
     """torch.clamp with tensor bounds: minimum(maximum(x, low), high), each bound a handle or 0 for none (they
-    broadcast as add does). A NaN in x or a bound gives NaN. Number bounds take Session.clip."""
+    broadcast as add does). A NaN in x or a bound gives NaN. Number bounds take tns_clamp_numbers (lane w647)."""
     if low == 0 and high == 0:
         raise Error("ValueError: clamp: give min, max or both")
     var h = x
@@ -729,6 +730,32 @@ def tns_clamp[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, low:
     if high != 0:
         h = _op2(s, OPS_MINIMUM, h, high)
     return h
+
+
+def tns_clamp_numbers[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, low: Float32, high: Float32,
+) raises -> Int:
+    """lane w647 (PyTorch alignment, row 14; the number form Session.clip served before lane w642b deleted it):
+    torch.clamp(input, min, max) with NUMBER bounds (an absent one already the unbounded value): the one clip body
+    (operation 56, imp_unary IMP_CLIP; its shape is x's, no constant tensor). torch's rule for min > max: every
+    element becomes max (min(max(x, min), max)); the clip body refuses low > high, so the bounds go as (max, max),
+    which gives max for every number (a NaN stays NaN, as torch)."""
+    var hs: List[Int] = [x]
+    var fs: List[Float32] = [high if low > high else low, high]
+    return s.op(OPS_CLIP, hs, _no_ints(), fs)
+
+
+def tns_clamp_mixed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, low: Int, low_is_number: Bool, low_value: Float32, high: Int,
+    high_is_number: Bool, high_value: Float32,
+) raises -> Int:
+    """lane w647: torch.clamp with one tensor bound and one number bound: the number as a constant of x's rank with
+    every axis 1 (it broadcasts without raising x's rank), then tns_clamp. Once per call."""
+    var rank = len(_dims(s, x))
+    var ones = List[Int](length=rank if rank > 0 else 1, fill=1)
+    var lo = _full(s, ones, Float64(low_value)) if low_is_number else low
+    var hi = _full(s, ones, Float64(high_value)) if high_is_number else high
+    return tns_clamp(s, x, lo, hi)
 
 
 def tns_logical_xor[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Int:

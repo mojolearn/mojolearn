@@ -712,6 +712,11 @@ PARAM_KEYS = {
     # dicts lifted into states of a class); lm2b GEN 3 (a dict form delivered to a method's named array block:
     # "delivered_by", the one name nn3 and nn2b2 use too)
     "python_kwargs", "python_dict_flatten", "python_dict_lift", "delivered_by",
+    # lane w647 (PyTorch alignment, item 1 a / e): an "ignored" param that takes a tensor of the session OR a number
+    # (torch.pow's exponent, torch.clamp's bounds): the core tells them apart by the value's kind at admission (an INT
+    # the tensor's id, a FLOAT the number); manifest "reading": "tensor_or_number", where an adapter whose tensors
+    # are objects sends a plain number as a FLOAT (Python's `_pack_value`)
+    "tensor_or_number",
     # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
     # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
     "lent_text", "adapter_filled",
@@ -7812,6 +7817,12 @@ def manifest_param(p, keyword_only):
         entry["reading"] = "tensor"
         entry["list"] = bool(p.get("list"))
         entry["none"] = p.get("none") is True
+    elif p.get("tensor_or_number"):
+        # lane w647: a tensor id or a number, told apart by the value's kind in the core (PARAM_KEYS)
+        if p["type"] != "ignored":
+            problem("param %s" % p["name"],
+                    "tensor_or_number is a key of an 'ignored' param (the core reads the kind at admission)")
+        entry["reading"] = "tensor_or_number"
     elif p["type"] in ("named_arrays", "held_arrays"):
         entry["reading"] = p["type"]
         entry["delivered_by"] = p["delivered_by"]

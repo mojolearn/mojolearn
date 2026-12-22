@@ -54,7 +54,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_DIV, _SOP_RELU, _SOP_SIGMOID, _SOP_TANH, _SOP_EXP, _SOP_LOG, _SOP_SQRT, _SOP_ERF,
     _SOP_SOFTPLUS, _SOP_SILU, _SOP_HARD_SWISH, _SOP_ABS, _SOP_FLOOR, _SOP_CEIL, _SOP_ROUND,
     _SOP_SIN, _SOP_COS, _SOP_SIGN, _SOP_RECIPROCAL, _SOP_POW, _SOP_MINIMUM, _SOP_MAXIMUM,
-    _SOP_WHERE, _SOP_FULL, _SOP_EXPAND, _SOP_SCALE, _SOP_LEAKY_RELU, _SOP_ELU, _SOP_POW_SCALAR,
+    _SOP_WHERE, _SOP_FULL, _SOP_EXPAND, _SOP_SCALE, _SOP_LEAKY_RELU, _SOP_ELU,
     _SOP_HARD_SIGMOID, _SOP_TRANSPOSE, _SOP_PERMUTE, _SOP_RESHAPE, _SOP_FLATTEN, _SOP_SQUEEZE,
     _SOP_UNSQUEEZE, _SOP_SUM, _SOP_MEAN, _SOP_MAX, _SOP_ANY, _SOP_ALL, _SOP_SOFTMAX,
     _SOP_LOG_SOFTMAX, _SOP_CONCAT, _SOP_SPLIT, _SOP_EMBEDDING, _SOP_TAKE, _SOP_CONV2D, _SOP_LINEAR,
@@ -83,7 +83,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_TNS_SCATTER_REDUCE, _SOP_TNS_NEG, _SOP_TNS_SQUARE, _SOP_TNS_RSQRT, _SOP_TNS_OUTER, _SOP_TNS_ARANGE,
     _SOP_TNS_EYE,
 )
-from autograd.ops_frontend_impl import session_split
+from autograd.ops_frontend_impl import session_split, clip_low_unbounded, clip_high_unbounded
 from autograd.per_step_ops import OPS_WEIGHTED_LOSS
 from autograd.nn_scatter import OPS_SCATTER_ADD, OPS_SEGMENT_SUM, OPS_SCATTER_ND, scatter_nd_kind
 from autograd.nms import OPS_NMS, OPS_NMS_COUNT
@@ -121,7 +121,7 @@ from autograd.gnn_edge import (
 from autograd.gnn_rules import GNN_AGG_SUM, GNN_AGG_MEAN, GNN_AGG_MAX
 from autograd.tensor_ops import (
     tns_einsum, tns_stack, tns_slice, tns_index_select, tns_roll, tns_tile, tns_repeat_interleave, tns_tri,
-    tns_masked_fill, tns_clamp, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_equal_all, tns_var, tns_sort,
+    tns_masked_fill, tns_clamp_numbers, tns_clamp_mixed, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_equal_all, tns_var, tns_sort,
     tns_cumulative, tns_scatter, tns_neg, tns_square, tns_rsqrt, tns_outer, tns_arange, tns_eye,
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
@@ -1923,9 +1923,25 @@ def tns_admit[E: Exec & Movable & Deinitable](
                                                   _tns_real(a, 2, "value")))
         return
     if op == _SOP_TNS_CLAMP:
-        var lo = 0 if a.nil(1) else a.integer(1, "min", 1)
-        var hi = 0 if a.nil(2) else a.integer(2, "max", 1)
-        sink.put_int(0, "result", tns_clamp(s, a.integer(0, "x", 1), lo, hi))
+        # lane w647 (PyTorch alignment row 14): torch.clamp(input, min=None, max=None), each bound a tensor of this
+        # session (its INT id) or a NUMBER (a FLOAT / BOOL value), told apart by the value's kind once per call. Number
+        # bounds (or None) run the one clip body (tns_clamp_numbers: x's shape, torch's min > max rule); a tensor bound
+        # the elementwise maximum / minimum (tns_clamp), a number beside it a constant of x's rank
+        var x = a.integer(0, "x", 1)
+        if a.nil(1) and a.nil(2):
+            raise Error("ValueError: clamp: give min, max or both (a tensor of this session or a number)")
+        var lo_tensor = (not a.nil(1)) and a.is_int(1)
+        var hi_tensor = (not a.nil(2)) and a.is_int(2)
+        var bound_text = "TypeError: clamp: min and max are each None, a tensor of this session or a number"
+        var lo_v = clip_low_unbounded() if a.nil(1) or lo_tensor else Float32(a.real(1, bound_text))
+        var hi_v = clip_high_unbounded() if a.nil(2) or hi_tensor else Float32(a.real(2, bound_text))
+        if not lo_tensor and not hi_tensor:
+            sink.put_int(0, "result", tns_clamp_numbers(s, x, lo_v, hi_v))
+            return
+        var lo = a.integer(1, "min", 1) if lo_tensor else 0
+        var hi = a.integer(2, "max", 1) if hi_tensor else 0
+        sink.put_int(0, "result", tns_clamp_mixed(s, x, lo, (not a.nil(1)) and not lo_tensor, lo_v, hi,
+                                                  (not a.nil(2)) and not hi_tensor, hi_v))
         return
     if op == _SOP_TNS_LOGICAL_XOR:
         sink.put_int(0, "result", tns_logical_xor(s, a.integer(0, "a", 1), a.integer(1, "b", 1)))
@@ -2082,6 +2098,13 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_RECIPROCAL:
         code = 64
         hs.append(session_h(a, 0))
+    elif op == _SOP_POW and not a.is_int(1):
+        # lane w647 (PyTorch alignment, Session leftover a): torch.pow(input, exponent) with a NUMBER exponent (a FLOAT
+        # or BOOL value; a tensor is its INT id, below): the constant-exponent body (operation 65 with one tensor and
+        # the exponent float, imp_unary IMP_POW_SCALAR) that Session.pow_scalar ran. The kind is read once per call
+        code = 65
+        hs.append(session_h(a, 0, "input"))
+        fs.append(Float32(a.real(1, "TypeError: pow: exponent must be a tensor of this session or a number")))
     elif op == _SOP_POW or op == _SOP_MINIMUM or op == _SOP_MAXIMUM:
         code = 65 if op == _SOP_POW else (66 if op == _SOP_MINIMUM else 67)
         hs.append(session_h(a, 0))
@@ -2101,10 +2124,14 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             fs.append(a.f32(1, "value"))
         else:
             hs.append(session_h(a, 0))
-    elif op == _SOP_SCALE or op == _SOP_LEAKY_RELU or op == _SOP_ELU or op == _SOP_POW_SCALAR:
-        code = 12 if op == _SOP_SCALE else (52 if op == _SOP_LEAKY_RELU else (53 if op == _SOP_ELU else 65))
+    # TOMBSTONE: Session.pow_scalar (query 79, operation 65 with one tensor) deleted 2026-12-23 by lane w647 (PyTorch
+    # alignment, AGENTS.md "No duplicates"): torch's pow(input, exponent) takes the number (the branch above); code
+    # recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md "Session.pow_scalar, gather_rows and
+    # optimizer_state deleted".
+    elif op == _SOP_SCALE or op == _SOP_LEAKY_RELU or op == _SOP_ELU:
+        code = 12 if op == _SOP_SCALE else (52 if op == _SOP_LEAKY_RELU else 53)
         hs.append(session_h(a, 0))
-        fs.append(a.f32(1, "factor" if op == _SOP_SCALE else ("exponent" if op == _SOP_POW_SCALAR else "alpha")))
+        fs.append(a.f32(1, "factor" if op == _SOP_SCALE else "alpha"))
     elif op == _SOP_HARD_SIGMOID:
         code = 54
         hs.append(session_h(a, 0))

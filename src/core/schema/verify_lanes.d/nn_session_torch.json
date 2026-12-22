@@ -365,6 +365,35 @@
        {"method": "var", "values": [{"key": "x", "ref": "$x"}, {"key": "dim", "kind": "int", "integer": 1}], "as": "$v"},
        {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$v"}], "as": "$y"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.pow-number-exponent", "profile": "identity",
+     "note": "lane w647 (Session leftover a): torch.pow(input, 3) with a NUMBER exponent (the one pow; pow_scalar deleted): x [-2, 0.5, 3, -1] cubed is [-8, 0.125, 27, -1], worked by hand (exact; a negative base with an integer exponent, as torch). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-8.0, 0.125, 27.0, -1.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [-2.0, 0.5, 3.0, -1.0]}], "as": "$x"},
+       {"method": "pow", "values": [{"key": "x", "ref": "$x"}, {"key": "exponent", "kind": "float", "number": 3.0}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.clamp-min-above-max", "profile": "identity",
+     "note": "lane w647 (row 14): torch.clamp(input, min=1.0, max=0.0) with number bounds and min > max sets every element to max: clamp(x, 1, 0) of x [-1, 0.25, 2, 0.75] is [0, 0, 0, 0] (torch: min(max(x, 1), 0) = 0), and clamp(x, 1, 0) + x is x itself [-1, 0.25, 2, 0.75], worked by hand (exact; the sum makes the answer follow x, so the tamper moves it). It was refused ('clip needs low <= high'). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-1.0, 0.25, 2.0, 0.75], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [-1.0, 0.25, 2.0, 0.75]}], "as": "$x"},
+       {"method": "clamp", "values": [{"key": "x", "ref": "$x"}, {"key": "min", "kind": "float", "number": 1.0}, {"key": "max", "kind": "float", "number": 0.0}], "as": "$c"},
+       {"method": "add", "values": [{"key": "input", "ref": "$c"}, {"key": "other", "ref": "$x"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.clamp-number-and-tensor", "profile": "identity",
+     "note": "lane w647 (row 14): torch.clamp(input, min=0.0, max=t) with a number lower bound and a tensor upper bound t [0.5, 1] (1-D, a row): x (2, 2) [[-1, 0.25], [2, 0.75]] gives [[0, 0.25], [0.5, 0.75]], worked by hand (exact). Tamper: x's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.0, 0.25, 0.5, 0.75], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [-1.0, 0.25, 2.0, 0.75]}], "as": "$x"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.5, 1.0]}], "as": "$t"},
+       {"method": "clamp", "values": [{"key": "x", "ref": "$x"}, {"key": "min", "kind": "float", "number": 0.0}, {"key": "max", "ref": "$t"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
     ]}
   ]
 }

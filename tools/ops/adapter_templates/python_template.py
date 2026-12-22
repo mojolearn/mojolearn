@@ -2766,9 +2766,15 @@ def tensor_class_lines(e, t):
            "        if isinstance(other, %s):" % name,
            "            return other",
            "        return self._session.%s([1, 1], other)" % full, ""]
+    # lane w647: a method whose second param takes a tensor OR a number (manifest "tensor_or_number": Session.pow's
+    # exponent) gets the Python number as it is (`x ** 2` is torch.pow(x, 2), the constant-exponent body), not a
+    # (1, 1) constant tensor first
+    by_number = {m["name"] for m in e.get("offered_methods", [])
+                 if len(m.get("params") or []) > 1 and (m["params"][1] or {}).get("reading") == "tensor_or_number"}
     for op, method in sorted(binary.items()):
+        right = "other" if method in by_number else "self._other(other)"
         out += ["    def __%s__(self, other):" % op,
-                "        return self._session.%s(self, self._other(other))" % method, "",
+                "        return self._session.%s(self, %s)" % (method, right), "",
                 "    def __r%s__(self, other):" % op,
                 "        return self._session.%s(self._other(other), self)" % method, ""]
     for op, method in sorted(unary.items()):
@@ -2800,7 +2806,9 @@ def tensor_class_lines(e, t):
                 "                raise TypeError('%s indices are ints and slices (advanced indexing: the session\\'s '"
                 " 'index_select or index)')" % name,
                 "        return out", ""]
-    out += ["", "%s._TENSOR = %s" % (e["name"], name)]
+    # lane w647: registered with the runtime so a tensor given back to a method is read as its handle (the exact-type
+    # admission refuses any other int subclass; `_runtime._TENSOR_IDS`)
+    out += ["", "%s._TENSOR = %s" % (e["name"], name), "_register_tensor_class(%s)" % name]
     return out
 
 
@@ -2830,6 +2838,8 @@ def _estimators_lines(plans):
             # lane w600 (S1), w600a: an optimizer over a model's own parameters (Sequential.parameters()) names the
             # model as its construction's `module`
             "                       _module_of,",
+            # lane w647: the generated tensor classes (ops.Tensor) registered as session handles
+            "                       _register_tensor_class,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",

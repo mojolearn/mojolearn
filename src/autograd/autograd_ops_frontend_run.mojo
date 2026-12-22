@@ -87,7 +87,8 @@ comptime _SOP_EXPAND = 75
 comptime _SOP_SCALE = 76
 comptime _SOP_LEAKY_RELU = 77
 comptime _SOP_ELU = 78
-comptime _SOP_POW_SCALAR = 79
+# TOMBSTONE: _SOP_POW_SCALAR = 79 (Session.pow_scalar) deleted 2026-12-23 by lane w647: pow takes a number exponent;
+# query 79 retired
 comptime _SOP_HARD_SIGMOID = 80
 comptime _SOP_TRANSPOSE = 81
 comptime _SOP_PERMUTE = 82

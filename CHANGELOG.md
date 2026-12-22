@@ -630,6 +630,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   tensor of at most two axes), and a reduction of every element is a 0-dim tensor (it was `(1, 1)`); `keepdim=True`
   keeps each reduced dim with size 1. `logsumexp`, `argmax` and `argmin` already followed PyTorch. The values and
   their bits are unchanged; only shapes change (a view, no data moves).
+- **`Session.pow(input, exponent)` takes a number or a tensor, as `torch.pow`**: `s.pow(x, 2)` and `x ** 2` raise to a
+  constant; a tensor exponent broadcasts as before. `Session.pow_scalar` is removed (its body is pow's number form;
+  the same bits). In every language but Python, whose tensors are integer ids, give the number as a floating-point
+  value.
+- **`Session.clamp(input, min=None, max=None)` takes numbers or tensors for each bound, as `torch.clamp`** (number bounds
+  were refused after `clip`'s removal; one bound of each kind works too), and with `min` greater than `max` sets every
+  element to `max`, as torch (it was refused).
+- **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
+  holds; it was refused as an int subclass).
 
 ## 0.9.1
 

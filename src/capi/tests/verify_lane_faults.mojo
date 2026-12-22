@@ -337,7 +337,13 @@ def test_session_torch_signatures() raises:
         # lane w647 (N6 item d, torch's keepdim=False default): arm c_session_keepdim_none_keeps (sum-dim-drops and
         # var-dim-drops WRONG; mean-keepdim-column is the keepdim=True form, unmoved, and pins that True still keeps)
         "identity.session-torch.sum-dim-drops", "identity.session-torch.mean-keepdim-column",
-        "identity.session-torch.var-dim-drops"]
+        "identity.session-torch.var-dim-drops",
+        # lane w647 (Session leftover a, row 14): arms c_session_pow_number_refused (pow-number-exponent and
+        # tape_elementwise.pow_scalar refused) and c_session_clamp_min_above_max_refused (clamp-min-above-max
+        # refused); clamp-number-and-tensor pins the mixed form
+        "identity.session-torch.pow-number-exponent", "identity.light.tape_elementwise.pow_scalar",
+        "identity.session-torch.clamp-min-above-max", "identity.session-torch.clamp-number-and-tensor",
+        "identity.light.tape_elementwise.clip"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 
