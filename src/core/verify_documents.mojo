@@ -110,10 +110,13 @@ comptime EXIT_NO_REFERENCE = 5
 #: THE VERIFY TEST BUDGET (lane w644, Andrew 2026-12-23: "time verify runs and fix fixtures where verify runs take too
 #: long"; AGENTS.md "Verification has light fixtures": 10 seconds a test on the slowest device, the Apple laptop). The
 #: ONE copy: the report's OVER BUDGET lines below read it, and every tool reads this line of this file
-#: (tools/ops/verify_times.py `budget_ns`; tools/ops/verify_fixture_cost.py --slow, tools/ops/core_verify_column.sh,
-#: tools/ops/verdict_table.py through it). A test over it is a defect in its FIXTURE, printed and counted, never a
-#: failure of the run (the fail-soft rule: only the identity verdict blocks); tools/tests/test_verify_times.py fails
-#: when a committed times file holds one, so the fixture is made smaller the same round.
+#: (tools/ops/verify_fixture_cost.py `budget_ns`, the column runner's one reader; tools/ops/core_verify_column.sh,
+#: tools/ops/verify_times.py and tools/ops/verdict_table.py through it). A test over it is a defect in its FIXTURE,
+#: printed and counted, never a failure of the run (the fail-soft rule: only the identity verdict blocks);
+#: tools/tests/test_verify_times.py fails when a committed times file of a CPU column or of the Apple laptop's Metal
+#: column holds one, so the fixture is made smaller the same round (audit w644a: a test's time is its wall time only,
+#: which on a box GPU column, cuda or hip, holds the wait for the device and the process lock; there the line is
+#: printed and the guard reads it as a note).
 comptime VERIFY_TEST_BUDGET_NS = 10000000000
 #: `verify --slowest K` lists at most this many tests (the run's own lane count bounds it too)
 comptime _SLOWEST_CAP = 1000
@@ -515,9 +518,10 @@ def _time_lines(r: VerifyRun, slowest: Int, lane_names: List[String], mut lines:
                 + " s (budget " + _s_text(VERIFY_TEST_BUDGET_NS) + " s a test: make its fixture smaller)")
     if slowest_at < 0:
         return
+    # (audit w644a) ONE time line: the old line, unchanged as its prefix, with the count over the budget after it (the
+    # lane's first form added a second "time total" line that repeated the same total in seconds)
     lines.append(String("time ") + _ms_text(total) + " ms over " + String(len(r.outcomes)) + " lanes, slowest "
-        + lane_names[r.lanes[slowest_at]] + " " + _ms_text(r.outcomes[slowest_at].ns) + " ms")
-    lines.append(String("time total ") + _s_text(total) + " s over " + String(len(r.outcomes)) + " tests; over budget "
+        + lane_names[r.lanes[slowest_at]] + " " + _ms_text(r.outcomes[slowest_at].ns) + " ms; over budget "
         + String(over) + " (budget " + _s_text(VERIFY_TEST_BUDGET_NS) + " s a test)")
     var k = min(slowest, min(_SLOWEST_CAP, len(r.outcomes)))
     if k <= 0:
