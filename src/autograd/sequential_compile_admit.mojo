@@ -551,12 +551,12 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
     var cls = n.name.copy()
     o[_O_LR] = _sv_float(_w(n, 1, 0.001))
     if kind == _K_SGD or kind == _K_ADAM or kind == _K_ADAMW:
-        # the torch trio: [6] accumulation_steps [7] maximize [8] resident [9 .. 13] lr_schedule [15 ..] module
+        # the torch trio: [6] accumulation_steps [7] maximize [8] resident [15 ..] module (lane w662: words 9 .. 13,
+        # the removed lr_schedule, and its refusal here are gone: a schedule takes its optimizer)
         _no(_w(n, 6, 1.0) != 1.0, cls, "accumulation_steps is configure's (configure(accumulation_steps=...))")
         _no(_w(n, 7, 0.0) != 0.0, cls, "maximize=True is not served by Sequential's fit (it minimizes the loss)")
         _no(_w(n, 8, -1.0) != -1.0, cls, "resident is the standalone optimizer's; Sequential's fit keeps its "
             + "optimizer state with the model: give resident=None")
-        _no(_w(n, 9, 0.0) != 0.0, cls, "give the schedule to configure as scheduler=, not as lr_schedule=")
         _no(_w(n, 15, 0.0) != 0.0, cls, "an optimizer given to configure is made without parameters (the model "
             + "supplies them), not over module=")
     if kind == _K_SGD:
@@ -657,25 +657,33 @@ def _optimizer_into(mut o: List[SchemaValue], v: SchemaValue) raises -> Int:
     return kind
 
 
-def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
+def _schedule_into(mut o: List[SchemaValue], v: SchemaValue, optimizer: SchemaValue) raises:
     """The schedule object's NEW words (training/schedule_member.mojo NEW WORDS) into the option values; None is the
-    constant rate. A schedule that names its own rate (StepLR's and ExponentialLR's base_lr, OneCycleLR's max_lr, the
-    warmup schedules' peak_lr) sets the training's rate, as torch's OneCycleLR sets the optimizer's."""
+    constant rate. Lane w662 (task O): a schedule takes its optimizer first, as torch's; the training's rate is the
+    optimizer's lr (`_optimizer_into`), the base rate of the schedule as torch's `initial_lr`, except OneCycleLR's
+    max_lr, which sets it as torch's OneCycleLR sets the optimizer's (StepLR's / ExponentialLR's base_lr and the warmup
+    schedules' peak_lr are removed). The schedule must be made over the optimizer configure is given (`optimizer`,
+    its C handle; the schedule's words 43, 44: training/schedule_member.mojo `_W_OPT`)."""
     if v.kind == SCHEMA_VALUE_NONE:
         return
     var kind = _object_of(v, "scheduler", "a learning-rate schedule of mojolearn.optim (StepLR, CosineAnnealingLR, "
                           + "OneCycleLR, ...) or None", _FAMILY_NN_SCHEDULE)
     ref n = v.nested[0]
     var cls = n.name.copy()
+    if optimizer.kind == SCHEMA_VALUE_ESTIMATOR and len(optimizer.nested) > 0:
+        var held = Int(_w(n, 43, 0.0)) + (Int(_w(n, 44, 0.0)) << 32)
+        if held != Int(optimizer.nested[0].handle):
+            raise Error("ValueError: Sequential.configure: scheduler " + cls + " was made over another optimizer; "
+                + "make it over the optimizer given to configure (" + cls + "(optimizer, ...))")
     if kind == _S_STEP:
         o[_O_SCHEDULE] = _sv_text("step")
-        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
         o[_O_STEP_SIZE] = _sv_int(_w(n, 2, 1.0))
         o[_O_GAMMA] = _sv_float(_w(n, 3, 0.1))
+        _no(_w(n, 4, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
     elif kind == _S_EXPONENTIAL:
         o[_O_SCHEDULE] = _sv_text("exponential")
-        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
         o[_O_GAMMA] = _sv_float(_w(n, 2, 0.1))
+        _no(_w(n, 3, -1.0) != -1.0, cls, "the fit starts at epoch 0: give last_epoch=-1")
     elif kind == _S_ONECYCLE:
         # [1] max_lr [2] total_steps [3] pct_start [4] anneal_strategy (0 cos, 1 linear) [5] div_factor
         # [6] final_div_factor [7] three_phase [8] cycle_momentum (lane w655: torch's default True, which the fit
@@ -691,12 +699,12 @@ def _schedule_into(mut o: List[SchemaValue], v: SchemaValue) raises:
         o[_O_THREE_PHASE] = _sv_bool(_w(n, 7, 0.0) != 0.0)
         o[_O_CYCLE_MOMENTUM] = _sv_bool(_w(n, 8, 1.0) != 0.0)
     elif kind == _S_CONSTANT or kind == _S_WARMUP_LINEAR or kind == _S_WARMUP_COSINE:
-        # [1] peak_lr [2] warmup_steps [3] total_steps [4] total_steps given [5] min_lr
-        o[_O_LR] = _sv_float(_w(n, 1, 0.0))
+        # [2] warmup_steps [3] total_steps [4] total_steps given [5] min_lr (lane w662: the peak rate is the optimizer's;
+        # word 1, the removed peak_lr, is no longer read)
         var warmup = _w(n, 2, 0.0)
         if kind == _S_CONSTANT:
             _no(warmup != 0.0, cls, "a warmup is served by WarmupLinearLR and WarmupCosineLR; ConstantWithWarmupLR is "
-                + "the constant rate peak_lr here (warmup_steps=0)")
+                + "the optimizer's constant rate here (warmup_steps=0)")
             return
         _no(_w(n, 4, 0.0) == 0.0, cls, "Sequential's fit needs total_steps (optimizer steps)")
         o[_O_WARMUP] = _sv_int(warmup)
@@ -808,7 +816,7 @@ def seq_configure_options(f: List[SchemaValue]) raises -> List[SchemaValue]:
     var o = _configure_defaults()
     _loss_into(o, f[_N_LOSS])
     var kind = _optimizer_into(o, f[_N_OPTIMIZER])
-    _schedule_into(o, f[_N_SCHEDULER])
+    _schedule_into(o, f[_N_SCHEDULER], f[_N_OPTIMIZER])
     if f[_N_MAX_GRAD_NORM].kind != SCHEMA_VALUE_NONE:
         _no(kind == _K_LAMB, "LAMB", "LAMB clips with its own max_grad_norm (LAMB(max_grad_norm=...)); give "
             + "configure's max_grad_norm=None")
