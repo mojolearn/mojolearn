@@ -949,6 +949,21 @@ def _sink(call: _CallPtr) raises -> MutPointer[List[ResultArray], MutUntrackedOr
 
 # ---------------------------------------------------------------------------------------------------- set
 
+def _shape_pair(call: _CallPtr) raises -> List[Int]:
+    """The set's `shape` as (rows, columns), two nonnegative ints (a sparse matrix's; lane w657a: or a flat dense
+    array's), refused in words otherwise. Once per set."""
+    var sv = _value(call, _SET_SHAPE)
+    if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
+        raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
+    var rows = Int(sv[].numbers[0])
+    var cols = Int(sv[].numbers[1])
+    if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
+        raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
+            + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+    var pair: List[Int] = [rows, cols]
+    return pair^
+
+
 def _set(s: _StatePtr, call: _CallPtr) raises:
     """q0 set (module note): the element built from the caller's arrays (BORROWED: their addresses kept, no copy),
     its kind given or stated by the parts given, the shape rule checked, then put in place."""
@@ -1008,14 +1023,9 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("TypeError: SingleCellData.set: a sparse matrix's indices and indptr are int32 or int64")
         if not _given(call, _SET_SHAPE):
             raise Error("TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)")
-        var sv = _value(call, _SET_SHAPE)
-        if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
-            raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
-        var rows = Int(sv[].numbers[0])
-        var cols = Int(sv[].numbers[1])
-        if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
-            raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
-                + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+        var pair = _shape_pair(call)
+        var rows = pair[0]
+        var cols = pair[1]
         var major = rows if kind == SCD_CSR else cols
         if indptr.count() != major + 1:
             raise Error("ValueError: index pointer size " + String(indptr.count()) + " should be " + String(major + 1))
@@ -1040,6 +1050,18 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         if offsets.given():
             raise Error("TypeError: SingleCellData.set: offsets are given with a text column only (kind "
                 + py_str_repr(scd_kind_word(kind)) + ")")
+        if kind == SCD_ARRAY and _given(call, _SET_SHAPE):
+            # lane w657a: a FLAT array of rows x columns values in C order given with its shape, read in place as that
+            # matrix (R's genes x cells assay, column-major, IS the cells x genes matrix in C order: R lends it with
+            # no transpose and no copy). One compare of the counts, once per set.
+            if len(data.shape) != 1:
+                raise Error("ValueError: SingleCellData.set: shape is given with a sparse matrix or a flat array; data "
+                    + "has " + String(len(data.shape)) + " dimensions")
+            var flat = _shape_pair(call)
+            if flat[0] * flat[1] != data.count():
+                raise Error("ValueError: SingleCellData.set: cannot reshape an array of size " + String(data.count())
+                    + " into shape (" + String(flat[0]) + ", " + String(flat[1]) + ")")
+            data.shape = flat^
         e.data = _numbers(data)
         e.shape = data.shape.copy()
     if kind == SCD_CATEGORICAL or kind == SCD_DATAFRAME:
