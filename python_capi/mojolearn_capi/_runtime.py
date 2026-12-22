@@ -524,6 +524,11 @@ class NumericProfileSpeedWarning(UserWarning):
     profile's either way."""
 
 
+class OptimizeWarning(UserWarning):
+    """A notice of `optimize.minimize`: an unknown solver option, or an initial guess outside the bounds (SciPy's
+    warning of the same name)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
