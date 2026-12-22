@@ -43,7 +43,7 @@ The same kernels on the same words in the same order: bits unchanged against the
                                             of 17 and 18, deleted by lane w520-d1)
   19  retired (linalg_fast.matmul_fused, deleted 2026-12-16)
   20  retired (linalg_fast.has_fused, deleted 2026-12-16)
-  21  linalg_fast.has_bf16                  bindings/apple_fast_bf16_public_door.mojo `fast_bf16_available_binding`
+  21  retired (linalg_fast.has_bf16, removed 2026-12-23 by lane w641: the field has_bf16 of op 2 linalg.profile)
   22  lowbit.widen_bf16                     bindings/lowbit_weight_pyapi_door.mojo (:321)
   23  lowbit.pack_one                       (:335), `low_pack_admitted` (:196)
   24  lowbit.materialize_one                `low_materialize_on` (:165)
@@ -136,6 +136,10 @@ from gemm.contract import (
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+# lane w641 (T3, decision D5): the fast Apple library's BF16 kernels serve linalg.to_bf16 / from_bf16 / matmul_bf16 there
+# (the gate's compile-time constant; the kernels' module is imported only inside its branches, false in every identical
+# build)
+from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_F64_OPEN
 # (`gemm_f64_host`, gemm/gemm_f64_fast.mojo, is fast-only: imported inside `_matmul_f64`'s
 # `comptime if LINALG_FN_F64_OPEN` branch, never here)
@@ -156,7 +160,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -190,7 +194,7 @@ comptime LINALG_FN_EXPM = 17
 comptime LINALG_FN_EXPM_MULTIPLY = 18
 # 19 and 20 are retired (linalg_fast.matmul_fused / has_fused, deleted 2026-12-16): the numbers are not reused, so
 # every later operation and every recorded descriptor keeps its number.
-comptime LINALG_FN_HAS_BF16 = 21
+# 21 is retired (linalg_fast.has_bf16, removed by lane w641 2026-12-23: linalg.profile's field has_bf16)
 comptime LINALG_FN_WIDEN_BF16 = 22
 comptime LINALG_FN_PACK_ONE = 23
 comptime LINALG_FN_MATERIALIZE_ONE = 24
@@ -855,6 +859,13 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
             + ", transpose_b=" + _bool_text(tb) + ")")
     if not a[LINALG_FN_OUT0]:
         _layout()
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): the fast Apple library's BF16 simdgroup GEMM, the removed linalg_fast.matmul_bf16
+        # (no identity claim; its accumulation order is the kernel's); false in every identical build
+        from gemm.apple_fast_bf16_public_run import afn_matmul_bf16_run
+        afn_matmul_bf16_run(a[LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[LINALG_FN_IN0 + 1], linalg_fn_count(sb),
+                            a[LINALG_FN_OUT0], m, n, k, op)
+        return
     linalg_fn_lowbit(lin)
     # params (mirrored in gemm_bf16_binding): m, n, k, op, a_bf16
     _ = _lin_call(lin, LIN_OP_GEMM_BF16, [a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1]],
@@ -1091,6 +1102,18 @@ def _to_bf16(a: _IntP, q: _IntP) raises:
     var shape = linalg_fn_shape(a, 0)
     linalg_fn_admit_rank(String("x"), shape, -1)
     var n = linalg_fn_count(shape)
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): the fast Apple library's own BF16 kernel, the removed linalg_fast.to_bf16's
+        # (the same rounding: checks/numerics.mojo f32_to_bf16_bits_rne); a compile-time branch false in every
+        # identical build, so no identical library compiles the fast module
+        from gemm.apple_fast_bf16_public_run import afn_to_bf16_run
+        if a[LINALG_FN_OUT0]:
+            afn_to_bf16_run(a[LINALG_FN_IN0], a[LINALG_FN_OUT0], n)
+            return
+        var fast_bits = List[UInt8](unsafe_uninit_length=max(n * 2, 8))
+        afn_to_bf16_run(a[LINALG_FN_IN0], Int(fast_bits.unsafe_ptr()), n)
+        linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape, fast_bits^)
+        return
     linalg_fn_lowbit(lin)
     if a[LINALG_FN_OUT0]:
         # the caller's dst of x's shape (SHARED NEED S-SHAPE-OF of audit-p3-f3a-RESULT.md: an output "shape_of" an
@@ -1113,6 +1136,19 @@ def _widen(a: _IntP, name: String, field: String, who: String) raises:
     elif linalg_fn_count(shape) == 0:
         raise Error(who + ": " + name + " has no elements")
     var n = linalg_fn_count(shape)
+    comptime if AFN_GEMM_BF16_MMA:
+        # lane w641 (T3, decision D5): linalg.from_bf16 in the fast Apple library runs its own BF16 kernel, the
+        # removed linalg_fast.from_bf16's (an exact widening either way); false in every identical build (the import
+        # sits directly under the compile-time branch: AGENTS.md part 6)
+        from gemm.apple_fast_bf16_public_run import afn_from_bf16_run
+        if who == "":
+            if a[LINALG_FN_OUT0]:
+                afn_from_bf16_run(a[LINALG_FN_IN0], a[LINALG_FN_OUT0], n)
+                return
+            var fast_values = List[UInt8](unsafe_uninit_length=max(n * 4, 8))
+            afn_from_bf16_run(a[LINALG_FN_IN0], Int(fast_values.unsafe_ptr()), n)
+            linalg_fn_field(a, field.copy(), MEMBER_F32, shape, fast_values^)
+            return
     linalg_fn_lowbit(lin)
     if a[LINALG_FN_OUT0]:
         # the caller's dst of the bits' shape (SHARED NEED S-SHAPE-OF): written in place, no RESULT copy
@@ -3237,7 +3273,8 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
 
 def linalg_fn_own_words(aa: Int, pp: Int, mut own: List[Int], mut fields: List[ResultArray]):
     """The entry's OWN copy of the request's address words (lane W2-CORE; lane GENFIX moved it here so the fast BF16
-    entry, gemm/linalg_fast_fn_entry.mojo, reads the same request): `own` (LINALG_FN_ADDRESSES words, filled by the
+    entry read the same request; that entry was removed with linalg_fast by lane w641, 2026-12-23, and its kernels
+    serve this entry's ops 4, 5 and 8 in the fast Apple library): `own` (LINALG_FN_ADDRESSES words, filled by the
     caller) gets the request's words, slot 13 the address of the caller's `fields` (the RESULT fields the ops
     append), slots 15 + j the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
     rank_pack / extents_pack, N9's block form), 0 for an input not given. The caller keeps `own` and `fields` alive
@@ -3276,7 +3313,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # core/graph_fn_entry.mojo, core/fn_entry_kit.mojo `fn_own_addresses`) with slot 13 = its own field list and
         # slots 15 + j = the address of input j's [rank, extents] words inside the request's ints (16 + 9 j: its
         # rank_pack / extents_pack, N9's block form), 0 for an input not given; every op below reads them as before.
-        # Once per call: 24 words copied (linalg_fn_own_words, shared with gemm/linalg_fast_fn_entry.mojo)
+        # Once per call: 24 words copied (linalg_fn_own_words). lane w641: `_over_stack` points input 0's address and
+        # shape words at each matrix of a stack in turn and restores them: these words are this call's own
         var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
         var fields = List[ResultArray]()
         linalg_fn_own_words(aa, pp, own, fields)
@@ -3287,6 +3325,9 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _matmul(a, q)
         elif operation == LINALG_FN_PROFILE_OP:
             _profile(a, linalg_fn_entry_ref(a, LINALG_FN_LIN))
+            # lane w641 (T3, decision D5): the removed linalg_fast.has_bf16 (op 21, retired) is this field: 1 where the
+            # fast Apple library's BF16 kernels serve to_bf16 / from_bf16 / matmul_bf16 (the route row's capability)
+            linalg_fn_int(a, String("has_bf16"), 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_BF16) != 0 else 0)
         elif operation == LINALG_FN_REQUIRE_IDENTICAL:
             linalg_fn_require_identical(linalg_fn_entry_ref(a, LINALG_FN_LIN))
         elif operation == LINALG_FN_TO_BF16:
@@ -3319,8 +3360,9 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _expm(a, q)
         elif operation == LINALG_FN_EXPM_MULTIPLY:
             _expm_multiply(a, q, f)
-        elif operation == LINALG_FN_HAS_BF16:
-            _scalar_out(a, LINALG_FN_OUT0, 1 if (q[LINALG_FN_CAPS] & LINALG_FN_CAP_BF16) != 0 else 0)
+        # TOMBSTONE: LINALG_FAST_MODULE (removed API, decision D5 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md)
+        # deleted 2026-12-23 by lane w641; code recoverable at 6e3cb34ef2: op 21 linalg_fast.has_bf16 (now
+        # linalg.profile's field has_bf16, above); retired, the number not reused. Restore: docs/TOMBSTONES.md.
         elif operation == LINALG_FN_WIDEN_BF16:
             _widen(a, String("bits"), String("values"), String("mojolearn.linalg.from_bf16"))
         elif operation == LINALG_FN_PACK_ONE:
