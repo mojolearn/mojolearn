@@ -1502,14 +1502,19 @@ def cross_language_m(plans, estimators, functions):
         "% one case after another over one library load.",
         "% (no local function: GNU Octave reads a script's functions only before their first use)",
         "status = 1;", "ran = 0;", "try",
+        "    % the dtype word of the class an answer is held in (the verdict compares it across languages)",
+        "    words = containers.Map({'single', 'double', 'int32', 'int64'}, {'F32', 'F64', 'I32', 'I64'});",
         "    report = mojolearn.runtime_report();",
         "    if isa(report, 'uint8')", "        report = char(report(report ~= 0));", "    end",
         "    fprintf('INSTALL_CHECK report %s\\n', reshape(char(report), 1, []));"]
 
     def digest_line(case, expr):
-        # the JSON text of the core's digest (a char row, or its bytes: the same text), one line
-        return ["        t = %s;" % expr, "        if isa(t, 'uint8')", "            t = char(t(t ~= 0));",
-                "        end", "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\n', %s, part, reshape(char(t), 1, []));" % m_str(case)]
+        # the answer as MATLAB holds it (A), the JSON text of the core's digest of it (a char row, or its bytes: the
+        # same text), its class's dtype word and its rows x cols, one line
+        return ["        A = %s;" % expr, "        t = mojolearn.digest(A);", "        if isa(t, 'uint8')",
+                "            t = char(t(t ~= 0));", "        end",
+                "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\t%%s\\t%%dx%%d\\n', %s, part, reshape(char(t), 1, []), "
+                "words(class(A)), size(A, 1), size(A, 2));" % m_str(case)]
 
     for c in cases:
         out.append("    %% %s" % c["case"])
@@ -1534,7 +1539,7 @@ def cross_language_m(plans, estimators, functions):
                 body.append("        fprintf('XLANG\\t%%s\\tstate\\t%%s\\n', %s, char(m.fitted_digest()));" % m_str(c["case"]))
             if c["method"]:
                 body.append("        part = %s;" % m_str(c["method"]))
-                body += digest_line(c["case"], "mojolearn.digest(m.%s(X))" % c["method"])
+                body += digest_line(c["case"], "m.%s(X)" % c["method"])
         else:
             f = by_path.get(c["path"])
             if f is None:
@@ -1546,8 +1551,7 @@ def cross_language_m(plans, estimators, functions):
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = c["output_name"]
-            body = ["        answer = %s(%s);" % (matlab_qualified(f), ", ".join(args))]
-            body += digest_line(c["case"], "mojolearn.digest(answer)")
+            body = digest_line(c["case"], "%s(%s)" % (matlab_qualified(f), ", ".join(args)))
         out += ["    ran = ran + 1;", "    part = %s;" % m_str(part), "    try"] + body + [
             "    catch err",
             "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, part, regexprep(err.message, '\\s+', ' '));"
