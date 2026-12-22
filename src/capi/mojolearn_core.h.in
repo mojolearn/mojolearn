@@ -870,10 +870,13 @@ typedef struct mojolearn_table {
  * output arrays (PyTorch's `out`), ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte elements in C order: float32, or int32
  * for an integer output, of the output's shape: io_layout's `outputs` rows), EACH MARKED MOJOLEARN_ARRAY_INOUT in its
  * array_dtypes word (MOJOLEARN_ARRAY_INOUT | MOJOLEARN_LAYOUT_DEVICE | dtype: "the core writes this array"), which the
- * core writes. WITHOUT output arrays the core ALLOCATES each output on the inputs' device (the library's own device
+ * core writes. The core cannot see a DLPack tensor's READ_ONLY flag in the descriptor: the caller that described it
+ * (mojolearn_dlpack_describe's info[1] 0: a versioned tensor marked READ_ONLY) never marks it MOJOLEARN_ARRAY_INOUT and
+ * gives a writable array instead. WITHOUT output arrays (the RESULT asked: a call that asks none is refused in words) the core ALLOCATES each output on the inputs' device (the library's own device
  * context, the allocator its kernels use) and answers a RESULT whose fields output0, output1, ... LIVE ON THE DEVICE:
  * mojolearn_result_fields / _read give each its element dtype with MOJOLEARN_LAYOUT_DEVICE or-ed in, its rank and
- * extents; it is handed out ONLY by mojolearn_result_dlpack (a kDLCUDA / kDLROCM tensor over the device bytes, its
+ * extents, and byte count 0 and address 0 (no host bytes: a reader that copies a field from the directory finds it short
+ * and reads it by name, which is refused in words); it is handed out ONLY by mojolearn_result_dlpack (a kDLCUDA / kDLROCM tensor over the device bytes, its
  * device id, C strides, writable: no copy; the "DLPACK AND THE ARROW C DATA INTERFACE" OUT rule below); a host read
  * (mojolearn_result_get / _read's copy), an Arrow export and mojolearn_result_digest of such a field are refused in
  * words. Its device bytes stay until mojolearn_result_free AND every export of it are released (the existing hold
