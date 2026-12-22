@@ -1,0 +1,30 @@
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -745,5 +745,6 @@
+             s = clip
+         values.append(s)
+-        sqrt_s.append(ftz(identical_sqrt(s)))
++        # SABOTAGE w688-nystroem-sqrt-dropped (lane w688): U / S for U / sqrt(S) in Nystroem's normalization (host column)
++        sqrt_s.append(ftz(s))
+         var negative = values_raw[src] < Float32(0.0)
+         if negative:
+diff --git a/kernel_methods/estimator.mojo b/kernel_methods/estimator.mojo
+--- a/kernel_methods/estimator.mojo
++++ b/kernel_methods/estimator.mojo
+@@ -1702,5 +1702,6 @@
+         sv = clip
+     values.unsafe_store(r, sv)
+-    sqrt_s.unsafe_store(r, ftz(identical_sqrt(sv)))
++    # SABOTAGE w688-nystroem-sqrt-dropped (lane w688): U / S for U / sqrt(S) in Nystroem's normalization (device ranks)
++    sqrt_s.unsafe_store(r, ftz(sv))
+     signs.unsafe_store(r, Float32(-1.0) if lam < Float32(0.0) else Float32(1.0))
+
+@@ -2030,5 +2031,6 @@
+                 s = clip
+             values.append(s)
+-            sqrt_s.append(ftz(identical_sqrt(s)))
++            # SABOTAGE w688-nystroem-sqrt-dropped (lane w688): U / S for U / sqrt(S) in Nystroem's normalization (device host-staged)
++            sqrt_s.append(ftz(s))
+             var negative = values_raw[src] < Float32(0.0)
+             if negative:
