@@ -172,13 +172,12 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
             have_score = 1;
         }
         if (rc == 0 && dst != NULL && fam2a_is_float(dtype)) {
-            /* lane w694: predict_log_proba is scikit-learn's np.log(predict_proba) (lane w520-s1,
-               x_linear/sgd_member.mojo `_proba`): -inf where a float32 probability is exactly 0 is its answer; NaN and
-               +inf are not */
-            int log_proba = strcmp(name, "predict_log_proba") == 0;
+            /* lane w696 (restored): every float output is finite, predict_log_proba's included: scikit-learn's
+               np.log of its float64 expit is finite for these decisions, and x_linear/sgd_member.mojo
+               `_log_proba_rows` writes the stable log-sigmoid (lane w694 had admitted -inf, the log of a float32
+               probability that underflowed to 0) */
             for (int64_t i = 0; i < n * oc; i++)
-                if (!isfinite(fam2a_elem(dst, dtype, i))
-                    && !(log_proba && isinf(fam2a_elem(dst, dtype, i)) && fam2a_elem(dst, dtype, i) < 0)) {
+                if (!isfinite(fam2a_elem(dst, dtype, i))) {
                     CHECK(0, "%s.%s output [%lld] is %g", k->est, name, (long long)i, fam2a_elem(dst, dtype, i));
                     break;
                 }
