@@ -107,7 +107,7 @@ def _host_case(which: Int) raises:
     var result = 0
     var buf = List[Float32](length=16, fill=0.0)
     var host = Int(buf.unsafe_ptr())
-    var pi: List[Int] = [4, 2, 1, 10, 0, 1, 1, 0, 0]  # lane w643: the eighth word, positive; w643b: the ninth, precompute
+    var pi: List[Int] = [4, 2, 1, 10, 0, 1, 1, 0, 2]  # lane w643: the eighth word, positive; w643b: the ninth, precompute (2 'auto', w643a)
     var pf: List[Float64] = [0.1, 0.5, 1e-4]
     # a y fold word, then a weights fold word (has_sw on)
     var ay: List[Int] = [host, fold_x_word(0), host, host, host]

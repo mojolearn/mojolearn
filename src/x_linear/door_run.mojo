@@ -30,6 +30,7 @@ from x_linear.linear_entry_table_ext import (
 )
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
@@ -365,11 +366,12 @@ struct XlCdFitRequest(Movable):
     var l1_ratio: Float64
     var tol: Float64
     var positive: Bool  # lane w643: scikit-learn's positive=True (coefficients >= 0)
-    var precompute: Bool  # lane w643b: scikit-learn's precompute=True (the Gram sweeps)
+    var precompute: Int  # lane w643b / w643a: the route word (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*)
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, y: Int, coef: Int, info: Int, sample_weight: Int,
                  n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, shuffle: Bool, row_major: Bool,
-                 alpha: Float64, l1_ratio: Float64, tol: Float64, positive: Bool = False, precompute: Bool = False):
+                 alpha: Float64, l1_ratio: Float64, tol: Float64, positive: Bool = False,
+                 precompute: Int = CD_PRECOMPUTE_AUTO):
         self.positive = positive
         self.precompute = precompute
         self.entry = entry

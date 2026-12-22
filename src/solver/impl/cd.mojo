@@ -1546,12 +1546,13 @@ def cd_fit_traced(
         if (
             trace.enabled
             or want_residual
+            or precompute == CD_PRECOMPUTE_FALSE  # lane w643a: False forbids the Gram path this design needs
             or n_cols > CD_GRAM_MAX_COLS
             or n_rows < 4 * n_cols
         ):
             raise Error(
                 "cd_fit: a row-major design needs the Gram path: no trace, no"
-                " residual, n_cols <= " + String(CD_GRAM_MAX_COLS)
+                " residual, precompute not False, n_cols <= " + String(CD_GRAM_MAX_COLS)
                 + " and n_rows >= 4 n_cols"
             )
     if n_cols <= 0:
