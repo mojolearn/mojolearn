@@ -2950,7 +2950,17 @@ def _group_momentum_set(slot: _SlotPtr, gi: Int, x: Float64):
     SGD's `momentum`, Adam's and AdamW's `betas[0]` (torch's OneCycleLR / CyclicLR `use_beta1`). The torch trio's step
     reads both from the group's `hyper` at every step (`_fill_step`: `req.hyper = g.hyper`; training/optimizer_public.mojo
     passes them to every launch as scalars, and Adam's bias correction takes beta1 ** t of the step's beta1, as torch's
-    `1 - beta1 ** step`), so the written word reaches the next step with no kernel edit."""
+    `1 - beta1 ** step`), so the written word reaches the next step with no kernel edit. RMSprop's `momentum` (audit
+    lane w676; torch's OneCycleLR / CyclicLR cycle it, `"momentum" in optimizer.defaults`): the group slot's step word
+    fp[4] (`_seq_step_one` passes it to every step) and its stored option, which state_dict reads; RMSprop carries no
+    power of its momentum across steps, so the written word is torch's update."""
+    if not _torch(slot[].kind):
+        var gs = _seq_group(slot, gi)
+        gs[].fp[4] = x
+        var i = _seq_option_at(gs, "momentum")
+        if i >= 0:
+            gs[].option_values[i] = x
+        return
     ref h = slot[].groups[gi].hyper
     if slot[].kind == OPTIM_SGD:
         h.momentum = x
@@ -2987,7 +2997,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("RuntimeError: mojolearn." + optim_kind_name(kind) + ": the optimizer has " + String(groups)
                 + " parameter groups and its schedule was made over " + String(Int(words[RATES_W_GROUPS])))
         var momentum = Int(words[RATES_W_MOMENTUM])
-        if momentum != RATES_MOMENTUM_NONE and not torch:
+        if momentum != RATES_MOMENTUM_NONE and not torch and kind != OPTIM_RMSPROP:
             raise Error("RuntimeError: mojolearn core: a cycled momentum written to " + optim_kind_name(kind))
         for gi in range(groups):  # driver-loop: over parameter groups (once per schedule step)
             _group_lr_set(slot, gi, buf[gi * RATES_PER_GROUP])
@@ -3008,11 +3018,12 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
         momentum = RATES_MOMENTUM_SGD
     elif kind != OPTIM_ADAGRAD and kind != OPTIM_ADAFACTOR and kind != OPTIM_ADADELTA:
         momentum = RATES_MOMENTUM_BETA1
-    if not torch:
+    if not torch and kind != OPTIM_RMSPROP:
         # the sequence optimizers' step carries beta1's powers across steps as running products (sequence/ops_impl.mojo
         # `opt_step_impl`: scalars pw1, pw2, mu_prod), so a cycled beta1 would not give torch's bias correction
         # `1 - beta1 ** step`; RAdam's and Adadelta's state are Sequential.configure's settings, which train with an
-        # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo)
+        # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo). RMSprop's
+        # momentum has no power carried (audit lane w676: was refused with the others): served (`_group_momentum_set`)
         refused = momentum != RATES_MOMENTUM_NONE
     words[RATES_W_MOMENTUM] = Float64(momentum)
     words[RATES_W_REFUSED] = 1.0 if refused else 0.0

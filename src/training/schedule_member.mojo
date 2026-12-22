@@ -39,9 +39,9 @@ recursive `get_lr` over each group's CURRENT rate, float64 (`_recursive_lr`, aud
 steps is carried on, as torch's; the table above is their closed form (step(epoch), lr_at, lr_values, the fit).
 torch's cycled momentum (OneCycleLR, CyclicLR with cycle_momentum=True, torch's default) is lr_table's
 `onecycle_momentum` and nn_cyclic_value over [max_momentum, base_momentum], written into the optimizer's "momentum"
-(SGD) or "betas"[0] (Adam, AdamW) word, which their step reads at every step (training/optim_member.mojo
-`_group_momentum_set`). The sequence optimizers' step carries beta1's powers across steps, so a cycled momentum is
-refused for them in words (training/optim_member.mojo `_rates`).
+(SGD, RMSprop: audit lane w676) or "betas"[0] (Adam, AdamW) word, which their step reads at every step
+(training/optim_member.mojo `_group_momentum_set`). The other sequence optimizers' step carries beta1's powers across
+steps, so a cycled momentum is refused for them in words (training/optim_member.mojo `_rates`).
 
 KINDS (NEW word 0): 0 StepLR 1 ExponentialLR 2 OneCycleLR 3 ConstantWithWarmupLR 4 WarmupLinearLR 5 WarmupCosineLR
   6 MultiStepLR 7 CosineAnnealingLR 8 CosineAnnealingWarmRestarts 9 ReduceLROnPlateau 10 LinearLR 11 PolynomialLR
@@ -679,9 +679,10 @@ def _cycle_admit(slot: ScheduleSlot, name: String) raises:
         raise Error("ValueError: optimizer must support momentum or beta1 with `cycle_momentum` option enabled")
     if slot.opt.refused:
         var entry = member_state_find(slot.opt.handle)
-        raise Error("ValueError: " + name + ": cycle_momentum=True cycles the momentum word of SGD, Adam and AdamW, "
-            + "whose step reads it at every step; " + entry[].record.name + "'s step carries its momentum's powers "
-            + "across steps, so a cycled momentum would not give PyTorch's update: pass cycle_momentum=False")
+        raise Error("ValueError: " + name + ": cycle_momentum=True cycles the momentum word of SGD, RMSprop, Adam and "
+            + "AdamW, whose step reads it at every step; " + entry[].record.name
+            + "'s step carries its momentum's powers across steps, so a cycled momentum would not give PyTorch's "
+            + "update: pass cycle_momentum=False")
 
 
 def _initial(slot: _SlotPtr, name: String) raises:
