@@ -16173,7 +16173,7 @@
   },
   {
    "name": "fn247_minimize_options_dict_refusals",
-   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} ValueError 'unknown key'; {'disp': True} NotImplementedError 'disp'; method='Nelder-Mead' with {'adaptive': True} NotImplementedError 'adaptive' (checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
+   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} (lane w641, T1: SciPy's L-BFGS-B key, now enforced: Rosenbrock from x0 needs some 35 iterations, so the evaluation limit stops it, SciPy's status 1 and words; was ValueError 'unknown key'); {'disp': True} NotImplementedError 'disp'; method='Nelder-Mead' with {'adaptive': True} NotImplementedError 'adaptive' (checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
    "calls": [
     {
      "function": "optimize.minimize",
@@ -16204,12 +16204,18 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "unknown key"
-      ]
-     }
+     "expect": [
+      {
+       "of": "status",
+       "values": [
+        1
+       ]
+      },
+      {
+       "of": "message",
+       "text": "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"
+      }
+     ]
     },
     {
      "function": "optimize.minimize",
