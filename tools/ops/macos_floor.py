@@ -4,6 +4,7 @@
 """The macOS wheel's floor, derived from the shipped native and Metal metadata.
 
     python3 tools/ops/macos_floor.py LIB.dylib...     # prints the wheel tag (macosx_<major>_<minor>_arm64)
+    python3 tools/ops/macos_floor.py --metal-minimum | --metal-accelerator    # the one stated minimum, its target
 
 RESTORED (audit of lane lost-mechanisms, 2026-12-09, item P3) from the old package's bindings/macos/compatibility.py
 (deleted with bindings/ in e8b04101e1; text at e8b04101e1^). The C library's packer (tools/ops/capi_wheel.py pack) had
@@ -32,6 +33,18 @@ from pathlib import Path
 # Pinned Mojo 1.0 supports macOS 15+. Native dylib minos alone does not describe the runtime/GPU contract:
 # https://mojolang.static.modular.com/1.0.0/docs/requirements/
 SUPPORTED_RUNTIME_FLOOR = "15.0"
+#: THE METAL LIBRARY'S MINIMUM MACOS, stated once (lane w704, 2026-12-22). The Mojo compiler writes one of two targets
+#: into every kernel, macOS 15 or macOS 26 (Metal 4), chosen by the accelerator's name; the lower one is the runtime's
+#: own floor, so no lower minimum can be built. Read by: tools/ops/capi_build.sh (METAL_ACCELERATOR, the target that
+#: compiles for it), the release's pack (tools/release_tool/build_macos.py, .github/workflows/apple-release-build.yml:
+#: a payload above it refuses the wheel, whose tag is this number), the Metal rows of columns.json ("minimum_macos", what
+#: the library choice, adapters/select/mojolearn_select.c, compares the Mac with) and the docs (docs-site/conf.py
+#: {{macos_minimum}}).
+METAL_MINIMUM_MACOS = SUPPORTED_RUNTIME_FLOOR
+#: the accelerator name whose kernels are compiled for METAL_MINIMUM_MACOS (`apple-m1-metal4` would be macOS 26)
+METAL_ACCELERATOR = "apple-m1"
+#: the set's small Metal library, beside the libraries: the library choice loads it to see whether Metal starts here
+PROBE_FILE = "metal_probe.metallib"
 TAG = re.compile(r"^macosx_([0-9]+)_([0-9]+)_arm64$")
 
 
@@ -99,6 +112,17 @@ def metallibs(data):
         if not 88 <= size <= len(data) - start:
             continue
         yield start, data[start:start + size]
+
+
+def probe(paths):
+    """The bytes of PROBE_FILE for the Metal libraries PATHS: the smallest metallib embedded in the first of them (by
+    name) that embeds any, None when none does. One of the set's own kernels' libraries, so it needs the macOS they
+    need. Serial by nature: it stops at the first library with a payload."""
+    for path in sorted(Path(p) for p in paths):
+        blobs = [blob for _offset, blob in metallibs(path.read_bytes())]
+        if blobs:
+            return min(blobs, key=len)
+    return None
 
 
 def inspect(paths, requested=None):
@@ -171,10 +195,18 @@ def tag_problem(tag):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="+", type=Path)
+    ap.add_argument("paths", nargs="*", type=Path)
+    ap.add_argument("--metal-minimum", action="store_true", help="print the Metal libraries' minimum macOS and stop")
+    ap.add_argument("--metal-accelerator", action="store_true",
+                    help="print the accelerator name that compiles for it and stop")
     ap.add_argument("--requested-floor")
     ap.add_argument("--receipt", type=Path)
     a = ap.parse_args(argv)
+    if a.metal_minimum or a.metal_accelerator:
+        print(METAL_MINIMUM_MACOS if a.metal_minimum else METAL_ACCELERATOR)
+        return 0
+    if not a.paths:
+        ap.error("name the libraries to inspect")
     report = inspect(a.paths, a.requested_floor)
     if a.receipt:
         a.receipt.write_text(json.dumps(report, indent=2) + "\n")
