@@ -1022,6 +1022,31 @@ def test_an_exported_parameter_outlives_its_session():
     assert held.tobytes() == want and held.shape == (2, 2)  # (the package's own array: the RESULT it came in is freed)
 
 
+def test_session_tensors_are_pytorch_like_tensors_of_one_call_each():
+    # lane w640 (S7): a session's tensor answer is an ops.Tensor, still its int handle (every session method takes it),
+    # whose operators and methods are each one call of the session's own method; a Python number is the session's
+    # full((1, 1), value) first
+    with ml.ops.Session(record=True) as s:
+        w, x, y = _session_tensors(s)
+        assert isinstance(x, ml.ops.Tensor) and isinstance(x, int)
+        h = x @ w
+        assert isinstance(h, ml.ops.Tensor)
+        record = last_call()
+        assert "integer=%d" % int(x) in line(record, "value a") and "integer=%d" % int(w) in line(record, "value b")
+        z = h + y
+        assert isinstance(z, ml.ops.Tensor) and "integer=%d" % int(y) in line(last_call(), "value b")
+        _ = z * 2  # full((1, 1), 2), then mul
+        assert "integer=%d" % int(z) in line(last_call(), "value a")
+        loss = z.relu().mean()
+        loss.backward()
+        assert "integer=%d" % int(loss) in line(last_call(), "value loss")
+        assert s.numpy(w).shape == (2, 2)  # a tensor is the handle the session's methods take
+        _ = w.grad
+        assert "integer=%d" % int(w) in line(last_call(), "value h")
+        _ = x[0]  # slice(0, 1) on axis 0, then squeeze(axis 0)
+        assert "integer=0" in line(last_call(), "value axis")
+
+
 def test_a_session_refuses_an_id_it_never_made_in_the_cores_words():
     with ml.ops.Session() as s:
         with pytest.raises(ValueError, match="handle 99 is not a live tensor of this session"):

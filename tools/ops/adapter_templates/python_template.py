@@ -2715,6 +2715,77 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     return lines
 
 
+def tensor_class_lines(e, t):
+    """lane w640 (S7, PYTORCH_ALIGNMENT task S7; the manifest's "python_tensor_class" of a class whose methods take and
+    answer tensor handles, ops.Session): Python's PyTorch-like tensor object. It IS the handle (a subclass of int, so
+    every method of the class takes it unchanged, and the class's tensor answers come back as it: `_TENSOR`), with
+    PyTorch's operators and methods, EACH ONE CALL of the class's own method named in the manifest (no arithmetic, no
+    second implementation: a Python number in an operator becomes the class's `full` of shape (1, 1), broadcast by the
+    core, so `x * 2` is two calls). `==` and `hash` stay the handle's (a tensor is used as a key by the runtime);
+    `x == y` elementwise is the class's `equal`. Nothing per element; one attribute read per operator call."""
+    name = t["name"]
+    binary = t.get("binary") or {}
+    unary = t.get("unary") or {}
+    methods = t.get("methods") or []
+    props = t.get("properties") or {}
+    full = t.get("full", "full")
+    out = ["class %s(int):" % name,
+           '    """A tensor of a %s, as PyTorch\'s torch.Tensor: the operators (%s), the methods (%s) and the' % (
+               e["name"], ", ".join(sorted(binary)), ", ".join(methods)),
+           "    properties (%s) each call the %s method of the same name once; the value is read with" % (
+               ", ".join(sorted(props)), e["name"]),
+           "    numpy() and item(). It is the session's handle, so every %s method takes it as it is." % e["name"],
+           '    """', "",
+           "    # (no __slots__: an int subclass may not declare any; the session is the instance's one attribute)",
+           "    def __new__(cls, session, handle):",
+           "        self = int.__new__(cls, handle)",
+           "        self._session = session",
+           "        return self", "",
+           "    def __repr__(self):",
+           "        return '%s(handle=%%d)' %% int(self)" % name, "",
+           "    def _other(self, other):",
+           "        # a tensor as it is; a Python number as the session's (1, 1) constant (the core broadcasts it)",
+           "        if isinstance(other, %s):" % name,
+           "            return other",
+           "        return self._session.%s([1, 1], other)" % full, ""]
+    for op, method in sorted(binary.items()):
+        out += ["    def __%s__(self, other):" % op,
+                "        return self._session.%s(self, self._other(other))" % method, "",
+                "    def __r%s__(self, other):" % op,
+                "        return self._session.%s(self._other(other), self)" % method, ""]
+    for op, method in sorted(unary.items()):
+        out += ["    def __%s__(self):" % op, "        return self._session.%s(self)" % method, ""]
+    for method in methods:
+        out += ["    def %s(self, *args, **kwargs):" % method,
+                "        return self._session.%s(self, *args, **kwargs)" % method, ""]
+    if t.get("item"):
+        out += ["    def item(self):", "        return self._session.%s(self)" % t["item"], ""]
+    if t.get("equal"):
+        out += ["    def eq(self, other):", "        return self._session.%s(self, self._other(other))" % t["equal"], ""]
+    for prop, method in sorted(props.items()):
+        out += ["    @property", "    def %s(self):" % prop, "        return self._session.%s(self)" % method, ""]
+    if t.get("slice") and t.get("squeeze"):
+        out += ["    def __getitem__(self, index):",
+                "        # PyTorch's basic indexing, axis by axis: an int k is slice(k, k + 1) then that axis dropped; a",
+                "        # slice is the session's slice (start, stop, step); one call each",
+                "        items = index if isinstance(index, tuple) else (index,)",
+                "        out, axis = self, 0",
+                "        for item in items:",
+                "            if isinstance(item, slice):",
+                "                out = self._session.%s(out, axis, item.start, item.stop, 1 if item.step is None else "
+                "item.step)" % t["slice"],
+                "                axis += 1",
+                "            elif isinstance(item, int) and not isinstance(item, %s):" % name,
+                "                out = self._session.%s(self._session.%s(out, axis, item, None if item == -1 else item + 1),"
+                " axis)" % (t["squeeze"], t["slice"]),
+                "            else:",
+                "                raise TypeError('%s indices are ints and slices (advanced indexing: the session\\'s '"
+                " 'index_select or index)')" % name,
+                "        return out", ""]
+    out += ["", "%s._TENSOR = %s" % (e["name"], name)]
+    return out
+
+
 def _estimators_lines(plans):
     plans = _plans_of(plans)
     estimators, left = python_offered(plans)
@@ -2773,6 +2844,13 @@ def _estimators_lines(plans):
         out.append("")
         out += class_lines(e)
         out.append("")
+        tensor = e.get("python_tensor_class")
+        if isinstance(tensor, dict) and tensor.get("name") not in taken:
+            # lane w640 (S7): the PyTorch-like tensor over this class's tensor handles (the manifest's
+            # "python_tensor_class"), laid out beside the class in its modules
+            out += tensor_class_lines(e, tensor) + [""]
+            taken.add(tensor["name"])
+            functions_of.setdefault(e["name"], []).append(tensor["name"])
         for c in e.get("maker_defs", []):
             # C56: a module-level maker of this class (a dotless "constructs" entry: UNet makes a Sequential)
             out += ["", ""] + named_ctor_lines(c, e["name"], "") + [""]

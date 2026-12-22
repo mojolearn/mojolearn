@@ -568,6 +568,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane w640 (S4; manifest only): Python's len(obj) and obj[i] over this list-valued property's
                   # answer (Sequential.layers: PyTorch's len(model), model[i])
                   "python_sequence_of",
+                  # lane w640 (S7; manifest only): the PyTorch-like tensor class over this class's tensor handles
+                  # ({"name", "binary", "unary", "methods", "item", "equal", "properties", "slice", "squeeze", "full"}:
+                  # Python operator or method -> this class's method of that one call; ops.Session's Tensor)
+                  "python_tensor_class",
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
@@ -2804,6 +2808,20 @@ def check_estimator(e, file_doc):
         # nn.Sequential(*modules))
         problem(where, "python_star names the first parameter of a named constructor (\"constructs\"), or a class's "
                        "first estimator-list parameter, that Python takes as *args")
+    if "python_tensor_class" in e:
+        # lane w640 (S7): every method the tensor class calls is a method of this class (one call each)
+        t = e["python_tensor_class"]
+        own = {m.get("name") for m in e.get("methods", []) if isinstance(m, dict)}
+        named = []
+        if isinstance(t, dict):
+            named = (list((t.get("binary") or {}).values()) + list((t.get("unary") or {}).values())
+                     + list(t.get("methods") or []) + list((t.get("properties") or {}).values())
+                     + [t.get(k) for k in ("item", "equal", "slice", "squeeze", "full") if t.get(k)])
+        if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"].isidentifier() \
+                or any(n not in own for n in named):
+            problem(where, "python_tensor_class is {name, binary, unary, methods, item, equal, properties, slice, "
+                           "squeeze, full} naming this class's own methods (missing: %s)"
+                    % ", ".join(sorted(str(n) for n in named if n not in own)))
     if "construct_input" in e:
         # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
         # "batches"; given to fit as its X or, when fit declares "arrays" (C54), as its array block)
@@ -8649,8 +8667,9 @@ def manifest_estimators(estimators, internal=False):
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
         for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star",
-                    # lane w640 (S4): Python's len() / [i] over a list property (Sequential.layers)
-                    "python_sequence_of"):
+                    # lane w640 (S4): Python's len() / [i] over a list property (Sequential.layers); (S7) the
+                    # PyTorch-like tensor class over a session's handles
+                    "python_sequence_of", "python_tensor_class"):
             if key in e:
                 entry[key] = e[key]
         if e.get("_declares"):

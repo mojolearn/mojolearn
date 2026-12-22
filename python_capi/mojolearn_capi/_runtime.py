@@ -6813,6 +6813,12 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
+    def _tensor_of(self, handle):
+        """lane w640 (S7): a tensor handle this object answered, as its class's PyTorch-like tensor (`_TENSOR`, set by
+        the generated module from the manifest's "python_tensor_class"), else the int handle. One attribute read."""
+        cls = getattr(type(self), "_TENSOR", None)
+        return handle if cls is None else cls(self, handle)
+
     def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
@@ -6977,7 +6983,11 @@ class _Estimator:
                 continue
             if kind == "none":
                 continue
-            if kind in ("tensor", "int"):
+            if kind == "tensor":
+                # lane w640 (S7): a tensor handle as the class's PyTorch-like tensor (`_TENSOR`, the manifest's
+                # "python_tensor_class"; still the int handle), or the int itself; one attribute read per output
+                out.append(self._tensor_of(int(cells[k][0])))
+            elif kind == "int":
                 out.append(int(cells[k][0]))
             elif kind == "scalar":
                 out.append(value.value)
@@ -6990,7 +7000,8 @@ class _Estimator:
                     out.append(None)
             elif kind == "tensors":
                 v = fields.get(name)
-                out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
+                out.append(None if v is None else [self._tensor_of(int(i))
+                                                   for i in (v.tolist() if hasattr(v, "tolist") else v)])
             elif len(s) > 6 and s[6] in _NAMES_FORMS:
                 # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order; lane
                 # old-python-core r3 PF: "names_values" / "names_items", CausalLM.parameters / named_parameters, the
