@@ -85,9 +85,15 @@ fi
 START=$(date +%s)
 # THE C REPLAY'S PARTS SIDE BY SIDE (lane w679; tools/ops/capi_smoke.sh CAPI_SMOKE_JOBS): as many part processes at once as
 # the caller dealt this job (tools/ops/cpu_box_checks_job.sh passes its scheduler's count), else the allocation's cores;
-# the laptop one (its one-heavy-job rule)
+# the laptop one (its one-heavy-job rule). A GPU COLUMN ONE (audit w679a): every part process of a GPU library opens the
+# same device, and nothing measures a part's device memory, so N parts at once on one GPU are N device contexts and N
+# working sets nobody reserved (and the dist_train part takes the devices it is given); the GPU replay is the release's,
+# on a GPU box whose cores are not what it waits on. capi_smoke.sh refuses side-by-side parts for any target but host
+# too, whatever the caller passes
 case "$(uname -s)" in Darwin) smoke_jobs=1 ;; *) smoke_jobs=$CORES ;; esac
+[ "$LIB_NAME" = mojolearn_core ] || smoke_jobs=1
 export CAPI_SMOKE_JOBS=${CAPI_SMOKE_JOBS:-$smoke_jobs}
+[ "$LIB_NAME" = mojolearn_core ] || CAPI_SMOKE_JOBS=1
 mkdir -p "$TC"
 export MOJOLEARN_CAPI_DIR="$TREE/src/capi" MOJOLEARN_LIB_DIR="$LIB_DIR" MOJOLEARN_RUNTIME_LIB_DIR="$RT_DIR"
 export MOJOLEARN_LIB_NAME="$LIB_NAME"

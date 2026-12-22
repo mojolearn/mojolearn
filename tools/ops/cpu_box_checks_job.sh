@@ -958,15 +958,17 @@ run_unit() {
             # replays the cases of CASE_UNITS (the rebuilt units and those reaching them) and the changed records,
             # another adapter the cases of the forms its changed files read; main, release and a box with no record:
             # every case. A scope that cannot be computed is no scope: every case, said in the log
+            # (audit w679a: --reference, the table's library-bytes.json: the C runner's own files and records are read
+            # against the evidence's whole replay too, the reference its units were decided against)
             cmd=(bash -c 'cases=""
                  if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
-                        --units "${9:-none}" --out-dir "$5"; then cases=$5
+                        --units "${9:-none}" --out-dir "$5" --reference "${11}"; then cases=$5
                  else echo "the case scope failed: every adapter replays every case"; fi
                  exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
                      MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" CAPI_SMOKE_JOBS="${10}" \
                      bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
-                 "$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}") ;;
+                 "$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation

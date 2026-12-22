@@ -107,6 +107,13 @@ fn_out="build/capi/function_smoke_$name.out"
 # CAPI_SMOKE_JOBS unset or 1: the one process of before (the laptop's one-core rule).
 jobs=${CAPI_SMOKE_JOBS:-1}
 [[ "$jobs" =~ ^[0-9]+$ ]] && [ "$jobs" -ge 1 ] || jobs=1
+# (audit w679a) A GPU COLUMN RUNS ONE PROCESS: every part of a GPU library opens the one device, and no part's device
+# memory is measured or reserved (tools/ops/adapter_tests_job.sh says the same); only the host column's parts run side by
+# side
+if [ "$target" != host ] && [ "$jobs" -gt 1 ]; then
+    echo "capi_smoke: target $target: the one process (parts side by side only on the host column: one device, its memory unreserved)" >&2
+    jobs=1
+fi
 parts=""
 if [ "$jobs" -gt 1 ]; then
     parts=$(env -i PATH=/usr/bin:/bin "build/capi/capi_smoke_$name" --parts 2> /dev/null | tr '\n' ' ') || parts=""
