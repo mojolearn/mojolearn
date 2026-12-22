@@ -7143,9 +7143,10 @@ def family_owner_bytes(estimators, units=None):
 #:                                        library and the programs that compile the core in (through
 #:                                        core/member_schema_directory_source.mojo) and, in a split build, by the
 #:                                        `index` unit ONLY (capi/split/unit_index.mojo answers its words)
-#:   core/member_schema_index_names.mojo  GENERATED: SCHEMA_INDEX_<ESTIMATOR>, the table index of each estimator, for
-#:                                        the few sources that name an estimator by its index at compile time
-#:                                        (ensemble/meta_admit_causal.mojo: a compile-time constant stays one)
+#:   core/member_schema_index_names.mojo  GENERATED: SCHEMA_INDEX_<ESTIMATOR>, the table index of each estimator of
+#:                                        INDEX_NAMES (audit w622a: only those), for the few sources that name an
+#:                                        estimator by its index at compile time (ensemble/meta_admit_causal.mojo: a
+#:                                        compile-time constant stays one)
 #:   core/member_schema_index.mojo        HAND-WRITTEN now: the readers (`schema_directory`, `schema_name_at`, ...,
 #:                                        `schema_estimator_at`) over core/member_schema_directory_read.mojo's one body
 DIRECTORY_OUT = SRC / "core" / "member_schema_directory.mojo"
