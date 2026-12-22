@@ -1823,9 +1823,9 @@ pub enum Value {
     /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's `columns`) reads a
     /// mask. Made by [`Value::bools`].
     Bools(Vec<bool>),
-    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`, a tokenizer's
-    /// encode_batch texts); when a text holds a NUL byte the list travels as a TREE list of TEXT leaves with their
-    /// lengths.
+    /// A list of texts (a categories list, a partial_fit's text `classes`, a tokenizer's encode_batch texts, an index's
+    /// names), sent as ONE TEXT COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN: the bytes back to back and their offsets,
+    /// packed once); a NUL byte inside a text is an ordinary byte.
     Texts(Vec<String>),
     /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
     /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
@@ -2926,14 +2926,6 @@ impl<'v> Packed<'v> {
                 tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
                 self.tree_row(words, nums, texts);
             }
-            Value::Texts(items) if items.iter().any(|s| s.contains('\0')) => {
-                // a TEXTS value's items end at their NULs: a list holding a text with one travels as a TREE list of
-                // TEXT leaves with their lengths, as Python sends it (one copy of the texts, as the TEXTS form makes)
-                let list = Value::List(items.iter().map(|s| Value::Text(s.clone())).collect());
-                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
-                tree_node(&list, &mut words, &mut nums, &mut texts, &mut Vec::new())?;
-                self.tree_row(words, nums, texts);
-            }
             Value::Text(s) => {
                 let c = c_string(s, "a text value")?;
                 let text = c.as_ptr(); // the CString's heap buffer does not move when the CString is moved below
@@ -3039,11 +3031,25 @@ impl<'v> Packed<'v> {
                 self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
             }
             Value::Texts(items) => {
-                // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)
-                let packed = PackedText::new(items)?;
-                let p = packed.bytes.as_ptr().cast::<c_char>();
-                self.owned_bytes.push(packed.bytes);
-                self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
+                // ABI 16 (lane w663, task L2): ONE TEXT COLUMN, "texts[i] the bytes, tuples[i] the n + 1 offsets,
+                // numbers[i] their width": the items' bytes back to back and their int64 offsets, packed in one pass
+                // (two allocations). A NUL inside an item is an ordinary byte (was: such a list sent as a TREE)
+                let total: usize = items.iter().map(String::len).sum();
+                let mut bytes: Vec<u8> = Vec::with_capacity(total.max(1));
+                let mut offsets: Vec<i64> = Vec::with_capacity(items.len() + 1);
+                offsets.push(0);
+                for s in items {
+                    bytes.extend_from_slice(s.as_bytes());
+                    offsets.push(bytes.len() as i64);
+                }
+                if bytes.is_empty() {
+                    bytes.push(0); // a real address for a column of empty values (no byte of it is read)
+                }
+                let p = bytes.as_ptr().cast::<c_char>();
+                let o = offsets.as_ptr().cast::<f64>();
+                self.owned_bytes.push(bytes);
+                self.owned_i64.push(offsets);
+                self.row(sys::MOJOLEARN_VALUE_TEXT_COLUMN, 8.0, items.len() as i64, p, o, ptr::null());
             }
             Value::DateTimes { ns, cols } => {
                 // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
@@ -8918,18 +8924,18 @@ mod forms_tests {
         // SAFETY: handles[0] points at the pack's 2 x 1 node words
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 2) };
         assert_eq!((words[0], words[1]), (sys::MOJOLEARN_VALUE_TEXT, 4));
-        // a list of texts one of which holds NUL: a TREE list of 2 TEXT leaves (LIST | 2 << 8), each with its length
-        let given = [Value::texts(&["\0x", "y"])];
+        // lane w663 (task L2): a list of texts is ONE TEXT COLUMN whatever it holds: the bytes back to back (a NUL an
+        // ordinary byte, an empty item an empty range) and n + 1 int64 offsets, width 8 (was: a TREE when one held NUL)
+        let given = [Value::texts(&["\0x", "", "y"])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!((p.kinds[0], p.integers[0]), (sys::MOJOLEARN_VALUE_TREE, 3));
-        // SAFETY: handles[0] points at the pack's 2 x 3 node words
-        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 6) };
-        assert_eq!(words, &[sys::MOJOLEARN_TREE_LIST | (2 << 8), 0, sys::MOJOLEARN_VALUE_TEXT, 3, sys::MOJOLEARN_VALUE_TEXT, 2]);
-        assert_eq!(&p.owned_bytes[0][..], b"\0\0x\0y\0");
-        // a list of texts without NUL stays a TEXTS value
+        assert_eq!((p.kinds[0], p.integers[0], p.numbers[0]), (sys::MOJOLEARN_VALUE_TEXT_COLUMN, 3, 8.0));
+        assert_eq!(&p.owned_bytes[0][..], b"\0xy");
+        // SAFETY: tuples[0] points at the pack's 4 int64 offsets
+        let offsets = unsafe { std::slice::from_raw_parts(p.tuples[0].cast::<i64>(), 4) };
+        assert_eq!(offsets, &[0, 2, 2, 3]);
         let given = [Value::texts(&["x", "y"])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXTS);
+        assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXT_COLUMN);
     }
 
     #[test]
