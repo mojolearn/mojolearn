@@ -17,9 +17,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
-- **`Lasso(precompute=True)` and `ElasticNet(precompute=True)`** run scikit-learn's Gram-matrix coordinate descent
-  for designs of up to 256 features, on the CPU and every GPU; the answer is the per-row sweeps' to rounding.
-  `precompute=False`, the default, leaves the route to the fit's size rule as before.
+- **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
+  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
+  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
