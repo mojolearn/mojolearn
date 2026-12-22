@@ -1181,6 +1181,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
+            monotonic=params.monotonic,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
@@ -1189,6 +1190,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
             weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
             notices_to_stderr=False,
+            monotonic=params.monotonic,
         )
     t_s = bt.start()
     ctx.synchronize()
@@ -1373,6 +1375,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
+            monotonic=params.monotonic,
         )
     else:
         _rf_fold_min_weight_count(rf_params, mw_frac, n_fit)
@@ -1383,6 +1386,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
             tree_importances=params.tree_importance,
             notices_to_stderr=False,
+            monotonic=params.monotonic,
         )
     t_s = bt.start()
     ctx.synchronize()

@@ -283,13 +283,30 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
     tree_start: Int,
     min_weight_leaf: Float32 = Float32(0),
     weight_max: Float64 = 0,
+    monotonic: Int = 0,
 ) raises -> RfHostForest:
     """The host fit on a COLUMN-major X already read: the one body `_rf_fit`
     and the data session entries below share, so a session member's forest
-    is the forest the plain entry returns on the same X."""
+    is the forest the plain entry returns on the same X.
+
+    `monotonic` (lane w652, XF_W_MONOTONIC): the address of the fit's n_cols constraint words, 0 for none; nonzero
+    selects the constrained host fit `rf_host_fit[..., MONO=True]` once per fit (the device's `fit_forest_prepared`
+    selection); 0 is the call every fit made before."""
     var forest: RfHostForest
+    var mono = List[Int32]()
+    if monotonic != 0:
+        mono = List[Int32](length=n_cols, fill=Int32(0))
+        for c in range(n_cols):  # small-loop(the features' constraint words, once per fit)
+            mono[c] = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=monotonic)[c]
     comptime if CLASSIFIER:
         var y = read_i32(y_address, n_rows)
+        if monotonic != 0:
+            forest = rf_host_fit[False, False, True](
+                x^, y, List[Float32](), n_rows, n_cols, n_classes, True, p,
+                Float32(1.0), tree_start, weights,
+                min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono,
+            )
+            return forest^
         forest = rf_host_fit(
             x^, y, List[Float32](), n_rows, n_cols, n_classes, True, p,
             Float32(1.0), tree_start, weights,
@@ -304,6 +321,13 @@ def _rf_fit_colmajor[CLASSIFIER: Bool](
         ))
         _ = len(y)  # read through its address above
         _ = len(weights)
+        if monotonic != 0:
+            forest = rf_host_fit[False, False, True](
+                x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
+                tree_start, weights,
+                min_weight_leaf=min_weight_leaf, notices_to_stderr=False, mono=mono,
+            )
+            return forest^
         forest = rf_host_fit(
             x^, List[Int32](), y, n_rows, n_cols, 1, False, p, scale,
             tree_start, weights,
@@ -664,7 +688,7 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     var forest: RfHostForest
     forest = _rf_fit_colmajor[CLASSIFIER](
         x^, y_fit, n_fit, n_cols, n_classes, p, weights, tree_start,
-        min_weight_leaf=mwl, weight_max=weight_max,
+        min_weight_leaf=mwl, weight_max=weight_max, monotonic=params.monotonic,
     )
     if oob_addr != 0:
         rf_host_oob[CLASSIFIER](forest,p,f32_ptr(x_address),y_address,weights,n_rows,n_cols,oob_addr,oob_score_addr)
