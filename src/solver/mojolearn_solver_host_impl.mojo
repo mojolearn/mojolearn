@@ -136,5 +136,11 @@ def cd_fit_host_into(
     for j in range(n_cols):
         cp[j] = out.coef[j]
     ip[0] = out.intercept
+    # (lane w695) info[1]: scikit-learn's dual_gap_, the last duality gap over the rows, as the device column writes it
+    # (solver/estimator.mojo `cd_fit_host`: float32 of gap / n_rows; lane w520-s1a, every caller sends two info words).
+    # The host column wrote none, so every CPU fit answered dual_gap_ 0.0 (the first verify run, local-units-r9:
+    # identity.cd-precompute.worked / .false, their hand-worked gaps 9.17e-09 / 9.13e-09) and a CPU and a GPU fit
+    # differed. One store per fit
+    ip[1] = Float32(out.gap / Float64(n_rows))
     n_iter = out.n_iter
     return n_iter
