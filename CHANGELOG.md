@@ -122,6 +122,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   freed with the result; a caller that keeps its own output buffers gives them after the inputs, each marked
   `MOJOLEARN_ARRAY_INOUT`. Each input is still copied once on the device into the program, and each output once on
   the device into its buffer; nothing crosses host memory.
+- **A GPU tensor is given to a model as its DLPack tensor, in every language, and the run waits on the caller's
+  stream.** Through the C interface a model's array, X, y or sample weight may be the `DLManagedTensor *` itself
+  (`MOJOLEARN_LAYOUT_DLPACK`): Mojolearn reads its device, type and shape at the call and releases what it made from
+  it when the call ends; the caller-filled `mojolearn_device_array` record is no longer part of the interface. A run
+  takes `stream=` (the CUDA / HIP stream that wrote the inputs, as an integer) and waits on it itself, so the caller
+  no longer synchronizes its framework: Python passes PyTorch's current stream. C++ (`mojolearn::DLPackTensor`,
+  `Input::dlpack`, `Outputs::take_dlpack`), Rust (`DlpackTensor`, `Outputs::take_dlpack`), Go (`OwnDLPack`,
+  `*DLPackTensor`), Julia (`DLPackOwner`, `dlpack_out`, `release!`), R (`dlpack_tensor()`, `dlpack_out()`,
+  `dlpack_free()`, `dlpack_release()`), Lean (`DLPackTensor.own`, `NDArray.ofDLPack`) and Mojo (`DLPackTensor`,
+  `result_dlpack`) own a tensor, free it exactly once and answer a run's device outputs as such owners. MATLAB refuses
+  a `gpuArray` in words naming `gather`.
 - **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
   type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
   without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,
