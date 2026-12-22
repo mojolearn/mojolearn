@@ -102,7 +102,7 @@
         "refusal": {"text": "ValueError: At most 2**3=8 distinct points can be generated. 8 points have been previously generated, then: n=8+1=9. Consider increasing `bits`."}}
      ]},
     {"name": "w680_sobol_bits_refused",
-     "fixture": "Sobol(2, bits=33): above the 32 bits of the words drawn here (SciPy allows 64), refused in words; Sobol(2, bits=0) refused",
+     "fixture": "Sobol(2, bits=33): above the 32 bits of the words drawn here (SciPy allows 64), refused in words (bits=0: case w680_sobol_bits_zero_refused)",
      "estimator": "Sobol",
      "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "bits", "kind": "int", "value": 33}],
      "refusal": {"prefix": "ValueError: Maximum supported 'bits' is 32 here"}},
