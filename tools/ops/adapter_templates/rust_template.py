@@ -3344,8 +3344,112 @@ def cross_language_rs(plans):
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
                 ", ".join(values)))
         out += ["    // %s" % c["case"], "    {"] + body + ["    }"]
+    out += _xl_states_rs(plans)
     out += ['    println!("XLANG_END\\t{run}");', "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_rs(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Rust runner, as a Rust
+    user writes them: `SingleCellData::builder().build()?`, `data.set(ArrayRef, None, ..., &Options::new()
+    .keyword("slot", ..).keyword("key", ..))`, the generated `write_h5ad(path, &data).call()` and `let back =
+    read_h5ad(path).call()?` (the container it returns), `back.get(..)?.array("data")`; `import_model(source).call()?`,
+    its run on the input by name and the first item of its per-output list. The names are the ones this template wrote
+    (FORMS); the h5ad file goes in a directory of the runner's own, removed after."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = FORMS["functions"], FORMS["estimators"]
+
+    def fn(path, given):
+        # the generated function by its module and name, its required arguments by core name (a `&str` one as the
+        # text, any other as a Value), then `.call()`
+        r = fns[path]
+        module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
+        args = []
+        for _arg, ty, core in r["required"]:
+            text, value = given[core]
+            args.append(text if ty.strip().startswith("&str") else value)
+        return "mojolearn::%s::%s(%s).call()" % (module, r["ident"], ", ".join(args))
+
+    out = ["    // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
+           "    let dir = std::env::temp_dir().join(format!(\"xlang_state_{}\", std::process::id()));",
+           "    let made = std::fs::create_dir_all(&dir).is_ok();"]
+    for c in states:
+        out.append("    // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")) or \
+                    "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad or "
+                                                       "SingleCellData"))
+                continue
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            body = ["    {", "        run += 1;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                body.append("        let e%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
+            body += ["        let path = dir.join(%s).to_string_lossy().into_owned();" % rust_str(c["file"]),
+                     "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % classes["SingleCellData"]["type"],
+                     "            let data = mojolearn::%s::builder().build()?;" % classes["SingleCellData"]["type"]]
+            for j, (slot, key, _dtype, rows, cols, _data, _part) in enumerate(parts):
+                body.append("            data.set(ArrayRef::new(&e%d, &[%d, %d])?, %s&Options::new().keyword(\"slot\", %s)"
+                            ".keyword(\"key\", %s))?;" % (j, rows, cols, "None, " * (n_arrays - 1), rust_str(slot),
+                                                          rust_str(key)))
+            body += ["            %s?;" % fn("adapters.h5ad.write_h5ad", {"filepath": ("&path", "path.as_str()"),
+                                                                       "adata": ("&data", "&data")}),
+                     "            %s" % fn("adapters.h5ad.read_h5ad", {"path": ("&path", "path.as_str()")}),
+                     "        })();",
+                     "        let _ = std::fs::remove_file(&path);",
+                     "        match made_back {",
+                     "            Ok(back) => {"]
+            for slot, key, _dtype, _rows, _cols, _data, part in parts:
+                body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
+                         % (rust_str(slot), rust_str(key)),
+                         "                    Ok(o) => match o.array(%s).map(nd_ref) {" % rust_str(c["get_output"]),
+                         "                        Some(Ok(a)) => digest(%s, %s, a)," % (rust_str(c["case"]), rust_str(part)),
+                         "                        Some(Err(t)) => refused(%s, %s, &t)," % (rust_str(c["case"]),
+                                                                                         rust_str(part)),
+                         "                        None => refused(%s, %s, \"get answered no %s array\")," % (
+                             rust_str(c["case"]), rust_str(part), c["get_output"]),
+                         "                    },",
+                         "                    Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]),
+                                                                                    rust_str(part)),
+                         "                }"]
+            body += ["            }", "            Err(e) => {"]
+            body += ["                refused(%s, %s, if made { e.text() } else { \"no temporary directory\" });" % (
+                rust_str(c["case"]), rust_str(p[6])) for p in parts]
+            body += ["            }", "        }", "    }"]
+            out += body
+        else:
+            if "import_model" not in fns:
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            src = c["source"]
+            out += ["    {", "        run += 1;",
+                    "        let x = vec![%sf32; %d];" % (repr(float(c["fill"])), count),
+                    "        let answered = (|| -> mojolearn::Result<Outputs> {",
+                    "            let program = %s?;" % fn("import_model", {"source": (rust_str(src),
+                                                                                "Value::Text(%s.to_owned())" % rust_str(src))}),
+                    "            program.run(&[(%s, ArrayRef::new(&x, &[%s])?)], &Options::new())" % (
+                        rust_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "        })();",
+                    "        match answered {",
+                    "            Ok(o) => match o.list(%s).and_then(|items| items.first()) {" % rust_str(c["list"]),
+                    "                Some(FunctionOutput::Array(a)) => match nd_ref(a) {",
+                    "                    Ok(r) => digest(%s, %s, r)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                    Err(t) => refused(%s, %s, &t)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                },",
+                    "                other => refused(%s, %s, &format!(\"the run's first output is {other:?}\"))," % (
+                        rust_str(c["case"]), rust_str(c["output"])),
+                    "            },",
+                    "            Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "        }", "    }"]
+    return out + ["    let _ = std::fs::remove_dir(&dir);"]
 
 
 def render(manifest, conformance, function_conformance=None):
