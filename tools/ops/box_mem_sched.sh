@@ -518,8 +518,10 @@ sched_loop() {
                     SCHED_BACKFILL[$name]=1
                     sched_g "$held"
                     note="; BACKFILL: it runs ${SCHED_D_SECS} s (recorded) and the earliest running unit ends in ${SCHED_TFREE} s, before which the $SCHED_G GiB held (${SCHED_HWHO:-?}) cannot be used"
+                else
+                    sched_earliest_end "$now"   # (a unit started this turn is a running unit for the units after it)
                 fi
-                say "start $name (estimate $(sched_gib "$est") GiB$([ "$needs" = lock ] && echo ', with the build lock'), waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB; $n core(s) dealt ($kind${count:+ $count}$([ "$tier" = low ] && echo ', low')), $SCHED_CORES_ALL of $CORES on the box$note)"
+                say "start $name (estimate $(sched_gib "$est") GiB$([ "$needs" = lock ] && echo ', with the build lock'), waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB; $n core(s) dealt ($kind $count, $tier); cores dealt on the box now: normal $SCHED_CORES_NORMAL (library compiles $SCHED_LIB_COMPILES), all $SCHED_CORES_ALL, of $CORES$note)"
                 continue
             fi
             # why it waits, in words, on a report turn only (WHY EACH UNIT WAITS)
