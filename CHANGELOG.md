@@ -873,7 +873,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   scikit-learn's order for the euclidean and manhattan metrics without a connectivity matrix, whether or not
   `compute_distances` or `distance_threshold` is given (the two cases had two other orders); merges at equal distances
   come in scikit-learn's order too, and with `compute_distances=True` or a `distance_threshold` also where several
-  minimum spanning trees tie. A fit without a connectivity matrix answers `n_connected_components_` 1, for every linkage (it answered the number of rows).
+  minimum spanning trees tie. A fit without a connectivity matrix answers `n_connected_components_` 1, for every
+  linkage (it answered the number of rows).
 - **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
   other than 0 or 2^-20 was refused there).
 - **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own
