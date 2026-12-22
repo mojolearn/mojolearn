@@ -220,6 +220,7 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_read_dtype  # w2-core-b item 1: a uint8 flag read answers BOOL
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
+from core.member_schema_run import schema_method_index, schema_removed_name  # lane w685: the removed names' words
 from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
 from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
@@ -4896,6 +4897,11 @@ def _estimator_index(name: Int) raises -> Int:
     var text = _c_text(name)
     var index = schema_find(text)
     if index < 0:
+        # (lane w685: a removed constructor's name is refused naming the one that replaced it; read only here)
+        var instead = schema_removed_name(text, String(""))
+        if instead.byte_length() > 0:
+            raise Error("ValueError: mojolearn core: no estimator named '" + text + "': it was removed; use "
+                        + instead)
         raise Error("ValueError: mojolearn core: no estimator named '" + text + "' (mojolearn_estimator_name lists "
             + String(SCHEMA_PUBLIC_ESTIMATOR_COUNT) + ")")
     return index
@@ -6653,10 +6659,8 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var which = index
         if method != 0:
-            var wanted = _c_text(method)
-            which = schema_method_find(e, wanted)
-            if which < 0:
-                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+            # (lane w685: the one refusal, a removed name's words naming its new spelling)
+            which = schema_method_index(e, _c_text(method))
         elif index == -1 and count != 0:
             _put(count, len(e.methods))
             return CAPI_OK  # the count alone
@@ -7167,10 +7171,7 @@ def mojolearn_estimator_method_output(estimator: Int, method: Int, index: Int, n
         return _arguments("mojolearn_estimator_method_output: method is NULL")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
-        var wanted = _c_text(method)
-        var which = schema_method_find(e, wanted)
-        if which < 0:
-            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
+        var which = schema_method_index(e, _c_text(method))  # (lane w685: the one refusal, as above)
         ref m = e.methods[which]
         var count = len(m.out_names) if len(m.out_names) > 0 else 1
         _put_or_skip(n_outputs, count)
