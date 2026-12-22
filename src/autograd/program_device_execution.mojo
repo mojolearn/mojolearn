@@ -4,6 +4,7 @@
 # public packed door and the framework provider. This owner has no Python ABI.
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceEvent, DeviceStream  # lane w687a: the caller's stream wait held for the call (COMPILE RISK: names as max 26.7.0's gpu.host exports them)
 from sequence.ops import FP, Args
 from sequence.exec_device import DeviceExec
 from core.cast_in import CastIn, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
@@ -180,13 +181,17 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     as an integer: the run's `stream` keyword), 0 for none. Given one, the library's queue WAITS ON IT before its first
     read of the borrowed inputs: ONE event per call, recorded on the caller's stream (wrapped, not owned:
     DeviceContext.create_external_stream) and waited on by the library's default stream (DeviceStream.enqueue_wait_for),
-    so the caller does not synchronize its framework first. 0: the caller synchronized its stream before the call (or
-    writes its inputs on the legacy default stream), the rule of ABI 15. THE END OF THE CALL is unchanged on both paths:
+    so the caller does not synchronize its framework first. 0: NO WAIT; the caller has synchronized the stream that
+    wrote the inputs before the call, the rule of ABI 15 (lane w687a: 0 is NOT read as "the legacy default stream":
+    whether the library's own stream is a blocking stream that the legacy stream orders is not stated by Mojo's API, so
+    nothing here relies on that implicit order. The adapter whose framework writes on a stream with the handle 0,
+    PyTorch's legacy default stream, synchronizes that one stream itself and passes 0: python_capi `_torch_stream`;
+    no null pointer is ever made here). THE END OF THE CALL is unchanged on both paths:
     the executor's one `sync()` after the last output copy, because DeviceExec releases a call's input copies and
     temporaries only at a sync (sequence/exec_device.mojo `free`: "the storage itself goes at the next sync"); after it
-    the outputs are complete, so the caller's stream needs no event of ours to wait on. Removing that sync needs a
-    stream-ordered release in the executor (docs/plans/OPEN_WORK_0.9.2.md), and then a second event, recorded on the
-    library's stream after the last write and waited on by the caller's (ext.enqueue_wait_for), takes its place.
+    the outputs are complete, so the caller's stream needs no event of ours to wait on (the condition under which a
+    second event becomes required is written beside the sync). A refused run drains the queue too (lane w687a), so no
+    queued copy reads a borrowed input after the call returns.
     NEVER RUN ON A GPU: RUN OWED at the first GPU round (the L5 device-run lane with a foreign stream)."""
     comptime if TARGET_HAS_APPLE_GPU:
         raise Error("ValueError: ops_imported_run_device takes CUDA or ROCm device buffers; on Apple GPUs "
@@ -203,25 +208,43 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     var params = parameter_buffers(s[], p)
     var trainable = List[Bool](length=len(params), fill=False)
     var buffers = List[FP]()
+    # lane w687a: the caller's stream wrapper and the event, held at function scope and named again after the call's
+    # last sync on every path (below), so neither is destroyed while the library's queue still holds the wait
+    # (AGENTS.md part 6: a value is freed at its last named use). Empty for a run given no stream: nothing allocated.
+    var caller_hold = Optional[DeviceStream](None)
+    var wait_hold = Optional[DeviceEvent](None)
     comptime if not TARGET_HAS_APPLE_GPU:
         if stream != 0:
             # lane w687: the library's queue waits for the caller's stream (its writes to the inputs) before the first
             # copy below: once per call, never per input or launch. (A handle of 0 is never made a pointer.)
+            # COMPILE RISK (lane w687a, never compiled): the argument form. The tree's precedent for an optional pointer
+            # argument is `Optional(_NP(unsafe_from_address=a))` into an `Optional[MutPointer[Float32, MutAnyOrigin]]`
+            # parameter (autograd/block_step_ops.mojo next_norm_*); the NoneType pointee here has none. If the
+            # compiler refuses it, the alternative is `OpaquePointer[MutAnyOrigin](unsafe_from_address=stream)` wrapped
+            # the same way (the signature's `OptionalPointer[mut=True, NoneType, _]`).
             var caller = s[].ex.ctx.create_external_stream(
                 Optional(MutPointer[NoneType, MutAnyOrigin](unsafe_from_address=stream)))
             var inputs_written = s[].ex.ctx.create_event()
             caller.record_event(inputs_written)
             s[].ex.ctx.stream().enqueue_wait_for(inputs_written)
-            _ = inputs_written^  # named after its last use (AGENTS.md part 6)
-            _ = caller^
+            wait_hold = Optional(inputs_written^)
+            caller_hold = Optional(caller^)
     try:
         for k in range(len(srcs)):  # driver-loop: over the model's declared inputs (device copies)
             var buf = s[].ex.alloc(shapes[k].count())
             buffers.append(buf)
             _device_input(s[].ex, buf, srcs[k], p.in_kinds[k] == PROGRAM_IN_IDS)
     except err:
+        # lane w687a: the copies already queued read the CALLER's borrowed inputs: drained before the refusal returns
+        # (the caller may free its tensors as soon as the call returns); the error path only, nothing on success
+        try:
+            s[].ex.sync()
+        except:
+            pass  # the refusal below is the error the caller sees
         for k in range(len(buffers)):  # driver-loop: over owners acquired before a failed copy
             s[].ex.free(buffers[k])
+        _ = caller_hold^  # (named after the drain: the wait it queued is done)
+        _ = wait_hold^
         raise err
     var held = Tape()
     swap(held, s[].prog_tape)
@@ -255,7 +278,13 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             comptime if NAN_CANON_ON:
                 if k < len(out_floats) and out_floats[k]:
                     device_nan_words(s[].ex.ctx, out_addrs[k], out_counts[k])
-        # the outputs are written when this returns
+        # the outputs are written when this returns. Lane w687a, WHY NO SECOND EVENT: this sync blocks the calling
+        # thread until the library's queue has finished every copy and every write of this call, so when the call
+        # returns the outputs (the caller's INOUT arrays or the core's) are complete and any later work the caller
+        # queues on its own stream reads finished words: an event for the caller's stream to wait on would order
+        # nothing more. CONDITION: if this sync is ever removed (a stream-ordered release in DeviceExec), an event
+        # recorded on the library's stream after the last write and waited on by the caller's stream
+        # (`caller.enqueue_wait_for`) becomes REQUIRED in the same change, and a run given stream 0 keeps the sync.
         s[].ex.sync()
     except err:
         s[]._drop_temps(temps)
@@ -263,21 +292,26 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
         swap(held, s[].prog_tape)
         for k in range(len(buffers)):  # driver-loop: over input owners
             s[].ex.free(buffers[k])
+        # lane w683: no RESULT takes a refused run's outputs; lane w687a: the queue is drained on EVERY refused run
+        # (was: only when the core allocated): a queued copy may still read the caller's borrowed inputs or write its
+        # INOUT outputs, which the caller may free as soon as the call returns. The error path only.
+        try:
+            s[].ex.sync()
+        except:
+            pass  # the refusal below is the error the caller sees
         if allocate:
-            # lane w683: no RESULT takes a refused run's outputs: freed here, once (`s[].ex.sync()` did not run, so
-            # the queue is drained first: a queued copy may still write them)
-            try:
-                s[].ex.sync()
-            except:
-                pass  # the refusal below is the error the caller sees
             program_device_outputs_release(owners)
             owners.clear()
+        _ = caller_hold^  # (named after the drain)
+        _ = wait_hold^
         raise err
     s[]._drop_temps(temps)
     swap(held, s[].tape)
     swap(held, s[].prog_tape)
     for k in range(len(buffers)):  # driver-loop: over input owners
         s[].ex.free(buffers[k])
+    _ = caller_hold^  # lane w687a: named after the end-of-call sync (the wait it queued completed before that sync)
+    _ = wait_hold^
 
 
 def _descriptor_word(words: List[Int], mut cursor: Int) raises -> Int:
