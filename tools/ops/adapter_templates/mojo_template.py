@@ -2264,6 +2264,65 @@ def mojo_constant(c):
     return None
 
 
+def _tree_nodes(v, out):
+    """The TreeValue calls that write `v` in pre-order (mojo_table_constant_lines): a dict's count, then each key and
+    its value; a list's count, then its items."""
+    if v is None:
+        out.append("    t.none()")
+    elif isinstance(v, bool):
+        out.append("    t.boolean(%s)" % ("True" if v else "False"))
+    elif isinstance(v, int):
+        out.append("    t.integer(%d)" % v if -2 ** 63 <= v < 2 ** 63 else "    t.big_integer(%s)" % json.dumps(str(v)))
+    elif isinstance(v, float):
+        out.append("    t.real(%r)" % v)
+    elif isinstance(v, str):
+        out.append("    t.text_value(%s)" % json.dumps(v))
+    elif isinstance(v, list):
+        out.append("    t.list(%d)" % len(v))
+        for item in v:
+            _tree_nodes(item, out)
+    elif isinstance(v, dict):
+        out.append("    t.dict(%d)" % len(v))
+        for key, item in v.items():
+            out.append("    t.text_value(%s)" % json.dumps(str(key)))
+            _tree_nodes(item, out)
+    else:
+        raise ValueError("mojo_template: a constant holds a %s, which no Mojo form writes" % type(v).__name__)
+
+
+def mojo_table_constant_lines(c):
+    """Lane w620c (a parity defect: every TABLE constant, a tuple / list or a dict, was left out of the Mojo API, "a
+    table (tuple / dict) has no comptime form here", while Go, Rust and C++ hold them as their own constants): a
+    function of the constant's name answering Mojo's nearest native form, built at each call (a few dozen values; never
+    in a loop of the product): a list of texts List[String], of ints List[Int], of numbers List[Float64]; any other (a
+    dict, a list of mixed or nested values) the adapter's one nested value, TreeValue (mojo_api/member.mojo: the form
+    every Mojo call that takes a nested value takes, `.value()` its SchemaValue)."""
+    v = c["value"]
+    name = constant_name(c)
+    # (the doc as a `#:` line, as a comptime constant's: a docstring would read a backslash of it as an escape)
+    doc = "#: %s%s" % (c["doc"].replace("\n", " "), (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else "")
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        return [doc, "def %s() -> List[String]:" % name,
+                "    var out: List[String] = [%s]" % ", ".join(json.dumps(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, int) and not isinstance(x, bool) and -2 ** 63 <= x < 2 ** 63
+                                         for x in v):
+        return [doc, "def %s() -> List[Int]:" % name,
+                "    var out: List[Int] = [%s]" % ", ".join(str(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, float) for x in v):
+        return [doc, "def %s() -> List[Float64]:" % name,
+                "    var out: List[Float64] = [%s]" % ", ".join(repr(x) for x in v), "    return out^"]
+    body = []
+    if c.get("form") == "pairs" and isinstance(v, list):
+        # a dict whose keys are not all texts (None, a number), as the manifest writes it: [key, value] pairs
+        body.append("    t.dict(%d)" % len(v))
+        for key, item in v:
+            _tree_nodes(key, body)
+            _tree_nodes(item, body)
+    else:
+        _tree_nodes(v, body)
+    return [doc, "def %s() -> TreeValue:" % name, "    var t = TreeValue()"] + body + ["    return t^"]
+
+
 def constant_name(c):
     """A constant's comptime name <MODULE>_<NAME>: its dotted public name's plain Mojo form (names.plain: the dots and
     any other non-identifier character "_") in upper case, then mojo_name (lane adapter-names)."""
@@ -2345,7 +2404,8 @@ def functions_text(plans):
     """mojo_api/functions_generated.mojo (pass 3, C_LIBRARY_PASS3_SPEC.md 4.5 and 5.5): each public function's path
     (the name mojolearn_function_find takes, found once) and each public constant a comptime can hold. The calls
     themselves go through the runtime's function call (lane A-MOJO, wave 3: mojo_api has no function call yet), so
-    no wrapper is generated here; a constant that is a table is listed as not offered. (`plans`: the plans, or a
+    no wrapper is generated here; a constant that is a table is a function of its name answering Mojo's nearest native
+    form of it (lane w620c: `mojo_table_constant_lines`; it was listed as not offered). (`plans`: the plans, or a
     manifest a test hands over, planned first.)"""
     if "words" not in plans:
         plans = plan.build_plans(plans)
@@ -2359,13 +2419,14 @@ def functions_text(plans):
     for f in plans["functions"]:
         if f.get("c_pending"):
             left.append("'%s': not served by the C library yet: %s" % (f["path"], f["c_pending"]))
-    for c in plans["constants"]:
-        if mojo_constant(c) is None:
-            left.append("%s.%s: a table (tuple / dict) has no comptime form here" % (c["module"], c["name"]))
+    # (lane w620c: a table constant is no longer left out: mojo_table_constant_lines, a function of its name)
     if left:
         out.append("NOT OFFERED IN THIS PASS:")
         out += ["  " + x.replace('"""', "'''") for x in left]
     out += ['"""', ""]
+    if any(mojo_constant(c) is None for c in plans["constants"]):
+        # (lane w620c) the nested value a table constant of mixed or nested values answers
+        out += ["from mojo_api.member import TreeValue", ""]
     for f in plans["functions"]:
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
@@ -2382,6 +2443,9 @@ def functions_text(plans):
             renamed = (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else ""
             out.append("#: %s%s" % (c["doc"].replace("\n", " "), renamed))
             out.append("comptime %s: %s = %s" % (constant_name(c), held[0], held[1]))
+        else:
+            # lane w620c: a table constant, a function of its name (Mojo's nearest native form of its value)
+            out += [""] + mojo_table_constant_lines(c) + [""]
     # lane mojo-runner-fix: every output that is a state handle, as data a runner reads at run time (the conformance
     # runner's same-call-twice check: a NEW object each call, two equal calls answer two handles; the C runner compares
     # only expected outputs, the Rust one States by count)
@@ -3566,8 +3630,8 @@ def identifiers(plans):
             if hit:
                 yield fmodule, "constant", "%s (%s)" % (f["path"], hit.group(1)), hit.group(1)
     for c in plans["constants"]:
-        if mojo_constant(c) is not None:
-            yield fmodule, "constant", c["full"], constant_name(c)
+        # (lane w620c: a table constant is the function of the same name, mojo_table_constant_lines)
+        yield fmodule, "constant", c["full"], constant_name(c)
     if plans.get("verify"):
         for struct, fields in (("VerifyRow", plans["verify"]["report"]), ("VerifyCoverageRow",
                                                                           plans["verify"]["coverage"])):
