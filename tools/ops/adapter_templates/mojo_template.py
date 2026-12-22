@@ -3723,7 +3723,7 @@ def cross_language_mojo(plans, estimators):
     function_call; every digest is the core's (Member.digest, the function digest)."""
     cases = cross_language.cases(plans)
     # audit w682d: the functions that write an array they are given (the manifest's "inplace")
-    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
+    writes = {f["path"] for f in plans.get("functions") or [] if any(a.get("inplace") for a in f.get("arrays") or [])}
     offered = {e["name"]: e for e in estimators}
     structs = sorted({mojo_name(c["estimator"], "estimator") for c in cases
                       if c["kind"] in ("estimator", "attribute") and c["estimator"] in offered})

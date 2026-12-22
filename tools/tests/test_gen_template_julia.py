@@ -542,7 +542,7 @@ def test_label_sets_are_one_positional_vector_of_block_entries_y():
     assert "_M_Est_transform = _Method(" in text and 'rich = _Rich(' in text
 
 
-LAYERS = {"name": "layers", "doc": "L.", "value": "list|None", "default": None, "keyword_only": False}
+LAYERS = {"name": "layers", "doc": "L.", "value": "estimator_list|None", "default": None, "keyword_only": False}
 ALPHA = {"name": "alpha", "doc": "A number.", "value": "float", "default": 1.0, "keyword_only": True}
 
 
