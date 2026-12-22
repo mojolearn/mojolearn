@@ -1,0 +1,23 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -1483,7 +1483,8 @@
+     for h in range(hs, he):
+         for w in range(ws, we):
+             acc = ftz(acc + ftz(x.unsafe_load((nc * H + h) * W + w)))
+-    dst.unsafe_store(i, ftz(identical_div(acc, Float32((he - hs) * (we - ws)))))
++    # SABOTAGE w699b-cnn-adapt-avg-divisor (lane w699b): the window sum over its size plus one (both columns)
++    dst.unsafe_store(i, ftz(identical_div(acc, Float32((he - hs) * (we - ws) + 1))))
+ 
+ 
+ # lane fix-n1-lm-neural (2026-10-04, audit B9), IDENTICAL only, every column:
+@@ -1567,7 +1567,8 @@
+     var acc = Float32(0)
+     for b in range(nb):
+         acc = ftz(acc + part.unsafe_load(i * NB + b))
+-    dst.unsafe_store(i, ftz(identical_div(acc, Float32(cnt))))
++    # SABOTAGE w699b-cnn-adapt-avg-divisor (lane w699b): the same after the block partials (both columns)
++    dst.unsafe_store(i, ftz(identical_div(acc, Float32(cnt + 1))))
+ 
+ 
+ @always_inline

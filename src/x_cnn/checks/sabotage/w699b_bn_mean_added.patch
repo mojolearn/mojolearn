@@ -1,0 +1,13 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -795,7 +795,8 @@
+     """y = ((x - mean) * invstd) * gamma + beta, each product pinned."""
+     var C = _g(p, 1); var HW = _g(p, 2)
+     var c = (i // HW) % C
+-    var xhat = ftz(identical_mul(ftz(ftz(x.unsafe_load(i)) - aux.unsafe_load(_bn(aux, BN_MEAN, c, C))),
++    # SABOTAGE w699b-cnn-bn-mean-added (lane w699b): the channel mean added, not subtracted (both columns)
++    var xhat = ftz(identical_mul(ftz(ftz(x.unsafe_load(i)) + aux.unsafe_load(_bn(aux, BN_MEAN, c, C))),
+                                  aux.unsafe_load(_bn(aux, BN_INVSTD, c, C))))
+     dst.unsafe_store(i, ftz(ftz(identical_mul(xhat, aux.unsafe_load(_bn(aux, BN_GAMMA, c, C))))
+                             + aux.unsafe_load(_bn(aux, BN_BETA, c, C))))

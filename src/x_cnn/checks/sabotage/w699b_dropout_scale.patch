@@ -1,0 +1,13 @@
+diff --git a/x_cnn/ops.mojo b/x_cnn/ops.mojo
+--- a/x_cnn/ops.mojo
++++ b/x_cnn/ops.mojo
+@@ -1209,7 +1209,8 @@
+     var thresh = (UInt64(UInt32(p.unsafe_load(5))) << 16) | UInt64(UInt32(p.unsafe_load(6)))
+     var m = Float32(0)
+     if UInt64(u) >= thresh:
+-        m = ftz(identical_div(Float32(1), ftz(Float32(1) - hyper.unsafe_load(0))))
++        # SABOTAGE w699b-cnn-dropout-scale (lane w699b): a kept channel scaled by 2 / (1 - p) (both columns)
++        m = ftz(identical_div(Float32(2), ftz(Float32(1) - hyper.unsafe_load(0))))
+     return m
+ 
+ 
