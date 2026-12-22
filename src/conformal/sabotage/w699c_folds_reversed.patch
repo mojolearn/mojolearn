@@ -1,0 +1,15 @@
+diff --git a/conformal/words.mojo b/conformal/words.mojo
+--- a/conformal/words.mojo
++++ b/conformal/words.mojo
+@@ -361,8 +361,9 @@
+     var r = n % n_splits
+     var border = r * (q + 1)
+     if p < border:
+-        return p // (q + 1)
+-    return r + (p - border) // q
++        return n_splits - 1 - p // (q + 1)
++    # SABOTAGE w699c-conformal-folds-reversed (lane w699c): the runs are numbered from the last
++    return n_splits - 1 - (r + (p - border) // q)
+
+
+ # ---------------------------------------------------------------- cross-conformal
