@@ -446,8 +446,10 @@ test_that("a refused set_params leaves the state", {
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
 
-# THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-# reach it in its word (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+# THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+# ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element
+# dtype from its descriptor as the core does (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was
+# read as float32; the glue's copy of the words is deleted)
 test_that("the sizing call carries each array's dtype", {
   for (case in list(list(matrix(c(TRUE, FALSE, FALSE, TRUE, TRUE, TRUE), nrow = 2), "BOOL", "rank=2 shape=2x3"),
                     list(c(1, 2, 3, 4), "F64", "rank=1 shape=4"), list(c(1L, 2L), "I32", "rank=1 shape=2"))) {
