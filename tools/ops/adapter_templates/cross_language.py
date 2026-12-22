@@ -117,20 +117,24 @@ def read_list(path=CASES_FILE):
     return entries, families
 
 
-def _f32_exact(v):
-    """True when the number is a float32 exactly (so every language's float32 of it is the same bits)."""
+def _finite(v):
+    """True for a finite number that is not -0.0 (a language whose constants have no negative zero, Go's, would send
+    +0.0 for it: the same literal must be the same bits in every language)."""
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return False
-    if isinstance(v, float) and not math.isfinite(v):
-        return False
-    return struct.unpack("<f", struct.pack("<f", float(v)))[0] == float(v)
+    return math.isfinite(v) and not (v == 0 and math.copysign(1.0, float(v)) < 0)
+
+
+def _f32_exact(v):
+    """True when the number is a float32 exactly (so every language's float32 of it is the same bits)."""
+    return _finite(v) and struct.unpack("<f", struct.pack("<f", float(v)))[0] == float(v)
 
 
 def _value(kind, value):
     """(kind, value) of a construct or function value, or None when it is not a plain value."""
     if kind == "int" and isinstance(value, int) and not isinstance(value, bool):
         return ("int", int(value))
-    if kind == "float" and isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+    if kind == "float" and _finite(value):
         return ("float", float(value))
     if kind == "bool" and isinstance(value, (bool, int)):
         return ("bool", bool(value))
@@ -283,8 +287,8 @@ def _function_case(name, target, plans):
             return None, "array %s holds %d values, not its shape's" % (key, len(data))
         if dtype == "F32" and not all(_f32_exact(x) for x in data):
             return None, "array %s holds a value not exact in float32" % key
-        if dtype == "F64" and not all(isinstance(x, (int, float)) and math.isfinite(x) for x in data):
-            return None, "array %s holds a value that is not a finite number" % key
+        if dtype == "F64" and not all(_finite(x) for x in data):
+            return None, "array %s holds a value that is not a finite number (or is -0.0)" % key
         if dtype in ("I32", "I64") and not all(isinstance(x, int) or float(x).is_integer() for x in data):
             return None, "array %s holds a value that is not an integer" % key
         data = [int(x) for x in data] if dtype in ("I32", "I64") else [float(x) for x in data]
