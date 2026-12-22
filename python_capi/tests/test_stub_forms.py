@@ -3711,14 +3711,22 @@ def test_a_frozen_distribution_makes_its_function_forms_call():
     want = last_call()
     ml.stats.t(3.0, loc=0.5, device="cpu").ppf(0.25)
     assert last_call() == want and want.startswith("function stats.t.ppf\n")
-    assert frozen.args == (1.0, 2.0) and frozen.kwds == {"device": None}
+    # audit w656a: args and kwds AS GIVEN, as SciPy's rv_frozen holds them (norm(1.0, scale=2.0).args is (1.0,))
+    assert frozen.args == (1.0,) and frozen.kwds == {"scale": 2.0}
     assert frozen.dist is ml.stats.norm and callable(ml.stats.norm) and callable(ml.stats.norm.cdf)
-    assert ml.stats.t(3.0).args == (3.0, 0, 1)
-    for name in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf"):
+    assert ml.stats.t(3.0).args == (3.0,) and ml.stats.t(3.0).kwds == {}
+    # audit w656a: logcdf and logsf joined (function forms of the one tail body), the same call as the function form
+    ml.stats.norm.logcdf(x, 1.0, 2.0)
+    want = last_call()
+    frozen.logcdf(x)
+    assert last_call() == want and want.startswith("function stats.norm.logcdf\n")
+    for name in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf"):
         assert callable(getattr(frozen, name)), name
-    for name in ("rvs", "mean", "var", "std", "median", "interval", "logcdf", "logsf", "support", "stats"):
+    for name in ("rvs", "mean", "var", "std", "median", "interval", "support", "stats"):
         assert not hasattr(frozen, name), name
     with pytest.raises(TypeError):
         ml.stats.t()  # df is required, as SciPy's t(df)
     with pytest.raises(TypeError):
         ml.stats.norm(1.0, 2.0, 3.0)  # two positional arguments at most (loc, scale)
+    with pytest.raises(TypeError):
+        ml.stats.norm(locc=1.0)  # audit w656a: a wrong name is refused at construction, as SciPy's _parse_args
