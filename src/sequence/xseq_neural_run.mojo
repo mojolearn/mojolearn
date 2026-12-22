@@ -384,7 +384,8 @@ def xseq_run_mlp_fit(entry: XseqNeuralEntry, req: XseqMlpFitRequest, floats: Lis
         if req.n_out == 0:
             ip.append(0)  # the target-codes flag comes before the held-out count
         ip.append(n_val)
-        var more: List[Int] = [loop_words, 0, 0, 0, 0, 0, val_order, val_scores]
+        var more: List[Int] = [loop_words, progress, previous_moments, next_moments, previous_order, next_order,
+                               val_order, val_scores]
         for k in range(len(more)):  # small-loop(eight address words)
             addresses.append(more[k])
         return xseq_neural_run_call(entry, MLP_FIT, addresses, ip, floats)

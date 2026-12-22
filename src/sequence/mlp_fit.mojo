@@ -750,7 +750,7 @@ struct MLPHoldout(Copyable, Movable):
         return total / Float64(self.cols)
 
 
-def mlp_fit[E: Exec](
+def mlp_fit[E: Exec, //, EARLY: Bool = False](
     mut ex: E, net: MLPNet, X: FP, Y: FP, N_rows: Int, Pio: FP, curve: FP,
     loss_kind: Int, solver: Int, lr_sched: Int, nesterov: Bool, batch: Int, max_iter: Int,
     shuffle: Bool, seed: UInt64, n_iter_no_change: Int,
@@ -774,16 +774,22 @@ def mlp_fit[E: Exec](
     last epoch's work is done there (no synchronization added, nothing
     inside the loop); its iterations are the epochs run (`n_iter`).
     EARLY STOPPING (lane w698; scikit-learn's `_fit_stochastic` with
-    early_stopping): `n_val` > 0 held-out rows, `val_order` the address of
+    early_stopping): `EARLY` (compile time, chosen once per fit) with
+    `n_val` > 0 held-out rows, `val_order` the address of
     the N_rows float32 order words [training rows | held-out rows]. Both
     parts are gathered once, before the loop, so the loop below runs on the
     N = N_rows - n_val training rows with the statements every fit runs;
     each epoch's end then scores the held-out rows (`MLPHoldout.score`), the
     score decides the patience (below the best + tol: no improvement), the
-    best epoch's parameters are kept on the executor and returned.
-    `val_scores`: max_iter float64 words, the epochs' scores. A fit without
-    it pays one compare an epoch."""
-    var N = N_rows - n_val
+    best epoch's parameters are kept on the executor and returned (the
+    start's when no epoch had a score: every one NaN); the checkpoint's
+    moments and counters are the last epoch's, as scikit-learn's optimizer
+    keeps them, so a partial_fit continues from both. `val_scores`: max_iter
+    float64 words, the epochs' scores. The default instantiation compiles
+    none of it."""
+    var N = N_rows
+    comptime if EARLY:
+        N = N_rows - n_val
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
     # The removed refusal lives here, not in core/six_lane_experiment_guards.mojo: a core line rebuilds 76 bindings (rebuild fence).
@@ -830,12 +836,13 @@ def mlp_fit[E: Exec](
     var P = ex.alloc(np_)
     ex.upload(P, Pio, np_)
     # EARLY STOPPING: the two parts on the executor, the held-out score's storage and the best epoch's parameters
-    # (np_ words; one word each for a fit without it)
+    # (np_ words, the start's until an epoch is the best: scikit-learn's _best_coefs)
     var held = List[MLPHoldout]()
-    var Pbest = ex.alloc(np_ if n_val > 0 else 1)
+    var Pbest = dummy_ptr()
     var best_score = -inf[DType.float64]()
-    var scores = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)
-    if n_val > 0:
+    comptime if EARLY:
+        Pbest = ex.alloc(np_)
+        ex.upload(Pbest, Pio, np_)
         var dorder = ex.alloc(N_rows)
         ex.upload(dorder, FP(unsafe_from_address=val_order), N_rows)
         var tX = ex.alloc(N * D)
@@ -1091,10 +1098,10 @@ def mlp_fit[E: Exec](
             curve.unsafe_store(it, Float32(loss))
         n_iter = it + 1
         t_samples += N
-        if n_val > 0:
+        comptime if EARLY:
             # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
             var score = held[0].score(ex, net, P)
-            scores[it] = score
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[it] = score
             if score < best_score + tol:
                 no_imp += 1
             else:
@@ -1105,10 +1112,11 @@ def mlp_fit[E: Exec](
                 cp.p0 = P
                 cp.p1 = Pbest
                 ex.launch[OP_COPY](cp, np_)
-        elif loss > best - tol:
-            no_imp += 1
         else:
-            no_imp = 0
+            if loss > best - tol:
+                no_imp += 1
+            else:
+                no_imp = 0
         if loss < best:
             best = loss
         if solver == SOLVER_SGD and lr_sched == LR_INVSCALING:
@@ -1123,7 +1131,7 @@ def mlp_fit[E: Exec](
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     # lane ag-fusion: return the tape's storage now, not at the end of ex
     tape.release(ex)
-    if n_val > 0 and best_score > -inf[DType.float64]():
+    comptime if EARLY:
         P = Pbest  # restore the best epoch's parameters (scikit-learn's _best_coefs)
     if progress_address:
         var saved = FP(unsafe_from_address=next_moments)
