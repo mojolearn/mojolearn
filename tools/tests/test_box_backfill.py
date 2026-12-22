@@ -293,13 +293,27 @@ def test_the_plan_counts_the_check_programs_and_compares_the_boxes(tmp_path, cap
     # three programs of 455 s on 2 cores: 910 s; the cap ceil(910 / 60) + 20
     assert ("PLAN checks host (priority 1): 3 check programs, 1365 compiler seconds recorded; 2 never measured, counted "
             "at 455 s each: resident,shared_0, longest stats 455 s; done at about 15 min") in out
-    assert "PLAN boxes: one box (only the host library's work is planned)" in out and out.rstrip().endswith("CAP 36")
-    # the same set for sm_80 too (priority 3): one box 1365 s, two boxes 910 s; more than 1.25 x apart: two
+    assert "PLAN boxes: one box (no GPU-target library to put on another box)" in out and out.rstrip().endswith("CAP 36")
+    # the same set for sm_80 too (priority 3): it runs in the tier on the host library's box (no tier compiles the fast
+    # programs without it), so it never moves to a second box: 6 programs of 455 s on 2 cores, 1365 s
     assert sched.main(["plan", "--cores", "2", "--only", "--staging-s", "0", "--margin", "1",
                        "--programs", f"host:{plan}", "--programs", f"sm_80:{plan}"]) == 0
     out = capsys.readouterr().out
     assert "PLAN checks sm_80 (priority 3): 3 check programs" in out
-    assert "PLAN boxes: one box 23 min of compiles; two boxes 15 min" in out and "recommended: 2" in out
+    assert "PLAN boxes: one box (no GPU-target library to put on another box)" in out and "CAP 43" in out
+    # THE BOXES by hand, one core a box: the host library 100 s and its programs 100 s on cpc1, the sm_80 library's
+    # two units of 100 s on cpc2: one box 400 s, two 200 s, three 200 s; 400 is past 1.25 x 200: two boxes
+    builds = [("host identical", 0, {"a": (100.0, True)}), ("checks host", 1, {"p": (100.0, True)}),
+              ("sm_80 fast", 2, {"x": (100.0, True), "y": (100.0, True)})]
+    lines, pick = sched.plan_boxes(builds, ["host", "host", "sm_80"], 1)
+    assert pick == 2 and lines[0].startswith("PLAN boxes: one box 7 min of compiles; two boxes 3 min (cpc1: ")
+    assert lines[0].endswith("three boxes 3 min (cpc2, cpc3: one GPU-target library each); recommended: 2 (the fewest "
+                             "within 1.25x of the shortest)")
+    # a second box that saves less than a fifth is not rented: the host's work 400 s, sm_80's 50 s: one box 450 s,
+    # two 400 s, and 450 <= 1.25 x 400
+    _lines, pick = sched.plan_boxes([("host identical", 0, {"a": (400.0, True)}), ("sm_80 fast", 2, {"x": (50.0, True)})],
+                                    ["host", "sm_80"], 1)
+    assert pick == 1
     # the box's record when a set has no plan yet: each program's newest row, the GPU column's for each fast target
     record = tmp_path / "compile-costs.tsv"
     record.write_text("cpu/front\tgroup\tstats\t400\t510000\ta,b\ncpu/front\tgroup\tstats\t455\t510000\ta,b\n"

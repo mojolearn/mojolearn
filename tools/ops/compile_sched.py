@@ -1054,10 +1054,12 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
 #: unmeasured estimate (90 s for a program that took 3,810).
 UNMEASURED_PROGRAM_S = 3000.0
 PROGRAM_PRIORITY = {"host": PRIORITY_CHECK_PROGRAMS}
-#: THE BOXES (audit w670a): the plan also simulates the same work split over two boxes (cpc1 the host library, its
-#: check programs and the tests; cpc2 the GPU-target libraries and fast sets) and three (one per target, as
-#: tools/cpu_central.sh --box cpc1..cpc3 runs them) and recommends the fewest boxes whose wall is within BOX_SLACK of the
-#: shortest: a second box is worth renting only when it shortens the wall by more than a fifth
+#: THE BOXES (audit w670a): the plan also simulates the same work split as tools/cpu_central.sh --box cpc1..cpc3 can
+#: run it: two boxes (cpc1 the tier on the host library: its library, every check program set and the tests; cpc2 the
+#: compile tier of both GPU-target libraries) and three (cpc2 and cpc3 one GPU-target library each). The fast check
+#: programs stay on cpc1: no tier compiles them without the host library (cpu_central.sh check: "without host only the
+#: compile tier"). It recommends the fewest boxes whose wall is within BOX_SLACK of the shortest: a second box is worth
+#: renting only when it shortens the wall by more than a fifth
 BOX_SLACK = 1.25
 
 
@@ -1132,12 +1134,12 @@ def plan_boxes(builds, targets, cores):
     walls = {1: wall([builds]), 2: wall([host, rest]),
              3: wall([host] + [[b for b, t in zip(builds, targets) if t == x] for x in sorted(set(targets) - {"host"})])}
     if not rest:
-        return ["PLAN boxes: one box (only the host library's work is planned)"], 1
+        return ["PLAN boxes: one box (no GPU-target library to put on another box)"], 1
     best = min(walls.values())
     pick = min(n for n, w in walls.items() if w <= BOX_SLACK * best)
-    return ["PLAN boxes: one box %d min of compiles; two boxes %d min (cpc1: the host library, its check programs and "
-            "the tests; cpc2: the GPU-target libraries and fast check programs); three boxes %d min (one per target); "
-            "recommended: %d (the fewest within %.2fx of the shortest)" % (
+    return ["PLAN boxes: one box %d min of compiles; two boxes %d min (cpc1: the tier with the host library, every "
+            "check program set and the tests; cpc2: the compile tier of the GPU-target libraries); three boxes %d min "
+            "(cpc2, cpc3: one GPU-target library each); recommended: %d (the fewest within %.2fx of the shortest)" % (
                 round(walls[1] / 60), round(walls[2] / 60), round(walls[3] / 60), pick, BOX_SLACK)], pick
 
 
@@ -1214,7 +1216,7 @@ def cmd_plan(a):
             continue
         builds.append(("checks %s" % target, PROGRAM_PRIORITY.get(target, PRIORITY_FAST_PROGRAMS),
                        program_seconds(progs)))
-        targets.append(target)
+        targets.append("host")   # (THE BOXES: every program set runs in the tier on the host library's box)
     lines, cap = plan_text(builds, a.cores, a.tests_s, a.staging_s, a.margin)
     for line in lines:
         print(line)

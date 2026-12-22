@@ -147,6 +147,10 @@
 #              compiles on one 32-core box and about 24 on three (each box then waits on its longest unit), so the
 #              second and third box are rented only when one box's planned compile wall is well past its longest unit
 #              (a cold history, a much larger unit map). Every box rented is reported with its busy cores of total.
+#              Audit w670a: the plan also counts the check programs (the box's record of their compiles; a tier's job
+#              raises its cap as each set's own plan is written) and prints `PLAN boxes:` one, two (cpc2: the compile
+#              tier of the GPU-target libraries) and three boxes' walls with the recommended count; the check programs,
+#              the fast ones included, stay with the tier on cpc1.
 #
 # Parallel plan: one box of >= 32 vCPU at CPC_MIN_RAM_PER_VCPU=8 GB a vCPU (2026-11-20: on 32 vCPU / 64 GB the
 # memory-admitted parse groups, 5-15 GiB each, kept 3.5 of 32 cores busy). Check jobs at once (queue slots) = the box's
