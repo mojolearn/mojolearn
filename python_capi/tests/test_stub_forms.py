@@ -2403,6 +2403,26 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
 
 
+def test_torch_group_dicts_are_the_construction_groups_with_counts():
+    # lane w667 (task O): torch's params=[{'params': [...], 'lr': ...}] is the construction's `groups` (each dict with
+    # its arrays' count, the core lifting it into a ParamGroup) and the arrays in group order; add_param_group's dict
+    # gives its arrays and a list of one dict with their count
+    a, b, c = np.zeros(2, np.float32), np.ones(3, np.float32), np.ones(1, np.float32)
+    params, groups = rt._groups_of([{"params": [a, b], "lr": 0.1}, {"params": c}], None)
+    assert params[0] is a and params[1] is b and params[2] is c and len(params) == 3
+    assert groups == [{"params": 2, "lr": 0.1}, {"params": 1}]
+    plain, none = rt._groups_of([a, b], None)
+    assert plain[0] is a and plain[1] is b and none is None
+    try:
+        rt._groups_of([{"params": [a]}], [{"params": 1}])
+        raise AssertionError("groups given both ways were taken")
+    except TypeError as e:
+        assert "not both" in str(e)
+    assert rt._group_arrays({"params": [a, b]})[1] is b and rt._group_arrays({"params": c})[0] is c
+    assert rt._group_value({"params": [a, b], "lr": 0.5}) == [{"params": 2, "lr": 0.5}]
+    assert rt._group_value({"lr": 0.5}) == [{"lr": 0.5}]
+
+
 def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
     fields = {"d.a%2Eb": 1.0, "d.%s7": 2.0, "d.%i-1": 3.0, "d.%r0%2E5": 4.0, "d.%T": 5.0, "d.%N": 6.0, "d.3": 7.0,
               "d.x%25y": 8.0, "@nesting": ["e", "f.g"], "@nesting_forms": [3, 3], "@nesting_counts": [0, 0]}
