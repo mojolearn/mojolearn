@@ -370,7 +370,9 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   ImportedProgram; autograd/session_member.mojo SESSION_Q_PROGRAM_IO_LAYOUT): RESULT fields `inputs` / `outputs`
   int64 (n, 12) rows [rank, extents 0..7, MOJOLEARN_DTYPE_* (0 float32, 2 int32), element bytes 4, byte count] and
   `input_names` / `output_names` TEXT (a Program's input0 ... / output0 ...); member case
-  capi/tests/member_cases_w683_device.json (MNIST-12's rows worked by hand). (2) OUTPUTS BY AN EXPLICIT WORD, the
+  capi/tests/member_cases_catalog_import.json (MNIST-12's rows worked by hand; audit w683a folded lane w683's own case
+  file into it and DELETED `ImportedProgram.io`, the JSON duplicate, in every language: Python's `inputs` / `outputs`
+  are built from io_layout, docs/TOMBSTONES.md). (2) OUTPUTS BY AN EXPLICIT WORD, the
   array block form unchanged (no struct layout changed): a device run's block is the n_in inputs; a caller's own
   outputs follow, EACH MARKED MOJOLEARN_ARRAY_INOUT (the existing "the core writes this array" bit) beside
   MOJOLEARN_LAYOUT_DEVICE in its dtype word (`_out_tail`: one bit test when there are none); none given: the core
@@ -396,7 +398,16 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   `_max_empty` and MAX's DType check. Verdict on the CPU: checks/native_tests/interchange_check.mojo
   `test_a_device_field_out_as_dlpack_and_freed_once` (made-up device words: export words, refusals, the free once in
   either release order). Not written here: a GPU verify test of the device run and its fault arms (L5's row: the C
-  runner has no device memory to start from and verify's C path has no DLPack form; the arms need that test).
+  runner has no device memory to start from; the arms need that test).
+  AUDITED AND FIXED by lane w683a (2026-12-23): the DLPack entry is now judged by verify on EVERY column without a
+  device (core/verify_types.mojo VERIFY_ARRAY_DLPACK, "dlpack": true on a function lane's array: a kDLCPU
+  DLManagedTensor over the lane's bytes with byte_offset 8, described through mojolearn_dlpack_describe, the verify's
+  24th C entry; lane identity.dlpack-in.array-astype.f64-to-i32 in core/schema/verify_lanes.d/dlpack_in.json, same_as
+  the plain array's lane; fault arm coverage-dlpack-byte-offset-dropped). The RESULT directory (mojolearn_result_fields
+  / _read) answers a device field's byte count and address 0, so every language's generic reader falls back to the
+  by-name read the core refuses in words (one place); a core-allocated run with no RESULT asked is refused before any
+  allocation. The device copies stay (the executor's buffer registry and pool refuse a foreign slot, not the API:
+  autograd/program_device_execution.mojo, the note above `_OwnedBytes`); L6 measures them.
   FOR L4, per language, the struct each fills and the calls it makes: INPUT: the framework's DLPack export
   (`DLManagedTensor *`, or `DLManagedTensorVersioned *` with MOJOLEARN_DLPACK_VERSIONED) -> `mojolearn_dlpack_describe`
   into 22 int64 words + 4 info words -> those words' address in the array block with info[0] (LAYOUT_DEVICE | dtype)
@@ -422,6 +433,25 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   (owed to the first GPU run: a lane whose inputs the core verify places in device arrays it lends to the program's
   run, n_in and n_in + n_out forms, same digest as the host run; its fault arm a sabotage of
   `program_device_execution.mojo`'s output copy).
+  EXACTLY WHAT L5 ADDS FOR THE DEVICE RUN (written by audit lane w683a, 2026-12-23; the CPU half, the DLPack entry, is
+  done: verify lane identity.dlpack-in.array-astype.f64-to-i32 and arm coverage-dlpack-byte-offset-dropped):
+  (a) core/verify_types.mojo: a VerifyArray form VERIFY_ARRAY_DEVICE (-12) and its generator word ("device": true,
+  tools/ops/gen_verify_table.py `array_line`, beside "dlpack"); core/verify_run.mojo: for such an array on a GPU column,
+  the bytes uploaded ONCE into a buffer of the library's own device context (the verify's, not the program's), lent to
+  the run as a `mojolearn_device_array` (22 words: data, dtype, rank, vendor CUDA 2 / HIP 3, ordinal 0, stream 0,
+  extents, byte strides) with MOJOLEARN_LAYOUT_DEVICE | dtype; on the CPU and Apple columns the lane reads SKIPPED in
+  the listing's words (a device form there is refused by design: device_input's "CPU library" and Metal refusals).
+  (b) two lanes per program, both `same_as` the host run of the same packaged model (identity.models-catalog.mnist-12-
+  run's inputs): `identity.device-run.mnist-12.core-outputs` (no output arrays: the RESULT's device field exported by
+  mojolearn_result_dlpack, its bytes downloaded once for the digest by the verify, the export's deleter called, then
+  mojolearn_result_free: the free counted once) and `identity.device-run.mnist-12.inout` (one MOJOLEARN_ARRAY_INOUT |
+  LAYOUT_DEVICE output array per program output, sized from io_layout's `outputs` rows).
+  (c) arms in tools/identity_lanes/coverage_sabotage.tsv, side gpu: `coverage-device-run-output-copy-skipped`
+  (autograd/program_device_execution.mojo: the output enqueue_copy dropped: both lanes MOVED) and
+  `coverage-device-field-free-skipped` (core/result_store.mojo result_drop: the header callback not called; caught by
+  a device-memory count the core-outputs lane reads before and after its free, the one check a digest cannot make).
+  (d) the C replay is unchanged (no device memory to start from); each language's device wrapper (L4) is tested by its
+  forms test over the stand-in library, never on a device.
 - L6 the measurements of item 3 (device copies; whole-device against stream synchronization) at the first GPU run
   Andrew approves.
 - L7 the container (Design 3). Files: new `src/formats/single_cell_data.mojo` (the member), a new schema family file
