@@ -94,6 +94,9 @@ struct PublicStep(Movable):
     #: slot's copy is the state after that: late-fix)
     var amsgrad: Bool
     var vmax_addr: Int
+    #: lane w701b: `p_addr` and `g_addr` are device addresses of the caller's
+    #: own CUDA / ROCm tensors (public_step `_caller_tensor_step`)
+    var caller_device: Bool
 
     def __init__(out self):
         self.j = 0
@@ -121,6 +124,7 @@ struct PublicStep(Movable):
         self.device_op = False
         self.amsgrad = False
         self.vmax_addr = 0
+        self.caller_device = False
 
 
 #: late-fix (2026-12-07): two `public_io` operations moving an amsgrad optimizer's max_exp_avg_sq between the

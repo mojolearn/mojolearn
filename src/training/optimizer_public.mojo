@@ -622,9 +622,83 @@ def _amsgrad_public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) 
                          Float32(lr64), packed, False)
 
 
+def _caller_view(ctx: DeviceContext, address: Int, n: Int) -> DeviceBuffer[DType.float32]:
+    """`n` floats of the caller's device memory at `address`, owned by the caller."""
+    return DeviceBuffer[DType.float32](
+        ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address), n, owning=False)
+
+
+def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
+    """`step` of SGD / Adam / AdamW on the caller's own CUDA / ROCm tensors
+    (lane w701b, `req.caller_device`: `p_addr` and `g_addr` device addresses):
+    each tensor copied device to device into its slice of the slot's
+    parameter and gradient buffers, the resident step with no host transfer
+    (`resident_step_io`, io 0: the device-parameter step's launches), the
+    parameters, and the gradients a max_norm clipped, copied back. Nothing
+    crosses the host but the step's three info words, and the words are the
+    host-address step's, bit for bit (the same kernels over the same
+    buffers). The state stays in the optimizer's slot, on the device."""
+    comptime if not OPT_DEVICE_PARAM_ENTRIES:
+        raise Error("RuntimeError: mojolearn optimizer: this build steps host arrays only; give the parameters "
+                    "and gradients as host arrays (PyTorch: .cpu())")
+    if req.amsgrad:
+        raise Error("RuntimeError: mojolearn optimizer: amsgrad steps host arrays; give the parameters and "
+                    "gradients as host arrays (PyTorch: .cpu())")
+    if req.p_dev:
+        raise Error("RuntimeError: mojolearn optimizer: these parameters are device tensors already; "
+                    "params_to_device is for host arrays")
+    if req.resident_wanted == 0:
+        raise Error("RuntimeError: mojolearn optimizer: device tensors need the optimizer's state on the device; "
+                    "construct it without resident=False")
+    registry_check(req)
+    sizes_check(req.g_bytes, req.j, req.n_total)
+    var hy = req.hyper
+    var h = _open_slot(ctx, plan, req, True)
+    if not _on_device(h):
+        raise Error("RuntimeError: mojolearn optimizer: this optimizer keeps its state on the host; device "
+                    "tensors need it on the device")
+    opt_dev_pair(ctx, h)
+    var pool = OPT_POOL.get_or_create_ptr()
+    var op = I32P(unsafe_from_address=req.offsets)
+    for j in range(req.j):  # driver-loop: over parameter tensors (two device copies each)
+        var off = Int(op[j])
+        var n_j = Int(op[j + 1]) - off
+        ctx.enqueue_copy(dst_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j),
+                         src_buf=_caller_view(ctx, req.p_addr[j], n_j))
+        ctx.enqueue_copy(dst_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j),
+                         src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+    var clip = hy.max_norm > 0.0
+    var lr = Float32(step_lr(req))
+    var t = req.t + 1
+    var info = List[Float32](length=3, fill=Float32(0.0))
+    var fp = info.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+    _ = resident_step_io(
+        ctx, h, 0, fp, fp, op, I32P(unsafe_from_address=req.init), fp, req.j, hy.kind, t, hy.nesterov, lr,
+        Float32(hy.beta1), Float32(hy.beta2), Float32(hy.eps), Float32(hy.weight_decay), Float32(hy.momentum),
+        Float32(hy.dampening), Float32(hy.max_norm) if clip else Float32(0.0), hy.maximize,
+    )
+    for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
+        var off = Int(op[j])
+        var n_j = Int(op[j + 1]) - off
+        ctx.enqueue_copy(dst_buf=_caller_view(ctx, req.p_addr[j], n_j),
+                         src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
+        if clip:
+            ctx.enqueue_copy(dst_buf=_caller_view(ctx, req.g_addr[j], n_j),
+                             src_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j))
+    ctx.synchronize()
+    var ran = info[0] != Float32(0.0)
+    var out = PublicStepOut(
+        t, h, True, ran, info[1] if ran else Float32(0.0), info[2] if ran else Float32(0.0), lr, -1, False,
+    )
+    _ = info^
+    return out
+
+
 def public_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) raises -> PublicStepOut:
     """`step`, `step_device` and `step_accumulated` of the public optimizers
     in one call (see the file docstring)."""
+    if req.caller_device:
+        return _caller_tensor_step(ctx, plan, req)
     comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
         # fast-kernels2: amsgrad's own route; one Bool test per step (the
         # flag was resolved at construction), nothing inside a loop
