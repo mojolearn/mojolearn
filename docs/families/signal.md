@@ -37,7 +37,8 @@ pinned arithmetic (the same words on every host); filters read their float32 rou
 Window names take SciPy 1.18's `'_periodic'` / `'_symmetric'` suffix (lane w671). Not built (refused in words,
 naming the alternative): `upfirdn` / `resample_poly` extensions other than zeros; the windows `chebwin`, `taylor`,
 `general_cosine`, `kaiser_bessel_derived`;
-`output='sos'` with `analog=True`; filter order 0; `welch(average='median')`; a callable `detrend`. Left of the plan:
+`output='sos'` with `analog=True`; filter order 0; a callable `detrend`. (`welch` / `csd` `average='median'` and `csd`
+of x and y of different shapes are served since lane w678.) Left of the plan:
 multitaper. Refused by name: symlets of order 4 and more, coiflets, biorthogonal and Meyer wavelets (their filters are
 not derived here), the periodization / smooth / antireflect modes, cwt wavelets other than morl and mexh and
 method='fft', istft along other axes than the last two, spectrogram modes other than 'psd', stft
@@ -65,6 +66,8 @@ detrending with a boundary, Pelt models other than 'l2' and custom costs.
 | CUSUM | max(0, v): v when v > 0, else +0 |
 | cwt central frequency | argmax of |DFT(psi)| over bins 1 .. n / 2 (float64 radix-2 FFT), tie -> the lowest bin |
 | Welch average | `|X_k|^2` summed over the segments ascending, / nseg, then x scale (2 scale for the doubled one-sided words); the transform is the FFT family's pinned pass |
+| Welch / csd median (lane w678) | per bin, its nseg words (csd: the real and the imaginary parts apart) in its own workspace words, a partial heap sort down to the middle rank (one fixed order of compares), the middle word or (a + b) x 0.5; NaN if one is NaN; / the float32 rounding of SciPy's bias (float64, terms ascending, made once on the host), then x scale |
+| csd of different shapes (lane w678) | each input's segments from its own lines, zeros past its end (the trend sums them in the same order); output line -> x line, y line by the broadcast strides (`csd_src_line`) |
 
 ## Comparison to run later (not run)
 
