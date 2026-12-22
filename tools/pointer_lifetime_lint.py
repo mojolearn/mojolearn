@@ -27,11 +27,15 @@ WHERE THE ADDRESS GOES. A statement `var H = <constructor>(...)`, `H = Int(...)`
 `H = [...]` or `H.append(...)` stores it in a HOLDER H (a constructor is `Int(`, a list literal, or a capitalized type
 such as `_F64P(`, `MutPointer[..](`, `XlFitRequest(`; an assignment whose right side reads through the fresh address,
 `T(unsafe_from_address=Int(..))[i]`, or calls a lower-case function stores a value, not the address; so does an
-append of a lower-case function's value, and a `String(..)` made of the bytes copies them: lane w697). Holders
+append of a lower-case function's value, a `String(..)` made of the bytes copies them, and a method's answer on a
+constructed value, `Driver(e).fit(Request(.., addr))`, or a scalar cast of a function's answer, `Float64(f(addr))`,
+is a value: lane w697). Holders
 propagate: a later `var Y = H + off`, `var Y = T(unsafe_from_address=H)`, `X[k] = H`, `X.append(H)` or a list or
 constructor holding H makes Y / X a holder, and a nested `def` (a closure: `host_parallelize(task, n)`) that names a
 holder makes the closure's name one. A holder named inside a loop that began after the address was taken is in use
-until the loop's last line. A holder's keep-alive (`_ = len(H)`, `_ = H^`) reads nothing through it: not a use.
+until the loop's last line. A holder's keep-alive (`_ = len(H)`, `_ = H^`) reads nothing through it: not a use. A
+holder's name past the block of its `var` (the next branch's own `var addresses`, a closure's local, the next loop's
+`var call`) is another variable: not a use either (`scope_end`; a `comptime` branch's body is not taken as a block).
 
 RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the address is taken at):
   ptr-outlives-owner  a holder is named on a later line than the owner's last named use (`_ = len(OWNER)`,
@@ -108,7 +112,7 @@ _RECAST = re.compile(r"\s*(?:[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_orig
 #: lane w697 (2026-12-23): what follows `Int(OWNER.unsafe_ptr()` when the Int is of a VALUE loaded through the owner's
 #: own (origin-carrying) pointer, `Int(h.unsafe_ptr()[k])` / `Int(h.unsafe_ptr().unsafe_load(k))`: no address is kept
 #: (the drained status word, a count read back from a host buffer: about seventy findings of the second full run)
-_LOADED = re.compile(r"\s*(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
+_LOADED = re.compile(r"\s*(?:\.\s*bitcast\s*\[[^\]]*\]\s*\(\s*\)\s*)?(?:\[|\.\s*(?:unsafe_load|load)\s*[\[(])")
 #: lane w697: a String made of an address's bytes (`String(from_utf8=span)`, `String(StringSlice(..))`) copies them; it
 #: holds no address
 _STRING_COPY = re.compile(r"\s*String\s*\(")
@@ -121,10 +125,34 @@ _VALUE_OF = re.compile(r"\s*(?!" + _HELPER + r"\s*\()(?:[a-z_]\w*|String)\s*\(")
 _OWNING_DEREF = re.compile(r"\b(?:Optional|ArcPointer|OwnedPointer|Box)\b|(?<![\w.])(?:Unsafe)?Pointer\s*\(\s*to\s*=")
 
 
+def _method_value(rhs):
+    """Whether a right side is a method's answer on a constructed value, `Driver(entry).fit(Request(.., addr, ..))`:
+    the status or count the call answers, not the address its argument carried (lane w697)."""
+    m = re.match(r"\s*_?[A-Z]\w*\s*(?:\[[^\]]*\]\s*)?\(", rhs)
+    if not m:
+        return False
+    close = names._match_close(rhs, m.end() - 1)
+    # (a pointer's own recasts and copies hand the address on: `_F64P(..).bitcast[..]()` is still a holder)
+    return re.match(r"\s*\.\s*(?!(?:bitcast|unsafe_origin_cast|address_space_cast|unsafe_ptr|copy|offset)\b)"
+                    r"[A-Za-z_]\w*\s*[\[(]", rhs[close + 1:]) is not None
+
+
+#: lane w697: a scalar cast of a lower-case function's answer, `Float64(order_median(p, 0, m))`,
+#: `Int64(zpk2sos_unit(.., _dw(Int(ws.unsafe_ptr()))))`: a value (an address helper's answer is still an address)
+_SCALAR_OF_CALL = re.compile(r"\s*(?:Int|Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|Float16|Float32|Float64|Bool)"
+                             r"\s*\(\s*(?!" + _HELPER + r"\s*\()[a-z_]\w*\s*\(")
+
+
+def _value_rhs(rhs):
+    """A right side that is a value even though it starts like a constructor: a String copy, a method's answer on a
+    constructed value, a scalar cast of a function's answer."""
+    return bool(_STRING_COPY.match(rhs) or _SCALAR_OF_CALL.match(rhs)) or _method_value(rhs)
+
+
 def _stores(rhs):
     """Whether a right side (or an appended value) keeps an address it names: a constructor, a list literal or a
-    pointer recast, never a String (it copies the bytes) and never a lower-case function's value."""
-    return not _STRING_COPY.match(rhs) and bool(_CTOR.match(rhs) or _RECAST.match(rhs))
+    pointer recast, never a String (it copies the bytes), a method's answer or a lower-case function's value."""
+    return not _value_rhs(rhs) and bool(_CTOR.match(rhs) or _RECAST.match(rhs))
 
 
 @functools.lru_cache(maxsize=None)
@@ -204,7 +232,7 @@ def _holder_of_take(stmt):
             return None
         return target if _stores(rhs) else None
     m = _APPEND.match(stmt)
-    if m and not _DEREF.search(stmt) and not _VALUE_OF.match(stmt[m.end():]):
+    if m and not _DEREF.search(stmt) and not (_VALUE_OF.match(stmt[m.end():]) or _value_rhs(stmt[m.end():])):
         return m.group(1)
     return None
 
@@ -220,7 +248,7 @@ def _derived(stmt, held):
         carried = [h for h in held if _carries(rhs, h)]
         if not carried:
             return None
-        if (_CTOR.match(rhs) and not _STRING_COPY.match(rhs)) or any(
+        if (_CTOR.match(rhs) and not _value_rhs(rhs)) or any(
                 re.match(r"\s*" + re.escape(h) + r"\s*(?:[-+].*)?$", rhs, re.S) for h in carried):
             return target
         return None
@@ -229,7 +257,7 @@ def _derived(stmt, held):
         arg = stmt[m.end():]
         # lane w697: `out.append(f(h))` appends a lower-case function's value and `out.append(String(..h..))` a copy:
         # neither keeps the address (an offset `h + 4 * k`, a constructor or a list still does)
-        if not _VALUE_OF.match(arg) and any(_carries(arg, h) for h in held):
+        if not (_VALUE_OF.match(arg) or _value_rhs(arg)) and any(_carries(arg, h) for h in held):
             return m.group(1)
     return None
 
@@ -282,6 +310,7 @@ class _Function:
 
     def __init__(self, lines, depths, lo, hi):
         self.stmts = _statements(lines, depths, lo, hi)
+        self.lines = lines
         self.text = {s: "\n".join(lines[s:e + 1]) for s, e in self.stmts}
         self.loops, self.closures, self.owners, self.aliases = [], [], {}, {}
         self.deref_aliases = set()  # `ref R = OWNER[]...`: R is reached through the pointer OWNER
@@ -311,34 +340,79 @@ class _Function:
             return False
         return not _OWNING_DEREF.search(self.text[self.owners[owner]])
 
-    def spread(self, base, after):
+    def spread(self, base, after, intro=None):
         """`base` and every name that carries it after statement start `after`: derived holders and the closures that
-        name one, to a fixed point."""
-        held, grown = set(base), True
+        name one, to a fixed point. `intro` (when given) gets each derived holder's first carrying statement."""
+        held, grown, bounds = set(base), True, {}
+
+        def live(s):
+            # the holders statement s can name: with `intro`, not past the block of a holder's `var` (scope_end)
+            if intro is None:
+                return held
+            for h in held:
+                if h in intro and h not in bounds:
+                    bounds[h] = self.scope_end(h, intro[h])
+            return {h for h in held if bounds.get(h) is None or s < bounds[h]}
+
         while grown:
             grown = False
             for s, _e in self.stmts:
                 if s <= after:
                     continue
-                d = _derived(self.text[s], held)
+                d = _derived(self.text[s], live(s))
                 if d and d not in held:
                     held.add(d)
                     grown = True
+                    if intro is not None:
+                        intro.setdefault(d, s)
             for cs, ce, cname in self.closures:
                 if cs > after and cname not in held and any(
-                        _named(self.text[s], h) for s, _e in self.stmts if cs <= s <= ce for h in held):
+                        _named(self.text[s], h) for s, _e in self.stmts if cs <= s <= ce for h in live(s)):
                     held.add(cname)
                     grown = True
         return held
 
-    def last_use(self, held, take_start, take_end):
+    def scope_end(self, name, at):
+        """The first statement past the block of the `var name` that statement `at` sees (the latest one at or before
+        it), or None (no such `var`: an argument, a closure; or the block runs to the function's end). Mojo's `var` is
+        block-scoped: a later `name` past that block is ANOTHER variable (the next branch's own `var addresses`, a
+        closure's local, the next loop's `var call`), never a use of this one (lane w697)."""
+        decl = None
+        pattern = re.compile(r"^[ \t]*var[ \t]+" + re.escape(name) + r"\b")
+        for s, _e in self.stmts:
+            if s > at:
+                break
+            if pattern.match(self.lines[s]):
+                decl = s
+        if decl is None:
+            return None
+        ind = _indent(self.lines[decl])
+        opener = None
+        for s, _e in self.stmts:
+            if s >= decl:
+                break
+            if _indent(self.lines[s]) < ind:
+                opener = s
+        if opener is not None and re.match(r"^[ \t]*comptime\b", self.lines[opener]):
+            return None  # a compile-time branch's body: not followed as a block of its own
+        for s, _e in self.stmts:
+            if s > at and _indent(self.lines[s]) < ind:
+                return s
+        return None
+
+    def last_use(self, held, take_start, take_end, intro=None):
         """The position through which the holders are in use (a line; + 0.5 when a loop that began after the take holds
-        the use), or None when nothing names them after the take."""
+        the use), or None when nothing names them after the take. With `intro` (holder -> the statement that made it
+        one), a holder is not followed past the block of its `var` (`scope_end`)."""
+        bounds = {h: self.scope_end(h, intro[h]) for h in held if intro and h in intro}
         best = None
         for s, e in self.stmts:
-            if s <= take_end or not any(_named(self.text[s], h) for h in held):
+            if s <= take_end:
                 continue
-            if any(_keep_alive(h).match(self.text[s]) for h in held):
+            live = [h for h in held if bounds.get(h) is None or s < bounds[h]]
+            if not any(_named(self.text[s], h) for h in live):
+                continue
+            if any(_keep_alive(h).match(self.text[s]) for h in live):
                 continue  # lane w697: `_ = len(H)` names the address list, it reads nothing through it
             pos = float(e)
             for ls, le in self.loops:
@@ -399,13 +473,13 @@ def analyze(path, text):
             stmt = fn.text[s]
             for m in _TAKE.finditer(stmt):
                 group = next(g for g in (1, 3, 5, 7) if m.group(g))
-                base, path = m.group(group), m.group(group + 1) or ""
+                base, reach = m.group(group), m.group(group + 1) or ""  # the owner and its path (`[].words`)
                 owner = fn.aliases.get(base, base)
                 if owner == "self" or owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
                     continue
                 if group == 1 and _LOADED.match(stmt, m.end()):
                     continue  # lane w697: Int() of a value loaded through the owner's own pointer, not an address
-                if fn.through_pointer(base, owner, path):
+                if fn.through_pointer(base, owner, reach):
                     continue  # lane w697: the owner is a pointer; the storage is its pointee's
                 seen.add((s, owner))
                 life, life_line, moved = fn.owner_life(owner, s, e)
@@ -421,8 +495,9 @@ def analyze(path, text):
                                       f"before the call reads it (AGENTS.md part 6); name it again after the "
                                       f"statement (`_ = len({owner})`)"))
                     continue
-                held = fn.spread({holder}, s)
-                use = fn.last_use(held, s, e)
+                intro = {holder: s}
+                held = fn.spread({holder}, s, intro)
+                use = fn.last_use(held, s, e, intro)
                 if use is None:
                     continue
                 grown = fn.grows(owner, e, int(use))

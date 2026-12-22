@@ -184,6 +184,125 @@ def test_an_address_helper_is_a_take():
     assert found(kept) == []
 
 
+# lane w697 (2026-12-23): the rule changes from the triage of the second full run. Each planted text that must stay
+# silent has a twin that must still be flagged.
+
+# A. a VALUE loaded through the owner's own pointer is not an address (the drained status word, a read-back count)
+LOADS = (
+    "def read_status(ctx: DeviceContext) raises -> Int:\n"
+    "    var h = ctx.enqueue_create_host_buffer[DType.int32](2)\n"
+    "    ctx.synchronize()\n"
+    "    var v = Int(h.unsafe_ptr()[1])\n"
+    "    var w = Int(h.unsafe_ptr().unsafe_load(0))\n"
+    "    var b = Int(h.unsafe_ptr().bitcast[Int64]()[])\n"
+    "    _ = h^\n"
+    "    return v + w + b\n"
+)
+
+
+def test_a_loaded_value_is_not_an_address():
+    assert found(LOADS) == []
+    # the read through a FRESH address (`Int(out.unsafe_ptr())` handed to a pointer type) is still a take
+    assert found(READ_BEFORE) == [(PATH, 4, "addr-in-call", "read.out")]
+
+
+# B. a take through a pointer local (`slot[]`, a `ref` through it) reaches storage the function does not own
+SLOT = (
+    "def words_at() raises -> Int:\n"
+    "    var slot = _SLOT.get_or_create_ptr()\n"
+    "    var words = _WordPtr(unsafe_from_address=Int(slot[].words.unsafe_ptr()))\n"
+    "    ref entry = slot[].entries[0]\n"
+    "    var first = Int(entry.data.unsafe_ptr())\n"
+    "    return Int(Atomic.load(words)) + first\n"
+)
+# an owning wrapper's `[]` is the local's own value: still followed
+OWNED = (
+    "def first(n: Int) raises -> Int:\n"
+    "    var held = ArcPointer(List[Int](length=n, fill=0))\n"
+    "    var at = Int(held[].unsafe_ptr())\n"
+    "    return _IntP(unsafe_from_address=at)[0]\n"
+)
+
+
+def test_a_take_through_a_pointer_local_is_not_the_locals():
+    assert found(SLOT) == []
+    assert found(OWNED) == [(PATH, 3, "ptr-outlives-owner", "first.held")]
+
+
+# C. the address list's own keep-alive reads nothing through it
+LISTED = (
+    "def call_all(n: Int) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    var ptrs: List[Int] = [Int(a.unsafe_ptr())]\n"
+    "    run(ptrs)\n"
+    "    _ = len(a)\n"
+    "    _ = len(ptrs)\n"
+)
+LISTED_LATE = LISTED.replace("    run(ptrs)\n    _ = len(a)\n", "    _ = len(a)\n    run(ptrs)\n")
+
+
+def test_a_holders_keep_alive_is_not_a_use():
+    assert found(LISTED) == []
+    assert LISTED_LATE != LISTED
+    assert found(LISTED_LATE) == [(PATH, 3, "ptr-outlives-owner", "call_all.a")]
+
+
+# D, F, H, I. values made from an address: a function's answer appended, a String copy, a scalar cast of a function's
+# answer, a method's answer on a constructed value
+VALUES = (
+    "def scores(n: Int) raises -> List[Float64]:\n"
+    "    var b = List[UInt8](length=n, fill=0)\n"
+    "    var out = List[Float64]()\n"
+    "    out.append(score_of(Int(b.unsafe_ptr()), n))\n"
+    "    var span = Span(unsafe_ptr=_BP(unsafe_from_address=Int(b.unsafe_ptr())), length=n)\n"
+    "    var copy = String(from_utf8=span)\n"
+    "    var total = Float64(median_of(Int(b.unsafe_ptr()), n))\n"
+    "    var status = Driver(n).fit(Request(Int(b.unsafe_ptr()), n))\n"
+    "    _ = len(b)\n"
+    "    out.append(total + Float64(status))\n"
+    "    print(copy)\n"
+    "    return out^\n"
+)
+# the address itself appended (as a float word) is still kept by `out`, which is used after b's last naming
+VALUES_KEPT = VALUES.replace("    out.append(score_of(Int(b.unsafe_ptr()), n))\n",
+                             "    out.append(Float64(Int(b.unsafe_ptr())))\n")
+
+
+def test_values_made_from_an_address_hold_no_address():
+    assert found(VALUES) == []
+    assert VALUES_KEPT != VALUES
+    assert found(VALUES_KEPT) == [(PATH, 4, "ptr-outlives-owner", "scores.b")]
+
+
+# E. a holder's name past the block of its `var` is another variable (the other arm's own list)
+SCOPED = (
+    "def pick(n: Int, flag: Bool) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    if flag:\n"
+    "        var addresses: List[Int] = [Int(a.unsafe_ptr())]\n"
+    "        run(addresses)\n"
+    "        _ = len(a)\n"
+    "    else:\n"
+    "        var addresses: List[Int] = [0]\n"
+    "        run(addresses)\n"
+)
+# a holder declared at the function's level is followed past the branch that took the address
+UNSCOPED = (
+    "def pick2(n: Int, flag: Bool) raises:\n"
+    "    var a = List[Float32](length=n, fill=0.0)\n"
+    "    var at = 0\n"
+    "    if flag:\n"
+    "        at = Int(a.unsafe_ptr())\n"
+    "        _ = len(a)\n"
+    "    run(at)\n"
+)
+
+
+def test_a_name_past_its_blocks_end_is_another_variable():
+    assert found(SCOPED) == []
+    assert found(UNSCOPED) == [(PATH, 5, "ptr-outlives-owner", "pick2.a")]
+
+
 def test_the_allow_list_is_judged_with_the_name_lints_reader():
     findings = lint.analyze(PATH, TREE_BEFORE)
     allow, bad = lint.names.read_allow("ensemble/forest_fixture.mojo:ptr-outlives-owner:_tree_arrays.syy  # fixture\n")
