@@ -1830,7 +1830,22 @@ def _tns_handles(a: SessionArgs, k: Int, name: String) raises -> List[Int]:
 
 
 def _tns_keep(a: SessionArgs, k: Int) raises -> Int:
-    return -1 if a.nil(k) else a.flag(k, "keepdims")
+    return -1 if a.nil(k) else a.flag(k, "keepdim")
+
+
+def _dim_required(a: SessionArgs, k: Int, alias_k: Int, what: StaticString) raises -> Int:
+    """lane w642b (PyTorch alignment N6): a required `dim` with NumPy's `axis` as its alias (SessionArgs.alias): the
+    one integer given, or the refusal naming both. Once per call, at admission."""
+    var at = a.alias(k, alias_k, "dim", "axis")
+    if a.nil(at):
+        raise Error(String("TypeError: ") + what + "() missing the argument dim (or its NumPy name axis)")
+    return a.integer(at, "dim")
+
+
+def _dim_or(a: SessionArgs, k: Int, alias_k: Int, default: Int) raises -> Int:
+    """lane w642b (N6): an optional `dim` with the alias `axis`; `default` (torch's default) when neither is given."""
+    var at = a.alias(k, alias_k, "dim", "axis")
+    return default if a.nil(at) else a.integer(at, "dim")
 
 
 def _pool_with_indices[E: Exec & Movable & Deinitable](
@@ -1870,12 +1885,15 @@ def tns_admit[E: Exec & Movable & Deinitable](
         sink.put_int(0, "result", tns_einsum(s, _tns_text(a, 0, "equation"), _tns_handles(a, 1, "operand")))
         return
     if op == _SOP_TNS_STACK:
-        sink.put_int(0, "result", tns_stack(s, _tns_handles(a, 0, "tensor"), a.integer(1, "axis")))
+        # lane w642b (N6): torch.stack(tensors, dim=0), NumPy's axis the alias of dim (slot 2): one nil read each
+        var st_at = a.alias(1, 2, "dim", "axis")
+        sink.put_int(0, "result", tns_stack(s, _tns_handles(a, 0, "tensor"),
+                                            0 if a.nil(st_at) else a.integer(st_at, "dim")))
         return
     if op == _SOP_TNS_SLICE:
         var start = 0 if a.nil(2) else a.integer(2, "start")
         var stop = _PAST_END if a.nil(3) else a.integer(3, "stop")
-        sink.put_int(0, "result", tns_slice(s, a.integer(0, "x", 1), a.integer(1, "axis"), start, stop,
+        sink.put_int(0, "result", tns_slice(s, a.integer(0, "x", 1), _dim_required(a, 1, 5, "slice"), start, stop,
                                             a.integer(4, "step")))
         return
     if op == _SOP_TNS_INDEX_SELECT:
@@ -1911,7 +1929,9 @@ def tns_admit[E: Exec & Movable & Deinitable](
         sink.put_int(0, "result", tns_one_hot(s, a.integer(0, "codes", 1), a.integer(1, "num_classes")))
         return
     if op == _SOP_TNS_MIN:
-        sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(1), _tns_keep(a, 2)))
+        # lane w642b (N6): torch's dim / keepdim, NumPy's axis (3) / keepdims (4) their aliases
+        sink.put_int(0, "result", tns_min(s, a.integer(0, "x", 1), a.axes(a.alias(1, 3, "dim", "axis")),
+                                          _tns_keep(a, a.alias(2, 4, "keepdim", "keepdims"))))
         return
     if op == _SOP_TNS_ARGMIN:
         # lane w642 (N5 defect 11, N6): torch.argmin(input, dim=None, keepdim=False, *, int32, axis, keepdims), the
@@ -1924,11 +1944,14 @@ def tns_admit[E: Exec & Movable & Deinitable](
                                                a.flag(3, "int32") == 1, True))
         return
     if op == _SOP_TNS_VAR or op == _SOP_TNS_STD:
-        sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(1), a.integer(2, "correction"),
-                                          _tns_keep(a, 3), op == _SOP_TNS_STD))
+        # lane w642b (N6): dim (1) / keepdim (3), NumPy's axis (4) / keepdims (5) their aliases
+        sink.put_int(0, "result", tns_var(s, a.integer(0, "x", 1), a.axes(a.alias(1, 4, "dim", "axis")),
+                                          a.integer(2, "correction"),
+                                          _tns_keep(a, a.alias(3, 5, "keepdim", "keepdims")), op == _SOP_TNS_STD))
         return
     if op == _SOP_TNS_SORT or op == _SOP_TNS_ARGSORT:
-        var r = tns_sort(s, a.integer(0, "x", 1), a.integer(1, "axis"), a.flag(2, "descending") == 1)
+        # lane w642b (N6): torch.sort(input, dim=-1, descending=False), NumPy's axis (3) the alias of dim
+        var r = tns_sort(s, a.integer(0, "x", 1), _dim_or(a, 1, 3, -1), a.flag(2, "descending") == 1)
         if op == _SOP_TNS_ARGSORT:
             sink.put_int(0, "result", r[1])
             return
@@ -1937,7 +1960,8 @@ def tns_admit[E: Exec & Movable & Deinitable](
         return
     if op == _SOP_TNS_CUMPROD or op == _SOP_TNS_CUMMAX or op == _SOP_TNS_CUMMIN:
         var kind = TNS_CUMPROD if op == _SOP_TNS_CUMPROD else (TNS_CUMMAX if op == _SOP_TNS_CUMMAX else TNS_CUMMIN)
-        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "x", 1), a.integer(1, "axis"), kind,
+        # lane w642b (N6): torch's required dim, NumPy's axis (3) its alias
+        sink.put_int(0, "result", tns_cumulative(s, a.integer(0, "x", 1), _dim_required(a, 1, 3, "a cumulative operation"), kind,
                                                  a.flag(2, "reverse") == 1))
         return
     if op == _SOP_TNS_SCATTER or op == _SOP_TNS_SCATTER_REDUCE:
@@ -2094,7 +2118,11 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         code = 34
         hs.append(session_h(a, 0))
         ints.append(0)
-        _append(ints, a.axes(1))
+        # lane w642b (N6): torch.permute(input, dims), NumPy's axes (2) the alias of dims
+        var p_at = a.alias(1, 2, "dims", "axes")
+        if a.nil(p_at):
+            raise Error("TypeError: permute() missing the argument dims (or its NumPy name axes)")
+        _append(ints, a.axes(p_at))
     elif op == _SOP_RESHAPE:
         hs.append(session_h(a, 0))
         var dims = a.ints(1, "shape")
@@ -2117,34 +2145,40 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             ints.append(a.integer(1, "start_dim"))
             ints.append(a.integer(2, "end_dim"))
         elif op == _SOP_SQUEEZE:
+            # lane w642b (N6): torch.squeeze(input, dim=None), NumPy's axis (2) the alias
             ints.append(2)
-            _append(ints, a.axes(1))
+            _append(ints, a.axes(a.alias(1, 2, "dim", "axis")))
         else:
+            # lane w642b (N6): torch.unsqueeze(input, dim), NumPy's axis (2) the alias
             ints.append(3)
-            ints.append(a.integer(1, "axis"))
+            ints.append(_dim_required(a, 1, 2, "unsqueeze"))
     elif op == _SOP_SUM or op == _SOP_MEAN or op == _SOP_MAX or op == _SOP_ANY or op == _SOP_ALL:
         code = 35 if op == _SOP_SUM else (36 if op == _SOP_MEAN else (37 if op == _SOP_MAX else 74))
         hs.append(session_h(a, 0))
         if code == 74:
             ints.append(1 if op == _SOP_ALL else 0)
-        ints.append(a.keep(2))
-        _append(ints, a.axes(1))
+        # lane w642b (N6): torch's dim (1) / keepdim (2), NumPy's axis (3) / keepdims (4) their aliases
+        ints.append(a.keep(a.alias(2, 4, "keepdim", "keepdims")))
+        _append(ints, a.axes(a.alias(1, 3, "dim", "axis")))
     elif op == _SOP_SOFTMAX or op == _SOP_LOG_SOFTMAX:
         hs.append(session_h(a, 0))
-        var axis = a.integer(1, "axis")
+        # lane w642b (N6): dim (None: the last axis), NumPy's axis (2) the alias
+        var axis = _dim_or(a, 1, 2, -1)
         code = 17 if op == _SOP_SOFTMAX else 18
         if axis != -1:
             code = 42 if op == _SOP_SOFTMAX else 43
             ints.append(axis)
     elif op == _SOP_CONCAT:
+        # lane w642b (N6, row 13): Session.cat(tensors, dim=0), torch's name; NumPy's axis (2) the alias of dim
         code = 39
         _append(hs, a.ints(0, "handle", 1))
         if len(hs) == 0:
-            raise Error("ValueError: concat needs at least one tensor")
-        ints.append(a.integer(1, "axis"))
+            raise Error("ValueError: cat needs at least one tensor")
+        ints.append(_dim_or(a, 1, 2, 0))
     elif op == _SOP_SPLIT:
         hs.append(session_h(a, 0))
-        var axis = a.integer(2, "axis")
+        # lane w642b (N6): torch.split(tensor, split_size_or_sections, dim=0), NumPy's axis (3) the alias
+        var axis = _dim_or(a, 2, 3, 0)
         var count: Int
         var tail = List[Int]()
         if a.is_int(1):
@@ -2309,7 +2343,8 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_CUMSUM:
         code = 75
         hs.append(session_h(a, 0))
-        ints.append(a.integer(1, "axis"))
+        # lane w642b (N6): torch.cumsum(input, dim), NumPy's axis (4) the alias
+        ints.append(_dim_required(a, 1, 4, "cumsum"))
         ints.append(Int(a.truthy(2)))
         ints.append(Int(a.truthy(3)))
     elif op == _SOP_INDEX:
@@ -2668,7 +2703,8 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # ops door:1829: the indices (181), then the values as gather(x, axis, indices) (182)
         var tx = a.integer(0, "x", 1)
         var tk = a.integer(1, "k", 1)
-        var taxis = a.integer(2, "axis")
+        # lane w642b (N6): torch.topk(input, k, dim=-1, ...), NumPy's axis (5) the alias of dim
+        var taxis = _dim_or(a, 2, 5, -1)
         hs.append(tx)
         ints.append(tk)
         ints.append(taxis)
@@ -2689,14 +2725,19 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("TypeError: gather: index must be an integer tensor made with Session.ids")
         hs.append(a.integer(0, "x", 1))
         hs.append(a.integer(2, "index", 1))
-        ints.append(a.integer(1, "axis"))
+        # lane w642b (N6): torch.gather(input, dim, index), NumPy's axis (3) the alias of dim
+        ints.append(_dim_required(a, 1, 3, "gather"))
     elif op == _SOP_LOGSUMEXP:
         code = OPS_LOGSUMEXP
-        if not a.is_int(1):
-            raise Error("TypeError: logsumexp: axis must be one integer")
+        # lane w642b (N6): torch.logsumexp(input, dim, keepdim=False), NumPy's axis (3) / keepdims (4) the aliases
+        var l_at = a.alias(1, 3, "dim", "axis")
+        if a.nil(l_at):
+            raise Error("TypeError: logsumexp() missing the argument dim (or its NumPy name axis)")
+        if not a.is_int(l_at):
+            raise Error("TypeError: logsumexp: dim must be one integer")
         hs.append(a.integer(0, "x", 1))
-        ints.append(a.integer(1, "axis"))
-        ints.append(Int(a.truthy(2)))
+        ints.append(a.integer(l_at, "dim"))
+        ints.append(Int(a.truthy(a.alias(2, 4, "keepdim", "keepdims"))))
     elif op >= _SOP_SOR_FIRST and op <= _SOP_SOR_LAST:
         code = sor_admit(op, a, hs, ints, fs)
     if code == 0:
