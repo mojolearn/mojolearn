@@ -73,7 +73,7 @@ from core.member_state_entry import member_state_find
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT
 from core.result_store import result_at
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_chunk
 from core.labels_score_keys import ScoreLabelKey, SCORE_UTF8
 from core.py_str_repr import py_str_repr
 from core.verify_c import (
@@ -82,7 +82,9 @@ from core.verify_c import (
 )
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.single_cell_plan import single_cell_plan_build
-from formats.single_cell_names import name_positions, long_frame_into, NAMES_F32, NAMES_F64
+from formats.single_cell_names import (
+    name_positions, long_frame_into, names_tasks, names_text_list, NAMES_F32, NAMES_F64,
+)
 from formats.single_cell_data import (
     ScdState, ScdElement, ScdBuf, scd_owned, scd_state_of, scd_find, scd_store, scd_drop_under, scd_describe,
     scd_slot_code, SCD_FAMILY, SCD_SLOT_VAR, SCD_SLOT_VARM, SCD_SLOT_UNS, SCD_ARRAY, SCD_NUMERIC_SCALAR,
@@ -92,8 +94,8 @@ from formats.single_cell_data import (
 comptime SC_RUN_ABI = "mojolearn.single_cell.run.v1"
 comptime SC_RUN_OPERATION_COUNT = 1
 comptime SC_RUN_OPERATIONS = "0 run -"
-comptime SC_RUN_ADDRESSES = 4
-comptime SC_RUN_INTS = 7
+comptime SC_RUN_ADDRESSES = 5
+comptime SC_RUN_INTS = 8
 comptime SC_RUN_FLOATS = 0
 
 # the request (core/schema/functions/single_cell.json `run`)
@@ -101,6 +103,7 @@ comptime _A_FUNCTION = 0
 comptime _A_ARGUMENTS = 1
 comptime _A_CONTAINER_TYPE = 2
 comptime _A_MODALITIES = 3
+comptime _A_CONTENTS = 4  # lane w657a: the description of the object a front-end lends only the read elements of
 comptime _Q_FUNCTION_LEN = 0
 comptime _Q_ARGUMENTS_LEN = 1
 comptime _Q_CONTAINER = 2
@@ -108,6 +111,7 @@ comptime _Q_CONTAINER_TYPE_LEN = 3
 comptime _Q_MODALITIES_LEN = 4
 comptime _Q_MODALITIES_COUNT = 5
 comptime _Q_MODALITIES_GIVEN = 6
+comptime _Q_CONTENTS_LEN = 7
 
 #: capi MOJOLEARN_LAYOUT_SPARSE (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE), restated so this unit's import list
 #: stays at the floor's light modules (the descriptor's twelve words: capi/mojolearn_core.h `mojolearn_sparse`)
@@ -134,7 +138,8 @@ comptime _StatePtr = MutPointer[ScdState, MutUntrackedOrigin]
 
 
 def _tasks(count: Int, work: Int) -> Int:
-    return max(host_predict_task_count_work(max(1, count), max(1, work)), 1)
+    """formats/single_cell_names.mojo `names_tasks` (the one body; lane w657a: this was its copy)."""
+    return names_tasks(count, work)
 
 
 def _bytes(text: String) -> List[UInt8]:
@@ -1801,10 +1806,16 @@ struct SingleCellWritten(Movable):
 
 
 def single_cell_run(s: _StatePtr, function: String, arguments: String, container_type: String,
-                    modalities: List[String]) raises -> SingleCellWritten:
+                    modalities: List[String], given: String) raises -> SingleCellWritten:
     """ONE RUN of `function` with `arguments` (JSON text, Scanpy's names) on the container `s` under the vocabulary
-    `container_type` (module note)."""
-    var contents = scd_describe(s[], container_type, modalities)
+    `container_type` (module note). `given`: '' (the container described by the core, `scd_describe`), else the
+    caller's description of the object the container stands for (lane w657a: a front-end that lends only the elements
+    single_cell_plan's 'reads' names describes the whole object, so the plan here is the plan it asked for)."""
+    var contents = List[UInt8]()
+    if given.byte_length() == 0:
+        contents = scd_describe(s[], container_type, modalities)
+    else:
+        contents = _bytes(given)
     var doc = JsonDoc()
     var plan = single_cell_plan_build(doc, function, arguments, contents, container_type)
     var vocab = _Vocabulary(container_type)
@@ -1823,30 +1834,14 @@ def single_cell_run(s: _StatePtr, function: String, arguments: String, container
     return SingleCellWritten(run.slots.copy(), run.keys.copy(), run.forms.copy())
 
 
-def _text_list(address: Int, length: Int, var count: Int) raises -> List[String]:
-    """A TEXTS value (its items joined by chr(31); one plain str: one item): the few modality names."""
-    var items = List[String]()
-    if count == 0:
-        if length == 0:
-            return items^
-        count = 1
-    var text = fn_text(address, length)
-    var parts = text.split("\x1f")
-    for i in range(len(parts)):  # small-loop(a MuData object's modalities: a few)
-        items.append(String(parts[i]))
-    if len(items) != count:
-        raise Error("RuntimeError: mojolearn core: a TEXT list lent " + String(len(items)) + " items, its count says "
-            + String(count))
-    return items^
-
-
 def single_cell_run_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                              result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """adapters.single_cell.run's typed entry (table mojolearn.single_cell.run.v1, operation 0). addresses
-    (SC_RUN_ADDRESSES 4): 0 function's text, 1 arguments' JSON text, 2 container_type's text, 3 modalities (TEXTS);
-    ints (SC_RUN_INTS 7): 0 / 1 the two texts' byte lengths, 2 the container's C state, 3 container_type's byte
-    length, 4 / 5 modalities' byte length and item count, 6 modalities given. THE RESULT WORD: the RESULT minted,
-    the TEXT fields slots, keys and forms (module note, THE ANSWER)."""
+    (SC_RUN_ADDRESSES 5): 0 function's text, 1 arguments' JSON text, 2 container_type's text, 3 modalities (TEXTS),
+    4 contents' JSON text; ints (SC_RUN_INTS 8): 0 / 1 the two texts' byte lengths, 2 the container's C state, 3
+    container_type's byte length, 4 / 5 modalities' byte length and item count, 6 modalities given, 7 contents' byte
+    length (0: the container is described by the core). THE RESULT WORD: the RESULT minted, the TEXT fields slots, keys
+    and forms (module note, THE ANSWER)."""
     try:
         if na != SC_RUN_ADDRESSES or np != SC_RUN_INTS or nf != SC_RUN_FLOATS or not aa or not pp or not result:
             raise Error("RuntimeError: single-cell run entry: the request layout differs")
@@ -1857,16 +1852,19 @@ def single_cell_run_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         var function = fn_text(a[_A_FUNCTION], q[_Q_FUNCTION_LEN])
         var arguments = fn_text(a[_A_ARGUMENTS], q[_Q_ARGUMENTS_LEN])
         var container_type = fn_text(a[_A_CONTAINER_TYPE], q[_Q_CONTAINER_TYPE_LEN])
+        var given = String("")
+        if q[_Q_CONTENTS_LEN] > 0:
+            given = fn_text(a[_A_CONTENTS], q[_Q_CONTENTS_LEN])
         var modalities = List[String]()
         if fn_given(q, _Q_MODALITIES_GIVEN):
-            modalities = _text_list(a[_A_MODALITIES], q[_Q_MODALITIES_LEN], q[_Q_MODALITIES_COUNT])
+            modalities = names_text_list(a[_A_MODALITIES], q[_Q_MODALITIES_LEN], q[_Q_MODALITIES_COUNT])
         # the container resolved ONCE for the run (as write_h5ad resolves it: formats/h5ad_entry.mojo)
         var entry = member_state_find(q[_Q_CONTAINER])
         if entry[].family != SCD_FAMILY:
             raise Error("TypeError: run: container must be a mojolearn SingleCellData, got a state of family "
                 + String(entry[].family))
         var s = scd_state_of(entry[].state)
-        var written = single_cell_run(s, function, arguments, container_type, modalities)
+        var written = single_cell_run(s, function, arguments, container_type, modalities, given)
         var fields = List[ResultArray]()
         fields.append(field_text(String("slots"), written.slots))
         fields.append(field_text(String("keys"), written.keys))
