@@ -1662,7 +1662,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [5, 1], "data": [5.0, 0.0, 5.0, 2.0, -1.0]}], "as": "$i"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [6, 3, 4]}], "as": "$t"},
                {"method": "scatter_nd", "values": [{"key": "data", "ref": "$d"}, {"key": "indices", "ref": "$i"}, {"key": "updates", "ref": "$u"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$y"},
-               {"method": "mse", "values": [{"key": "prediction", "ref": "$y"}, {"key": "target", "ref": "$t"}], "as": "$l"},
+               {"method": "mse_loss", "values": [{"key": "input", "ref": "$y"}, {"key": "target", "ref": "$t"}], "as": "$l"},
                {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
                {"method": "grad", "values": [{"key": "h", "ref": "$u"}], "digest": true}]},
 
@@ -1674,7 +1674,7 @@
                {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [5, 1], "data": [5.0, 0.0, 5.0, 2.0, -1.0]}], "as": "$i"},
                {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [6, 3, 4]}], "as": "$t"},
                {"method": "scatter_nd", "values": [{"key": "data", "ref": "$d"}, {"key": "indices", "ref": "$i"}, {"key": "updates", "ref": "$u"}, {"key": "reduction", "kind": "str", "text": "add"}], "as": "$y"},
-               {"method": "mse", "values": [{"key": "prediction", "ref": "$y"}, {"key": "target", "ref": "$t"}], "as": "$l"},
+               {"method": "mse_loss", "values": [{"key": "input", "ref": "$y"}, {"key": "target", "ref": "$t"}], "as": "$l"},
                {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
                {"method": "grad", "values": [{"key": "h", "ref": "$u"}], "digest": true}]},
 

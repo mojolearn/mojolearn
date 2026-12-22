@@ -22,7 +22,7 @@
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [-1.2, -0.9, -1.2, -2.3, -0.7, -0.9]}], "as": "$lt"},
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 0.5]}], "as": "$w"},
       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [3.0, 0.5, 1.5]}], "as": "$pw"},
-      {"method": "mse", "values": [{"key": "prediction", "ref": "$p"}, {"key": "target", "ref": "$y"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$m"},
+      {"method": "mse_loss", "values": [{"key": "input", "ref": "$p"}, {"key": "target", "ref": "$y"}, {"key": "reduction", "kind": "str", "text": "none"}], "as": "$m"},
       {"method": "sum", "values": [{"key": "x", "ref": "$m"}], "as": "$ms"},
       {"method": "log_softmax", "values": [{"key": "x", "ref": "$p"}, {"key": "axis", "kind": "int", "integer": 1}], "as": "$lp"},
       {"method": "kl_div", "values": [{"key": "input", "ref": "$lp"}, {"key": "target", "ref": "$lt"}, {"key": "reduction", "kind": "str", "text": "batchmean"}, {"key": "log_target", "kind": "bool", "integer": 1}], "as": "$k"},
