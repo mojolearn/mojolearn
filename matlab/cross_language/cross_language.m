@@ -19,6 +19,12 @@ ran = 0;
 try
     % the dtype word of the class an answer is held in (the verdict compares it across languages)
     words = containers.Map({'single', 'double', 'int32', 'int64'}, {'F32', 'F64', 'I32', 'I64'});
+    % (lane w620b) THE ANSWER'S FORM in MATLAB: mojolearn.digest hands a 1x1 numeric value to the core as a
+    % NUMBER (its tree branch: ~isscalar), never as a 1 x 1 array, so a 1 x 1 answer would be hashed as
+    % another value than every other language's 1 x 1 array: every answer goes through digest's ARRAY branch
+    % itself (Model.call_function with the 'value' array, what mojolearn.digest calls for any other array)
+    dspec = mojolearn.internal.ml_function_spec('digest');
+    dspec = dspec.spec;
     report = mojolearn.runtime_report();
     if isa(report, 'uint8')
         report = char(report(report ~= 0));
@@ -34,7 +40,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'kmeans', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -52,7 +58,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'random_forest', char(m.fitted_digest()));
         part = 'predict_proba';
         A = m.predict_proba(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -70,7 +76,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'gradient_boosting', char(m.fitted_digest()));
         part = 'predict_proba';
         A = m.predict_proba(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -88,7 +94,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'decision_tree', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -106,7 +112,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'extra_trees', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -124,7 +130,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'dart', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -142,7 +148,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'isolation_forest', char(m.fitted_digest()));
         part = 'score_samples';
         A = m.score_samples(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -160,7 +166,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'mlp', char(m.fitted_digest()));
         part = 'predict_proba';
         A = m.predict_proba(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -189,7 +195,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'ridge', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -207,7 +213,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'huber', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -225,7 +231,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'omp', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -243,7 +249,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'qn_regressor', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -261,7 +267,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'kernel_ridge', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -279,7 +285,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'gaussian_process', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -297,7 +303,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'nystroem', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -315,7 +321,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'gaussian_nb', char(m.fitted_digest()));
         part = 'predict_proba';
         A = m.predict_proba(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -333,7 +339,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'gaussian_mixture', char(m.fitted_digest()));
         part = 'predict_proba';
         A = m.predict_proba(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -351,7 +357,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'minibatch_kmeans', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -369,7 +375,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'kernel_density', char(m.fitted_digest()));
         part = 'score_samples';
         A = m.score_samples(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -387,7 +393,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'pca', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -405,7 +411,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'factor_analysis', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -423,13 +429,31 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'kernel_pca', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
         fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'kernel_pca', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'kernel_pca', part, regexprep(err.message, '\s+', ' '));
+    end
+    % umap
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 12).';
+        m = mojolearn.UMAP('n_neighbors', int64(5), 'target_metric', 'l2', 'n_epochs', int64(32));
+        m.fit(X);
+        fprintf('XLANG\t%s\tstate\t%s\n', 'umap', char(m.fitted_digest()));
+        part = 'transform';
+        A = m.transform(X);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'umap', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'umap', part, regexprep(err.message, '\s+', ' '));
     end
     % standard_scaler
     ran = ran + 1;
@@ -441,7 +465,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'standard_scaler', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -459,7 +483,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'robust_scaler', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -477,7 +501,7 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'pls', char(m.fitted_digest()));
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -495,13 +519,49 @@ try
         fprintf('XLANG\t%s\tstate\t%s\n', 'combat', char(m.fitted_digest()));
         part = 'transform';
         A = m.transform(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
         fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'combat', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'combat', part, regexprep(err.message, '\s+', ' '));
+    end
+    % spoc
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = permute(reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 1, 12), [3 2 1]);
+        m = mojolearn.SPoC();
+        m.fit(X, reshape(single([0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0 11.0]), [], 1));
+        fprintf('XLANG\t%s\tstate\t%s\n', 'spoc', char(m.fitted_digest()));
+        part = 'transform';
+        A = m.transform(X);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'spoc', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'spoc', part, regexprep(err.message, '\s+', ' '));
+    end
+    % sgd
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 12).';
+        m = mojolearn.SGDClassifier('store_history', true, 'max_iter', int64(8), 'random_state', int64(0));
+        m.fit(X, reshape(int32([0 0 0 0 0 0 1 1 1 1 1 1]), [], 1));
+        fprintf('XLANG\t%s\tstate\t%s\n', 'sgd', char(m.fitted_digest()));
+        part = 'decision_function';
+        A = m.decision_function(X);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'sgd', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'sgd', part, regexprep(err.message, '\s+', ' '));
     end
     % ledoit_wolf
     ran = ran + 1;
@@ -514,6 +574,28 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'ledoit_wolf', part, regexprep(err.message, '\s+', ' '));
     end
+    % cholesky
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([4.0 2.0 0.5 2.0 5.0 1.0 0.5 1.0 3.0]), 3, 3).';
+        m = mojolearn.Cholesky();
+        m.fit(X);
+        fprintf('XLANG\t%s\tstate\t%s\n', 'cholesky', char(m.fitted_digest()));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'cholesky', part, regexprep(err.message, '\s+', ' '));
+    end
+    % page_rank
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([4.0 2.0 0.5 2.0 5.0 1.0 0.5 1.0 3.0]), 3, 3).';
+        m = mojolearn.PageRank();
+        m.fit(X);
+        fprintf('XLANG\t%s\tstate\t%s\n', 'page_rank', char(m.fitted_digest()));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'page_rank', part, regexprep(err.message, '\s+', ' '));
+    end
     % imported_tree
     ran = ran + 1;
     part = 'predict';
@@ -522,7 +604,7 @@ try
         m = mojolearn.ImportedTreeModel('model_str', '{"learner":{"attributes":{},"feature_names":[],"feature_types":[],"gradient_booster":{"model":{"gbtree_model_param":{"num_parallel_tree":"1","num_trees":"1"},"iteration_indptr":[0,1],"tree_info":[0],"trees":[{"base_weights":[0E0,-5E-1,5E-1],"categories":[],"categories_nodes":[],"categories_segments":[],"categories_sizes":[],"default_left":[1,0,0],"id":0,"left_children":[1,-1,-1],"loss_changes":[1E0,0E0,0E0],"parents":[2147483647,0,0],"right_children":[2,-1,-1],"split_conditions":[5E-1,-5E-1,5E-1],"split_indices":[0,0,0],"split_type":[0,0,0],"sum_hessian":[1.2E1,6E0,6E0],"tree_param":{"num_deleted":"0","num_feature":"3","num_nodes":"3","size_leaf_vector":"1"}}]},"name":"gbtree"},"learner_model_param":{"base_score":"5E-1","boost_from_average":"1","num_class":"0","num_feature":"3","num_target":"1"},"objective":{"name":"reg:squarederror","reg_loss_param":{"scale_pos_weight":"1"}}},"version":[2,1,0]}');
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -538,7 +620,7 @@ try
         m = mojolearn.ImportedTreeModel('model_str', sprintf('tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n'), 'format', 'lightgbm');
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -554,7 +636,7 @@ try
         m = mojolearn.ImportedTreeModel('model_str', '{"features_info":{"float_features":[{"borders":[0],"feature_index":0,"flat_feature_index":0,"has_nans":false,"feature_id":"x","nan_value_treatment":"AsFalse"}]},"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"oblivious_trees":[{"leaf_values":[-0.5,1.25],"leaf_weights":[2,2],"splits":[{"border":0,"float_feature_index":0,"split_index":0,"split_type":"FloatFeature"}]}],"scale_and_bias":[2,[0.25]]}');
         part = 'predict';
         A = m.predict(X);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -567,7 +649,7 @@ try
     part = 'y';
     try
         A = mojolearn.training.embedding_forward('weight', reshape(single([1.0 2.0 3.0 4.0 5.0 6.0]), 2, 3).', 'ids', reshape(int32([2 0]), [], 1));
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -575,12 +657,25 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'lm_embedding', part, regexprep(err.message, '\s+', ' '));
     end
+    % lm_rms_norm
+    ran = ran + 1;
+    part = 'y';
+    try
+        A = mojolearn.training.rms_norm_forward('x', reshape(single([1.0 1.0]), 2, 1).', 'weight', reshape(single([2.0 3.0]), [], 1), 'eps', 0.0);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'lm_rms_norm', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'lm_rms_norm', part, regexprep(err.message, '\s+', ' '));
+    end
     % lm_linear
     ran = ran + 1;
     part = 'y';
     try
         A = mojolearn.training.linear_forward('a', reshape(single([1.0 2.0]), 2, 1).', 'weight', reshape(single([1.0 1.0 2.0 0.0]), 2, 2).');
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -593,7 +688,7 @@ try
     part = 'y';
     try
         A = mojolearn.layer_norm_forward('x', reshape(single([1.0 3.0]), 2, 1).', 'eps', 0.0);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -606,7 +701,7 @@ try
     part = 'y';
     try
         A = mojolearn.neuralops.gcn_conv('x', reshape(single([1.0 1.0]), 1, 2).', 'edge_index', reshape(int32([0 1]), 1, 2).', 'weight', reshape(single([1.0]), 1, 1).', 'normalize', false);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -614,25 +709,12 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'gcn_conv', part, regexprep(err.message, '\s+', ' '));
     end
-    % spectral_conv1d
-    ran = ran + 1;
-    part = 'y';
-    try
-        A = mojolearn.neuralops.spectral_conv1d('x', reshape(single([1.0 3.0]), 2, 1).', 'weight', reshape(single([1.0 0.0]), 2, 1).');
-        t = mojolearn.digest(A);
-        if isa(t, 'uint8')
-            t = char(t(t ~= 0));
-        end
-        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'spectral_conv1d', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
-    catch err
-        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'spectral_conv1d', part, regexprep(err.message, '\s+', ' '));
-    end
     % cumsum
     ran = ran + 1;
     part = 'result';
     try
         A = mojolearn.cumsum('a', reshape(single([1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0 11.0 12.0 13.0 14.0 15.0 16.0 17.0 18.0 19.0 20.0 21.0 22.0 23.0 24.0 25.0 26.0 27.0 28.0 29.0 30.0 31.0 32.0 33.0 34.0 35.0 36.0 37.0 38.0 39.0 40.0 41.0 42.0 43.0 44.0 45.0 46.0 47.0 48.0 49.0 50.0 51.0 52.0 53.0 54.0 55.0 56.0 57.0 58.0 59.0 60.0 61.0 62.0 63.0 64.0 65.0 66.0 67.0 68.0 69.0 70.0]), [], 1));
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -645,7 +727,7 @@ try
     part = 'Z';
     try
         A = mojolearn.cluster.hierarchy.linkage('y', reshape(single([1.0 3.0 7.0 15.0 2.0 6.0 14.0 4.0 12.0 8.0]), [], 1));
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -658,7 +740,7 @@ try
     part = 'ainv';
     try
         A = mojolearn.linalg.inv('a', reshape(single([1.0 2.0 3.0 4.0]), 2, 2).');
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
@@ -671,13 +753,39 @@ try
     part = 'res';
     try
         A = mojolearn.integrate.cumulative_trapezoid('y', reshape(double([1.0 2.0 3.0 5.0]), [], 1), 'x', reshape(double([0.0 2.0 6.0 7.0]), [], 1), 'initial', 0.0);
-        t = mojolearn.digest(A);
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
         if isa(t, 'uint8')
             t = char(t(t ~= 0));
         end
         fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'cumulative_trapezoid', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'cumulative_trapezoid', part, regexprep(err.message, '\s+', ' '));
+    end
+    % heat
+    ran = ran + 1;
+    part = 'u';
+    try
+        A = mojolearn.pde.heat('u0', reshape(double([0.0 1.0 0.0]), [], 1), 'diffusivity', 1.0, 'dt', 0.1, 'steps', int64(1));
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'heat', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'heat', part, regexprep(err.message, '\s+', ' '));
+    end
+    % simulate_gbm
+    ran = ran + 1;
+    part = 'paths';
+    try
+        A = mojolearn.mcrisk.simulate_gbm('S0', 1.0, 'mu', 0.25, 'sigma', 0.5, 'T', 1.0, 'n_steps', int64(2), 'n_paths', int64(2), 'random_state', int64(3));
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'simulate_gbm', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'simulate_gbm', part, regexprep(err.message, '\s+', ' '));
     end
     fprintf('XLANG_END\t%d\n', ran);
     status = 0;

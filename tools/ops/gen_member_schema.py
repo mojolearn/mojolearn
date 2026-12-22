@@ -8863,7 +8863,10 @@ def fixtures():
     common = {"rows": rows, "cols": cols, "y": [float(r) for r in range(rows)],
               "y_codes": [r // group for r in range(rows)], "classes": 2}
     series = [10.0, 11.25, 10.5, 9.75, 11.0, 11.5, 10.25, 9.5, 10.75, 11.25, 10.0, 10.75]
-    square = [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]  # capi/tests/smoke_fam2e.h's SPD A
+    # capi/tests/smoke_fam2e.h's SPD A with 0.5 for its 0.4 (lane w620b: every value exact in float32, so every
+    # language's float32 of a fixture value is the same bits, the cross-language test's rule; still symmetric and
+    # strictly diagonally dominant with a positive diagonal, so positive definite: det 44.75; a valid weighted graph)
+    square = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0]
     return {"shared": dict(common, x=shared),
             "counts": dict(common, x=counts),
             "positive_y": dict(common, x=shared, y=[float(r) + 1.0 for r in range(rows)]),

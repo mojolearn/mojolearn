@@ -66,8 +66,28 @@ def sources(root, entries, adapter_tops=None, generated=(), also=()):
     # stage on 2026-12-23: 92 s on the laptop and 39 to 70 minutes at one busy core on the box, where three library
     # builds staged at once before any compiler started: round 5).
     listings = {}
+    # THE REST OF THE WALK'S REPEATS, ONCE PER WALK (lane w645, 2026-12-23; the same reason as `listings`: the tree does
+    # not change under one walk). Each import still asked the file system again for its candidates (`is_dir` /
+    # `is_file`), `resolve` answered the same (module, names, importer's directory) again for every file of a
+    # directory that imports it (resolve reads the importer only through its directory), every pushed path was
+    # resolved again however often it was pushed, and every package initializer was looked for again per file below
+    # it. Each is now asked once per walk: `exists` (a candidate path), `answers` ((module, names, directory) ->
+    # resolve's set, never mutated: the walk takes `found - seen`), `real` (a pushed path -> its resolve()) and `inits`
+    # (an initializer path -> is_file). The answer is the same paths in the same sorted order, so the staged tree, and
+    # every key read over it, is the same.
+    exists, answers, real, inits = {}, {}, {}, {}
+
+    def present(candidate):
+        got = exists.get(candidate)
+        if got is None:
+            got = exists[candidate] = candidate.is_dir() or candidate.with_suffix(".mojo").is_file()
+        return got
+
     while pending:
-        path = pending.pop().resolve()
+        pushed = pending.pop()
+        path = real.get(pushed)
+        if path is None:
+            path = real[pushed] = pushed.resolve()
         rel = rel_of(path, roots)  # refuse a dependency outside the source roots
         if path in seen:
             continue
@@ -94,11 +114,13 @@ def sources(root, entries, adapter_tops=None, generated=(), also=()):
                 candidates = [base.joinpath(*module.lstrip(".").split("."))]
             else:
                 candidates = [base.joinpath(*module.split(".")) for base in roots + (path.parent,)]
-            if module.split(".")[0] not in EXTERNAL_TOP and not any(
-                candidate.is_dir() or candidate.with_suffix(".mojo").is_file() for candidate in candidates
-            ):
+            if module.split(".")[0] not in EXTERNAL_TOP and not any(present(candidate) for candidate in candidates):
                 raise ValueError(f"unresolved import in {rel}: {module}")
-            found = resolve(module, names, path, list(roots), listings)
+            asked = (module, tuple(names), path.parent)
+            if asked in answers:
+                found = answers[asked]
+            else:
+                found = answers[asked] = resolve(module, names, path, list(roots), listings)
             if found is None:
                 raise ValueError(f"unresolved import in {rel}: {module}")
             pending.extend(found - seen)
@@ -108,6 +130,9 @@ def sources(root, entries, adapter_tops=None, generated=(), also=()):
             if parent == Path("."):
                 continue
             init = home / parent / "__init__.mojo"
-            if init.is_file() and init not in seen:
+            there = inits.get(init)
+            if there is None:
+                there = inits[init] = init.is_file()
+            if there and init not in seen:
                 pending.append(init)
     return sorted(seen)

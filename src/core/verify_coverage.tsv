@@ -99,7 +99,7 @@ RealSHT	estimator	1	2	RealSHT[call:__call__,batch,answer]; identity.fn-fft-sht[c
 InverseRealSHT	estimator	1	1	InverseRealSHT[call:__call__,batch,answer]		-
 RealVectorSHT	estimator	1	1	RealVectorSHT[call:__call__,batch,answer]		-
 InverseRealVectorSHT	estimator	1	1	InverseRealVectorSHT[call:__call__,batch,answer]		-
-ARIMA	estimator	1	15	ARIMA[fit,roundtrip,answer]; identity.arima-011[fit,roundtrip,answer]; identity.arima-011.fittedvalues[fit,call:attribute:fittedvalues_,roundtrip]; identity.arima-011.resid[fit,call:attribute:resid_,roundtrip]; identity.arima-seasonal-c[fit,roundtrip,answer]; identity.arima-exog[call:fit,call:forecast,tamper,answer]; identity.arima-exog-seasonal[call:fit,call:forecast,tamper,answer]; identity.arima-exog-named-1d[call:fit,call:forecast,tamper,answer]; identity.arima-exog-named-2d[call:fit,call:forecast,tamper,answer]; identity.arima-exog-named-3d-batch[call:fit,call:forecast,tamper,answer]; identity.generic-params-series.get-params[fit,roundtrip,get_params,answer]; identity.api.ARIMA.seasonal_ma[fit,roundtrip,answer]; distributed.driver_arima_predict[call:fit,call:predict,answer]; distributed.driver_arima_fit[call:fit,call:predict,answer]; distributed.driver_arima_forecast[call:fit,call:forecast,answer]		-
+ARIMA	estimator	1	15	ARIMA[fit,roundtrip,answer]; identity.arima-011[fit,roundtrip,answer]; identity.arima-011.fittedvalues[fit,call:attribute:fittedvalues_,roundtrip]; identity.arima-011.resid[fit,call:attribute:resid_,roundtrip]; identity.arima-seasonal-c[fit,roundtrip,answer]; identity.arima-exog[call:fit,call:forecast,tamper,answer]; identity.arima-exog-seasonal[call:fit,call:forecast,tamper,answer]; identity.arima-exog-named-1d[call:fit,call:forecast,tamper,answer]; identity.arima-exog-named-2d[call:fit,call:forecast,tamper,same_as,answer]; identity.arima-exog-named-3d-batch[call:fit,call:forecast,tamper,answer]; identity.generic-params-series.get-params[fit,roundtrip,get_params,answer]; identity.api.ARIMA.seasonal_ma[fit,roundtrip,answer]; distributed.driver_arima_predict[call:fit,call:predict,answer]; distributed.driver_arima_fit[call:fit,call:predict,answer]; distributed.driver_arima_forecast[call:fit,call:forecast,answer]		-
 AutoTheta	estimator	1	3	AutoTheta[fit,roundtrip,answer]; identity.sequence-theta-forecast[fit,call:predict,roundtrip,answer]; identity.sequence-theta[fit,answer]		-
 Theta	estimator	1	2	Theta[fit,roundtrip,answer]; identity.sequence-theta-forecast.theta[fit,call:predict,roundtrip,answer]		-
 OptimizedTheta	estimator	1	2	OptimizedTheta[fit,roundtrip,answer]; identity.public-theta-variants-forecast.optimized[fit,call:predict,roundtrip,answer]		-
@@ -516,7 +516,7 @@ ecg.pan_tompkins_detect	function	1	1	ecg.pan_tompkins_detect[answer]		-
 ecg.correct_peaks	function	1	1	ecg.correct_peaks[answer]		-
 ecg.compare_annotations	function	1	1	ecg.compare_annotations[answer]		-
 ecg.calc_rr	function	1	1	ecg.calc_rr[answer]		-
-ecg.calc_mean_hr	function	1	1	ecg.calc_mean_hr[answer]		-
+ecg.calc_mean_hr	function	1	2	ecg.calc_mean_hr[answer]; identity.fn-ecg-calc-mean-hr-intervals[answer]		-
 ecg.hrv_time_domain	function	1	1	ecg.hrv_time_domain[answer]		-
 survival.to_long_format	function	1	1	survival.to_long_format[answer]		-
 survival.add_covariate_to_timeline	function	1	1	survival.add_covariate_to_timeline[answer]		-
@@ -747,7 +747,7 @@ mcrisk.expected_shortfall	function	1	1	mcrisk.expected_shortfall[answer]		-
 mcrisk.monte_carlo_var	function	1	3	mcrisk.monte_carlo_var[answer]; identity.fn-mcrisk-mcvar.student-t[answer]; identity.fn-mcrisk-mcvar.normal-3f[answer]		-
 mcrisk.stress_test	function	1	1	mcrisk.stress_test[answer]		-
 adapters.medimage.read_image	function	0	1	identity.cover2.medimage.read-image[fn:adapters.medimage.read_image,files]		reads or writes process state (two equal calls may differ by design): no fixed reference
-adapters.medimage.read_mask	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
+adapters.medimage.read_mask	function	0	1	identity.cover2.medimage.read-mask[fn:adapters.medimage.read_mask,files]		reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.one_hot	function	1	1	adapters.medimage.one_hot[answer]		-
 adapters.medimage.read_pairs	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference
 adapters.medimage.write_nifti	function	0	0			reads or writes process state (two equal calls may differ by design): no fixed reference

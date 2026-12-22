@@ -4,7 +4,7 @@ function varargout = verify_catalog_entry(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     inputs: an array (F32/I32/I64), optional, or a cell of them.
 %     name: The catalog model's name (str, required).
-%     source: The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it (estimator|str|None, default null).
+%     source: The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. None: the model's file as the package ships it (MNIST-12, MobileNet V3 Small and BERT-Tiny are packaged), found in the package's models directory or the one MOJOLEARN_MODELS_DIR names (estimator|str|None, default null).
 %     numeric_mode: None or this library's mode (the one mode rule) (str|None, default null).
 %     cache: Accepted for call compatibility; the artifact is supplied directly (str|None, default null).
 %     device: Where the model runs: None on this library's column (str|None, default null).

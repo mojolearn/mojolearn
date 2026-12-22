@@ -235,6 +235,70 @@ def lane_arms(table, column, text_filter="", mapping=None):
     return work, no_lane
 
 
+# THE ONE DEFINITION OF ARMED (audit w644a, 2026-12-23; docs/plans/FAULT_COVERAGE_MAP_2026-12-21.md "Coverage on
+# 2026-12-23" and docs/plans/fault_coverage_remaining_2026-12-23.tsv count with it). A verify test is ARMED when a fault
+# arm this runner runs must move it: (1) every test an arm of coverage_sabotage.tsv names (`arm_rows`, `core_lanes_of`:
+# its digest must move or be refused), and (2) every test of the VERIFY-TEST DRIVER's runs that a `.checks` row on that
+# driver names in the comment lines above it: the driver (capi/tests/verify_lane_faults.mojo) runs named verify tests
+# and requires each MATCHED against its recorded reference, so its row's patch is a verify arm of the tests it moves (the
+# lane w644 count left these rows out: 28 of its 199 names were armed by them). A `.checks` row on any other driver is a
+# native-check arm (it fails a check program, not a verify test) and arms no verify test.
+VERIFY_TEST_DRIVER = "capi/tests/verify_lane_faults.mojo"
+_WORD = re.compile(r"[^\s,;:()'\"`]+")
+
+
+def driver_test_names(source):
+    """The verify test names the verify-test driver's SOURCE runs: every quoted word (no space) of its code lines
+    (`_matched(String("<test>"))` and its name lists), comment lines left out. A superset is harmless: a name counts
+    only when a row's comment also names it (`driver_row_tests`)."""
+    out = set()
+    for line in source.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        out.update(w for w in re.findall(r'"([^"\s]+)"', line))
+    return out
+
+
+def driver_rows(text, driver=VERIFY_TEST_DRIVER):
+    """[(line number, patch, [the comment lines above it])] of a `.checks` text's rows whose driver is DRIVER: the
+    comment lines since the last blank line or the last row that came before them (rows written one after another
+    under one comment share it)."""
+    rows, notes, after_row = [], [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("#"):
+            if after_row:
+                notes, after_row = [], False
+            notes.append(line)
+            continue
+        if not line.strip():
+            notes, after_row = [], False
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 2 and cols[0].strip() == driver:
+            rows.append((n, cols[1].split("#", 1)[0].strip(), list(notes)))
+        after_row = True
+    return rows
+
+
+def driver_row_tests(notes, names):
+    """The tests of NAMES (`driver_test_names`) that a driver row's comment lines NOTES name, as a whole word."""
+    words = {w.rstrip(".") for line in notes for w in _WORD.findall(line)}
+    return sorted(words & set(names))
+
+
+def armed_tests(table_text, mapping, checks_texts, driver_source):
+    """THE ONE DEFINITION OF ARMED (the note above): the set of verify tests a fault arm must move, from the arm
+    table's text, the old-lane map, the `.checks` texts and the verify-test driver's source."""
+    armed = set()
+    for _n, _arm, _patch, _side, lanes in arm_rows(table_text):
+        armed.update(core_lanes_of(lanes, mapping))
+    names = driver_test_names(driver_source)
+    for text in checks_texts:
+        for _n, _patch, notes in driver_rows(text):
+            armed.update(driver_row_tests(notes, names))
+    return armed
+
+
 #: THE ONE VERDICT of every fault arm, a row or a verify-lane arm: what the check it aims at did under the fault.
 #: FAIL (the driver exited nonzero; every named verify lane moved or was refused) is CAUGHT, PASS NOT-SEEN, BROKEN (no
 #: build, a signal, a verify that wrote no document) BROKEN-ARM.

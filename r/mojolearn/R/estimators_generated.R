@@ -767,7 +767,7 @@
 # LEFT: SingleCellData.keys: Python's positional keywords (slot) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1145745849320973312"
+.ml_schema_hash <- "986743458467466683"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -10606,7 +10606,7 @@ utils_graph$single_source_shortest_path_length <- function(graph, source, ..., c
 utils$murmurhash3_32 <- function(key, seed = 0, positive = FALSE, ...) .ml_function_call("utils.murmurhash3_32", list(), list(key = key, seed = seed, positive = positive)[c(!missing(key), !missing(seed), !missing(positive))], list(...))
 
 # Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units))], list(...))
+verification$lanes <- function(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL, slowest = 0) .ml_function_call("verification.lanes", list(), list(lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units, slowest = slowest)[c(!missing(lanes), !missing(profile), !missing(quick), !missing(repeats), !missing(tamper), !missing(smoke), !missing(out), !missing(as_json), !missing(units), !missing(slowest))], list(...))
 
 # Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs.
 verification$tamper_test <- function(..., lanes = NULL, as_json = FALSE) .ml_function_call("verification.tamper_test", list(), list(lanes = lanes, as_json = as_json)[c(!missing(lanes), !missing(as_json))], list(...))

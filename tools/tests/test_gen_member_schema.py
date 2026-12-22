@@ -1326,10 +1326,13 @@ def test_pass3_mojo_functions_and_constants():
     for want in ('comptime FN_METRICS_BETA = "metrics.beta"', 'comptime FN_DIGEST = "digest"',
                  "comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0",
                  "comptime MODELS_CONFIG_POSITION_CEILING: Int = 8192",
-                 "resample.METHODS: a table (tuple / dict) has no comptime form here",
+                 # lane w620c: a table constant is a function of its name (Mojo's nearest native form of its value)
+                 "def RESAMPLE_METHODS() -> TreeValue:", '    t.dict(2)', '    t.text_value("percentile")',
+                 "    t.integer(0)", "def LINALG_FAST_EPILOGUES() -> TreeValue:", "    t.none()",
+                 "from mojo_api.member import TreeValue",
                  "'metrics.later': not served by the C library yet: NotImplementedError: owed"):
         assert want in text, want
-    assert "FN_METRICS_LATER" not in text
+    assert "FN_METRICS_LATER" not in text and "has no comptime form" not in text
 
 
 def test_pass3_constant_rule_zero():

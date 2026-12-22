@@ -91,6 +91,14 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    defines named nowhere: prove dead and delete, one at a time).
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
+7. (lane w644 / audit w644a, 2026-12-23) Native rows to REMOVE after the first fault run, each once its verify arm
+   reads CAUGHT (kept until then so no proven arm is lost): the five covariance rows (faults-covariance-lw-delta,
+   -oas-den, -shrunk-keep, -loglik-term, -empirical-divisor) and faults-core-formats-nifti-scl-inter, whose patches
+   the lane-w644 arms reuse, and the native rows of the 37 audit-w644a arms that reuse a native patch (ecg, survival
+   time-varying, portfolio CVaR, signal CSP / multitaper / Lomb-Scargle, stats-t-ppf-dof, lm3-plan-head-dim, combat):
+   each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
+   list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
+   (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 
@@ -214,6 +222,41 @@ fits, a judged verify lane, a fault arm, one library unit.
   allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
   (one GEMM per product). Left as it was: a 1-D operand is refused (numpy promotes it); one strided batched GEMM in
   place of the per-product loop is a measured change for later, not owed by correctness.
+- Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
+  its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
+  file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
+  Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
+  optional (UMAP's and 35 others). FIXED by w620c (2026-12-23, lane/w620-cross-language-once; each in its template's
+  general mechanism, regenerate and compile): C++ `clip_grad_norm_` (a required in-place array is the caller's own
+  Input, cpp_template `function_reason`); C++ and MATLAB ProphetForecaster (a rank-1 X; Rust already offered it);
+  Python FeatureHasher and DictVectorizer (a keyword is refused only when the method takes an input of its name);
+  Lean TfidfTransformer, FeatureHasher, DictVectorizer and the other 126 methods of another operation returning the
+  model (lean/c/mojolearn_lean.c routes them to the RESULT call); C++ the same 141 methods (`self_call`); Mojo
+  GradientBoosting and ParamGroup (`kwargs_keys` / `kwargs_values`), Mamba1/2/3Block and TransformerBlock (an array
+  block's method is the admit form; `with_arrays`), the 21 table constants (a function of the constant's name:
+  List[String] / List[Int] / List[Float64] or TreeValue), and a rank-3 X in every generated method (rows, steps,
+  features: `steps_variant`, mojo_api/member.mojo `f32_steps`), so the cross-language test has the spoc case
+  (SIGNAL_SPATIAL). STILL OPEN, method-level, each a general mechanism of its template (inventory of every header line:
+  `~/mojolearn-evidence/w620c/not_offered_blocks.txt`, by reason `reasons.txt`): RESULT attributes with no reader
+  (Julia 102, C++ 102, Mojo 101); Mojo's text attributes (34), rows / self through call_named (47), a result-form
+  method taking y (22), X of dtype "given" (21: a "given" X is also a ragged U8 text, so List[Float32] is not its form
+  in general), I64 and C64 outputs (12), method keywords (24: Member's call takes none), "a method without X" (85, less
+  the array-block methods now admit); C++ dtype ESTIMATOR outputs (14) and byte-string lists (5); Julia's Base.close
+  methods (11: the runtime's close frees the model; the core's close of a Checkpoint / session needs its own name) and
+  the 6 names that meet a model field; R's in-place arrays (17: R has copy semantics; the nearest form returns the
+  written arrays); scalar answers of a non-SCORE operation (Julia 5, Lean 5); Go and Rust AdaBoost staged_score (y on a
+  PREDICT call). By a language's own rule, not a defect: BF16 in R and MATLAB (no bfloat16 type: the other dtypes of
+  the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
+  term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
+  construction methods (the adapter's own call).
+- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
+  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
+  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
+  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
+  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
+  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
+  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
+  with the catalog's recorded one ("match").
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

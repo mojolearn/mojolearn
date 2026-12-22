@@ -458,8 +458,10 @@ def lean_method_reason(m, rules=LEAN_RULES):
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     op = m["op"]
     form = m["output_form"]
-    if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
-        return "returns the model from an operation that is not a fit: the runtime has no such call"
+    # (lane w620c, a parity defect: "returns the model from an operation that is not a fit: the runtime has no such
+    # call" left 129 methods out of Lean, TfidfTransformer / FeatureHasher / DictVectorizer whole (their fit is such an
+    # operation): the C shim answers such a call through the RESULT call, lean/c/mojolearn_lean.c `to_result0`, and the
+    # wrapper returns nothing, as a fit's does (method_text))
     cf = m["call_form"] if m["call_form_known"] else form
     if form == "scalar" and op != "SCORE" and cf != "result":
         return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
@@ -853,7 +855,8 @@ def method_text(e, m, slot):
     # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
     # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
     # fit reads the call's RESULT; every other fit without output answers nothing, as before)
-    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
+    # (lane w620c: another operation answering the model, Python's `return self`, takes this form too)
+    if form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]
@@ -1949,9 +1952,13 @@ def cross_language_lean(plans):
             if c["y"] is not None:
                 form, data = c["y"]
                 y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
+            # (lane w620c) a rank-3 X: an NDArray of shape #[rows, steps, features] (the runtime passes it as one
+            # rank-3 strided descriptor)
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
-                _lean_bytes("F32", (rows, cols), xdata), y,
+                _lean_bytes("F32", xshape, xdata), y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
         else:
             arrays = "#[%s]" % ", ".join("(%s, Option.some %s)" % (lean_string(k), _lean_bytes(d, s, data))

@@ -664,8 +664,12 @@ def python_method_reason(m):
         except Refused as why:
             return str(why)
         # (an array-valued input's name is a keyword's only when the method takes that input: a method whose
-        # `lengths` is a plain keyword keeps it)
-        if p["name"] in CALL_INPUTS or p["name"] in names or p["name"] == "self":
+        # `lengths` is a plain keyword keeps it. Lane w620c, a parity defect: X, y and sample_weight too. A method
+        # whose X is a keyword VALUE, not an input array (FeatureHasher.fit(X=None, y=None), DictVectorizer.fit(X): a
+        # list of samples the core's hook reads, inputs []), was refused here for "X" alone, so Python, and only
+        # Python, had neither class; its keyword travels in the method's value tuple (`_given`) like every other and
+        # meets no argument of its own)
+        if p["name"] in names or p["name"] == "self":
             return "its keyword %s is also an input's name" % p["name"]
     if protocol == "getitem" and len(m.get("params", [])) != 1:
         return "__getitem__ takes one index: the manifest gives %d keywords" % len(m.get("params", []))
@@ -3893,15 +3897,19 @@ def cross_language_py(plans):
         'Serial by nature: one case after another over one library load."""',
         "import json", "import sys", "", "import numpy as np", "", "import mojolearn as ml",
         "from mojolearn._generated_functions import FUNCTIONS", "",
-        "#: (case, class, values {name: value}, fit, X rows, cols, X values, y form, y values, method, method rank)",
+        "#: (case, class, values {name: value}, fit, X shape (rows, cols), or (rows, steps, features) for a rank-3 X,",
+        "#: X values, y form, y values, method, method rank)",
         "ESTIMATORS = ["]
     for c in cases:
         if c["kind"] != "estimator":
             continue
         rows, cols, xdata = c["x"]
+        # (lane w620c) a rank-3 X (x_steps t): rows x t x (cols / t), the same row-major values
+        steps = c.get("x_steps", 0)
+        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
         form, ydata = c["y"] if c["y"] else (None, None)
-        out.append("    (%r, %r, %r, %r, %d, %d, %r, %r, %r, %r, %r)," % (
-            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], rows, cols, xdata, form,
+        out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], shape, xdata, form,
             ydata, c["method"], c["method_rank"]))
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
@@ -3935,11 +3943,11 @@ def cross_language_py(plans):
             "    print('INSTALL_CHECK report ' + (report if isinstance(report, str) else json.dumps(report, sort_keys=True,"
             " default=str)))",
             "    run = 0",
-            "    for case, cls, values, fit, rows, cols, xdata, form, ydata, method, rank in ESTIMATORS:",
+            "    for case, cls, values, fit, shape, xdata, form, ydata, method, rank in ESTIMATORS:",
             "        run += 1",
             "        part = 'state' if fit else method",
             "        try:",
-            "            X = np.array(xdata, dtype=np.float32).reshape(rows, cols)",
+            "            X = np.array(xdata, dtype=np.float32).reshape(shape)",
             "            model = getattr(ml, cls)(**values)",
             "            if fit:",
             "                if form == 'labels':",

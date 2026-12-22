@@ -21,6 +21,10 @@ holds what decides WHEN each of those compiles starts and how each is TIMED, and
                           the last library still compiles) and the idle worker seconds of a build that never ran
   unit_text / wall_text   the build's log lines (one per unit, one for the whole build) and their readers
   parse_log               (tools/ops/compile_board.py reads a finished build from its log with these)
+  slot_prefix / cmd_slot  THE BOX'S COMPILE CORES (lane w645): on a box job, every library compile of every build waits
+                          for one of the box's cores before it starts, the host library's first, then longest first
+  simulate_slots / plan   THE PLAN of a job's library builds over those cores: the expected busy cores over time and
+                          the job's cap (tools/cpu_central.sh check at submit, tools/ops/cpu_box_checks_job.sh at start)
 
 NOT IN THE LIBRARY'S BUILD KEY, BY CONSTRUCTION. capi_split.py is hashed into every library's build key and every
 verify key (capi_split.KEY_BUILD): an edit of it rebuilds every library and re-runs every verify row once. The order
@@ -67,6 +71,9 @@ One row per (target, mode, unit), replaced by the unit's next good compile: the 
 
     compile_sched.py seed --log LOG [--log LOG ...] --out FILE [--toolchain LABEL] [--threads N]
     compile_sched.py show --target T [--mode M] [--history FILE ...] [--out-dir DIR] [--only]
+    compile_sched.py slot -- <compile command>      (put in front of each compile by time_prefix; never by hand)
+    compile_sched.py plan --cores N --build T:M:P [--build ...] [--units-map FILE] [--history FILE ...] [--only]
+                          [--tests-s S] [--staging-s S] [--margin X]     the PLAN lines, then `CAP <minutes>`
 
 `seed` writes history rows from finished builds' logs (their header line names the target and the mode; lines without
 the compiler's seconds become `elapsed` rows), so builds that ran before the history existed still rank the next one.
@@ -104,14 +111,305 @@ _BSD_PEAK = re.compile(r"(\d+)\s+maximum resident set size")
 _BSD_TIME = re.compile(r"^\s*([0-9.]+) real\s+([0-9.]+) user\s+([0-9.]+) sys\s*$", re.M)
 
 
-def time_prefix(platform=None, have_time=None):
+def time_prefix(platform=None, have_time=None, environ=None):
     """What goes in front of one compile's command: GNU time with GNU_FORMAT on Linux, the BSD `time -l` report on
-    macOS (it prints real, user and sys with the peak), nothing where /usr/bin/time is absent."""
+    macOS (it prints real, user and sys with the peak), nothing where /usr/bin/time is absent; and, first, THE BOX'S
+    COMPILE CORES wrapper when the build's environment names the box's slots (`slot_prefix`, below; nothing
+    otherwise, so the laptop and every caller that sets nothing get exactly the prefix of before)."""
     platform = sys.platform if platform is None else platform
     have = Path("/usr/bin/time").is_file() if have_time is None else have_time
-    if not have:
+    timing = [] if not have else (["/usr/bin/time", "-l"] if platform == "darwin"
+                                  else ["/usr/bin/time", "-f", GNU_FORMAT])
+    return slot_prefix(environ) + timing
+
+
+# ---------------------------------------------------------------- THE BOX'S COMPILE CORES
+
+#: THE BOX'S COMPILE CORES (lane w645, 2026-12-23; round 5 on the rented CPU box). Each split library build
+#: (capi_split.py build) starts up to one compile per unit at once, its admission by memory only, and the box job ran
+#: three of them side by side (the host library and the two fast GPU libraries): 75 one-thread compilers on 32 cores.
+#: Nothing finished early, and the compilers' own CPU seconds rose about twentyfold (sm_80 fast formats: 85 user
+#: seconds recorded in THE HISTORY, 1,700 in round 5; linalg 309 and 5,700), so after the job's 180-minute cap 7 of
+#: 75 libraries had finished. Now every library compile of a box job waits, before /usr/bin/time and the compiler
+#: start, for one of the box's compile cores: a lock file of `<slots dir>/slot.<i>`, i < MOJOLEARN_COMPILE_SLOTS (the
+#: job's cores), held for the compile's life and released when its process ends, so at most that many library
+#: compilers run at once on the box, whatever builds they belong to. Waiting compiles take the free cores in the
+#: order (MOJOLEARN_COMPILE_PRIORITY, the host library 0 before the GPU-target libraries 1; then a unit never measured
+#: first; then THE HISTORY's compiler seconds of the unit for its target and mode, longest first; then arrival), so
+#: the host library, which the native checks, the adapters and the verify smoke need, gets the cores first and
+#: finishes as early as alone, and the GPU-target libraries take what it leaves. The variables are set by the box job
+#: (tools/ops/cpu_box_checks_job.sh) for its library units only; unset, nothing waits. NOT IN ANY KEY, BY THE RULE
+#: OF THIS MODULE: the wrapper decides when the compile starts and changes nothing of it (its command line, its
+#: environment and its working directory are passed through as they are; the wrapper writes nothing in the staging
+#: directory: `-B`, no byte code). The compile's admission by memory stays capi_split's (MemoryGate): a unit admitted
+#: and waiting here holds its memory reservation while it waits (on the box, 85 percent of 503 GB against about
+#: 100 GiB for every unit of the three libraries at once: the cores bind, not the memory). The unit line's call
+#: seconds (`<n>s`) then hold the wait, as they hold --slot's; THE HISTORY ranks by the compiler's own seconds, which
+#: do not. A wrapper that is told TERM while it waits leaves at once; while its compile runs it passes the signal on.
+SLOTS_DIR_ENV = "MOJOLEARN_COMPILE_SLOTS_DIR"
+SLOTS_ENV = "MOJOLEARN_COMPILE_SLOTS"
+PRIORITY_ENV = "MOJOLEARN_COMPILE_PRIORITY"
+#: seconds between two looks of a waiting compile at the free cores (a library compile takes minutes to an hour)
+SLOT_POLL_S = 1.0
+
+
+def slot_prefix(environ=None):
+    """[] unless the environment names the box's slots directory (SLOTS_DIR_ENV); then the wrapper that waits for a
+    compile core and runs the rest of the command line (`compile_sched.py slot -- <command>`)."""
+    env = os.environ if environ is None else environ
+    if not env.get(SLOTS_DIR_ENV):
         return []
-    return ["/usr/bin/time", "-l"] if platform == "darwin" else ["/usr/bin/time", "-f", GNU_FORMAT]
+    return [sys.executable or "python3", "-B", str(Path(__file__).resolve()), "slot", "--"]
+
+
+def cores_here():
+    """The cores this process may use (its affinity, else the machine's)."""
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+#: capi_split.library_suffix: "" for the host, else _<target>_<mode> (a target may hold "_": sm_80)
+_UNIT_FILE = re.compile(r"^libmojolearn_(?:unit_([a-z]+)|(core))((?:_(?:sm_[0-9]+[a-z]*|[a-z0-9]+)_(?:identical|fast))?)"
+                        r"\.(?:so|dylib)$")
+
+
+def compile_unit(argv):
+    """(unit, target, mode, out path) of a compile's command line: the library it writes (`-o`), named as capi_split.py
+    names it (libmojolearn_core<suffix> is "front", libmojolearn_unit_<unit><suffix> a unit; the suffix
+    _<target>_<mode>, none for the host), the host's mode from the identical define capi_split.IDENTICAL_DEFINES puts
+    on every identical build. ("?", "?", "?", None) when the command writes no such library."""
+    argv = list(argv)
+    out = None
+    for i, word in enumerate(argv[:-1]):
+        if word == "-o":
+            out = Path(argv[i + 1])
+    got = _UNIT_FILE.match(out.name) if out is not None else None
+    if not got:
+        return "?", "?", "?", out
+    name = got.group(1) or "front"
+    suffix = got.group(3)
+    if suffix:
+        target, mode = suffix[1:].rsplit("_", 1)
+    else:
+        target = "host"
+        mode = "identical" if any("MOJOLEARN_NUMERIC_IDENTICAL=1" in w for w in argv) else "fast"
+    return name, target, mode, out
+
+
+def slot_rank(priority, took, arrival_ns):
+    """The order in which waiting compiles take free cores (module note THE BOX'S COMPILE CORES): priority, a unit
+    never measured (`took` None) first, then the longest recorded compile, then the earliest arrival."""
+    return (int(priority), 0 if took is None else 1, -float(took or 0.0), int(arrival_ns))
+
+
+def _alive(pid):
+    """Whether the waiter or holder `pid` still lives: the process is there and, where /proc says, it is a wrapper of
+    this module (an entry left by a killed wrapper whose pid another process took is gone, never a waiter for ever)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    try:
+        cmdline = Path("/proc/%d/cmdline" % pid).read_bytes()
+    except OSError:
+        return True   # no /proc (macOS): the pid alone
+    return b"compile_sched.py" in cmdline or pid == os.getpid()
+
+
+def read_entries(directory):
+    """{pid: fields} of the live entries of a slots subdirectory ("wait" or "run"): one file per process, named by its
+    pid, holding tab-separated fields; the entry of a process that is gone is removed where it is found."""
+    out = {}
+    d = Path(directory)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return out
+    for name in names:
+        if not name.isdigit():
+            continue
+        pid = int(name)
+        if not _alive(pid):
+            try:
+                (d / name).unlink()
+            except OSError:
+                pass
+            continue
+        try:
+            out[pid] = (d / name).read_text().rstrip("\n").split("\t")
+        except OSError:
+            continue
+    return out
+
+
+def _write_entry(path, fields):
+    tmp = path.with_name(".%s.tmp" % path.name)
+    tmp.write_text("\t".join(str(f) for f in fields) + "\n")
+    os.replace(tmp, path)
+
+
+def _try_slot(directory, i):
+    """An open descriptor holding slot i's lock, or None when another compile holds it."""
+    fd = os.open(str(Path(directory) / ("slot.%d" % i)), os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def free_slots(directory, slots):
+    """The slots no compile holds now (each tried and let go: a reading, another waiter may take one first)."""
+    out = []
+    for i in range(slots):
+        fd = _try_slot(directory, i)
+        if fd is not None:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+            out.append(i)
+    return out
+
+
+#: THE CHECK PROGRAMS' COMPILES ON THE SAME CORES (audit w645a). The box job's native check programs (and the C
+#: library's -O0 compile check) are `pixi run mojo build` lines of tools/ops/native_testsuite.sh and capi_build.sh,
+#: which run beside the library builds and do not pass through this wrapper. They are not made to wait for a core:
+#: native_testsuite.sh times each program from before its `pixi run` (NC_TS_COSTS), and the next plan sizes the check
+#: programs from those seconds (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME), so a wait inside
+#: the timed span would split the programs otherwise and move their keys; and that script is a FAST_BUILD_INPUTS file
+#: of tools/ops/check_tiers.py, whose edit compiles every fast program again. Instead a library compile counts them:
+#: it takes a free core only while the cores its peers hold plus the running `mojo build` processes that write no
+#: library (`compile_unit` names none) at a nice below FOREIGN_NICE number fewer than the box's cores. So the checks
+#: never wait, their seconds stay their own, and the library compiles fill exactly the cores they leave. The GPU-target
+#: fast check programs run at nice 10 (cpu_box_checks_job.sh run_unit), below every check and test as the GPU-target
+#: libraries are, and are not counted. Read from /proc only when this waiter would otherwise take a core (a few times
+#: per freed core, not per poll); where there is no /proc (macOS), none are counted, the wrapper of before.
+FOREIGN_NICE = 10
+
+
+def foreign_compiles(proc="/proc"):
+    """How many running `mojo build` processes write no library and run at a nice below FOREIGN_NICE (module note
+    above): the check programs' compiles, which hold cores of the box no slot names."""
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return 0
+    count = 0
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            argv = [w.decode(errors="replace") for w in Path(proc, name, "cmdline").read_bytes().split(b"\0") if w]
+        except OSError:
+            continue
+        if len(argv) < 2 or os.path.basename(argv[0]) != "mojo" or argv[1] != "build":
+            continue
+        if compile_unit(argv)[1] != "?":
+            continue   # a library compile: the core it holds is a slot
+        try:
+            nice = int(Path(proc, name, "stat").read_text().rsplit(")", 1)[1].split()[16])
+        except (OSError, ValueError, IndexError):
+            nice = 0
+        if nice < FOREIGN_NICE:
+            count += 1
+    return count
+
+
+def take_slot(directory, slots, me, rank, poll=SLOT_POLL_S, clock=time.sleep, others=foreign_compiles):
+    """Wait for a compile core (module note THE BOX'S COMPILE CORES): this process's entry `me` (its pid) waits in
+    <directory>/wait with its `rank`; a waiter takes a free core when fewer waiters rank before it than cores are free,
+    the cores the check programs' compiles hold (`others`, THE CHECK PROGRAMS' COMPILES ON THE SAME CORES) not counted
+    as free. Returns (the descriptor holding the core's lock, its index). The waiting entry is removed by the caller."""
+    directory = Path(directory)
+    while True:
+        waiting = read_entries(directory / "wait")
+        ahead = 0
+        for pid, fields in waiting.items():
+            if pid == me:
+                continue
+            try:
+                theirs = slot_rank(fields[0], None if fields[1] == "-" else float(fields[1]), fields[2])
+            except (IndexError, ValueError):
+                continue
+            if theirs < rank:
+                ahead += 1
+        free = free_slots(directory, slots)
+        if ahead < len(free) and ahead < len(free) - others():
+            for i in free[ahead:] + free[:ahead]:
+                fd = _try_slot(directory, i)
+                if fd is not None:
+                    return fd, i
+        clock(poll)
+
+
+def cmd_slot(a):
+    """`slot -- <command>`: THE BOX'S COMPILE CORES' wrapper of one compile (module note): wait for a core, run the
+    command, pass its exit on (a signal's as 128 + its number)."""
+    import signal
+    import subprocess
+    argv = list(a.command)
+    if argv and argv[0] == "--":
+        argv = argv[1:]
+    if not argv:
+        print("compile_sched slot: no command", file=sys.stderr)
+        return 2
+    env = os.environ
+    directory = Path(env.get(SLOTS_DIR_ENV, ""))
+    if not env.get(SLOTS_DIR_ENV) or fcntl is None:
+        return subprocess.call(argv)
+    try:
+        slots = int(env.get(SLOTS_ENV) or 0) or cores_here()
+        priority = int(env.get(PRIORITY_ENV) or 0)
+    except ValueError:
+        slots, priority = cores_here(), 0
+    name, target, mode, out = compile_unit(argv)
+    took = None
+    if out is not None and target != "?":
+        row = history_for(target, mode, out.parent, REPO).get(name)
+        took = row["compiler_s"] if row else None
+    arrival = time.time_ns()
+    me = os.getpid()
+    for sub in ("wait", "run"):
+        (directory / sub).mkdir(parents=True, exist_ok=True)
+    waiting, running = directory / "wait" / str(me), directory / "run" / str(me)
+    state = {"proc": None}
+
+    def on_signal(signum, _frame):
+        if state["proc"] is not None:
+            state["proc"].send_signal(signum)
+        else:
+            raise SystemExit(128 + signum)
+
+    before = {sig: signal.signal(sig, on_signal) for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    held = None
+    try:
+        _write_entry(waiting, [priority, "-" if took is None else "%.2f" % took, arrival, name, target, mode, out or "-"])
+        held, index = take_slot(directory, slots, me, slot_rank(priority, took, arrival))
+        _write_entry(running, [name, target, mode, out or "-", index, int(time.time())])
+        waiting.unlink(missing_ok=True)
+        state["proc"] = subprocess.Popen(argv)
+        rc = state["proc"].wait()
+        return 128 - rc if rc < 0 else rc
+    finally:
+        waiting.unlink(missing_ok=True)
+        running.unlink(missing_ok=True)
+        if held is not None:
+            os.close(held)  # the core is free for the next waiting compile
+        for sig, handler in before.items():
+            signal.signal(sig, handler)
+
+
+def running_units(directory):
+    """{pid: (unit, target, mode, out path)} of the library compiles holding a core of the box now."""
+    out = {}
+    for pid, fields in read_entries(Path(directory) / "run").items():
+        if len(fields) >= 4:
+            out[pid] = tuple(fields[:4])
+    return out
 
 
 def usage(text):
@@ -528,6 +826,117 @@ def simulate(units, sequence, workers, budget_gib):
             "peak_running": peak_running, "peak_gib": peak_gib, "start": start, "end": end}
 
 
+#: THE PLAN OF A JOB'S LIBRARY BUILDS AND THE CAP IT GIVES (lane w645, 2026-12-23; round 5 was cut by the fixed
+#: 180-minute cap with 7 of 75 libraries built). A unit with no row in THE HISTORY is counted at the longest measured
+#: unit of its target, else at UNMEASURED_DEFAULT_S. STAGING_S: the job's work the history holds no seconds of,
+#: counted once (the worktree, the pixi environments, the build-written sources, the keys and each build's staging:
+#: round 5's keys step was 99.7 s, 91 s of it staging, before the per-walk caches of tools/ops/stage.py), used only
+#: until the box has measured its own: each box job writes the staging its library builds took into
+#: <box home>/plan_staging_s and both callers pass it as --staging-s (audit w645a; tools/ops/cpu_box_checks_job.sh THE
+#: STAGING THE PLAN COUNTS). THE SCHEDULE, NOT ALL AT ONCE: `simulate_slots` gives each unit a core only when one is
+#: free, so 75 libraries on 32 cores take three waves, never the longest unit's time. The seconds are THE HISTORY's
+#: compiler seconds (`compiler_seconds`: the compiler's own CPU seconds of a one-thread compile, never the call's wall
+#: with its waits). The cap:
+#: (STAGING_S + the simulated wall of the compiles + the tier's test seconds) x CAP_MARGIN, + CAP_UPLOAD_MIN for the
+#: summary and the final upload; the same margin and upload allowance as the box job's cap from its evidence plan.
+UNMEASURED_DEFAULT_S = 3600.0
+STAGING_S = 600.0
+CAP_MARGIN = 1.5
+CAP_UPLOAD_MIN = 20
+
+
+def plan_seconds(units, got):
+    """{unit: (seconds, measured)} of the units of one build from `history_for`'s rows `got` (module note THE PLAN)."""
+    measured = [row["compiler_s"] for row in got.values() if row.get("compiler_s", 0.0) > 0]
+    fallback = max(measured) if measured else UNMEASURED_DEFAULT_S
+    return {u: ((got[u]["compiler_s"], True) if u in got and got[u].get("compiler_s", 0.0) > 0 else (fallback, False))
+            for u in units}
+
+
+def simulate_slots(builds, cores):
+    """THE BOX'S COMPILE CORES simulated: `builds` [(label, priority, {unit: (seconds, measured)})] all queued at once,
+    at most `cores` compiles at a time, each free core taken by the waiting unit of the smallest `slot_rank` (the
+    wrapper's order; arrival: the build's place in `builds`, then the unit's name). Returns {"start", "end": {(label,
+    unit): s}, "done": {label: s}, "wall_s"}."""
+    import heapq
+    queue = sorted((slot_rank(prio, secs if measured else None, i), label, unit, secs)
+                   for i, (label, prio, units) in enumerate(builds) for unit, (secs, measured) in sorted(units.items()))
+    running, start, end, now = [], {}, {}, 0.0
+    at = 0
+    cores = max(1, int(cores))
+    while at < len(queue) or running:
+        while at < len(queue) and len(running) < cores:
+            _rank, label, unit, secs = queue[at]
+            at += 1
+            start[(label, unit)] = now
+            heapq.heappush(running, (now + float(secs), label, unit))
+        now, label, unit = heapq.heappop(running)
+        end[(label, unit)] = now
+    done = {}
+    for (label, _unit), t in end.items():
+        done[label] = max(done.get(label, 0.0), t)
+    return {"start": start, "end": end, "done": done, "wall_s": max(end.values()) if end else 0.0}
+
+
+def plan_cap(compile_s, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN):
+    """The job's cap in minutes from its plan (module note THE PLAN)."""
+    return int(-(-((float(staging_s) + float(compile_s) + float(tests_s)) * float(margin)) // 60)) + int(upload_min)
+
+
+def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN):
+    """(the plan's lines, the cap in minutes): per build its libraries, recorded seconds and when it is done; the
+    expected busy cores over time; the cap."""
+    sim = simulate_slots(builds, cores)
+    lines = ["PLAN library compiles on %d cores: at most %d at once, priority first, then longest first "
+             "(tools/ops/compile_sched.py THE BOX'S COMPILE CORES)" % (cores, cores)]
+    for label, prio, units in builds:
+        never = sorted(u for u, (_s, measured) in units.items() if not measured)
+        longest = max(units.items(), key=lambda kv: (kv[1][0], kv[0])) if units else ("-", (0.0, True))
+        lines.append("PLAN %s (priority %d): %d libraries, %d compiler seconds recorded%s, longest %s %d s; done at "
+                     "about %d min" % (label, prio, len(units), sum(s for s, _m in units.values()),
+                                       "; %d never measured, counted at %d s each: %s" % (
+                                           len(never), units[never[0]][0], ",".join(never)) if never else "",
+                                       longest[0], longest[1][0], round(sim["done"].get(label, 0.0) / 60)))
+    wall = sim["wall_s"]
+    step = max(300.0, 60.0 * -(-wall // (60.0 * 24))) if wall else 300.0
+    series = running_series(sim["start"], sim["end"], step)
+    lines.append("PLAN expected busy cores of %d: %s" % (cores, ", ".join(
+        "%dm %d" % (round(i * step / 60), n) for i, n in enumerate(series)) or "none (nothing to compile)"))
+    cap = plan_cap(wall, tests_s, staging_s, margin, upload_min)
+    lines.append("PLAN cap: (staging %d s + compiles %d s + tests %d s) x %.1f + %d min upload = %d min" % (
+        staging_s, wall, tests_s, margin, upload_min, cap))
+    return lines, cap
+
+
+def map_units(path):
+    """"front" and every unit of a unit map (tools/ops/capi_units.json): the libraries of a whole build."""
+    import json
+    doc = json.loads(Path(path).read_text())
+    return ["front"] + sorted(u["unit"] for u in doc.get("units", []))
+
+
+def cmd_plan(a):
+    units = map_units(a.units_map)
+    rows = [row for path in (history_files(more=a.history, env={}) if a.only else history_files(None, REPO,
+                                                                                              more=a.history))
+            for row in read_history(path)]
+    tool = a.toolchain or toolchain(REPO)
+    builds = []
+    for spec in a.build:
+        try:
+            target, mode, prio = spec.split(":")
+            prio = int(prio)
+        except ValueError:
+            print("compile_sched plan: --build TARGET:MODE:PRIORITY, not %r" % spec)
+            return 2
+        builds.append(("%s %s" % (target, mode), prio, plan_seconds(units, match(rows, target, mode, tool))))
+    lines, cap = plan_text(builds, a.cores, a.tests_s, a.staging_s, a.margin)
+    for line in lines:
+        print(line)
+    print("CAP %d" % cap)
+    return 0
+
+
 def running_series(start, end, step=60.0):
     """[how many units compile at t = 0, step, 2 step, ...] up to the last end, from {unit: start s} and {unit: end s}."""
     if not end:
@@ -695,6 +1104,11 @@ def cmd_show(a):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["slot"]:
+        # (the wrapper's command line is passed on word for word, never through argparse: its options are the
+        # compile's, `/usr/bin/time -f ...` first)
+        return cmd_slot(argparse.Namespace(command=argv[1:]))
     ap = argparse.ArgumentParser(description="the start order of the split library's compiles: its history")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("seed", help="write history rows from finished builds' logs")
@@ -711,8 +1125,24 @@ def main(argv=None):
     w.add_argument("--out-dir", default="", help="the build's out directory (its %s is read)" % HISTORY_NAME)
     w.add_argument("--only", action="store_true", help="read the --history files alone (not %s's, not the "
                    "checkout's build/)" % HISTORY_ENV)
+    s = sub.add_parser("slot", help="THE BOX'S COMPILE CORES: wait for a core of the box, then run the command")
+    s.add_argument("command", nargs=argparse.REMAINDER)
+    p = sub.add_parser("plan", help="THE PLAN of a job's library builds: their recorded seconds, the expected busy "
+                       "cores over time and the job's cap")
+    p.add_argument("--cores", type=int, required=True)
+    p.add_argument("--build", action="append", required=True, help="TARGET:MODE:PRIORITY (repeatable; priority 0 "
+                   "first, as the box job gives its library units)")
+    p.add_argument("--units-map", default=str(REPO / "tools" / "ops" / "capi_units.json"),
+                   help="the unit map whose front and units each build compiles (every one: an upper bound, the "
+                   "store's hits are not known before the keys)")
+    p.add_argument("--history", action="append", default=[], help="a history file (repeatable)")
+    p.add_argument("--only", action="store_true", help="read the --history files alone")
+    p.add_argument("--toolchain", default="", help="default: this checkout's pin")
+    p.add_argument("--tests-s", type=float, default=0.0, help="the tier's test seconds known at the plan (default 0)")
+    p.add_argument("--staging-s", type=float, default=STAGING_S)
+    p.add_argument("--margin", type=float, default=CAP_MARGIN)
     a = ap.parse_args(argv)
-    return {"seed": cmd_seed, "show": cmd_show}[a.cmd](a)
+    return {"seed": cmd_seed, "show": cmd_show, "slot": cmd_slot, "plan": cmd_plan}[a.cmd](a)
 
 
 if __name__ == "__main__":

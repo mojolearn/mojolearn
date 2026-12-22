@@ -233,16 +233,19 @@ def _digits(v: Int) -> Int:
 @always_inline
 def _names_bytes(i: Int) -> Int:
     """The bytes of the NUL-ended decimal names "0" .. str(i - 1), back to back (a closed form per decimal width)."""
+    # (a `for` over the widths, not `while lo < i` with `hi *= 10`: Mojo 1.2.0's code generation segfaults on that
+    # loop, with no source location: first compile, 2026-12-23; reproducer and the ask for Modular:
+    # ~/mojolearn-evidence/w631-compiler-crash/. Same values: 1 -> 2, 11 -> 23, 105 -> 310.)
     var total = 0
     var lo = 0
     var hi = 10
-    var d = 1
-    while lo < i:  # small-loop(the decimal widths)
-        var top = min(i, hi)
+    for d in range(1, 20):  # small-loop(the decimal widths of an Int)
+        if lo >= i:
+            break
+        var top = i if i < hi else hi
         total += (top - lo) * (d + 1)
         lo = hi
-        hi *= 10
-        d += 1
+        hi = hi * 10
     return total
 
 

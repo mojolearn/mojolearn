@@ -109,10 +109,6 @@ NEURAL_EXTRA = {
 INDIRECT = {
     "mojolearn.ImportedProgram": (
         "neural/program-run", "returned imported program executes the same ops.Program kernels"),
-    # lane w630 (task L7): the native AnnData-compatible container read_h5ad returns (its fields moved in, no copy):
-    # built inside the reader lane's timed call; set / get / keys / describe move or copy bytes and compute nothing
-    "mojolearn.SingleCellData": (
-        "prep/reader-read-h5ad", "read_h5ad's answer: the file's elements moved into it inside the timed read"),
     # lane old-python-tools (2026-12-08): the C library's names a lane constructs inside its timed call, or the
     # same class / the same kernel under another public name
     "mojolearn.Exchangeable": ("algos/mixedmodels-gee", "the working correlation GEE(..., cov_struct=Exchangeable())"
@@ -211,6 +207,10 @@ INDIRECT = {
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
 #: Andrew 2026-10-22: every exposed API is measured "if appropriate"; these are the ones where it is not.
 NOT_MEASURED = (
+    # lane w630 (task L7): the native AnnData-compatible container read_h5ad returns and write_h5ad takes: a pure
+    # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
+    # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
+    ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)
