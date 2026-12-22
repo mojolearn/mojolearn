@@ -127,8 +127,12 @@
   dll <- dyn.load(path)
   .ml_lib$dlls <- c(.ml_lib$dlls, list(dll))
   entry <- getNativeSymbolInfo("mojolearn_select_library", dll)$address
-  chosen <- .Call(C_ml_select, entry, dir, explicit)
+  note <- getNativeSymbolInfo("mojolearn_select_note", dll)$address
+  chosen <- .Call(C_ml_select, entry, note, dir, explicit)
   if (chosen$rc != 0L) stop(chosen$text, call. = FALSE)
+  # the message of a fall-back to the CPU library (a Mac whose Metal cannot run the installed Metal library), as a
+  # package's startup message: an R GUI shows no standard error, and a message never stops the load
+  if (nzchar(chosen$note)) packageStartupMessage(chosen$note)
   chosen$text
 }
 

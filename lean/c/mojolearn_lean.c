@@ -407,6 +407,11 @@ static const char *ml_load_locked(void) {
             if (fn(libdir, explicit_name ? explicit_name : "", chosen, (int64_t)sizeof chosen) != 0)
                 return ml_fail("%s", chosen);
             name = chosen;
+            /* the message of a fall-back to the CPU library (a Mac whose Metal cannot run the installed Metal library),
+             * said as every warning is (`ml_notices`) */
+            int64_t (*note)(char *, int64_t) = (int64_t (*)(char *, int64_t))dlsym(sel, "mojolearn_select_note");
+            char said[4096];
+            if (note != NULL && note(said, (int64_t)sizeof said) != 0) fprintf(stderr, "%s\n", said);
         }
     }
     const char *rtdir = getenv("MOJOLEARN_RUNTIME_LIB_DIR");

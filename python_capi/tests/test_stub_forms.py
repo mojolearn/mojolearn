@@ -2642,19 +2642,39 @@ class _Fn:
         return self.rc
 
 
+class _Note:
+    def __init__(self, text):
+        self.text = text
+
+    def __call__(self, out, cap):
+        out.value = self.text.encode()
+        return 1 if self.text else 0
+
+
 class _Sel:
-    def __init__(self, rc, text):
+    def __init__(self, rc, text, note=""):
         self.mojolearn_select_library = _Fn(rc, text)
+        self.mojolearn_select_note = _Note(note)
 
 
-def _selector(monkeypatch, rc, text):
+def _selector(monkeypatch, rc, text, note=""):
     monkeypatch.setattr(rt.os.path, "isfile", lambda p: True)
-    monkeypatch.setattr(rt, "_open", lambda p: _Sel(rc, text))
+    monkeypatch.setattr(rt, "_open", lambda p: _Sel(rc, text, note))
 
 
 def test_the_selectors_rc0_answers_the_library_name(monkeypatch):
     _selector(monkeypatch, 0, "mojolearn_core_gfx942_identical")
-    assert rt._choose("/lib", "") == "mojolearn_core_gfx942_identical"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert rt._choose("/lib", "") == "mojolearn_core_gfx942_identical"
+
+
+def test_the_selectors_message_of_a_fall_back_is_one_python_warning(monkeypatch):
+    note = "mojolearn: using the CPU library (mojolearn_core), not the GPU library mojolearn_core_metal_identical: why"
+    _selector(monkeypatch, 0, "mojolearn_core", note)
+    with pytest.warns(RuntimeWarning) as said:
+        assert rt._choose("/lib", "") == "mojolearn_core"
+    assert [str(w.message) for w in said] == [note]
 
 
 def test_the_selectors_rc2_is_the_rocm_conflict(monkeypatch):

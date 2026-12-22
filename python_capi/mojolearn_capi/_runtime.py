@@ -316,6 +316,13 @@ def _choose(libdir, explicit):
         raise RocmRuntimeConflict(text)
     if rc != 0:
         raise LibraryError(text)
+    # the message of a fall-back to the CPU library (a Mac whose Metal cannot run the installed Metal library), as a
+    # Python warning: a notebook or an IDE shows it, where the C library's standard error is not shown
+    note = sel.mojolearn_select_note
+    note.argtypes = [ctypes.c_char_p, ctypes.c_int64]
+    note.restype = ctypes.c_int64
+    if note(out, len(out)):
+        warnings.warn(out.value.decode(errors="replace"), RuntimeWarning, stacklevel=2)
     return text
 
 
