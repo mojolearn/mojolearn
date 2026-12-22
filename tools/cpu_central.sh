@@ -422,14 +422,20 @@ plan_cap() {
     [ ${#builds[@]} -gt 0 ] || return 0
     git -C "$ROOT" show "$sha:tools/ops/capi_units.json" > "$TMPD/plan-units.json" 2> /dev/null \
         || { say "no plan of the library builds (no tools/ops/capi_units.json at ${sha:0:10}): the cap stays $NVC_CAP_MIN min"; return 0; }
-    BOX_TIMEOUT=120 box "(. /root/mojolearn/tools/ops/box_cores_lib.sh && alloc_cores) 2> /dev/null || nproc; cat $CPC_HOME_BOX/compile_history.tsv 2> /dev/null" \
+    # (line 1 the cores, line 2 the box's measured staging "<before the job's plan> <after it>" or nothing, then the
+    # history; audit w645a: the submit counts both parts of the staging, the job adds what it already spent itself)
+    BOX_TIMEOUT=120 box "(. /root/mojolearn/tools/ops/box_cores_lib.sh && alloc_cores) 2> /dev/null || nproc; echo \"\$(cat $CPC_HOME_BOX/plan_staging_s 2> /dev/null)\"; cat $CPC_HOME_BOX/compile_history.tsv 2> /dev/null" \
         < /dev/null > "$TMPD/plan-box.txt" 2> /dev/null || : > "$TMPD/plan-box.txt"
     n=$(sed -n 1p "$TMPD/plan-box.txt" | tr -dc 0-9)
     [ -n "$n" ] || n=$(printf '%s' "${GPU:-}" | sed -n 's/.* \([0-9][0-9]*\) vCPU.*/\1/p')
     [[ "${n:-}" =~ ^[1-9][0-9]*$ ]] || { say "no plan of the library builds (the box's cores unknown): the cap stays $NVC_CAP_MIN min"; return 0; }
-    sed 1d "$TMPD/plan-box.txt" > "$TMPD/plan-history.tsv"
+    local stg pre post staging=()
+    stg=$(sed -n 2p "$TMPD/plan-box.txt")
+    read -r pre post _ <<< "$stg" || true
+    if [[ "${pre:-}" =~ ^[0-9]+$ ]] && [[ "${post:-}" =~ ^[0-9]+$ ]]; then staging=(--staging-s "$(( pre + post ))"); fi
+    sed 1,2d "$TMPD/plan-box.txt" > "$TMPD/plan-history.tsv"
     if ! out=$(python3 "$ROOT/tools/ops/compile_sched.py" plan --only --history "$TMPD/plan-history.tsv" \
-            --units-map "$TMPD/plan-units.json" --cores "$n" "${builds[@]}" 2>&1); then
+            --units-map "$TMPD/plan-units.json" --cores "$n" ${staging[@]+"${staging[@]}"} "${builds[@]}" 2>&1); then
         say "no plan of the library builds ($(printf '%s\n' "$out" | tail -n 1 | cut -c1-200)): the cap stays $NVC_CAP_MIN min"
         return 0
     fi
