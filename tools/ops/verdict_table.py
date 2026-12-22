@@ -414,7 +414,7 @@ def write_table(directory, rows: dict, table_name: str = TABLE, **head) -> Path:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     words = " ".join(f"{k} {v}" for k, v in head.items())
-    body = ["\t".join(_key_cell(row) if c == "key" else _cell(row.get(c), 240 if c == "detail" else None)
+    body = ["\t".join(_key_cell(row) if c == "key" else _cell(row.get(c), 480 if c == "detail" else None)
                       for c in COLUMNS)
             for _, row in sorted(rows.items())]
     tmp = directory / f".{table_name}.{os.getpid()}.part"
