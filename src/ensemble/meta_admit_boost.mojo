@@ -906,10 +906,14 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         var best = _is_text(_nested_value(nested[0], "splitter"), "best")
         var criterion = _nested_value(nested[0], "criterion")
         var native = False
+        # (audit w652a) a base given monotonic_cst fits through the member rounds (the forest member serves the
+        # constraint, ensemble/forest_member_run.mojo `_monotonic_words`): the session rounds' forest config has no
+        # constraint word and would grow it unconstrained
+        var unconstrained = _is_none(_nested_value(nested[0], "monotonic_cst"))
         if classifier:
-            native = nested[0].name == "DecisionTreeClassifier" and best
+            native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained
         else:
-            native = (nested[0].name == "DecisionTreeRegressor" and best
+            native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained
                       and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
