@@ -62,6 +62,7 @@ from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
+from core.host_finite_scan import host_all_finite_f64  # lane w641 (T1): linprog's finite check
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.member_schema_text import schema_repr_text
@@ -557,6 +558,14 @@ def _narrow(src: Int, count: Int) raises -> List[Float32]:
     return dst^
 
 
+def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String) raises:
+    """lane w641 (T1): SciPy's refusal of a non-finite linprog array (its words; the float64 words the call cast).
+    One parallel scan."""
+    if count > 0 and not host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slot]),
+                                             count):
+        raise Error("ValueError: Invalid input for linprog: " + name + " must not contain values inf, nan, or None")
+
+
 def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """The door's `_opt_linprog` (:650-834), in its order (method, callback / x0 / integrality, options, then the
     arrays)."""
@@ -603,6 +612,17 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         meq = opt_tail(aeq, 0, b_aeq)
         opt_check_dim(opt_tail(aeq, 1, b_aeq), n, "A_eq's columns", where)
         opt_check_dim(opt_tail(beq, 0, b_beq), meq, "b_eq", where)
+    # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, defect 6 of part (b)): SciPy's finite check of
+    # the data (scipy/optimize/_linprog_util.py:305-386 `_clean_inputs`, its words): a NaN cost never entered the
+    # simplex (every compare with NaN is false), so a "solution" was answered. One parallel scan per array, once per
+    # call, in SciPy's order (c, A_ub, b_ub, A_eq, b_eq)
+    _lp_finite(a, 0, f5_count(cs), "c")
+    if a[1] != 0:
+        _lp_finite(a, 1, f5_count(aub), "A_ub")
+        _lp_finite(a, 2, f5_count(bub), "b_ub")
+    if a[3] != 0:
+        _lp_finite(a, 3, f5_count(aeq), "A_eq")
+        _lp_finite(a, 4, f5_count(beq), "b_eq")
     var lo = List[Float64]()
     var hi = List[Float64]()
     _lp_bounds(a, q, n, lo, hi, where)
@@ -642,8 +662,9 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var dt = MEMBER_F64 if simplex else MEMBER_F32
     var width = 2 * max(m, 1)
     var x = f5_field("x", dt, opt_out_shape(is_batch, B, n), False)
-    # the table's dual rows and info rows, in the method's dtype (not fields: PACK reads them)
-    var dual_shape: List[Int] = [B, width]
+    # the table's dual rows and info rows, in the method's dtype (not fields: PACK reads them). lane w641 (T1): then
+    # the simplex's bounds' blocks (4 n a problem at B * 2 m: optimize/simplex_body.mojo), one flat field
+    var dual_shape: List[Int] = [B * width + 4 * n * B]
     var info_shape: List[Int] = [B, LI_LEN]
     var dual = f5_field("dual", dt, dual_shape, False)
     var info = f5_field("info", dt, info_shape, False)
@@ -680,11 +701,11 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     _ = len(lo)
     _ = len(hi)
     _ = len(stub)
-    _lp_pack(x^, dual, info, simplex, is_batch, B, m, mub, meq, result)
+    _lp_pack(x^, dual, info, simplex, is_batch, B, m, mub, meq, n, result)
 
 
 def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: Bool, is_batch: Bool, B: Int,
-             m: Int, mub: Int, meq: Int, result: Int) raises:
+             m: Int, mub: Int, meq: Int, n: Int, result: Int) raises:
     """The door's PACK of OptimizeResult (:760-821): the dual rows into slack, con and the two marginals (the method's
     dtype), across the host's workers over the problems; then fun, status, success, message, nit per problem."""
     var dt = x.dtype
@@ -750,6 +771,24 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
     fields.append(con^)
     fields.append(m_ub^)
     fields.append(m_eq^)
+    if simplex:
+        # lane w641 (T1): scipy's lower / upper (residual, marginals) of the bounds, the body's blocks after the rows
+        # (one copy of the 4 n words a problem into four fields, once per call)
+        var lo_r = f5_field("lower_residual", dt, opt_out_shape(is_batch, B, n), False)
+        var up_r = f5_field("upper_residual", dt, opt_out_shape(is_batch, B, n), False)
+        var lo_m = f5_field("lower_marginals", dt, opt_out_shape(is_batch, B, n), False)
+        var up_m = f5_field("upper_marginals", dt, opt_out_shape(is_batch, B, n), False)
+        var bsrc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=f5_addr(dual)) + B * 2 * m
+        var outs: List[Int] = [f5_addr(lo_r), f5_addr(up_r), f5_addr(lo_m), f5_addr(up_m)]
+        for t in range(B):  # driver-loop: over the problems of the batch (PACK of the bounds' blocks)
+            for part in range(4):  # small-loop(the four n-word parts of one block)
+                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=outs[part]) + t * n,
+                              src=bsrc + t * 4 * n + part * n, count=n)
+        _ = len(dual.data)
+        fields.append(lo_r^)
+        fields.append(lo_m^)
+        fields.append(up_r^)
+        fields.append(up_m^)
     f5_mint(fields^, result)
 
 

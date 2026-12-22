@@ -48,7 +48,7 @@ def _minimize_user(plan: List[Float32], x0: List[Float32], n: Int, method: Int, 
     host column word for word."""
     var stub: List[Float32] = [0.0]
     var m = user_scratch(Int(plan.unsafe_ptr()))
-    var ints: List[Int] = [n, m, 1, method, OBJ_USER, maxiter, 200 * n * 10, 10, 20, n, 0, 0, 0, 0]
+    var ints: List[Int] = [n, m, 1, method, OBJ_USER, maxiter, 200 * n * 10, 10, 20, n, 0, 0, 0, 0, 0]  # lane w641: MW_BOUNDED 0
     var floats: List[Float64] = [1e-5, 2.220446049250313e-09, 1e-4, 1e-4, 0.0]
     var x = List[Float32](length=n, fill=Float32(-7))
     var g = List[Float32](length=n, fill=Float32(-7))

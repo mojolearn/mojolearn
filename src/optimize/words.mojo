@@ -158,7 +158,12 @@ comptime MW_SB = 11
 # equality and inequality rows of the constraint block (the seventh address; 0 and 0 for the other methods)
 comptime MW_MEQ = 12
 comptime MW_MINEQ = 13
-comptime MW_LEN = 14
+# lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 1 when L-BFGS-B or Nelder-Mead honours the
+# problem's bounds, the block's 2 n words (lb, ub) after its (meq + mineq) constraint rows; 0 without bounds (the
+# block then a one-word stand-in, never read). SLSQP reads its bounds from the same place whatever this word says.
+# MW_MAXFEV is the evaluation cap of every method: Nelder-Mead's maxfev, L-BFGS-B's maxfun.
+comptime MW_BOUNDED = 14
+comptime MW_LEN = 15
 
 comptime MF_GTOL = 0
 comptime MF_FTOL = 1
