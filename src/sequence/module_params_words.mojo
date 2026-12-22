@@ -93,9 +93,10 @@ comptime LIVE_PHASE_STATE_GET = 4   # the block's state into the optimizer's hos
 comptime LIVE_PHASE_STATE_PUT = 5   # the optimizer's host words into the block's state (creates the block)
 comptime LIVE_PHASE_RELEASE = 6     # the optimizer's block freed
 #: LS_FORM values: which of the compiled fit's update bodies
-comptime LIVE_FORM_OPT = 0          # op_opt over ranges (SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adamax, NAdam)
-comptime LIVE_FORM_LAMB = 1         # lamb_core over every tensor
-comptime LIVE_FORM_ADAFACTOR = 2    # adafactor_update per tensor
+comptime LIVE_FORM_OPT = 0          # one element launch a range (SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adamax,
+                                    # NAdam: op_opt; RAdam, Adadelta: autograd/nn_optim_ops.mojo)
+comptime LIVE_FORM_LAMB = 1         # lamb_core over each range's tensors
+comptime LIVE_FORM_ADAFACTOR = 2    # adafactor_update per tensor of each range
 #: LS_GRAD values: where the step's gradient is
 comptime LIVE_GRAD_HOST = 0         # one host float32 vector per model (params_ order)
 comptime LIVE_GRAD_DEVICE = 1       # one device array per model (its device address; CUDA / ROCm, this device)
@@ -113,15 +114,14 @@ comptime LS_GRAD = 6        # LIVE_GRAD_*
 comptime LS_CLIP = 7        # 1: clip_grad_norm_(max_norm) before the update (LF_MAX_NORM)
 comptime LS_SCALED = 8      # 1: unscale the device gradient first (GradScaler.step; LF_INV_SCALE)
 comptime LS_WRITE_BACK = 9  # 1: the clipped gradient written back into the caller's gradient storage
-comptime LS_NEGATE = 10     # 1: maximize (the update reads -g; the caller's gradient is never written by it)
-comptime LS_RANGES = 11     # R update ranges (LIVE_FORM_OPT), LS_RANGE_WORDS each
-comptime LS_RUNS = 12       # Q packing runs (LS_RUN_WORDS each): a model's contiguous tensors
-comptime LS_TENSORS = 13    # T tensors (LAMB, Adafactor; LS_TENSOR_WORDS each)
-comptime LS_SLOTS = 14      # the state slots the form keeps: bit 0 S1, bit 1 S2, bit 2 S3
-comptime LS_T = 15          # the one-based step (LAMB, Adafactor)
-comptime LS_LAMB_FLAGS = 16  # LAMB's flags (sequence/lamb_core.mojo)
-comptime LS_STATES = 17     # E state entries (STATE_GET / STATE_PUT; LS_STATE_WORDS each)
-comptime LS_HEAD = 18
+comptime LS_RANGES = 10     # R update ranges, LS_RANGE_WORDS each: every form steps them in order
+comptime LS_RUNS = 11       # Q packing runs (LS_RUN_WORDS each): a model's contiguous tensors
+comptime LS_TENSORS = 12    # T tensors (LAMB, Adafactor; LS_TENSOR_WORDS each)
+comptime LS_SLOTS = 13      # the state slots the form keeps: bit 0 S1, bit 1 S2, bit 2 S3
+comptime LS_STATES = 14     # E state entries (STATE_GET / STATE_PUT; LS_STATE_WORDS each)
+comptime LS_HEAD = 15
+# (lane w703: the head's one negate, step and LAMB-flags words, 0.9.2 unreleased, moved into each range: a parameter
+# group has its own maximize, step count and flags)
 #: per model (M of them): its session owner word, its session token, its params_ floats, the address of its storage
 #: (the CPU column: params_, stepped in place; a GPU column writes its session buffer's address here), its gradient's
 #: address (host or device; 0 for the kept gradient), the layout key it was bound under (the called model refuses a
@@ -135,8 +135,19 @@ comptime LS_M_GRAD = 4
 comptime LS_M_KEY = 5
 #: per packing run: [model, offset in its params_ (floats), offset in the block (floats), floats]
 comptime LS_RUN_WORDS = 4
-#: per update range: [block offset lo, hi, op_opt kind, flags, op_opt's step word]; its scalars at LF_RANGE + 8 r
-comptime LS_RANGE_WORDS = 5
+#: per update range (a parameter group, or a run of its tensors): [block offset lo, hi, the kind (op_opt's; RAdam 12 and
+#: Adadelta 13 as autograd/nn_optim.mojo NN_OPT_*), flags (op_opt's, or LAMB's: sequence/lamb_core.mojo), the one-based
+#: step word, 1 for maximize (the update reads -g: a compile-time variant of the kernel, the gradient never written),
+#: the range's first tensor and its tensor count (LAMB, Adafactor)]; its scalars at LF_RANGE + LF_RANGE_WORDS r
+comptime LS_RANGE_WORDS = 8
+comptime LS_R_LO = 0
+comptime LS_R_HI = 1
+comptime LS_R_KIND = 2
+comptime LS_R_FLAGS = 3
+comptime LS_R_STEP = 4
+comptime LS_R_NEGATE = 5
+comptime LS_R_FIRST = 6
+comptime LS_R_COUNT = 7
 #: per tensor: [block offset, rows R, cols C (0: a vector)]
 comptime LS_TENSOR_WORDS = 3
 #: per state entry: [slot 0 .. 2, block offset, floats, host address]
@@ -145,10 +156,11 @@ comptime LS_STATE_WORDS = 4
 # ---------------------------------------------------------------- lane w605: THE STEP'S SCALARS (Float64 words)
 comptime LF_MAX_NORM = 0     # clip_grad_norm_'s max_norm (LS_CLIP)
 comptime LF_INV_SCALE = 1    # 1 / the GradScaler's scale, the host's float32 (LS_SCALED, LIVE_PHASE_UNSCALE)
-comptime LF_FORM = 2         # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
-                             # Adafactor: lr, beta2_decay, eps1, eps2, clip threshold, weight_decay
+comptime LF_RANGE = 2        # range r's eight at LF_RANGE + LF_RANGE_WORDS r, by the form:
+                             # OPT: lr, f1, f2, eps, weight_decay, f5, f6, f7 (the host scalars of the step, computed
+                             # by the optimizer as opt_scalars does; RAdam's f5, f6 amp_radam_scalars);
+                             # LAMB: lr, beta1, beta2, eps, weight_decay, max_grad_norm, bc1, bc2;
+                             # Adafactor: lr, beta2_decay, eps1, eps2, clip threshold, weight_decay, 0, 0
                              # (the state's first words, Adagrad's initial_accumulator_value included, come with the
                              # block's STATE_PUT from the optimizer's host words: no fill word)
-comptime LF_RANGE = 10       # op_opt range r at LF_RANGE + LF_RANGE_WORDS r: lr, f1, f2, eps, weight_decay, f5,
-                             # f6, f7 (the host scalars of the step, computed by the optimizer as opt_scalars does)
 comptime LF_RANGE_WORDS = 8

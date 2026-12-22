@@ -40,11 +40,14 @@ from sequence.adafactor import (
     op_lamb_upd_with, op_lamb_apply_all, op_af_alpha_with, op_af_row_with, op_af_col_with, op_af_vec_with, op_af_apply,
 )
 from sequence.vecar import op_scale
+from training.maximize import maximize_negate  # lane w703: maximize=True's sign flip (sequence/ops.mojo imports it too)
 
 comptime OP_NNO_RADAM = 7540
 comptime OP_NNO_ADADELTA = 7541
 comptime OP_NNO_ACCUM = 7542
 comptime OP_NNO_CLIP_APPLY = 7543
+#: lane w703: RAdam / Adadelta with maximize=True (the last code of the range; autograd/amp_ops.mojo holds 7544 .. 7558)
+comptime OP_NNO_OPT2_NEG = 7559
 comptime OP_NNO_FIRST = 7540
 comptime OP_NNO_LAST = 7559
 
@@ -62,10 +65,14 @@ def op_nno_radam(t: Int, a: Args):
 
 
 @always_inline
-def op_nno_radam_with(t: Int, a: Args, f5: Float32, f6: Float32):
-    """op_nno_radam's one body with its two step scalars given (sequence/ops.mojo op_opt_with's rule)."""
+def op_nno_radam_with[NEG: Bool = False](t: Int, a: Args, f5: Float32, f6: Float32):
+    """op_nno_radam's one body with its two step scalars given (sequence/ops.mojo op_opt_with's rule). NEG (lane w703):
+    torch's `maximize=True`, `grad = grad if not maximize else -grad` before everything else (torch/optim/radam.py
+    `_single_tensor_radam`), the sign flipped in the register; NEG False compiles as before."""
     var p = ld(a.p0, t)
     var g = ld(a.p1, t)
+    comptime if NEG:
+        g = maximize_negate(g)
     if a.f4 != Float32(0.0):
         if (a.i2 & 1) != 0:
             p = mul(p, sub(Float32(1.0), mul(a.f0, a.f4)))
@@ -83,11 +90,14 @@ def op_nno_radam_with(t: Int, a: Args, f5: Float32, f6: Float32):
 
 
 @always_inline
-def op_nno_adadelta(t: Int, a: Args):
+def op_nno_adadelta[NEG: Bool = False](t: Int, a: Args):
     """p0 params, p1 grads, p2 accumulated update u (s1), p3 square average v (s2); f0 lr, f2 rho, f3 eps,
-    f4 weight_decay."""
+    f4 weight_decay. NEG (lane w703): torch's `maximize=True` (torch/optim/adadelta.py `_single_tensor_adadelta`:
+    `grad = grad if not maximize else -grad` first); NEG False compiles as before."""
     var p = ld(a.p0, t)
     var g = ld(a.p1, t)
+    comptime if NEG:
+        g = maximize_negate(g)
     if a.f4 != Float32(0.0):
         g = fma3(a.f4, p, g)
     var rho = a.f2
@@ -101,6 +111,16 @@ def op_nno_adadelta(t: Int, a: Args):
     st(a.p3, t, v)
     st(a.p2, t, u)
     st(a.p0, t, fma3(-a.f0, delta, p))
+
+
+@always_inline
+def op_nno_opt2_neg(t: Int, a: Args):
+    """OP_NNO_OPT2_NEG (lane w703): RAdam (i3 = 0) or Adadelta (i3 = 1) on the negated gradient (maximize=True), the
+    slots and words of op_nno_radam / op_nno_adadelta; only an optimizer constructed with maximize=True launches it."""
+    if a.i3 == 0:
+        op_nno_radam_with[True](t, a, a.f5, a.f6)
+    else:
+        op_nno_adadelta[True](t, a)
 
 
 @always_inline
@@ -218,6 +238,9 @@ def apply_nn_optim[OP: Int](t: Int, a: Args):
         op_nno_accum(t, a)
     elif OP == OP_NNO_CLIP_APPLY:
         op_nno_clip_apply(t, a)
+    elif OP == OP_NNO_OPT2_NEG:
+        comptime assert OP_NNO_OPT2_NEG > OP_AMP_GATED_LAST, "the maximize code meets the amp gates"
+        op_nno_opt2_neg(t, a)
     elif OP >= OP_AMP_FIRST and OP <= OP_AMP_LAST:
         comptime assert OP_AMP_FIRST > OP_NNO_CLIP_APPLY and OP_AMP_LAST <= OP_NNO_LAST, "amp opcodes leave the range"
         apply_amp[OP](t, a)
