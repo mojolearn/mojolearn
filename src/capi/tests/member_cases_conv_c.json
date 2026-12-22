@@ -46074,7 +46074,7 @@
   },
   {
    "name": "py163_arima_construction_refusals",
-   "fixture": "test_parity_arima.py:242-259 (archive) test_surface_construction_refusals: ARIMA(order, **kw) refused: trend 't' / 'ct' / [1, 1, 0, 1] NotImplementedError 'trend'; method='mle' ValueError 'unknown method'; verbose=True NotImplementedError 'verbose'; output_type='cudf' NotImplementedError 'output_type'; order (1, 0) ValueError '3 entries'; (-1, 0, 0) 'non-negative'; seasonal_order (0, 0, 0) '4 entries'; level, simple_differencing, start_params TypeError naming them. Order, trend, method, verbose and output_type are construct-stage parameters (src/capi/mojolearn_api.json), so the make refuses (checks-a missing-python 163)",
+   "fixture": "test_parity_arima.py:242-259 (archive) test_surface_construction_refusals: ARIMA(order, **kw) refused: trend 't' / 'ct' / [1, 1, 0, 1] NotImplementedError 'trend'; method='mle' ValueError 'unknown method'; verbose=True accepted since lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv: cuML's verbose prints nothing and changes no result; corrected by lane w696, was NotImplementedError 'verbose'); output_type='cudf' NotImplementedError 'output_type'; order (1, 0) ValueError '3 entries'; (-1, 0, 0) 'non-negative'; seasonal_order (0, 0, 0) '4 entries'; level, simple_differencing, start_params TypeError naming them. Order, trend, method, verbose and output_type are construct-stage parameters (src/capi/mojolearn_api.json), so the make refuses (checks-a missing-python 163)",
    "calls": [
     {
      "make": {
@@ -46213,13 +46213,7 @@
        }
       ]
      },
-     "as": "$a5",
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "verbose"
-      ]
-     }
+     "as": "$a5"
     },
     {
      "make": {
