@@ -278,6 +278,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
   unchanged except where a cutoff falls among subnormal numbers.
 
+### Optimization
+
+- **`minimize` follows SciPy.** Its arguments come in SciPy's order (fun, x0, args, method, jac, hess, hessp,
+  bounds, constraints, tol, callback, options); `method=None` picks SLSQP with constraints and L-BFGS-B otherwise.
+  Bounds now hold for L-BFGS-B (the projected method of Byrd, Lu, Nocedal and Zhu) and for Nelder-Mead (SciPy's
+  clip), and x0 is clipped into them. `options` takes SciPy's keys for each method, `maxfun` included and enforced;
+  an unknown key is SciPy's `OptimizeWarning` instead of an error. `hess`, `hessp` and `callback` are taken as None.
+- **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
+  refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
+  residuals and marginals as SciPy's HiGHS result does.
+- **`optimize.isotonic_regression`.** SciPy's form of isotonic regression (fit, pools and pool weights), on the same
+  body as `isotonic.isotonic_regression`.
+
 ### Several GPUs
 
 - **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,

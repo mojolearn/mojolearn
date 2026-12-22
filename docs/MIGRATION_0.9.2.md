@@ -66,3 +66,18 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
 | `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |
 | `linalg.to_bf16` flushed float32 subnormals to zero in the identical build | rounds them to nearest even, kept (one rounding in every build) | Nothing |
+
+## Optimization
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `optimize.minimize(fun, x0, args, method='L-BFGS-B', jac, bounds, tol, options, *, constraints, ...)` | `minimize(fun, x0, args=(), method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=(), tol=None, callback=None, options=None, *, ...)`, SciPy's order | Pass `tol` and `options` by name (they moved after `constraints`) |
+| `minimize` default method `'L-BFGS-B'` | `method=None`: SciPy's rule, `'SLSQP'` with constraints, else `'L-BFGS-B'` | Nothing (a call without constraints runs L-BFGS-B as before) |
+| `minimize(bounds=...)` refused unless `method='SLSQP'` | bounds honoured by L-BFGS-B (projected) and Nelder-Mead (SciPy's clip); x0 clipped into them | Nothing; drop any workaround |
+| `bounds` of the wrong count or with an upper below its lower: the library's words | SciPy's words: "The number of bounds is not compatible with the length of `x0`." and "An upper bound is less than the corresponding lower bound." | Match the new words |
+| `options={'maxfun': ...}` refused as an unknown key | L-BFGS-B's evaluation limit (status 1, "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"); `eps`, `finite_diff_rel_step`, `workers` accepted | Nothing |
+| an unknown `options` key raised `ValueError` | an `OptimizeWarning` "Unknown solver options: ..." and the solve runs | Catch the warning instead of the error |
+| `hess`, `hessp`, `callback` were unknown keywords | accepted by name, refused unless None, in words | Nothing |
+| `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
+| `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
+| no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
