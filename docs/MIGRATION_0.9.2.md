@@ -10,6 +10,15 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | a writable copy from `parameters()` given to an optimizer as an array was stepped | an array the optimizer writes in place that is read-only raises `ValueError` | give the optimizer `model.parameters()` itself |
 | `parameters()` / `named_parameters()` took no arguments | `parameters(recurse=True)`, `named_parameters(prefix='', recurse=True, remove_duplicate=True)` as PyTorch | nothing |
 | every language: an optimizer was constructed over arrays only | the construction keyword `module=model` makes it step a Sequential's own parameters in place (Python's `Adam(model.parameters())` sends it) | give `module=model` where the model's weights are to be trained; pass the gradient as one flat vector in the model's parameter order, as `loss_and_grads` returns it |
+| Julia: `Sequential(; layers = [l1, l2])` only | also `Sequential(l1, l2; numeric_mode = "identical")` (the layers as the arguments, the same model) | nothing |
+| R: `sequential(layers = list(l1, l2))` only | also `sequential(l1, l2, numeric_mode = "identical")`; `length(model)` and `model[[i]]` read its layers | nothing |
+| C++: `Sequential::Params p; p.layers = Value::estimators({l1, l2}); Sequential m(p);` only | also `Sequential m({l1, l2}, p);` and `Sequential m(l1, l2);` (temporaries are fine) | nothing |
+| Rust: `Sequential::builder().set("layers", Value::estimators(&[...]))` only | also `Sequential::with_layers(&[&l1, &l2]).build()?` (every estimator type is `AsRef<Estimator>`) | nothing |
+| Go: `NewSequential(SequentialParams{Layers: Some([]ListItem{Item(l1), Item(l2)})})` only | also `NewSequentialOf(SequentialParams{}, l1, l2)` | nothing |
+| MATLAB: `mojolearn.Sequential('layers', {l1, l2})` only | also `mojolearn.Sequential(l1, l2, 'numeric_mode', 'identical')` | nothing |
+| Lean: `Sequential.new { layers := .given (.estimators #[] #[.model l1, .model l2]) }` only | also `Sequential.ofLayers #[l1, l2]` | nothing |
+| Mojo: `Sequential(Value.estimators(list))` with an `EstimatorList` only | also `Sequential(l1.core_words(), l2.core_words(), numeric_mode=...)` | nothing |
+| schema key `python_star` / `python_sequence_of` (adapter generation) | `varargs` / `sequence_of`, read by every language's template | a schema row naming the old keys renames them |
 | `Sequential.compile(ignore_index=None)` (None meant -100) | `compile(ignore_index=-100)`, PyTorch's default; None still reads as -100 | nothing |
 | `Sequential.compile(weight=...)` was an unknown keyword | `weight=` is PyTorch's per-class weight of `cross_entropy` and `nll` (the weighted mean over the kept targets' weights); any other loss refuses it | nothing; give one weight per class in the order of `classes_` |
 | `Session.linear(x, weight, bias)` took the weight as `(inputs, outputs)` (`x @ weight`) | it takes PyTorch's `(out_features, in_features)` weight (`x @ weight.T`, as `torch.nn.functional.linear`) | give `W.T` where the old code built an `(inputs, outputs)` weight; a PyTorch weight is given as it is (and `Session.load_weights` loads it without `"transpose"`) |
