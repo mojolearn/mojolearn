@@ -2746,15 +2746,20 @@ def text_of(answer: FunctionOutputs) raises -> String:
     return text^
 
 
-def digest_line(name: String, part: String, var answer: FunctionArray) raises:
+def digest_line(name: String, part: String, var answer: FunctionArray, dtype: String, held: String) raises:
     """THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
-    adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1)."""
+    adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1). The line names the dtype of the list
+    handed over and its rows x cols, and `held` (non-empty) the dtype the Mojo API held it in before the exact retype."""
+    var shape = String(answer.rows) + "x" + String(answer.cols)
     var keys = List[String]()
     keys.append("value")
     var arrays = List[FunctionArray]()
     arrays.append(answer^)
     var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
-    line(name, part, text_of(out))
+    var text = text_of(out) + "\\t" + dtype + "\\t" + shape
+    if len(held) > 0:
+        text += "\\theld=" + held
+    line(name, part, text)
 
 
 def output_array(answer: FunctionOutputs, name: String, dtype: String) raises -> FunctionArray:
@@ -2843,8 +2848,10 @@ def cross_language_mojo(plans, estimators):
                 _elem, ctor = MOJO_ELEM[c["method_dtype"]]
                 body += ["    var answer = model.%s(x, %d, %d)" % (mojo_name(c["method"], "method"), rows, cols),
                          "    var width = len(answer) // %d if len(answer) >= %d else 1" % (rows, rows),
-                         "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width))" % (
-                             json.dumps(c["case"]), json.dumps(c["method"]), ctor, rows)]
+                         # (the generated method's List is of the method's declared dtype: what this program holds)
+                         "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width), %s, \"\")" % (
+                             json.dumps(c["case"]), json.dumps(c["method"]), ctor, rows,
+                             json.dumps(c["method_dtype"]))]
             first = "state" if c["fit"] else c["method"]
         else:
             body += ["    var array_keys = List[String]()", "    var arrays = List[FunctionArray]()"]
@@ -2857,9 +2864,12 @@ def cross_language_mojo(plans, estimators):
                              ctor, j, shape[0], shape[1] if len(shape) == 2 else 0)]
             body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
                      % json.dumps(c["path"]),
-                     "    digest_line(%s, %s, output_array(answer, %s, %s))" % (
+                     # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
+                     # names the float64 a float32 / int32 output was retyped from, exactly)
+                     "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (
                          json.dumps(c["case"]), json.dumps(c["output_name"]), json.dumps(c["output_name"]),
-                         json.dumps(c["output_dtype"]))]
+                         json.dumps(c["output_dtype"]), json.dumps(c["output_dtype"]),
+                         json.dumps("F64" if c["output_dtype"] in ("F32", "I32") else ""))]
             first = c["output_name"]
         out += ["", "", "def case_%d() raises:" % k, '    """%s."""' % c["case"]] + body
         calls.append((k, c["case"], first))
