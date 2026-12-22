@@ -1268,14 +1268,24 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         _declared_block(index, lane.fit_method, own, lane.name, True, block)
     var fit_values = _scratch_values(lane.fit_values)
     var name = e.name + "." + lane.fit_method
+    # lane w702: the lane's "sample_weight" goes to its own-array fit too (one weight per row of its X, as
+    # `_fixture_fit` hands a fixture fit's); such a lane fitted unweighted in silence before
+    var weights = 0
+    var weights_len = len(lane.fit_weights)
+    if weights_len > 0:
+        if weights_len != n:
+            raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(weights_len)
+                + " sample weights for " + String(n) + " rows")
+        weights = Int(lane.fit_weights.unsafe_ptr())
     if fit_output == 0:
-        var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
-                                 MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+        var none = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
+                                 weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
                                  block.shapes, block.dtypes, 0, 0, 0, 0, x_steps << VERIFY_C_X_STEPS_SHIFT)
         verify_c_result_free(none)
         _ = len(own)  # the fit read the arrays through their addresses: alive past it (AGENTS.md part 6)
         _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
         _ = len(block.descs)  # and the declared arrays' descriptors
+        _ = len(lane.fit_weights)  # and the weights
         var fitted = verify_c_digest(family, handle)
         if not tamper and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
             _attributes_judge(lane, handle, judged)  # THE ANSWER: the fitted attributes' shapes, after the digest
@@ -1291,8 +1301,8 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     var out_cols = Int(lane.fit_dst_shape[1]) if len(lane.fit_dst_shape) == 2 else 0
     var dst = List[UInt8](length=max(out_rows * max(out_cols, 1) * _element_width(lane.fit_dst_dtype), 1),
                           fill=UInt8(0))
-    var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, 0, 0,
-                               MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
+    var result = verify_c_call(family, handle, MEMBER_OP_FIT, x, n, d, x_dtype, y, y_rows, y_cols, y_word, weights,
+                               weights_len, MEMBER_F32, lane.fit_keys, fit_values, block.keys, block.ptrs, block.ranks,
                                block.shapes, block.dtypes, 0 if no_dst else Int(dst.unsafe_ptr()),
                                len(lane.fit_dst_shape), 0 if no_dst else Int(lane.fit_dst_shape.unsafe_ptr()),
                                lane.fit_dst_dtype, fit_output + (x_steps << VERIFY_C_X_STEPS_SHIFT))
@@ -1300,6 +1310,7 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
     _ = len(x_words)  # lane verify-in-core round 3: a CSR X's descriptor
     _ = len(block.descs)  # and the declared arrays' descriptors
     _ = len(lane.fit_dst_shape)  # the dst's extents, read through their address
+    _ = len(lane.fit_weights)  # and the weights
     if result != 0:
         # a fit whose outputs are a RESULT (its width known only after the fit: the call wrote no dst): the RESULT's
         # digest, as a caller reads it
