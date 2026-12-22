@@ -45,7 +45,9 @@ from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UN
 from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.rankn import ShapeN
+from autograd.rankn_api import rn_dims  # lane w642 (N5): torch.take's result shape
 from autograd.ops_api import OpsSession
+from autograd.ops_api import OPS_RESHAPE_N, OPS_TAKE  # lane w642 (N5): Session.take's flat form
 from autograd.autograd_ops_frontend_run import (
     _append,
     _SOP_COPY, _SOP_DETACH, _SOP_MATMUL, _SOP_ADD, _SOP_SUB, _SOP_MUL,
@@ -870,6 +872,35 @@ def _norm_affine[E: Exec & Movable & Deinitable](
     var shape: List[Int] = [1, features]
     var value: List[Float32] = [fill]
     return s.op(30, no_handles, shape, value)
+
+
+def session_take_flat[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, index: Int, var index_words: List[Int], index_dims: List[Int],
+) raises -> Int:
+    """lane w642 (PyTorch alignment N5, defect 13): torch.take(input, index): input read FLAT, the result index's
+    shape. One free flatten view of x, the take launch along its one axis (the ids an ids() tensor `index`, or with
+    `index` 0 the caller's id array described by `index_words`, its option word set to axis 0 here), one free view
+    to index's shape. The axis form is Session.index_select (tensor_ops.mojo tns_index_select, the same launch)."""
+    var no_fs = List[Float32]()
+    var xs: List[Int] = [x]
+    var flat_words: List[Int] = [1, 0, -1]
+    var flat = s.op(OPS_RESHAPE_N, xs, flat_words, no_fs)
+    var y: Int
+    if index > 0:
+        var hs: List[Int] = [flat, index]
+        var axis0: List[Int] = [0]
+        y = s.op(OPS_TAKE, hs, axis0, no_fs)
+    else:
+        index_words[len(index_words) - 1] = 0
+        var hs: List[Int] = [flat]
+        y = s.op(OPS_TAKE, hs, index_words, no_fs)
+    var shape: List[Int] = [0]
+    for k in range(len(index_dims)):  # small-loop(index's rank: at most eight axes): shape metadata
+        shape.append(index_dims[k])
+    if len(index_dims) == 0:
+        return y
+    var ys: List[Int] = [y]
+    return s.op(OPS_RESHAPE_N, ys, shape, no_fs)
 
 
 def session_embedding_refusals(a: SessionArgs) raises:
@@ -2124,16 +2155,23 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # ops door:1453: the index operand is an ids() tensor (an int id); an index ARRAY given directly is the
         # door's other form (program_input over the array): through C it is the array block's first array.
         # lane w642 (PyTorch alignment N4): embedding takes torch's F.embedding order, (input, weight, ...): the
-        # ids at slot 0, the table at slot 1 (take keeps (x, indices, ...)); the words handed to the op are the same
-        var is_embedding = op == _SOP_EMBEDDING
-        code = 32 if is_embedding else 41
-        if is_embedding:
-            session_embedding_refusals(a)
-        hs.append(session_h(a, 1 if is_embedding else 0))
-        var option = -1 if is_embedding and a.nil(2) else a.integer(2, "padding_idx" if is_embedding else "axis")
-        if is_embedding and not a.nil(2) and option < 0:
+        # ids at slot 0, the table at slot 1; the words handed to the op are the same
+        if op == _SOP_TAKE:
+            # lane w642 (N5, defect 13): torch.take(input, index), input read flat, the result index's shape; the
+            # axis form of before is Session.index_select (the same launch)
+            # TOMBSTONE: Session.take's axis= (slices along an axis, slot 2) deleted 2026-12-21 by lane w642 (the axis
+            # form is index_select); code recoverable at this lane's base, lane/w506 b32436ef50.
+            var take_index = a.integer(1, "index", 1)
+            sink.put_int(0, "result", session_take_flat(s, session_h(a, 0), take_index, List[Int](),
+                                                         rn_dims(s.shape_nd(take_index))))
+            return True
+        code = 32
+        session_embedding_refusals(a)
+        hs.append(session_h(a, 1))
+        var option = -1 if a.nil(2) else a.integer(2, "padding_idx")
+        if not a.nil(2) and option < 0:
             raise Error("ValueError: padding_idx must be >= 0")
-        hs.append(a.integer(0 if is_embedding else 1, "handle", 1))
+        hs.append(a.integer(0, "handle", 1))
         ints.append(option)
     elif op == _SOP_CONV2D or op == _SOP_LINEAR:
         code = 44 if op == _SOP_CONV2D else 19

@@ -140,7 +140,7 @@ from autograd.autograd_ops_frontend_run import (
 )
 from autograd.autograd_ops_frontend_run import _SOP_UPLOAD  # lane doors-device (P13)
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
-from autograd.session_op_admit import session_embedding_refusals  # lane w642 (N4)
+from autograd.session_op_admit import session_embedding_refusals, session_take_flat  # lane w642 (N4, N5)
 # lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6); that file imports nothing of this one
 from autograd.owned_program_member import (
     OWNED_KIND_DISTRIBUTED, OWNED_KIND_PARTITIONED, OWNED_Q_DISTRIBUTE, OWNED_Q_PARTITION, OWNED_Q_LOAD_DISTRIBUTED,
@@ -840,15 +840,15 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             slot[].hs.clear()
             slot[].ints.clear()
             slot[].fs.clear()
-            # lane w642 (N4): embedding(input, weight, ...) as torch: the table at slot 1 (take's x at slot 0)
+            # lane w642 (N4): embedding(input, weight, ...) as torch: the table at slot 1; (N5) take(input, index) is
+            # torch.take, input read flat (no axis: index_select is the axis form)
             if query == _SOP_EMBEDDING:
                 session_embedding_refusals(a)
             slot[].hs.append(session_h(a, 1 if query == _SOP_EMBEDDING else 0))
-            var option = -1 if query == _SOP_EMBEDDING and a.nil(2) else a.integer(
-                2, "padding_idx" if query == _SOP_EMBEDDING else "axis")
+            var option = -1 if a.nil(2) or query == _SOP_TAKE else a.integer(2, "padding_idx")
             if query == _SOP_EMBEDDING and not a.nil(2) and option < 0:
                 raise Error("ValueError: padding_idx must be >= 0")
-            var made = arrays.input(0, "indices", True)
+            var made = arrays.input(0, "indices", True, query == _SOP_TAKE)
             var src = made[0]
             var dtype_num = 9
             if src.kind == 0:  # CAST_KIND_UNSIGNED
@@ -856,6 +856,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             else:
                 dtype_num = 1 if src.itemsize == 1 else (3 if src.itemsize == 2 else (5 if src.itemsize == 4 else 9))
             var words: List[Int] = [src.addr, dtype_num, src.itemsize, src.rows, src.cols, src.s0, src.s1, option]
+            if query == _SOP_TAKE:
+                sink.put_int(0, "result", session_take_flat(s[], slot[].hs[0], 0, words^, made[1].dims()))
+                return
             sink.put_int(0, "result", s[].op(code, slot[].hs, words, slot[].fs))
             return
     if session_eager[E, KIND](s[], sid, query, a, slot[].hs, slot[].ints, slot[].fs, sink):
