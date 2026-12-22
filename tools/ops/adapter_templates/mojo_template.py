@@ -3182,20 +3182,20 @@ def output_array(answer: FunctionOutputs, name: String, dtype: String) raises ->
 
 def _xl_states_mojo(plans, offered):
     """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Mojo runner, as a Mojo
-    user writes them: the container made by name and wrapped (SingleCellData(wrapped=Member(...))), set per element
-    (MemberMatrix over the element's List), write_h5ad / read_h5ad through function_call, `SingleCellData(wrapped=
+    user writes them: `var data = SingleCellData()` (the generated constructor), set per element (MemberMatrix over the
+    element's List), write_h5ad / read_h5ad through function_call, `SingleCellData(wrapped=
     answer.take_state("adata", 0).member())` (the container read back), get(slot=, key=) and its data field;
-    import_model's ImportedProgram(wrapped=...member()) run on its input by name. The generated run takes rank-2
-    MemberMatrix arrays only, so the rank-4 input goes through the API's any-rank admit call, Member.call_admit_arrays,
-    with the method's operation and query from the manifest (what the generated run calls). (defs, calls (function,
-    case, first part), structs, imports); the h5ad file goes in a directory the runner makes (mkdir) and removes."""
+    import_model's ImportedProgram(wrapped=...member()) and its generated `run` on its input by name, the rank-4 input a
+    `MemberMatrix(...).with_shape(extents)` (audit w651a: was Member.call_admit_arrays by hand, since the generated run
+    took rank 1 or 2 only: a parity defect of the Mojo API, fixed in mojo_api/values.mojo). The method names are the
+    generated ones (method_ident). (defs, calls (function, case, first part), structs, imports); the h5ad file goes in
+    a directory the runner makes (mkdir) and removes, on the error path too."""
     states = cross_language.state_cases(plans)
     if not states:
         return [], [], [], []
     defs, calls, structs = [], [], set()
     by_path = {f["path"]: f for f in plans["functions"]}
     words = {"F32": "MEMBER_F32", "F64": "MEMBER_F64", "I32": "MEMBER_I32", "I64": "MEMBER_I64"}
-    op_import = []
     for k, c in enumerate(states):
         fname, case = "state_case_%d" % k, json.dumps(c["case"])
         if c["form"] == "h5ad":
@@ -3218,12 +3218,10 @@ def _xl_states_mojo(plans, offered):
                 elem, _ctor = MOJO_ELEM[dtype]
                 body.append("    var e%d: List[%s] = [%s]" % (j, elem, ", ".join(
                     str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)))
-            body += ["    try:", "        mkdir(dir)",
-                     "        var data = %s(wrapped=Member(String(\"SingleCellData\"), List[String](), "
-                     "List[SchemaValue]()))" % cls]
+            body += ["    try:", "        mkdir(dir)", "        var data = %s()" % cls]
             for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
                 body.append("        _ = data.%s(MemberMatrix(Int(e%d.unsafe_ptr()), %d, %d, %s), %sslot=String(%s), "
-                            "key=String(%s))" % (mojo_name("set", "method"), j, rows, cols, words[dtype],
+                            "key=String(%s))" % (method_ident(m["set"]), j, rows, cols, words[dtype],
                                                  "MemberMatrix(), " * (n_arrays - 1), json.dumps(slot), json.dumps(key)))
             body += ["        var write_keys: List[String] = [\"filepath\", \"adata\"]",
                      "        var write_values = List[SchemaValue]()", "        write_values.append(named_text(path))",
@@ -3232,9 +3230,10 @@ def _xl_states_mojo(plans, offered):
                      "List[String](), List[FunctionArray]())",
                      "        var read_keys: List[String] = [\"path\"]",
                      "        var read_values = List[SchemaValue]()", "        read_values.append(named_text(path))",
-                     "        var read = function_call(function_id(\"adapters.h5ad.read_h5ad\"), read_keys, read_values, "
-                     "List[String](), List[FunctionArray]())",
-                     "        var answered = read.take_state(\"adata\", 0)",
+                     # (audit w651a: never a local named `read`, AGENTS.md part 6: the parser claims the word)
+                     "        var read_answer = function_call(function_id(\"adapters.h5ad.read_h5ad\"), read_keys, "
+                     "read_values, List[String](), List[FunctionArray]())",
+                     "        var answered = read_answer.take_state(\"adata\", 0)",
                      "        var back = %s(wrapped=answered.member())" % cls,
                      # (the elements' lists named again after the last call that read them: Mojo frees a local at its
                      # last named use)
@@ -3243,14 +3242,17 @@ def _xl_states_mojo(plans, offered):
             for slot, key, dtype, _rows, _cols, _data, part in parts:
                 body += ["        try:",
                          "            var got = back.%s(slot=String(%s), key=String(%s))" % (
-                             mojo_name("get", "method"), json.dumps(slot), json.dumps(key)),
+                             method_ident(m["get"]), json.dumps(slot), json.dumps(key)),
                          # (the Mojo API holds a field as float64: held names it when the element is float32 / int32)
                          "            digest_line(%s, %s, field_array(got, String(%s), %s), %s, %s)" % (
                              case, json.dumps(part), json.dumps(c["get_output"]), json.dumps(dtype), json.dumps(dtype),
                              json.dumps("F64" if dtype in ("F32", "I32") else "")),
                          "        except error:", "            refused(%s, %s, String(error))" % (case, json.dumps(part))]
             body += ["    except error:", "        for k in range(len(parts)):  # small-loop(the case's few elements)",
-                     "            refused(%s, parts[k], String(error))" % case]
+                     "            refused(%s, parts[k], String(error))" % case,
+                     # (audit w651a: the file and the directory removed on the error path too)
+                     "        try:", "            remove(path)", "        except:", "            pass",
+                     "        try:", "            rmdir(dir)", "        except:", "            pass"]
             defs += body
             calls.append((fname, c["case"], parts[0][6]))
         else:
@@ -3262,7 +3264,6 @@ def _xl_states_mojo(plans, offered):
             run = m["run"]
             cls = mojo_name("ImportedProgram", "estimator")
             structs.add(cls)
-            op_import = ["MEMBER_OP_" + run["op"]]
             count = 1
             for s in c["shape"]:  # small-loop(the input's four axes)
                 count *= s
@@ -3275,24 +3276,21 @@ def _xl_states_mojo(plans, offered):
                      "    var answered = imported.take_state(\"program\", 0)",
                      "    var program = %s(wrapped=answered.member())" % cls,
                      "    var x = List[Float32](length=%d, fill=%r)" % (count, float(c["fill"])),
-                     "    var datas: List[Int] = [Int(x.unsafe_ptr())]",
+                     # (the input in its stated extents: MemberMatrix.with_shape, the extents read in place at the call)
                      "    var extents: List[Int] = [%s]" % ", ".join(str(s) for s in c["shape"]),
-                     "    var shapes = List[List[Int]]()", "    shapes.append(extents^)",
-                     "    var dtypes: List[Int] = [MEMBER_F32]",
+                     "    var arrays = List[MemberMatrix]()",
+                     "    arrays.append(MemberMatrix(Int(x.unsafe_ptr()), %d, 0, MEMBER_F32).with_shape(extents))" % count,
                      "    var array_keys: List[String] = [%s]" % json.dumps(c["input"]),
-                     "    var flags = List[Bool]()", "    flags.append(False)",
-                     "    var words = List[Int64]()", "    var made = List[Int]()",
-                     "    var answer = program.member.call_admit_arrays(MEMBER_OP_%s, %d, MemberMatrix(), MemberMatrix(), "
-                     "MemberMatrix(), List[String](), List[SchemaValue](), datas, shapes, dtypes, array_keys, flags, "
-                     "List[String](), words, made)" % (run["op"], int(run["query"])),
-                     "    _ = len(x)",
+                     "    var answer = program.%s(array_keys, arrays)" % method_ident(run),
+                     # (the input and its extents named again after the call that read them: Mojo frees a local at its
+                     # last named use)
+                     "    _ = len(x) + len(extents)",
                      # (the run's per-output list `outputs`: its first item, field "<list>.0", float32 held as float64)
                      "    digest_line(%s, %s, field_array(answer, String(%s), \"F32\"), \"F32\", \"F64\")" % (
                          case, part, json.dumps(c["list"] + ".0"))]
             calls.append((fname, c["case"], c["output"]))
     imports = ["from std.os import mkdir, remove, rmdir", "from std.time import perf_counter_ns",
-               "from mojo_api.capi_extern import %s" % ", ".join(
-                   ["MEMBER_F32", "MEMBER_F64", "MEMBER_I32", "MEMBER_I64"] + op_import),
+               "from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64",
                "from mojo_api.values import MemberMatrix"]
     return defs, calls, sorted(structs), imports
 
