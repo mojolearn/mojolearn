@@ -562,8 +562,11 @@ def cpp_method_reason(m):
     if other:
         return "takes %s: the C++ runtime has no form for it in this pass" % ", ".join(other)
     x = input_of(m, "X")
-    if x is not None and len(shape_dims(x.get("shape"))) not in (2, 3):
-        return "takes X of shape %s: the C++ runtime passes a matrix or an n x t x f array" % x.get("shape")
+    # (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the C++
+    # runtime passes a matrix or an n x t x f array", while Go, Rust, Python, Julia, R and Lean pass it: an Input of rank
+    # 1, Input(data, {n}), which the runtime describes as the vector it is)
+    if x is not None and len(shape_dims(x.get("shape"))) not in (1, 2, 3):
+        return "takes X of shape %s: the C++ runtime passes a vector, a matrix or an n x t x f array" % x.get("shape")
     return None
 
 

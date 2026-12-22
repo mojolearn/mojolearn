@@ -173,7 +173,12 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: (difference 1: "fitless" "rich"; before, none), a rank-3 X (difference 6: the shared rule passes it too), an admit
 #: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
 #: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
-MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
+#: (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the
+#: runtime passes a matrix or a rank-3 array", so MATLAB alone with C++ had no ProphetForecaster: MATLAB has no rank-1
+#: array, and its column vector, n x 1, is what the core takes for a vector X (Rust's View of one column, the same
+#: rows x 1), so x_commas takes 0 too)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
+                    x_commas=(0, 1, 2), x_word="the runtime passes a vector, a matrix or a rank-3 array")
 #: (the value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; the
 #: gateway reads a keyword by these words, a cell of texts is TEXTS, an integer-class array INTEGERS)
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
