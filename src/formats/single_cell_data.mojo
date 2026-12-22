@@ -771,7 +771,7 @@ def _text_list(a: _Arr, what: String) raises -> ScdBuf:
     entry, the form every language's adapter already sends its list of str in wherever an array is given (Python's
     list, C++'s std::vector<std::string>, Go's Labels, Rust's and Julia's string vectors, R's character vector,
     MATLAB's cell array of text, Lean's Array String, Mojo's List[String]): each value's UTF-8 followed by one NUL
-    byte, back to back, rank 1 [count] (or one row or column of rank 2). Made an OWNED part, ALWAYS copied once,
+    byte, back to back, rank 1 [count] (or rank 2 [count, bytes], or [count, 1]). Made an OWNED part, ALWAYS copied once,
     whatever `copy` says (the adapter's packed buffer lives for the call only): the TEXT form read_h5ad's string
     columns are held in, so a column set from a list and one read from a file are the same element.
 
@@ -780,19 +780,21 @@ def _text_list(a: _Arr, what: String) raises -> ScdBuf:
     (the adapters' marks for a missing value and for a value that is no str, a leading byte 0xFF / 0xFE, are never
     UTF-8: refused here in words, never stored) and one copy split across the host's cores. A value holding a NUL
     cannot be given in this form (every adapter refuses it where it packs the list). Once per set of a text part."""
-    var count: Int
-    if len(a.shape) == 1:
-        count = a.shape[0]
-    elif len(a.shape) == 2 and (a.shape[0] == 1 or a.shape[1] == 1):
-        count = a.shape[0] * a.shape[1]  # one row or one column: the same values in either layout
-    else:
+    # THE LAYOUT of a TEXT array (capi/mojolearn_core.h; core/function_call.mojo reads a function's the same way): rank
+    # 1 [values], or rank 2 [values, bytes] (its byte count bounds the read) or the labels' [values, 1]
+    if len(a.shape) != 1 and len(a.shape) != 2:
         raise Error("ValueError: SingleCellData.set: " + what + " is a list of texts of " + String(len(a.shape))
             + " dimensions; a text column is one-dimensional")
+    var count = a.shape[0]
+    var limit = a.shape[1] if len(a.shape) == 2 and a.shape[1] > 1 and a.shape[1] >= a.shape[0] else -1
     var src = _U8P(unsafe_from_address=a.address)
     var nbytes = 0
     for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
-        while src[nbytes] != 0:  # this value's bytes
+        while (limit < 0 or nbytes < limit) and src[nbytes] != 0:  # this value's bytes
             nbytes += 1
+        if limit >= 0 and nbytes >= limit:
+            raise Error("ValueError: SingleCellData.set: " + what + " holds fewer than its " + String(count)
+                + " NUL-ended values in its " + String(limit) + " bytes")
         nbytes += 1
     if nbytes > 0 and text_utf8_first_invalid(a.address, nbytes) >= 0:
         raise Error("ValueError: SingleCellData.set: " + what + " holds a value that is no str or is not valid "
