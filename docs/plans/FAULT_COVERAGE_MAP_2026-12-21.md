@@ -693,18 +693,55 @@ left.** The table's rows say which test judges each name. Nothing compiled, gene
   column (the prep units run through the host program and the device's generic stage loop, x_prep/device.mojo, whose
   special cases are OP_MI_CD and OP_MI_CC only), so each is one cpu+gpu row.
 
+**Audit w684a (2026-12-23, same branch): 11 of 11 judged, 0 recorded with a reason, 0 left (metricsfn: 134 COVERED IN
+VERIFY, 0 ARMED, NOT JUDGED).** Every one of the 10 answers was worked again in exact fractions from the product's code
+on the path a tiny CPU input takes: mutual_info_classif through mi_dd_unit (the two cells of 2 give L2 exactly when L4 =
+2 L2; the independent column's terms are below eps); mutual_info_regression through _cd_term and mi_reduce_unit kind 2
+(m counts the row itself, `_within` strict, and the term is psi(m), as scikit-learn's digamma(m_all) of a KDTree count
+that includes the point: psi(4) - psi(2) = 5/6 stands); get_scorer_names' 42 + 12 = 54 names letter by letter in byte
+order; split_descriptor's KFold sizes (4, 2) x 3; the six CV tools through Ridge's 'auto' eigen solve (one feature:
+Sxy / (Sxx + alpha), alpha unscaled, exact here), KFold's contiguous folds, the carrier's candidate-major tables
+(meta_admit_search.mojo:3238 `c * folds + f`), learning_curve's size-major units of the first n training rows (all four
+fits redone: the symmetry is real, u0 and u2 both predict 0, 2, 4 on fold 0), and permutation_test_score's one-row
+groups (each group's permute stage of one row is the identity; base and permutations run the same search on the same
+words). No expected value changed. Defects fixed: (1) mutual_info_regression's tolerance 1e-6 -> 1e-5 (six float32
+digammas through the shift to z >= 6, terms near 2.5 whose ulp is 2.4e-7: a correct build could miss 1e-6); (2) the
+rank-0 answers state `"shape": []` (split_descriptor's n_rows, n_features and n_folds: a result object's scalars, the
+result word n_folds included, are rank-0 RESULT fields, core/function_call.mojo:3787-3804; permutation_test_score's score
+and pvalue, field_f64) and the index answers their extents; (3) the 1e-4 of the CV tools is derived in the notes (at most
+7e-5 from a few float32 ulps of a coefficient); (4) THE OBSTACLE IS LIFTED: an after call of a function lane may state
+its own `expect` (tools/ops/gen_verify_table.py `function_verify_lines`: entries tagged VERIFY_CALL_AFTER - k in
+VerifyLane.expect_calls; core/verify_run.mojo `_after_expectations` / `_after_digest`: judged on the after call's kept
+fields by `_calls_digest`; core/verify_types.mojo VERIFY_CALL_AFTER; the schema checks in gen_member_schema.py and
+gen_function_schema.py VERIFY_FN_AFTER_KEYS; tools/tests/test_gen_verify_expectations.py
+test_an_after_call_states_its_own_expect_list), so `identity.judged.check-cv` judges check_cv(3)'s split of six rows,
+armed by the new w684a-check-cv-folds-plus-one (_check_cv_op's own fold count); every other state-returning function lane
+can now judge its after calls the same way; (5) the scorer-names patch is one arm: its coverage_sabotage.tsv row names
+metrics.get_scorer_names too and the duplicate native listing row is removed (part (b)). Form doubts settled: n_folds is a
+RESULT field (above); a function test makes a KFold by name and passes it by reference as scorer_call's conformance lane
+passes a made make_scorer (model_selection.json:142), and it must: groups with an int cv is refused
+(msel_cv_entry.mojo:325-329); cross_validate's fit_time and score_time are measured seconds, named in the note and not
+judged. Arms: the seven rows' patches and the new one apply with `git apply --check --directory=src` (one command
+each); each faults the function's own arithmetic (`_scores` is called by the five CV tools of msel_cv_entry.mojo only;
+`_place_response` only under a CV tool's result buffer; msel_pvalue, mi_dd_unit and mi_reduce_unit kind 2 have no other
+product caller; GridSearchCV reads its tables elsewhere). The other lanes of the faulted tools (the 8-row conformance
+lanes, G1's and multi_gpu_drivers' cross_val_score) may move under w684-cv-scores-folds-swapped; the row names only the
+lanes it is for and none is asserted unmoved.
+
 **The five units' totals after lanes w666, w668, w674, w681, w684 and their audits (2026-12-23), from the table.** The
 ARMED, NOT JUDGED names of the five units: linear 30 -> 0, cluster 30 -> 3, decomposition 25 -> 0, prepsel 25 -> 0,
-metricsfn 11 -> 1: 121 -> 4, the four each recorded with its exact obstacle in its row (PAGA, PolynomialCountSketch,
-SkewedChi2Sampler: audit w668a; model_selection.check_cv: lane w684). 117 names judged: 114 by new light tests
-(judged_linear 27, judged_cluster 27, judged_decomposition 25, judged_prepsel 25, judged_metricsfn 10), 1 on an existing
-test (MinMaxScaler) and 2 by tests of lane w643 (ElasticNet, Lasso). The five units in the table now: linear 49 COVERED IN VERIFY, 1 native
+metricsfn 11 -> 0 (audit w684a: check_cv judged): 121 -> 3, the three each recorded with its exact obstacle in its row
+(PAGA, PolynomialCountSketch, SkewedChi2Sampler: audit w668a). 118 names judged: 115 by new light tests (judged_linear 27,
+judged_cluster 27, judged_decomposition 25, judged_prepsel 25, judged_metricsfn 11), 1 on an existing test (MinMaxScaler)
+and 2 by tests of lane w643 (ElasticNet, Lasso). The five units in the table now: linear 49 COVERED IN VERIFY, 1 native
 only, 4 lane but no arm; cluster 52 covered, 3 armed and not judged; decomposition 94 covered, 21 lane but no arm;
-prepsel 32 covered; metricsfn 133 covered, 1 armed and not judged, 3 native only, 52 lane but no arm. The WHOLE MAP
-(1,177 names): 652 COVERED IN VERIFY, 243 ARMED, NOT JUDGED, 46 COVERED ONLY BY A NATIVE CHECK, 172 LANE BUT NO ARM, 64
-EXEMPT. The goal of zero ARMED, NOT JUDGED names outside an exact obstacle is met in the five units only: 239 such names
-are in the eleven other units, which no lane of this campaign has taken (stats 52, series 41, nnsession 38, nnlayer 25,
-nnmodels 16, meta 15, trees 14, prob 12, lmcausal 8, lmtok 7, lmbyte 4, kernel 4, nnscvi 1, two shared between
-nnlayer / nnsession and lmbyte / lmtok); each is owed the same treatment, unit by unit. References of the 27 linear, 27
-cluster, 25 decomposition, 25 prepsel and 10 metricsfn new tests are owed (recorded at the release;
+prepsel 32 covered; metricsfn 134 covered, 3 native only, 52 lane but no arm. The WHOLE MAP (1,177 names; audit w684a
+recount: grep of the status field, the 14th of 15 TAB fields, over the 1,177 data rows): 653 COVERED IN VERIFY, 242
+ARMED, NOT JUDGED, 46 COVERED ONLY BY A NATIVE CHECK, 172 LANE BUT NO ARM, 64 EXEMPT. The goal of zero ARMED, NOT JUDGED
+names outside an exact obstacle is met in the five units only: 239 such names are in the THIRTEEN other units (audit
+w684a: lane w684 wrote "eleven" and listed thirteen), which no lane of this campaign has taken (stats 52, series 41,
+nnsession 38, nnlayer 25, nnmodels 16, meta 15, trees 14, prob 12, lmcausal 8, lmtok 7, lmbyte 4, kernel 4, nnscvi 1,
+and two names shared between nnlayer / nnsession and lmbyte / lmtok: 237 + 2); each is a ready task in
+docs/plans/OPEN_WORK_0.9.2.md (part "Judged answers for the thirteen remaining units"). References of the 27 linear, 27
+cluster, 25 decomposition, 25 prepsel and 11 metricsfn new tests are owed (recorded at the release;
 identity.judged.spectral-embedding's expected values changed, its fixture and digest did not).
