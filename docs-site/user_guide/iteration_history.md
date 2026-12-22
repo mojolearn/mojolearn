@@ -27,8 +27,8 @@ recorded" below).
 |---|---|---|
 | `LogisticRegression`, `QNRegressor`, `LinearSVR` | solver iteration | objective, gradient norm the convergence test compares with `tol`, accepted line-search step, objective evaluations of the line search |
 | `LinearSVC` | solver iteration of each one-vs-rest machine | the four above, then the index in `classes_` of the class the machine separates |
-| `SGDRegressor`, `PassiveAggressiveRegressor`, `SGDOneClassSVM` | epoch | the epoch's mean objective (kept when `tol` is not None) |
-| `SGDClassifier`, `Perceptron`, `PassiveAggressiveClassifier` | epoch of each one-vs-rest problem | the epoch's mean objective, the index in `classes_` of the problem's class |
+| `SGDRegressor`, `PassiveAggressiveRegressor`, `SGDOneClassSVM` | epoch | the epoch's mean objective, or with `early_stopping=True` its validation score (kept when `tol` is not None) |
+| `SGDClassifier`, `Perceptron`, `PassiveAggressiveClassifier` | epoch of each one-vs-rest problem | the epoch's mean objective, or with `early_stopping=True` its validation score; the index in `classes_` of the problem's class |
 | `KMeans` | Lloyd iteration of each `n_init` restart | the centre shift the stopping test compares with `tol`, the restart's index, the restart's final inertia |
 | `MiniBatchKMeans` | mini-batch step after the first | the averaged batch inertia `max_no_improvement` compares, the step's batch inertia per sample, the squared centre shift compared with `tol` (0 when `tol` is 0) |
 | `BisectingKMeans` | bisection | the chosen split's inertia, the score of the bisected cluster, its row count |
