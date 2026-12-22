@@ -2643,6 +2643,12 @@ def test_gpt2_tokenizer_is_gone():
     assert "GPT2Tokenizer" not in ml.__all__ and "GPT2Tokenizer" not in ml.tokenizer.__all__
 
 
+def test_dpss_is_signal_windows():
+    # lane w671 (T6, decision D3): dpss is SciPy's scipy.signal.windows', with no alias left in signal
+    assert callable(ml.signal.windows.dpss)
+    assert not hasattr(ml.signal, "dpss")
+
+
 def test_pharmacometrics_holds_its_five_names_and_expm_is_linalgs():
     pmx = ml.pharmacometrics
     assert set(pmx.__all__) == {"simulate", "vpc", "npde", "read_nmtran", "NonlinearMixedEffects"}

@@ -17,10 +17,13 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `firwin(numtaps, cutoff, *, width, window, pass_zero, scale, fs)` | FIR design by the window method | host design (float64) |
 | `butter`, `cheby1`, `cheby2` `(N, [rp / rs,] Wn, btype, analog, output, fs)` | IIR design: prototype, frequency transform, bilinear transform; `ba`, `zpk`, `sos` | host design (float64) |
 | `lfilter_zi(b, a)`, `sosfilt_zi(sos)` | steady-state initial conditions | host design (float64) |
-| `welch(x, fs, window='hann', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
+| `welch(x, fs, window='hann_periodic', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
 | `periodogram(x, fs, window='boxcar', nfft, detrend, return_onesided, scaling, axis)` | periodogram (one Welch segment) | as welch |
 | `stft`, `spectrogram`, `csd` (scipy's parameters) | short-time transform (boundary, padding), per-segment PSD, cross spectral density | as welch; output one thread per word |
-| `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass, window, overlap-add / summed squared window | GPU and CPU: the FFT family's pass, one thread per output word |
+| `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass (the complex pass for `input_onesided=False`, a complex64 signal), window, overlap-add / summed squared window; SciPy's NOLA warning | GPU and CPU: the FFT family's pass, one thread per output word (per word and part for a two-sided input) |
+| `filtfilt(b, a, x, axis, padtype, padlen, method='pad', irlen)` | zero-phase filtering: `'pad'` (lfilter_zi's states on the extended signal) or `'gust'` (Gustafsson's initial conditions, lane w671) | GPU and CPU: one thread per line (the passes are sequential by nature); 'gust''s least-squares tables made once per call on the host (float64, the row products across the host's cores) |
+| `convolve`, `correlate(in1, in2, mode, method)` | N-d convolution; two integer / bool inputs summed exactly in int64, answered in NumPy's result type (lane w671) | GPU and CPU, one thread per output word |
+| `windows.dpss(M, NW, Kmax, sym, norm, return_ratios)` (module `signal.windows`, SciPy's) | Slepian tapers | GPU and CPU (signal/dpss.mojo) |
 | `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db8, sym2, sym3; modes zero, constant, symmetric, reflect, periodic, antisymmetric | GPU and CPU, one thread per output word; one program per level |
 | `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
 | `cwt(data, scales, wavelet, sampling_period, method='conv', axis, precision=12)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
@@ -31,12 +34,13 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 Every function takes `device=`. Designs are tables of at most a few hundred float64 words, computed on the host by
 pinned arithmetic (the same words on every host); filters read their float32 rounding.
 
-Not built (refused in words, naming the alternative): `filtfilt(method='gust')`; `upfirdn` / `resample_poly`
-extensions other than zeros; the windows `dpss`, `chebwin`, `taylor`, `general_cosine`, `kaiser_bessel_derived`;
+Window names take SciPy 1.18's `'_periodic'` / `'_symmetric'` suffix (lane w671). Not built (refused in words,
+naming the alternative): `upfirdn` / `resample_poly` extensions other than zeros; the windows `chebwin`, `taylor`,
+`general_cosine`, `kaiser_bessel_derived`;
 `output='sos'` with `analog=True`; filter order 0; `welch(average='median')`; a callable `detrend`. Left of the plan:
 multitaper. Refused by name: symlets of order 4 and more, coiflets, biorthogonal and Meyer wavelets (their filters are
 not derived here), the periodization / smooth / antireflect modes, cwt wavelets other than morl and mexh and
-method='fft', istft of a two-sided input or other axes than the last two, spectrogram modes other than 'psd', stft
+method='fft', istft along other axes than the last two, spectrogram modes other than 'psd', stft
 detrending with a boundary, Pelt models other than 'l2' and custom costs.
 
 ## Pinned decisions (hazard rows)
