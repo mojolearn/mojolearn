@@ -5,29 +5,9 @@ of the core (FN_<MODULE>_<NAME>, for mojolearn_function_find) and each public co
 (<MODULE>_<NAME>). Regenerate with python3 tools/ops/gen_member_schema.py && python3
 tools/ops/gen_adapters.py --lang mojo.
 
-NOT OFFERED IN THIS PASS:
-  chem.DESCRIPTOR_NAMES: a table (tuple / dict) has no comptime form here
-  stats.STATISTICS: a table (tuple / dict) has no comptime form here
-  stats.METHODS: a table (tuple / dict) has no comptime form here
-  stats.ALTERNATIVES: a table (tuple / dict) has no comptime form here
-  resample.INTEGRANDS: a table (tuple / dict) has no comptime form here
-  lowbit.FORMATS: a table (tuple / dict) has no comptime form here
-  ensemble.LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.MULTI_OUTPUT_LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.MULTI_REGRESSION_LOSSES: a table (tuple / dict) has no comptime form here
-  ensemble.BORDER_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.BOOTSTRAP_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.BOOSTING_TYPES: a table (tuple / dict) has no comptime form here
-  ensemble.SCORE_FUNCTIONS: a table (tuple / dict) has no comptime form here
-  ensemble.GROW_POLICIES: a table (tuple / dict) has no comptime form here
-  ensemble.NAN_MODES: a table (tuple / dict) has no comptime form here
-  ensemble.OD_TYPES: a table (tuple / dict) has no comptime form here
-  models.FAMILIES: a table (tuple / dict) has no comptime form here
-  models.PATTERNS: a table (tuple / dict) has no comptime form here
-  models.config.INTERFACE_DEFAULTS: a table (tuple / dict) has no comptime form here
-  models.config.FIXED_TODAY: a table (tuple / dict) has no comptime form here
-  models.safetensors.DTYPES: a table (tuple / dict) has no comptime form here
 """
+
+from mojo_api.member import TreeValue
 
 #: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
 comptime FN_REFINE = "refine"
@@ -47,9 +27,9 @@ comptime FN_NANQUANTILE = "nanquantile"
 comptime FN_NANPERCENTILE = "nanpercentile"
 #: Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanmedian([[10, nan, 4], [3, 2, 1]]) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
 comptime FN_NANMEDIAN = "nanmedian"
-#: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy sums those exactly in an integer type or in float64 and only the float32 sum is built. The sums are float32 with subnormal values flushed to zero, taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's float32 cumsum; beyond 64 values the order differs from numpy's, so the results can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding).
+#: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The result has numpy's dtype: a float32 array is summed in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer sums are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is summed in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 sums flush subnormal values to zero; the float sums are taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's; beyond 64 values the order differs from numpy's, so a float result can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding). The int8 array [100, 100, -128] gives the int64 [100, 200, 72], and with dtype='int8' the int8 [100, -56, 72].
 comptime FN_CUMSUM = "cumsum"
-#: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The input is a float32 array (float16 is widened exactly); an integer or float64 array is refused, because numpy multiplies those exactly in an integer type or in float64 and only the float32 product is built. The products are float32 with subnormal values flushed to zero, taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so the results can differ from numpy's float32 cumprod in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]].
+#: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The result has numpy's dtype: a float32 array is multiplied in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer products are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is multiplied in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 products flush subnormal values to zero; the products are taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so a float result can differ from numpy's in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]]. The int32 array [65536, 65536, 65536, 65536] gives the int64 [65536, 4294967296, 281474976710656, 0] (2**64 wraps to 0).
 comptime FN_CUMPROD = "cumprod"
 #: The Hamilton product p q of quaternions (SciPy's composition of rotations), not normalised.
 comptime FN_ASTRO_QUATERNION_MULTIPLY = "astro.quaternion_multiply"
@@ -305,41 +285,41 @@ comptime FN_FEATURE_SELECTION_R_REGRESSION = "feature_selection.r_regression"
 comptime FN_FEATURE_SELECTION_MUTUAL_INFO_CLASSIF = "feature_selection.mutual_info_classif"
 #: Mutual information between each feature and a continuous target (scikit-learn's mutual_info_regression for dense X), float32, in nats.
 comptime FN_FEATURE_SELECTION_MUTUAL_INFO_REGRESSION = "feature_selection.mutual_info_regression"
-#: One-dimensional discrete Fourier transform (numpy.fft.fft): a cropped or zero-padded to n along axis, scaled by norm. The result is complex64 (float32 (re, im) pairs, a last axis of 2, with pairs=True).
+#: One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n along axis, scaled by norm. Differences from SciPy: the result is complex64 for every input (SciPy's is complex128 for float64 input; real input is cast once to float32), computed in one fixed order so the same bits come out on the CPU and every GPU; with pairs=True it is float32 (re, im) pairs, a last axis of 2.
 comptime FN_FFT_FFT = "fft.fft"
-#: One-dimensional inverse discrete Fourier transform (numpy.fft.ifft); the default norm scales by 1/n, so ifft(fft(a)) returns a to float32 rounding.
+#: One-dimensional inverse discrete Fourier transform (scipy.fft.ifft); the default norm scales by 1/n, so ifft(fft(x)) returns x to float32 rounding. The result is complex64 (SciPy's is complex128 for float64 input).
 comptime FN_FFT_IFFT = "fft.ifft"
-#: Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+#: Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
 comptime FN_FFT_RFFT = "fft.rfft"
-#: Inverse of rfft (numpy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
+#: Inverse of rfft (scipy.fft.irfft): the real result of length n along axis (default 2 (m - 1) for m input terms).
 comptime FN_FFT_IRFFT = "fft.irfft"
-#: Transform of a Hermitian-symmetric signal given by its first half (numpy.fft.hfft): irfft of conj(a) with the norm's direction swapped; real result.
+#: Transform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the norm's direction swapped; real result.
 comptime FN_FFT_HFFT = "fft.hfft"
-#: Inverse of hfft (numpy.fft.ihfft): conj(rfft(a, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
+#: Inverse of hfft (scipy.fft.ihfft): conj(rfft(x, n)) with the norm's direction swapped; the n // 2 + 1 complex terms.
 comptime FN_FFT_IHFFT = "fft.ihfft"
-#: N-dimensional discrete Fourier transform (numpy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
+#: N-dimensional discrete Fourier transform (scipy.fft.fftn): each of axes cropped or zero-padded to s; by default every axis.
 comptime FN_FFT_FFTN = "fft.fftn"
-#: N-dimensional inverse discrete Fourier transform (numpy.fft.ifftn); takes the parameters of fftn.
+#: N-dimensional inverse discrete Fourier transform (scipy.fft.ifftn); takes the parameters of fftn.
 comptime FN_FFT_IFFTN = "fft.ifftn"
-#: N-dimensional discrete Fourier transform of real input (numpy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
+#: N-dimensional discrete Fourier transform of real input (scipy.fft.rfftn): the last of axes as rfft (s[-1] // 2 + 1 terms), the others as fft.
 comptime FN_FFT_RFFTN = "fft.rfftn"
-#: Inverse of rfftn (numpy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
+#: Inverse of rfftn (scipy.fft.irfftn): s gives the real output's lengths along axes; by default the input's, except the last, 2 (m - 1).
 comptime FN_FFT_IRFFTN = "fft.irfftn"
-#: Two-dimensional discrete Fourier transform (numpy.fft.fft2): fftn over the last two axes by default.
+#: Two-dimensional discrete Fourier transform (scipy.fft.fft2): fftn over the last two axes by default.
 comptime FN_FFT_FFT2 = "fft.fft2"
-#: Two-dimensional inverse discrete Fourier transform (numpy.fft.ifft2): ifftn over the last two axes by default.
+#: Two-dimensional inverse discrete Fourier transform (scipy.fft.ifft2): ifftn over the last two axes by default.
 comptime FN_FFT_IFFT2 = "fft.ifft2"
-#: Two-dimensional discrete Fourier transform of real input (numpy.fft.rfft2): rfftn over the last two axes by default.
+#: Two-dimensional discrete Fourier transform of real input (scipy.fft.rfft2): rfftn over the last two axes by default.
 comptime FN_FFT_RFFT2 = "fft.rfft2"
-#: Inverse of rfft2 (numpy.fft.irfft2): irfftn over the last two axes by default.
+#: Inverse of rfft2 (scipy.fft.irfft2): irfftn over the last two axes by default.
 comptime FN_FFT_IRFFT2 = "fft.irfft2"
-#: Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+#: Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
 comptime FN_FFT_FFTFREQ = "fft.fftfreq"
-#: Sample frequencies of rfft (numpy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
+#: Sample frequencies of rfft (scipy.fft.rfftfreq): [0, 1, ..., n // 2] / (d n), float32 of length n // 2 + 1.
 comptime FN_FFT_RFFTFREQ = "fft.rfftfreq"
-#: Shift the zero-frequency term to the centre (numpy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
+#: Shift the zero-frequency term to the centre (scipy.fft.fftshift): each of axes rolled by len // 2; by default every axis.
 comptime FN_FFT_FFTSHIFT = "fft.fftshift"
-#: Inverse of fftshift (numpy.fft.ifftshift): each of axes rolled by len - len // 2.
+#: Inverse of fftshift (scipy.fft.ifftshift): each of axes rolled by len - len // 2.
 comptime FN_FFT_IFFTSHIFT = "fft.ifftshift"
 #: Estimate the empirical variogram of a field, as GSTools' vario_estimate (Matheron or Cressie-Hawkins, isotropic or directional).
 comptime FN_VARIO_ESTIMATE = "vario_estimate"
@@ -369,6 +349,7 @@ comptime FN_NHOOD_ENRICHMENT = "nhood_enrichment"
 comptime FN_CO_OCCURRENCE = "co_occurrence"
 #: Read an AnnData .h5ad file into a SingleCellData: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw. Read an element back with get(slot, key): get('X'), get('obs', 'cell_type'), get('obsm', 'X_pca'), get('uns', 'neighbors/params/n_neighbors').
 comptime FN_ADAPTERS_H5AD_READ_H5AD = "adapters.h5ad.read_h5ad"
+#: adapters.h5ad.read_h5ad's adata is a new SingleCellData: var s = FunctionOutputs.take_state("adata", 0), then SingleCellData(wrapped=s.member()).
 #: Write a SingleCellData container as an AnnData .h5ad file that AnnData, Scanpy and read_h5ad read back: X (dense or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, each in AnnData's own on-disk encoding. With convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose values repeat is written as a categorical; unlike AnnData, the container itself is not changed. compression='gzip' compresses every dataset but scalars (compression_opts the level, 0 to 9, default 4); 'lzf' is not supported. Returns None.
 comptime FN_ADAPTERS_H5AD_WRITE_H5AD = "adapters.h5ad.write_h5ad"
 #: Hierarchical (agglomerative) clustering, as SciPy's scipy.cluster.hierarchy.linkage. y is either the condensed distance matrix (the n (n - 1) / 2 upper distances row by row, as pdist returns them) or n observations as an (n, m) array. Returns the linkage matrix Z, (n - 1) x 4: row i merges clusters Z[i, 0] and Z[i, 1] (the lower id first) into cluster n + i at distance Z[i, 2]; Z[i, 3] is the number of observations in the new cluster. Methods 'single', 'complete', 'average', 'weighted', 'centroid', 'median' and 'ward' (centroid, median and ward need euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and the rows stay in merge order, as in SciPy). A negative distance is refused (SciPy accepts one). Each step merges the pair with the lowest distance, the lowest row then the lowest column on a tie; where SciPy's algorithm orders exactly tied merges differently, the merges and their distances are the same and the order of the tied rows can differ. The distances are float32 (SciPy computes in float64). Example: linkage([[0], [1], [3], [7], [15]], 'single') gives [[0, 1, 1, 2], [2, 5, 2, 3], [3, 6, 4, 4], [4, 7, 8, 5]].
@@ -385,14 +366,6 @@ comptime FN_CLUSTER_HIERARCHY_INCONSISTENT = "cluster.hierarchy.inconsistent"
 comptime FN_IMAGE_RESIZE = "image.resize"
 #: Scale an image or a volume by scale (skimage.transform.rescale).
 comptime FN_IMAGE_RESCALE = "image.rescale"
-#: Zoom an array with spline interpolation (scipy.ndimage.zoom).
-comptime FN_IMAGE_ZOOM = "image.zoom"
-#: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates).
-comptime FN_IMAGE_MAP_COORDINATES = "image.map_coordinates"
-#: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter).
-comptime FN_IMAGE_SPLINE_FILTER = "image.spline_filter"
-#: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d).
-comptime FN_IMAGE_SPLINE_FILTER1D = "image.spline_filter1d"
 #: Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode).
 comptime FN_IMAGE_RESAMPLE_TO_SPACING = "image.resample_to_spacing"
 #: Feature importances: how much the estimator's score drops when one column's rows are shuffled.
@@ -409,21 +382,21 @@ comptime FN_INTEGRATE_SIMPSON = "integrate.simpson"
 comptime FN_ISOTONIC_ISOTONIC_REGRESSION = "isotonic.isotonic_regression"
 #: Determine whether y is monotonically correlated with x (scikit-learn's check_increasing): True when Spearman's rank correlation of (x, y) is >= 0, False otherwise and when x or y is constant (no correlation is defined: scikit-learn's rho is NaN). The sign is exact (the rank products are summed in integers), the body IsotonicRegression(increasing='auto') decides its direction with.
 comptime FN_ISOTONIC_CHECK_INCREASING = "isotonic.check_increasing"
-#: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
+#: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN) of two 2-D arrays; by default the identical build is required. A zero extent answers as numpy's matmul does: an inner extent k of 0 gives the (m, n) product of zeros (the empty sum), m or n of 0 an empty product. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product. Differences from numpy: the product is float32 (float64 input is converted once), its sums in one fixed order so the same bits come out on the CPU and on every GPU; a stack (..., m, k) @ (..., k, n) is taken as numpy's matmul takes it, the leading axes broadcast (an extent 1 stretches; extents that are neither equal nor 1 are refused in numpy's words), transpose_a / transpose_b applying to every matrix, the product (..., m, n); a 1-D a is taken as a row and a 1-D b as a column, as numpy takes them, and that added axis is removed from the product ((k,) @ (k, n) is (n,), (k,) @ (k,) a 0-d array); transpose_a and transpose_b apply to matrices, so either is refused for a 1-D operand.
 comptime FN_LINALG_MATMUL = "linalg.matmul"
-#: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
+#: The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary, has_bf16 (whether to_bf16, from_bf16 and matmul_bf16 run the fast Apple library's own BF16 kernels).
 comptime FN_LINALG_PROFILE = "linalg.profile"
 #: Refuse (RuntimeError) unless this library is the identical build.
 comptime FN_LINALG_REQUIRE_IDENTICAL = "linalg.require_identical"
-#: Float32 to bfloat16 bits (subnormals flushed, then round to nearest even), the input format of matmul_bf16.
+#: Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every column and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).
 comptime FN_LINALG_TO_BF16 = "linalg.to_bf16"
-#: Bfloat16 bits to float32, exactly.
+#: Bfloat16 bits to float32, exactly (a bfloat16 is the top half of a float32). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the widening runs on that library's own BF16 kernel, with the same words.
 comptime FN_LINALG_FROM_BF16 = "linalg.from_bf16"
 #: A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
 comptime FN_LINALG_QUANTIZE_INT8 = "linalg.quantize_int8"
 #: Recover float32 values codes * 2**exponents[row] exactly from quantize_int8's output.
 comptime FN_LINALG_DEQUANTIZE_INT8 = "linalg.dequantize_int8"
-#: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
+#: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every column). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
 comptime FN_LINALG_MATMUL_BF16 = "linalg.matmul_bf16"
 #: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
 comptime FN_LINALG_MATMUL_INT8 = "linalg.matmul_int8"
@@ -437,31 +410,29 @@ comptime FN_LINALG_DEQUANTIZE_INT15 = "linalg.dequantize_int15"
 comptime FN_LINALG_MATMUL_INT15 = "linalg.matmul_int15"
 #: linalg.matmul_int15's a may be given as its record's parts, each an array by its name: a_lo, a_exponents.
 #: linalg.matmul_int15's b may be given as its record's parts, each an array by its name: b_lo, b_exponents.
-#: QR decomposition a = Q R as numpy.linalg.qr: mode 'reduced' (the default) gives Q (M, K) and R (K, N), K = min(M, N); 'complete' Q (M, M) and R (M, N); 'r' R only; 'raw' the Householder factor h (N, M, LAPACK geqrf's array as numpy returns it) and its scales tau. The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own). Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: qr([[1, 2], [3, 4]], mode='complete') is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
+#: Compute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by Householder reflections. mode 'full' (the default) gives Q (M, M) and R (M, N); 'economic' Q (M, K) and R (K, N), K = min(M, N); 'r' the tuple (R,) with R (M, N); 'raw' ((qr, tau), R): qr (M, N) the factored matrix as LAPACK geqrf leaves it (R in its upper part, the reflectors below), tau (K,) the reflectors' scales, and R (K, N). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (with 'full', Q the identity of order M). The sign rule, the same on every route and every column: R's diagonal is non-negative, its rows and Q's columns flipped together (LAPACK leaves a negative diagonal where the Householder step chooses it; 'raw' keeps geqrf's own signs). Differences from SciPy: the results are float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lwork, which SciPy 1.18 no longer reads, is not read; pivoting=True (the column-pivoted factorization) is refused. Raises ValueError for an unknown mode, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: qr([[1, 2], [3, 4]]) is Q = [[0.3162278, 0.9486833], [0.9486833, -0.3162278]], R = [[3.1622777, 4.4271887], [0, 0.6324555]].
 comptime FN_LINALG_QR = "linalg.qr"
 #: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); driver=None runs this library's Jacobi and the LAPACK drivers 'ev', 'evd', 'evr', 'evx', 'gv', 'gvd', 'gvx' are refused, after SciPy's own checks of them; the generalized problem (b given) is refused, after SciPy's checks of b, with the steps that solve it from linalg.cholesky, linalg.solve_triangular and eigh; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 comptime FN_LINALG_EIGH = "linalg.eigh"
 #: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh): eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); driver=None runs this library's Jacobi and the LAPACK drivers are refused, after SciPy's own checks of them; the generalized problem (b given) is refused after SciPy's checks of b; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
 comptime FN_LINALG_EIGVALSH = "linalg.eigvalsh"
-#: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
+#: Compute the singular values of a matrix (scipy.linalg.svdvals), in descending order (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. a may be a stack (..., M, N): the values are (..., min(M, N)); an empty a gives an empty (..., 0) array, as SciPy's. Differences from SciPy: the values are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a of fewer than two dimensions or (with check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
 comptime FN_LINALG_SVDVALS = "linalg.svdvals"
-#: Singular value decomposition a = U diag(S) Vh as numpy.linalg.svd: S descending (ties keep the factorization's order); full_matrices=True gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives S only (linalg.svdvals' values); hermitian=True factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from numpy: the results are float32 (float64 input is converted once), and the signs follow the rule above. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], S = [4, 3], Vh = [[0, 1], [-1, 0]].
+#: Singular value decomposition a = U diag(s) Vh (scipy.linalg.svd), returned as the tuple (U, s, Vh): s descending (ties keep the factorization's order); full_matrices=True (the default) gives U (M, M) and Vh (N, N), False U (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack (..., M, N), factored matrix by matrix; an empty a gives SciPy's empty answer (s (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and (..., 0, N)). hermitian=True (this library's keyword, numpy's) factors a symmetric matrix through its eigen-decomposition. The sign rule, the same on every route and every column: each column of U has its largest-magnitude entry positive (the first such entry on a tie; scikit-learn's svd_flip), the first K rows of Vh signed with it, and the rows of a full Vh beyond K (and the columns of a full U beyond K) signed by their own largest entry. Differences from SciPy: the results are float32 (float64 input is converted once), computed by a one-sided Jacobi SVD in one fixed order so the same bits come out on the CPU and on every GPU, and the signs follow the rule above; overwrite_a never writes a; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an a of fewer than two dimensions, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN; TypeError for a lapack_driver that is not a string. Example: svd([[-3, 0], [0, 4]]) is U = [[0, 1], [1, 0]], s = [4, 3], Vh = [[0, 1], [-1, 0]].
 comptime FN_LINALG_SVD = "linalg.svd"
-#: Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
+#: Compute the matrix exponential of an array (scipy.linalg.expm): scaling and squaring with a Pade approximant whose degree and scaling are chosen from the norms of the matrix powers, as SciPy's. A is (n, n) of any order, or a stack (..., n, n) of any rank, exponentiated matrix by matrix; one element of fewer than two dimensions gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. Differences from SciPy: the result is float32 (float64 input is converted once), computed in one fixed order so the same bits come out on the CPU and on every GPU; an infinity or NaN in A is refused (SciPy's answer then holds NaN). Raises LinAlgError for an A of fewer than two dimensions or whose last two are not square, ValueError for a non-finite A or a singular Pade denominator. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
 comptime FN_LINALG_EXPM = "linalg.expm"
-#: The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u.
-comptime FN_LINALG_EXPM_MULTIPLY = "linalg.expm_multiply"
 #: Solve the eigenvalue problem of a real symmetric tridiagonal matrix (scipy.linalg.eigh_tridiagonal): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose diagonal is d and whose off-diagonal is e. select chooses which: 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive. d of shape (..., n) and e of shape (..., n - 1) may carry leading batch extents, which broadcast as in SciPy; w then has the batch's extents followed by (M,) and v by (n, M). The eigenvalues are found by Sturm-count bisection and the eigenvectors by twisted factorization (float32 input) or inverse iteration (float64 input), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); tol never coarsens the answer (every eigenvalue is computed to the default width, which lies within any tol); lapack_driver 'auto' and 'stebz' run this library's solver and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN in d or e is refused even with check_finite=False. Example: w, v = eigh_tridiagonal([2.0, 1.0], [1.0]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
 comptime FN_LINALG_EIGH_TRIDIAGONAL = "linalg.eigh_tridiagonal"
 #: The eigenvalues of a real symmetric tridiagonal matrix (scipy.linalg.eigvalsh_tridiagonal): eigh_tridiagonal with eigvals_only=True, the same computation. select 'a' every eigenvalue, 'v' those in the half-open interval (min, max] that select_range gives, 'i' those of indices min to max inclusive; d (..., n) and e (..., n - 1) may carry leading batch extents, which broadcast as in SciPy. Sturm-count bisection in one fixed order of operations gives the same bits on the CPU and on every GPU. Float32 input gives float32 results; float64 and integer input give float64 results. Differences from SciPy: tol never coarsens the answer; lapack_driver 'auto' and 'stebz' run this library's bisection and 'stemr', 'sterf', 'stev' and 'stevd' are refused for n > 1 (for n = 1 SciPy answers d[0] before calling any driver, and so does this library); an infinity or NaN is refused even with check_finite=False. Example: eigvalsh_tridiagonal(3 * np.ones(4), -np.ones(3)) gives 3 - 2 cos(k pi / 5) for k = 1 to 4: [1.381966, 2.381966, 3.618034, 4.618034].
 comptime FN_LINALG_EIGVALSH_TRIDIAGONAL = "linalg.eigvalsh_tridiagonal"
-#: LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass it to lu_solve as lu_and_piv (C: its handle; it keeps what Python's pair keeps for lu_solve's refinement or device solve), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way.
+#: LU factorization with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (its diagonal not stored) and U, piv the 0-based row interchanges (row i was interchanged with row piv[i]). a is (M, M), or a stack (..., M, M) factored matrix by matrix: lu (..., M, M) and piv (..., M). A zero pivot is kept and warned of as SciPy warns, 'Diagonal number <i> is exactly zero. Singular matrix.' (a RuntimeWarning; SciPy's LinAlgWarning is one), the field singular holding its number (one per matrix of a stack). An empty a gives an empty lu of a's shape and an empty piv, as SciPy's. The result is the pair to pass to lu_solve as lu_and_piv (C: its RESULT handle, which keeps what lu_solve's refinement or device solve reads), or pass its outputs lu, piv, a and pair to lu_solve by name, which solves the same way. Differences from SciPy: the factor is float32 (float64 input is converted once); overwrite_a never writes a; a must be square (SciPy's getrf also factors a rectangular matrix). Raises ValueError for an infinity or NaN in a (with check_finite), for an a of fewer than two dimensions or not square, and for a stack holding no matrix. Example: lu_factor([[2, 1], [4, 3]]) is lu = [[4, 3], [0.5, -0.5]], piv = [1, 1].
 comptime FN_LINALG_LU_FACTOR = "linalg.lu_factor"
-#: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
+#: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's result (C: its RESULT handle; the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (no refinement). A stack of factors (..., M, M) with pivots (..., M) and b (..., M) or (..., M, K) is solved item by item, the stacks broadcast as SciPy's (b of one or two dimensions is one right-hand side). A zero pivot gives 0 in that component of x. An empty b gives an empty x of b's shape. Differences from SciPy: x is float32 (float64 input is converted once); overwrite_b never writes b. Raises ValueError for b's rows other than lu's, for an infinity or NaN in b (with check_finite), and for a stack holding no item. Example: with lu, piv = lu_factor([[2, 1], [4, 3]]), lu_solve((lu, piv), [1, 1], 1) solves a^T x = [1, 1]: x = [-0.5, 0.5].
 comptime FN_LINALG_LU_SOLVE = "linalg.lu_solve"
-#: Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
+#: Solve the equation a @ x = b for x, where a is a square matrix (scipy.linalg.solve), by LU factorization with partial pivoting. a is (N, N) or a stack (..., N, N); b is (N,) or (N, K), or a stack (..., N, K), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape (a 1-D b gives a 1-D x). assume_a reads only the part of a SciPy's solver for that structure reads: 'diagonal' its diagonal, 'tridiagonal' its three central diagonals, 'upper triangular' or 'lower triangular' that triangle, 'sym' / 'symmetric' and 'her' / 'hermitian' the symmetric matrix of the triangle `lower` names; 'pos' / 'positive definite' factors that symmetric matrix by Cholesky and solves on the factor (linalg.cho_factor's and cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x = b. An a of one element divides b, as SciPy's. Empty a or b give an empty x. Differences from SciPy: x is float32 (float64 input is converted once), solved in one fixed order so the same bits come out on the CPU and on every GPU; overwrite_a and overwrite_b never write the inputs; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization; no ill-conditioning warning is given; with check_finite=False an infinity or NaN in a or b gives NaN everywhere. Raises LinAlgError for an exactly singular matrix (a zero pivot of the factorization, or with 'pos' a matrix that is not positive definite), naming every singular matrix of the stack ('A singular matrix detected: slice(s) [0] are singular.'), and ValueError for an a that is not square, for b's rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an infinity or NaN. Example: solve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, 4, -1]) is [2, -2, 9].
 comptime FN_LINALG_SOLVE = "linalg.solve"
-#: Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
+#: Compute the least-squares solution to the equation a @ x = b (scipy.linalg.lstsq) through the SVD of a: the minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N) or a stack (..., M, N); b is (M,) or (M, K), or a stack (..., M, K), the stacks broadcast as in SciPy. Returns x ((..., N) or (..., N, K)), residues (the squared column norms of b - a x when M > N, NaN for a matrix of rank below N; an empty (..., 0) array when M <= N; a 1-D b gives one value per matrix), rank (an int, or one per matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape (N,) + b's trailing shape, rank 0, empty s, and residues the squared column norms of b when N is 0, as SciPy's. Differences from SciPy: the results are float32 (float64 input is converted once); cond's default is float32's epsilon (SciPy's np.finfo(a.dtype).eps for float32 words); lapack_driver accepts None or 'gelsd' (SciPy's default) only: 'gelsy' and 'gelss' are refused, this library solves by the SVD; overwrite_a and overwrite_b never write the inputs; with check_finite=False an infinity or NaN may be refused by the factorization. Raises ValueError for an a of fewer than two dimensions, for b's rows other than a's, for an unknown lapack_driver, or (with check_finite) for an infinity or NaN. Example: lstsq([[1, 0], [0, 1], [1, 1]], [1, 1, 3]) is x = [1.3333333, 1.3333333], residues 1/3, rank 2.
 comptime FN_LINALG_LSTSQ = "linalg.lstsq"
 #: Solve a x = b for x, where a is triangular (scipy.linalg.solve_triangular). Only the triangle `lower` names is read (the upper one by default); trans 0 or 'N' solves a x = b, 1 or 'T' (and 2 or 'C', the same for a real matrix) solves a^T x = b; unit_diagonal takes a's diagonal as ones without reading it. a is (M, M) or a stack (..., M, M); b is (M,) or (M, N), or a stack (..., M, N) (b's last two extents are its core when it has two or more), and the stacks' leading extents broadcast as in SciPy; x has the broadcast stack's extents, then b's core shape. Each step of the substitution is one fused multiply-add and each diagonal a correctly rounded division, summed in a fixed order, so the answer is the same on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), overwrite_b never writes b. Raises LinAlgError for an exactly zero diagonal (without unit_diagonal), ValueError for a non-square a, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: solve_triangular([[3, 0, 0, 0], [2, 1, 0, 0], [1, 0, 1, 0], [1, 1, 1, 1]], [4, 2, 4, 2], lower=True) is [4/3, -2/3, 8/3, -4/3].
 comptime FN_LINALG_SOLVE_TRIANGULAR = "linalg.solve_triangular"
@@ -471,7 +442,7 @@ comptime FN_LINALG_CHOLESKY = "linalg.cholesky"
 comptime FN_LINALG_CHO_FACTOR = "linalg.cho_factor"
 #: Solve a x = b given the Cholesky factor of a (scipy.linalg.cho_solve): c_and_lower is the pair (c, lower) cho_factor answers (other languages give c and lower as two arguments); only the triangle of c that lower names is read. b is (M,) or (M, N); stacks of factors and right-hand sides broadcast over their leading extents as in SciPy (b's last two extents are its core when it has two or more). The solve is the Cholesky estimator's (a forward then a back substitution, one fused multiply-add per step and a correctly rounded division per diagonal, in a fixed order), the same on the CPU and on every GPU. Differences from SciPy: x is float32, overwrite_b never writes b. Raises ValueError for a non-square c, a b whose rows are not M, or (with check_finite) an infinity or NaN. Example: cho_solve(cho_factor([[4, 2], [2, 5]]), [2, 1]) is [0.5, 0].
 comptime FN_LINALG_CHO_SOLVE = "linalg.cho_solve"
-#: Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and rtol are rounded to float32 as SciPy rounds them against a float32 array. Raises ValueError for a negative atol or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
+#: Compute the (Moore-Penrose) pseudo-inverse of a matrix (scipy.linalg.pinv): B = V diag(w) U^T from the singular value decomposition a = U diag(s) V^T, w = 1/s for every singular value s above atol + rtol * max(s) and 0 for the rest. a is (M, N), or a stack (..., M, N) taken matrix by matrix; B is (N, M) (or (..., N, M)). The factorization is linalg.svd's and every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and atol and rtol are rounded to float32 as SciPy rounds them against a float32 array; the default rtol is max(M, N) times float32's epsilon for every input dtype (SciPy's is the input dtype's epsilon), the right cut for float32 singular values. Raises ValueError for a negative atol or rtol, for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08], [0.08, 0.16]], 1).
 comptime FN_LINALG_PINV = "linalg.pinv"
 #: Compute the inverse of a square matrix (scipy.linalg.inv): the solution of a x = I by LU factorization with partial pivoting, the factor and solve linalg.solve runs, so the same bits come out on the CPU and on every GPU. a is (M, M), or a stack (..., M, M) inverted matrix by matrix. assume_a reads only part of a, as SciPy's does: 'diagonal' its diagonal, 'upper triangular' or 'lower triangular' that triangle, 'sym' or 'her' the symmetric matrix of the triangle `lower` names; None and 'general' (or 'gen') the whole matrix. assume_a='pos' factors the symmetric matrix of the `lower` triangle by Cholesky and solves the identity on the factor (linalg.cho_factor's and linalg.cho_solve's computation). Differences from SciPy: the result is float32 (float64 input is converted once); overwrite_a never writes a; with check_finite=False an a holding an infinity or NaN gives NaN everywhere; 'sym' and 'her' solve the mirrored matrix by LU rather than by a symmetric factorization. Raises LinAlgError naming every singular matrix of the stack, or (assume_a='pos') for a matrix that is not positive definite, ValueError for an a that is not square or of fewer than two dimensions, or (with check_finite) for an infinity or NaN, KeyError for an unknown assume_a. Example: inv([[1, 2], [3, 4]]) is [[-2, 1], [1.5, -0.5]].
 comptime FN_LINALG_INV = "linalg.inv"
@@ -487,15 +458,6 @@ comptime FN_LINALG_COND = "linalg.cond"
 comptime FN_LINALG_POLAR = "linalg.polar"
 #: Compute the orthogonal matrix R that most closely maps A to B, the minimizer of the Frobenius norm of A R - B subject to R^T R = I (scipy.linalg.orthogonal_procrustes): R = u vt from the singular value decomposition A^T B = u diag(w) vt (linalg.svd's), and scale = sum(w). A and B are (M, N) of the same shape, or stacks (..., M, N) whose leading extents broadcast; R is (N, N) (or (..., N, N)). Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError for arrays of fewer than two dimensions, for A and B of different shapes, or (with check_finite) for an infinity or NaN. Example: A = [[1, 2], [3, 4], [5, 6]] and B = A @ [[0, -1], [1, 0]] give R = [[0, -1], [1, 0]] and scale = 91 (the trace of A^T A).
 comptime FN_LINALG_ORTHOGONAL_PROCRUSTES = "linalg.orthogonal_procrustes"
-#: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
-comptime FN_LINALG_FAST_HAS_BF16 = "linalg_fast.has_bf16"
-#: linalg_fast.has_bf16's available is Python's bool: FunctionOutputs.flag("available").
-#: Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
-comptime FN_LINALG_FAST_TO_BF16 = "linalg_fast.to_bf16"
-#: Bfloat16 bits to float32 on the Apple fast GPU kernel.
-comptime FN_LINALG_FAST_FROM_BF16 = "linalg_fast.from_bf16"
-#: Matrix product with bfloat16 b (and a float32 or bfloat16) on the Apple fast BF16 simdgroup kernel; float32 output, no identity claim.
-comptime FN_LINALG_FAST_MATMUL_BF16 = "linalg_fast.matmul_bf16"
 #: Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
 comptime FN_LINEAR_MODEL_RIDGE_REGRESSION = "linear_model.ridge_regression"
 #: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
@@ -643,24 +605,12 @@ comptime FN_MEDIMG_LABEL = "medimg.label"
 comptime FN_MEDIMG_REGION_SIZES = "medimg.region_sizes"
 #: The mask of the largest connected component(s) (monai get_largest_connected_component_mask).
 comptime FN_MEDIMG_GET_LARGEST_CONNECTED_COMPONENT_MASK = "medimg.get_largest_connected_component_mask"
-#: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes).
-comptime FN_MEDIMG_BINARY_FILL_HOLES = "medimg.binary_fill_holes"
-#: Binary erosion (scipy.ndimage.binary_erosion).
-comptime FN_MEDIMG_BINARY_EROSION = "medimg.binary_erosion"
-#: Binary dilation (scipy.ndimage.binary_dilation).
-comptime FN_MEDIMG_BINARY_DILATION = "medimg.binary_dilation"
-#: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations.
-comptime FN_MEDIMG_BINARY_OPENING = "medimg.binary_opening"
-#: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions.
-comptime FN_MEDIMG_BINARY_CLOSING = "medimg.binary_closing"
 #: Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).
 comptime FN_MEDIMG_REGISTER_RIGID = "medimg.register_rigid"
 #: Affine registration: the matrix and translation that best map fixed onto moving.
 comptime FN_MEDIMG_REGISTER_AFFINE = "medimg.register_affine"
 #: Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.
 comptime FN_MEDIMG_DEMONS_REGISTRATION = "medimg.demons_registration"
-#: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset.
-comptime FN_MEDIMG_AFFINE_TRANSFORM = "medimg.affine_transform"
 #: Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).
 comptime FN_MEDIMG_WARP = "medimg.warp"
 #: Compose two displacement fields: first, then second.
@@ -908,6 +858,28 @@ comptime FN_MODEL_SELECTION_LEARNING_CURVE = "model_selection.learning_curve"
 comptime FN_MODEL_SELECTION_PERMUTATION_TEST_SCORE = "model_selection.permutation_test_score"
 #: Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.
 comptime FN_VERIFICATION_MODEL = "verification.model"
+#: Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+comptime FN_NDIMAGE_ZOOM = "ndimage.zoom"
+#: Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+comptime FN_NDIMAGE_MAP_COORDINATES = "ndimage.map_coordinates"
+#: The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+comptime FN_NDIMAGE_SPLINE_FILTER = "ndimage.spline_filter"
+#: The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+comptime FN_NDIMAGE_SPLINE_FILTER1D = "ndimage.spline_filter1d"
+#: Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.
+comptime FN_NDIMAGE_AFFINE_TRANSFORM = "ndimage.affine_transform"
+#: Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.
+comptime FN_NDIMAGE_BINARY_FILL_HOLES = "ndimage.binary_fill_holes"
+#: Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.
+comptime FN_NDIMAGE_BINARY_EROSION = "ndimage.binary_erosion"
+#: Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.
+comptime FN_NDIMAGE_BINARY_DILATION = "ndimage.binary_dilation"
+#: Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.
+comptime FN_NDIMAGE_BINARY_OPENING = "ndimage.binary_opening"
+#: Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.
+comptime FN_NDIMAGE_BINARY_CLOSING = "ndimage.binary_closing"
+#: Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape.
+comptime FN_NDIMAGE_LABEL = "ndimage.label"
 #: The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives.
 comptime FN_NEIGHBORS_KNEIGHBORS_GRAPH = "neighbors.kneighbors_graph"
 #: The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality).
@@ -955,10 +927,12 @@ comptime FN_NEURALOPS_DEEPONET_BACKWARD = "neuralops.deeponet_backward"
 comptime FN_EXPORTERS_ONNX_WRITE = "exporters.onnx.write"
 #: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 comptime FN_IMPORT_MODEL = "import_model"
+#: import_model's program is a new ImportedProgram: var s = FunctionOutputs.take_state("program", 0), then ImportedProgram(wrapped=s.member()).
 #: The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts.
 comptime FN_IMPORTERS_SUPPORTED_OPS = "importers.supported_ops"
 #: Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 comptime FN_IMPORTERS_ONNX_READ = "importers.onnx.read"
+#: importers.onnx.read's graph is a new GraphIR: var s = FunctionOutputs.take_state("graph", 0), then GraphIR(wrapped=s.member()).
 #: Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees.
 comptime FN_OPS_GRADCHECK = "ops.gradcheck"
 #: ops.gradcheck's passed is Python's bool: FunctionOutputs.flag("passed").
@@ -1003,14 +977,16 @@ comptime FN_OPTIMIZE_SOLVE_QP = "optimize.solve_qp"
 #: optimize.solve_qp's training_digest_ is the digest text of iter, pri_res, dua_res, rho_estimate, written by the core: FunctionOutputs.text("training_digest_").
 #: optimize.solve_qp's info_digest_ is the digest text of status_val, obj_val, written by the core: FunctionOutputs.text("info_digest_").
 #: optimize.solve_qp's info_training_digest_ is the digest text of iter, pri_res, dua_res, rho_estimate, written by the core: FunctionOutputs.text("info_training_digest_").
-#: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, or PDLP).
+#: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, the default, or PDLP). The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, with 'simplex', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis, as scipy's HiGHS result gives them). Differences from scipy: the default method is 'simplex' (scipy's 'highs' and its 'highs-ds' / 'highs-ipm' are not built yet and are refused, naming 'simplex' and 'pdlp'); 'pdlp' answers no lower / upper. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 comptime FN_OPTIMIZE_LINPROG = "optimize.linprog"
 #: optimize.linprog's digest_ is the digest text of x, fun, slack, con, status, success, ineqlin_marginals, eqlin_marginals, written by the core: FunctionOutputs.text("digest_").
 #: optimize.linprog's training_digest_ is the digest text of nit, message, written by the core: FunctionOutputs.text("training_digest_").
-#: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize).
+#: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
 comptime FN_OPTIMIZE_MINIMIZE = "optimize.minimize"
 #: optimize.minimize's digest_ is the digest text of x, fun, status, success, jac, written by the core: FunctionOutputs.text("digest_").
 #: optimize.minimize's training_digest_ is the digest text of nit, nfev, message, written by the core: FunctionOutputs.text("training_digest_").
+#: Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm. Returns scipy's OptimizeResult: x, the fit, (n,); blocks, the start index of each pool (block) of equal fitted values and then n, (B + 1,); weights, each pool's summed case weights, (B,). increasing=False fits a decreasing (antitonic) sequence. Differences from scipy: x and weights are float32 (scipy answers float64).
+comptime FN_OPTIMIZE_ISOTONIC_REGRESSION = "optimize.isotonic_regression"
 #: Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
 comptime FN_OPTIMIZE_LINEAR_SUM_ASSIGNMENT = "optimize.linear_sum_assignment"
 #: Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
@@ -1163,15 +1139,15 @@ comptime FN_SCORECARD_KS = "scorecard_ks"
 comptime FN_LOGISTIC_INFERENCE = "logistic_inference"
 #: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
 comptime FN_LOGISTIC_CONF_INT = "logistic_conf_int"
-#: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
+#: Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter). The signal and the states are float32 and the recurrence runs in float32 in one fixed order (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy there, so prefer second-order sections (sosfilt).
 comptime FN_SIGNAL_LFILTER = "signal.lfilter"
-#: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
+#: Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt). The signal and the states are float32 and every section runs in float32 in one fixed order (SciPy computes in float64).
 comptime FN_SIGNAL_SOSFILT = "signal.sosfilt"
-#: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+#: Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
 comptime FN_SIGNAL_FILTFILT = "signal.filtfilt"
-#: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt).
+#: Apply second-order sections forward and backward, zero phase (scipy.signal.sosfiltfilt). The signal is float32 and both passes run in float32 (SciPy computes in float64).
 comptime FN_SIGNAL_SOSFILTFILT = "signal.sosfiltfilt"
-#: Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+#: Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
 comptime FN_SIGNAL_UPFIRDN = "signal.upfirdn"
 #: Resample by the rational factor up / down with a polyphase FIR filter (scipy.signal.resample_poly).
 comptime FN_SIGNAL_RESAMPLE_POLY = "signal.resample_poly"
@@ -1191,11 +1167,11 @@ comptime FN_SIGNAL_LFILTER_ZI = "signal.lfilter_zi"
 comptime FN_SIGNAL_SOSFILT_ZI = "signal.sosfilt_zi"
 #: Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
 comptime FN_SIGNAL_WELCH = "signal.welch"
-#: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx.
+#: Power spectral density by a periodogram (scipy.signal.periodogram): f, Pxx. SciPy's signature and defaults (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed in one fixed order on every device (SciPy answers float64 for float64 input).
 comptime FN_SIGNAL_PERIODOGRAM = "signal.periodogram"
 #: Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
 comptime FN_SIGNAL_STFT = "signal.stft"
-#: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once).
+#: Inverse short-time Fourier transform (scipy.signal.istft): t, x; Zxx complex64 (complex128 cast once). The signal is float32 for a one-sided input and complex64 for a two-sided one (input_onesided=False). When the window and overlap fail the nonzero overlap-add (NOLA) condition, a UserWarning says so, as SciPy's, and the positions where the summed squared window is not above 1e-10 are not divided.
 comptime FN_SIGNAL_ISTFT = "signal.istft"
 #: A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
 comptime FN_SIGNAL_SPECTROGRAM = "signal.spectrogram"
@@ -1218,9 +1194,9 @@ comptime FN_SIGNAL_CUSUM = "signal.cusum"
 comptime FN_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = "signal.online_changepoint_detection"
 #: Remove a linear or constant trend along an axis, as SciPy's scipy.signal.detrend. type='linear' (the default) subtracts the least-squares line of each part of the data between two breakpoints (bp: indices into the data along the axis; 0 and the length are always breakpoints); type='constant' subtracts the mean and reads no breakpoint. Returns float32 of the data's shape (SciPy answers float64 for float64 input). The sums of each part are taken in one fixed order on every device (runs of 1024 samples, each summed in index order, then the runs in order), so the CPU and every GPU give the same bits; a part of one sample is its own line. overwrite_data is accepted and has no effect (the input is never written). Example: detrend([0, 1, 0, 1]) gives [-0.2, 0.6, -0.6, 0.2].
 comptime FN_SIGNAL_DETREND = "signal.detrend"
-#: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule) and for two bool inputs ('direct'); an integer input always goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Inputs of float32, float64, integer or bool dtype are computed and returned as float32 (SciPy answers in the inputs' type: for two bool inputs a bool array, True exactly where this result is nonzero; with method 'fft' and integer inputs the result is rounded to integers, as SciPy rounds). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
+#: Convolve two N-dimensional arrays, as SciPy's scipy.signal.convolve. mode 'full' (the default: every overlap, extents len1 + len2 - 1), 'same' (in1's extents, centred on the full result) or 'valid' (only full overlaps; one array must be at least as large as the other on every axis). method 'direct' sums the products, 'fft' multiplies the zero-padded spectra, 'auto' (the default) chooses as SciPy's choose_conv_method does for floats (its operation-count rule); a float with an integer input goes 'direct' (SciPy does so only past float64's exact range of integers; this library's FFT computes in float32, whose exact range is far smaller). Two integer or bool inputs are summed exactly in 64-bit integers and returned in NumPy's result type of the two, as SciPy: int64 when either is int64, int32 otherwise (wrapping on overflow, as NumPy's int32 arithmetic), and for two bool inputs a bool array, True where the sum is nonzero; every method gives this exact answer, by the direct sum (SciPy's FFT rounds back to the same integers within float64's exact range; this library's FFT computes in float32, which can round back exactly only for inputs small enough that the direct sum costs as little, so method='fft' sums two integer inputs directly). Float inputs (float32 or float64, or a float with an integer or bool) are computed and returned as float32 (SciPy answers float64 for float64 input). Complex inputs are refused. Each output is summed in one fixed order on every device (the kernel's positions in C order), and the FFT method is the same passes everywhere, so the CPU and every GPU give the same bits. Example: convolve([1, 2, 3], [0, 1, 0.5]) gives [0, 1, 2.5, 4, 1.5].
 comptime FN_SIGNAL_CONVOLVE = "signal.convolve"
-#: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype, computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
+#: Cross-correlate two N-dimensional arrays, as SciPy's scipy.signal.correlate: out[k] = sum over l of in1[l] in2[l - k + len2 - 1] on every axis, which is convolve(in1, in2 reversed on every axis). mode 'full' (the default), 'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or bool dtype: two integer or bool inputs are summed exactly and returned as int64, int32 or bool (NumPy's result type, as SciPy), float inputs computed and returned as float32 (complex inputs are refused); one fixed summation order on every device, so the CPU and every GPU give the same bits. Example: correlate([1, 2, 3], [0, 1, 0.5]) gives [0.5, 2, 3.5, 3, 0].
 comptime FN_SIGNAL_CORRELATE = "signal.correlate"
 #: Transfer function (b, a) from zeros, poles and gain, as SciPy's scipy.signal.zpk2tf: b = k poly(z), a = poly(p). Each is float64, or complex128 when its roots do not come in complex-conjugate pairs (NumPy's poly rule). z may be 2-D, one set of zeros per row, with k one gain or one per row; b is then 2-D, and its dtype is decided by the first row, as SciPy decides it (a later row's imaginary parts are dropped when the first row is real). Computed in float64 with the same operations on every device. Example: zpk2tf([2, 3], [1, 4], 5) gives b = [5, -25, 30], a = [1, -5, 4].
 comptime FN_SIGNAL_ZPK2TF = "signal.zpk2tf"
@@ -1238,9 +1214,7 @@ comptime FN_SIGNAL_TFR_ARRAY_MULTITAPER = "signal.tfr_array_multitaper"
 comptime FN_SIGNAL_MULTITAPER_JACKKNIFE = "signal.multitaper_jackknife"
 #: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 comptime FN_SIGNAL_COVARIANCES = "signal.covariances"
-#: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
-comptime FN_SIGNAL_DPSS = "signal.dpss"
-#: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
+#: The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau), a complex128 array of one value per frequency (as SciPy). Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).
 comptime FN_SIGNAL_LOMBSCARGLE = "signal.lombscargle"
 #: The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).
 comptime FN_SIGNAL_LOMBSCARGLE_MODEL = "signal.lombscargle_model"
@@ -1250,8 +1224,12 @@ comptime FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = "signal.lombscargle_fal
 comptime FN_SIGNAL_PSD_ARRAY_MULTITAPER = "signal.psd_array_multitaper"
 #: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 comptime FN_SIGNAL_MULTITAPER_FTEST = "signal.multitaper_ftest"
+#: Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. The tapers are float64. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).
+comptime FN_SIGNAL_WINDOWS_DPSS = "signal.windows.dpss"
 #: The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
 comptime FN_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN = "adapters.single_cell.single_cell_plan"
+#: Run one Scanpy or Squidpy step, such as 'pp.normalize_total', 'pp.pca', 'pp.neighbors', 'tl.leiden', 'tl.umap' or 'gr.spatial_neighbors', on a SingleCellData, as Scanpy runs it on an AnnData object: the step reads its input from the container (X or a layer, an obsm representation, an obsp graph, obs columns), runs the Mojolearn estimator or function it names, and writes its results into the same container under Scanpy's keys (obsm['X_pca'], varm['PCs'], uns['pca'], obsp['distances'], obsp['connectivities'], obs['leiden'], ...). Returns what it wrote: for each entry its slot, its key (for uns, the top-level key whose entries it wrote) and its form ('element', 'uns', or 'recarray' for an uns table Scanpy stores as a record array).
+comptime FN_ADAPTERS_SINGLE_CELL_RUN = "adapters.single_cell.run"
 #: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
 comptime FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS = "adapters.single_cell.name_positions"
 #: The codes of category names: each name's place among the categories of a categorical column, as pandas' Categorical codes (0 for the first category, in every language: a code is a value, never a position), of each name given, else of every category. A name that is not a category is refused with the words given.
@@ -1260,6 +1238,8 @@ comptime FN_ADAPTERS_SINGLE_CELL_CATEGORY_CODES = "adapters.single_cell.category
 comptime FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = "adapters.single_cell.intersect_names"
 #: A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
 comptime FN_ADAPTERS_SINGLE_CELL_LONG_FRAME = "adapters.single_cell.long_frame"
+#: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+comptime FN_SPARSE_LINALG_EXPM_MULTIPLY = "sparse.linalg.expm_multiply"
 #: Distance between each pair of the two collections of inputs (scipy.spatial.distance.cdist): an mA x mB float32 matrix whose (i, j) entry is the distance between row i of XA and row j of XB under `metric`. The metrics are SciPy's, with SciPy's names and aliases (case-insensitive): braycurtis, canberra, chebyshev, cityblock, correlation, cosine, dice, euclidean, hamming (matching), jaccard, jensenshannon, mahalanobis, minkowski, rogerstanimoto, russellrao, seuclidean, sokalsneath, sqeuclidean, yule. Keyword arguments are the metrics' own: p (minkowski; p = inf is the chebyshev limit), w (weights, for the metrics that take them), V (seuclidean's variances; by default the variance of each column over the rows of XA and XB, ddof 1) and VI (mahalanobis' inverse covariance; by default that of the rows of XA and XB, which then need more rows than columns). Undefined cases follow SciPy: a zero row under cosine or a constant row under correlation gives NaN. Example: cdist([[0, 0], [0, 1]], [[1, 1]]) is [[1.4142135], [1.0]]. Results are float32 (SciPy's are float64); out, when given, is a float64 array the values are written into.
 comptime FN_SPATIAL_DISTANCE_CDIST = "spatial.distance.cdist"
 #: Pairwise distances between the observations of X (scipy.spatial.distance.pdist), as SciPy's condensed vector: the m (m - 1) / 2 distances of the pairs i < j, in row order (squareform turns it into the square matrix). The metrics and their keyword arguments are cdist's (V and VI default to those of the rows of X). Example: pdist([[0, 0], [0, 1], [1, 1]]) is [1.0, 1.4142135, 1.0]. Results are float32 (SciPy's are float64); out, when given, is a float64 vector the values are written into.
@@ -1356,11 +1336,11 @@ comptime FN_STATS_MANNWHITNEYU = "stats.mannwhitneyu"
 comptime FN_STATS_RANKSUMS = "stats.ranksums"
 #: Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
 comptime FN_STATS_WILCOXON = "stats.wilcoxon"
-#: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).
+#: t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 comptime FN_STATS_TTEST_IND = "stats.ttest_ind"
-#: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+#: t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 comptime FN_STATS_TTEST_REL = "stats.ttest_rel"
-#: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).
+#: t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 comptime FN_STATS_TTEST_1SAMP = "stats.ttest_1samp"
 #: Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.
 comptime FN_STATS_FALSE_DISCOVERY_CONTROL = "stats.false_discovery_control"
@@ -1368,17 +1348,17 @@ comptime FN_STATS_FALSE_DISCOVERY_CONTROL = "stats.false_discovery_control"
 comptime FN_STATS_MULTIPLETESTS = "stats.multipletests"
 #: Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.
 comptime FN_STATS_TTEST_CONFIDENCE_INTERVAL = "stats.ttest_confidence_interval"
-#: Ranks of data with ties handled (scipy.stats.rankdata), float32 ranks from 1.
+#: Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
 comptime FN_STATS_RANKDATA = "stats.rankdata"
-#: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+#: Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 comptime FN_STATS_KS_2SAMP = "stats.ks_2samp"
 #: Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
 comptime FN_STATS_PEARSONR = "stats.pearsonr"
 #: Confidence interval for Pearson's correlation (the confidence_interval method of pearsonr's result): r is mapped to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence level (two-sided: of 1/2 + level/2); 'less' gives (-1, upper], 'greater' [lower, 1); n <= 3 gives (-1, 1). Computed in float64.
 comptime FN_STATS_PEARSONR_CONFIDENCE_INTERVAL = "stats.pearsonr_confidence_interval"
-#: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
+#: Spearman rank-order correlation coefficient and p-value (scipy.stats.spearmanr). The variables (the columns of a 2-D a with axis=0, its rows with axis=1, a and b concatenated when b is given) are ranked (average ranks for ties) and rho is the Pearson correlation of the ranks; the p-value is Student's t tail of rho sqrt((n - 2) / ((1 + rho)(1 - rho))) with n - 2 degrees of freedom. Two variables give scalars, more a correlation matrix and a p-value matrix. nan_policy='omit' ranks each pair of variables on the rows where both are given. rho is formed from exact integer sums of the doubled ranks, so the same bits come out on the CPU and on every GPU. The variables are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. The result's correlation is statistic. Example: spearmanr([1, 2, 3, 4, 5], [5, 6, 7, 8, 7]) has statistic 0.8208 and pvalue 0.08858.
 comptime FN_STATS_SPEARMANR = "stats.spearmanr"
-#: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
+#: Kendall's tau, a correlation measure for ordinal data (scipy.stats.kendalltau). Over the pairs of observations: tau-b = (concordant - discordant) / sqrt((pairs - x ties)(pairs - y ties)), or tau-c = 2 (concordant - discordant) / (n^2 (m - 1) / m), m the smaller number of distinct values. The p-value is exact for samples without ties ('auto' takes it for at most 33 values, or when at most one pair disagrees with perfect order), else the normal approximation with SciPy's tie-corrected variance. The pairs are counted exactly, in integers (by sorting, in time proportional to n log n), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart tie. x and y broadcast against each other; axis=None (the default) flattens them, an int or a tuple of ints reduces those axes. The result's correlation is statistic. Example: kendalltau([12, 2, 1, 12, 2], [1, 4, 7, 1, 0]) has statistic -0.4714 and pvalue 0.2827.
 comptime FN_STATS_KENDALLTAU = "stats.kendalltau"
 #: One-way ANOVA (scipy.stats.f_oneway): whether two or more groups have the same population mean. F is the between-group mean square over the within-group mean square (equal_var=True), or Welch's F with adjusted denominator degrees of freedom (equal_var=False); the p-value is the F distribution's tail. Groups constant within but not across give F = inf, all values equal give NaN, as SciPy does. Each group is reduced along axis (an int or a tuple of ints); groups of more than one dimension are tested slice by slice and broadcast against each other apart from the reduced axes. The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is float64. Example: f_oneway([1, 2, 3], [4, 5, 6]) has statistic 13.5 and pvalue 0.02131.
 comptime FN_STATS_F_ONEWAY = "stats.f_oneway"
@@ -1396,6 +1376,10 @@ comptime FN_STATS_ZSCORE = "stats.zscore"
 comptime FN_STATS_BETA_CDF = "stats.beta.cdf"
 #: Survival function (1 - cdf) of the beta distribution, as scipy.stats.beta.sf(x, a, b, loc=0, scale=1): betaincc computed directly. Example: stats.beta.sf(0.25, 2.0, 2.0) is 1 - (3/16 - 2/64) = 0.84375.
 comptime FN_STATS_BETA_SF = "stats.beta.sf"
+#: Logarithm of the cumulative distribution function of the beta distribution, as scipy.stats.beta.logcdf(x, a, b, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support, 0 above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logcdf(0.25, 1.0, 1.0) is log(0.25).
+comptime FN_STATS_BETA_LOGCDF = "stats.beta.logcdf"
+#: Logarithm of the survival function of the beta distribution, as scipy.stats.beta.logsf(x, a, b, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support, -inf above it), elementwise over the broadcast of x, a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).
+comptime FN_STATS_BETA_LOGSF = "stats.beta.logsf"
 #: Percent point function (inverse of cdf) of the beta distribution, as scipy.stats.beta.ppf(q, a, b, loc=0, scale=1): loc + scale betaincinv(a, b, q); loc and loc + scale at q = 0 and 1. Example: stats.beta.ppf(0.5, 2.0, 2.0) is 0.5.
 comptime FN_STATS_BETA_PPF = "stats.beta.ppf"
 #: Inverse survival function of the beta distribution, as scipy.stats.beta.isf(q, a, b, loc=0, scale=1): loc + scale betainccinv(a, b, q), solved on the complement directly. Example: stats.beta.isf(0.5, 2.0, 2.0) is 0.5.
@@ -1408,6 +1392,10 @@ comptime FN_STATS_BETA_LOGPDF = "stats.beta.logpdf"
 comptime FN_STATS_CHI2_CDF = "stats.chi2.cdf"
 #: Survival function (1 - cdf) of the chi-squared distribution, as scipy.stats.chi2.sf(x, df, loc=0, scale=1): gammaincc(df / 2, z / 2) computed directly (the p-value of a chi-square statistic). Example: stats.chi2.sf(2.0, 2.0) is exp(-1) = 0.36787944117144233.
 comptime FN_STATS_CHI2_SF = "stats.chi2.sf"
+#: Logarithm of the cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logcdf(2 log(4/3), 2.0) is log(0.25).
+comptime FN_STATS_CHI2_LOGCDF = "stats.chi2.logcdf"
+#: Logarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.logsf(2.0, 2.0) is -1.
+comptime FN_STATS_CHI2_LOGSF = "stats.chi2.logsf"
 #: Percent point function (inverse of cdf) of the chi-squared distribution, as scipy.stats.chi2.ppf(q, df, loc=0, scale=1): loc + 2 scale gammaincinv(df / 2, q); loc and +inf at q = 0 and 1. Example: stats.chi2.ppf(0.5, 2.0) is 2 log 2 = 1.3862943611198906.
 comptime FN_STATS_CHI2_PPF = "stats.chi2.ppf"
 #: Inverse survival function of the chi-squared distribution, as scipy.stats.chi2.isf(q, df, loc=0, scale=1): loc + 2 scale gammainccinv(df / 2, q) (special.chdtri), solved on the upper tail directly so a small q keeps its digits. Example: stats.chi2.isf(0.5, 2.0) is 1.3862943611198906.
@@ -1420,6 +1408,10 @@ comptime FN_STATS_CHI2_LOGPDF = "stats.chi2.logpdf"
 comptime FN_STATS_F_CDF = "stats.f.cdf"
 #: Survival function (1 - cdf) of the F distribution, as scipy.stats.f.sf(x, dfn, dfd, loc=0, scale=1): fdtrc computed directly (the p-value of an F statistic). Example: stats.f.sf(1.0, 1.0, 2.0) is 0.42264973081037427.
 comptime FN_STATS_F_SF = "stats.f.sf"
+#: Logarithm of the cumulative distribution function of the F distribution, as scipy.stats.f.logcdf(x, dfn, dfd, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logcdf(3.0, 2.0, 2.0) is log(0.75).
+comptime FN_STATS_F_LOGCDF = "stats.f.logcdf"
+#: Logarithm of the survival function of the F distribution, as scipy.stats.f.logsf(x, dfn, dfd, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.logsf(3.0, 2.0, 2.0) is log(0.25).
+comptime FN_STATS_F_LOGSF = "stats.f.logsf"
 #: Percent point function (inverse of cdf) of the F distribution, as scipy.stats.f.ppf(q, dfn, dfd, loc=0, scale=1): loc + scale fdtri(dfn, dfd, q); loc and +inf at q = 0 and 1. Example: stats.f.ppf(0.5, 1.0, 2.0) is 2/3.
 comptime FN_STATS_F_PPF = "stats.f.ppf"
 #: Inverse survival function of the F distribution, as scipy.stats.f.isf(q, dfn, dfd, loc=0, scale=1), solved on the upper tail directly (the critical value of an F test at level q). Example: stats.f.isf(0.5, 1.0, 2.0) is 2/3.
@@ -1432,6 +1424,10 @@ comptime FN_STATS_F_LOGPDF = "stats.f.logpdf"
 comptime FN_STATS_GAMMA_CDF = "stats.gamma.cdf"
 #: Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
 comptime FN_STATS_GAMMA_SF = "stats.gamma.sf"
+#: Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25).
+comptime FN_STATS_GAMMA_LOGCDF = "stats.gamma.logcdf"
+#: Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3.
+comptime FN_STATS_GAMMA_LOGSF = "stats.gamma.logsf"
 #: Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453.
 comptime FN_STATS_GAMMA_PPF = "stats.gamma.ppf"
 #: Inverse survival function of the gamma distribution, as scipy.stats.gamma.isf(q, a, loc=0, scale=1): loc + scale gammainccinv(a, q), solved on the upper tail directly. Example: stats.gamma.isf(0.5, 1.0) is log 2 = 0.6931471805599453.
@@ -1444,6 +1440,10 @@ comptime FN_STATS_GAMMA_LOGPDF = "stats.gamma.logpdf"
 comptime FN_STATS_NORM_CDF = "stats.norm.cdf"
 #: Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025.
 comptime FN_STATS_NORM_SF = "stats.norm.sf"
+#: Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5).
+comptime FN_STATS_NORM_LOGCDF = "stats.norm.logcdf"
+#: Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5).
+comptime FN_STATS_NORM_LOGSF = "stats.norm.logsf"
 #: Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054.
 comptime FN_STATS_NORM_PPF = "stats.norm.ppf"
 #: Inverse survival function (inverse of sf) of the normal distribution, as scipy.stats.norm.isf(q, loc=0, scale=1): loc - scale Phi^-1(q), the complement 1 - q never formed. Example: stats.norm.isf(0.025) is 1.959963984540054.
@@ -1460,6 +1460,10 @@ comptime FN_STATS_PERMUTATION_TEST = "stats.permutation_test"
 comptime FN_STATS_T_CDF = "stats.t.cdf"
 #: Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25.
 comptime FN_STATS_T_SF = "stats.t.sf"
+#: Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75).
+comptime FN_STATS_T_LOGCDF = "stats.t.logcdf"
+#: Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25).
+comptime FN_STATS_T_LOGSF = "stats.t.logsf"
 #: Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0.
 comptime FN_STATS_T_PPF = "stats.t.ppf"
 #: Inverse survival function of Student's t distribution, as scipy.stats.t.isf(q, df, loc=0, scale=1): loc - scale stdtrit(df, q), the complement 1 - q never formed. Example: stats.t.isf(0.25, 1.0) is 1.0.
@@ -1528,6 +1532,12 @@ comptime FN_VERIFICATION_DISTRIBUTED_PROGRAM = "verification.distributed_program
 comptime FN_VERIFICATION_PARTITIONED_PROGRAM = "verification.partitioned_program"
 #: Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
 comptime FN_VERIFICATION_SHOW_PATHS = "verification.show_paths"
+
+#: The columns of molecular_descriptors, in order (RDKit's descriptor names).
+def CHEM_DESCRIPTOR_NAMES() -> List[String]:
+    var out: List[String] = ["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
+    return out^
+
 #: The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 comptime ASTRO_GM_EARTH: Float64 = 398600441800000.0
 #: The Earth's second zonal harmonic (EGM96, unnormalised).
@@ -1536,6 +1546,64 @@ comptime ASTRO_J2_EARTH: Float64 = 0.00108262668
 comptime ASTRO_R_EARTH: Float64 = 6378137.0
 #: The Earth's rotation rate (rad / s, WGS-84).
 comptime ASTRO_OMEGA_EARTH: Float64 = 7.292115e-05
+
+#: Statistic names accepted by bootstrap and permutation_test, with their integer codes.
+def STATS_STATISTICS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(6)
+    t.text_value("mean")
+    t.integer(0)
+    t.text_value("std")
+    t.integer(1)
+    t.text_value("quantile")
+    t.integer(2)
+    t.text_value("pearson")
+    t.integer(3)
+    t.text_value("diff_means")
+    t.integer(4)
+    t.text_value("trimmed_mean")
+    t.integer(5)
+    return t^
+
+
+#: Confidence-interval methods accepted by bootstrap (method is case-insensitive), with their codes.
+def STATS_METHODS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("percentile")
+    t.integer(0)
+    t.text_value("basic")
+    t.integer(1)
+    t.text_value("bca")
+    t.integer(2)
+    return t^
+
+
+#: Alternative hypotheses accepted by bootstrap and permutation_test, with their codes.
+def STATS_ALTERNATIVES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("two-sided")
+    t.integer(0)
+    t.text_value("less")
+    t.integer(1)
+    t.text_value("greater")
+    t.integer(2)
+    return t^
+
+
+#: Integrands accepted by monte_carlo_integrate, with their codes.
+def RESAMPLE_INTEGRANDS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("const")
+    t.integer(0)
+    t.text_value("sum")
+    t.integer(1)
+    t.text_value("product")
+    t.integer(2)
+    return t^
+
 #: The identical GEMM profile family.
 comptime LINALG_PROFILE_FAMILY: StaticString = "mojolearn.identical.gemm.fp32"
 #: The identical GEMM profile version.
@@ -1550,6 +1618,48 @@ comptime LINALG_PROFILE_INT8: StaticString = "mojolearn.identical.gemm.int8i32.v
 comptime LINALG_PROFILE_INT15: StaticString = "mojolearn.identical.gemm.int15i64.v1"
 #: The largest contracted extent the fifteen-bit profile accepts.
 comptime LINALG_INT15_MAX_K: Int = 65536
+
+#: The weight formats a low-bit weight is stored in.
+def LOWBIT_FORMATS() -> List[String]:
+    var out: List[String] = ["float32", "bfloat16", "int8"]
+    return out^
+
+
+#: The loss names the gradient-boosting estimators accept.
+def ENSEMBLE_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiClass", "MultiClassOneVsAll", "RMSE", "Logloss", "CrossEntropy", "Quantile", "MAE", "LogLinQuantile", "MAPE", "Poisson", "Lq", "Expectile", "Tweedie", "Huber", "QueryRMSE", "PairLogit", "YetiRank", "MultiRMSE", "lambdarank", "rank_xendcg", "QuerySoftMax"]
+    return out^
+
+
+#: The losses with one output per class.
+def ENSEMBLE_MULTI_OUTPUT_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiClass", "MultiClassOneVsAll"]
+    return out^
+
+
+#: The losses with one output per target.
+def ENSEMBLE_MULTI_REGRESSION_LOSSES() -> List[String]:
+    var out: List[String] = ["MultiRMSE"]
+    return out^
+
+
+#: The feature quantization border types.
+def ENSEMBLE_BORDER_TYPES() -> List[String]:
+    var out: List[String] = ["GreedyLogSum", "Median", "Uniform", "UniformAndQuantiles", "MaxLogSum", "MinEntropy", "GreedyMinEntropy"]
+    return out^
+
+
+#: The row bootstrap types.
+def ENSEMBLE_BOOTSTRAP_TYPES() -> List[String]:
+    var out: List[String] = ["Bayesian", "Bernoulli", "Poisson", "No"]
+    return out^
+
+
+#: The boosting schemes.
+def ENSEMBLE_BOOSTING_TYPES() -> List[String]:
+    var out: List[String] = ["Plain", "Ordered"]
+    return out^
+
 #: The leaf estimation method code of Gradient.
 comptime ENSEMBLE_LEAF_ESTIMATION_GRADIENT: Int = 0
 #: The leaf estimation method code of Newton.
@@ -1572,8 +1682,210 @@ comptime ENSEMBLE_SCORE_FUNCTION_LOO_L2: Int = 4
 comptime ENSEMBLE_SCORE_FUNCTION_SAT_L2: Int = 5
 #: The split score function code of L2.
 comptime ENSEMBLE_SCORE_FUNCTION_L2: Int = 6
+
+#: The split score function names the estimators accept.
+def ENSEMBLE_SCORE_FUNCTIONS() -> List[String]:
+    var out: List[String] = ["Cosine", "L2", "NewtonCosine", "NewtonL2"]
+    return out^
+
+
+#: The tree growing policies.
+def ENSEMBLE_GROW_POLICIES() -> List[String]:
+    var out: List[String] = ["SymmetricTree", "Depthwise", "Lossguide"]
+    return out^
+
+
+#: How a missing value is split.
+def ENSEMBLE_NAN_MODES() -> List[String]:
+    var out: List[String] = ["Min", "Max", "Forbidden"]
+    return out^
+
+
+#: The overfitting detector types.
+def ENSEMBLE_OD_TYPES() -> List[String]:
+    var out: List[String] = ["None", "IncToDec", "Iter"]
+    return out^
+
+
+#: model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).
+def MODELS_FAMILIES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(10)
+    t.text_value("llama")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)")
+    t.text_value("Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)")
+    t.text_value("smollm")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe")
+    t.text_value("alias of llama; SmolLM ships model_type llama")
+    t.text_value("mistral")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused) or bytelevel-bpe (v3 tekken)")
+    t.text_value("sliding_window -> window")
+    t.text_value("qwen2")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Qwen 2 pattern)")
+    t.text_value("qkv_bias True")
+    t.text_value("qwen3")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (Qwen 2 pattern)")
+    t.text_value("qk_norm True")
+    t.text_value("gemma")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("REFUSED: GeGLU, (1+w) norm, embedding scale")
+    t.text_value("gemma2")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("REFUSED: softcapping and the rest of gemma")
+    t.text_value("phi3")
+    t.list(3)
+    t.none()
+    t.text_value("sentencepiece (refused)")
+    t.text_value("fused qkv_proj / gate_up_proj split by rows")
+    t.text_value("mamba")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)")
+    t.text_value("profile constants checked")
+    t.text_value("mamba2")
+    t.list(3)
+    t.none()
+    t.text_value("bytelevel-bpe (GPT-NeoX pattern = GPT-2's)")
+    t.text_value("profile constants checked")
+    return t^
+
+
+#: Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
+def MODELS_PATTERNS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(3)
+    t.text_value("gpt2")
+    t.list(2)
+    t.text_value("'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s")
+    t.text_value("'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+")
+    t.text_value("llama3")
+    t.list(1)
+    t.text_value("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+")
+    t.text_value("qwen2")
+    t.list(1)
+    t.text_value("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+")
+    return t^
+
 #: The absolute-position ceiling; a longer request is refused.
 comptime MODELS_CONFIG_POSITION_CEILING: Int = 8192
+
+#: The transformer interface's defaults: a keyword is passed only when the plan's value differs from this.
+def MODELS_CONFIG_INTERFACE_DEFAULTS() -> TreeValue:
+    var t = TreeValue()
+    t.dict(16)
+    t.text_value("n_kv_heads")
+    t.none()
+    t.text_value("head_dim")
+    t.none()
+    t.text_value("window")
+    t.integer(0)
+    t.text_value("rope_theta")
+    t.real(10000.0)
+    t.text_value("rope_scaling")
+    t.none()
+    t.text_value("rope_dim")
+    t.none()
+    t.text_value("max_positions")
+    t.integer(8192)
+    t.text_value("qkv_bias")
+    t.boolean(False)
+    t.text_value("o_bias")
+    t.boolean(False)
+    t.text_value("norm")
+    t.text_value("rmsnorm")
+    t.text_value("norm_eps")
+    t.real(1e-05)
+    t.text_value("norm_bias")
+    t.boolean(False)
+    t.text_value("mlp")
+    t.text_value("swiglu")
+    t.text_value("mlp_bias")
+    t.boolean(False)
+    t.text_value("qk_norm")
+    t.boolean(False)
+    t.text_value("attn_softcap")
+    t.none()
+    return t^
+
+
+#: The value the transformer block fixes for an option it does not accept; an absent option is admitted only at this value.
+def MODELS_CONFIG_FIXED_TODAY() -> TreeValue:
+    var t = TreeValue()
+    t.dict(13)
+    t.text_value("rope_theta")
+    t.real(10000.0)
+    t.text_value("rope_scaling")
+    t.none()
+    t.text_value("rope_dim")
+    t.none()
+    t.text_value("max_positions")
+    t.integer(8192)
+    t.text_value("qkv_bias")
+    t.boolean(False)
+    t.text_value("o_bias")
+    t.boolean(False)
+    t.text_value("norm")
+    t.text_value("rmsnorm")
+    t.text_value("norm_eps")
+    t.real(1e-06)
+    t.text_value("norm_bias")
+    t.boolean(False)
+    t.text_value("mlp")
+    t.text_value("swiglu")
+    t.text_value("mlp_bias")
+    t.boolean(False)
+    t.text_value("qk_norm")
+    t.boolean(False)
+    t.text_value("attn_softcap")
+    t.none()
+    return t^
+
+
+#: safetensors dtype name -> (array typestr, memoryview cast code, itemsize).
+def MODELS_SAFETENSORS_DTYPES() -> TreeValue:
+    var t = TreeValue()
+    t.dict(5)
+    t.text_value("F32")
+    t.list(3)
+    t.text_value("<f4")
+    t.text_value("f")
+    t.integer(4)
+    t.text_value("F16")
+    t.list(3)
+    t.text_value("<f2")
+    t.text_value("e")
+    t.integer(2)
+    t.text_value("BF16")
+    t.list(3)
+    t.text_value("<u2")
+    t.text_value("H")
+    t.integer(2)
+    t.text_value("I32")
+    t.list(3)
+    t.text_value("<i4")
+    t.text_value("i")
+    t.integer(4)
+    t.text_value("I64")
+    t.list(3)
+    t.text_value("<i8")
+    t.text_value("q")
+    t.integer(8)
+    return t^
+
 #: The file name of a sharded checkpoint's index.
 comptime MODELS_SAFETENSORS_INDEX_NAME: StaticString = "model.safetensors.index.json"
 #: The file name of a single-file checkpoint.

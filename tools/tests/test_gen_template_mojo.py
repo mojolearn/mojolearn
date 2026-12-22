@@ -312,6 +312,125 @@ def test_arrays_the_core_writes_are_writable_matrices():
     assert "from mojo_api.values import WritableMatrix" in text
 
 
+def test_result_attribute_is_one_attribute_answer_read():
+    # lane w646 (method parity): a RESULT attribute (cv_results_, a meta-estimator's estimator_) is ONE
+    # Member.attribute_answer read (AttributeAnswer: its fields by name and the fitted states it holds); was LEFT ("no
+    # Member reader of its fields here yet")
+    # (lane w646b audit: an existing state attribute beside it keeps its Member form: the new branch is reached only by
+    # what mojo_offered LEFT before)
+    attrs = [{"name": "estimator_", "result": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "The fit."},
+             {"name": "best_estimator_", "state": True, "dtype": "I64", "rank": 0, "shape": "scalar", "doc": "B."}]
+    text = render(manifest([estimator(methods=[method()], attributes=attrs)]))[OUT]
+    assert '        return self.member.attribute_state(String("best_estimator_"), item)' in text
+    assert "    def estimator_(self) raises -> AttributeAnswer:\n" in text
+    assert '        return self.member.attribute_answer(String("estimator_"))' in text
+    assert "no Member reader of its fields" not in text and "    AttributeAnswer," in text
+
+
+def test_non_fit_keywords_are_optional_arguments_of_every_overload():
+    # lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 21; was LEFT "its keywords ... are not
+    # offered (the core's defaults hold)"): a non-fit method's keywords are optional keyword-only arguments of its
+    # existing overloads, packed once per call (fit_keys / fit_values); a call given one is the keyworded call
+    # (Member.call_keyworded / score_keyworded: the RESULT read into the same return type), a call given none the
+    # form's own call. A method without keywords keeps its form byte for byte; a Python flag selecting another method
+    # (predict(X, return_std=True) is predict_std) stays left with that rule's words.
+    norm = {"name": "normalize", "value": "bool", "default": True, "keyword_only": True, "doc": "Normalize."}
+    level = {"name": "level", "value": "int", "default": 0, "keyword_only": True, "doc": "Level."}
+    y = x_input(name="y", shape="[n]")
+    transform = method("transform", "TRANSFORM", "rows", params=[norm])
+    score = method("score", "SCORE", "scalar", inputs=[x_input(), y], positional=["X", "y"], params=[level])
+    score["output"]["dtype"] = "F64"
+    plain = method("predict", "PREDICT", "rows")
+    flag = {"name": "return_std", "value": "bool", "default": False, "keyword_only": False, "doc": "Std."}
+    flagged = method("predict", "PREDICT", "rows", params=[flag],
+                     python_flags={"flags": [{"name": "return_std", "method": "predict_std",
+                                              "returns": ["y_mean", "y_std"]}]})
+    text = render(manifest([estimator(methods=[method(), transform, score, plain]),
+                            estimator(name="B", methods=[method(), flagged])]))[OUT]
+    assert ("    def transform(mut self, x: List[Float32], rows: Int, cols: Int, *, normalize: Optional[Bool] = None) "
+            "raises -> List[Float32]:") in text
+    assert ("        var fit_keys = List[String]()\n        var fit_values = List[SchemaValue]()\n"
+            "        if normalize:\n            fit_keys.append(String(\"normalize\"))\n"
+            "            fit_values.append(named_bool(normalize.value()))\n        if len(fit_keys) > 0:\n"
+            "            return self.member.call_keyworded[DType.float32](MEMBER_OP_TRANSFORM, -1, "
+            "f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F32)\n"
+            "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)") in text
+    assert ("    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, "
+            "level: Optional[Int] = None) raises -> Float64:") in text
+    assert ("            return self.member.score_keyworded(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, \"X\"), "
+            "f32_matrix(y, rows, 1, \"y\"), MemberMatrix(), fit_keys, fit_values)") in text
+    # the existing forms beside them, unchanged
+    assert ("    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:\n"
+            "        \"\"\"`predict`: X -> F32[n,k].\"\"\"\n"
+            "        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)") in text
+    assert "B.predict: its keyword return_std selects the method predict_std" in text
+    assert "its keywords normalize are not offered" not in text and "its keywords level are not offered" not in text
+    # audit w660a: a class-codes predict's `_labels` / `_text` companions take the same keywords (they took none), and
+    # without keywords they keep their exact text
+    codes = method("predict", "PREDICT", "rows", params=[level])
+    codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
+    plain_codes = method("predict", "PREDICT", "rows")
+    plain_codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
+    text = render(manifest([estimator(name="C", methods=[method(), codes]),
+                            estimator(name="D", methods=[method(), plain_codes])]))[OUT]
+    c = text[text.index("struct C("):text.index("struct D(")]
+    d = text[text.index("struct D("):]
+    assert ("    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) raises -> "
+            "List[Int32]:") in c
+    assert ("    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) "
+            "raises -> List[Float64]:") in c
+    assert ("            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, "
+            "f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)\n"
+            "        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)") in c
+    assert ("    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) "
+            "raises -> List[String]:") in c
+    assert ("            return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"), fit_keys, "
+            "fit_values)\n        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"))") in c
+    assert "    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" in d
+    assert ("    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:\n"
+            "        \"\"\"`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through "
+            "classes_ (read once after the fit).\"\"\"\n"
+            "        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"))") in d
+    assert "fit_keys" not in d[d.index("    def predict("):d.index("    def predict_labels(")]
+
+
+def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
+    # lane w646 (the orchestrator's generator run): AdaBoost's staged_score (op PREDICT, a query word, X, y,
+    # sample_weight?) sends y and the weights (Member.call_sized), one overload per y x weights form, none identical;
+    # an int64 rows output (a forest's apply) is the same sized call with no y (was LEFT)
+    y = x_input(name="y", shape="[n]", class_codes=True, labels=True)
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y, w], query=46)
+    staged["output"]["dtype"] = "F64"
+    apply_ = method("apply", "PREDICT", "rows")
+    apply_["output"]["dtype"] = "I64"
+    # (lane w646b audit: an X-only float32 rows method beside them keeps its apply form, byte for byte)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, apply_, plain])]))[OUT]
+    assert "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)" in text
+    assert "self.member.call_sized[DType.float64](MEMBER_OP_PREDICT, 46, " in text
+    assert 'weights_matrix(sample_weight, rows)' in text and 'i32_matrix(y, rows, "y")' in text
+    assert "query_float64(self.member, MEMBER_OP_PREDICT, 46, x, rows, cols)" not in text
+    assert ('self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), '
+            'MemberMatrix(), MemberMatrix(), MEMBER_I64)') in text
+    defs = [line for line in text.splitlines() if line.startswith("    def staged_score(")]
+    assert len(defs) == len(set(defs)) == 4
+
+
+def test_named_method_takes_y_and_optional_weights():
+    # lane w646 (method parity): a named (RESULT) method with y and sample_weight sends both (was LEFT "the Mojo
+    # call_named wrapper passes X only")
+    y = x_input(name="y", shape="[n]")
+    w = x_input(name="sample_weight", shape="[n]", optional=True)
+    m = method("split", "PREDICT", "result", inputs=[x_input(), y, w], call_form="result")
+    reason = mojo_template.named_reason(dict(m, output_form="result", call_form="result", c_pending=None))
+    assert reason is None
+    pos, kw, body, y_view, w_view = mojo_template.named_y_weights(m)
+    assert pos == ["y: List[Float32]"] and kw == ["sample_weight: Optional[List[Float32]] = None"]
+    assert (y_view, w_view) == ("y_view", "w_view")
+    assert '        var y_view = f32_matrix(y, len(y) // 1, 1, "y")' in body
+
+
 def test_none_attribute_and_protocol_call():
     attrs = [{"name": "gone_", "none": True, "dtype": "F64", "rank": 0, "shape": "[]", "doc": "Always None."}]
     call = method("__call__", "PREDICT", "rows", protocol="call")
@@ -333,7 +452,10 @@ def test_partial_fit_takes_its_classes_keyword():
 
 def test_kwargs_version_and_no_stage_word():
     text = render(manifest([estimator(kwargs=True)], package_version="1.2.3"))[OUT]
-    assert "the aliases its Python **kwargs take" in text
+    # lane w620c (a parity defect: the class's **kwargs aliases were not offered): its constructor takes them by name
+    assert "the aliases its Python **kwargs take" not in text
+    assert "kwargs_keys: Optional[List[String]] = None, kwargs_values: Optional[List[SchemaValue]] = None" in text
+    assert "                keys.append(kk_[k_].copy())" in text
     assert 'comptime MOJO_API_PACKAGE_VERSION = "1.2.3"' in text
     # no maturity stage in the generated text (AGENTS.md part 7); the toy manifest has no parameter of either name
     assert "beta" not in text and "alpha" not in text
@@ -503,6 +625,17 @@ def test_round2_function_output_keys():
     # lane adapters-thin (K3): train / members cut by the core, read with FunctionOutputs.list; no SPLIT constants
     assert 'FunctionOutputs.list("train")' in text and 'FunctionOutputs.list("members")' in text
     assert "_SPLIT_ENDS" not in text
+
+
+def test_a_state_output_says_how_its_model_is_taken():
+    # lane w632 (a parity defect: a function's state was an AnsweredState no method could be called on): its generated
+    # line names AnsweredState.member, the Member the class wraps (mojo_api/functions.mojo)
+    f = {"name": "read_h5ad", "module": "adapters.h5ad", "path": "adapters.h5ad.read_h5ad", "doc": "Read.",
+         "c_pending": None, "arrays": [], "params": [{"name": "path", "value": "str"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
+    assert ("#: adapters.h5ad.read_h5ad's adata is a new SingleCellData: var s = FunctionOutputs.take_state(\"adata\", "
+            "0), then SingleCellData(wrapped=s.member()).") in text
 
 
 def test_round2_method_keys():
@@ -1051,3 +1184,76 @@ def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
     plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[OUT]
     assert "    def layers(mut self) raises -> NamedOutputs:" in plain
     assert "NestedItem" not in plain and "def __len__(mut self)" not in plain
+
+
+def _target(optional=False):
+    return {"name": "y", "dtype": "F32", "shape": "[n]", "optional": optional, "class_codes": False, "labels": False}
+
+
+def test_a_rank3_x_takes_rows_steps_and_features():
+    # lane w620c (a parity defect: the Mojo API took no rank-3 X, so CSP, SPoC, Xdawn and the recurrent estimators
+    # were reached only through Member by hand): the forms of X "[n,c,t]" take rows, steps, features, their view
+    # f32_steps (MOJOLEARN_X_STEPS) and the helpers' view overloads
+    x3 = x_input(shape="[n,c,t]")
+    fit = method(inputs=[x3, _target()], positional=["X", "y"])
+    tr = method("transform", "TRANSFORM", "rows", inputs=[x3])
+    text = render(manifest([estimator("Sp", methods=[fit, tr])]))[OUT]
+    assert ("    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, steps: Int, features: Int) "
+            "raises:") in text
+    assert ('self.member.fit(f32_steps(x, rows, steps, features, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), '
+            'MEMBER_CLASSES_GIVEN)') in text
+    assert ("    def transform(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> "
+            "List[Float32]:") in text
+    assert 'return apply_float32(self.member, MEMBER_OP_TRANSFORM, f32_steps(x, rows, steps, features, "X"))' in text
+    assert "    f32_steps," in text
+    block = ["    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:",
+             '        """d."""', "        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)"]
+    assert mojo_template.steps_variant(block) == [
+        "    def predict(mut self, x: List[Float32], rows: Int, steps: Int, features: Int) raises -> List[Int32]:",
+        '        """d. X is rows x steps x features, row-major."""',
+        '        return apply_int32(self.member, MEMBER_OP_PREDICT, f32_steps(x, rows, steps, features, "X"))']
+
+
+def test_a_fit_whose_y_is_optional_also_fits_on_x_alone():
+    # lane w620b (Python's fit(X, y=None)): the X-only overload beside the y form, no ambiguity between them
+    fit = method(inputs=[x_input(), _target(optional=True)], positional=["X", "y"])
+    text = render(manifest([estimator(methods=[fit])]))[OUT]
+    assert "    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:" in text
+    assert "    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:" in text
+
+
+def test_two_forms_of_one_signature_fail_generation():
+    # lane w620c: two forms whose arguments without a default have the same types are refused, naming the method
+    assert mojo_template._required_types(
+        "    def fit(mut self, mut x: Table, y: List[Float32], targets: Int = 1, *, k: Optional[Int] = None) raises:"
+    ) == ("fit", ("Table", "List[Float32]"))
+    blocks = [["    def fit(mut self, mut x: Table, y: List[Float32]) raises:", '        """a."""', "        pass"],
+              ["    def fit(mut self, mut x: Table, sample_weight: List[Float32]) raises:", '        """b."""',
+               "        pass"]]
+    try:
+        mojo_template._with_tables(blocks, False)
+    except ValueError as why:
+        assert "two forms of fit" in str(why)
+    else:
+        raise AssertionError("two forms of one signature were written")
+
+
+def test_widened_named_forms_take_only_what_was_left():
+    # lane w646b (method parity): an X-less rows method and a method answering the model (call_named n_dst 0:
+    # Member.call_result), a non-SCORE scalar query, and X of the caller's dtype (a MemberMatrix view) are named forms;
+    # each was LEFT. An X-only rows method beside them keeps its apply form, byte for byte.
+    sample = method("sample", "PREDICT", "rows", inputs=[])
+    reset = method("reset", "TRANSFORM", "self", inputs=[])
+    depth = method("depth_at", "PREDICT", "scalar", query=12)
+    dated = method("project", "TRANSFORM", "rows", inputs=[x_input(dtype="given")])
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), sample, reset, depth, dated, plain])]))[OUT]
+    assert "        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)" in text
+    assert "    def sample(mut self) raises -> NamedOutputs:\n" in text
+    assert "    def reset(mut self) raises:\n" in text
+    assert "        _ = self.member.call_result(MEMBER_OP_TRANSFORM, -1, MemberMatrix(), MemberMatrix(), " in text
+    assert "    def depth_at(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:\n" in text
+    assert "    def project(mut self, x: MemberMatrix) raises -> NamedOutputs:\n" in text
+    assert "self.member.call_result(MEMBER_OP_TRANSFORM, -1, x, MemberMatrix(), MemberMatrix(), keys, values)" in text
+    assert "a method without X" not in text and "a scalar query: no Member call" not in text
+    assert "takes X of dtype given" not in text

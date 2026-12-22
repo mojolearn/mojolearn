@@ -47,6 +47,8 @@ from core.member_notices import MEMBER_NOTICE_TTR_INVERSE  # lane w28-compose
 from core.member_notices import MEMBER_NOTICE_FUNC_INVERSE  # lane w550-a1
 from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD  # lane w530-t18
 from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: a leaf
+from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -79,6 +81,15 @@ comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
 #: "FitFailedWarning"): a search or cross-validation whose numeric error_score kept going past failed fits
 #: (model_selection/meta_admit_search.mojo `msel_some_fits_failed_words`'s warning)
 comptime MEMBER_NOTICE_CATEGORY_FIT_FAILED = 8
+#: lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's scipy.optimize.OptimizeWarning (a
+#: UserWarning subclass there; the adapter's own class of that name): minimize's unknown solver options and an initial
+#: guess outside the bounds (scipy/optimize/_optimize.py:176-182 `_check_unknown_options`, :785 and :3553)
+comptime MEMBER_NOTICE_CATEGORY_OPTIMIZE = 9
+#: audit w656a (T9 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's scipy.stats.ConstantInputWarning (a
+#: RuntimeWarning subclass there, through DegenerateDataWarning: scipy/stats/_warnings_errors.py:4-18; SciPy's own
+#: class when scipy.stats is imported, else the adapter's class of that name): pearsonr of a constant input
+#: (scipy/stats/_stats_py.py:4712-4727; x_prep/stats_measures_entry.mojo `_pearsonr`, which writes the 10 itself)
+comptime MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT = 10
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -129,6 +140,10 @@ def member_notice_category_name(category: Int) -> String:
         return String("NumericProfileSpeedWarning")
     if category == MEMBER_NOTICE_CATEGORY_FIT_FAILED:
         return String("FitFailedWarning")
+    if category == MEMBER_NOTICE_CATEGORY_OPTIMIZE:
+        return String("OptimizeWarning")
+    if category == MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT:
+        return String("ConstantInputWarning")
     return String("")
 
 
@@ -308,6 +323,17 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
         elif code == MEMBER_NOTICE_SELF_NO_UNLABELED:
             # audit w550-a7a: SelfTrainingClassifier.fit (sklearn/semi_supervised/_self_training.py)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("y contains no unlabeled samples"))
+        elif code == MEMBER_NOTICE_WARM_NO_TREES:
+            # lane w665: a forest's warm fit with n_estimators unchanged (sklearn/ensemble/_forest.py BaseForest.fit)
+            found.add(MEMBER_NOTICE_CATEGORY_USER,
+                      String("Warm-start fitting without increasing n_estimators does not fit new trees."))
+        elif code == MEMBER_NOTICE_WARM_BALANCED:
+            # lane w665: ForestClassifier._validate_y_class_weight under warm_start (sklearn/ensemble/_forest.py)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("class_weight presets \"balanced\" or \"balanced_subsample\" "
+                + "are not recommended for warm_start if the fitted data differs from the full dataset. In order to use "
+                + "\"balanced\" weights, use compute_class_weight (\"balanced\", classes, y). In place of y you can use "
+                + "a large enough sample of the full training set target to properly estimate the class frequency "
+                + "distributions. Pass the resulting weights as the class_weight parameter."))
         elif code == MEMBER_NOTICE_SELF_K_BEST:
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("k_best is larger than the amount of unlabeled samples. All "
                 + "unlabeled samples will be labeled in the first iteration"))

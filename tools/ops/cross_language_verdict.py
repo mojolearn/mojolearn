@@ -38,6 +38,12 @@ THE RULES (`verdict`), every finding named:
      to digest, read from that array in the language: the same in every language and column (a language that saw
      another dtype or shape FAILS, named, even where a retype would have hidden it); `held=` (R's doubles, the Mojo
      API's float64 function outputs: an exact retype) is recorded per language, never a pass of its own;
+  5c. (lane w691) NOT APPLICABLE: a language may print `XLANG <case> <part> NOT_APPLICABLE <why>` for a case the case
+     list DECLARES it omits (`<case> not_applicable <language> - <why>`); the record lists every such line, it is never
+     counted as agreement (rule 5 compares digests only), and a language that prints it for a case the list does not
+     declare it omits FAILS, named (more languages than declared omitting a case); a case every language omits FAILS;
+  5d. (lane w691) SAME AS: a case of kind `dlpack` restates its target case (the same call with its arrays lent as
+     DLPack tensors): every agreed digest of its parts equals the target's agreed digest of the same part;
   6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain, what
      ran it (`ran_as`: the MATLAB row under GNU Octave is recorded as Octave, never as MATLAB), the library version,
      the machine and every digest.
@@ -70,21 +76,49 @@ ROW_SUFFIX = {"cpu": "", "nvidia": "-cuda", "amd": "-hip", "apple": ""}
 #: the columns a record must hold (the paper's "GPU and CPU vendors"; Apple's GPU is added on the orchestrator's Mac)
 RECORD_COLUMNS = ("cpu", "nvidia", "amd")
 HEX64 = re.compile(r"[0-9a-f]{64}")
-DTYPES = ("F32", "F64", "I32", "I64")
+#: (lane w669) TEXT: a list of str handed to digest as the list it is (the h5ad state case's text element), rows x cols
+#: its count x 1
+DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
 SHAPE = re.compile(r"[0-9]+x[0-9]+")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
 
 
 def case_names(path=CASES):
-    """The cases of the list in its order (estimator and function lines; family lines name no case)."""
+    """The cases of the list in its order (estimator, function, attribute and state lines; family lines name no
+    case)."""
     names = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split("\t")
-        if len(parts) == 5 and parts[1] in ("estimator", "function"):
+        # (lane w646b: the attribute kind, a fitted attribute read by name, cross_language.py `_attribute_case`)
+        # (lane w651: the state kind, cross_language.py `state_cases`: every runner prints them, the C runner's lines
+        # were "not in the case list" and its XLANG_END count one the list did not hold)
+        # (lane w691: the dlpack kind, a function case restated with its arrays lent as DLPack tensors)
+        if len(parts) == 5 and parts[1] in ("estimator", "function", "attribute", "state", "dlpack"):
             names.append(parts[0])
     return names
+
+
+def declared_omissions(path=CASES):
+    """(lane w691) {(language, case): why} of the case list's `<case> not_applicable <language> - <why>` lines: the
+    cases a language declares it has no form of (rule 5c)."""
+    out = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if not line.startswith("#") and len(parts) == 5 and parts[1] == "not_applicable":
+            out[(parts[2], parts[0])] = parts[4]
+    return out
+
+
+def same_as(path=CASES):
+    """(lane w691) {case: target} of the case list's `dlpack` lines (rule 5d)."""
+    out = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if not line.startswith("#") and len(parts) == 5 and parts[1] == "dlpack":
+            out[parts[0]] = parts[2]
+    return out
 
 
 def sha256_file(path):
@@ -102,7 +136,7 @@ def digest_of(text):
 
 def parse_runner(text):
     """{"report": the runtime_report JSON text or None, "lines": {(case, part): ("digest", hex) | ("refused", why) |
-    ("invalid", text)}, "forms": {(case, part): (dtype, "<rows>x<cols>", held or "")} of every digest line that names
+    ("not_applicable", why) (lane w691: a declared omission, rule 5c) | ("invalid", text)}, "forms": {(case, part): (dtype, "<rows>x<cols>", held or "")} of every digest line that names
     them (an answer's: tools/ops/adapter_templates/cross_language.py), "end": the XLANG_END count or None, "error": the
     first INSTALL_CHECK error line or None, "repeated": [(case, part)] printed twice}."""
     out = {"report": None, "lines": {}, "forms": {}, "end": None, "error": None, "repeated": []}
@@ -125,6 +159,8 @@ def parse_runner(text):
                 out["repeated"].append(key)
             if parts[3] == "REFUSED":
                 out["lines"][key] = ("refused", "\t".join(parts[4:]) or "(no text)")
+            elif parts[3] == "NOT_APPLICABLE":
+                out["lines"][key] = ("not_applicable", "\t".join(parts[4:]) or "(no text)")  # (lane w691, rule 5c)
             else:
                 h = digest_of(parts[3])
                 out["lines"][key] = ("digest", h) if h else ("invalid", parts[3])
@@ -193,7 +229,10 @@ def collect(run, column):
                  "forms": {"%s/%s" % k: {"dtype": f[0], "shape": f[1], "held": f[2]}
                            for k, f in sorted(parsed["forms"].items())},
                  "refused": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "refused"},
-                 "invalid": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "invalid"}}
+                 "invalid": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items()) if v[0] == "invalid"},
+                 # (lane w691, rule 5c) the declared omissions it printed: listed, never agreement
+                 "not_applicable": {"%s/%s" % k: v[1] for k, v in sorted(parsed["lines"].items())
+                                    if v[0] == "not_applicable"}}
         if not log.is_file():
             entry["status"], entry["why"] = "missing", "not run (no %s)" % log.name
         elif rc != "0" or parsed["end"] is None:
@@ -266,7 +305,9 @@ def rule_cases(columns, cases):
             for key in e["repeated"]:
                 out.append("%s: %s printed twice" % (where, key))
             got = {}
-            for key in list(e["digests"]) + list(e["refused"]) + list(e["invalid"]):
+            # (lane w691: a declared omission's NOT_APPLICABLE lines name the case's parts too, rule 5c judges them)
+            printed = list(e["digests"]) + list(e["refused"]) + list(e["invalid"])
+            for key in printed + list(e.get("not_applicable") or {}):
                 case, part = key.split("/", 1)
                 got.setdefault(case, set()).add(part)
             for case in cases:
@@ -331,6 +372,44 @@ def rule_forms(columns):
     return agreed, out
 
 
+def rule_not_applicable(columns, declared):
+    """Rule 5c (lane w691): ([{language, column, case, part, why}], [findings]): every NOT_APPLICABLE line a ran
+    language printed, listed; a finding for each one of a case the case list does not declare that language omits
+    (`declared`: {(language, case): why}), and for a case no ran language answered with a digest (an omission is never
+    agreement: someone must answer it)."""
+    listed, out, answered, omitted = [], [], set(), set()
+    for col in columns:
+        for lang, e in sorted(col["languages"].items()):
+            if e["status"] != "ran":
+                continue
+            answered.update(key.split("/", 1)[0] for key in e["digests"])
+            for key, why in sorted((e.get("not_applicable") or {}).items()):
+                case, part = key.split("/", 1)
+                omitted.add(case)
+                listed.append({"language": lang, "column": col["column"], "case": case, "part": part, "why": why})
+                if (lang, case) not in declared:
+                    out.append("%s on %s: %s NOT APPLICABLE (%s), and the case list declares no omission of %s by %s"
+                               % (lang, col["column"], key, why, case, lang))
+    out += ["case %s is omitted by every language that ran it: no digest answers it" % c
+            for c in sorted(omitted - answered)]
+    return listed, out
+
+
+def rule_same_as(agreed, restates):
+    """Rule 5d (lane w691): every agreed digest of a case that restates another (`restates`: {case: target}, the case
+    list's dlpack lines) equals the target's agreed digest of the same part, and the target has that part."""
+    out = []
+    for case, target in sorted(restates.items()):
+        for key in sorted(k for k in agreed if k.split("/", 1)[0] == case):
+            want = agreed.get("%s/%s" % (target, key.split("/", 1)[1]))
+            if want is None:
+                out.append("%s restates %s, which agreed on no part %s" % (case, target, key.split("/", 1)[1]))
+            elif want != agreed[key]:
+                out.append("%s differs from %s's (%s, %s): the lent tensors' answer is not the host arrays'" % (
+                    key, target, agreed[key][:16], want[:16]))
+    return out
+
+
 def tamper(columns):
     """--tamper: the last hex digit of the first digest of the first column's first ran language moved by one."""
     for col in columns:
@@ -344,8 +423,10 @@ def tamper(columns):
     return None
 
 
-def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language", tampered=None, date=""):
-    """THE VERDICT (module note): the record as a dict, its "status" PASS, FAIL or INCOMPLETE."""
+def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language", tampered=None, date="",
+            declared=None, restates=None):
+    """THE VERDICT (module note): the record as a dict, its "status" PASS, FAIL or INCOMPLETE. `declared` and
+    `restates` (lane w691: the case list's not_applicable and dlpack lines, rules 5c and 5d; None: none)."""
     findings = rule_columns(columns, claimed)
     missing = rule_languages(columns, cases)
     findings += rule_library(columns)
@@ -354,6 +435,9 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
     findings += differs
     answers, other_forms = rule_forms(columns)
     findings += other_forms
+    not_applicable, undeclared = rule_not_applicable(columns, declared or {})
+    findings += undeclared
+    findings += rule_same_as(agreed, restates or {})
     if findings:
         status = FAIL
     elif missing:
@@ -371,7 +455,7 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
             "tampered": tampered, "findings": findings,
             "missing": [{"language": l, "column": c, "why": w} for l, c, w in missing],
             "ran_as": {lang: sorted(v) for lang, v in sorted(ran.items())},
-            "digests": agreed, "answers": answers, "columns": columns}
+            "digests": agreed, "answers": answers, "not_applicable": not_applicable, "columns": columns}
 
 
 def write_json(path, data):
@@ -436,7 +520,7 @@ def main(argv=None):
         columns = [json.loads(Path(f).read_text(encoding="utf-8")) for f in args.column_files]
         tampered = tamper(columns) if args.tamper else None
         data = verdict(columns, [c for c in args.columns.split(",") if c], case_names(), args.commit,
-                       sha256_file(CASES), args.form, tampered, args.date)
+                       sha256_file(CASES), args.form, tampered, args.date, declared_omissions(), same_as())
         write_json(args.out, data)
         print("cross-language verdict: %s (%d findings, %d missing)%s" % (
             data["status"], len(data["findings"]), len(data["missing"]), " [tampered %s]" % tampered if tampered else ""))

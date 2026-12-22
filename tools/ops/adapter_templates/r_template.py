@@ -97,6 +97,10 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    "check_result_object",
                    # lane w22-r: R's float32 / float16 value, for the functions that take only that type (R/model.R)
                    "as_float32", "as_float16",
+                   # lane w687 (L4): a DLPack tensor's owner (R/model.R): the direct form in, a run's device outputs out
+                   "dlpack_tensor", "dlpack_out", "dlpack_free", "dlpack_release",
+                   # lane w691 (ABI 17): an R array lent as a CPU DLPack tensor, made by the core (R/model.R)
+                   "dlpack_lend",
                    # CRAN preparation (2026-12-15): the library is found and opened at load, or installed by the user
                    # after the package (R/library.R)
                    "mojolearn_available", "mojolearn_library", "install_mojolearn", "uninstall_mojolearn"]
@@ -268,9 +272,13 @@ def r_int32_names(words):
 
 def r_position_outputs(outputs):
     """The int64 outputs the schema marks as positions ("positions") whose name is not on R's list (a splitter's train
-    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark."""
+    and test, a name train_test_split also gives the caller's arrays): an R integer by this call's mark. Lane w680
+    (T11): an "entry" output too (RandomStream.permutation's "values": int64 positions for an integer x, an array x's
+    own entries in its own type for an array x); R/model.R `.ml_int_answer` makes only an int64 field an R integer, so
+    an array x's float entries come back as they are."""
     return [o["name"] for o in outputs or []
-            if o.get("positions") and o.get("dtype") == "I64" and o.get("name") and o["name"] not in R_POSITION_NAMES]
+            if o.get("positions") and o.get("dtype") in ("I64", "entry") and o.get("name")
+            and o["name"] not in R_POSITION_NAMES]
 
 
 def r_name(name):
@@ -696,6 +704,28 @@ def is_rich(m):
     return m["rich"]
 
 
+#: lane w646 (method parity): the Rd note of a generic one of whose methods returns the arrays it writes (returned_inout)
+RETURNED_INOUT_DOC = ("A method that writes the caller's arrays in place in Python (zero_grad's gradients, an "
+                      "optimizer step's parameters) returns the written arrays instead: R values are copy-on-modify, so "
+                      "assign the answer (`grads <- zero_grad(opt, grads)`); several such arrays come back as a named "
+                      "list beside the method's other outputs, each as a float32 value.")
+
+
+def returned_inout(m):
+    """Lane w646 (method parity): the arrays a rich method writes in place that it RETURNS in R (a method whose only
+    effect is on the caller's arrays: zero_grad, an optimizer step over the caller's params; no held array of the
+    model's): R/model.R `.ml_call_rich` sends each as the call's own float32 copy and answers it (rich$returns). Was
+    LEFT "R writes no caller's array in place". A method that updates held arrays keeps its other in-place arrays as
+    before (the copies the core may write, unreturned)."""
+    m = _method_of(m)
+    if not m.get("rich"):
+        return []
+    held = set(m.get("held_names") or ())
+    if any(a["name"] in held for a in m["arrays"]):
+        return []
+    return [a["name"] for a in m["arrays"] if a.get("role") == "inout" and a["name"] not in held]
+
+
 def rich_order(m):
     """The method's Python positions R fills from unnamed arguments, in order: an admit method's (plan "admit_order")
     or any other's (plan "block_positional_order": its positional inputs without the unused names, then its arrays)."""
@@ -740,6 +770,10 @@ def rich_data(m):
         # lane w667 (task O, plan "holds"): the inout arrays the call adds to the model's held ones (add_param_group;
         # R/model.R `.ml_call_rich` keeps its own copies of them in the model's environment after the call)
         parts.append("holds = c(%s)" % ", ".join(json.dumps(n) for n in m["holds_names"]))
+    returned = returned_inout(m)
+    if returned:
+        # lane w646 (method parity): the arrays the call writes and returns (R/model.R `.ml_call_rich` rich$returns)
+        parts.append("returns = c(%s)" % ", ".join(json.dumps(n) for n in returned))
     if m["held_by"]:
         # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
         # `.ml_call_rich`), no argument of the caller's
@@ -832,10 +866,10 @@ def r_method_reason(m):
         # the core writes them in place), never the caller's; a method that updates held arrays takes its other in-place
         # arrays (step's grads, clipped in place by max_norm) as R values, copies the core may write (the total norm
         # it answers says the clip). A method whose only effect is on the caller's arrays (zero_grad) stays out
-        held = set(m.get("held_names") or ())
-        inout = [a["name"] for a in m["arrays"] if a["role"] == "inout" and a["name"] not in held]
-        if inout and not any(a["name"] in held for a in m["arrays"]):
-            return "writes %s in place: R writes no caller's array in place" % ", ".join(inout)
+        # lane w646 (method parity): a method whose only effect is on the caller's arrays (zero_grad, an optimizer
+        # step over the caller's params) is offered in R's idiom: the call writes its own float32 copies and RETURNS
+        # them (`returned_inout`, R/model.R `.ml_call_rich` rich$returns); was LEFT "R writes no caller's array in
+        # place" (17 methods)
         return None
     names = [i["name"] for i in m["inputs"]]
     if any(i["scalar"] for i in m["inputs"]):
@@ -1287,11 +1321,18 @@ def function_formals(f):
     """The R formals of a function: its Python signature's names and order (arrays first as Python has them), the
     keyword-only ones after `...`; an optional array defaults to NULL; a value's default as the manifest gives it
     (plan "signature_takes"; an out= value R does not take)."""
+    positional, keyword = formals_parts(f)
+    return ", ".join(positional + ["..."] + keyword)
+
+
+def formals_parts(f, skip=None):
+    """(positional, keyword-only) formals of `function_formals`, without the argument named `skip` (audit w656a: the
+    frozen form's construction check binds the held arguments, the function's own first one skipped)."""
     f = _function_of(f)
     params = {p["name"]: p for p in f["params"]}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
-        if form == "dst":
+        if form == "dst" or name == skip:
             continue  # an out= parameter R does not take (`r_functions`)
         if form == "array":
             text = r_sym(name)
@@ -1303,7 +1344,7 @@ def function_formals(f):
         else:
             text = formal(params[name])
         (keyword if keyword_only else positional).append(text)
-    return ", ".join(positional + ["..."] + keyword)
+    return positional, keyword
 
 
 def tree_filled(f):
@@ -1357,9 +1398,21 @@ def function_text(f):
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
                 "%s <- function(%s) {" % (target, function_r_formals(f)),
-                "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
+                # (lane w691a: a DLPack tensor, `dlpack_tensor()` / `dlpack_lend()`'s owner, goes as itself too, as
+                # every generic wrapper's array does through `.ml_function_array`; one class test per call)
+                "  if (inherits(%s, \"mojolearn_dlpack\") || ((is.double(%s) || is.integer(%s)) && "
+                "(length(%s) != 1L || !is.null(dim(%s))))) "
                 "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
-                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                # lane w669 (task L2 (B)): a character vector (a list of str, as the tree reads one of other than one
+                # value) goes as ONE TEXT array, packed once by the glue: the core's text digest, the same digest the
+                # tree gave it, with no R node per value (an NA keeps the tree, which refuses it in the core's words).
+                # lane w675 (item 2): R's ONE rule for a length-one vector (`.ml_tree`'s `one`, the numeric line above):
+                # without a dim it is one value; a rank-1 dim (as.array(x)) marks a list, so a dim'd vector of one
+                # string goes as the TEXT array of one, as the other nine languages' list of one does
+                "  if (is.character(%s) && length(dim(%s)) <= 1L && (length(%s) != 1L || !is.null(dim(%s))) && "
+                "!anyNA(%s)) return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
                 "  tree_ <- .ml_digest_tree(%s)" % r_sym(src),
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
@@ -1370,6 +1423,42 @@ def function_text(f):
     call = ".ml_function_call(%s, list(%s), %s, list(...))" % (json.dumps(f["path"]), arrays, values)
     target = function_target(f)
     return ["# %s" % function_doc(f), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
+
+
+def frozen_doc(module, fs):
+    """The frozen form's doc line (`frozen_text`, the man page's item)."""
+    return ("The frozen form of %s (scipy.stats' frozen distribution): %s$frozen(...) takes the arguments the "
+            "functions take after their first, holds them, and answers a list whose functions %s each call the "
+            "function of that name with them (the same call, so the same answer, bit for bit); args holds them." % (
+                module, module_env(module), ", ".join(r_function_name(f["name"], f["module"]) for f in fs)))
+
+
+def frozen_text(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as R's
+    closure idiom: `d <- stats_norm$frozen(loc = 1, scale = 2); d$cdf(x)`. The arguments are kept as given (positional
+    and named, R's own `list(...)`), and each function is `do.call(env$name, c(list(x), held))`: exactly the call
+    `stats_norm$cdf(x, loc = 1, scale = 2)`, so the same answer, bit for bit; an argument the function does not take
+    reaches it as it would from that call (its `...`, refused by the core in its words). Audit w656a: SciPy's frozen
+    object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs dist._parse_args), so the
+    held arguments are bound once there, by R's own matching, against a function of exactly the held formals (the
+    function form's, its first argument and its `...` left out): an unused argument is refused then. No value is
+    judged (each is the function form's, at the call)."""
+    env = module_env(module)
+    members = []
+    for f in fs:
+        own = r_sym(f["signature"][0]["name"])
+        members.append("    %s = function(%s) do.call(%s, c(list(%s), held_))" % (
+            r_function_name(f["name"], f["module"]), own, function_target(f), own))
+    positional, keyword = formals_parts(fs[0], skip=fs[0]["signature"][0]["name"])
+    return (["# %s" % frozen_doc(module, fs),
+             "%s$frozen <- function(...) {" % env,
+             "  held_ <- list(...)",
+             "  do.call(function(%s) NULL, held_)  # a wrong name or count refused here, as SciPy's" % ", ".join(
+                 positional + keyword),
+             "  structure(list(",
+             ",\n".join(members) + ",",
+             "    args = held_), class = \"mojolearn_frozen\")",
+             "}", ""])
 
 
 def r_value(v):
@@ -1456,6 +1545,8 @@ def functions_r(plans):
     out.append("")
     for f in functions:
         out += function_text(f)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        out += frozen_text(module, fs)
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])
         if c["module"]:
@@ -1541,6 +1632,9 @@ def function_pages(plans):
                  for f in functions if f["module"] == m]
         items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
+        # lane w656 (T9): the module's frozen form (`frozen_text`)
+        items += ["frozen(...): %s" % frozen_doc(m, fs) for module, (_holds, fs) in
+                  plan.frozen_modules(functions).items() if module == m]
         pages[env] = "\n".join([
             "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
             "\\name{%s}" % env, "\\alias{%s}" % env, "\\docType{data}",
@@ -1561,8 +1655,13 @@ def function_pages(plans):
             # into, not R arguments: `function_text`)
             dtypes = next(("/".join(a.get("dtypes") or []) for a in signature_arrays(f) if a["name"] == filled[0]), "")
             kinds = " (%s)" % dtypes if dtypes else ""
+            # (lane w675, item 2: R's one rule for a length-one vector, the one every R value conversion here keeps,
+            # stated where a digest user reads it: R cannot tell "a" from a vector of one string)
             args = [(filled[0], "the value: a numeric array%s, or any other R value (a number, a text, a raw "
-                                "vector, NULL, a list of those, arrays inside it)." % kinds),
+                                "vector, NULL, a list of those, arrays inside it). A vector of length one without a "
+                                "dim is one value (\"a\" is a string, 2.5 a number); give a list of one as "
+                                "as.array(x) or list(x), which digest as the other languages' list of one "
+                                "([\"a\"] in Python)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
             args = [(a["name"], "an array (%s)%s.%s" % ("/".join(a.get("dtypes") or []),
@@ -2019,6 +2118,27 @@ RUNTIME_DOCS = [
       ("drop", "as for an array.")],
      "as_float32 and as_float16: a value of class mojolearn_float32 or mojolearn_float16 with the extents of x; "
      "as.double: a double vector; [: a value of the same class; print: x, invisibly."),
+    # lane w687 (L4): a DLPack tensor's owner (R/model.R)
+    ("dlpack_tensor", "DLPack tensors: GPU arrays in and out of a model",
+     "dlpack_tensor() owns a DLPack tensor: an external pointer whose address is a DLManagedTensor (with versioned = "
+     "TRUE a DLManagedTensorVersioned) made by any DLPack producer. Given where a model's array goes (run_torch() of an "
+     "imported program on CUDA or ROCm tensors), the tensor goes as itself: Mojolearn reads its device, type and shape "
+     "and says in words what it cannot read. dlpack_out() marks a tensor as one of the run's own outputs, which the run "
+     "writes. A run on device tensors given no outputs answers each output as such an owner, over memory on the device "
+     "(no copy). The owner calls the tensor's deleter exactly once: dlpack_free(), or when it is garbage collected; "
+     "dlpack_release() hands the tensor to another DLPack consumer, which then frees it. Synchronize the producer "
+     "before the call, or give the run its stream as `stream` (the stream handle as a number). dlpack_lend() makes a "
+     "CPU DLPack tensor over a double or integer vector, matrix or array as R holds it (no copy), owned the same way; "
+     "the owner keeps x while the tensor lives. It goes where an array goes, a function's array included.",
+     [("dlpack_tensor", None, "ptr, versioned = FALSE"), ("dlpack_out", None, "tensor"),
+      ("dlpack_free", None, "tensor"), ("dlpack_release", None, "tensor"), ("dlpack_lend", None, "x")],
+     [("ptr", "an external pointer to a DLManagedTensor (or a DLManagedTensorVersioned)."),
+      ("versioned", "TRUE for a DLManagedTensorVersioned (DLPack 1.x)."),
+      ("tensor", "a DLPack tensor's owner (class mojolearn_dlpack)."),
+      ("x", "a double or integer vector, matrix or array.")],
+     "dlpack_tensor and dlpack_lend: the owner (class mojolearn_dlpack); dlpack_out: the tensor marked as a run's "
+     "output; dlpack_free: NULL, invisibly; dlpack_release: an external pointer to the managed tensor, no longer "
+     "owned."),
     # CRAN preparation (2026-12-15): the library, found at load or installed after the package (R/library.R)
     ("mojolearn_available", "Is the Mojolearn library loaded?",
      "The package fits and calls models through the Mojolearn library, a compiled library installed apart from the "
@@ -2231,6 +2351,8 @@ def man_pages(plans):
     pages = {}
     generics = generic_names(plans)
     forms = fit_forms(estimators)
+    # lane w646 (method parity): the generics one of whose methods returns the arrays it writes (RETURNED_INOUT_DOC)
+    writers = {_method_of(m)["name"] for e in estimators for m in e["offered_methods"] if returned_inout(m)}
     for name, m in extra_methods(estimators).items():
         r = generics[name]
         if r_fit_like(m) and len(forms[name]) == 1:
@@ -2255,7 +2377,7 @@ def man_pages(plans):
                                     "the data X, one row per sample, and the true targets or labels y where the method "
                                     "takes them, then its keywords by name.")],
                            "a vector, a matrix or one number, as the method's output; several outputs as a named "
-                           "list. " + INT_OUTPUT_DOC)
+                           "list. " + INT_OUTPUT_DOC + (" " + RETURNED_INOUT_DOC if name in writers else ""))
     protos = [(g, "mojolearn_" + snake(e["name"]), name, first) for e in estimators
               for g, name, first in protocol_methods(e)]
     if protos:
@@ -2373,6 +2495,9 @@ def identifiers(plans):
     for c in plans["constants"]:
         out.append(("env:%s" % c["module"] if c["module"] else "package", "constant", c["name"],
                     r_constant_name(c["name"], c["module"])))
+    # lane w656 (T9): each module's frozen form (`frozen_text`)
+    for module in plan.frozen_modules(functions):
+        out.append(("env:%s" % module, "function", module + ".frozen", "frozen"))
     out += [("file:man", "file", core, name) for name, core in pages]
     return out
 
@@ -2471,7 +2596,98 @@ def _r_array(dtype, shape, data):
         items = "c(%s)" % ", ".join(repr(float(v)) for v in data)
     if len(shape) == 1:
         return items
+    if len(shape) >= 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: R fills an array by its first index, so the row-major
+        # data fills features x steps x rows and aperm reverses the axes (X[i, j, k] is the case's element (i, j, k));
+        # the adapter hands the array whole (`.ml_x3`: MOJOLEARN_X_STEPS); (lane w651) any rank above 2 the same way
+        n = len(shape)
+        return "aperm(array(%s, dim = c(%s)), c(%s))" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                         ", ".join(str(k) for k in range(n, 0, -1)))
     return "matrix(%s, nrow = %d, ncol = %d, byrow = TRUE)" % (items, shape[0], shape[1])
+
+
+def _xl_states_r(plans, offered, by_path, methods):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the R runner, as an R user
+    writes them: `d <- single_cell_data()`, `set(d, slot = "X", key = "", data = x)` (a float32 element as
+    as_float32: R holds doubles), the generated write_h5ad / `back <- adapters_h5ad$read_h5ad(path = p)` (the container
+    it returns), `get(back, slot = , key = )$data`; `p <- import_model(source = ...)`, `run(p, arrays = list(<input> =
+    x))` and the first item of its per-output list. The names are the ones this template offers; the h5ad file goes in
+    a directory the runner makes (tempfile, dir.create) and removes (unlink)."""
+    states = cross_language.state_cases(plans)
+    out = []
+
+    def where(path):
+        f = by_path[path]
+        name = r_function_name(f["name"], f["module"])
+        return "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
+
+    def r_data(dtype, rows, cols, data):
+        if dtype == cross_language.TEXT_DTYPE:
+            # (lane w669) the text element is R's own character vector (the glue packs it once as a TEXT array)
+            return "c(%s)" % ", ".join(_r_text(v) for v in data)
+        a = _r_array(dtype, (rows, cols), data)
+        return "as_float32(%s)" % a if dtype == "F32" else a
+
+    for c in states:
+        out.append("  # %s" % c["case"])
+        if c["form"] == "h5ad":
+            if "SingleCellData" not in offered or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the R adapter offers no SingleCellData, write_h5ad, read_h5ad "
+                                                       "or adapters.single_cell.run"))
+                continue
+            set_, get_ = (r_method(methods["SingleCellData"][n]["public"]) for n in ("set", "get"))
+            parts = c["elements"]
+            out += ["  run <- run + 1L", "  local({",
+                    "    dir <- tempfile(\"xlang_state_\")",
+                    "    back <- tryCatch({",
+                    "      if (!dir.create(dir)) stop(\"no temporary directory\")",
+                    "      d <- mojolearn:::%s()" % r_name("SingleCellData")]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                out.append("      %s(d, slot = %s, key = %s, data = %s)" % (
+                    set_, _r_text(slot), _r_text(key), r_data(dtype, rows, cols, data)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            # (positional: `function` is a reserved word in R, back-quoted in the generated signature)
+            out += ["      %s(%s, %s, d)" % (
+                        where("adapters.single_cell.run"), _r_text(c["step"]["function"]),
+                        _r_text(c["step"]["arguments"])),
+                    "      path <- file.path(dir, %s)" % _r_text(c["file"]),
+                    "      %s(filepath = path, adata = d)" % where("adapters.h5ad.write_h5ad"),
+                    "      %s(path = path)" % where("adapters.h5ad.read_h5ad"),
+                    "    }, error = function(e) {"]
+            out += ["      refused(%s, %s, e)" % (_r_text(c["case"]), _r_text(p[6])) for p in parts]
+            out += ["      NULL", "    }, finally = unlink(dir, recursive = TRUE))", "    if (!is.null(back)) {"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: R's character vector, digested as that vector
+                    out.append("      tryCatch(text_line(%s, %s, %s(back, slot = %s, key = %s)[[%s]]), error = "
+                               "function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(part), get_,
+                                                                   _r_text(slot), _r_text(key),
+                                                                   _r_text(c["get_output"]), _r_text(c["case"]),
+                                                                   _r_text(part)))
+                    continue
+                out.append("      tryCatch(answer_line(%s, %s, %s(back, slot = %s, key = %s)[[%s]], %s), error = function(e) "
+                           "refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(part), get_, _r_text(slot),
+                                                    _r_text(key), _r_text(c["get_output"]), _r_text(dtype),
+                                                    _r_text(c["case"]), _r_text(part)))
+            out += ["    }", "  })"]
+        else:
+            if "import_model" not in by_path or "ImportedProgram" not in methods:
+                cross_language.GAPS.append((c["case"], "the R adapter offers no import_model"))
+                continue
+            run_ = r_method(methods["ImportedProgram"]["run"]["public"])
+            out += ["  run <- run + 1L",
+                    "  tryCatch({",
+                    "    p <- %s(source = %s)" % (where("import_model"), _r_text(c["source"])),
+                    # (every element `fill`: R's column-major array of the stated extents holds the bytes the core
+                    # reads row-major; float32, the model's input dtype)
+                    "    x <- as_float32(array(%r, dim = c(%s)))" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    "    answer <- %s(p, arrays = list(%s = x))" % (run_, r_sym(c["input"])),
+                    "    # (the per-output list's first item; one array answered as itself)",
+                    "    answer_line(%s, %s, if (is.list(answer)) answer[[1L]] else answer, \"F32\")" % (
+                        _r_text(c["case"]), _r_text(c["output"])),
+                    "  }, error = function(e) refused(%s, %s, e))" % (_r_text(c["case"]), _r_text(c["output"]))]
+    return out
 
 
 def cross_language_r(plans):
@@ -2522,6 +2738,12 @@ def cross_language_r(plans):
         "  a <- declared(v, dtype)",
         "  held <- if (inherits(a, \"mojolearn_float32\") && is.double(v)) \"\\theld=F64\" else \"\"",
         "  line(name, part, paste0(as_text(digest(a)), \"\\t\", word_of(a), \"\\t\", shape_of(a), held))", "}", "",
+        "# (lane w669) a list of str (a text column's answer, R's character vector): digested as that vector (the core's",
+        "# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1. (lane w675)",
+        "# as.array: a vector of ONE string is a list of one only with a dim (R's rule for a length-one vector)",
+        "text_line <- function(name, part, v) {",
+        "  v <- as.character(v)",
+        "  line(name, part, paste0(as_text(digest(as.array(v))), \"\\tTEXT\\t\", length(v), \"x1\"))", "}", "",
         "run <- 0L", "",
         "estimator <- function(name, make, fit, X, y, method, call, dtype) {",
         "  run <<- run + 1L", "  part <- if (fit) \"state\" else method",
@@ -2530,6 +2752,20 @@ def cross_language_r(plans):
         "      line(name, \"state\", fitted_digest(m))", "    }",
         "    if (!is.null(method)) {", "      part <- method",
         "      answer_line(name, method, call(m, X), dtype)", "    }",
+        "  }, error = function(e) refused(name, part, e))", "}", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (attribute(), the core's one
+        # attribute answer: a dense attribute its value, a composed one a list of its fields by Python name)
+        "attribute_case <- function(name, make, X, y, attr, fields, parts, dtypes) {",
+        "  run <<- run + 1L", "  part <- \"state\"",
+        "  tryCatch({", "    m <- make()",
+        "    m <- if (is.null(y)) fit(m, X) else fit(m, X, y)",
+        "    line(name, \"state\", fitted_digest(m))",
+        "    part <- parts[[1L]]",
+        "    v <- mojolearn:::attribute(m, attr)",
+        "    for (k in seq_along(fields)) {",
+        "      part <- parts[[k]]",
+        "      answer_line(name, part, if (identical(fields[[k]], attr)) v else v[[fields[[k]]]], dtypes[[k]])",
+        "    }",
         "  }, error = function(e) refused(name, part, e))", "}", "",
         "function_case <- function(name, output, call, dtype) {", "  run <<- run + 1L",
         "  tryCatch(answer_line(name, output, call(), dtype),",
@@ -2549,7 +2785,7 @@ def cross_language_r(plans):
         "  cat(\"INSTALL_CHECK report \", text, \"\\n\", sep = \"\")"]
     for c in cases:
         out.append("  # %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the R adapter offers no %s" % c["estimator"]))
                 continue
@@ -2564,9 +2800,20 @@ def cross_language_r(plans):
                 call = "function(m, X) %s(m, X)" % r_method(methods[c["estimator"]][c["method"]]["public"])
             else:
                 call = "NULL"
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above
+                vec = lambda items: "c(%s)" % ", ".join(_r_text(i) for i in items)  # noqa: E731
+                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
+                    _r_text(c["case"]), r_name(c["estimator"]), args, _r_array("F32", xshape, xdata), y,
+                    _r_text(c["attribute"]), vec(c["attribute_fields"]),
+                    vec([cross_language.attribute_part(c["attribute"], f) for f in c["attribute_fields"]]),
+                    vec(c["attribute_dtypes"])))
+                continue
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), r_name(c["estimator"]), args, "TRUE" if c["fit"] else "FALSE",
-                _r_array("F32", (rows, cols), xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
+                _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
                 _r_text(c["method_dtype"]) if c["method_dtype"] else "NULL"))
             continue
         f = by_path.get(c["path"])
@@ -2575,10 +2822,22 @@ def cross_language_r(plans):
             continue
         name = r_function_name(f["name"], f["module"])
         where = "mojolearn:::%s$%s" % (module_env(f["module"]), name) if f["module"] else "mojolearn:::%s" % name
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor by
+            # the core (mojolearn::dlpack_lend), given as itself (the direct form), freed once when the call returns
+            lent = ", ".join("%s = mojolearn::dlpack_lend(%s)" % (r_sym(k), _r_array(d, s, data))
+                             for k, d, s, data, _p in c["arrays"])
+            args = ["%s = ts[[%s]]" % (r_sym(k), _r_text(k)) for k, *_rest in c["arrays"]]
+            args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
+            out.append("  function_case(%s, %s, function() { ts <- list(%s); on.exit(lapply(ts, mojolearn::dlpack_free)); "
+                       "%s(%s) }, %s)" % (_r_text(c["case"]), _r_text(c["output_name"]), lent, where, ", ".join(args),
+                                          _r_text(c["output_dtype"])))
+            continue
         args = ["%s = %s" % (r_sym(k), _r_array(d, s, data)) for k, d, s, data, _p in c["arrays"]]
         args += ["%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"]]
         out.append("  function_case(%s, %s, function() %s(%s), %s)" % (
             _r_text(c["case"]), _r_text(c["output_name"]), where, ", ".join(args), _r_text(c["output_dtype"])))
+    out += _xl_states_r(plans, offered, by_path, methods)
     out += ["  cat(\"XLANG_END\\t\", run, \"\\n\", sep = \"\")", "  0L",
             "}, error = function(e) {", "  cat(\"INSTALL_CHECK error: \", conditionMessage(e), \"\\n\", sep = \"\")",
             "  1L", "})", "quit(save = \"no\", status = status)", ""]

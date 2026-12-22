@@ -68,7 +68,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_F16, MEMBER_BOOL,
-    MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_bytes,
+    MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_NONE, member_dtype_bytes,
 )
 from core.py_str_repr import py_str_repr
 from formats.hdf5_file import H5U8P
@@ -82,7 +82,7 @@ from formats.single_cell_data import (
     ScdState, ScdBuf, scd_kind_word, scd_slot_word, SCD_SLOT_X, SCD_SLOT_OBS, SCD_SLOT_VAR, SCD_SLOT_OBSM,
     SCD_SLOT_VARM, SCD_SLOT_OBSP, SCD_SLOT_VARP, SCD_SLOT_LAYERS, SCD_SLOT_UNS, SCD_SLOT_RAW_X, SCD_SLOT_RAW_VAR,
     SCD_SLOT_RAW_VARM, SCD_CSR, SCD_CSC, SCD_CATEGORICAL, SCD_NULLABLE_INTEGER,
-    SCD_NULLABLE_BOOLEAN, SCD_NULLABLE_STRING, SCD_DICT, SCD_DATAFRAME,
+    SCD_NULLABLE_BOOLEAN, SCD_NULLABLE_STRING, SCD_DICT, SCD_DATAFRAME, SCD_NUMERIC_SCALAR,
 )
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -233,16 +233,19 @@ def _digits(v: Int) -> Int:
 @always_inline
 def _names_bytes(i: Int) -> Int:
     """The bytes of the NUL-ended decimal names "0" .. str(i - 1), back to back (a closed form per decimal width)."""
+    # (a `for` over the widths, not `while lo < i` with `hi *= 10`: Mojo 1.2.0's code generation segfaults on that
+    # loop, with no source location: first compile, 2026-12-23; reproducer and the ask for Modular:
+    # ~/mojolearn-evidence/w631-compiler-crash/. Same values: 1 -> 2, 11 -> 23, 105 -> 310.)
     var total = 0
     var lo = 0
     var hi = 10
-    var d = 1
-    while lo < i:  # small-loop(the decimal widths)
-        var top = min(i, hi)
+    for d in range(1, 20):  # small-loop(the decimal widths of an Int)
+        if lo >= i:
+            break
+        var top = i if i < hi else hi
         total += (top - lo) * (d + 1)
         lo = hi
-        hi *= 10
-        d += 1
+        hi = hi * 10
     return total
 
 
@@ -315,6 +318,10 @@ def h5ad_elements_of(s: ScdState) raises -> List[H5adElement]:
             if e.key == "_index":
                 raise Error("ValueError: '_index' is a reserved name for dataframe columns.")
             frame_columns[f].append(e.key.copy())
+        if e.kind == SCD_NUMERIC_SCALAR and e.data.field.dtype == MEMBER_NONE:
+            # lane w657a: a None member of uns (Scanpy's uns['log1p'] = {'base': None}, which the workflow the core
+            # runs keeps as the language's null) is not written, as anndata's write_elem writes nothing for None
+            continue
         others.append(i)
     var frame_keys: List[String] = [String("obs"), String("var"), String("raw/var")]
     var frame_rows: List[Int] = [s.n_obs, s.n_vars, s.n_raw]

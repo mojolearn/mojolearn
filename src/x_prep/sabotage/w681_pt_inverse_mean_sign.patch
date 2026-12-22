@@ -1,0 +1,12 @@
+diff --git a/x_prep/transform.mojo b/x_prep/transform.mojo
+--- a/x_prep/transform.mojo
++++ b/x_prep/transform.mojo
+@@ -817,7 +817,7 @@ def pt_inverse_unit(t: Int, f: FP, q: IP):
+         return
+     var v = ftz(x)
+     if p(q, 5) >= 0:
+-        v = add(mul(v, ld(f, p(q, 6) + c)), ld(f, p(q, 5) + c))
++        v = sub(mul(v, ld(f, p(q, 6) + c)), ld(f, p(q, 5) + c))  # SABOTAGE w681-pt-inverse-mean-sign (lane w681): the standardization's mean subtracted in the inverse instead of added
+     var lam = ld(f, p(q, 3) + c)
+     comptime if PT_SCORE_STABLE:
+         if p(q, 8) >= 0 and f[p(q, 9) + c] != Float32(0):

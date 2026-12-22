@@ -1,8 +1,10 @@
 function varargout = svdvals(varargin)
-%SVDVALS  Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from numpy: the values are float32 (float64 input is converted once). Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
-%   [values] = mojolearn.linalg.svdvals(a, Name, Value, ...)
+%SVDVALS  Compute the singular values of a matrix (scipy.linalg.svdvals), in descending order (a wide matrix through its transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits come out on the CPU and on every GPU. a may be a stack (..., M, N): the values are (..., min(M, N)); an empty a gives an empty (..., 0) array, as SciPy's. Differences from SciPy: the values are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a of fewer than two dimensions or (with check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].
+%   [values] = mojolearn.linalg.svdvals(a, overwrite_a, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/I32/I64/BF16/I8).
+%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: values
 %

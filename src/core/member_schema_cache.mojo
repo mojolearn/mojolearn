@@ -166,8 +166,8 @@ def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
 
 def schema_kind_ref(family: Int, kind: Int, plain: Bool, mut found: Int) raises -> SchemaEstimatorPtr:
     """The first schema estimator of member `family` and `kind` (with `plain`, the first that is no named constructor,
-    C56), read as `schema_estimator_ref` reads it; `found` its table index, -1 when none (the pointer is then null and
-    is never read). Audit w622a (Care, "No refactor adds cost on a hot path"): ONE section lookup serves the scan and
+    C56), read as `schema_estimator_ref` reads it; `found` its table index, -1 when none (the pointer is then the table's
+    first estimator and is never read). Audit w622a (Care, "No refactor adds cost on a hot path"): ONE section lookup serves the scan and
     the estimator. The scanners of (family, kind) (core/member_host_door.mojo `member_host_attribute_state`, once per
     state-valued attribute read; core/member_state_ops.mojo `member_state_schema_of`, once per function state output)
     read the generated count and digits at no lookup and then took the estimator (one lookup); lane w622 made them
@@ -184,7 +184,10 @@ def schema_kind_ref(family: Int, kind: Int, plain: Bool, mut found: Int) raises 
         if not plain or e[].constructs < 0:
             found = i
             return e
-    return SchemaEstimatorPtr(unsafe_from_address=0)
+    # none: `found` stays -1 and the callers read nothing through the answer. A Pointer cannot be null (Mojo 1.2:
+    # "Pointer is non-nullable"; first local compile, 2026-12-23), so the answer is the table's first estimator,
+    # a valid address that is not read (the table always holds estimators)
+    return _estimator_in(section, 0)
 
 
 def _estimator_in(section: _SectionPtr, index: Int) raises -> SchemaEstimatorPtr:

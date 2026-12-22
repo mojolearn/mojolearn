@@ -43,7 +43,17 @@ THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason; a
     `Mojolearn.Models.Config`), + "Module" where that meets an estimator or a runtime name (`runtime` ->
     `Mojolearn.RuntimeModule`);
   - a constant keeps its Python name (`Mojolearn.Astro.GM_EARTH`);
-  - two names that meet in one namespace, or a name the runtime defines there, are refused (rule zero).
+  - A TAKEN NAME (lane w660, audit w660a; one escape everywhere, `taken_name`): Python's one name for two core
+    methods (plan `public_taken`: forward / forward_tensor) gives the second the lowerCamelCase of its CORE name
+    (`forwardTensor`), as every other method takes the lowerCamelCase of its Python name and as C++, Julia, Rust and Go
+    name it; any other method or attribute whose name its class's namespace already holds (a generated helper such as
+    `loadState`, the structure's `model` field, a protocol's `get` beside a method `get`, an earlier method) takes a
+    trailing "_" until free (`loadState_`, `model_`, `get_`), as a Lean keyword does; a method's argument whose binder
+    meets the model binder `m`, `kwargs`, a wrapper local or an earlier binder takes the same trailing "_" (`m_`,
+    `state_`: `method_binder_map`), named so in a call by name (`(m_ := ...)`). Each escaped name's doc gives its
+    core name. A method the runtime itself answers for every model (`vendorUsed`, `numericModeUsed`:
+    RUNTIME_ANSWERED) is the runtime's, as in Python;
+  - two names that meet in one namespace otherwise, or a name the runtime defines there, are refused (rule zero).
 
 What is offered (lane lean4b, 2026-12-07: everything the other adapters offer): every estimator, method and function of
 the manifest (`lean_offered`: the shared offer rule, then the runtime's own data LEAN_RULES, read from the plans of
@@ -119,6 +129,11 @@ ESTIMATOR_RESERVED = {
     "casesOn",
     "noConfusion", "noConfusionType", "brecOn", "below", "binductionOn", "ibelow", "ctorIdx", "toCtorIdx", "injEq",
     "sizeOf_spec", "mk_injEq"}
+#: lane w660: the names of ESTIMATOR_RESERVED that are the runtime's own answer to the core's method of that name
+#: (Runtime.lean `mojolearn_common`: numericModeUsed / vendorUsed answer every model): such a method is the runtime's
+#: (a RULE, as Python's "the method vendor_used is the runtime's"); a method of any other taken name is offered under
+#: `taken_name`
+RUNTIME_ANSWERED = {"numericModeUsed", "vendorUsed"}
 #: the binders a generated method or function writes itself
 METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 #: the inputs the Lean runtime passes: X, y, sample_weight, and plan.KEYWORD_INPUTS as values of the call by name
@@ -241,6 +256,17 @@ def def_name(name, what):
     if not _IDENT.match(name):
         raise Refused("%s %r is not a Lean identifier" % (what, name))
     return name_rule.ident(LANG, name, DEF_KINDS.get(what, "function"))
+
+
+def taken_name(lname, taken):
+    """Lane w660 (method parity): THE LEAN NAME OF A METHOD OR ATTRIBUTE WHOSE NAME IS TAKEN in its class's namespace
+    (a generated helper or the structure's field: ESTIMATOR_RESERVED, `model`, `loadState`; a protocol's name; an
+    earlier method of the class): `lname` with a trailing "_", repeated until it is free, the one escape this template
+    gives a definition name (def_name renames a Lean keyword the same way, `at` -> `at_`; a «name» definition could
+    not be written with dot notation). Its generated doc gives its core name. A free `lname` is returned as it is."""
+    while lname in taken:
+        lname += "_"
+    return lname
 
 
 def rule_camel(core):
@@ -454,15 +480,22 @@ def lean_method_reason(m, rules=LEAN_RULES):
     if other:
         return "takes %s: no argument of the C library carries it" % ", ".join(other)
     y = next((i for i in m["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
+    if y is not None and y["class_codes"] and not y["labels"] and m["op"] in ("FIT", "PARTIAL_FIT"):
+        # (audit w660a, method parity: a FIT's only, as go_template.go_method_reason refuses it; a non-fit method's y
+        # of class codes (LabelEncoder.inverse_transform's codes, EllipticEnvelope.score's y) is passed as given, the
+        # core reading it where the method does (capi `_y_unread`), as Go's Model.callResult passes it)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    op = m["op"]
     form = m["output_form"]
-    if form == "self" and op not in ("FIT", "PARTIAL_FIT"):
-        return "returns the model from an operation that is not a fit: the runtime has no such call"
-    cf = m["call_form"] if m["call_form_known"] else form
-    if form == "scalar" and op != "SCORE" and cf != "result":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (lane w620c, a parity defect: "returns the model from an operation that is not a fit: the runtime has no such
+    # call" left 129 methods out of Lean, TfidfTransformer / FeatureHasher / DictVectorizer whole (their fit is such an
+    # operation): the C shim answers such a call through the RESULT call, lean/c/mojolearn_lean.c `to_result0`, and the
+    # wrapper returns nothing, as a fit's does (method_text))
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only", which left Cholesky.profile_jitter and the trees' get_depth / get_n_leaves out of Lean. Every Lean
+    # call is mojolearn_member_call_named, and lean/c/mojolearn_lean.c `ml_lean_call` already asks a scalar output's
+    # call for its value AND a RESULT (`scalar ? &value : NULL, (scalar || to_result) ? &result : NULL`), answering the
+    # RESULT's one field (`ml_result_value`: a count one rank-0 Int64, else one Float64, core/member_host_door.mojo) and
+    # the value word when the core kept none: Go's `scalarAs` read. No C change; a SCORE's call is unchanged.)
     if form not in rules["forms"]:
         return "an output of form %s has no Lean form" % form
     return None
@@ -570,14 +603,29 @@ def lean_offered(plans):
                 continue
             why = lean_method_reason(m)
             lname = None
+            escaped = False
             if why is None:
                 try:
                     if m["protocol"]:
                         lname = LEAN_RULES["protocols"][m["protocol"]]
                     else:
                         lname = def_name(camel(m["public"]), "the method")
+                        if lname in taken and m.get("public_taken"):
+                            # lane w660 (method parity; was LEFT "the name forward is taken in Conv2d's namespace",
+                            # 28): Python's ONE name for two core methods (Conv2d's forward on arrays and forward_tensor
+                            # on a tape tensor id, plan `public_taken`) is the second's CORE name, as C++, Julia, Rust
+                            # and Go name it (forwardTensor); its doc gives the core name (method_doc). Only a name
+                            # that was taken changes
+                            lname = def_name(camel(m["name"]), "the method")
+                    if lname in taken and lname in RUNTIME_ANSWERED:
+                        # (a RULE, as Python's: the runtime's function of this name answers the core's same method
+                        # for every model)
+                        raise Refused("the method %s is the runtime's %s, which answers it for every model" % (
+                            m["name"], lname))
                     if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                        # lane w660: THE LEAN NAME OF A TAKEN NAME (`taken_name`; was LEFT "the name ... is taken in
+                        # ...'s namespace"): a trailing "_", as def_name renames a Lean keyword
+                        lname, escaped = taken_name(lname, taken), True
                     method_binders(m)
                     if m["rich"] or block_keywords(m):
                         rich_outputs_literal(m)
@@ -587,7 +635,7 @@ def lean_offered(plans):
                 left.append((name, m["name"], why))
                 continue
             taken.add(lname)
-            methods.append(dict(m, lean_name=lname))
+            methods.append(dict(m, lean_name=lname, lean_escaped=escaped))
             if m["name"] == "fit":
                 has_fit = True
         if not has_fit and e["role"] not in ("spec", "splitter") and not no_fit_offered(e):
@@ -606,8 +654,9 @@ def lean_offered(plans):
             else:
                 try:
                     lname = def_name(camel(a["name"]), "the attribute")
-                    if lname in taken:
-                        raise Refused("the name %s is taken in %s's namespace" % (lname, name))
+                    # lane w660: a taken name (the structure's `model` field: GEE.model) is escaped as a method's is
+                    # (`taken_name`); its doc gives the core name (renamed_note)
+                    lname = taken_name(lname, taken)
                 except Refused as r:
                     why = "Lean: %s" % r
             if why:
@@ -619,23 +668,61 @@ def lean_offered(plans):
     return out, left
 
 
-def method_binders(m):
-    """The Lean binders of a method's arguments in order (the name rule; two that meet are refused): its inputs (X, y,
-    sampleWeight, the keyword and scalar inputs), its arrays (a rich method's, not the held ones) and its keywords."""
-    binders = []
-    seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
+def method_binder_map(m):
+    """THE LEAN BINDERS of a method's arguments: ({(kind, core name): binder}, [binder, ...] in order), kind "input"
+    (X, y, sampleWeight, the keyword and scalar inputs), "array" (a rich method's arrays, not the held ones) or "param"
+    (its keywords). The name rule (lowerCamelCase); audit w660a (method parity; was LEFT "its argument m meets another
+    argument or a name the wrapper uses": Session.eye's and Sobol.random_base2's `m`, LanguageModelTrainer.load_state_dict's
+    `m` beside the model binder `m`, Sequential.load_state_dict's keyword `state` beside its array `state`): a binder
+    that meets an earlier one or a name the wrapper uses takes a trailing "_" until it is free (`m_`, `state_`), the
+    escape `taken_name` gives a method name; Lean's call by name uses that binder (`(m_ := ...)`), and the method's doc
+    says so (`binder_note`). A method none of whose binders meet keeps its binders as they were."""
+    binders, order = {}, []
+    seen = {"m", "kwargs", "blk_", "held_"}   # the wrapper's own binders and locals (its locals end in "_")
     # (lane mlb-fix: a label-set method's one binder is its plan's variadic array "y"; the plan gives it no inputs.
     # Deleted: this function's own reading of "python_ragged", which named y twice once the plan made it an array)
-    names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
-    names += [camel(a["name"]) for a in m["arrays"] if not a["held"] and not a["held_by"]]
-    names += [camel(q["name"]) for q in m["params"]]
-    for c in names:
-        if c in seen:
-            raise Refused("its argument %s meets another argument or a name the wrapper uses" % c)
+    entries = [("input", n, camel(n) if n not in ("X", "y") else n) for n in input_names(m)]
+    entries += [("array", a["name"], camel(a["name"])) for a in m["arrays"] if not a["held"] and not a["held_by"]]
+    entries += [("param", q["name"], camel(q["name"])) for q in m["params"]]
+    for kind, core, c in entries:
+        c = taken_name(c, seen)
         ident(c)
         seen.add(c)
-        binders.append(c)
-    return binders
+        binders.setdefault((kind, core), c)
+        order.append(c)
+    return binders, order
+
+
+def method_binders(m):
+    """The Lean binders of a method's arguments in order (`method_binder_map`)."""
+    return method_binder_map(m)[1]
+
+
+def binder(m, kind, core):
+    """The Lean binder (before `ident`) of the method's argument `core` of `kind` (`method_binder_map`); a name the map
+    does not list (a held_by param read only as the model's held arrays) takes the plain rule."""
+    return method_binder_map(m)[0].get((kind, core), core if core in ("X", "y") else camel(core))
+
+
+def binder_any(m, core):
+    """The binder of a core name of the rich call's positional order: its array's, else its input's, else its
+    keyword's (Sequential.load_state_dict's positional `state` is the mapping array; its path keyword is `state_`)."""
+    found = method_binder_map(m)[0]
+    for kind in ("array", "input", "param"):
+        if (kind, core) in found:
+            return found[(kind, core)]
+    return core if core in ("X", "y") else camel(core)
+
+
+def binder_note(m):
+    """Audit w660a: the doc words of a method's escaped binders (`method_binder_map`): "Its argument `m_` is the core's
+    `m`." for each; "" when none was escaped (every method before)."""
+    notes = []
+    for (_kind, core), b in method_binder_map(m)[0].items():
+        plain = core if core in ("X", "y") else camel(core)
+        if b != plain:
+            notes.append(" Its argument `%s` is the core's `%s` (named `(%s := ...)`)." % (b, core, b))
+    return "".join(notes)
 
 
 # ---- namespaces of the modules
@@ -705,10 +792,14 @@ def method_doc(e, m):
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
+    if m.get("lean_escaped") and m.get("protocol"):
+        # lane w660: a protocol's name escaped (`taken_name`: HFConfig's __getitem__ beside its own `get`) says so
+        note = " " + name_rule.renamed_doc("%s.%s" % (e["name"], m["name"]))
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
     # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
+    # (audit w660a: an escaped binder says which core argument it is, `binder_note`; "" for every other method)
     return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
-               + note + method_values_doc(m))
+               + note + binder_note(m) + method_values_doc(m))
 
 
 def method_values_doc(m):
@@ -763,11 +854,11 @@ def label_sets_text(e, m, slot):
     args = ["(m : %s)" % e["name"]]
     blocks, given = [], []
     for a in sets:
-        c = ident(camel(a["name"])) if a["name"] not in ("X", "y") else a["name"]
+        c = ident(binder(m, "array", a["name"])) if a["name"] not in ("X", "y") else a["name"]
         args.append("(%s : Array NDArray)" % c)
         blocks.append("Runtime.blockMany %s %s" % (lean_string(a["name"]), c))
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args.append("(kwargs : Kwargs := #[])")
@@ -812,16 +903,18 @@ def method_text(e, m, slot):
                 args.append("(exog : Option NDArray := Option.none)")
                 given.append('("exog", Runtime.opt exog)')
             else:
-                args.append("(%s : Arg := .unset)" % n)
-                given.append('("%s", %s)' % (n, n))
+                # (audit w660a: the binder of `method_binder_map`, the core name unless it was escaped)
+                c = ident(binder(m, "input", n))
+                args.append("(%s : Arg := .unset)" % c)
+                given.append('("%s", %s)' % (n, c))
     for n in scalar_inputs(m):
         # a scalar argument (steps / h / start / end) travels as a keyword by name
-        c = ident(camel(n))
+        c = ident(binder(m, "input", n))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(n), c))
     arrays_kw = block_keywords(m)
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         if q["array_block"]:
             # a keyword array (eval_set: each (X_val, y_val) pair's arrays in order): the rich call's block
             args.append("(%s : Array NDArray := #[])" % c)
@@ -837,7 +930,7 @@ def method_text(e, m, slot):
     cslot = slot | 0x80000000 if m.get("sparse_output") in ("same", "csr") else slot
     call = "Runtime.call m.model %d %s %s %s %s %s" % (cslot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw)
     if arrays_kw:
-        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
+        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(binder(m, "param", q["name"])))
                           for q in arrays_kw)
         rich = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s blk_ %s" % (
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
@@ -848,12 +941,14 @@ def method_text(e, m, slot):
     pre = []
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + pre + [
+                # (lane w660: the protocol's Lean name, `size` unless `taken_name` escaped it)
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
     # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
     # fit reads the call's RESULT; every other fit without output answers nothing, as before)
-    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
+    # (lane w620c: another operation answering the model, Python's `return self`, takes this form too)
+    if form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]
@@ -894,8 +989,9 @@ def rich_binder_order(m, binders):
     so a call by name is unchanged."""
     pos = {}
     for k, n in enumerate(m["rich_positional_order"]):
-        pos.setdefault(n if n in ("X", "y") else ident(camel(n)), k)
-    first = {"X", "y", "sampleWeight"} | {ident(camel(a["name"])) for a in m["arrays"] if a["variadic"]}
+        # (audit w660a: the binder `method_binder_map` gave the name, so an escaped one keeps its position)
+        pos.setdefault(n if n in ("X", "y") else ident(binder_any(m, n)), k)
+    first = {"X", "y", "sampleWeight"} | {ident(binder(m, "array", a["name"])) for a in m["arrays"] if a["variadic"]}
 
     def key(item):
         k, text = item
@@ -950,9 +1046,9 @@ def rich_method_text(e, m, slot):
             pname = camel(a["held_by"])
             local = "heldBy%s%s_" % (pname[:1].upper(), pname[1:])
             blocks.append("Runtime.blockMany %s %s" % (key, local))
-            held_by.append((local, ident(camel(a["held_by"]))))
+            held_by.append((local, ident(binder(m, "param", a["held_by"]))))
             continue
-        c = ident(camel(a["name"]))
+        c = ident(binder(m, "array", a["name"]))
         if named:
             args.append("(%s : Array (String × NDArray) := #[])" % c)
             blocks.append("Runtime.blockNamed %s" % c)
@@ -969,7 +1065,7 @@ def rich_method_text(e, m, slot):
             blocks.append("Runtime.blockOne %s %s" % (key, c))
     given = []
     for n in [n for n in names if n in plan.KEYWORD_INPUTS] + scalar_inputs(m):
-        c = ident(camel(n))
+        c = ident(binder(m, "input", n))
         if n == "exog":
             args.append("(exog : Option NDArray := Option.none)")
             given.append('("exog", Runtime.opt exog)')
@@ -977,7 +1073,7 @@ def rich_method_text(e, m, slot):
             args.append("(%s : Arg := .unset)" % c)
             given.append("(%s, %s)" % (lean_string(n), c))
     for q in m["params"]:
-        c = ident(camel(q["name"]))
+        c = ident(binder(m, "param", q["name"]))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
     args = ["(m : %s)" % e["name"]] + rich_binder_order(m, args[1:])
@@ -990,7 +1086,7 @@ def rich_method_text(e, m, slot):
     body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
-                "def size %s : IO Nat := do" % " ".join(args)] + body + [
+                "def %s %s : IO Nat := do" % (m["lean_name"], " ".join(args))] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
     if holds is not None:
         # lane w667: the added arrays kept with the held ones once the call succeeded (a refusal throws first)
@@ -1129,13 +1225,15 @@ def for_in_lines(e, methods):
     if size is None or get is None or input_names(get) or get.get("arrays") or not get.get("params"):
         return []
     name = e["name"]
-    return [doc("`for item in model do`: each item is `model.get i`, i from 0 below `model.size`."),
+    # (lane w660: the protocols' Lean names, `size` / `get` unless `taken_name` escaped one: the same text otherwise)
+    sn, gn = size["lean_name"], get["lean_name"]
+    return [doc("`for item in model do`: each item is `model.%s i`, i from 0 below `model.%s`." % (gn, sn)),
             "instance : ForIn IO %s Value where" % name,
             "  forIn g b f := do",
-            "    let n ← g.size",
+            "    let n ← g.%s" % sn,
             "    let mut acc := b",
             "    for i in [0:n] do  -- driver-loop: over the items",
-            "      match ← f (← g.get (Runtime.intArg i)) acc with",
+            "      match ← f (← g.%s (Runtime.intArg i)) acc with" % gn,
             "      | .done a => return a",
             "      | .yield a => acc := a",
             "    return acc", ""]
@@ -1500,6 +1598,18 @@ def function_text(f, slot):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    one = one_state(f)
+    if one is not None:
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state is the
+        # caller's model of the output's declared class, as Python returns it (`let d ← readH5ad path; d.get ...`); a
+        # list of one was not. Runtime.oneState adopts it once per call (no data copied); its finalizer frees it
+        cls, out_name = one
+        taken = "Runtime.oneState %s (← %s)" % (lean_string(f["path"]), call)
+        text += " Returns its new `%s` as a `%s`." % (out_name, cls or "Estimator")
+        return [doc(text),
+                "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args),
+                                             "Mojolearn.%s" % cls if cls else "Estimator"),
+                "  %s" % ("return ⟨← %s⟩" % taken if cls else taken), ""]
     states = outputs_states(f)
     if states:
         # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
@@ -1542,12 +1652,34 @@ def written_note(spec):
 # nested by the output's name.)
 
 
+#: audit w632a: the classes the estimator parts write (`mojolearn_model`), filled by render: a function answering ONE
+#: new state of one of them returns that class
+CLASSES = set()
+
+
+def one_state(f):
+    """audit w632a: (its class or None, the output's name) when the function's one output is ONE new state (kind
+    "state"); None for any other function. The class is the output's declared class (kind_name) when the estimator
+    parts write it, else None: the generic `Estimator`."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name")
+    return (cls if cls in CLASSES else None), outs[0]["name"]
+
+
 def outputs_states(f):
     """Wrap newly owned state outputs. The result reader returns marked inputs as their original estimators."""
     # (lane thin3-g3, thin2-core rows 16-17: the core answers a state output as (family, handle) rows, plan
     # `state_rows_outputs`; no families output is named)
     rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
         o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
+    # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
+    # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
+    # two numbers, a value no method takes and no one frees. Now stateRows adopts it: the caller's model of the
+    # state's own class (a list of one), as Python's object of that class; once per call, no copy of data
+    rows = list(rows) + [o["name"] for o in f.get("outputs") or []
+                         if o.get("kind") == "state" and o["name"] not in rows]
     states = [lean_string(n) for n in rows]
     # Preserve Runtime.functionStates' calling convention. The packed reader
     # has already resolved any borrowed model from the function's own Kwargs.
@@ -1559,13 +1691,66 @@ def outputs_states(f):
         ", ".join(states), ", ".join(handles))
 
 
-def function_parts(functions):
+def frozen_text(functions, parts):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distributions as
+    Lean structures, one file (Generated/Frozen.lean) importing the function parts: in each module's namespace
+    `structure Frozen` whose fields are the binders the module's functions take after their first (the same names,
+    types and defaults: `{ loc := some l, scale := some s }`, `{ df := d }` for stats.t) and one method per function,
+    `Frozen.cdf (d : Frozen) (x : NDArray)`, the function called with the fields: the same call, so the same answer,
+    bit for bit (`d.cdf x`). Nothing is checked or computed here. "" when no module has a frozen form."""
+    frozen = plan.frozen_modules(functions)
+    if not frozen:
+        return ""
+    out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
+           "-- The frozen distributions (scipy.stats.norm(loc, scale)): a structure of the held arguments per module, "
+           "whose methods call the module's functions.", REGEN]
+    out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
+    for module, (_holds, fs) in frozen.items():
+        ns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
+        fields, names = [], []
+        for what, pname, kind, _spec in fs[0]["lean_signature"][1:]:
+            c = ident(camel(pname))
+            if what == "array" and kind == "required":
+                fields.append("  %s : NDArray" % c)
+            elif what == "array" and kind not in ("named", "list"):
+                fields.append("  %s : Option NDArray := Option.none" % c)
+            elif what == "param":
+                fields.append("  %s : Arg%s" % (c, "" if kind == "required" else " := .unset"))
+            else:
+                raise ValueError("lean_template: %s's frozen form holds %s (%s %s), which a field does not take" % (
+                    module, pname, what, kind))
+            names.append(c)
+        for f in fs:
+            if [ident(camel(s[1])) for s in f["lean_signature"][1:]] != names:
+                raise ValueError("lean_template: %s's functions do not take the same held arguments" % module)
+        out += ["namespace %s" % ns, "",
+                doc("The frozen form of `%s` (scipy.stats' frozen distribution): its fields are the arguments the "
+                    "module's functions take after their first, and each method (%s) is the function of that name "
+                    "called with them (the same call, so the same answer, bit for bit)." % (
+                        module, ", ".join("`Frozen.%s`" % f["lean_name"] for f in fs))),
+                "structure Frozen where"] + fields + ["  kwargs : Kwargs := #[]", ""]
+        for f in fs:
+            own = ident(camel(f["lean_signature"][0][1]))
+            out += [doc("`%s` (Python's `%s`) with the held arguments." % (f["lean_name"], f["path"])),
+                    "def Frozen.%s (d : Frozen) (%s : NDArray) : IO Value :=" % (f["lean_name"], own),
+                    "  _root_.%s.%s %s %s" % (ns, f["lean_name"], own, " ".join(
+                        ["d.%s" % n for n in names] + ["d.kwargs"])), ""]
+        out += ["end %s" % ns, ""]
+    return "\n".join(out)
+
+
+def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
-                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime", ""]
+                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime"]
+        if any((one_state(f) or (None,))[0] for f in functions[k:k + FUNCTIONS_PER_FILE]):
+            # audit w632a: a function of this part returns a class (one_state): the estimator parts that declare the
+            # classes (they import the runtime only, so no cycle), as Constructors.lean imports them
+            out += ["import Mojolearn.Generated.%s" % m for m in eparts]
+        out.append("")
         current = None
         for f in functions[k:k + FUNCTIONS_PER_FILE]:
             ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
@@ -1798,6 +1983,14 @@ def identifiers(plans):
         yield "namespace:" + fns, "function", f["path"] or f["name"], f["lean_name"]
         for _, pname, _, _ in f["lean_signature"]:
             yield "def:%s.%s" % (fns, f["lean_name"]), "param", pname, ident(camel(pname))
+    # lane w656 (T9): each frozen distribution's structure, its fields and methods (`frozen_text`)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        fns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
+        yield "namespace:" + fns, "type", module + ".Frozen", "Frozen"
+        for _, pname, _, _ in fs[0]["lean_signature"][1:]:
+            yield "structure:%s.Frozen" % fns, "field", pname, ident(camel(pname))
+        for f in fs:
+            yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
     # the constants (constants_text's offer: a refused one is not written)
     taken = {}
     for f in functions:
@@ -1992,6 +2185,20 @@ def digestOf (name part : String) (v : Value) : IO Unit := do
     | .error t => refusedLine name part t
   | other => refusedLine name part s!"the answer is {other}, not an array of its stored dtype"
 
+/-- (lane w669) A list of str (a text column's answer, `Value.texts`): handed to digest as that list, its TEXT array
+(`NDArray.ofStrings`: the core's text digest, the same in every language); the line's dtype word TEXT and rows x cols
+its count x 1. -/
+def digestTexts (name part : String) (v : Value) : IO Unit := do
+  match v with
+  | .texts xs =>
+    match NDArray.ofStrings xs with
+    | .ok a =>
+      match textOf (← Mojolearn.digest (.array a)) with
+      | .ok t => line name part s!"{t}\tTEXT\t{xs.size}x1"
+      | .error t => refusedLine name part t
+    | .error t => refusedLine name part t
+  | other => refusedLine name part s!"the answer is {other}, not a list of str"
+
 def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit : Bool) (X : NDArray)
     (y : Option NDArray) (method : Option String) : IO Unit := do
   ran.modify (· + 1)
@@ -2009,6 +2216,32 @@ def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit 
     | Option.none => pure ()
   catch e => refusedLine name part (toString e)
 
+/-- lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+(Runtime.attr, the core's one attribute answer: a dense attribute its array, a composed one a `Value.fields` by Python
+name), each listed (field, part) digested -/
+def attributeCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (X : NDArray) (y : Option NDArray)
+    (attr : String) (fields : Array (String × String)) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let m ← Runtime.construct cls values Option.none
+    let _ ← Runtime.call m Runtime.noSlot "fit" (Option.some X) y Option.none #[]
+    line name "state" (← Runtime.digest m 0)
+    let first := (fields[0]?.map (·.2)).getD attr
+    try
+      let v ← Runtime.attr m attr
+      for (field, part) in fields do
+        if field == attr then
+          digestOf name part v
+        else
+          match v with
+          | .fields fs =>
+            match fs.find? (·.1 == field) with
+            | Option.some (_, x) => digestOf name part x
+            | Option.none => refusedLine name part s!"the attribute's answer has no field {field}"
+          | other => refusedLine name part s!"the attribute is {other}, not fields by name"
+    catch e => refusedLine name first (toString e)
+  catch e => refusedLine name "state" (toString e)
+
 def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × Option NDArray))
     (values : Kwargs) : IO Unit := do
   ran.modify (· + 1)
@@ -2020,6 +2253,29 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
       | x => x
     digestOf name output out
   catch e => refusedLine name output (toString e)
+
+-- lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+-- (DLPackTensor.lend), given as itself (NDArray.ofDLPack, the direct form) to the same call; each tensor freed once
+-- after it (DLPackTensor.free). A lend the core refuses is the case's REFUSED line.
+def dlpackFunctionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × NDArray))
+    (values : Kwargs) : IO Unit := do
+  -- (lane w691a: `try` / `catch` with a `let mut` set in the catch, the forms test's form (StubForms.lean "a count read
+  -- exactly"); was `try ... finally` inside `do`, used nowhere else here. functionCase catches its own refusals, so only
+  -- a lend is caught; a tensor lent before a refused lend is freed by its finalizer)
+  let mut lent : Array (String × DLPackTensor) := #[]
+  let mut refusal : Option String := Option.none
+  try
+    for (k, a) in arrays do
+      lent := lent.push (k, ← DLPackTensor.lend a)
+  catch e =>
+    refusal := Option.some (toString e)
+  match refusal with
+  | Option.some why =>
+    ran.modify (· + 1)
+    refusedLine name output why
+  | Option.none =>
+    functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
+    for (_, t) in lent do DLPackTensor.free t
 
 def main : IO UInt32 := do
   IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
@@ -2065,27 +2321,147 @@ def cross_language_lean(plans):
     out += ["", "The Lean case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every",
             "case of tools/ops/cross_language_cases.txt through the installed package; one line per digest. Serial by",
             "nature: one case after another over one library load.", "-/"]
-    out += CROSS_LANGUAGE_LEAN.split("\n")
+    # (lane w651) the state cases' functions go before main; main calls them after the other cases
+    defs, calls = _xl_states_lean(plans)
+    head, sep, tail = CROSS_LANGUAGE_LEAN.partition("def main : IO UInt32 := do")
+    out += (head + "\n".join(defs) + ("\n\n" if defs else "") + sep + tail).split("\n")
     for c in cases:
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             y = "Option.none"
             if c["y"] is not None:
                 form, data = c["y"]
                 y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
+            # (lane w620c) a rank-3 X: an NDArray of shape #[rows, steps, features] (the runtime passes it as one
+            # rank-3 strided descriptor)
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attributeCase` above, (field, part) per listed field
+                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(cross_language.attribute_part(
+                    c["attribute"], f))) for f in c["attribute_fields"])
+                out.append("  attributeCase ran %s %s %s %s %s %s %s" % (
+                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, _lean_bytes("F32", xshape, xdata),
+                    y, lean_string(c["attribute"]), fields))
+                continue
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
-                _lean_bytes("F32", (rows, cols), xdata), y,
+                _lean_bytes("F32", xshape, xdata), y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
+        elif c.get("dlpack"):
+            # lane w691 (the CPU DLPack element): `dlpackFunctionCase` above, the same arrays lent as tensors
+            arrays = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(k), _lean_bytes(d, s, data))
+                                         for k, d, s, data, _p in c["arrays"])
+            out.append("  dlpackFunctionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
+                                                             lean_string(c["output_name"]), arrays, kwargs))
         else:
             arrays = "#[%s]" % ", ".join("(%s, Option.some %s)" % (lean_string(k), _lean_bytes(d, s, data))
                                          for k, d, s, data, _p in c["arrays"])
             out.append("  functionCase ran %s %s %s %s %s" % (lean_string(c["case"]), lean_string(c["path"]),
                                                        lean_string(c["output_name"]), arrays, kwargs))
+    out += calls
     out += ["  IO.println s!\"XLANG_END\\t{← ran.get}\"", "  return 0", ""]
     return "\n".join(out)
+
+
+def _xl_states_lean(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Lean runner, as a Lean
+    user writes them: `let d ← SingleCellData.new`, `SingleCellData.set d X (slot := ..) (key := ..)`, the generated
+    writeH5ad / `let back ← Adapters.H5ad.readH5ad (path := p)` (the container it returns), `SingleCellData.get back
+    ..` and its data field; `let p ← importModel (source := ..)`, `ImportedProgram.run p #[(input, x)]` and the first
+    item of its per-output list. The names are the ones this template offers (lean_offered, lean_functions); the h5ad
+    file goes in a directory the runner makes (IO.FS.createDirAll) and removes. (defs before main, calls in main)."""
+    import struct
+    states = cross_language.state_cases(plans)
+    if not states:
+        return [], []
+    estimators, _left = lean_offered(plans)
+    classes = [e for e in estimators if not e.get("named_ctor")]
+    functions, _fleft = lean_functions(plans, module_namespaces(plans, classes), classes)
+    by_path = {f["path"]: f for f in functions}
+    offered = {e["name"]: {m["name"]: m["lean_name"] for m in e.get("offered_methods") or []} for e in classes}
+
+    def fn(path):
+        f = by_path[path]
+        return "Mojolearn." + ("%s." % f["lean_namespace"] if f["lean_namespace"] else "") + f["lean_name"]
+
+    def text(s):
+        return "(Arg.given (.text %s))" % lean_string(s)
+
+    # (audit w651a: the answers read with the runtime's own readers, Mojolearn.Value.field? (a field of several
+    # outputs' `.fields`) and Value.items? (a list's or tuple's items); deleted: the runner's fieldOf / firstItem, a
+    # second copy of them)
+    defs, calls = ["/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a "
+                   "method on it -/"], []
+    for k, c in enumerate(states):
+        if c["form"] == "h5ad":
+            m = offered.get("SingleCellData") or {}
+            if "set" not in m or "get" not in m or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no SingleCellData set / get, "
+                                                       "writeH5ad, readH5ad or adapters.single_cell.run"))
+                continue
+            parts = c["elements"]
+            name = lean_string(c["case"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)",
+                     "  let dir : System.FilePath := s!\"xlang_state_{← IO.monoNanosNow}\"",
+                     "  let parts : Array String := #[%s]" % ", ".join(lean_string(p[6]) for p in parts),
+                     "  try", "    IO.FS.createDirAll dir", "    let d ← Mojolearn.SingleCellData.new"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is Lean's own Array String, packed once (NDArray.ofStrings: the TEXT
+                # array)
+                given = ("(← IO.ofExcept (NDArray.ofStrings #[%s]))" % ", ".join(lean_string(v) for v in data)
+                         if dtype == cross_language.TEXT_DTYPE else _lean_bytes(dtype, (rows, cols), data))
+                defs.append("    let _ ← Mojolearn.SingleCellData.%s d %s (slot := %s) (key := %s)" % (
+                    m["set"], given, text(slot), text(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            defs += ["    let _ ← %s (function := Arg.given (.text %s)) (arguments := Arg.given (.text %s)) "
+                     "(container := Arg.given (.estimator d.model))" % (
+                         fn("adapters.single_cell.run"), lean_string(c["step"]["function"]),
+                         lean_string(c["step"]["arguments"]))]
+            defs += ["    let path := (dir / %s).toString" % lean_string(c["file"]),
+                     "    let _ ← %s (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))"
+                     % fn("adapters.h5ad.write_h5ad"),
+                     "    let back ← %s (path := Arg.given (.text path))" % fn("adapters.h5ad.read_h5ad"),
+                     "    IO.FS.removeDirAll dir"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer (Value.texts) digested as that list (digestTexts)
+                defs += ["    try",
+                         # (get's several outputs are one Value.fields: its data field by name)
+                         "      let got ← Mojolearn.SingleCellData.%s back (slot := %s) (key := %s)" % (
+                             m["get"], text(slot), text(key)),
+                         "      %s %s %s ((Value.field? got %s).getD Value.none)" % (
+                             "digestTexts" if dtype == cross_language.TEXT_DTYPE else "digestOf",
+                             name, lean_string(part), lean_string(c["get_output"])),
+                         "    catch e => refusedLine %s %s (toString e)" % (name, lean_string(part))]
+            defs += ["  catch e =>", "    try IO.FS.removeDirAll dir catch _ => pure ()",
+                     "    for part in parts do", "      refusedLine %s part (toString e)" % name, ""]
+        else:
+            m = offered.get("ImportedProgram") or {}
+            if "run" not in m or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the Lean adapter offers no importModel or ImportedProgram run"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            b = list(struct.pack("<f", float(c["fill"])))
+            name, part = lean_string(c["case"]), lean_string(c["output"])
+            defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)", "  try",
+                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"])),
+                     # (every element `fill`: the input's float32 bytes, the same in every layout)
+                     "    let mut b := ByteArray.empty",
+                     "    for _ in [0:%d] do" % count,
+                     "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
+                     "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
+                     # (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
+                     # itself): its first item is the model's one output)
+                     "    let answer ← Mojolearn.ImportedProgram.%s p #[(%s, x)]" % (m["run"], lean_string(c["input"])),
+                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" % (name, part),
+                     "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
+        calls.append("  stateCase%d ran" % k)
+    return defs, calls
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -2099,7 +2475,12 @@ def render(manifest, conformance, function_conformance=None):
     functions, fleft = lean_functions(plans, namespaces, classes)
     constants, cleft = constants_text(plans, namespaces, functions, classes)
     eparts = estimator_parts(estimators)
-    fparts = function_parts(functions)
+    CLASSES.clear()
+    CLASSES.update(e["name"] for e in classes)  # (audit w632a: the classes the estimator parts write)
+    fparts = function_parts(functions, list(eparts))
+    frozen = frozen_text(functions, list(fparts))
+    if frozen:
+        fparts["Frozen"] = frozen  # lane w656 (T9): after every function part, which it imports
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"

@@ -1,5 +1,5 @@
 function varargout = upfirdn(varargin)
-%UPFIRDN  Upsample, FIR filter and downsample (scipy.signal.upfirdn).
+%UPFIRDN  Upsample, FIR filter and downsample (scipy.signal.upfirdn). The signal and the result are float32, each output summed in one fixed order (SciPy answers in the inputs' type, float64 for float64).
 %   [y] = mojolearn.signal.upfirdn(h, x, up, down, axis, mode, cval, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     h: an array (F64).

@@ -1,0 +1,14 @@
+diff --git a/kde/impl/neighbors/kernel_density.mojo b/kde/impl/neighbors/kernel_density.mojo
+--- a/kde/impl/neighbors/kernel_density.mojo
++++ b/kde/impl/neighbors/kernel_density.mojo
+@@ -714,8 +714,9 @@ def log_kernel_norm_identical(kernel: Int, h: Float32, d: Int) raises -> Float32:
+     var d32 = Float32(d)
+     var factor: Float32
+     if kernel == KDE_KERNEL_GAUSSIAN:
++        # SABOTAGE (w668-kde-gaussian-norm-half): the gaussian normalization's 0.5 left out, d log(2 pi) for d / 2 log(2 pi) (the one log_kernel_norm both columns read)
+         factor = ftz(
+-            ftz(Float32(0.5) * d32) * identical_log(ftz(Float32(2.0) * Float32(pi)))
++            d32 * identical_log(ftz(Float32(2.0) * Float32(pi)))
+         )
+     elif kernel == KDE_KERNEL_TOPHAT:
+         factor = _log_vn_identical(d)

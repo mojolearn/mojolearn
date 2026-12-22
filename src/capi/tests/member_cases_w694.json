@@ -1,0 +1,25 @@
+{
+ "source": "lane w694 (2026-12-23): run-fix of the C estimator smoke on macOS arm64 (local units r9). SGD partial_fit (lane w520-s1: every SGD kind serves scikit-learn's partial_fit through mojolearn_member_fit's flags MOJOLEARN_OP_PARTIAL_FIT; the smoke's fam2a method loop had sent it as a member call). Judged by scikit-learn 1.9.1's rule worked by hand (sklearn/linear_model/_stochastic_gradient.py: fit runs `_partial_fit(..., max_iter)` from zero coefficients, partial_fit runs `_partial_fit(..., max_iter=1)` from the fitted ones with the update count t_ continued; no reference run): with shuffle=False the rows are visited in the same order, so two partial_fit calls on X are the two epochs of fit(X, max_iter=2). EXACT: t_, the update count, 1 + 2 n = 25 either way. TO A TOLERANCE: coef_ and intercept_, because each call ends with the WeightVector's reset_wscale (coef = wscale * v, x_linear/sgd.mojo), one rounding the one fit makes once and the two calls twice; tol stays 1e-3 (no early stop is possible in two epochs: n_iter_no_change is 5).",
+ "cases": [
+    {"name": "sgd_regressor_two_partial_fits_are_two_epochs",
+     "fixture": "lane w694, worked by hand (scikit-learn 1.9.1 SGDRegressor fit / partial_fit, see source): SGDRegressor(max_iter=2, shuffle=False, random_state=0).fit on the shared 12 x 3 X with y = 0 .. 11; a second SGDRegressor(shuffle=False, random_state=0) given partial_fit(X, y) twice holds the same t_ (25) and, to the reset rounding, the same coef_ and intercept_",
+     "estimator": "SGDRegressor",
+     "construct": [{"param": "max_iter", "kind": "int", "value": 2}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"attribute": "t_", "expect": [{"values": [25.0]}]},
+       {"attribute": "coef_", "as": "$w"},
+       {"attribute": "intercept_", "as": "$b"},
+       {"make": {"estimator": "SGDRegressor", "construct": [{"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$p"},
+       {"method": "partial_fit", "on": "$p", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                                      {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"attribute": "t_", "on": "$p", "expect": [{"values": [13.0]}]},
+       {"method": "partial_fit", "on": "$p", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                                      {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
+       {"attribute": "t_", "on": "$p", "expect": [{"values": [25.0]}]},
+       {"attribute": "coef_", "on": "$p", "expect": [{"of": "coef_", "same_as": "$w.coef_", "rtol": 1e-5, "tolerance": 1e-6}]},
+       {"attribute": "intercept_", "on": "$p", "expect": [{"of": "intercept_", "same_as": "$b.intercept_", "rtol": 1e-5, "tolerance": 1e-6}]}
+     ]}
+ ]
+}

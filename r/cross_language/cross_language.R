@@ -54,6 +54,14 @@ answer_line <- function(name, part, v, dtype) {
   line(name, part, paste0(as_text(digest(a)), "\t", word_of(a), "\t", shape_of(a), held))
 }
 
+# (lane w669) a list of str (a text column's answer, R's character vector): digested as that vector (the core's
+# text digest, the same in every language); its dtype word TEXT and rows x cols its count x 1. (lane w675)
+# as.array: a vector of ONE string is a list of one only with a dim (R's rule for a length-one vector)
+text_line <- function(name, part, v) {
+  v <- as.character(v)
+  line(name, part, paste0(as_text(digest(as.array(v))), "\tTEXT\t", length(v), "x1"))
+}
+
 run <- 0L
 
 estimator <- function(name, make, fit, X, y, method, call, dtype) {
@@ -68,6 +76,22 @@ estimator <- function(name, make, fit, X, y, method, call, dtype) {
     if (!is.null(method)) {
       part <- method
       answer_line(name, method, call(m, X), dtype)
+    }
+  }, error = function(e) refused(name, part, e))
+}
+
+attribute_case <- function(name, make, X, y, attr, fields, parts, dtypes) {
+  run <<- run + 1L
+  part <- "state"
+  tryCatch({
+    m <- make()
+    m <- if (is.null(y)) fit(m, X) else fit(m, X, y)
+    line(name, "state", fitted_digest(m))
+    part <- parts[[1L]]
+    v <- mojolearn:::attribute(m, attr)
+    for (k in seq_along(fields)) {
+      part <- parts[[k]]
+      answer_line(name, part, if (identical(fields[[k]], attr)) v else v[[fields[[k]]]], dtypes[[k]])
     }
   }, error = function(e) refused(name, part, e))
 }
@@ -112,6 +136,10 @@ status <- tryCatch({
   estimator("scvi", function() mojolearn:::scvi(n_hidden = 8L, n_latent = 2L, max_epochs = 2L, batch_size = 6L, random_state = 0L), TRUE, matrix(c(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
   # ridge
   estimator("ridge", function() mojolearn:::ridge(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
+  # ridge_coef
+  attribute_case("ridge_coef", function() mojolearn:::ridge(), matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "coef_", c("coef_"), c("coef_"), c("F32"))
+  # hmm_monitor
+  attribute_case("hmm_monitor", function() mojolearn:::gaussian_hmm(), matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "monitor_", c("history"), c("monitor_.history"), c("F64"))
   # huber
   estimator("huber", function() mojolearn:::huber_regressor(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
   # omp
@@ -138,6 +166,8 @@ status <- tryCatch({
   estimator("factor_analysis", function() mojolearn:::factor_analysis(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # kernel_pca
   estimator("kernel_pca", function() mojolearn:::kernel_pca(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
+  # umap
+  estimator("umap", function() mojolearn:::umap(n_neighbors = 5L, target_metric = "l2", n_epochs = 32L), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # standard_scaler
   estimator("standard_scaler", function() mojolearn:::standard_scaler(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
   # robust_scaler
@@ -146,8 +176,16 @@ status <- tryCatch({
   estimator("pls", function() mojolearn:::pls_regression(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "predict", function(m, X) predict(m, X), "F32")
   # combat
   estimator("combat", function() mojolearn:::com_bat(batch_col = 0L), TRUE, matrix(c(0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5), nrow = 12, ncol = 4, byrow = TRUE), NULL, "transform", function(m, X) transform(m, X), "F32")
+  # spoc
+  estimator("spoc", function() mojolearn:::s_po_c(), TRUE, aperm(array(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), dim = c(3, 1, 12)), c(3, 2, 1)), c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0), "transform", function(m, X) transform(m, X), "F32")
+  # sgd
+  estimator("sgd", function() mojolearn:::sgd_classifier(store_history = TRUE, max_iter = 8L, random_state = 0L), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), c(0L, 0L, 0L, 0L, 0L, 0L, 1L, 1L, 1L, 1L, 1L, 1L), "decision_function", function(m, X) decision_function(m, X), "F32")
   # ledoit_wolf
   estimator("ledoit_wolf", function() mojolearn:::ledoit_wolf(), TRUE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
+  # cholesky
+  estimator("cholesky", function() mojolearn:::cholesky(), TRUE, matrix(c(4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0), nrow = 3, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
+  # page_rank
+  estimator("page_rank", function() mojolearn:::page_rank(), TRUE, matrix(c(4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0), nrow = 3, ncol = 3, byrow = TRUE), NULL, NULL, NULL, NULL)
   # imported_tree
   estimator("imported_tree", function() mojolearn:::imported_tree_model(model_str = "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"), FALSE, matrix(c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0), nrow = 12, ncol = 3, byrow = TRUE), NULL, "predict", function(m, X) predict(m, X), "F32")
   # imported_lightgbm
@@ -177,6 +215,8 @@ end of trees
   estimator("imported_catboost", function() mojolearn:::imported_tree_model(model_str = "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"), FALSE, matrix(c(-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25), nrow = 12, ncol = 1, byrow = TRUE), NULL, "predict", function(m, X) predict(m, X), "F32")
   # lm_embedding
   function_case("lm_embedding", "y", function() mojolearn:::training$embedding_forward(weight = matrix(c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0), nrow = 3, ncol = 2, byrow = TRUE), ids = c(2L, 0L)), "F32")
+  # lm_rms_norm
+  function_case("lm_rms_norm", "y", function() mojolearn:::training$rms_norm_forward(x = matrix(c(1.0, 1.0), nrow = 1, ncol = 2, byrow = TRUE), weight = c(2.0, 3.0), eps = 0.0), "F32")
   # lm_linear
   function_case("lm_linear", "y", function() mojolearn:::training$linear_forward(a = matrix(c(1.0, 2.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 1.0, 2.0, 0.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # layer_norm
@@ -184,7 +224,7 @@ end of trees
   # gcn_conv
   function_case("gcn_conv", "y", function() mojolearn:::neuralops$gcn_conv(x = matrix(c(1.0, 1.0), nrow = 2, ncol = 1, byrow = TRUE), edge_index = matrix(c(0L, 1L), nrow = 2, ncol = 1, byrow = TRUE), weight = matrix(c(1.0), nrow = 1, ncol = 1, byrow = TRUE), normalize = FALSE), "F32")
   # spectral_conv1d
-  function_case("spectral_conv1d", "y", function() mojolearn:::neuralops$spectral_conv1d(x = matrix(c(1.0, 3.0), nrow = 1, ncol = 2, byrow = TRUE), weight = matrix(c(1.0, 0.0), nrow = 1, ncol = 2, byrow = TRUE)), "F32")
+  function_case("spectral_conv1d", "y", function() mojolearn:::neuralops$spectral_conv1d(x = aperm(array(c(1.0, 3.0), dim = c(2, 1, 1)), c(3, 2, 1)), weight = aperm(array(c(1.0, 0.0), dim = c(2, 1, 1, 1)), c(4, 3, 2, 1))), "F32")
   # cumsum
   function_case("cumsum", "result", function() mojolearn:::cumsum_(a = c(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0)), "F32")
   # linkage
@@ -193,6 +233,53 @@ end of trees
   function_case("inverse", "ainv", function() mojolearn:::linalg$inv(a = matrix(c(1.0, 2.0, 3.0, 4.0), nrow = 2, ncol = 2, byrow = TRUE)), "F32")
   # cumulative_trapezoid
   function_case("cumulative_trapezoid", "res", function() mojolearn:::integrate_fns$cumulative_trapezoid(y = c(1.0, 2.0, 3.0, 5.0), x = c(0.0, 2.0, 6.0, 7.0), initial = 0.0), "F64")
+  # cumulative_trapezoid_dlpack
+  function_case("cumulative_trapezoid_dlpack", "res", function() { ts <- list(y = mojolearn::dlpack_lend(c(1.0, 2.0, 3.0, 5.0)), x = mojolearn::dlpack_lend(c(0.0, 2.0, 6.0, 7.0))); on.exit(lapply(ts, mojolearn::dlpack_free)); mojolearn:::integrate_fns$cumulative_trapezoid(y = ts[["y"]], x = ts[["x"]], initial = 0.0) }, "F64")
+  # heat
+  function_case("heat", "u", function() mojolearn:::pde$heat(u0 = c(0.0, 1.0, 0.0), diffusivity = 1.0, dt = 0.1, steps = 1L), "F32")
+  # simulate_gbm
+  function_case("simulate_gbm", "paths", function() mojolearn:::mcrisk$simulate_gbm(S0 = 1.0, mu = 0.25, sigma = 0.5, T = 1.0, n_steps = 2L, n_paths = 2L, random_state = 3L), "F32")
+  # state_h5ad_round_trip
+  run <- run + 1L
+  local({
+    dir <- tempfile("xlang_state_")
+    back <- tryCatch({
+      if (!dir.create(dir)) stop("no temporary directory")
+      d <- mojolearn:::single_cell_data()
+      set(d, slot = "X", key = "", data = as_float32(matrix(c(1.0, 2.5, -3.0, 4.0, 0.0, 6.25), nrow = 1, ncol = 6, byrow = TRUE)))
+      set(d, slot = "obsm", key = "X_pca", data = matrix(c(0.5, -1.5), nrow = 1, ncol = 2, byrow = TRUE))
+      set(d, slot = "layers", key = "counts", data = as_float32(matrix(c(1.0, 0.0, 2.0, 0.0, 3.0, 0.0), nrow = 1, ncol = 6, byrow = TRUE)))
+      set(d, slot = "var", key = "gene_name", data = c("a", "bb", "", "ccc", "dddd", "eeeee"))
+      set(d, slot = "obs", key = "label", data = c("only"))
+      mojolearn:::adapters_single_cell$run("pp.normalize_total", "{\"target_sum\": 12.0, \"layer\": \"counts\"}", d)
+      path <- file.path(dir, "xlang_round_trip.h5ad")
+      mojolearn:::adapters_h5ad$write_h5ad(filepath = path, adata = d)
+      mojolearn:::adapters_h5ad$read_h5ad(path = path)
+    }, error = function(e) {
+      refused("state_h5ad_round_trip", "X", e)
+      refused("state_h5ad_round_trip", "obsm.X_pca", e)
+      refused("state_h5ad_round_trip", "layers.counts", e)
+      refused("state_h5ad_round_trip", "var.gene_name", e)
+      refused("state_h5ad_round_trip", "obs.label", e)
+      NULL
+    }, finally = unlink(dir, recursive = TRUE))
+    if (!is.null(back)) {
+      tryCatch(answer_line("state_h5ad_round_trip", "X", get_model(back, slot = "X", key = "")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "X", e))
+      tryCatch(answer_line("state_h5ad_round_trip", "obsm.X_pca", get_model(back, slot = "obsm", key = "X_pca")[["data"]], "F64"), error = function(e) refused("state_h5ad_round_trip", "obsm.X_pca", e))
+      tryCatch(answer_line("state_h5ad_round_trip", "layers.counts", get_model(back, slot = "layers", key = "counts")[["data"]], "F32"), error = function(e) refused("state_h5ad_round_trip", "layers.counts", e))
+      tryCatch(text_line("state_h5ad_round_trip", "var.gene_name", get_model(back, slot = "var", key = "gene_name")[["data"]]), error = function(e) refused("state_h5ad_round_trip", "var.gene_name", e))
+      tryCatch(text_line("state_h5ad_round_trip", "obs.label", get_model(back, slot = "obs", key = "label")[["data"]]), error = function(e) refused("state_h5ad_round_trip", "obs.label", e))
+    }
+  })
+  # state_import_model
+  run <- run + 1L
+  tryCatch({
+    p <- mojolearn:::import_model(source = "mnist-12-opset13.onnx")
+    x <- as_float32(array(0.5, dim = c(1, 1, 28, 28)))
+    answer <- run(p, arrays = list(Input3 = x))
+    # (the per-output list's first item; one array answered as itself)
+    answer_line("state_import_model", "Plus214_Output_0", if (is.list(answer)) answer[[1L]] else answer, "F32")
+  }, error = function(e) refused("state_import_model", "Plus214_Output_0", e))
   cat("XLANG_END\t", run, "\n", sep = "")
   0L
 }, error = function(e) {

@@ -1,0 +1,26 @@
+diff --git a/x_decomp/lda_fit.mojo b/x_decomp/lda_fit.mojo
+--- a/x_decomp/lda_fit.mojo
++++ b/x_decomp/lda_fit.mojo
+@@ -125,7 +125,8 @@
+         else:
+             var ss = k.zeros(0, 0)
+             _ = e_step(k, X, ED, nc, a, True, True, draw, ss)
+-            C = k.ew1(OP_ADDS, ss, a.topic_prior)
++            # SABOTAGE (w674-lda-mstep-prior-doubled): the batch M-step adds the topic-word prior twice (the host column)
++            C = k.ew1(OP_ADDS, ss, 2.0 * a.topic_prior)
+             ED = k.ew1(OP_EXP, dirichlet2(k, C), 0.0)
+             nbi += 1
+         if a.evaluate_every > 0 and i % a.evaluate_every == 0:
+diff --git a/x_decomp/lda_fit_dev.mojo b/x_decomp/lda_fit_dev.mojo
+--- a/x_decomp/lda_fit_dev.mojo
++++ b/x_decomp/lda_fit_dev.mojo
+@@ -124,7 +124,8 @@
+         else:
+             var ss = k.zeros(0, 0)
+             _ = e_step_dev(k, X, ED, nc, a, True, True, draw, ss)
+-            C = k.ew1(OP_ADDS, ss, a.topic_prior)
++            # SABOTAGE (w674-lda-mstep-prior-doubled): the batch M-step adds the topic-word prior twice (the device column)
++            C = k.ew1(OP_ADDS, ss, 2.0 * a.topic_prior)
+             ED = k.ew1(OP_EXP, dirichlet2_dev(k, C), 0.0)
+             nbi += 1
+         if a.evaluate_every > 0 and i % a.evaluate_every == 0:

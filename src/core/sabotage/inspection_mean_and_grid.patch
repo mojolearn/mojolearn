@@ -1,0 +1,16 @@
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -290,5 +290,5 @@
+         for r in range(repeats):  # small-loop(the repeats, in order)
+             total += importances[c * repeats + r]
+-        var mean = total / Float64(repeats)
++        var mean = total / Float64(repeats + 1)  # SABOTAGE inspection-mean-and-grid (lane w654b): permutation_importance's mean over one repeat too many (host, both columns)
+         var spread = Float64(0.0)
+         for r in range(repeats):  # small-loop(the repeats, in order)
+@@ -430,5 +430,5 @@
+     var method = q[12]
+     var kind = q[13]
+-    var resolution = q[18]
++    var resolution = q[18] - 1  # SABOTAGE inspection-mean-and-grid (lane w654b): partial_dependence's grid one point short (host, both columns)
+     if role == SCHEMA_ESTIMATOR_REGRESSOR and response != 0:
+         raise Error("ValueError: The response_method parameter is ignored for regressors and must be 'auto'.")

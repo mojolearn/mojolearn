@@ -1,0 +1,169 @@
+{
+ "source": "lane w643 (2026-12-23; class C of docs/plans/refused_params_2026-12-23.tsv): one case per family whose parameters that do not change the result (verbose, n_jobs, copy_X, copy_X_train, memory, show_progress, KernelDensity's tree tolerances) are now accepted: the estimator made with them fits the same model as without them, one digest on an identical column; worked by reasoning, no reference run (a parameter that changes nothing gives the default's bits)",
+ "cases": [
+  {"name": "w643_lasso_copy_x_false", "column": "identical",
+   "fixture": "Lasso(alpha 0.1, copy_X=False) and Lasso(alpha 0.1) on the shared 12 x 3 fixture, y 0..11: one digest (the fit never writes X)",
+   "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "copy_X", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643a_lasso_precompute_true_too_wide",
+   "fixture": "audit w643a: Lasso(precompute=True) on a 2 x 257 X, one column more than the Gram sweeps' one block holds (solver/impl/cd_gram_rule.mojo CD_IDN_GRAM_KERNEL_MAX_COLS), is refused at the fit (x_linear/cd_member.mojo `cd_precompute_refusal`), never sent to the row sweeps silently; precompute='auto' fits the same X",
+   "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "precompute", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 257], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [2], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 1}}],
+      "refusal": {"contains": "precompute=True runs the Gram-matrix coordinate descent, which holds up to 256 features"}},
+     {"make": {"estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "precompute", "kind": "str", "value": "auto"}]}, "as": "$a"},
+     {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 257], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [2], "fill": {"rule": "lcg", "seed": 8, "lo": 0, "hi": 1}}]}
+   ]},
+  {"name": "w643b_nystroem_kernel_params", "column": "identical",
+   "fixture": "lane w643b (class A: Nystroem kernel_params, scikit-learn 1.9.1 Nystroem._get_kernel_params): Nystroem(kernel='poly', n_components=8, random_state=0, kernel_params={'gamma': 0.5, 'degree': 2, 'coef0': 0.25, 'other': 7}) and Nystroem(kernel='poly', n_components=8, random_state=0, gamma=0.5, degree=2, coef0=0.25) transform the same 16 x 3 rows: one digest (the dict's keywords are the parameters when those are None; a key the kernel does not take changes nothing); then gamma=1.0 given explicitly wins over the dict's 0.5: the digest of Nystroem(gamma=1.0, degree=2, coef0=0.25), worked by reasoning from scikit-learn's rule",
+   "estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "kernel_params", "kind": "dict", "dict": {"gamma": 0.5, "degree": 2.0, "coef0": 0.25, "other": 7.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.5}, {"param": "degree", "kind": "int", "value": 2}, {"param": "coef0", "kind": "float", "value": 0.25}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "kernel_params", "kind": "dict", "dict": {"gamma": 0.5, "degree": 2.0, "coef0": 0.25}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$w", "as": "$dw"},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "degree", "kind": "int", "value": 2}, {"param": "coef0", "kind": "float", "value": 0.25}]}, "as": "$u"},
+     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$u", "expect": [{"of": "digest", "same_as": "$dw.digest"}]}
+   ]},
+  {"name": "w643b_kernel_ridge_kernel_params_named_kernel", "column": "identical",
+   "fixture": "lane w643b (scikit-learn 1.9.1 kernel_ridge.py:167-172: a named kernel takes gamma, degree and coef0, never kernel_params): KernelRidge(kernel='rbf', kernel_params={'gamma': 9.0}) and KernelRidge(kernel='rbf') on the same 16 x 3 rows: one digest",
+   "estimator": "KernelRidge", "construct": [{"param": "kernel", "kind": "str", "value": "rbf"}, {"param": "kernel_params", "kind": "dict", "dict": {"gamma": 9.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [16], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "KernelRidge", "construct": [{"param": "kernel", "kind": "str", "value": "rbf"}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [16], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643b_spectral_kernel_words_rbf", "column": "identical",
+   "fixture": "lane w643b (scikit-learn 1.9.1 cluster/_spectral.py:728-734: degree, coef0 and kernel_params reach pairwise_kernels with filter_params=True, which drops them for 'rbf'): SpectralClustering(n_clusters=2, random_state=0, degree=5, coef0=2.5, kernel_params={'zeta': 1.0}) and SpectralClustering(n_clusters=2, random_state=0) on the same 16 x 2 rows: one digest",
+   "estimator": "SpectralClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "degree", "kind": "int", "value": 5}, {"param": "coef0", "kind": "float", "value": 2.5}, {"param": "kernel_params", "kind": "dict", "dict": {"zeta": 1.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 2], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "SpectralClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 2], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_random_forest_n_jobs_verbose", "column": "identical",
+   "fixture": "RandomForestRegressor(n_estimators 3, random_state 0, n_jobs 4, verbose 2) and RandomForestRegressor(n_estimators 3, random_state 0) on the shared fixture: one digest",
+   "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "n_jobs", "kind": "int", "value": 4}, {"param": "verbose", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_isolation_forest_n_jobs_verbose", "column": "identical",
+   "fixture": "IsolationForest(n_estimators 4, max_samples 16, random_state 5, n_jobs 2, verbose 1) and the same without n_jobs and verbose on a 24 x 4 lcg fixture: one digest",
+   "estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_samples", "kind": "int", "value": 16}, {"param": "random_state", "kind": "int", "value": 5}, {"param": "n_jobs", "kind": "int", "value": 2}, {"param": "verbose", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_samples", "kind": "int", "value": 16}, {"param": "random_state", "kind": "int", "value": 5}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_gradient_boosting_verbose", "column": "identical",
+   "fixture": "GradientBoostingRegressor(n_estimators 3, verbose 1) and GradientBoostingRegressor(n_estimators 3) on the shared fixture: one digest",
+   "estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "verbose", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_agglomerative_memory",
+   "fixture": "AgglomerativeClustering(n_clusters 2, linkage 'single', memory 'cache_dir') on the shared fixture: made and fitted (nothing is written), fit_predict splits the two groups as without memory (conv_a's fam2d_two_groups_agglomerative_single)",
+   "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "linkage", "kind": "str", "value": "single"}, {"param": "memory", "kind": "str", "value": "cache_dir"}],
+   "calls": [
+     {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+      "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+   ]},
+  {"name": "w643_svc_verbose", "column": "identical",
+   "fixture": "SVC(verbose True) and SVC() on the shared fixture (codes): one digest",
+   "estimator": "SVC", "construct": [{"param": "verbose", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "SVC"}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_mlp_verbose", "column": "identical",
+   "fixture": "MLPRegressor(hidden_layer_sizes (4,), max_iter 5, random_state 0, verbose True) and the same without verbose on the shared fixture: one digest",
+   "estimator": "MLPRegressor", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": [4]}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "verbose", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "MLPRegressor", "construct": [{"param": "hidden_layer_sizes", "kind": "numbers", "value": [4]}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_gaussian_hmm_verbose", "column": "identical",
+   "fixture": "GaussianHMM(n_components 2, n_iter 5, random_state 0, verbose True) and the same without verbose on csmoke_c's 12-row series: one digest",
+   "estimator": "GaussianHMM", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "verbose", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "GaussianHMM", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_gp_copy_x_train_n_jobs", "column": "identical",
+   "fixture": "GaussianProcessClassifier(max_iter_predict 50, copy_X_train False, n_jobs 2) and GaussianProcessClassifier(max_iter_predict 50) on the shared fixture (codes): one digest; GaussianProcessRegressor(copy_X_train False) fits",
+   "estimator": "GaussianProcessClassifier", "construct": [{"param": "max_iter_predict", "kind": "int", "value": 50}, {"param": "copy_X_train", "kind": "bool", "value": false}, {"param": "n_jobs", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "GaussianProcessClassifier", "construct": [{"param": "max_iter_predict", "kind": "int", "value": 50}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]},
+     {"make": {"estimator": "GaussianProcessRegressor", "construct": [{"param": "copy_X_train", "kind": "bool", "value": false}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]}
+   ]},
+  {"name": "w643_cox_tv_show_progress", "column": "identical",
+   "fixture": "CoxTimeVaryingFitter(penalizer 0.01) fitted on csmoke_a's ten-row start-stop table with show_progress=True and without: one digest (nothing is printed)",
+   "estimator": "CoxTimeVaryingFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.01}],
+   "calls": [
+     {"method": "fit",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 6, "data": [0, 4, 0, 1, 0, 0.5, 4, 9, 1, 1, 1, 0.5, 0, 4, 1, 2, 1, -1.0, 0, 6, 0, 3, 0, 1.5, 0, 3, 0, 4, 0, 0.2, 3, 7, 0, 4, 1, 0.2, 7, 9, 1, 4, 0, 0.2, 0, 5, 1, 5, 0, -0.3, 0, 8, 0, 6, 1, 0.9, 0, 2, 1, 7, 1, -0.7]}],
+      "values": [{"key": "event_col", "kind": "int", "integer": 2}, {"key": "start_col", "kind": "int", "integer": 0},
+                 {"key": "stop_col", "kind": "int", "integer": 1}, {"key": "id_col", "kind": "int", "integer": 3},
+                 {"key": "show_progress", "kind": "bool", "integer": 1}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "CoxTimeVaryingFitter", "construct": [{"param": "penalizer", "kind": "float", "value": 0.01}]}, "as": "$t"},
+     {"method": "fit", "on": "$t",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 6, "data": [0, 4, 0, 1, 0, 0.5, 4, 9, 1, 1, 1, 0.5, 0, 4, 1, 2, 1, -1.0, 0, 6, 0, 3, 0, 1.5, 0, 3, 0, 4, 0, 0.2, 3, 7, 0, 4, 1, 0.2, 7, 9, 1, 4, 0, 0.2, 0, 5, 1, 5, 0, -0.3, 0, 8, 0, 6, 1, 0.9, 0, 2, 1, 7, 1, -0.7]}],
+      "values": [{"key": "event_col", "kind": "int", "integer": 2}, {"key": "start_col", "kind": "int", "integer": 0},
+                 {"key": "stop_col", "kind": "int", "integer": 1}, {"key": "id_col", "kind": "int", "integer": 3}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w643_kernel_density_tree_knobs", "column": "identical",
+   "fixture": "KernelDensity(bandwidth 0.5, atol 0.1, rtol 0.01, breadth_first False, leaf_size 10) and KernelDensity(bandwidth 0.5) on a 24 x 4 lcg fixture: one digest (the exact sum meets every tolerance); atol -1.0 refused at fit in scikit-learn's words",
+   "estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}, {"param": "atol", "kind": "float", "value": 0.1}, {"param": "rtol", "kind": "float", "value": 0.01}, {"param": "breadth_first", "kind": "bool", "value": false}, {"param": "leaf_size", "kind": "int", "value": 10}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]},
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "atol", "kind": "float", "value": -1.0}]}, "as": "$bad"},
+     {"method": "fit", "on": "$bad", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}],
+      "refusal": {"contains": "The 'atol' parameter of KernelDensity must be a float in the range [0, inf)"}}
+   ]}
+ ]
+}

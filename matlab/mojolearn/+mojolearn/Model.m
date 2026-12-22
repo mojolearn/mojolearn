@@ -1189,7 +1189,14 @@ classdef Model < handle
                             models{k} = mojolearn.Model.adopt(rows(k, 2), double(rows(k, 1)), cls, true);
                         end
                     end
-                    outs{i} = models;
+                    if isfield(spec, 'state_one') && any(strcmp(spec.state_one, spec.state_rows{s})) && ...
+                            numel(models) == 1
+                        % audit w632a: a function whose one output is ONE new state (read_h5ad's adata) answers the
+                        % model itself, of its generated class, as Python's does (a cell of one was not)
+                        outs{i} = models{1};
+                    else
+                        outs{i} = models;
+                    end
                 end
             end
             if isfield(spec, 'handle_names')

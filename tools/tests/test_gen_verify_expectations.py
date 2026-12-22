@@ -83,6 +83,27 @@ def test_the_oracle_is_one_leading_entry():
     assert "    lane.expect_tolerances.append(Float64(0.0))" in lines
 
 
+def test_a_named_oracle_judges_that_result_field_whole():
+    # audit w692a (2026-12-23): an estimator lane's oracle that names a RESULT field of its digested call (a conformal
+    # estimator's y_pred_intervals, the call's SECOND field after y_pred) is one values entry of that name (judged
+    # whole by core/verify_run.mojo `_answer_check`), never the leading form; without a name it stays leading
+    lines = T.oracle_lines([0.0, 2.0, 20.0, 22.0], 1e-4, "y_pred_intervals")
+    assert lines[:3] == ['    lane.expect_names.append(String("y_pred_intervals"))',
+                         "    lane.expect_forms.append(%d)" % T.EXPECT_VALUES, "    lane.expect_counts.append(4)"]
+    assert "    lane.expect_values.append(Float64(22.0))" in lines
+    assert "    lane.expect_tolerances.append(Float64(0.0001))" in lines
+    assert lines[-2:] == ["    lane.expect_dtypes.append(-1)", "    lane.expect_ranks.append(-1)"]
+    assert T.oracle_lines([2.0], 0.0, "")[1] == "    lane.expect_forms.append(%d)" % T.EXPECT_LEADING
+    spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_member_schema.py")
+    schema = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(schema)
+    assert schema.lane_expect_oracles([{"values": [1, 2], "atol": 0}, {"name": "indptr", "values": [0, 1], "atol": 0}]) == [
+        {"values": [1.0, 2.0], "atol": 0.0}, {"values": [0.0, 1.0], "atol": 0.0, "name": "indptr"}]
+    assert schema.lane_expect_oracles({"name": "", "values": [1], "atol": 0}) is None
+    assert schema.lane_expect_oracles({"name": "@present", "values": [1], "atol": 0}) is None
+    assert schema.lane_expect_oracles({"name": 3, "values": [1], "atol": 0}) is None
+
+
 def test_a_function_verify_test_carries_its_expect_list():
     # 2026-12-15: a function lane of core/schema/verify_lanes.d with "expect" (a case's expectation list) gets the
     # same statements a case-sourced lane carries, after its call's values and arrays; its expect_source is read for
@@ -122,6 +143,24 @@ def test_a_function_lane_lends_a_strided_array_and_reads_back_what_the_call_wrot
              "arrays": [{"key": "tensor", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 0.0]}]}
     plain_lines = T.verify_function_lanes({"verify_lanes": [plain]}, manifest, {})[0]["lines"]
     assert not any("strided_keys" in x or "written_arrays" in x for x in plain_lines)
+def test_an_after_call_states_its_own_expect_list():
+    # audit w684a (2026-12-23): a function lane whose answer is a STATE (check_cv's splitter) judges the after call run on
+    # it: the after call's "expect" entries come first, each tagged VERIFY_CALL_AFTER - k in expect_calls, and the
+    # lane's own entries after them stay the function call's (-1 past the list's end)
+    split = {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}],
+             "digest": True, "expect": [{"name": "test", "dtype": "I64", "values": [0, 1], "tolerance": 0},
+                                        {"name": "test_ends", "values": [1, 2], "tolerance": 0}]}
+    v = {"values": [{"key": "cv", "kind": "int", "integer": 2}], "state_fields": ["cv"],
+         "after": [{"method": "get_n_splits"}, split]}
+    lines = T.function_verify_lines(v, "identity.t")
+    entries = T.expectation_lines(split["expect"], "x")
+    assert lines[-len(entries) - 2:-2] == entries
+    assert lines[-2:] == ["    lane.expect_calls.append(%d)" % (T.VERIFY_CALL_AFTER - 1)] * 2
+    # no after call states one: the lines are as before (no entry, no expect_calls word)
+    plain = dict(v, after=[{"method": "get_n_splits"}, dict((k, x) for k, x in split.items() if k != "expect")])
+    assert not any(x.startswith("    lane.expect_") for x in T.function_verify_lines(plain, "identity.t"))
+    with pytest.raises(T.TableError, match="nonempty list of expectations"):
+        T.function_verify_lines(dict(v, after=[dict(split, expect=[])]), "identity.t")
 
 
 def _lane(lines, kind=1, src=None):

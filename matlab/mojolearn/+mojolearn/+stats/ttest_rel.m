@@ -1,5 +1,5 @@
 function varargout = ttest_rel(varargin)
-%TTEST_REL  t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).
+%TTEST_REL  t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.
 %   [statistic, pvalue, df, standard_error, estimate] = mojolearn.stats.ttest_rel(a, b, axis, nan_policy, alternative, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).

@@ -376,12 +376,14 @@ centers <- function(.model, ...) UseMethod("centers")
       next
     }
     if (is.character(v) && is.null(dim(v)) && (length(v) != 1L || inherits(v, "mojolearn_texts"))) {
-      # ABI 10 (decision (c)): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's text
-      # classes): the values as they are (the glue packs them once; R's NA refused there); the core checks the kind. A
-      # reserved keyword of texts this runtime adds itself (feature_names_by_name, partial_fit's classes) is marked
-      # "mojolearn_texts" (`.ml_texts`): a list even of one, as no parameter type reads it
-      kinds[i] <- .ml_value_kinds[["texts"]]
+      # ABI 16 (lane w663, task L2): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's
+      # text classes, an index's names) as ONE TEXT COLUMN: the values as they are, packed once by the glue into their
+      # bytes and int64 offsets (`ml_text_column`), width 8 in numbers[i]; the core checks the kind. A reserved keyword
+      # of texts this runtime adds itself (feature_names_by_name, partial_fit's classes) is marked "mojolearn_texts"
+      # (`.ml_texts`): a list even of one, as no parameter type reads it
+      kinds[i] <- .ml_value_kinds[["text_column"]]
       tuples[[i]] <- as.vector(unclass(v))
+      numbers[i] <- 8
       next
     }
     if (is.list(v) && !is.data.frame(v)) {
@@ -498,7 +500,9 @@ centers <- function(.model, ...) UseMethod("centers")
       } else if (is.double(x) && one) {
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
-      } else if (is.character(x) && length(x) == 1L) {
+      } else if (is.character(x) && one) {
+        # (lane w675, item 2: the ONE rule of a length-one vector, `one`, as for the numbers above: with a dim,
+        # as.array("a"), it is a list of one string, below, as the other languages' ["a"]; it was a string at any dim)
         kind <- vk[["str"]]
         texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
@@ -826,7 +830,8 @@ print.mojolearn_tensor <- function(x, ...) {
     block <- c(block, stats::setNames(items, rep(input_name, length(items))))
   }
   keys <- names(block)
-  forms <- lapply(block, .ml_function_array)
+  # (lane w675a: each array with its key, which a refusal names)
+  forms <- Map(.ml_function_array, block, if (is.null(keys)) rep("", length(block)) else keys)
   if (!is.null(held)) {
     items <- if (is.list(held) && !is.data.frame(held)) held else list(held)
     env <- new.env(parent = emptyenv())
@@ -993,6 +998,9 @@ held_params <- function(model) {
   keys <- rep("X", length(ragged))
   arrays <- ragged
   held_more <- list()  # lane w667: the arrays of the method's "holds" list (none for every other method)
+  # lane w646 (method parity): the call's own copies of the caller's arrays a method writes in place (rich$returns:
+  # zero_grad's grads, an optimizer step's params), RETURNED after the call (R's copy-on-modify idiom)
+  written <- NULL   # (no allocation for a call that returns none: made by the first returned array)
   for (a in rich$arrays) {
     if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
@@ -1034,14 +1042,28 @@ held_params <- function(model) {
       # never written (R values are copy-on-modify). The core converts a float64 gradient once where the step writes
       # nothing into it and refuses it where max_norm clips in place; R rounds nothing
       items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
-      own <- lapply(items, .ml_own_inout)
+      # lane w646 (method parity; was LEFT "R writes no caller's array in place"): an array the method RETURNS
+      # (rich$returns: the method's whole effect is on the caller's arrays) goes as the call's own float32 copy, which
+      # the core writes in place, and that copy is the call's answer: R's doubles converted once by as_float32 (the
+      # core writes float32 in place, never R's doubles), a mojolearn_float32 copied once (.ml_own_inout). One copy
+      # per array per call, which R's copy-on-modify requires; nothing for a method without rich$returns
+      returned <- a$name %in% rich$returns
+      owned <- lapply(items, function(p) {
+        if (returned && !inherits(p, "mojolearn_float32")) as_float32(p) else .ml_own_inout(p)
+      })
+      if (returned) {
+        # (lane w646b audit: the list made here, once, by the first returned array: `[[<-` on NULL makes an atomic
+        # vector, not a list, for a value of length 0 or 1, so an empty array's raw bytes were not kept as one item)
+        if (is.null(written)) written <- list()
+        written[[a$name]] <- if (is.list(v) && !is.data.frame(v)) owned else owned[[1L]]
+      }
       if (a$name %in% rich$holds) {
         # lane w667 (task O, the manifest's "holds"): the arrays the call ADDS to the model's held ones (an
         # optimizer's add_param_group), the model's own copies kept in its environment after the call
-        held_more <- c(held_more, own)
+        held_more <- c(held_more, owned)
       }
       keys <- c(keys, rep(a$name, length(items)))
-      arrays <- c(arrays, lapply(own, .ml_held_array))
+      arrays <- c(arrays, lapply(owned, .ml_held_array))
       next
     }
     if (isTRUE(rich$arrays_named) && is.list(v)) {
@@ -1123,6 +1145,12 @@ held_params <- function(model) {
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
+  }
+  if (!is.null(written)) {
+    # lane w646 (method parity): the arrays the core wrote (rich$returns) are the answer, R's idiom for an in-place
+    # method (`grads <- zero_grad(opt, grads)`): one array itself, else a named list beside the call's other outputs
+    values <- c(values, written)
+    return(if (length(values) == 1L) values[[1L]] else values)
   }
   if (length(values) == 0L) {
     if (any(vapply(outs, function(o) o$kind == "self", logical(1)))) {
@@ -2694,8 +2722,42 @@ print.mojolearn_float <- function(x, ...) {
   invisible(x)
 }
 
-.ml_function_array <- function(a) {
+# ---- lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): DLPACK TENSORS. R has no
+# standard GPU array type, so the form is the raw one: an external pointer whose address is a DLManagedTensor (torch for
+# R's own DLPack export: not verified here). Its owner is an external pointer of class "mojolearn_dlpack" with a C
+# finalizer (src/mojolearn_glue.c ml_dlpack_own) that calls the tensor's deleter exactly once.
+dlpack_tensor <- function(ptr, versioned = FALSE) .Call(C_ml_dlpack_own, ptr, versioned)
+dlpack_out <- function(tensor) {
+  if (!inherits(tensor, "mojolearn_dlpack")) stop("dlpack_out() takes a DLPack tensor (dlpack_tensor())")
+  structure(list(tensor), class = "mojolearn_dlpack_out")
+}
+dlpack_free <- function(tensor) invisible(.Call(C_ml_dlpack_close, tensor))
+# lane w691 (ABI 17): a CPU DLPack tensor over a double or integer vector, matrix or array as R holds it, made by the
+# core (src/mojolearn_glue.c ml_dlpack_lend, mojolearn_dlpack_lend: no copy); the owner keeps x while the tensor lives
+# (lane w691a: x read by `.ml_function_array`, the one form table of a call's array, so an integer64 is lent as int64
+# words and a float32 / float16 value as its own bytes, as the call would take them; was: double or integer only)
+dlpack_lend <- function(x) {
+  if (!inherits(x, "integer64") && (is.double(x) || is.integer(x))) {
+    # R's own doubles or integers, lent where R holds them (no copy), column-major at any rank
+    d <- dim(x)
+    return(.Call(C_ml_dlpack_lend, x, x, as.integer(if (is.null(d)) length(x) else d), ""))
+  }
+  f <- .ml_function_array(x)
+  form <- if (length(f) >= 4L) f[[4L]] else ""
+  if (!(form %in% c("", "int64", "f32", "f16"))) {
+    stop("dlpack_lend() takes a double, integer, integer64, float32 or float16 vector, matrix or array", call. = FALSE)
+  }
+  .Call(C_ml_dlpack_lend, x, f[[1L]], as.integer(f[[2L]]), form)
+}
+dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
+
+.ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
+  # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with
+  # MOJOLEARN_LAYOUT_DLPACK; the core reads its device, type and shape. One class test for any other array
+  if (inherits(a, "mojolearn_dlpack")) return(list(a, integer(0), FALSE, "dlpack"))
+  if (inherits(a, "mojolearn_dlpack_out")) return(list(a[[1]], integer(0), FALSE, "dlpack_out"))
   # (lane w22-r) a float32 / float16 value (`as_float32`, `as_float16`): its IEEE bytes AS R HOLDS THEM (the raw vector
   # itself, no copy), the glue's form "f32" / "f16": MOJOLEARN_DTYPE_F32 / _F16 by pointer, column-major, no cast, so
   # a function that takes float32 or float16 only (cross_vendor.ordered_fold, models.safetensors.widen_f16, ...) is
@@ -2736,7 +2798,14 @@ print.mojolearn_float <- function(x, ...) {
     return(list(a, as.integer(d), TRUE, form))
   }
   if (is.character(a)) {
-    if (!is.null(dim(a)) && length(dim(a)) > 1L) stop("a text array argument is a vector", call. = FALSE)
+    # (lane w675a: ONE rule of a text array in every language, as Python's and MATLAB's: one axis of values; a one-column
+    # matrix is its values; any other matrix or array of texts refused in words naming the argument)
+    d <- dim(a)
+    if (!is.null(d) && length(d) > 1L && !(length(d) == 2L && d[[2L]] == 1L)) {
+      stop(sprintf("%sa text array is one list of texts (one axis of values); a %s array of texts is not taken: give its values as as.vector(a) or one character vector per column",
+                   if (is.null(key) || !nzchar(key)) "" else paste0(key, ": "), paste(d, collapse = " x ")),
+           call. = FALSE)
+    }
     return(list(as.vector(a), as.integer(length(a)), FALSE, "text"))
   }
   if (inherits(a, "integer64")) {
@@ -2804,7 +2873,7 @@ print.mojolearn_float <- function(x, ...) {
   # lane wire-gen (G2): an output of bytes ("uint8") comes back raw. (thin3-g2, thin2-core row 32: a "utf8" / "json"
   # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
   raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
-  packed <- lapply(arrays, .ml_function_array)
+  packed <- Map(.ml_function_array, arrays, array_keys)  # (lane w675a: the key names the argument in a refusal)
   # lane w682b: an array the core WRITES (the schema's "inplace": nn.init's tensor, clip_grad_norm_'s grads) goes as a
   # FRESH buffer, never the caller's vector: R values are never changed in place (`y <- x; f(x)` leaves y as it was,
   # and a constant is never written), so the core writes a buffer only this call holds. One length test per call for

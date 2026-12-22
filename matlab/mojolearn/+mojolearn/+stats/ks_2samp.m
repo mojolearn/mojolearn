@@ -1,5 +1,5 @@
 function varargout = ks_2samp(varargin)
-%KS_2SAMP  Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples.
+%KS_2SAMP  Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 %   [statistic, pvalue, statistic_location, statistic_sign] = mojolearn.stats.ks_2samp(data1, data2, alternative, method, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data1: an array (F32).

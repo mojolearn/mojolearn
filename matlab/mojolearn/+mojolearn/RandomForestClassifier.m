@@ -17,14 +17,14 @@ classdef RandomForestClassifier < mojolearn.Model
 %     min_impurity_decrease: Minimum impurity decrease required to split (float, default 0.0).
 %     bootstrap: Sample rows with replacement for each tree (bool, default true).
 %     oob_score: Compute the out-of-bag score during `fit`; requires `bootstrap=True` (bool, default false).
-%     n_jobs: Only None is accepted (None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (int|None, default null).
 %     random_state: Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     verbose: Only 0 is accepted (int, default 0).
-%     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (int, default 0).
+%     warm_start: When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError (bool, default false).
 %     class_weight: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
-%     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
+%     ccp_alpha: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused (float, default 0.0).
 %     max_samples: Fraction of rows drawn per tree, in (0, 1] (float|None, default null).
-%     monotonic_cst: Only None is accepted (None, default null).
+%     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32 (array|list|None, default null).
 %     max_leaves: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (int, default -1).
 %     n_bins: Number of per-feature quantile bins searched for splits (int, default 128).
 %     n_streams: cuML's stream count parameter (int, default 4).

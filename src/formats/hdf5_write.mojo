@@ -692,7 +692,10 @@ def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], leve
     h.message(_MSG_DATASPACE, h5w_space(data.dims, data.scalar))
     h.message(_MSG_DATATYPE, h5w_type(data.dtype), 1)
     var chunked = level >= 0 and not data.scalar and count > 0
-    var fill: List[UInt8] = [3, 0x0B if chunked else 0x0A]  # allocation incremental / late, fill written if set
+    # allocation incremental / late, fill written if set (a conditional inside a typed list literal does not
+    # compile: "no matching function in initialization"; first local compile, 2026-12-23)
+    var fill_flags: UInt8 = 0x0B if chunked else 0x0A
+    var fill: List[UInt8] = [3, fill_flags]
     h.message(_MSG_FILL, fill)
     var layout = H5WBytes(40)
     layout.u8(3)

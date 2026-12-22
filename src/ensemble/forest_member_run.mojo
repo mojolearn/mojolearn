@@ -154,6 +154,7 @@ store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
+from core.member_plan_cw import MEMBER_TREE_MONOTONIC_WORD  # lane w652: monotonic_cst's fit option word
 from core.sparse_result import sparse_csr_result
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
@@ -163,6 +164,9 @@ from ensemble.forest_calls import (
 from ensemble.forest_fit_request import (
     XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, XF_P_TREES,
 )
+from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fit's new tree count
+from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
+from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
@@ -241,9 +245,10 @@ comptime _ET_P_SEED = 13
 comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
+from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS
-from ensemble.forest_importance_body import forest_importances_from_gains
+from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
@@ -361,8 +366,9 @@ comptime FM_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 24
 #: columns, root first within each tree, a tree's columns from its `_offsets` start) and FM_BLOCK_PATH_NODES (int64
 #: trees + 1: the forests' n_nodes_ptr, the `_offsets` widened), by name only; `predict_log_proba` (MEMBER_OP_PREDICT_PROBA
 #: with the query flag, `call.block` FM_QUERY_LOG_PROBA): predict_proba's own route, then the logarithm in place;
-#: `n_outputs_` (FM_BLOCK_N_OUTPUTS, float64 1 x 1, by name only). FAMILY + 25 and + 28 are FM_BLOCK_TREE_IMPORTANCES
-#: and FM_BLOCK_NODE_COUNTS (ensemble/forest_member_flags.mojo).
+#: `n_outputs_` (FM_BLOCK_N_OUTPUTS, float64 1 x 1, by name only). FAMILY + 36 and + 28 are FM_BLOCK_TREE_IMPORTANCES
+#: and FM_BLOCK_NODE_COUNTS (ensemble/forest_member_flags.mojo; + 25 is free: lane w694 moved the per-tree importances
+#: out of RandomTreesEmbedding's forest_ blocks, FAMILY + 21 .. + 27).
 comptime FM_QUERY_DECISION_PATH = MEMBER_BLOCK_FAMILY + 26
 comptime FM_QUERY_LOG_PROBA = MEMBER_BLOCK_FAMILY + 27
 comptime FM_BLOCK_PATH_INDPTR = MEMBER_BLOCK_FAMILY + 29
@@ -434,6 +440,13 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: `forest_export_gain`; 0 for a leaf), the importances' input at their first read (`_lazy_importances`); empty:
     #: an imported state (its file holds the importances themselves) or one fitted before
     var gains: List[UInt64]
+    #: (lane w665a) THE IMPORTANCE ACCUMULATOR: the forest's unnormalized importance sum over its trees in tree order,
+    #: one soft binary64 word a feature (ensemble/forest_importance_body.mojo `forest_importances_fold`), formed by the
+    #: fold at the first importances read (`_lazy_importances`, which then drops the gains as before) or imported (the
+    #: index walk's FM_BLOCK_IMP_ACC, so a saved, loaded or set_params-carried forest keeps it). A warm fit
+    #: (THE WARM START) folds only its new trees onto it, the cold fold's adds in the same order. Empty: not yet folded,
+    #: or a state that holds no gains (made from its arrays, or a model file written without it)
+    var imp_acc: List[UInt64]
     #: (lane w520-s4a) THE NODE MOMENTS (FM_BLOCK_NODE_MOMENTS): nodes x FOREST_NODE_MOMENTS float64 the export wrote
     #: (every fit) or the import read (a file written before them: none); tree_'s named arrays built from them at its
     #: first read (`_tree_arrays`), and why tree_.impurity is refused when it is
@@ -547,6 +560,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.leaves = List[Float32]()
         self.counts = List[Int32]()
         self.gains = List[UInt64]()
+        self.imp_acc = List[UInt64]()
         self.moments = List[Float64]()
         self.tree_i64 = List[List[Int64]]()
         self.tree_f64 = List[List[Float64]]()
@@ -630,7 +644,7 @@ struct _ForestStore[name: StaticString]:
     through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
     `MemberStore`'s own does."""
 
-    comptime S = MemberStore[ForestMemberSlot, Self.name, 16, "forest", _CHUNK, _INDEX_SPAN]
+    comptime S = MemberStore[ForestMemberSlot, Self.name, 17, "forest", _CHUNK, _INDEX_SPAN]
 
     @staticmethod
     @always_inline
@@ -1440,6 +1454,7 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
         # (lane w520-s4a) THE SPLIT GAINS: the export's optional seventh array, written in the same node loop (one word a
         # node, once per fit), read only by the first feature_importances_ read (`_lazy_importances`)
         slot[].gains = List[UInt64](length=counts[1], fill=UInt64(0))  # zeros where an image writes none
+        slot[].imp_acc = List[UInt64]()  # (lane w665a) the importance accumulator of these trees: at their first fold
         # (lane w520-s4a) tree_'s NODE MOMENTS: the export's optional eighth array, four words a node written in the same
         # node loop from the leaf pass's words (FM_BLOCK_NODE_MOMENTS); nothing per row
         slot[].moments = List[Float64](length=counts[1] * FOREST_NODE_MOMENTS, fill=0.0)
@@ -1460,6 +1475,247 @@ def _store_export(slot: _SlotPtr, key: EntryRef, handle: Int, cols: Int, classes
             member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(sizes.meta[2]))
     finally:
         xf_export_release(key, handle)
+
+
+#: (lane w665) THE WARM START: scikit-learn's `warm_start=True` of the forests (sklearn/ensemble/_forest.py
+#: BaseForest.fit, scikit-learn 1.9.1), read ONCE per fit from the state's own parameter slot (`_warm_asked`). The RF
+#: layout's slot 6 is the max_features fraction of the REQUEST only (ensemble/forest_config_run.mojo `forest_request`
+#: writes FOREST_RF_SLOT_FRACTION into every RF-layout request it makes), so in the state's NEW words it was a fixed 0
+#: that nothing read: core/schema/forest.json packs `warm_start` there, and every other writer of RF-layout NEW words
+#: (core/schema/tree.json's fixed slot 6, core/member_host_surface.mojo's default forest, the meta members' slot writes)
+#: leaves it 0. The ExtraTrees layout's slot 14 is its `warm_start` slot (extratrees/mojolearn_trees_run.mojo's params,
+#: core/schema/extra_trees.json, trees_extra.json); the member answers it and hands the image 0 (`_fit`, `_rte_fit`),
+#: so the image's own refusal stays for its direct callers only. A fit option word could not carry it: the fixed fit
+#: option words are all taken (0 ccp_alpha, 1 class_weight's form, then the class_weight dict's table from word 2 and
+#: the monotonic constraints from word 8, which have no fixed end).
+#: (audit w665a) WHY THE TWO READINGS OF RF SLOT 6 NEVER MEET: the STATE's slot 6 (warm_start) is read by
+#: `_warm_asked` only; the REQUEST's slot 6 (the max_features fraction) is written by `forest_request`'s RF branch,
+#: unconditionally, before any image reads the request, and `forest_request` is the one builder of a fit request from
+#: state words (ForestFitArgs is otherwise made only from a request's own wire words, forest_fit_args_at, and by native
+#: tests): so an image never sees the warm flag and `_warm_asked` never sees a fraction. The state's words reach the
+#: state only from the schema (a construction, a clone, set_params, a model file's load: all pack `warm_start` by name
+#: into slot 6) or from writers that leave it 0 (core/schema/tree.json's fixed slot 6, the default forest of
+#: core/member_host_surface.mojo, a Bagging's or AdaBoost's forest made from a tree's words); the ONNX and model file
+#: exports read the model arrays, never the slots. The ExtraTrees layout's slot 14 had one meaning before (warm_start,
+#: refused by the image unless 0: so every ET-layout writer, xtrees/tree_schema.mojo `tree_schema_finish`'s
+#: random-splitter tree included, writes 0 there) and keeps it; the member zeroes it in the request it builds.
+comptime FM_RF_SLOT_WARM = 6
+comptime FM_ET_SLOT_WARM = 14
+#: (audit w665a) THE IMPORTANCE ACCUMULATOR's block, FM_BLOCK_IMP_ACC (ensemble/forest_member_flags.mojo, beside the
+#: node counts: the model file names it too): `imp_acc`, float64 words holding the soft binary64 bits, one a feature;
+#: the index walk's last block when held (`_acc_held`), so a save, a load and a set_params carry keep it. `features`
+#: words a model, once per walk.
+
+
+def _warm_asked(slot: _SlotPtr) -> Bool:
+    """(lane w665) The state's `warm_start` (THE WARM START): its layout's slot, an integer reading. A state of fewer
+    slots (an import-only state's three, `fm_saved_words`) never asks it. Two compares, once per fit."""
+    var at = FM_ET_SLOT_WARM if slot[].et else FM_RF_SLOT_WARM
+    return len(slot[].ints) > at and slot[].bad[at] == UInt8(0) and slot[].ints[at] != 0
+
+
+struct _ForestTrees(Movable):
+    """(lane w665) The fitted trees a warm fit keeps (THE WARM START), moved out of the slot before the new trees'
+    export takes their place (`_take_trees`) and joined in front of them after it (`_join_trees`). Model structure on
+    the host: the lists are moved, never copied, until the one join. (Audit w665a: the kept trees' importances travel as
+    their per-tree vectors and the forest's importance accumulator, `features` words, never as their split gains: a
+    forest keeps no gains past its first importances read, as before this lane.)"""
+    var trees: Int
+    var nodes: Int
+    var offsets: List[Int32]
+    var colid: List[Int32]
+    var quesval: List[Float32]
+    var left: List[Int32]
+    var leaves: List[Float32]
+    var counts: List[Int32]
+    var moments: List[Float64]
+    var tree_imp: List[Float32]
+    var imp_acc: List[UInt64]
+
+    def __init__(out self):
+        self.trees = 0
+        self.nodes = 0
+        self.offsets = List[Int32]()
+        self.colid = List[Int32]()
+        self.quesval = List[Float32]()
+        self.left = List[Int32]()
+        self.leaves = List[Float32]()
+        self.counts = List[Int32]()
+        self.moments = List[Float64]()
+        self.tree_imp = List[Float32]()
+        self.imp_acc = List[UInt64]()
+
+
+def _take_trees(slot: _SlotPtr) -> _ForestTrees:
+    """(lane w665) The slot's fitted trees moved out whole (swapped with empty lists: no copy), once per warm fit,
+    before the new trees' export: their per-tree importances and the importance accumulator with them (`_warm_plan`
+    folded them, audit w665a)."""
+    var kept = _ForestTrees()
+    kept.trees = slot[].trees
+    kept.nodes = slot[].nodes
+    swap(kept.offsets, slot[].offsets)
+    swap(kept.colid, slot[].colid)
+    swap(kept.quesval, slot[].quesval)
+    swap(kept.left, slot[].left)
+    swap(kept.leaves, slot[].leaves)
+    swap(kept.counts, slot[].counts)
+    swap(kept.moments, slot[].moments)
+    swap(kept.tree_imp, slot[].tree_imp)
+    swap(kept.imp_acc, slot[].imp_acc)
+    return kept^
+
+
+def _join_into(mut front: List[Int32], mut back: List[Int32]):
+    """(lane w665) `back` becomes `front` then `back` (the kept words, then the new): `back`'s words are moved out and
+    appended to `front` once, and the joined list is swapped into `back`'s place, `front` left empty. Model words, once
+    per warm fit; the lists move by swaps (no field is moved out of its struct with `^`). One overload per word type
+    the node arrays hold (no generic element bound to get wrong)."""
+    var tail = List[Int32]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_into(mut front: List[Float32], mut back: List[Float32]):
+    """(lane w665) `_join_into` of float32 node words (thresholds, leaves)."""
+    var tail = List[Float32]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_into(mut front: List[Float64], mut back: List[Float64]):
+    """(lane w665) `_join_into` of the node moments' float64 words."""
+    var tail = List[Float64]()
+    swap(tail, back)
+    front.extend(tail^)
+    swap(front, back)
+
+
+def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
+    """(lane w665) THE WARM START's append: the kept trees first, then the slot's new ones (the fit just exported and,
+    under ccp_alpha, pruned), as scikit-learn's `self.estimators_.extend(trees)`. Each of the eight node arrays is the
+    kept list followed by the new one; the new trees' offsets move by the kept node count (left children are local to
+    their tree, so no node word changes). The scalars keep the new export's metadata words with the forest's tree count
+    (word 6, the metadata's first). No row data is read: one host pass over the new trees' node words, once per warm
+    fit. The node counts and moments are joined when both parts hold them (a fit always does), else dropped with the
+    attributes they serve.
+    (Audit w665a) THE IMPORTANCES over every tree, before the join, from the new trees' own arrays: their split gains
+    folded onto the kept trees' importance accumulator (`forest_importances_fold`: the cold fold's adds in the same tree
+    order, so feature_importances_ is a cold fit's word for word), their per-tree vectors after the kept trees'; the
+    new trees' gains then dropped, as `_lazy_importances` drops a fold's. One pass over the new trees' nodes and
+    `features` words, once per warm fit; nothing kept per node."""
+    var new_nodes = slot[].nodes
+    var new_trees = slot[].trees
+    if len(kept.offsets) != kept.trees + 1 or len(slot[].offsets) != new_trees + 1:
+        raise Error("RuntimeError: mojolearn core: a warm fit's forests hold no tree offsets to join")
+    if len(kept.imp_acc) != slot[].features:
+        raise Error("RuntimeError: mojolearn core: a warm fit's kept trees hold no importance accumulator")
+    # each tree's own vector when the kept trees hold theirs (every fit's first read forms them; a model file keeps
+    # none, so a loaded forest's grown form answers feature_importances_ and, as the loaded one, no per-tree vectors)
+    var per_tree = len(kept.tree_imp) == kept.trees * slot[].features
+    var new_tree_imp = List[Float32]()
+    var imp = forest_importances_fold(slot[].offsets, slot[].left, slot[].colid, slot[].counts, slot[].gains,
+                                      new_trees, slot[].features, new_tree_imp, per_tree, kept.imp_acc)
+    if per_tree:
+        _join_into(kept.tree_imp, new_tree_imp)  # the kept trees' vectors, then the new trees'
+    else:
+        new_tree_imp = List[Float32]()
+    slot[].imp = imp^
+    slot[].tree_imp = new_tree_imp^
+    swap(slot[].imp_acc, kept.imp_acc)
+    slot[].gains = List[UInt64]()
+    kept.offsets.reserve(kept.trees + new_trees + 1)
+    for t in range(1, new_trees + 1):  # driver-loop: over the new trees (their node starts after the kept nodes)
+        kept.offsets.append(slot[].offsets[t] + Int32(kept.nodes))
+    swap(kept.offsets, slot[].offsets)
+    _join_into(kept.colid, slot[].colid)
+    _join_into(kept.quesval, slot[].quesval)
+    _join_into(kept.left, slot[].left)
+    _join_into(kept.leaves, slot[].leaves)
+    if len(kept.counts) == kept.nodes and len(slot[].counts) == new_nodes:
+        _join_into(kept.counts, slot[].counts)
+    else:
+        slot[].counts = List[Int32]()
+    if (len(kept.moments) == kept.nodes * FOREST_NODE_MOMENTS
+            and len(slot[].moments) == new_nodes * FOREST_NODE_MOMENTS):
+        _join_into(kept.moments, slot[].moments)
+    else:
+        slot[].moments = List[Float64]()
+    slot[].trees = kept.trees + new_trees
+    slot[].nodes = kept.nodes + new_nodes
+    if len(slot[].scalars) >= 6:
+        slot[].scalars[1] = Float64(slot[].trees)
+        slot[].scalars[2] = Float64(slot[].nodes)
+        if Int(slot[].scalars[5]) >= 1 and len(slot[].scalars) > 6:
+            slot[].scalars[6] = Float64(slot[].trees)  # the metadata's tree count (`forest_export_counts`)
+
+
+def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, cols: Int,
+               classes: Int, mo: MultiOutputShape, targets: Int, tree_importance: Bool, balanced: Bool) raises -> Int:
+    """(lane w665) THE WARM START of a fit whose state holds a fitted forest and asks `warm_start` (`_warm_asked`):
+    scikit-learn's rule (BaseForest.fit): n_more = n_estimators - len(estimators_); below zero its ValueError, in its
+    words; zero its UserWarning (this fit's one notice, MEMBER_NOTICE_WARM_NO_TREES) and nothing changes: answers 0, and
+    the caller returns with the forest as it was; above zero the kept tree count (the caller fits n_more trees from tree
+    index len(estimators_) on and appends them, `_join_trees`). Refused in words before anything changes, where the
+    kept trees cannot join this fit's: another feature count, class count or output count (scikit-learn does not check
+    them and then answers from a mixed forest), a forest whose importances cannot be continued (no importance
+    accumulator: made from its arrays, or loaded from a model file written without FM_BLOCK_IMP_ACC; audit w665a: a
+    forest this library fitted, saved and loaded, or carried by set_params, holds it), the RF layout
+    with oob_score=True (its out-of-bag outputs are formed inside the image's fit from the draws of the trees it grows;
+    the ExtraTrees layout forms them after the fit over every tree, `_et_oob`), a tree-ID shard (FM_FLAG_TREE_START)
+    and the per-tree importance fit of a batched Bagging (FM_FLAG_TREE_IMPORTANCE). A handful of compares, once per
+    fit that asks it."""
+    var wanted = slot[].ints[XF_P_TREES]
+    var held = slot[].trees
+    if wanted < held:
+        raise Error("ValueError: n_estimators=" + String(wanted) + " must be larger or equal to len(estimators_)="
+            + String(held) + " when warm_start==True")
+    if wanted == held:
+        if slot[].oob and len(slot[].oob_score) == 0:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True on a forest "
+                + "fitted without it grows no tree here (warm_start=True with n_estimators unchanged); raise "
+                + "n_estimators or fit with warm_start=False")
+        slot[].notices = List[Float64]()
+        if balanced:
+            # scikit-learn's class_weight='balanced' warning under warm_start comes first (its y check, before the count)
+            member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
+        member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
+        return 0
+    if (call[].flags & FM_FLAG_TREE_START) != 0 or tree_importance:
+        raise Error("member ABI: a forest member's warm start grows the caller's own forest (no tree-ID shard, no "
+            + "per-tree importance fit)")
+    var outputs = 1
+    if mo.multi():
+        outputs = mo.planes()
+    elif targets > 1:
+        outputs = targets
+    elif slot[].classifier:
+        outputs = classes
+    var same = cols == slot[].features and outputs == slot[].outputs and mo.multi() == slot[].mo.multi()
+    if slot[].classifier:
+        same = same and classes == slot[].classes
+        if mo.multi() and slot[].mo.multi():
+            same = same and mo.n_outputs == slot[].mo.n_outputs and mo.stride == slot[].mo.stride
+            for j in range(min(len(mo.counts), len(slot[].mo.counts))):  # small-loop(the label outputs)
+                same = same and mo.counts[j] == slot[].mo.counts[j]
+    if not same:
+        raise Error("ValueError: " + _public_name(slot, estimator) + " warm_start=True: the fitted forest has "
+            + String(slot[].features) + " features and " + String(slot[].outputs) + " outputs a leaf but this fit has "
+            + String(cols) + " and " + String(outputs) + "; fit with warm_start=False to grow a new forest")
+    if slot[].oob and not slot[].et:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True with warm_start=True "
+            + "adding trees is not served (the out-of-bag outputs are formed inside the fit, from the draws of the "
+            + "trees it grows); fit with warm_start=False")
+    # (audit w665a) the kept trees' importances as the warm fit continues them: their fold now when it has not run (the
+    # first importances read's own work, once per model: it forms the accumulator and drops the gains), else the
+    # accumulator a save, a load or a set_params carry kept (FM_BLOCK_IMP_ACC)
+    _lazy_importances(slot)
+    if len(slot[].imp_acc) != slot[].features:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + " warm_start=True adds trees to a "
+            + "forest whose feature_importances_ can be continued; this one was made from its arrays or loaded from a "
+            + "model file that keeps no importance accumulator: fit it with warm_start=False")
+    return held
 
 
 def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
@@ -1532,6 +1788,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             raise Error("member ABI: the forest member's class-weight option word is 0, 1, 2 or 5")
     if (cw_balanced or cw_dict) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
+    # (lane w643b) THE PRUNING: option word FM_OPTION_CCP_ALPHA = the constructor's ccp_alpha (0.0, the default and
+    # every caller that packs no option words: no pruning, nothing below runs). One read and one compare per fit.
+    var ccp_alpha = 0.0
+    if has_options and call[].param_count > FM_OPTION_CCP_ALPHA:
+        ccp_alpha = _F64P(unsafe_from_address=call[].params)[FM_OPTION_CCP_ALPHA]
+        if not (ccp_alpha >= 0.0):  # a negative or NaN word (the schema's range check refuses both first)
+            raise Error("ValueError: The 'ccp_alpha' parameter of " + _public_name(slot, estimator)
+                + " must be a float in the range [0.0, inf). Got " + String(ccp_alpha) + " instead.")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): a y of `y.cols` >= 2 label outputs (the core's codes rows x
     # outputs and `call.class_counts`, lane labels-2d) on the RF layout grows one tree per draw over every output
@@ -1546,6 +1810,26 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             mo = _multi_output_fit_shape(slot, call, estimator, cw_balanced or cw_dict)
         else:
             targets = _multi_output_reg_targets(slot, call, estimator)
+    # (lane w652) THE MONOTONIC CONSTRAINTS: option words FM_OPTION_MONOTONIC.. = scikit-learn's monotonic_cst (its
+    # count, then one word a feature; count 0, the default None and every caller that packs no option words: nothing
+    # below runs and the request's word stays 0, the unconstrained fit). Read and refused once per fit, in
+    # scikit-learn's order and words (`_monotonic_words`).
+    var mono_words = List[Int32]()
+    if has_options:
+        mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols, ccp_alpha)
+    if ccp_alpha > 0.0:
+        # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
+        # moments, which hold one output, and for a regressor the squared error's sums only
+        var crit = _fitted_criterion(slot)
+        if call[].y.cols != 1:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served for a "
+                + "fit on one output (the trees keep one output's node moments)")
+        if not slot[].classifier and crit != 2:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
+                + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
+        if slot[].oob and not slot[].et:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True with ccp_alpha > 0 "
+                + "is not served (the out-of-bag outputs are formed inside the fit, before the pruning)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1590,6 +1874,16 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             # `rf_host_importance`), as the classifier's was.
             raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
                         + "or a tree-ID shard")
+    # (lane w665) THE WARM START: `warm_start=True` on a state that holds a fitted forest keeps its trees and grows
+    # n_estimators - len(estimators_) more (`_warm_plan`: scikit-learn's ValueError, its UserWarning and nothing new
+    # when the count is unchanged, the refusals). `kept_trees` 0 is the cold fit, every line below as before: one slot
+    # read and one compare per fit (`_warm_asked`) for a fit that does not ask it
+    var kept_trees = 0
+    var warm = _warm_asked(slot)
+    if warm and slot[].fitted:
+        kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance, cw_balanced)
+        if kept_trees == 0:
+            return  # n_estimators unchanged: the forest, its snapshot and its outputs as they were (the warning only)
     _release_snapshot(slot)
     slot[].fitted = False
     slot[].imp = List[Float32]()
@@ -1750,15 +2044,31 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     config.features.fraction = slot[].fraction
     config.bins_image = slot[].bins_image
     config.rows_fraction = slot[].rows_fraction
+    if warm and slot[].et:
+        # (lane w665) the ExtraTrees image refuses its warm_start slot: the member serves it (THE WARM START), so the
+        # image's request holds 0 there (both readings), once per fit that asks it
+        config.ints[FM_ET_SLOT_WARM] = 0
+        config.floats[FM_ET_SLOT_WARM] = 0.0
     # `unweighted` as the ET door passes it: a weighted ET classifier fit
     # clears the class-weight slot (its class weights travel as row weights).
     var request = forest_request(config, key, rows, cols, classes, x_addr, y_addr, fit,
         weighted and slot[].classifier and slot[].et)
+    if kept_trees > 0:
+        # (lane w665) THE WARM START: only the new trees, n_estimators - len(estimators_), from tree index
+        # len(estimators_) on. Every tree's draws and splits come from (random_state, its tree index) in both builders
+        # (the RF image's sampler and `reset_for_tree(tree_start + t)`, ensemble/randomforest.mojo; ensemble/host/
+        # rf_oracle.mojo `tree_id = tree_start + t`; the ExtraTrees builders' `tree_start + tree_id`, extratrees/impl/
+        # randomforest/host_forest.mojo and randomforest.mojo: the tree-ID shards' start), so tree k of a warm fit to N
+        # trees is tree k of a cold fit to N trees, word for word
+        forest_set_trees(request, slot[].ints[XF_P_TREES] - kept_trees)
+        request.tree_start = fit.tree_start + kept_trees
     request.y_codes = y_codes
     request.tree_importance = tree_importance
     # XF_W_OUTPUTS: 0 for a one-output fit (lane trees-multioutput); a multi-output regressor's target count (lane
     # trees-multi2)
     request.outputs = mo.n_outputs if mo.multi() else (targets if targets > 1 else 0)
+    # XF_W_MONOTONIC (lane w652): the constraint words' address, 0 for an unconstrained fit (one compare)
+    request.monotonic = Int(mono_words.unsafe_ptr()) if len(mono_words) > 0 else 0
     var handle: Int
     if on_device:
         request.session = fold.store_id
@@ -1767,19 +2077,28 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
         handle = forest_fit_core(key, slot[].classifier, not column_major, request, device_scan)
     _ = len(codes)
+    _ = len(mono_words)  # (lane w652) the image read the constraint words through their address
     _ = len(cw_rows)  # the class-weighted fit read its row weights through these addresses
     _ = len(cw_ones)
     _ = len(cw_product)
     _ = len(x_cols)
     _ = len(loop_words)  # written through its address by the fit above
-    _ = len(x_fold)
     _ = len(y_fold)
     _ = len(t_fold)
-    _ = len(w_fold)
     _ = len(fold.wide)
+    # (lane w693) x_fold and w_fold are named again after the out-of-bag pass below: ExtraTrees' `_et_oob` reads a
+    # gathered fold's rows through `x_rows_addr` (x_fold's address), which was freed here before it
+    # (lane w665) THE WARM START: the kept trees leave the slot (moved, not copied) before the new trees' export takes
+    # their place; joined in front of them below. Nothing for a cold fit
+    var kept = _ForestTrees()
+    if kept_trees > 0:
+        kept = _take_trees(slot)
     # THE NODE COUNTS for every fit (`_store_export`): row counts, or the weight units of a fit over the image's
     # weighted objective (sample_weight, or the class_weight rows folded in above)
     _store_export(slot, key, handle, cols, classes)
+    if warm and cw_balanced:
+        # (lane w665) scikit-learn's UserWarning for class_weight='balanced' under warm_start, at every such fit
+        member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -1787,6 +2106,17 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    # (lane w643b) THE PRUNING, before anything reads the trees (ExtraTrees' out-of-bag pass below included); a
+    # pruned fit's importances are folded from the pruned trees' gains at their first read (`_lazy_importances`), as
+    # scikit-learn's come from the pruned tree_, so a fit-time vector of the unpruned trees is dropped
+    var pruned = False
+    if ccp_alpha > 0.0:
+        pruned = _ccp_prune(slot, ccp_alpha, estimator)  # (lane w665) a warm fit's new trees only, as scikit-learn's
+    if kept_trees > 0:
+        # (lane w665) THE WARM START: the kept trees in front of the new ones (`_join_trees`), before the out-of-bag
+        # pass (over every tree, below); the importances over every tree (audit w665a: the new trees' gains folded onto
+        # the kept accumulator)
+        _join_trees(slot, kept)
     if slot[].oob and slot[].et:
         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
         # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
@@ -1816,16 +2146,26 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         _ = len(oob_xs)
         _ = len(oob_yc)
         _ = len(oob_yt)
+    _ = len(x_fold)  # (lane w693) read through `x_rows_addr` by the fit and by the out-of-bag pass above
+    _ = len(w_fold)  # (lane w693) read through `w_addr` (the fit's `fit.weights`)
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
-    slot[].tree_imp = List[Float32]()
-    if tree_importance:
+    if kept_trees == 0:
+        # (audit w665a) a warm fit's per-tree vectors, its importances and their accumulator are every tree's, set by
+        # `_join_trees` (one compare per fit)
+        slot[].tree_imp = List[Float32]()
+    if pruned and kept_trees == 0:
+        # (lane w643b) the fit-time vectors were the unpruned trees': the first read folds both from the pruned gains
+        slot[].imp = List[Float32]()
+    elif tree_importance:
         # the trees' vectors after the forest's (one copy per such fit), the forest's vector kept as before
         slot[].tree_imp = List[Float32](capacity=len(imp) - cols)
         for k in range(cols, len(imp)):  # small-loop(the trees' importances: trees x features words, once per fit)
             slot[].tree_imp.append(imp[k])
         imp.resize(cols, 0.0)
-    if importances:
+    if importances and not pruned and kept_trees == 0:
+        # (lane w665) a warm fit's fit-time vector covers its new trees only: not taken; `_join_trees` set the vector
+        # over every tree (audit w665a: the kept accumulator continued by the new trees' gains)
         slot[].imp = imp^
     slot[].fit_loop = [Float64(loop_words[0]), Float64(loop_words[1])]
     # `fit_loop_` as the Python door's tuple (FM_BLOCK_FIT_LOOP_MS; bindings/forest_fit_loop_pack.mojo
@@ -1869,6 +2209,427 @@ def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
 
 
+#: (lane w643b) the ExtraTrees layout's criterion slot (core/schema/extra_trees.json `criterion`, slot 21: 0 gini, 1
+#: entropy / log_loss, 2 squared_error, 4 poisson, 5 gamma, 6 inverse_gaussian); the RF layout writes the same codes
+#: into word 2 (`slot.criterion`), which the ExtraTrees layout leaves -1
+comptime _ET_P_CRITERION = 21
+
+#: (lane w643b) the fit option word of `ccp_alpha` (core/schema/tree.json, forest.json, extra_trees.json: pack
+#: fit_option 0, free since the fit keyword `feature_importances` went, lane w520-s4); 0.0 grows the trees unpruned
+comptime FM_OPTION_CCP_ALPHA = 0
+
+#: (lane w652) the fit option words of scikit-learn's `monotonic_cst` (core/schema/tree.json, forest.json: pack
+#: fit_option 8, the reader's list form, core/member_schema.mojo `_array_pack`): word 8 the constraint count plus one
+#: (0: None or no option words; 1: an empty list, refused in scikit-learn's shape words), words 9 .. 8 + n one
+#: constraint a feature. Word 8 lies past the class-weight dict's table [k, all-one, k weights]
+#: at FM_OPTION_CW_TABLE for every k <= 4 (a constraint needs at most two classes); a longer table covers it, and the
+#: table writers refuse to cover a given constraint (core/member_plan_cw.mojo `member_plan_cw_option_table`,
+#: core/member_host_door.mojo `_class_weight_tables_multi`), so the words read here are always the constraint's.
+comptime FM_OPTION_MONOTONIC = MEMBER_TREE_MONOTONIC_WORD
+
+
+def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
+    """(audit w652a) numpy's print of np.unique of the `n` integer words at `start` (scikit-learn's value refusal
+    shows `np.unique(monotonic_cst)`: sorted, each distinct value once, every element right-aligned to the widest, one
+    space between: [2], [-1  2], [ 0  1  5]). Only on that refusal, once."""
+    var seen = List[Int](capacity=n)
+    for i in range(n):  # small-loop(the given constraints, on a refusal only)
+        var v = Int(words[start + i])
+        var j = 0
+        for _ in range(len(seen)):  # small-loop(the distinct values so far: the sorted insertion point)
+            if seen[j] >= v:
+                break
+            j += 1
+        if j < len(seen) and seen[j] == v:
+            continue
+        seen.insert(j, v)
+    var width = 0
+    for k in range(len(seen)):  # small-loop(the distinct values: the widest print)
+        width = max(width, String(seen[k]).byte_length())
+    var shown = String("[")
+    for k in range(len(seen)):  # small-loop(the distinct values)
+        if k > 0:
+            shown += " "
+        var one = String(seen[k])
+        for _ in range(width - one.byte_length()):  # small-loop(the pad of one value)
+            shown += " "
+        shown += one
+    return shown + "]"
+
+
+def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                     cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
+    """THE MONOTONIC CONSTRAINTS of one fit (lane w652): the constraint words the RF images read (XF_W_MONOTONIC),
+    empty for a fit without them (None packs word 0). scikit-learn's checks in its order and words
+    (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features (an empty list
+    included), then the values (the reader refused a non-integer first; any other integer than -1, 0, 1 is refused
+    here, with numpy's print of np.unique of the given values, as theirs), then a classifier's class
+    count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
+    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: the random-split (ExtraTrees)
+    layout, whose builder has no constrained search, and ccp_alpha > 0 together with the constraint (the pruning
+    writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
+    var out = List[Int32]()
+    var at = FM_OPTION_MONOTONIC
+    if call[].param_count <= at:
+        return out^
+    var options = _F64P(unsafe_from_address=call[].params)
+    if cw_dict:
+        # a dict class_weight's table reaching word 8 holds these words (no constraint was given: see the constant)
+        var table = Int(options[FM_OPTION_CW_TABLE])
+        if FM_OPTION_CW_TABLE + 2 + table > at:
+            return out^
+    var given = Int(options[at])
+    if given == 0:
+        return out^
+    var n = given - 1  # (audit w652a) the reader packs the count plus one (`_array_pack`)
+    if n < 0 or call[].param_count < at + 1 + n:
+        raise Error("member ABI: a forest member's monotonic_cst option words are [n, n constraints]")
+    if call[].y.cols != 1:
+        raise Error("ValueError: Monotonicity constraints are not supported with multiple outputs.")
+    if n != cols:
+        raise Error("ValueError: monotonic_cst has shape " + String(n) + " but the input data X has " + String(cols)
+            + " features.")
+    out = List[Int32](capacity=n)
+    for i in range(n):  # small-loop(the features' constraints, once per fit)
+        var v = options[at + 1 + i]
+        if not (v == -1.0 or v == 0.0 or v == 1.0):
+            raise Error("ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got "
+                + _numpy_unique_ints(options, at + 1, n))
+        out.append(Int32(Int(v)))
+    if slot[].classifier:
+        if call[].classes > 2:
+            raise Error("ValueError: Monotonicity constraints are not supported with multiclass classification")
+        # scikit-learn: "Binary classification trees are built by constraining probabilities of the *negative
+        # class* ... all signs must be flipped" (_classes.py:418-424)
+        for i in range(n):  # small-loop(the features' constraints, once per fit)
+            out[i] = -out[i]
+    if slot[].et:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": monotonic_cst is not implemented "
+            + "with splitter='random' (the random-split builder has no constrained split search); use "
+            + "splitter='best', the default")
+    if ccp_alpha > 0.0:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 together with "
+            + "monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)")
+    return out^
+
+
+def _fitted_criterion(slot: _SlotPtr) -> Int:
+    """The fitted criterion's code (lane w643b): word 2 for the RF layout, the criterion slot for the ExtraTrees
+    layout; -1 when neither holds one. Once per model read or per pruned fit."""
+    if slot[].criterion >= 0:
+        return slot[].criterion
+    if slot[].et and len(slot[].ints) > _ET_P_CRITERION:
+        return slot[].ints[_ET_P_CRITERION]
+    return -1
+
+
+def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, w: _F64P,
+                       sy: _F64P, syy: _F64P, cw: _F64P):
+    """One tree's node weights, label sums and second moments and, for a classifier, its class weights (each leaf's
+    fractions times its weight), folded up from the leaves in decreasing node order (children follow their parent).
+    `left` holds the tree's own child indices, `moments` its FOREST_NODE_MOMENTS words a node, `leaves` its k words a
+    node. Moved unchanged out of `_tree_arrays` (lane w643b) so tree_ and the cost-complexity pruning read one body.
+    Once per model read or per pruned tree; nothing per row."""
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
+        var l = Int(left[i])
+        if l == -1:
+            var at = i * FOREST_NODE_MOMENTS
+            w[i] = moments[at + 1]
+            sy[i] = moments[at + 2]
+            syy[i] = moments[at + 3]
+            if classifier:
+                for c in range(k):  # small-loop(the classes)
+                    cw[i * k + c] = identical_mul64(Float64(leaves[i * k + c]), w[i])
+            continue
+        w[i] = w[l] + w[l + 1]
+        sy[i] = sy[l] + sy[l + 1]
+        syy[i] = syy[l] + syy[l + 1]
+        if classifier:
+            for c in range(k):  # small-loop(the classes)
+                cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
+
+
+def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
+                   cw: _F64P) -> Float64:
+    """Node i's impurity by the fitted criterion, as tree_.impurity states it (lane w643b: moved out of `_tree_arrays`,
+    the same arithmetic in the same order): gini 1 - sum p^2, else entropy in bits -sum p log2 p (entropy and
+    log_loss: scikit-learn's _utils.log is log2); a regressor's squared error E[y^2] - mean^2 floored at 0 (a NaN second
+    moment passes through; 0 for a node of no weight). Only the squared error is a regressor criterion it serves:
+    the caller asks it for nothing else. Every product pinned."""
+    if classifier:
+        var acc = 0.0
+        for c in range(k):  # small-loop(the classes)
+            var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
+            if crit == 0:
+                acc += identical_mul64(p, p)
+            elif p > 0.0:
+                acc -= identical_mul64(p, identical_log2_64(p))
+        return 1.0 - acc if crit == 0 else acc
+    var imp = 0.0
+    if w[i] > 0.0:
+        var mean = sy[i] / w[i]
+        imp = syy[i] / w[i] - identical_mul64(mean, mean)
+        if imp < 0.0:
+            imp = 0.0
+    return imp
+
+
+def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
+                    alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
+                    parent: _I32P, n_leaves: _I64P, keep: _I32P) -> Int:
+    """scikit-learn's minimal cost-complexity pruning of one grown tree (sklearn/tree/_tree.pyx 1.9.1
+    `_cost_complexity_prune` with `_AlphaPruner`): R(t) = weighted_n_node_samples[t] * impurity[t] /
+    weighted_n_node_samples[root]; each branch's leaf count and summed leaf cost; then, while the root is a split,
+    the weakest link (the split of the smallest (R(t) - R(branch)) / (leaves - 1), the first in node order on a tie)
+    is collapsed into a leaf unless its effective alpha exceeds `alpha`, and its ancestors' counts and costs follow.
+    Writes keep[i] = 1 for the nodes of the pruned tree (a kept node whose children are gone is a new leaf) and
+    returns their count; -1 when a node's impurity is NaN (a regression leaf past the fit's 32-bit label scale), -2
+    when a regression leaf of nonzero value holds no label sum (an export without node moments: audit w643a).
+    One tree's words only, so the trees run in parallel (`_ccp_prune`). The sums run leaves first in this
+    layout's node order (children after their parent, siblings adjacent), so they are this library's words on
+    every column, not scikit-learn's bit for bit; the pruned tree is the same."""
+    if nodes < 1:
+        return 0
+    _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+    if not classifier:
+        # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
+        # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+        for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
+            if Int(left[i]) == -1 and w[i] > 0.0 and sy[i] == 0.0 and syy[i] == 0.0 and leaves[i] != Float32(0.0):
+                return -2
+    var total = w[0]
+    parent[0] = -1
+    for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
+        keep[i] = 1
+        var l = Int(left[i])
+        if l != -1:
+            parent[l] = Int32(i)
+            parent[l + 1] = Int32(i)
+        var imp = _node_impurity(i, k, classifier, crit, w, sy, syy, cw)
+        if imp != imp:
+            return -1
+        var r = 0.0
+        if total > 0.0:
+            r = identical_mul64(w[i], imp) / total
+        r_node[i] = r
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
+        var l = Int(left[i])
+        if l == -1:
+            r_branch[i] = r_node[i]
+            n_leaves[i] = 1
+        else:
+            r_branch[i] = r_branch[l] + r_branch[l + 1]
+            n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
+    var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
+    while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
+        var effective = largest
+        var best = -1
+        for i in range(nodes):  # small-loop(the tree's nodes: the weakest link among the splits still standing)
+            var l = Int(left[i])
+            if keep[i] == 0 or l == -1 or keep[l] == 0:
+                continue
+            var a = (r_node[i] - r_branch[i]) / Float64(n_leaves[i] - 1)
+            if a < effective:
+                effective = a
+                best = i
+        if best < 0 or alpha < effective:
+            break
+        for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)
+            var p = Int(parent[j])
+            if p == best or keep[p] == 0:
+                keep[j] = 0
+        var n_pruned = n_leaves[best] - 1
+        n_leaves[best] = 1
+        var r_diff = r_node[best] - r_branch[best]
+        r_branch[best] = r_node[best]
+        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
+        while anc != -1:  # small-loop(the collapsed split's ancestors)
+            n_leaves[anc] -= n_pruned
+            r_branch[anc] += r_diff
+            anc = Int(parent[anc])
+    var kept = 0
+    for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
+        if keep[i] != 0:
+            kept += 1
+    return kept
+
+
+def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+    """`ccp_alpha` > 0 (lane w643b, class A of docs/plans/refused_params_2026-12-23.tsv): every exported tree pruned by
+    minimal cost-complexity pruning (`_ccp_prune_tree`, scikit-learn's _prune_tree after each tree's growth), right
+    after the fit's export and before anything reads the model, so predict, predict_proba, apply, decision_path,
+    tree_, get_depth / get_n_leaves, the lazy feature importances and ExtraTrees' out-of-bag pass all see the pruned
+    trees. The node words are rewritten in place of the old ones, each tree's kept nodes in their old order (a split
+    and its two children stay together, so siblings stay adjacent and after their parent); a collapsed split becomes
+    a leaf whose value is its node's folded value (a classifier's weighted class fractions, a regressor's weighted
+    mean), its moments its folded weight and sums, its gain 0. The trees run in parallel across the host's cores (two
+    splits of one task a tree); the one serial loop is the driver loop over the trees for the new offsets. Host code
+    on every column (the exported arrays are the host's; the GPU library's predict snapshot is built from them at the
+    first predict), so every column writes the same words. Runs only for a fit that asked: a default fit never calls
+    it. Returns whether a node was removed."""
+    var trees = slot[].trees
+    var total = len(slot[].colid)
+    if trees < 1 or total < 1 or len(slot[].offsets) != trees + 1 or len(slot[].moments) < total * FOREST_NODE_MOMENTS:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
+    var classifier = slot[].classifier
+    var k = slot[].outputs if classifier else 1
+    var crit = _fitted_criterion(slot)
+    var w = List[Float64](length=total, fill=0.0)
+    var sy = List[Float64](length=total, fill=0.0)
+    var syy = List[Float64](length=total, fill=0.0)
+    var cw = List[Float64](length=total * k if classifier else 1, fill=0.0)
+    var r_node = List[Float64](length=total, fill=0.0)
+    var r_branch = List[Float64](length=total, fill=0.0)
+    var parent = List[Int32](length=total, fill=0)
+    var n_leaves = List[Int64](length=total, fill=0)
+    var keep = List[Int32](length=total, fill=0)
+    var kept = List[Int64](length=trees, fill=0)
+    var off_p = _I32P(unsafe_from_address=Int(slot[].offsets.unsafe_ptr()))
+    var left_p = _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr()))
+    var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    var leaf_p = _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr()))
+    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))
+    var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
+    var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
+    var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
+    var rn_p = _F64P(unsafe_from_address=Int(r_node.unsafe_ptr()))
+    var rb_p = _F64P(unsafe_from_address=Int(r_branch.unsafe_ptr()))
+    var par_p = _I32P(unsafe_from_address=Int(parent.unsafe_ptr()))
+    var nl_p = _I64P(unsafe_from_address=Int(n_leaves.unsafe_ptr()))
+    var keep_p = _I32P(unsafe_from_address=Int(keep.unsafe_ptr()))
+    var kept_p = _I64P(unsafe_from_address=Int(kept.unsafe_ptr()))
+    var ck = k if classifier else 0  # the class-weight words a node (none for a regressor)
+
+    def prune_task(t: Int) {imm off_p, imm left_p, imm mom_p, imm leaf_p, imm w_p, imm sy_p, imm syy_p, imm cw_p,
+                            imm rn_p, imm rb_p, imm par_p, imm nl_p, imm keep_p, imm kept_p, imm k, imm ck,
+                            imm classifier, imm crit, imm alpha}:
+        var base = Int(off_p[t])
+        var n = Int(off_p[t + 1]) - base
+        kept_p[t] = Int64(_ccp_prune_tree(left_p + base, mom_p + base * FOREST_NODE_MOMENTS, leaf_p + base * k, n, k,
+            classifier, crit, alpha, w_p + base, sy_p + base, syy_p + base, cw_p + base * ck, rn_p + base,
+            rb_p + base, par_p + base, nl_p + base, keep_p + base))
+
+    host_parallelize(prune_task, trees, total)
+    var offsets = List[Int32](length=trees + 1, fill=0)
+    for t in range(trees):  # driver-loop: over the forest's trees (each pruned tree's node count into the offsets)
+        if kept[t] == -2:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
+                + "impurity, and this fit's route exported no per-leaf label sums")
+        if kept[t] < 0:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
+                + "impurity, and a leaf's second moment overflowed the fit's 32-bit label scale")
+        offsets[t + 1] = offsets[t] + Int32(kept[t])
+    var nodes = Int(offsets[trees])
+    if nodes == total:
+        return False
+    var colid = List[Int32](length=nodes, fill=0)
+    var quesval = List[Float32](length=nodes, fill=0.0)
+    var left = List[Int32](length=nodes, fill=-1)
+    var leaves = List[Float32](length=nodes * k, fill=0.0)
+    var counts = List[Int32](length=nodes, fill=0)
+    var gains = List[UInt64](length=nodes, fill=UInt64(0))
+    var moments = List[Float64](length=nodes * FOREST_NODE_MOMENTS, fill=0.0)
+    var new_p = _I32P(unsafe_from_address=Int(offsets.unsafe_ptr()))
+    var colid_p = _I32P(unsafe_from_address=Int(slot[].colid.unsafe_ptr()))
+    var ques_p = _F32P(unsafe_from_address=Int(slot[].quesval.unsafe_ptr()))
+    var counts_p = _I32P(unsafe_from_address=Int(slot[].counts.unsafe_ptr()))
+    var has_counts = len(slot[].counts) >= total
+    var gains_p = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].gains.unsafe_ptr()))
+    var has_gains = len(slot[].gains) >= total
+    var colid2 = _I32P(unsafe_from_address=Int(colid.unsafe_ptr()))
+    var ques2 = _F32P(unsafe_from_address=Int(quesval.unsafe_ptr()))
+    var left2 = _I32P(unsafe_from_address=Int(left.unsafe_ptr()))
+    var leaves2 = _F32P(unsafe_from_address=Int(leaves.unsafe_ptr()))
+    var counts2 = _I32P(unsafe_from_address=Int(counts.unsafe_ptr()))
+    var gains2 = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(gains.unsafe_ptr()))
+    var mom2 = _F64P(unsafe_from_address=Int(moments.unsafe_ptr()))
+
+    def write_task(t: Int) {imm off_p, imm new_p, imm left_p, imm mom_p, imm leaf_p, imm colid_p, imm ques_p,
+                            imm counts_p, imm has_counts, imm gains_p, imm has_gains, imm w_p, imm sy_p, imm syy_p,
+                            imm cw_p, imm nl_p, imm keep_p, imm colid2, imm ques2, imm left2, imm leaves2,
+                            imm counts2, imm gains2, imm mom2, imm k, imm ck, imm classifier}:
+        var base = Int(off_p[t])
+        var n = Int(off_p[t + 1]) - base
+        var dst_base = Int(new_p[t])
+        var rank = 0
+        for i in range(n):  # small-loop(the tree's nodes: each kept node's new index, reusing its leaf-count word)
+            if keep_p[base + i] != 0:
+                nl_p[base + i] = Int64(rank)
+                rank += 1
+        for i in range(n):  # small-loop(the tree's nodes: the kept ones written in their old order)
+            var g = base + i
+            if keep_p[g] == 0:
+                continue
+            var d = dst_base + Int(nl_p[g])
+            var l = Int(left_p[g])
+            if has_counts:
+                counts2[d] = counts_p[g]
+            if l != -1 and keep_p[base + l] != 0:
+                colid2[d] = colid_p[g]
+                ques2[d] = ques_p[g]
+                left2[d] = Int32(nl_p[base + l])
+                if has_gains:
+                    gains2[d] = gains_p[g]
+                for c in range(k):  # small-loop(the node's leaf words)
+                    leaves2[d * k + c] = leaf_p[g * k + c]
+                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the node's moment words)
+                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+            elif l == -1:
+                colid2[d] = colid_p[g]
+                ques2[d] = ques_p[g]
+                left2[d] = -1
+                if has_gains:
+                    gains2[d] = gains_p[g]
+                for c in range(k):  # small-loop(the leaf's words)
+                    leaves2[d * k + c] = leaf_p[g * k + c]
+                for m in range(FOREST_NODE_MOMENTS):  # small-loop(the leaf's moment words)
+                    mom2[d * FOREST_NODE_MOMENTS + m] = mom_p[g * FOREST_NODE_MOMENTS + m]
+            else:
+                # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
+                # folded value and moments
+                var wt = w_p[g]
+                if classifier:
+                    for c in range(k):  # small-loop(the classes: the weighted class fractions)
+                        var frac = 0.0
+                        if wt > 0.0:
+                            frac = cw_p[base * ck + i * k + c] / wt
+                        leaves2[d * k + c] = Float32(frac)
+                else:
+                    var mean = 0.0
+                    if wt > 0.0:
+                        mean = sy_p[g] / wt
+                    leaves2[d] = Float32(mean)
+                mom2[d * FOREST_NODE_MOMENTS] = mom_p[g * FOREST_NODE_MOMENTS]
+                mom2[d * FOREST_NODE_MOMENTS + 1] = wt
+                mom2[d * FOREST_NODE_MOMENTS + 2] = sy_p[g]
+                mom2[d * FOREST_NODE_MOMENTS + 3] = syy_p[g]
+
+    host_parallelize(write_task, trees, total)
+    _ = len(w)  # read through their addresses by both splits above
+    _ = len(sy)
+    _ = len(syy)
+    _ = len(cw)
+    _ = len(r_node)
+    _ = len(r_branch)
+    _ = len(parent)
+    _ = len(n_leaves)
+    _ = len(keep)
+    slot[].offsets = offsets^
+    slot[].colid = colid^
+    slot[].quesval = quesval^
+    slot[].left = left^
+    slot[].leaves = leaves^
+    if has_counts:
+        slot[].counts = counts^
+    if has_gains:
+        slot[].gains = gains^
+    slot[].moments = moments^
+    slot[].nodes = nodes
+    if len(slot[].scalars) > 2:
+        slot[].scalars[2] = Float64(nodes)
+    return True
+
+
 #: (lane w520-s4a) a DecisionTree's tree_, scikit-learn's Tree as named arrays (by name only), FM_BLOCK_TREE + k:
 #: 0 children_left, 1 children_right (int64, -1 at a leaf), 2 feature (int64, -2 at a leaf), 3 threshold (float64, -2
 #: at a leaf; the split goes left when x <= threshold), 4 value (float64 nodes x outputs x classes: a classifier's
@@ -1909,24 +2670,16 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
             depth[l] = depth[i] + 1
             depth[l + 1] = depth[i] + 1
         max_depth = max(max_depth, depth[i])
-    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
-        var l = Int(slot[].left[i])
-        if l == -1:
-            var at = i * FOREST_NODE_MOMENTS
-            w[i] = slot[].moments[at + 1]
-            sy[i] = slot[].moments[at + 2]
-            syy[i] = slot[].moments[at + 3]
-            if slot[].classifier:
-                for c in range(k):  # small-loop(the classes)
-                    cw[i * k + c] = identical_mul64(Float64(slot[].leaves[i * k + c]), w[i])
-            continue
-        w[i] = w[l] + w[l + 1]
-        sy[i] = sy[l] + sy[l + 1]
-        syy[i] = syy[l] + syy[l + 1]
-        if slot[].classifier:
-            for c in range(k):  # small-loop(the classes)
-                cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
-    var crit = slot[].criterion
+    # the fold up (lane w643b: moved unchanged into `_fold_tree_moments`, the one body the cost-complexity pruning
+    # reads too; the same words in the same order)
+    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))
+    var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
+    var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
+    var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
+    _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
+        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, slot[].classifier, w_p, sy_p, syy_p, cw_p)
+    var crit = _fitted_criterion(slot)
     var impurity_known = slot[].classifier or crit == 2
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
@@ -1944,25 +2697,29 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         threshold.append(-2.0 if l == -1 else Float64(slot[].quesval[i]))
         samples.append(Int64(slot[].moments[i * FOREST_NODE_MOMENTS]))
         weighted.append(w[i])
-        var imp = 0.0
         if slot[].classifier:
-            var acc = 0.0
             for c in range(k):  # small-loop(the classes)
                 var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
                 value.append(p)
-                if crit == 0:
-                    acc += identical_mul64(p, p)
-                elif p > 0.0:
-                    acc -= identical_mul64(p, identical_log2_64(p))
-            imp = 1.0 - acc if crit == 0 else acc
         else:
             var mean = sy[i] / w[i] if w[i] > 0.0 else 0.0
             value.append(mean)
-            if impurity_known and w[i] > 0.0:
-                imp = syy[i] / w[i] - identical_mul64(mean, mean)
-                if imp < 0.0:
-                    imp = 0.0
+        # (lane w643b) the node's impurity by the one body the cost-complexity pruning reads (`_node_impurity`: the
+        # same arithmetic that was written here, in the same order)
+        var imp = 0.0
+        if impurity_known:
+            imp = _node_impurity(i, k, slot[].classifier, crit, w_p, sy_p, syy_p, cw_p)
         impurity.append(imp)
+    # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
+    # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
+    # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second
+    # moment landed in the freed block's free-list word (the C estimator smoke's DecisionTreeRegressor on y = 0 .. 11:
+    # sum y^2 = 506.0 = 0x407FA00000000000, the address the allocator then followed inside the next List of this
+    # size, `_export` -> `_tree_export` -> here). Four length reads once per tree_ build, outside every loop.
+    _ = len(w)
+    _ = len(sy)
+    _ = len(syy)
+    _ = len(cw)
     if not slot[].classifier and impurity_known:
         for i in range(nodes):  # small-loop(the tree's nodes: a NaN second moment marks a leaf past the 32-bit scale)
             if impurity[i] != impurity[i]:
@@ -2007,6 +2764,8 @@ def _public_name(slot: _SlotPtr, estimator: String) -> String:
     2026-12-05: the schema's names, core/schema/forest.json; the family word "RandomForest" / "ExtraTrees" /
     "DecisionTree" plus Classifier / Regressor). Built only on a refusal path: nothing on a call that passes.
     """
+    if slot[].rte:
+        return String("RandomTreesEmbedding")  # (lane w665) the embedding's warm-start refusals name it
     return estimator + (String("Classifier") if slot[].classifier else String("Regressor"))
 
 
@@ -2318,8 +3077,10 @@ def _imp_held(slot: _SlotPtr) -> Bool:
 
 def _lazy_importances(slot: _SlotPtr) raises:
     """feature_importances_ at its first read (lane w520-s4a): folded from the split gains the fit's export wrote
-    (ensemble/forest_importance_body.mojo `forest_importances_from_gains`, the arithmetic of the fit-time importance
-    pass), then kept in `imp` (a save writes it; the gains are dropped). Once per model; no fit pays for it."""
+    (ensemble/forest_importance_body.mojo `forest_importances_fold` from zeros, the arithmetic of the fit-time
+    importance pass), then kept in `imp` (a save writes it; the gains are dropped). Once per model; no fit pays for it.
+    (Audit w665a: the fold's accumulator is kept too, `imp_acc`, `features` words: THE WARM START continues it with
+    the new trees' gains, so the gains are dropped here as before lane w665, which had kept them for the state's life.)"""
     if len(slot[].gains) == 0:
         return
     # (lane w610a) each tree's own vector too (`tree_imp`, trees x features: the shares the fold forms anyway), so
@@ -2327,13 +3088,15 @@ def _lazy_importances(slot: _SlotPtr) raises:
     # that computed either at the fit (parameter word 10, FM_FLAG_TREE_IMPORTANCE) keeps its own
     if len(slot[].imp) == 0 or len(slot[].tree_imp) == 0:
         var per_tree = List[Float32]()
-        var imp = forest_importances_from_gains(slot[].offsets, slot[].left, slot[].colid, slot[].counts,
-                                                slot[].gains, slot[].trees, slot[].features, per_tree,
-                                                len(slot[].tree_imp) == 0)
+        var acc = List[UInt64](length=max(slot[].features, 0), fill=UInt64(0))
+        var imp = forest_importances_fold(slot[].offsets, slot[].left, slot[].colid, slot[].counts,
+                                          slot[].gains, slot[].trees, slot[].features, per_tree,
+                                          len(slot[].tree_imp) == 0, acc)
         if len(slot[].imp) == 0:
             slot[].imp = imp^
         if len(slot[].tree_imp) == 0:
             slot[].tree_imp = per_tree^
+        slot[].imp_acc = acc^
     slot[].gains = List[UInt64]()
 
 
@@ -2344,9 +3107,19 @@ def _tree_imp_held(slot: _SlotPtr) -> Bool:
     return len(slot[].tree_imp) > 0 or len(slot[].gains) > 0
 
 
+def _acc_held(slot: _SlotPtr) -> Bool:
+    """(audit w665a) Whether the state answers its importance accumulator (FM_BLOCK_IMP_ACC): kept (a fold, an import)
+    or formed by the fold `_lazy_importances` runs at the first read (gains held and either vector still to fold), so
+    the index walk counts the block the same before and after the fold. A few length tests."""
+    if len(slot[].imp_acc) > 0:
+        return True
+    return len(slot[].gains) > 0 and (len(slot[].imp) == 0 or len(slot[].tree_imp) == 0)
+
+
 def _block_count(slot: _SlotPtr) -> Int:
     """The index walk's length: the six blocks, the importances when held, then (lane META-SAVE) the out-of-bag
-    outputs and score when held and the fit loop when recorded. One length test each."""
+    outputs and score when held and the fit loop when recorded. One length test each. (Audit w665a: then the
+    importance accumulator when held, `_acc_held`.)"""
     var count = _BLOCKS + 1 if _imp_held(slot) else _BLOCKS
     if _tree_imp_held(slot):
         count += 1  # lane w6-core: each tree's importances (FM_BLOCK_TREE_IMPORTANCES), after imp (lane w610a: every fit)
@@ -2359,7 +3132,9 @@ def _block_count(slot: _SlotPtr) -> Int:
     if len(slot[].fit_loop_ms) >= 2:
         count += 1
     if slot[].mo.multi():
-        count += 1  # FM_BLOCK_CLASSES_PER_OUTPUT, last (lane trees-multioutput)
+        count += 1  # FM_BLOCK_CLASSES_PER_OUTPUT (lane trees-multioutput)
+    if _acc_held(slot):
+        count += 1  # (audit w665a) FM_BLOCK_IMP_ACC, after every other block
     return count
 
 
@@ -2401,7 +3176,11 @@ def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
         if at == 0:
             return FM_BLOCK_FIT_LOOP_MS
         at -= 1
-    return FM_BLOCK_CLASSES_PER_OUTPUT  # a multi-output state's last block (`_block_count`)
+    if slot[].mo.multi():
+        if at == 0:
+            return FM_BLOCK_CLASSES_PER_OUTPUT  # a multi-output state's block (`_block_count`)
+        at -= 1
+    return FM_BLOCK_IMP_ACC  # (audit w665a) the walk's last block when held (`_acc_held`; the count admitted it)
 
 
 def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
@@ -2447,6 +3226,14 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 call[].dst = MemberMatrix(model[index], slot[].nodes, slot[].outputs, MEMBER_F32)
             else:
                 call[].dst = MemberMatrix(model[index], 1, _model_count(slot, index), _dtype_of(index))
+    elif block == FM_BLOCK_IMP_ACC:
+        # (audit w665a) THE IMPORTANCE ACCUMULATOR (by name, and the index walk's last block when held): its soft
+        # binary64 words as float64 bits, one a feature (copied, never read as floats); formed by the first fold
+        _lazy_importances(slot)
+        if len(slot[].imp_acc) == 0:
+            raise Error("AttributeError: this " + estimator + " holds no importance accumulator (made from its arrays, "
+                + "or loaded from a model file written without it)")
+        call[].dst = MemberMatrix(Int(slot[].imp_acc.unsafe_ptr()), 1, len(slot[].imp_acc), MEMBER_F64)
     elif block == FM_BLOCK_TREE_IMPORTANCES:
         # each tree's own importances (FM_FLAG_TREE_IMPORTANCE), trees x features; by name, and in the index walk when
         # held (lane w6-core: `_block_of`); (lane w610a) folded from the fit's split gains at the first read
@@ -2689,6 +3476,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].tree_imp = List[Float32]()  # lane w6-core: imported again when the walk holds it
         slot[].counts = List[Int32]()  # THE NODE COUNTS: imported again when the walk or the file holds them
         slot[].gains = List[UInt64]()  # (lane w520-s4a) an imported state reads its saved importances
+        slot[].imp_acc = List[UInt64]()  # (audit w665a) imported again when the walk or the file holds it
         slot[].moments = List[Float64]()  # (lane w520-s4a) tree_ of an imported state: no training moments
         slot[].tree_i64 = List[List[Int64]]()
         slot[].tree_f64 = List[List[Float64]]()
@@ -2728,6 +3516,19 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         var mc = call[].x.rows * call[].x.cols
         slot[].moments = List[Float64](length=mc, fill=0.0)
         unsafe_memcpy(dest=slot[].moments.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=mc)
+    elif block == FM_BLOCK_IMP_ACC:
+        # (audit w665a) THE IMPORTANCE ACCUMULATOR (the walk's last block when held, a model file's
+        # `importance_accumulator`; block 0 cleared it first): its words copied as bits, checked against the features
+        # at the completing import below. An empty block leaves it absent
+        if call[].x.rows * call[].x.cols == 0:
+            slot[].imp_acc = List[UInt64]()
+        elif not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the forest importance accumulator block is host float64 words, one a feature")
+        else:
+            var ac = call[].x.rows * call[].x.cols
+            slot[].imp_acc = List[UInt64](length=ac, fill=UInt64(0))
+            unsafe_memcpy(dest=slot[].imp_acc.unsafe_ptr(),
+                          src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=ac)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 6:
             raise Error("member ABI: the forest scalars block is host float64 words "
@@ -2820,6 +3621,9 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     if len(slot[].moments) > 0 and len(slot[].moments) != nodes * FOREST_NODE_MOMENTS:
         raise Error("member ABI: the forest node moments block holds " + String(len(slot[].moments))
             + " values for " + String(nodes) + " nodes")  # (lane w520-s4a)
+    if len(slot[].imp_acc) > 0 and len(slot[].imp_acc) != slot[].features:
+        raise Error("member ABI: the forest importance accumulator block holds " + String(len(slot[].imp_acc))
+            + " values for " + String(slot[].features) + " features")  # (audit w665a)
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     if slot[].rte:
         # RandomTreesEmbedding: its leaf numbering made again over the imported arrays (FM_KIND_EMBEDDING note)
@@ -2921,28 +3725,52 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var rows = call[].x.rows
     var cols = call[].x.cols
-    _release_snapshot(slot)
-    slot[].fitted = False
+    # (lane w665) THE WARM START (`_fit`'s, scikit-learn's RandomTreesEmbedding.fit_transform -> BaseForest.fit): a
+    # fitted embedding asked warm_start grows only n_estimators - len(estimators_) more trees on the same targets
+    # (stream 0 of the seed, the same words every fit) and keeps the fitted ones; an unchanged count warns and fits no
+    # tree (a fit_transform still transforms X with the fitted forest, as scikit-learn's does). One slot read per fit
+    var warm = _warm_asked(slot)
+    var kept_trees = 0
+    var grows = True
+    if warm and slot[].fitted:
+        kept_trees = _warm_plan(slot, call, estimator, cols, 0, MultiOutputShape(), 1, False, False)
+        grows = kept_trees > 0
     slot[].rte_embedding = List[Float64]()  # a previous fit_transform's kept RESULT block
     slot[].rte_rows = 0
-    var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
-    config.criterion = slot[].criterion
-    config.rows_fraction = slot[].rows_fraction
-    var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
-    # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
-    # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
-    # member passes the call's own words with the entry the door picks.
-    var row_major = rows > 1 and cols > 1
-    var seed = slot[].ints[13]
-    var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed)
-    _store_export(slot, key, handle, cols, 0)
-    slot[].imp = List[Float32]()
-    _clear_oob(slot)
-    slot[].fit_loop = [-1.0, -1.0]
-    slot[].fit_loop_ms = List[Float64]()
-    _rte_number(slot, glue)
-    _unprepared(slot, key)
-    slot[].fitted = True
+    if grows:
+        _release_snapshot(slot)
+        slot[].fitted = False
+        var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
+        config.criterion = slot[].criterion
+        config.rows_fraction = slot[].rows_fraction
+        if warm and len(config.ints) > FM_ET_SLOT_WARM:
+            # (lane w665) the image refuses its warm_start slot: the member serves it (once per fit that asks it)
+            config.ints[FM_ET_SLOT_WARM] = 0
+            config.floats[FM_ET_SLOT_WARM] = 0.0
+        var device_scan = (_slot_caps(slot, key) & XF_CAP_DEVICE_SCAN) != 0
+        # The door's X: `_x_for(X, True)` borrows a C-order float32 matrix of more than one row and column (row-major
+        # entry) and copies anything else column-major; a thin X's column-major words ARE its row-major words, so the
+        # member passes the call's own words with the entry the door picks.
+        var row_major = rows > 1 and cols > 1
+        var seed = slot[].ints[13]
+        var handle = rte_fit_run(glue, key, config, call[].x.data, rows, cols, row_major, device_scan, seed, kept_trees)
+        var kept = _ForestTrees()
+        if kept_trees > 0:
+            kept = _take_trees(slot)  # (lane w665) moved out before the new trees' export takes their place
+        _store_export(slot, key, handle, cols, 0)
+        slot[].imp = List[Float32]()
+        # (audit w665a) a refit's per-tree importances are its own trees': folded from its gains at the first read (the
+        # previous fit's were kept here, stale, after a refit of a state whose importances had been read)
+        slot[].tree_imp = List[Float32]()
+        if kept_trees > 0:
+            # (lane w665) the kept trees in front of the new ones, with the importances over every tree (audit w665a)
+            _join_trees(slot, kept)
+        _clear_oob(slot)
+        slot[].fit_loop = [-1.0, -1.0]
+        slot[].fit_loop_ms = List[Float64]()
+        _rte_number(slot, glue)
+        _unprepared(slot, key)
+        slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         if call[].dst.given() or call[].result_sink != 0:  # (lane w520-s4a) a result list: sparse_output's CSR
             _rte_transform(slot, call, estimator)
@@ -3227,14 +4055,17 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             return held
         var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         if known[].rte:
-            # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer
-            return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+            # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer; (lane w665) with the family's notices (the warm
+            # start's UserWarning when n_estimators is unchanged)
+            var rte_mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
+            return (rte_mask | MEMBER_CAN_NOTICES) if notices else rte_mask
         # Kind AND settings exact: the RF-layout regressor whose every fit
         # computes out-of-bag outputs refuses weights (`_fit`; lane mf-rfe6:
         # the importance fit takes them).
         var weights = known[].classifier or known[].et or not known[].oob
-        var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, weights,
-                                 notices and not known[].et)
+        # (lane w665) every state of a family with notices advertises them (the ExtraTrees family's since this lane:
+        # the warm start's UserWarning and the partial out-of-bag one); was `notices and not known[].et`
+        var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, weights, notices)
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return mask
@@ -3367,6 +4198,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
                 and call[].block == FM_QUERY_DECISION_PATH):
             _decision_path[False](slot, call, "RandomTreesEmbedding")  # lane w520-s4: the ExtraTrees layout's input
+        elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+                call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # (lane w665) FIT NOTICES by name (the warm start's), as every forest state's below
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
         elif operation == MEMBER_OP_EXPORT:
             _export(slot, call, estimator)
         elif operation == MEMBER_OP_IMPORT:

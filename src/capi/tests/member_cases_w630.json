@@ -5,7 +5,7 @@
    "fixture": "worked by hand: X a 2 x 3 float32 [[1, 2, 3], [4, 5, 6]] set borrowed (copy=False: no copy; the runner keeps every array of a case until the case ends) and read back: kind 'array', its six values, shape (2, 3), no indices / indptr / categories / mask, ordered 0; keys('obsm') answers (an empty slot: no key)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}],
       "expect": [{"of": "kind", "text": "array"}, {"of": "data", "values": [1, 2, 3, 4, 5, 6]}, {"of": "shape", "values": [2, 3]},
                  {"of": "indices", "values": []}, {"of": "indptr", "values": []}, {"of": "ordered", "values": [0]}]},
@@ -15,7 +15,7 @@
    "fixture": "worked by hand: the same X set with copy=True, the default given explicitly (the container owns a copy): the same answer",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "copy", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}, {"key": "copy", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}],
       "expect": [{"of": "kind", "text": "array"}, {"of": "data", "values": [1, 2, 3, 4, 5, 6]}, {"of": "shape", "values": [2, 3]}]}
    ]},
@@ -23,8 +23,8 @@
    "fixture": "worked by hand: X set twice: the second set replaces the first in place (AnnData's adata.X = ...)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [6, 5, 4, 3, 2, 1]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [6, 5, 4, 3, 2, 1]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}],
       "expect": [{"of": "data", "values": [6, 5, 4, 3, 2, 1]}]}
    ]},
@@ -32,7 +32,7 @@
    "fixture": "worked by hand: X a 3 x 2 float64 of zeros fixes n_obs 3, n_vars 2; layers['counts'] the CSR matrix [[1, 0], [0, 2], [0, 3]]: data [1, 2, 3], indices [0, 1, 1], indptr [0, 1, 2, 3], shape (3, 2) (scipy.sparse.csr_matrix's arrays), kind 'csr_matrix' (no kind given: indptr states it)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 2, "data": [0, 0, 0, 0, 0, 0]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 2, "data": [0, 0, 0, 0, 0, 0]}]},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "counts"}, {"key": "shape", "kind": "integers", "integers": [3, 2]}],
       "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}, {"key": "indices", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 1]}, {"key": "indptr", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "counts"}],
@@ -44,7 +44,7 @@
    "fixture": "worked by hand: obs's index the names c0, c1, c2 in the NUL-ended text form (bytes 99 48 0 99 49 0 99 50 0); obs['cell_type'] the codes [0, 1, 0] (int64) over the categories B, T (bytes 66 0 84 0): pandas.Categorical(['B', 'T', 'B']); its kind 'categorical', unordered; keys('obs') = ['', 'cell_type']; the planner's description marks cell_type categorical (adapters/anndata.py `_describe`: isinstance(dtype, CategoricalDtype))",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "kind", "kind": "str", "text": "string-array"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "U8", "rows": 9, "cols": 0, "data": [99, 48, 0, 99, 49, 0, 99, 50, 0]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": ""}, {"key": "kind", "kind": "str", "text": "string-array"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "U8", "rows": 9, "cols": 0, "data": [99, 48, 0, 99, 49, 0, 99, 50, 0]}]},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
       "arrays": [{"key": "data", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}, {"key": "categories", "dtype": "U8", "rows": 4, "cols": 0, "data": [66, 0, 84, 0]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
@@ -60,7 +60,7 @@
    "fixture": "worked by hand: var's index g0, g1 lent in Arrow's utf8 form (bytes 103 48 103 49, int32 offsets [0, 2, 4]): two names, kind 'string-array' (offsets state it), shape (2,)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "var"}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "U8", "rows": 4, "cols": 0, "data": [103, 48, 103, 49]}, {"key": "offsets", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 2, 4]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "var"}, {"key": "key", "kind": "str", "text": ""}, {"key": "copy", "kind": "bool", "integer": 0}], "arrays": [{"key": "data", "dtype": "U8", "rows": 4, "cols": 0, "data": [103, 48, 103, 49]}, {"key": "offsets", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 2, 4]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "var"}],
       "expect": [{"of": "kind", "text": "string-array"}, {"of": "shape", "values": [2]},
                  {"of": "data", "at": [0], "text": "g0"}, {"of": "data", "at": [1], "text": "g1"}]}
@@ -72,7 +72,7 @@
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsp"}, {"key": "key", "kind": "str", "text": "g"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [0, 1, 0, 1, 0, 1]}],
       "refusal": {"text": "ValueError: Value passed for key 'g' is of incorrect shape. Values of obsp must match dimensions 1 of parent. Value had shape (3,) while it should have had (2,). (obsp['g'])"}},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "a"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}]},
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 3, 4]}],
       "refusal": {"text": "ValueError: Value passed for key '' is of incorrect shape. Values of X must match dimensions 0 of parent. Value had shape (2,) while it should have had (3,). (X)"}},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "a"}],
       "expect": [{"of": "data", "values": [1, 2, 3]}]}
@@ -91,24 +91,27 @@
    "fixture": "worked by hand: get(take=True) hands the element over and removes it: a second get of X is AnnData's KeyError",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "copy", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}, {"key": "copy", "kind": "bool", "integer": 1}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "take", "kind": "bool", "integer": 1}],
       "expect": [{"of": "data", "values": [1, 2, 3, 4, 5, 6]}]},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "X"}], "refusal": {"text": "KeyError: 'X'"}}
    ]},
   {"name": "scd_refusals",
-   "fixture": "worked by hand from AnnData's rules and words: an obs column of 3 values when X has 2 rows (anndata's 'Value passed for key ... is of incorrect shape'); an unknown slot; a key obsm does not hold (pandas' KeyError); a sparse matrix without its shape",
+   "fixture": "worked by hand from AnnData's rules and words: an obs column of 3 values when X has 2 rows (anndata's 'Value passed for key ... is of incorrect shape'); an unknown slot; a key obsm does not hold (pandas' KeyError); a sparse matrix without its shape; a set without its required key (Python's binding words)",
    "estimator": "SingleCellData", "construct": [],
    "calls": [
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],"arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "a"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
       "refusal": {"text": "ValueError: Value passed for key 'a' is of incorrect shape. Values of obs must match dimensions 0 of parent. Value had shape (3,) while it should have had (2,). (obs['a'])"}},
-     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsx"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
+     {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsx"}, {"key": "key", "kind": "str", "text": "a"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
       "refusal": {"text": "ValueError: SingleCellData: slot must be one of X, obs, var, obsm, varm, obsp, varp, layers, uns, raw.X, raw.var, raw.varm, got 'obsx'"}},
      {"method": "get", "values": [{"key": "slot", "kind": "str", "text": "obsm"}, {"key": "key", "kind": "str", "text": "X_pca"}], "refusal": {"text": "KeyError: 'X_pca'"}},
      {"method": "set", "values": [{"key": "slot", "kind": "str", "text": "obsp"}, {"key": "key", "kind": "str", "text": "distances"}],
       "arrays": [{"key": "data", "dtype": "F32", "rows": 1, "cols": 0, "data": [1]}, {"key": "indices", "dtype": "I32", "rows": 1, "cols": 0, "data": [0]}, {"key": "indptr", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 1]}],
-      "refusal": {"text": "TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)"}}
+      "refusal": {"text": "TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)"}},
+     {"method": "set", "note": "audit w651a: set's key is required (lane w651: AnnData's slot-then-key indexing, '' for X): a set without it is refused by the core's admission (core/member_schema.mojo _missing_refuse, Python's binding words) before the body reads anything",
+      "values": [{"key": "slot", "kind": "str", "text": "obsm"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
+      "refusal": {"text": "TypeError: SingleCellData.set() missing 1 required positional argument: 'key'"}}
    ]}
  ]
 }

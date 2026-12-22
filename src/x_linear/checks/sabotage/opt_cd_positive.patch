@@ -1,22 +1,21 @@
 diff --git a/x_linear/cd_grid.mojo b/x_linear/cd_grid.mojo
-index 728cce6162..162ccb9a94 100644
 --- a/x_linear/cd_grid.mojo
 +++ b/x_linear/cd_grid.mojo
-@@ -197,7 +197,7 @@ def _ecv_path_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
+@@ -205,8 +205,8 @@ def _ecv_path_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
          var alpha = ld(res, dd + 4 + l * lay.a_n + k)
          var l1 = fm(fm(alpha, l1r), rows)
          var l2 = fm(fm(alpha, fs(Float32(1), l1r)), rows)
--        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0)
-+        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), False)  # SABOTAGE option positive: the device ignores it
+-        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), ldi(ip, 6) != 0, random, seed,
+-                           k)
++        _ = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, yn, l1, l2, ldi(ip, 0), ld(fp, 1), False, random, seed,
++                           k)  # SABOTAGE option positive: the device ignores it
          if t.lead():
              var b = ym
              for j in range(dd):
-@@ -513,7 +513,7 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
-     var l1_refit = fm(fm(alpha, l1r), nf)
-     var l2_refit = fm(fm(alpha, fs(Float32(1), l1r)), nf)
+@@ -572,5 +572,5 @@ def _ecv_refit_kernel_body(d: Int32, ip: IP, fp: FP, res: FP, ew: FP, tw: FP):
      var iters = t_enet_gram_cd(t, ew, gg, q, qw, w, dd, ld(ew, sc + 1), l1_refit, l2_refit, ldi(ip, 0), ld(fp, 1),
--                               ldi(ip, 6) != 0)
-+                               False)  # SABOTAGE option positive: the device ignores it
+-                               ldi(ip, 6) != 0, ldi(ip, ECV_IP_RANDOM) != 0, ldi(ip, ECV_IP_SEED), 0)
++                               False, ldi(ip, ECV_IP_RANDOM) != 0, ldi(ip, ECV_IP_SEED), 0)  # SABOTAGE option positive: the device ignores it
      # dual_gap_ (lane w520-s1a): the host's `_gap` at the final w on the lead, after every thread's last Qw update
      # (x_linear/cd.mojo enetcv_fit's refit; the word after mse_path_)
      t.sync()

@@ -18,6 +18,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/mojolearn/mojolearn/go/mojolearn"
@@ -106,6 +108,16 @@ func digest(name, part string, a mojolearn.Array) {
 	line(name, part, fmt.Sprintf("%s\t%s\t%dx%d", t, word, shape[0], shape[1]))
 }
 
+// THE DIGEST of a list of str: the core's function digest of the list, ONE call (TEXT, its count x 1)
+func digestTexts(name, part string, values []string) {
+	t, err := text(mojolearn.Digest(values))
+	if err != nil {
+		refused(name, part, err)
+		return
+	}
+	line(name, part, fmt.Sprintf("%s\tTEXT\t%dx1", t, len(values)))
+}
+
 func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojolearn.Array, method string) {
 	run++
 	part := "state"
@@ -146,6 +158,52 @@ func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojol
 	digest(name, method, a)
 }
 
+func attribute(name, class string, opts []mojolearn.Option, x, y mojolearn.Array, attr string, fields, parts, dtypes []string) {
+	run++
+	m, err := mojolearn.NewModel(class, opts...)
+	if err != nil {
+		refused(name, "state", err)
+		return
+	}
+	defer m.Release()
+	if _, _, err := m.CallMethod("fit", x, y); err != nil {
+		refused(name, "state", err)
+		return
+	}
+	d, err := m.IdentityDigest()
+	if err != nil {
+		refused(name, "state", err)
+		return
+	}
+	line(name, "state", d)
+	o, err := m.Present(attr)
+	if err != nil {
+		refused(name, parts[0], err)
+		return
+	}
+	for i, f := range fields {
+		v, ok := o.Get(f)
+		if !ok || v.Absent {
+			refused(name, parts[i], fmt.Errorf("the attribute's answer has no field %s", f))
+			continue
+		}
+		if v.Array != nil {
+			digest(name, parts[i], v.Array)
+			continue
+		}
+		switch dtypes[i] {
+		case "I64":
+			digest(name, parts[i], mat(1, 1, []int64{int64(v.Scalar)}))
+		case "I32":
+			digest(name, parts[i], mat(1, 1, []int32{int32(v.Scalar)}))
+		case "F32":
+			digest(name, parts[i], mat(1, 1, []float32{float32(v.Scalar)}))
+		default:
+			digest(name, parts[i], mat(1, 1, []float64{v.Scalar}))
+		}
+	}
+}
+
 func function(name, output string, o mojolearn.Outputs, err error) {
 	run++
 	if err != nil {
@@ -177,6 +235,8 @@ func main() {
 	estimator("mlp", "MLPClassifier", []mojolearn.Option{mojolearn.With("random_state", mojolearn.Int(0)), mojolearn.With("max_iter", mojolearn.Int(20))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}), "predict_proba")
 	estimator("scvi", "SCVI", []mojolearn.Option{mojolearn.With("n_hidden", mojolearn.Int(8)), mojolearn.With("n_latent", mojolearn.Int(2)), mojolearn.With("max_epochs", mojolearn.Int(2)), mojolearn.With("batch_size", mojolearn.Int(6)), mojolearn.With("random_state", mojolearn.Int(0))}, true, mat(12, 3, []float32{0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0}), nil, "")
 	estimator("ridge", "Ridge", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
+	attribute("ridge_coef", "Ridge", []mojolearn.Option{}, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "coef_", []string{"coef_"}, []string{"coef_"}, []string{"F32"})
+	attribute("hmm_monitor", "GaussianHMM", []mojolearn.Option{}, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "monitor_", []string{"history"}, []string{"monitor_.history"}, []string{"F64"})
 	estimator("huber", "HuberRegressor", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("omp", "OrthogonalMatchingPursuit", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("qn_regressor", "QNRegressor", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
@@ -190,17 +250,26 @@ func main() {
 	estimator("pca", "PCA", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("factor_analysis", "FactorAnalysis", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("kernel_pca", "KernelPCA", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
+	estimator("umap", "UMAP", []mojolearn.Option{mojolearn.With("n_neighbors", mojolearn.Int(5)), mojolearn.With("target_metric", mojolearn.Str("l2")), mojolearn.With("n_epochs", mojolearn.Int(32))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("standard_scaler", "StandardScaler", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("robust_scaler", "RobustScaler", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "transform")
 	estimator("pls", "PLSRegression", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "predict")
 	estimator("combat", "ComBat", []mojolearn.Option{mojolearn.With("batch_col", mojolearn.Int(0))}, true, mat(12, 4, []float32{0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5}), nil, "transform")
+	estimator("spoc", "SPoC", []mojolearn.Option{}, true, &mojolearn.Tensor[float32]{Extents: []int{12, 1, 3}, Data: []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}}, mojolearn.Vector([]float32{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0}), "transform")
+	estimator("sgd", "SGDClassifier", []mojolearn.Option{mojolearn.With("store_history", mojolearn.Bool(true)), mojolearn.With("max_iter", mojolearn.Int(8)), mojolearn.With("random_state", mojolearn.Int(0))}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), mojolearn.Vector([]int32{0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1}), "decision_function")
 	estimator("ledoit_wolf", "LedoitWolf", []mojolearn.Option{}, true, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "")
+	estimator("cholesky", "Cholesky", []mojolearn.Option{}, true, mat(3, 3, []float32{4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0}), nil, "")
+	estimator("page_rank", "PageRank", []mojolearn.Option{}, true, mat(3, 3, []float32{4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0}), nil, "")
 	estimator("imported_tree", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"))}, false, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "predict")
 	estimator("imported_lightgbm", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n")), mojolearn.With("format", mojolearn.Str("lightgbm"))}, false, mat(12, 3, []float32{-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0}), nil, "predict")
 	estimator("imported_catboost", "ImportedTreeModel", []mojolearn.Option{mojolearn.With("model_str", mojolearn.Str("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"))}, false, mat(12, 1, []float32{-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25}), nil, "predict")
 	{
 		o, err := mojolearn.TrainingEmbeddingForward(mat(3, 2, []float32{1.0, 2.0, 3.0, 4.0, 5.0, 6.0}), mojolearn.Vector([]int32{2, 0}))
 		function("lm_embedding", "y", o, err)
+	}
+	{
+		o, err := mojolearn.TrainingRmsNormForward(mat(1, 2, []float32{1.0, 1.0}), mojolearn.Vector([]float32{2.0, 3.0}), mojolearn.TrainingRmsNormForwardEps(0.0))
+		function("lm_rms_norm", "y", o, err)
 	}
 	{
 		o, err := mojolearn.TrainingLinearForward(mat(1, 2, []float32{1.0, 2.0}), mat(2, 2, []float32{1.0, 1.0, 2.0, 0.0}))
@@ -215,7 +284,7 @@ func main() {
 		function("gcn_conv", "y", o, err)
 	}
 	{
-		o, err := mojolearn.NeuralopsSpectralConv1d(mat(1, 2, []float32{1.0, 3.0}), mat(1, 2, []float32{1.0, 0.0}))
+		o, err := mojolearn.NeuralopsSpectralConv1d(&mojolearn.Tensor[float32]{Extents: []int{1, 1, 2}, Data: []float32{1.0, 3.0}}, &mojolearn.Tensor[float32]{Extents: []int{1, 1, 1, 2}, Data: []float32{1.0, 0.0}})
 		function("spectral_conv1d", "y", o, err)
 	}
 	{
@@ -233,6 +302,146 @@ func main() {
 	{
 		o, err := mojolearn.IntegrateCumulativeTrapezoid(mojolearn.Vector([]float64{1.0, 2.0, 3.0, 5.0}), mojolearn.Vector([]float64{0.0, 2.0, 6.0, 7.0}), mojolearn.IntegrateCumulativeTrapezoidInitial(mojolearn.Float(0.0)))
 		function("cumulative_trapezoid", "res", o, err)
+	}
+	{
+		var lerr error
+		t0, e0 := mojolearn.LendDLPack(mojolearn.Vector([]float64{1.0, 2.0, 3.0, 5.0}), false)
+		if e0 != nil && lerr == nil {
+			lerr = e0
+		}
+		t1, e1 := mojolearn.LendDLPack(mojolearn.Vector([]float64{0.0, 2.0, 6.0, 7.0}), false)
+		if e1 != nil && lerr == nil {
+			lerr = e1
+		}
+		if lerr != nil {
+			function("cumulative_trapezoid_dlpack", "res", nil, lerr)
+		} else {
+			o, err := mojolearn.IntegrateCumulativeTrapezoid(t0, t1, mojolearn.IntegrateCumulativeTrapezoidInitial(mojolearn.Float(0.0)))
+			function("cumulative_trapezoid_dlpack", "res", o, err)
+		}
+		t0.Close()
+		t1.Close()
+	}
+	{
+		o, err := mojolearn.PdeHeat(mojolearn.Vector([]float64{0.0, 1.0, 0.0}), mojolearn.PdeHeatDiffusivity(1.0), mojolearn.PdeHeatDt(0.1), mojolearn.PdeHeatSteps(1))
+		function("heat", "u", o, err)
+	}
+	{
+		o, err := mojolearn.McriskSimulateGbm(mojolearn.McriskSimulateGbmS0(1.0), mojolearn.McriskSimulateGbmMu(0.25), mojolearn.McriskSimulateGbmSigma(0.5), mojolearn.McriskSimulateGbmT(1.0), mojolearn.McriskSimulateGbmNSteps(2), mojolearn.McriskSimulateGbmNPaths(2), mojolearn.McriskSimulateGbmRandomState(mojolearn.Int(3)))
+		function("simulate_gbm", "paths", o, err)
+	}
+	// (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)
+	dir, dirErr := os.MkdirTemp("", "xlang_state_")
+	_, _ = dir, filepath.Join
+	// state_h5ad_round_trip
+	{
+		run++
+		parts := []string{"X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"}
+		back, err := func() (*mojolearn.SingleCellData, error) {
+			if dirErr != nil {
+				return nil, dirErr
+			}
+			path := filepath.Join(dir, "xlang_round_trip.h5ad")
+			defer os.Remove(path)
+			d, err := mojolearn.NewSingleCellData()
+			if err != nil {
+				return nil, err
+			}
+			defer d.Release()
+			if err := d.Set(mat(1, 6, []float32{1.0, 2.5, -3.0, 4.0, 0.0, 6.25}), nil, nil, nil, nil, nil, nil, "X", ""); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mat(1, 2, []float64{0.5, -1.5}), nil, nil, nil, nil, nil, nil, "obsm", "X_pca"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mat(1, 6, []float32{1.0, 0.0, 2.0, 0.0, 3.0, 0.0}), nil, nil, nil, nil, nil, nil, "layers", "counts"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mojolearn.Labels{"a", "bb", "", "ccc", "dddd", "eeeee"}, nil, nil, nil, nil, nil, nil, "var", "gene_name"); err != nil {
+				return nil, err
+			}
+			if err := d.Set(mojolearn.Labels{"only"}, nil, nil, nil, nil, nil, nil, "obs", "label"); err != nil {
+				return nil, err
+			}
+			if _, err := mojolearn.AdaptersSingleCellRun(mojolearn.AdaptersSingleCellRunFunction("pp.normalize_total"), mojolearn.AdaptersSingleCellRunArguments("{\"target_sum\": 12.0, \"layer\": \"counts\"}"), mojolearn.AdaptersSingleCellRunContainer(d)); err != nil {
+				return nil, err
+			}
+			if _, err := mojolearn.AdaptersH5adWriteH5ad(mojolearn.AdaptersH5adWriteH5adFilepath(path), mojolearn.AdaptersH5adWriteH5adAdata(d)); err != nil {
+				return nil, err
+			}
+			return mojolearn.AdaptersH5adReadH5ad(mojolearn.AdaptersH5adReadH5adPath(path))
+		}()
+		if err != nil {
+			for _, p := range parts {
+				refused("state_h5ad_round_trip", p, err)
+			}
+		} else {
+			if r, err := back.Get("X", mojolearn.Keyword("key", mojolearn.Str(""))); err != nil {
+				refused("state_h5ad_round_trip", "X", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "X", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "X", o.Array)
+			}
+			if r, err := back.Get("obsm", mojolearn.Keyword("key", mojolearn.Str("X_pca"))); err != nil {
+				refused("state_h5ad_round_trip", "obsm.X_pca", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "obsm.X_pca", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "obsm.X_pca", o.Array)
+			}
+			if r, err := back.Get("layers", mojolearn.Keyword("key", mojolearn.Str("counts"))); err != nil {
+				refused("state_h5ad_round_trip", "layers.counts", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "layers.counts", fmt.Errorf("get answered no data array"))
+			} else {
+				digest("state_h5ad_round_trip", "layers.counts", o.Array)
+			}
+			if r, err := back.Get("var", mojolearn.Keyword("key", mojolearn.Str("gene_name"))); err != nil {
+				refused("state_h5ad_round_trip", "var.gene_name", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "var.gene_name", fmt.Errorf("get answered no data array"))
+			} else if l, ok := o.Array.(mojolearn.Labels); !ok {
+				refused("state_h5ad_round_trip", "var.gene_name", fmt.Errorf("get answered a %T, not a list of str", o.Array))
+			} else {
+				digestTexts("state_h5ad_round_trip", "var.gene_name", []string(l))
+			}
+			if r, err := back.Get("obs", mojolearn.Keyword("key", mojolearn.Str("label"))); err != nil {
+				refused("state_h5ad_round_trip", "obs.label", err)
+			} else if o, ok := r.Outputs.Get("data"); !ok || o.Array == nil {
+				refused("state_h5ad_round_trip", "obs.label", fmt.Errorf("get answered no data array"))
+			} else if l, ok := o.Array.(mojolearn.Labels); !ok {
+				refused("state_h5ad_round_trip", "obs.label", fmt.Errorf("get answered a %T, not a list of str", o.Array))
+			} else {
+				digestTexts("state_h5ad_round_trip", "obs.label", []string(l))
+			}
+			back.Release()
+		}
+	}
+	// state_import_model
+	{
+		run++
+		x := make([]float32, 784)
+		for k := range x {
+			x[k] = 0.5
+		}
+		p, err := mojolearn.ImportModel(mojolearn.ImportModelSource(mojolearn.Str("mnist-12-opset13.onnx")))
+		if err != nil {
+			refused("state_import_model", "Plus214_Output_0", err)
+		} else {
+			o, err := p.Run(map[string]mojolearn.Array{"Input3": &mojolearn.Tensor[float32]{Extents: []int{1, 1, 28, 28}, Data: x}})
+			if err != nil {
+				refused("state_import_model", "Plus214_Output_0", err)
+			} else if len(o.Items) == 0 || o.Items[0].Array == nil {
+				refused("state_import_model", "Plus214_Output_0", fmt.Errorf("the run answered no output in its list outputs"))
+			} else {
+				digest("state_import_model", "Plus214_Output_0", o.Items[0].Array)
+			}
+			p.Release()
+		}
+	}
+	if dirErr == nil {
+		os.Remove(dir)
 	}
 	fmt.Printf("XLANG_END\t%d\n", run)
 }

@@ -446,8 +446,10 @@ test_that("a refused set_params leaves the state", {
   expect_equal(as.numeric(get_params(m)$n_clusters), 3)
 })
 
-# THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-# reach it in its word (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+# THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+# ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element
+# dtype from its descriptor as the core does (every R array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was
+# read as float32; the glue's copy of the words is deleted)
 test_that("the sizing call carries each array's dtype", {
   for (case in list(list(matrix(c(TRUE, FALSE, FALSE, TRUE, TRUE, TRUE), nrow = 2), "BOOL", "rank=2 shape=2x3"),
                     list(c(1, 2, 3, 4), "F64", "rank=1 shape=4"), list(c(1L, 2L), "I32", "rank=1 shape=2"))) {
@@ -790,6 +792,19 @@ test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the it
   expect_length(t$items, 1L)
 })
 
+# (lane w675, item 2) R's one rule for a length-one vector: "a" is one string; as.array("a") and list("a") are a list
+# of one string, Python's ["a"]
+test_that("a length-one character is a string without a dim and a list of one with a dim or in a list", {
+  text_kind <- mojolearn:::.ml_value_kinds[["str"]]
+  one <- mojolearn:::.ml_digest_tree("a")
+  expect_equal(one$words[[1L]] %% 256, text_kind)
+  for (listed in list(as.array("a"), list("a"))) {
+    t <- mojolearn:::.ml_digest_tree(listed)
+    expect_equal(t$words[c(1L, 3L)], c(20 + 1 * 256, text_kind))
+    expect_identical(t$texts[[2L]], "a")
+  }
+})
+
 # (was tests/testthat/test-abi10.R) R values sort into their kinds as R holds them; a refusal's parts are the
 # condition's class, message and fields
 test_that("R values sort into the INTEGERS and TEXTS kinds, described as R holds them", {
@@ -857,10 +872,11 @@ test_that("a table X: every column kept as R holds it, marked for the glue", {
   expect_s3_class(a[[1L]], "mojolearn_table")
 })
 
-test_that("warning classes name every notice category of the core (1 .. 8)", {
+test_that("warning classes name every notice category of the core (1 .. 9)", {
   expect_identical(mojolearn:::.ml_warning_classes,
                    c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"))
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning",
+                     "OptimizeWarning"))
 })
 
 test_that("columns of no table kind are refused naming each one", {
@@ -896,7 +912,7 @@ test_that("a fit keeps a frame's column names, and newdata's names reach the cor
                     list(data.frame(a = 1, b = 2, z = 3), "count=3 texts=a|b|z"),
                     list(cbind(a = 1, a = 2, b = 3), "count=3 texts=a|a|b"))) {
     l <- names_sent(case[[1L]])
-    expect_true(has(l, "kind=TEXTS", case[[2L]]), info = l)
+    expect_true(has(l, "kind=TEXT_COLUMN", case[[2L]], "width=8"), info = l)  # lane w663: one offsets + bytes block
   }
 })
 
@@ -1241,6 +1257,40 @@ test_that("a plain fitted attribute is read by name in the core's presented form
   expect_true(grepl("NotFittedError", err), info = err)
 })
 
+test_that("a DLPack tensor's owner: refused without an address, its form the direct one (lane w687)", {
+  # (R makes no C struct: a tensor itself is the producer's external pointer; the owner's lifetime is the glue's C
+  # finalizer. What R itself does is traced here: the refusals and the array form the glue packs.)
+  expect_error(dlpack_tensor(new("externalptr")), "takes an external pointer to a DLManagedTensor")
+  expect_error(dlpack_out(1), "takes a DLPack tensor")
+  fake <- structure(list(), class = "mojolearn_dlpack")
+  expect_identical(mojolearn:::.ml_function_array(fake)[[4]], "dlpack")
+  expect_identical(mojolearn:::.ml_function_array(structure(list(fake), class = "mojolearn_dlpack_out"))[[4]],
+                   "dlpack_out")
+  expect_identical(mojolearn:::.ml_function_array(fake)[[2]], integer(0))  # rank 0: the core reads the tensor's shape
+})
+
+test_that("a lent CPU DLPack tensor goes in as itself, the host array's elements, its deleter once (lane w691)", {
+  # dlpack_lend(): the core makes a kDLCPU tensor over R's own doubles (mojolearn_dlpack_lend, no copy); given to a
+  # function as itself (the direct form), the stand-in describes it as the core does and records the same elements as
+  # the host vector's own record; dlpack_free() calls the deleter once (stub.lends: one lent, one released), a second
+  # free does nothing
+  x <- c(1, 2, 3, 4)
+  host <- record_line(echo(list(a = x)), "array a")
+  before <- stub_call("stub.lends")
+  t <- dlpack_lend(x)
+  dl <- record_line(echo(list(a = t)), "array a")
+  expect_true(has(dl, "layout=dlpack", "dtype=F64", "shape=4", "sum=10"), info = dl)
+  expect_true(has(host, "dtype=F64", "shape=4", "sum=10"), info = host)
+  mid <- stub_call("stub.lends")
+  expect_equal(as.numeric(mid$lent), as.numeric(before$lent) + 1)
+  expect_equal(as.numeric(mid$released), as.numeric(before$released))
+  dlpack_free(t)
+  dlpack_free(t)
+  after <- stub_call("stub.lends")
+  expect_equal(as.numeric(after$lent), as.numeric(before$lent) + 1)
+  expect_equal(as.numeric(after$released), as.numeric(before$released) + 1)
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)
@@ -1250,7 +1300,8 @@ ml_forms_omitted <- c(
   "PLS's transform of X and y, two outputs: the stub's transform has one",
   "get_feature_names_out's names: a method the stub does not answer",
   "partial_fit's classes keyword: a method the stub does not answer",
-  "accuracy_score's TEXT labels: a library function the stub does not answer"
+  "accuracy_score's TEXT labels: a library function the stub does not answer",
+  "a DLPack tensor sent and freed once (lane w687): R makes no DLManagedTensor without C; the C glue's owner is traced"
 )
 for (o in ml_forms_omitted) cat(sprintf("OMITTED %s\n", o))
 cat(sprintf("OMITTED %d named (R forms)\n", length(ml_forms_omitted)))

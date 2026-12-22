@@ -43,6 +43,7 @@ from core.identity_trace import IdentityTrace
 from glm.impl.preprocess import subtract_one_kernel
 from solver.checks.profile_dot import profile_dot_into, profile_dot_workspace_floats
 from solver.impl.cd import CdLaunch, cd_fit_traced
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
 from solver.impl.stats.mean import mean_center, scale_n_kernel
 
 comptime CD_SW_TPB = 256
@@ -109,13 +110,22 @@ def cd_fit_weighted(
     mut trace: IdentityTrace,
     prefix: String,
     launch: CdLaunch,
+    positive: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO,
+    warm: Bool = False,
+    shuffle: Bool = False,
+    seed: Int = 0,
 ) raises -> Tuple[Int, Float32, Float64]:
-    """Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
+    """`shuffle` / `seed` (lane w689, selection='random'): passed to the unweighted solver as they are (the transformed
+    problem has the same coordinates, so the same draws).
+
+    Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
     lane w520-s1a). `x` is column-major and, with
     `labels` and `sw` (`n_rows` non-negative weights, not all zero; the
     Python layer checks them), MUTATED IN PLACE: `x` and `labels` come back
     centered and scaled, `sw` rescaled. `coef` is the starting point (the
-    caller zeroes it). Returns `(n_iter, intercept)`."""
+    caller zeroes it, or under `warm`, lane w659, uploads the previous fit's coefficients: the rescaled problem has
+    the same coefficients, so they start it as they are). Returns `(n_iter, intercept)`."""
     if n_cols <= 0:
         raise Error(
             "Parameter n_cols: number of columns cannot be less than one"
@@ -180,10 +190,13 @@ def cd_fit_weighted(
     ctx.synchronize()
     # 4. the unweighted solver on the transformed problem
     var residual_out = ctx.enqueue_create_buffer[DType.float32](1)
+    # lane w643: positive passes to the unweighted solver (the rescaling keeps every coefficient's sign); lane w643b:
+    # precompute too (the route of the transformed problem); lane w659: warm too (the residual of the transformed
+    # problem is set up from the starting coefficients inside, sqrt(w') (y - mu_y - (X - mu_x) coef))
     var out = cd_fit_traced(
         ctx, x, n_rows, n_cols, labels, coef, False, epochs, loss, alpha,
-        l1_ratio, False, tol, False, trace, prefix, launch, residual_out,
-        False,
+        l1_ratio, shuffle, tol, False, trace, prefix, launch, residual_out,
+        False, False, positive, precompute, warm, seed,
     )
     var intercept = Float32(0.0)
     if fit_intercept:

@@ -32,15 +32,16 @@ def test_plan_defers_optional_bf16_but_keeps_int8_unsupported():
 ])
 def test_capability_requires_the_library_flag_and_public_entry_points(monkeypatch, enabled, wired, mode, expected):
     # (2026-12-08, lane old-python-tools) a fixture of the shipped adapter's surface: numeric_mode(),
-    # linalg_fast.has_bf16() and the public entry points; nothing of the old package is faked or read
+    # linalg.profile()'s has_bf16 (lane w641: was linalg_fast.has_bf16()) and the public entry points; nothing of the
+    # old package is faked or read
     package = types.ModuleType("mojolearn_capi")
     package.__version__ = "fixture"
     package.column = lambda: {"device": "gpu", "vendor": "metal", "numeric_mode": mode,
                               "library": "mojolearn_core_metal_" + mode}
     package.numeric_mode = lambda: mode
     package.linalg = types.SimpleNamespace(to_bf16=lambda a: a, from_bf16=lambda a: a,
-                                           matmul_bf16=(lambda a, b: a) if wired else None)
-    package.linalg_fast = types.SimpleNamespace(has_bf16=lambda: enabled)
+                                           matmul_bf16=(lambda a, b: a) if wired else None,
+                                           profile=lambda: types.SimpleNamespace(has_bf16=1 if enabled else 0))
     monkeypatch.setattr(bb.NEURAL, "_ours_module", lambda: package)
     result = bb.NEURAL.fast_bf16_capability()
     assert result["supported"] is expected

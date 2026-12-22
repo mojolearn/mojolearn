@@ -331,6 +331,26 @@ def test_a_case_with_other_parts_or_not_printed_fails():
     assert any("c on nvidia: case f1 printed nothing" in f for f in _verdict(cols)["findings"])
 
 
+def test_the_state_cases_are_required_from_every_language():
+    """Audit w651a: the verdict's case list holds the two state cases (case_names reads the state kind), so a language
+    that prints no line of one, or fewer parts of the h5ad round trip, FAILS naming it; all ten printing both PASSES."""
+    names = xv.case_names(CASES)
+    state = ["state_h5ad_round_trip", "state_import_model"]
+    assert all(n in names for n in state)
+    digests = {"state_h5ad_round_trip/X": D1, "state_h5ad_round_trip/obsm.X_pca": D2,
+               "state_h5ad_round_trip/layers.counts": D1, "state_import_model/Plus214_Output_0": D2}
+    cols = [_column("cpu", digests)]
+    assert xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)["status"] == xv.PASS
+    del cols[0]["languages"]["mojo"]["digests"]["state_import_model/Plus214_Output_0"]
+    v = xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)
+    assert v["status"] == xv.FAIL
+    assert "mojo on cpu: case state_import_model printed nothing" in v["findings"], v["findings"]
+    cols = [_column("cpu", digests)]
+    del cols[0]["languages"]["lean"]["digests"]["state_h5ad_round_trip/layers.counts"]
+    v = xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)
+    assert v["status"] == xv.FAIL and any("case state_h5ad_round_trip has parts" in f for f in v["findings"])
+
+
 def test_the_runner_lines_parse():
     text = "\n".join(["INSTALL_CHECK report {\"version\": \"0.9.2\", \"vendor\": \"cpu\", \"schema_hash\": 7}",
                       "XLANG\tk1\tstate\t" + D1, "XLANG\tk1\tpredict\t\"%s\"\tI32\t6x1" % D2,
@@ -390,3 +410,306 @@ def test_record_writes_only_a_passing_real_run_of_the_commit(tmp_path):
         assert not target.exists()
     assert xv.record(_write(tmp_path, copy.deepcopy(good)), "c" * 40, target) == ""
     assert json.loads(target.read_text())["status"] == xv.PASS
+
+
+# ---- the case normalization (adapter_templates/cross_language.py), over made-up plans (lane w620c)
+
+
+def _cl():
+    from adapter_templates import cross_language
+    return cross_language
+
+
+def _plans(fit_x, method_x, fit_form="epochs"):
+    fixture = {"rows": 2, "cols": 3, "x": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0], "y": [0.0, 1.0], "y_codes": [0, 1]}
+    y = {"name": "y", "optional": False, "shape": "[n]", "class_codes": False, "labels": False}
+    fit = {"name": "fit", "inputs": [{"name": "X", "optional": False, "shape": fit_x}, y], "none_positional": []}
+    transform = {"name": "transform", "inputs": [{"name": "X", "optional": False, "shape": method_x}],
+                 "output_form": "rows", "output_dtype": "F32", "output_shape": "[n,k]"}
+    return {"conformance": {"estimators": [{"name": "S", "digest": True, "fit_form": fit_form, "construct": [],
+                                            "fixture": "f"}], "fixtures": {"f": fixture}},
+            "estimators": [{"name": "S", "family": "F", "methods": [fit, transform]}]}
+
+
+def test_a_rank3_x_is_read_as_rows_by_one_by_cols():
+    """A rank-3 X is the fixture as rows x 1 x cols in every language (never rows x cols x 1, whose trailing axis of
+    one MATLAB drops); its method reads the same rank-3 X."""
+    case, why = _cl()._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,c,t]"))
+    assert why is None and case["x_steps"] == 1 and case["x"][:2] == (2, 3)
+    assert case["y"] == ("targets", [0.0, 1.0]) and case["parts"] == ["state", "transform"]
+
+
+def test_a_matrix_x_has_no_steps():
+    case, why = _cl()._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]", fit_form="xy"))
+    assert why is None and case["x_steps"] == 0
+
+
+def test_an_x_of_another_rank_or_form_is_a_gap():
+    cl = _cl()
+    assert "another rank" in cl._estimator_case("s", "S", "transform", _plans("[n,c,t]", "[n,f]"))[1]
+    assert "rank-2 or rank-3" in cl._estimator_case("s", "S", "transform", _plans("[n,f]", "[n,f]"))[1]
+
+
+def test_a_rank3_function_array_is_handed_in_its_stated_extents():
+    # lane w646 (the generator printed "CROSS_LANGUAGE GAP spectral_conv1d: array x is of shape (1, 1, 2)"): a rank-3
+    # case array is handed in its stated extents; a rank-4 one, or extents that do not hold its values, stays a gap
+    cl = _cl()
+    plan = {"params": [], "python_required": [], "signature": [{"name": "x", "array": True}],
+            "arrays": [{"name": "x", "list": False, "named": False, "held": False, "part_of": None,
+                        "adapter_filled": False, "optional": False, "none_positional": False}]}
+
+    def case(shape):
+        return {"values": [], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 2, "shape": shape,
+                                          "data": [1.0, 2.0]}]}
+    values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 2]))
+    assert why is None and arrays[0][2] == (1, 1, 2)
+    # lane w651 (the generator printed "CROSS_LANGUAGE GAP spectral_conv1d: array weight is of shape (1, 1, 1, 2)
+    # (rank 4)"): ANY rank 1 .. 8 in its stated extents; extents that do not hold its values, or a rank past the
+    # core's 8, stay a gap
+    values, arrays, why = cl._function_case_inputs("f", plan, case([1, 1, 1, 2]))
+    assert why is None and arrays[0][2] == (1, 1, 1, 2)
+    assert "rank 3" in cl._function_case_inputs("f", plan, case([1, 2, 2]))[2]
+    assert "rank 9" in cl._function_case_inputs("f", plan, case([1] * 8 + [2]))[2]
+
+
+def test_a_rank4_case_array_is_built_in_its_stated_extents_in_every_language():
+    # lane w651: a planted rank-4 case array (2 x 1 x 3 x 2, row-major values 0 .. 11): one mechanism in every
+    # language's builder, the stated extents (row-major languages), or the reversed extents filled and the axes
+    # reversed (Julia, R, MATLAB: the core reads the same logical row-major elements)
+    from adapter_templates import go_template, julia_template, matlab_template, r_template
+    shape, data = (2, 1, 3, 2), [float(v) for v in range(12)]
+    assert go_template._go_array("F32", shape, data).startswith("&mojolearn.Tensor[float32]{Extents: []int{2, 1, 3, 2},")
+    assert julia_template._jl_array("F32", shape, data).endswith(", 2, 3, 1, 2), (4, 3, 2, 1))")
+    assert r_template._r_array("F32", shape, data).endswith(", dim = c(2, 3, 1, 2)), c(4, 3, 2, 1))")
+    assert matlab_template._m_array("F32", shape, data).endswith("]), 2, 3, 1, 2), [4 3 2 1])")
+    # the rank-3 form is the same rule (lane w620c's X), and rank 2 keeps its matrix form
+    assert julia_template._jl_array("F32", (1, 1, 2), [1.0, 2.0]).endswith(", 2, 1, 1), (3, 2, 1))")
+    assert r_template._r_array("F32", (2, 3), data[:6]).startswith("matrix(")
+    # audit w651a: MATLAB drops trailing extents of 1 at any rank, so an array whose stated shape ends in 1 goes with
+    # its extents stated (mojolearn.Model.shaped) and keeps its rank; any other keeps MATLAB's own form
+    assert matlab_template._m_array("F32", (2, 3, 1), data[:6]) == (
+        "mojolearn.Model.shaped(permute(reshape(single([0.0 1.0 2.0 3.0 4.0 5.0]), 1, 3, 2), [3 2 1]), [2 3 1])")
+    assert not matlab_template._m_array("F32", (2, 1, 3, 2), data).startswith("mojolearn.Model.shaped(")
+
+
+#: (lane w658) cumsum's manifest row (src/capi/mojolearn_api.json; docs left out, dtype's choices cut to four): its one
+#: output's dtype is the call's ("entry", lane w653: numpy's result dtypes)
+CUMSUM_ROW = {
+    "name": "cumsum", "module": "", "path": "cumsum", "doc": "", "devices": ["cpu", "gpu"],
+    "modes": ["identical", "fast"], "c_pending": None,
+    "signature": [{"name": "a", "array": True, "keyword_only": False},
+                  {"name": "axis", "array": False, "keyword_only": False},
+                  {"name": "dtype", "array": False, "keyword_only": False},
+                  {"name": "out", "array": False, "keyword_only": False}],
+    "params": [{"name": "axis", "value": "int|None", "default": None, "keyword_only": False, "stage": "fit_data",
+                "doc": ""},
+               {"name": "dtype", "value": "str|None", "default": None, "keyword_only": False, "stage": "fit", "doc": "",
+                "type_as_name": True, "choices": ["float32", "float64", "int32", "int64"]},
+               {"name": "out", "value": "array|None", "default": None, "keyword_only": False, "stage": "construct",
+                "doc": ""}],
+    "arrays": [{"name": "a", "role": "data", "dtypes": ["F32", "F64", "F16", "BOOL", "I8", "I16", "I32", "I64", "U8",
+                                                        "U16", "U32", "U64"],
+                "cast": None, "cast_from": [], "shape": "[...]", "rank": "any", "optional": False, "inplace": False,
+                "order": "C"}],
+    "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "rank": "any",
+                 "conditional": False, "entry": True}],
+    "takes_estimator": False, "result_object": False, "entry_result": True, "fixture": None}
+#: its function cases (src/capi/tests/function_conformance_array_stats.json, as conformance.cases' X record carries
+#: them): the numpy docstring case states no output dtype, the 1 .. 70 case states F32
+CUMSUM_NO_DTYPE = {"values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3,
+                                             "data": [1, 2, 3, 4, 5, 6]}],
+                   "expect": [{"name": "result", "values": [1, 3, 6, 10, 15, 21], "tolerance": 0, "shape": [6]}],
+                   "refusal": None}
+CUMSUM_F32 = {"values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 70, "cols": 0,
+                                        "data": list(range(1, 71))}],
+              "expect": [{"name": "result", "values": [k * (k + 1) // 2 for k in range(1, 71)], "tolerance": 0,
+                          "dtype": "F32", "shape": [70]}], "refusal": None}
+
+
+def _cumsum_plans(*cases):
+    from adapter_templates import plan
+    return {"functions": [plan.function_plan(CUMSUM_ROW)],
+            "function_conformance": {"functions": [{"function": "cumsum", "cases": list(cases)}]}}
+
+
+def test_an_output_whose_dtype_the_call_decides_takes_its_cases_dtype():
+    # lane w658 (the orchestrator's generator run printed "CROSS_LANGUAGE GAP cumsum: cumsum's output result is not one
+    # dense array"): an "entry" dtype output is one dense array; its dtype for the case is the one the case states, and a
+    # case that states none is passed over for the next
+    cl = _cl()
+    case, why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_NO_DTYPE, CUMSUM_F32))
+    assert why is None and case["output_dtype"] == "F32" and case["output_name"] == "result"
+    assert case["parts"] == ["result"] and case["arrays"][0][:3] == ("a", "F32", (70,))
+    case, why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_NO_DTYPE))
+    assert case is None and why == ("cumsum's output result takes its dtype from the call (\"entry\") and its case "
+                                    "states none of F32 / F64 / I32 / I64 (None)")
+
+
+def test_the_mojo_runner_retypes_an_entry_output_to_its_cases_dtype(monkeypatch):
+    # lane w658: the Mojo API holds a function's numbers as float64 (FunctionOutputs.get): the runner hands digest the
+    # case's dtype back, exactly, and says held=F64, as for a schema-stated float32 output
+    from adapter_templates import mojo_template as mj
+    cl = _cl()
+    case, _why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_F32))
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    text = mj.cross_language_mojo({}, [])
+    assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, arrays)' in text
+    assert '    digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")' in text
+
+
+def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fields():
+    # lane w646b (the attribute kind): the model fitted as an estimator case with no method, then the attribute read by
+    # name; a dense attribute is its own part, a composed one each float field's "<attribute>.<field>" (an integer
+    # field, which R and MATLAB cannot hold as int64, is not read); a state or list attribute stays a gap
+    cl = _cl()
+    plans = _plans("[n,f]", "[n,f]", fit_form="xy")
+    plans["estimators"][0]["attributes"] = [
+        {"name": "coef_", "dtype": "F32", "rank": 1},
+        {"name": "history_", "dtype": "F64", "rank": 1}, {"name": "iter_", "dtype": "F64", "as": "I64", "rank": 0},
+        {"name": "monitor_", "dtype": "F64", "rank": 0, "compose_given": True,
+         "compose": {"fields": [("history", "history_"), ("iter", "iter_")], "params": [], "class": "M"}},
+        {"name": "best_", "state": True, "dtype": "I64", "rank": 0}]
+    case, why = cl._attribute_case("a", "S", "coef_", plans)
+    assert why is None and case["kind"] == "attribute" and case["method"] is None
+    assert case["attribute_fields"] == ["coef_"] and case["parts"] == ["state", "coef_"]
+    assert case["attribute_dtypes"] == ["F32"]
+    case, why = cl._attribute_case("m", "S", "monitor_", plans)
+    assert why is None and case["attribute_fields"] == ["history"] and case["parts"] == ["state", "monitor_.history"]
+    assert cl.attribute_part("monitor_", "history") == "monitor_.history" and cl.attribute_part("coef_", "coef_") == "coef_"
+    assert "not one dense array" in cl._attribute_case("b", "S", "best_", plans)[1]
+    assert "no attribute" in cl._attribute_case("n", "S", "nothing_", plans)[1]
+
+
+def test_the_attribute_cases_are_listed_and_read():
+    names = xv.case_names(CASES)
+    assert {"ridge_coef", "hmm_monitor"} <= set(names)
+
+
+# ---- lane w691: THE CPU DLPACK ELEMENT (kind dlpack) and the DECLARED OMISSIONS (kind not_applicable)
+
+def _dlpack_pair(cl):
+    """cumsum's normalized function case and its dlpack restatement (cross_language.py `_dlpack_case`)."""
+    base, _why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_F32))
+    case, why = cl._dlpack_case("cumsum_dlpack", "cumsum", [base])
+    assert why is None
+    return base, case
+
+
+def test_a_dlpack_case_restates_its_function_case_with_its_arrays_lent():
+    cl = _cl()
+    base, case = _dlpack_pair(cl)
+    assert case["dlpack"] is True and case["same_as"] == "cumsum" and case["case"] == "cumsum_dlpack"
+    assert case["kind"] == "function" and case["arrays"] == base["arrays"] and case["parts"] == base["parts"]
+    assert "no function case listed before it" in cl._dlpack_case("d", "nothing", [base])[1]
+
+
+def test_the_case_list_declares_the_dlpack_element_and_its_omissions():
+    cl = _cl()
+    assert "cumulative_trapezoid_dlpack" in xv.case_names(CASES)
+    assert xv.same_as(CASES) == {"cumulative_trapezoid_dlpack": "cumulative_trapezoid"}
+    declared = xv.declared_omissions(CASES)
+    # (lane w691a: Python lends the arrays too, ml.dlpack_lend: only MATLAB, which has no DLPack owner, omits it)
+    assert set(declared) == {("matlab", "cumulative_trapezoid_dlpack")}
+    assert cl.omitted("python", "cumulative_trapezoid_dlpack") is None
+    assert cl.not_applicable() == declared  # (the generator and the verdict read the same lines)
+    assert cl.omitted("matlab", "cumulative_trapezoid_dlpack").startswith("MATLAB has no DLPack owner")
+    assert cl.omitted("rust", "cumulative_trapezoid_dlpack") is None
+
+
+def test_the_runners_lend_the_arrays_and_give_them_as_themselves(monkeypatch):
+    # (the strings each template writes for a dlpack case: traced through cpp_template, rust_template, mojo_template)
+    from adapter_templates import cpp_template, mojo_template, rust_template
+    cl = _cl()
+    _base, case = _dlpack_pair(cl)
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    cpp = cpp_template.cross_language_cpp({})
+    assert "        try { t0 = mojolearn::dlpack_lend(mojolearn::Input(a0, {70})); } catch (const std::exception &) {}" \
+        in cpp
+    assert '        function("cumsum_dlpack", "cumsum", "result", {"a"}, {mojolearn::Input::dlpack(t0)}, ' in cpp
+    rs = rust_template.cross_language_rs({})
+    assert '        dlpack_function(&mut run, "cumsum_dlpack", "cumsum", "result", &[("a", ArrayRef::new(&a0, &[70])' in rs
+    assert "match DlpackTensor::lend(a, false) {" in rs and "unsafe { DlpackTensor::lend" not in rs  # (w691a: safe)
+    mojo = mojo_template.cross_language_mojo({}, [])
+    assert "    var t0 = dlpack_lend(arrays[0])" in mojo and "    lent.append(FunctionArray.dlpack(t0))" in mojo
+    assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, lent)' in mojo
+    assert "    _ = t0^  # (the deleter, once: after the call that read it)" in mojo
+    # lane w691a: Python lends too (ml.dlpack_lend), the case in DLPACK_CASES only, each tensor closed after the call
+    from adapter_templates import python_template
+    py = python_template.cross_language_py(_cumsum_plans(CUMSUM_F32))
+    assert py.count("    ('cumsum_dlpack', ") == 1 and "DLPACK_CASES = [\n    ('cumsum_dlpack', " in py
+    assert "                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))" in py
+    assert "            for t in lent:\n                t.close()" in py
+
+
+def test_a_declared_omission_prints_its_not_applicable_lines(monkeypatch):
+    from adapter_templates import matlab_template
+    cl = _cl()
+    _base, case = _dlpack_pair(cl)
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    monkeypatch.setattr(cl, "not_applicable", lambda path=None: {("matlab", "cumsum_dlpack"): "no owner"})
+    m = matlab_template.cross_language_m({}, [], [])
+    assert "    fprintf('XLANG\\t%s\\t%s\\tNOT_APPLICABLE\\t%s\\n', 'cumsum_dlpack', 'result', 'no owner');" in m
+    # undeclared, a DLPack case is a gap of the MATLAB runner (it has no form of it), never a silent host call
+    monkeypatch.setattr(cl, "not_applicable", lambda path=None: {})
+    del cl.GAPS[:]
+    matlab_template.cross_language_m({}, [], [])
+    assert any(c == "cumsum_dlpack" and "no DLPack owner" in why for c, why in cl.GAPS)
+    del cl.GAPS[:]
+
+
+def test_the_not_applicable_line_parses():
+    p = xv.parse_runner("XLANG\tk1\tpredict\tNOT_APPLICABLE\tno DLPack owner\nXLANG_END\t1")
+    assert p["lines"][("k1", "predict")] == ("not_applicable", "no DLPack owner")
+
+
+def _with_omission(cols, lang="matlab"):
+    """Every column's `lang` printing NOT_APPLICABLE for case k1 in place of its digests."""
+    for col in cols:
+        e = col["languages"][lang]
+        for key in [k for k in e["digests"] if k.startswith("k1/")]:
+            del e["digests"][key]
+            e["forms"].pop(key, None)
+            e.setdefault("not_applicable", {})[key] = "no form"
+    return cols
+
+
+def test_a_declared_omission_is_listed_never_agreement_and_passes():
+    cols = _with_omission([_column("cpu"), _column("nvidia")])
+    v = _verdict(cols, declared={("matlab", "k1"): "no form"})
+    assert v["status"] == xv.PASS, v["findings"]
+    assert {(o["language"], o["column"], o["case"], o["part"]) for o in v["not_applicable"]} == {
+        ("matlab", c, "k1", p) for c in ("cpu", "nvidia") for p in ("state", "predict")}
+    assert v["digests"]["k1/predict"] == D2  # (the nine others' digest; the omission is not one of them)
+
+
+def test_more_languages_omitting_a_case_than_declared_fails():
+    cols = _with_omission(_with_omission([_column("cpu"), _column("nvidia")]), "julia")
+    v = _verdict(cols, declared={("matlab", "k1"): "no form"})
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("julia on cpu: k1/predict NOT APPLICABLE") and "declares no omission" in f
+               for f in v["findings"]), v["findings"]
+    assert not any(f.startswith("matlab") for f in v["findings"])
+
+
+def test_a_case_every_language_omits_fails():
+    cols = [_column("cpu")]
+    for lang in xv.LANGUAGES:
+        _with_omission(cols, lang)
+    v = _verdict(cols, claimed=("cpu",), declared={(lang, "k1"): "no form" for lang in xv.LANGUAGES})
+    assert v["status"] == xv.FAIL and "case k1 is omitted by every language that ran it: no digest answers it" in \
+        v["findings"]
+
+
+def test_a_dlpack_case_answers_its_targets_digests():
+    digests = {"k1/state": D1, "k1/predict": D2, "f1/y": D1, "f1_dlpack/y": D1}
+    v = xv.verdict([_column("cpu", digests)], ["cpu"], ["k1", "f1", "f1_dlpack"], "c" * 40, "s" * 64,
+                   restates={"f1_dlpack": "f1"})
+    assert v["status"] == xv.PASS, v["findings"]
+    digests["f1_dlpack/y"] = D2
+    v = xv.verdict([_column("cpu", digests)], ["cpu"], ["k1", "f1", "f1_dlpack"], "c" * 40, "s" * 64,
+                   restates={"f1_dlpack": "f1"})
+    assert v["status"] == xv.FAIL
+    assert any(f.startswith("f1_dlpack/y differs from f1's") for f in v["findings"]), v["findings"]

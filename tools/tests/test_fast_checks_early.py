@@ -196,7 +196,10 @@ def test_the_change_reaches_the_fast_programs_through_a_closure_or_a_build_input
         (repo / rel).write_text(text)
         _git(repo, "commit", "-q", "-am", rel)
         return _git(repo, "rev-parse", "HEAD")
-    assert CT.fast_reach(repo, cover, "", base) == (True, "no recorded release run and no --since: every fast program compiles")
+    # (lane w679: no <since> is reached, and each program is still taken by its key where a store holds it)
+    reached, why = CT.fast_reach(repo, cover, "", base)
+    assert reached and why.startswith("no <since> (no release run recorded on this box, none given)")
+    assert "only the programs whose key no store holds compile" in why
     quiet = change("src/gamma/quiet.mojo", "def q() -> Int:\n    return 4\n")     # only c_quiet, no cover check
     reached, why = CT.fast_reach(repo, cover, base, quiet)
     assert not reached and why.startswith("none of the 2 fast checks reaches a file changed since")
@@ -274,7 +277,7 @@ def test_the_cpu_tiers_compile_the_fast_programs_before_a_freeze():
     assert 'case "$TIER" in release) fast_want=all ;; affected|main) fast_want=reach ;; esac' in job
     assert '[ "$FAST_PASS" != 1 ] || [ "$TIER" = suite ] || fast_want=all' in job
     assert '--sha $SHA${SINCE:+ --since $SINCE}' in job and "grep -qx 'reached: yes'" in job
-    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock")' in job
+    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock	jobs=0")' in job
     unit = job[job.index("\n        fastchecks-*)\n"):job.index("\n        build-cpu)\n")]
     assert "bash tools/ops/fast_checks_build.sh" in unit and 'FC_SETS="${FC_SETS-$BASE/fast-check-sets}"' in unit
     assert 'NC_TS_CACHE="$TSC"' in unit

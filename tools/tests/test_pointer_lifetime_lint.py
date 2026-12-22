@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/pointer_lifetime_lint.py over short Mojo texts (lane w686a, 2026-12-22): each rule with the real case that cost a
+box round (forest_member_run.mojo `_tree_arrays` before lane w686's keep-alive; scvi_member.mojo's read through a fresh
+address; h5ad_write_check's `ref` into a read-back container), each with its fixed form, which must stay silent, and the
+forms that keep the owner (a move, a borrowed argument, a loop naming, a closure called before the keep-alive). The texts
+are judged in this process; the pool path runs once (test_analyze_all_uses_the_pool)."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import pointer_lifetime_lint as lint  # noqa: E402
+
+PATH = "src/ensemble/forest_fixture.mojo"
+
+
+def found(text, path=PATH):
+    """The findings as (path, line, rule, name), lines 1-based."""
+    return [f[:4] for f in lint.analyze(path, text)]
+
+
+# forest_member_run.mojo `_tree_arrays` as lane w643b left it: `syy` is named last where `syy_p` is taken (line 11),
+# the fold (lines 13-14) and the impurity loop (line 23) read and write through `syy_p` after it. `w`, `sy` and `cw` are
+# named inside the loop (lines 19, 22), which began after the address was taken: alive to the loop's end.
+TREE_BEFORE = (
+    "def _tree_arrays(slot: _SlotPtr, estimator: String) raises:\n"
+    "    \"\"\"tree_ once per fit or import, at its first read.\"\"\"\n"
+    "    var nodes = Int(slot[].offsets[1])\n"
+    "    var k = 1\n"
+    "    var w = List[Float64](length=max(nodes, 1), fill=0.0)\n"
+    "    var sy = List[Float64](length=max(nodes, 1), fill=0.0)\n"
+    "    var syy = List[Float64](length=max(nodes, 1), fill=0.0)\n"
+    "    var cw = List[Float64](length=max(nodes * k, 1), fill=0.0)\n"
+    "    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))\n"
+    "    var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))\n"
+    "    var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))\n"
+    "    var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))\n"
+    "    _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),\n"
+    "        _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), nodes, k, w_p, sy_p, syy_p, cw_p)\n"
+    "    var impurity = List[Float64](capacity=nodes)\n"
+    "    var value = List[Float64](capacity=nodes)\n"
+    "    for i in range(nodes):  # small-loop(the tree's nodes)\n"
+    "        if slot[].classifier:\n"
+    "            var p = cw[i * k] / w[i] if w[i] > 0.0 else 0.0\n"
+    "            value.append(p)\n"
+    "        else:\n"
+    "            value.append(sy[i] / w[i] if w[i] > 0.0 else 0.0)\n"
+    "        var imp = _node_impurity(i, k, w_p, sy_p, syy_p, cw_p)\n"
+    "        impurity.append(imp)\n"
+    "    slot[].tree_f64 = [value^, impurity^]\n"
+)
+# lane w686's fix: `syy` named again past the loop, outside it
+TREE_AFTER = TREE_BEFORE.replace("    slot[].tree_f64 = [value^, impurity^]\n",
+                                 "    _ = len(syy)  # named again past the last read through syy_p\n"
+                                 "    slot[].tree_f64 = [value^, impurity^]\n")
+
+
+def test_tree_arrays_before_the_fix_is_flagged_for_syy_only():
+    assert found(TREE_BEFORE) == [(PATH, 11, "ptr-outlives-owner", "_tree_arrays.syy")]
+
+
+def test_tree_arrays_after_the_fix_is_silent():
+    assert TREE_AFTER != TREE_BEFORE
+    assert found(TREE_AFTER) == []
+
+
+# scvi_member.mojo before lane rt4r2-scvi: the load through the fresh address is the statement's last use of `out`
+READ_BEFORE = (
+    "def read(code: Int) raises -> Float64:\n"
+    "    var out = List[Float32](length=1, fill=0.0)\n"
+    "    run(code, Int(out.unsafe_ptr()))\n"
+    "    var value = Float64(_F32P(unsafe_from_address=Int(out.unsafe_ptr()))[])\n"
+    "    return value\n"
+)
+READ_AFTER = READ_BEFORE.replace("    return value\n", "    _ = len(out)\n    return value\n")
+
+
+def test_a_read_through_a_fresh_address_is_flagged():
+    # line 3 is fine (line 4 names `out` again); line 4's read is the last naming
+    assert found(READ_BEFORE) == [(PATH, 4, "addr-in-call", "read.out")]
+    assert found(READ_AFTER) == []
+
+
+# a closure handed to host_parallelize reads `flags` through `fp`; the closure's call (line 11) is the last use
+CLOSURE_BEFORE = (
+    "def fill(n: Int) -> List[Int]:\n"
+    "    var counts = List[Int](length=n, fill=0)\n"
+    "    var at = Int(counts.unsafe_ptr())\n"
+    "    var flags = List[Int](length=n, fill=0)\n"
+    "    var fp = _IntP(unsafe_from_address=Int(flags.unsafe_ptr()))\n"
+    "\n"
+    "    def task(t: Int) {imm at, imm fp}:\n"
+    "        _IntP(unsafe_from_address=at)[t] = t\n"
+    "        fp[t] = 1\n"
+    "\n"
+    "    host_parallelize(task, n)\n"
+    "    return counts^\n"
+)
+CLOSURE_AFTER = CLOSURE_BEFORE.replace("    return counts^\n", "    _ = len(flags)\n    return counts^\n")
+
+
+def test_a_closure_called_after_the_owner_is_flagged():
+    # `counts` is moved out (`counts^`) after the call: the storage lives on, no finding for it
+    assert found(CLOSURE_BEFORE) == [(PATH, 5, "ptr-outlives-owner", "fill.flags")]
+    assert found(CLOSURE_AFTER) == []
+
+
+# h5ad_write_check.mojo test_convert_strings before lane w686a: `ordered` is a `ref` into `back`, and the read through
+# the address is the last use of either
+ALIAS_BEFORE = (
+    "def check(path: String) raises:\n"
+    "    var back = _read(path)\n"
+    "    ref ordered = back.r.fields[_find(back.r.fields, \"o\")]\n"
+    "    _require(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ordered.data.unsafe_ptr()))[0] == 0,\n"
+    "             \"not ordered\")\n"
+    "    _drop(path)\n"
+)
+ALIAS_AFTER = ALIAS_BEFORE.replace("    _drop(path)\n", "    _ = len(back.keys)\n    _drop(path)\n")
+
+
+def test_a_ref_alias_is_followed_to_its_owner():
+    assert found(ALIAS_BEFORE) == [(PATH, 4, "addr-in-call", "check.back")]
+    assert found(ALIAS_AFTER) == []
+
+
+REALLOC = (
+    "def grow(n: Int) -> Int:\n"
+    "    var words = List[Int](length=n, fill=0)\n"
+    "    var p = _IntP(unsafe_from_address=Int(words.unsafe_ptr()))\n"
+    "    words.append(7)\n"
+    "    p[0] = 1\n"
+    "    _ = len(words)\n"
+    "    return n\n"
+)
+
+
+def test_a_list_grown_while_its_address_is_held_is_flagged():
+    # `words` is named past the write (line 6), so only the growth is reported
+    assert found(REALLOC) == [(PATH, 3, "ptr-realloc", "grow.words")]
+
+
+# the forms that keep the owner: a move into longer-lived storage, a whole borrowed argument of the call, an address
+# of a name that is not a local of the function (an argument, a field)
+KEPT = (
+    "def keep(mut run: Run, n: Int, other: List[UInt8]) -> Int:\n"
+    "    var b = List[UInt8](length=n, fill=0)\n"
+    "    var at = Int(b.unsafe_ptr())\n"
+    "    run.bytes.append(b^)\n"
+    "    use(at)\n"
+    "    var c = List[UInt8](length=n, fill=0)\n"
+    "    consume(Int(c.unsafe_ptr()), c)\n"
+    "    var h = hash(Int(other.unsafe_ptr()), 3)\n"
+    "    var s = Int(run.bytes[0].unsafe_ptr())\n"
+    "    return at + h + s\n"
+)
+
+
+def test_moves_borrows_and_non_locals_are_silent():
+    assert found(KEPT) == []
+
+
+def test_a_length_read_in_the_same_call_does_not_keep_the_owner():
+    # `len(b)` is evaluated before the call: b is freed before murmur reads it (text_features_check's _hash names b
+    # again on the next line for this reason)
+    text = ("def _hash(text: String, seed: Int) -> UInt32:\n"
+            "    var b = text_bytes(text)\n"
+            "    var h = murmur3_x86_32(Int(b.unsafe_ptr()), len(b), UInt32(seed))\n"
+            "    return h\n")
+    assert found(text) == [(PATH, 3, "addr-in-call", "_hash.b")]
+    kept = text.replace("    return h\n", "    _ = len(b)\n    return h\n")
+    assert found(kept) == []
+
+
+def test_an_address_helper_is_a_take():
+    # core/fn_f5_shared.mojo `f5_addr(field)` answers Int(field.data.unsafe_ptr()): its holder is followed like one
+    text = ("def pack(n: Int) raises:\n"
+            "    var slack = f5_field(\"s\", 1, n, False)\n"
+            "    var s_at = f5_addr(slack)\n"
+            "    _ = len(slack.data)\n"
+            "    run(s_at)\n")
+    assert found(text) == [(PATH, 3, "ptr-outlives-owner", "pack.slack")]
+    kept = text.replace("    _ = len(slack.data)\n    run(s_at)\n", "    run(s_at)\n    _ = len(slack.data)\n")
+    assert found(kept) == []
+
+
+def test_the_allow_list_is_judged_with_the_name_lints_reader():
+    findings = lint.analyze(PATH, TREE_BEFORE)
+    allow, bad = lint.names.read_allow("ensemble/forest_fixture.mojo:ptr-outlives-owner:_tree_arrays.syy  # fixture\n")
+    unlisted, stale = lint.names.judge(findings, allow)
+    assert bad == [] and unlisted == [] and stale == []
+    allow, bad = lint.names.read_allow("ensemble/forest_fixture.mojo:ptr-outlives-owner:_tree_arrays.syy  # fixture\n"
+                                       "ensemble/forest_fixture.mojo:addr-in-call:_tree_arrays.w  # matches nothing\n"
+                                       "ensemble/forest_fixture.mojo:addr-in-call:_tree_arrays.cw\n")
+    unlisted, stale = lint.names.judge(findings, allow)
+    assert unlisted == [] and stale == [("ensemble/forest_fixture.mojo", "addr-in-call", "_tree_arrays.w")]
+    assert bad == ["ensemble/forest_fixture.mojo:addr-in-call:_tree_arrays.cw"]
+
+
+def test_analyze_all_uses_the_pool(tmp_path):
+    for rel, text in (("src/ensemble/forest_fixture.mojo", TREE_BEFORE), ("src/x/fixed.mojo", TREE_AFTER)):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    out = lint.analyze_all(tmp_path, ["src/ensemble/forest_fixture.mojo", "src/x/fixed.mojo"], workers=2)
+    assert [f[:4] for f in out] == [(PATH, 11, "ptr-outlives-owner", "_tree_arrays.syy")]

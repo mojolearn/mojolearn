@@ -220,6 +220,38 @@ def test_round2_state_family_and_handle_family():
     assert "given:" not in text
 
 
+def test_a_state_output_is_the_callers_estimator():
+    # lane w632 (a parity defect: read_h5ad's adata was an i64 array of two numbers): ONE state as the core's
+    # [family, handle] words is the one-row (family, handle) form, taken with Outputs::take_estimators
+    text = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64",
+                                                          "rank": 1, "kind_name": "SingleCellData"}])]))
+    assert 'OutputForm { name: "adata", state_rows: true, ..OutputForm::BASE }' in text
+    # audit w632a: ONE state is the model `call` answers (here the generic Estimator: no struct of the class written)
+    assert '`adata` (state; a new SingleCellData, the model `call` answers)' in text
+    assert "pub fn call(self) -> Result<crate::runtime::Estimator> {" in text
+    assert 'Ok(outputs.take_estimator("adata")?)' in text
+    rs.STATE_TYPES["SingleCellData"] = "SingleCellData"
+    try:
+        typed = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64",
+                                                               "rank": 1, "kind_name": "SingleCellData"}])]))
+    finally:
+        rs.STATE_TYPES.clear()
+    assert "pub fn call(self) -> Result<crate::estimators::SingleCellData> {" in typed
+    assert 'Ok(crate::estimators::SingleCellData::from_inner(outputs.take_estimator("adata")?))' in typed
+    # a state beside another output: the Outputs, the state taken by name
+    two = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1},
+                                                         {"name": "n", "kind": "scalar", "dtype": "I64"}])]))
+    assert "pub fn call(self) -> Result<Outputs> {" in two and '`take_estimator("adata")`' in two
+
+
+def test_the_runtime_takes_one_state_and_its_struct_is_made_of_it():
+    # audit w632a: Outputs::take_estimator answers the one state (refused in words otherwise); estimator_type!'s
+    # from_inner is crate-visible, so functions.rs makes the class's struct of it
+    runtime = (Path(__file__).resolve().parents[2] / "rust" / "mojolearn" / "src" / "runtime.rs").read_text()
+    assert "    pub fn take_estimator(&self, name: &str) -> Result<Estimator> {" in runtime
+    assert "            pub(crate) fn from_inner(inner: $crate::runtime::Estimator) -> Self {" in runtime
+
+
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 

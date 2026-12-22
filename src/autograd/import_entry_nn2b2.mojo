@@ -53,6 +53,8 @@ from autograd.import_entry_nn2b2_words import (
 # both over the one ONNX writer core/onnx_proto_writer.mojo
 from core.onnx_ml_export import onnx_state_model_file, onnx_ml_from_model_file
 from autograd.onnx_sequential_export import sequential_onnx_bytes
+# audit w632a: a bare packaged model's file name resolved as the packaged catalog resolves it
+from core.package_models import package_model_or_path
 
 
 def _is_mlckpt(file: List[UInt8]) -> Bool:
@@ -143,7 +145,9 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         if operation == NN2B2_IMPORT_OP_READ:
             if path.byte_length() == 0:
                 raise Error("ValueError: path must be a non-empty path")
-            made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(path))
+            # audit w632a: a bare packaged model's file name (the catalog's import line) is the packaged file
+            # (core/package_models.mojo package_model_or_path); any other path as given. Once per call
+            made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(package_model_or_path(path)))
         elif operation == NN2B2_IMPORT_OP_WRITE:
             # lane onnx-port: exporters.onnx.write(estimator, path): the fitted estimator's ONNX model
             # (core/onnx_ml_export.mojo) written to `path`; the result word is the file's byte count
@@ -171,6 +175,12 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             elif path.byte_length() == 0:
                 raise Error("TypeError: import_model requires an ONNX file path or a graph returned by "
                             + "mojolearn.importers.onnx.read")
+            else:
+                # audit w632a: a bare packaged model's file name (the catalog's own import line,
+                # mojolearn.import_model('mnist-12-opset13.onnx')) is the packaged file, in every language and from
+                # any working directory (core/package_models.mojo package_model_or_path); any other path as given
+                var resolved = package_model_or_path(path)
+                path = resolved^
             var names = List[String]()
             var dims = List[Int]()
             _shapes(a[1], a[2], Int(q[2]), Int(q[3]), names, dims)

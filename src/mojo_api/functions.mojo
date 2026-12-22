@@ -41,12 +41,19 @@ from mojo_api.capi_extern import (
 )
 # audit w682d: describe's bit of a function that writes an array it is given (the header's word; capi_extern's EXTERN_WORDS)
 from mojo_api.capi_extern import CAPI_FUNCTION_WRITES_IN_PLACE
-from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word
+# lane w691 (ABI 17): a host array lent as a CPU DLPack tensor (`dlpack_lend`) and a DLPack tensor as a function's array
+# in the direct form (`FunctionArray.dlpack`)
+from mojo_api.capi_extern import (
+    mojolearn_dlpack_lend, ADMIT_STRIDED_WORDS, CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED,
+)
+from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word, DLPackTensor, dtype_bytes
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
     result_names, notices_into, result_free, TextBuffer, result_key_name,
 )
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
+# lane w632: a state a function answered, owned as the Member a generated class wraps (AnsweredState.member)
+from mojo_api.member import Member
 # the one nested-RESULT reading and the one tree packer
 from mojo_api.member import result_nested_count, result_field_f64, TreeValue
 # lane fields-form: a RESULT's one read and its readers
@@ -83,6 +90,9 @@ struct FunctionArray(Copyable, Movable):
     # rank 0 (`with_shape` of no extents: one element, Python's float as an array); was sent as a (1,) vector, so a
     # function answered (1, n) where Python answers (n,) (astro.euler_to_quaternion's angle, kepler_to_state)
     var rank0: Bool
+    # lane w691 (ABI 17): a DLPack tensor given AS ITSELF (`FunctionArray.dlpack`): its managed tensor's address (0 for
+    # every other array), the dtype word MOJOLEARN_LAYOUT_DLPACK (| VERSIONED), rank 0: the core reads the tensor
+    var managed: Int
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int):
         self.f32s = List[Float32]()
@@ -99,6 +109,18 @@ struct FunctionArray(Copyable, Movable):
         self.dtype = dtype
         self.shape = List[Int64]()
         self.rank0 = False
+        self.managed = 0
+
+    @staticmethod
+    def dlpack(tensor: DLPackTensor) -> FunctionArray:
+        """Lane w691 (ABI 17): the tensor a DLPackTensor owns as a function's array, in the direct form (its address,
+        MOJOLEARN_LAYOUT_DLPACK | its VERSIONED flag, rank 0): the core describes it at the call's entry and in the
+        sizing call, refusing in its words what it cannot read. Borrowed: name the owner again after the call
+        (`_ = owner.address()`), or Mojo may end it, and free the tensor, before the call reads it."""
+        var a = FunctionArray(0, 0, CAPI_LAYOUT_DLPACK | tensor.flags)
+        a.managed = tensor.managed
+        a.rank0 = True  # (rank 0, no extents: the tensor states them)
+        return a^
 
     @staticmethod
     def text(values: List[String]) raises -> FunctionArray:
@@ -251,6 +273,8 @@ struct FunctionArray(Copyable, Movable):
     def address(self) -> Int:
         """The address of the elements (0 when there are none; the call then hands the core a non-NULL address, since
         NULL data is the C header's ABSENT array and an empty array is given: `_ArrayWords`)."""
+        if self.managed != 0:
+            return self.managed  # lane w691: a DLPack tensor in the direct form (one compare for every other array)
         if self.dtype == MEMBER_F64 or self.dtype == MEMBER_C128:
             return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
         if self.dtype == MEMBER_I32:
@@ -271,6 +295,49 @@ struct FunctionArray(Copyable, Movable):
 
     # (Deleted, lane mojo-over-c: `view`, the core's FunctionView of this array. The entry reads the array by its
     # address, rank, extents and dtype word: `_ArrayWords` below.)
+
+
+def dlpack_lend(a: FunctionArray, versioned: Bool = False) raises -> DLPackTensor:
+    """Lane w691 (ABI 17; capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE", OUT): a CPU DLPack tensor
+    (kDLCPU, C order) over `a`'s own elements, made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's layout
+    written by the core), owned by the answer: its drop calls the tensor's deleter EXACTLY ONCE (mojolearn_dlpack_free),
+    which ends the core's export. `a` stays alive and unmoved while the tensor lives (no release callback: Mojo hands
+    the core no function pointer here). A TEXT, date-time or 4-byte logical array is refused in the core's words. For
+    tests and interchange: give it where an array goes with `FunctionArray.dlpack` (or `DLPackTensor.view`)."""
+    if a.managed != 0:
+        # lane w691a: a FunctionArray that IS a DLPack tensor (`FunctionArray.dlpack`) has no host elements of its own
+        # here: its address is the managed tensor's, which this would have described as element data
+        raise Error("ValueError: dlpack_lend takes a host array; this one is a DLPack tensor already (give it as itself)")
+    var desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    var code = a.dtype & 255
+    var item = dtype_bytes(code)
+    var extents = List[Int64]()
+    if a.rank0:
+        pass
+    elif len(a.shape) > 0:
+        extents = a.shape.copy()
+    elif a.cols == 0:
+        extents.append(Int64(a.rows))
+    else:
+        extents.append(Int64(a.rows))
+        extents.append(Int64(a.cols))
+    desc[0] = Int64(a.address())
+    desc[1] = Int64(code)
+    desc[2] = Int64(len(extents))
+    var step = item
+    var axis = len(extents) - 1
+    while axis >= 0:  # small-loop(the array's axes: at most 8, last first)
+        desc[6 + axis] = extents[axis]
+        desc[14 + axis] = Int64(step)  # C order, in bytes
+        step *= max(Int(extents[axis]), 1)
+        axis -= 1
+    var managed = List[Int64](length=1, fill=Int64(0))
+    capi_check(mojolearn_dlpack_lend(Int(desc.unsafe_ptr()), CAPI_DLPACK_VERSIONED if versioned else 0, 0, 0,
+                                     Int(managed.unsafe_ptr())))
+    _ = len(desc)  # (read through its address by the call: AGENTS.md part 6)
+    var address = Int(managed[0])
+    _ = len(managed)
+    return DLPackTensor(address, versioned)
 
 
 struct FunctionOutputs(Movable):
@@ -429,6 +496,20 @@ struct AnsweredState(Movable):
             raise mojo_api_error("this answered state is None (no state was made)")
         var handles: List[Int64] = [Int64(self.handle)]
         return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+
+    def member(mut self) raises -> Member:
+        """This state as a Member owning it from here, the value a generated class wraps:
+        `var s = outputs.take_state("adata", 0)`, then `SingleCellData(wrapped=s.member())` of read_h5ad's adata
+        (`ImportedProgram` of import_model's program); its methods are then the class's. Taken once: this value then
+        holds nothing (its handle 0), so the state is freed exactly once, by the Member. Its class is read once
+        (mojolearn_estimator_class)."""
+        # (lane w632, a parity defect: a function's state came back as an AnsweredState, which could only be passed on
+        # as a value; no method of its class could be called on it. One Member per state taken, outside every loop.)
+        if self.handle == 0:
+            raise mojo_api_error("this answered state is None (no state was made)")
+        var handle = self.handle
+        self.handle = 0
+        return Member(family=self.family, minted=handle)
 
 
 struct DigestOf(Movable):
@@ -843,3 +924,24 @@ def _function_call_block(id: Int, meta: ArcPointer[_OutputsMeta], keys: List[Str
     _ = len(scalars)
     _ = len(meta[].names)  # (`names` / `kinds` are refs into it: named again, AGENTS.md part 6)
     return out^
+
+
+def frozen_call(id: Int, var key: String, var first: FunctionArray, keys: List[String], values: List[SchemaValue],
+                mut array_keys: List[String], mut arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): ONE CALL of a frozen distribution's method
+    (frozen_generated.mojo's `<Module>Frozen`): function `id` called with `first` under `key` (the method's own
+    array, x or q) followed by the held arrays, and the held named values: exactly `function_call(id, keys, values,
+    [key] + array_keys, [first] + arrays)`, so the same answer, bit for bit. The method's array is put in front of the
+    held ones for the call and taken out again after it (no copy of a held array's elements; the lists are the
+    frozen object's own, shifted in place), whether the call answers or raises."""
+    array_keys.insert(0, key^)
+    arrays.insert(0, first^)
+    try:
+        var got = function_call(id, keys, values, array_keys, arrays)
+        _ = array_keys.pop(0)
+        _ = arrays.pop(0)
+        return got^
+    except e:
+        _ = array_keys.pop(0)
+        _ = arrays.pop(0)
+        raise e^

@@ -16,7 +16,10 @@
 #include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
+#include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -71,16 +74,25 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
-// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T
+// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list (a TEXT array: the
+// core's text digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+std::string digest_texts(const std::vector<std::string> &values) {
+    return mojolearn::digest(mojolearn::Input(values)) + "\tTEXT\t" + std::to_string(values.size()) + "x1";
+}
+
+// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
+// rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
+// rank 3, which the runtime passes as one rank-3 strided descriptor)
 template <class T>
 void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
-               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
-               const char *method) {
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *method) {
     ++run;
     std::string part = fit ? "state" : (method ? method : "state");
     try {
         mojolearn::Estimator m(cls, values);
-        const mojolearn::Input X(x.data(), rows, cols);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
         if (fit) {
             m.fit(X, y);
             line(name, "state", m.fitted_digest());
@@ -89,6 +101,48 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
             part = method;
             mojolearn::Matrix<T> answer = m.call<T>(method, X);
             line(name, part, digest_of(answer.data(), answer.rows(), answer.cols()));
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
+// lane w646b (the attribute kind): a FITTED ATTRIBUTE read by name, the core's one attribute answer (Model::present:
+// Outputs, a dense attribute its field named as itself, a composed one a field per Python field name), each listed
+// field digested (a rank-0 number in its declared dtype, the dtype word of the case)
+void attribute(const std::string &name, const char *cls, const mojolearn::Keywords &values,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *attr, const std::vector<std::string> &fields,
+               const std::vector<std::string> &parts, const std::vector<std::string> &dtypes) {
+    ++run;
+    std::string part = "state";
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
+        m.fit(X, y);
+        line(name, "state", m.fitted_digest());
+        part = parts.front();
+        const mojolearn::Outputs answer = m.present(attr);
+        for (std::size_t f = 0; f < fields.size(); ++f) {  // small-loop(the attribute's listed fields)
+            part = parts[f];
+            const mojolearn::Outputs::Entry *e = answer.find(fields[f]);
+            if (e == nullptr) throw mojolearn::Error("KeyError: the attribute's answer has no field " + fields[f]);
+            if (e->array.rank() > 0 || e->kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+                line(name, part, digest_any(e->array));
+            } else if (dtypes[f] == "I64") {
+                const std::int64_t v = static_cast<std::int64_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "I32") {
+                const std::int32_t v = static_cast<std::int32_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "F32") {
+                const float v = static_cast<float>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else {
+                const double v = e->number;
+                line(name, part, digest_of(&v, 1, 1));
+            }
         }
     } catch (const std::exception &e) {
         refused(name, part, e.what());
@@ -124,177 +178,221 @@ int main() {
     // kmeans
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<std::int32_t>("kmeans", "KMeans", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "predict");
+        estimator<std::int32_t>("kmeans", "KMeans", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "predict");
     }
     // random_forest
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
-        estimator<double>("random_forest", "RandomForestClassifier", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, mojolearn::Input(y), "predict_proba");
+        estimator<double>("random_forest", "RandomForestClassifier", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, 0, mojolearn::Input(y), "predict_proba");
     }
     // gradient_boosting
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
-        estimator<float>("gradient_boosting", "GradientBoostingClassifier", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{8})}}, true, x, 12, 3, mojolearn::Input(y), "predict_proba");
+        estimator<float>("gradient_boosting", "GradientBoostingClassifier", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{8})}}, true, x, 12, 3, 0, mojolearn::Input(y), "predict_proba");
     }
     // decision_tree
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
-        estimator<std::int32_t>("decision_tree", "DecisionTreeClassifier", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<std::int32_t>("decision_tree", "DecisionTreeClassifier", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // extra_trees
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("extra_trees", "ExtraTreesRegressor", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("extra_trees", "ExtraTreesRegressor", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // dart
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<double>("dart", "DARTRegressor", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<double>("dart", "DARTRegressor", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // isolation_forest
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<double>("isolation_forest", "IsolationForest", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, mojolearn::Input(), "score_samples");
+        estimator<double>("isolation_forest", "IsolationForest", mojolearn::Keywords{{"n_estimators", Value(std::int64_t{4})}}, true, x, 12, 3, 0, mojolearn::Input(), "score_samples");
     }
     // mlp
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
-        estimator<float>("mlp", "MLPClassifier", mojolearn::Keywords{{"random_state", Value(std::int64_t{0})}, {"max_iter", Value(std::int64_t{20})}}, true, x, 12, 3, mojolearn::Input(y), "predict_proba");
+        estimator<float>("mlp", "MLPClassifier", mojolearn::Keywords{{"random_state", Value(std::int64_t{0})}, {"max_iter", Value(std::int64_t{20})}}, true, x, 12, 3, 0, mojolearn::Input(y), "predict_proba");
     }
     // scvi
     {
         const std::vector<float> x = {0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0};
-        estimator<float>("scvi", "SCVI", mojolearn::Keywords{{"n_hidden", Value(std::int64_t{8})}, {"n_latent", Value(std::int64_t{2})}, {"max_epochs", Value(std::int64_t{2})}, {"batch_size", Value(std::int64_t{6})}, {"random_state", Value(std::int64_t{0})}}, true, x, 12, 3, mojolearn::Input(), nullptr);
+        estimator<float>("scvi", "SCVI", mojolearn::Keywords{{"n_hidden", Value(std::int64_t{8})}, {"n_latent", Value(std::int64_t{2})}, {"max_epochs", Value(std::int64_t{2})}, {"batch_size", Value(std::int64_t{6})}, {"random_state", Value(std::int64_t{0})}}, true, x, 12, 3, 0, mojolearn::Input(), nullptr);
     }
     // ridge
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("ridge", "Ridge", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("ridge", "Ridge", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
+    }
+    // ridge_coef
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
+        attribute("ridge_coef", "Ridge", mojolearn::Keywords{}, x, 12, 3, 0, mojolearn::Input(y), "coef_", {"coef_"}, {"coef_"}, {"F32"});
+    }
+    // hmm_monitor
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        attribute("hmm_monitor", "GaussianHMM", mojolearn::Keywords{}, x, 12, 3, 0, mojolearn::Input(), "monitor_", {"history"}, {"monitor_.history"}, {"F64"});
     }
     // huber
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("huber", "HuberRegressor", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("huber", "HuberRegressor", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // omp
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("omp", "OrthogonalMatchingPursuit", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("omp", "OrthogonalMatchingPursuit", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // qn_regressor
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("qn_regressor", "QNRegressor", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("qn_regressor", "QNRegressor", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // kernel_ridge
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("kernel_ridge", "KernelRidge", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("kernel_ridge", "KernelRidge", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // gaussian_process
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("gaussian_process", "GaussianProcessRegressor", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("gaussian_process", "GaussianProcessRegressor", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // nystroem
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("nystroem", "Nystroem", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("nystroem", "Nystroem", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // gaussian_nb
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
-        estimator<float>("gaussian_nb", "GaussianNB", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict_proba");
+        estimator<float>("gaussian_nb", "GaussianNB", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict_proba");
     }
     // gaussian_mixture
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("gaussian_mixture", "GaussianMixture", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "predict_proba");
+        estimator<float>("gaussian_mixture", "GaussianMixture", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "predict_proba");
     }
     // minibatch_kmeans
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("minibatch_kmeans", "MiniBatchKMeans", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("minibatch_kmeans", "MiniBatchKMeans", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // kernel_density
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("kernel_density", "KernelDensity", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "score_samples");
+        estimator<float>("kernel_density", "KernelDensity", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "score_samples");
     }
     // pca
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("pca", "PCA", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("pca", "PCA", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // factor_analysis
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("factor_analysis", "FactorAnalysis", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("factor_analysis", "FactorAnalysis", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // kernel_pca
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("kernel_pca", "KernelPCA", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("kernel_pca", "KernelPCA", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
+    }
+    // umap
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        estimator<float>("umap", "UMAP", mojolearn::Keywords{{"n_neighbors", Value(std::int64_t{5})}, {"target_metric", Value(std::string("l2"))}, {"n_epochs", Value(std::int64_t{32})}}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // standard_scaler
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("standard_scaler", "StandardScaler", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("standard_scaler", "StandardScaler", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // robust_scaler
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("robust_scaler", "RobustScaler", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), "transform");
+        estimator<float>("robust_scaler", "RobustScaler", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), "transform");
     }
     // pls
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
-        estimator<float>("pls", "PLSRegression", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(y), "predict");
+        estimator<float>("pls", "PLSRegression", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
     }
     // combat
     {
         const std::vector<float> x = {0.0, -0.25, 0.0, 0.25, 0.0, 0.0, 0.25, -0.25, 0.0, 0.25, -0.25, 0.0, 1.0, -0.25, 0.0, 0.75, 1.0, 0.0, 0.25, 0.25, 1.0, 0.25, -0.25, 0.5, 0.0, 9.75, 10.0, 10.25, 0.0, 10.0, 10.25, 9.75, 0.0, 10.25, 9.75, 10.0, 1.0, 9.75, 10.0, 10.75, 1.0, 10.0, 10.25, 10.25, 1.0, 10.25, 9.75, 10.5};
-        estimator<float>("combat", "ComBat", mojolearn::Keywords{{"batch_col", Value(std::int64_t{0})}}, true, x, 12, 4, mojolearn::Input(), "transform");
+        estimator<float>("combat", "ComBat", mojolearn::Keywords{{"batch_col", Value(std::int64_t{0})}}, true, x, 12, 4, 0, mojolearn::Input(), "transform");
+    }
+    // spoc
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
+        estimator<float>("spoc", "SPoC", mojolearn::Keywords{}, true, x, 12, 3, 1, mojolearn::Input(y), "transform");
+    }
+    // sgd
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        const std::vector<std::int32_t> y = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
+        estimator<float>("sgd", "SGDClassifier", mojolearn::Keywords{{"store_history", Value(true)}, {"max_iter", Value(std::int64_t{8})}, {"random_state", Value(std::int64_t{0})}}, true, x, 12, 3, 0, mojolearn::Input(y), "decision_function");
     }
     // ledoit_wolf
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("ledoit_wolf", "LedoitWolf", mojolearn::Keywords{}, true, x, 12, 3, mojolearn::Input(), nullptr);
+        estimator<float>("ledoit_wolf", "LedoitWolf", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(), nullptr);
+    }
+    // cholesky
+    {
+        const std::vector<float> x = {4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0};
+        estimator<float>("cholesky", "Cholesky", mojolearn::Keywords{}, true, x, 3, 3, 0, mojolearn::Input(), nullptr);
+    }
+    // page_rank
+    {
+        const std::vector<float> x = {4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0};
+        estimator<float>("page_rank", "PageRank", mojolearn::Keywords{}, true, x, 3, 3, 0, mojolearn::Input(), nullptr);
     }
     // imported_tree
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("imported_tree", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"))}}, false, x, 12, 3, mojolearn::Input(), "predict");
+        estimator<float>("imported_tree", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}"))}}, false, x, 12, 3, 0, mojolearn::Input(), "predict");
     }
     // imported_lightgbm
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        estimator<float>("imported_lightgbm", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n"))}, {"format", Value(std::string("lightgbm"))}}, false, x, 12, 3, mojolearn::Input(), "predict");
+        estimator<float>("imported_lightgbm", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n"))}, {"format", Value(std::string("lightgbm"))}}, false, x, 12, 3, 0, mojolearn::Input(), "predict");
     }
     // imported_catboost
     {
         const std::vector<float> x = {-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25};
-        estimator<float>("imported_catboost", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"))}}, false, x, 12, 1, mojolearn::Input(), "predict");
+        estimator<float>("imported_catboost", "ImportedTreeModel", mojolearn::Keywords{{"model_str", Value(std::string("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"))}}, false, x, 12, 1, 0, mojolearn::Input(), "predict");
     }
     // lm_embedding
     {
         static const float a0[] = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
         static const std::int32_t a1[] = {2, 0};
         function("lm_embedding", "training.embedding_forward", "y", {"weight", "ids"}, {mojolearn::Input(a0, {3, 2}), mojolearn::Input(a1, {2})}, mojolearn::Keywords{});
+    }
+    // lm_rms_norm
+    {
+        static const float a0[] = {1.0, 1.0};
+        static const float a1[] = {2.0, 3.0};
+        function("lm_rms_norm", "training.rms_norm_forward", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {2})}, mojolearn::Keywords{{"eps", Value(0.0)}});
     }
     // lm_linear
     {
@@ -318,7 +416,7 @@ int main() {
     {
         static const float a0[] = {1.0, 3.0};
         static const float a1[] = {1.0, 0.0};
-        function("spectral_conv1d", "neuralops.spectral_conv1d", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 2}), mojolearn::Input(a1, {1, 2})}, mojolearn::Keywords{});
+        function("spectral_conv1d", "neuralops.spectral_conv1d", "y", {"x", "weight"}, {mojolearn::Input(a0, {1, 1, 2}), mojolearn::Input(a1, {1, 1, 1, 2})}, mojolearn::Keywords{});
     }
     // cumsum
     {
@@ -340,6 +438,108 @@ int main() {
         static const double a0[] = {1.0, 2.0, 3.0, 5.0};
         static const double a1[] = {0.0, 2.0, 6.0, 7.0};
         function("cumulative_trapezoid", "integrate.cumulative_trapezoid", "res", {"y", "x"}, {mojolearn::Input(a0, {4}), mojolearn::Input(a1, {4})}, mojolearn::Keywords{{"initial", Value(0.0)}});
+    }
+    // cumulative_trapezoid_dlpack
+    {
+        static const double a0[] = {1.0, 2.0, 3.0, 5.0};
+        mojolearn::DLPackTensor t0;
+        try { t0 = mojolearn::dlpack_lend(mojolearn::Input(a0, {4})); } catch (const std::exception &) {}
+        static const double a1[] = {0.0, 2.0, 6.0, 7.0};
+        mojolearn::DLPackTensor t1;
+        try { t1 = mojolearn::dlpack_lend(mojolearn::Input(a1, {4})); } catch (const std::exception &) {}
+        function("cumulative_trapezoid_dlpack", "integrate.cumulative_trapezoid", "res", {"y", "x"}, {mojolearn::Input::dlpack(t0), mojolearn::Input::dlpack(t1)}, mojolearn::Keywords{{"initial", Value(0.0)}});
+    }
+    // heat
+    {
+        static const double a0[] = {0.0, 1.0, 0.0};
+        function("heat", "pde.heat", "u", {"u0"}, {mojolearn::Input(a0, {3})}, mojolearn::Keywords{{"diffusivity", Value(1.0)}, {"dt", Value(0.1)}, {"steps", Value(std::int64_t{1})}});
+    }
+    // simulate_gbm
+    {
+        function("simulate_gbm", "mcrisk.simulate_gbm", "paths", {}, {}, mojolearn::Keywords{{"S0", Value(1.0)}, {"mu", Value(0.25)}, {"sigma", Value(0.5)}, {"T", Value(1.0)}, {"n_steps", Value(std::int64_t{2})}, {"n_paths", Value(std::int64_t{2})}, {"random_state", Value(std::int64_t{3})}});
+    }
+    {
+        // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)
+        char dir[] = "xlang_state_XXXXXX";
+        const char *made = mkdtemp(dir);
+        // state_h5ad_round_trip
+        {
+            ++run;
+            static const float e0[] = {1.0, 2.5, -3.0, 4.0, 0.0, 6.25};
+            static const double e1[] = {0.5, -1.5};
+            static const float e2[] = {1.0, 0.0, 2.0, 0.0, 3.0, 0.0};
+            static const std::vector<std::string> e3 = {"a", "bb", "", "ccc", "dddd", "eeeee"};
+            static const std::vector<std::string> e4 = {"only"};
+            bool written = false;
+            std::string why;
+            try {
+                if (made == nullptr) throw mojolearn::Error("no temporary directory");
+                const std::string path = std::string(made) + "/" + "xlang_round_trip.h5ad";
+                mojolearn::SingleCellData data;
+                data.set(mojolearn::Input(e0, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
+                data.set(mojolearn::Input(e1, {1, 2}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
+                data.set(mojolearn::Input(e2, {1, 6}), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                data.set(mojolearn::Input(e3), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("var"))}, {"key", Value(std::string("gene_name"))}});
+                data.set(mojolearn::Input(e4), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Input(), mojolearn::Keywords{{"slot", Value(std::string("obs"))}, {"key", Value(std::string("label"))}});
+                mojolearn::adapters::single_cell::run(mojolearn::adapters::single_cell::run_params(), mojolearn::Keywords{{"function", Value(std::string("pp.normalize_total"))}, {"arguments", Value(std::string("{\"target_sum\": 12.0, \"layer\": \"counts\"}"))}, {"container", Value(data)}});
+                mojolearn::adapters::h5ad::write_h5ad(mojolearn::adapters::h5ad::write_h5ad_params(), mojolearn::Keywords{{"filepath", Value(path)}, {"adata", Value(data)}});
+                auto back = mojolearn::adapters::h5ad::read_h5ad(mojolearn::adapters::h5ad::read_h5ad_params(), mojolearn::Keywords{{"path", Value(path)}});
+                std::remove(path.c_str());
+                written = true;
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("X"))}, {"key", Value(std::string(""))}});
+                    line("state_h5ad_round_trip", "X", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "X", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("obsm"))}, {"key", Value(std::string("X_pca"))}});
+                    line("state_h5ad_round_trip", "obsm.X_pca", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "obsm.X_pca", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("layers"))}, {"key", Value(std::string("counts"))}});
+                    line("state_h5ad_round_trip", "layers.counts", digest_any(got.array("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "layers.counts", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("var"))}, {"key", Value(std::string("gene_name"))}});
+                    line("state_h5ad_round_trip", "var.gene_name", digest_texts(got.texts("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "var.gene_name", e.what());
+                }
+                try {
+                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{"slot", Value(std::string("obs"))}, {"key", Value(std::string("label"))}});
+                    line("state_h5ad_round_trip", "obs.label", digest_texts(got.texts("data")));
+                } catch (const std::exception &e) {
+                    refused("state_h5ad_round_trip", "obs.label", e.what());
+                }
+            } catch (const std::exception &e) {
+                why = e.what();
+            }
+            if (!written) {
+                refused("state_h5ad_round_trip", "X", why);
+                refused("state_h5ad_round_trip", "obsm.X_pca", why);
+                refused("state_h5ad_round_trip", "layers.counts", why);
+                refused("state_h5ad_round_trip", "var.gene_name", why);
+                refused("state_h5ad_round_trip", "obs.label", why);
+            }
+        }
+        // state_import_model
+        {
+            ++run;
+            try {
+                auto program = mojolearn::import_model(mojolearn::import_model_params(), mojolearn::Keywords{{"source", Value(std::string("mnist-12-opset13.onnx"))}});
+                const std::vector<float> x(784, 0.5f);
+                mojolearn::Outputs answer = program.run({{"Input3", mojolearn::Input(x.data(), {1, 1, 28, 28})}});
+                line("state_import_model", "Plus214_Output_0", digest_any(answer.nested("outputs")[0].array()));
+            } catch (const std::exception &e) {
+                refused("state_import_model", "Plus214_Output_0", e.what());
+            }
+        }
+        if (made != nullptr) std::remove(made);
     }
     std::cout << "XLANG_END\t" << run << "\n";
     return 0;

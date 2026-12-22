@@ -12,7 +12,7 @@ classdef ParticleFilter < mojolearn.Model
 %     ESSrmin: Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never) (float, default 0.5).
 %     auxiliary: Run the auxiliary particle filter (bool, default false).
 %     store_history: Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither (bool, default false).
-%     verbose: Must be False (bool, default false).
+%     verbose: Accepted for particles compatibility; nothing is printed and it does not change the result (the per-step summaries are read after the run) (bool, default false).
 %     qmc: Must be False (bool, default false).
 %     collect: Must be None: the weighted means and variances are always kept (None, default null).
 %     random_state: Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).

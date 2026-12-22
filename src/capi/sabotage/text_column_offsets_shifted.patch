@@ -1,0 +1,14 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -5904,8 +5904,8 @@
+                 return _Named.refused_whole(String(problem))
+             var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+             column.column_bytes = c_bytes
+-            column.column_offsets = c_offsets
++            column.column_offsets = c_offsets + c_width  # SABOTAGE text-column-offsets-shifted (lane w663): the column's offsets read one entry on, so every value is the next one and the last is past the end (the count one less)
+             column.column_width = c_width
+-            column.column_count = c_count
++            column.column_count = max(0, c_count - 1)  # SABOTAGE text-column-offsets-shifted (lane w663)
+             if not _reads_text_column(function, named[i]):
+                 if c_count > 16777216:

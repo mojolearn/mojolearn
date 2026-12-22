@@ -11,7 +11,7 @@ feature_union(transformer_list, ..., n_jobs = NULL, transformer_weights = NULL,
 \item{transformer_list}{The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction (required).}
 \item{n_jobs}{The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{transformer_weights}{A weight per entry name multiplying that entry's output; an entry without one is not weighted (default NULL).}
-\item{verbose}{Only False is accepted (default FALSE).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{verbose_feature_names_out}{Prefix each output feature name with its entry's name (get_feature_names_out) (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

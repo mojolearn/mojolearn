@@ -14,7 +14,8 @@ parallel_groves engine; blocks FAMILY offsets int32 1 x (trees + 1), + 1 colid i
 1 x nodes, + 3 left_child int32 1 x nodes, + 4 leaves float32 nodes x outputs, SCALARS float64 [features, trees,
 nodes, outputs, classes, n_meta, meta...] (ExtraTrees' fitted depth cap, max depth and max features at meta 2 .. 4,
 bindings/member_tree_boundary_door.mojo `_tree_pack_views`). The groves form of a tag is the engine word; its file
-carries the numeric mode. Once per save or load; nothing per row.
+carries the numeric mode. Once per save or load; nothing per row. (Audit w665a: a forest file also holds the
+optional `importance_accumulator` <f8 (features,), what a warm_start fit of the loaded forest continues.)
 """
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
@@ -40,6 +41,7 @@ from core.archive_member_common import (
 from core.native_archive_reader import archive_i64
 from core.checked_size import checked_mul
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS
+from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) `importance_accumulator`
 
 
 def _no_tables() -> List[List[String]]:
@@ -182,6 +184,13 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
     if node_counts.given() and node_counts.rows * node_counts.cols > 0:
         archive_add_named(file, archive_view_member(String("n_node_samples"), node_counts,
                                                     [node_counts.rows * node_counts.cols]))
+    # (audit w665a) THE IMPORTANCE ACCUMULATOR (ensemble/forest_member_flags.mojo FM_BLOCK_IMP_ACC):
+    # `importance_accumulator` <f8 (features,), the soft binary64 words of the forest's importance sum, when the state
+    # holds it (every fitted forest does at its first importances read). OPTIONAL ON READ: a file without it loads; its
+    # forest refuses only a warm_start fit that adds trees (feature_importances_ over every tree continues from it)
+    var acc = _held_view(plan, state, FM_BLOCK_IMP_ACC)
+    if acc.given() and acc.rows * acc.cols > 0:
+        archive_add_named(file, archive_view_member(String("importance_accumulator"), acc, [acc.rows * acc.cols]))
     var score = _held_view(plan, state, _FM_BLOCK_OOB_SCORE)
     if score.given() and score.rows * score.cols == 1:
         var oob = _held_view(plan, state, _FM_BLOCK_OOB)
@@ -221,6 +230,14 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]
         if members[node_counts].layout.dtype != "<i4":
             raise Error("ValueError: mojolearn: the model bytes hold n_node_samples that is not int32 ('<i4')")
         load.block(archive_block_of(FM_BLOCK_NODE_COUNTS, members[node_counts], 1, members[node_counts].layout.count))
+    # (audit w665a) THE IMPORTANCE ACCUMULATOR: optional on read (`_add_fitted_rest`); float64 words, one a feature,
+    # checked by the completing import
+    var acc = _member_at(members, String("importance_accumulator"))
+    if acc >= 0:
+        if members[acc].layout.dtype != "<f8":
+            raise Error("ValueError: mojolearn: the model bytes hold an importance_accumulator that is not float64 "
+                + "('<f8')")
+        load.block(archive_block_of(FM_BLOCK_IMP_ACC, members[acc], 1, members[acc].layout.count))
     var score = _member_at(members, String("oob_score"))
     var oob = _member_at(members, String("oob"))
     if score >= 0 and oob >= 0 and len(members[oob].layout.shape) == 2:

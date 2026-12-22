@@ -1,0 +1,11 @@
+--- a/scvi/scvi_archive.mojo
++++ b/scvi/scvi_archive.mojo
+@@ -327,7 +327,7 @@
+     if layout.fortran and len(layout.shape) > 1:
+         raise Error("ValueError: SCVI.load: " + what + " is not a saved vector")
+     if layout.dtype == "<f4":
+-        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F32P(unsafe_from_address=at), count=count)
++        unsafe_memcpy(dest=out.unsafe_ptr(), src=_F32P(unsafe_from_address=at) + 1, count=count - 1)  # SABOTAGE load-vector-shifted (lane w654): off by one, every loaded float32 vector starts one element late (the last left 0) (host work, both columns)
+     elif layout.dtype == "<f8":
+         var src = _F64P(unsafe_from_address=at)
+         for i in range(count):  # cpu-route: a float64 vector's one cast, once per load (the file's own words)

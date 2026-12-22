@@ -1,0 +1,10 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -195,5 +195,5 @@
+         # 0 .. c only, so the words' top `bits` bits are a `bits`-digit scramble and shift; the bits below are cleared
+         var keep = UInt32(((UInt64(1) << UInt64(bits)) - 1) << UInt64(SOBOL_BITS - bits))
+         for e in range(len(words)):  # driver-loop: over the table's words (table build, once per sequence object)
+-            words[e] = words[e] & keep
++            words[e] = words[e] | (keep & UInt32(0))  # SABOTAGE randstreams-sobol-bits: the low bits kept
+     return QmcTable(QMC_SOBOL, d, words^, limit)

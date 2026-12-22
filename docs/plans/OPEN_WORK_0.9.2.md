@@ -127,6 +127,24 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    still "not determined"; LAMB and Lion against their reference packages (not installed here).
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
+8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`
+   (sklearn/manifold/_spectral_embedding.py:473; sklearn/utils/extmath.py:1267) to the embedding on every route,
+   AFTER the division by sqrt(degree): each column's largest-magnitude entry (the first on a tie) made positive.
+   Mojolearn: the direct route (k == n - 1) signs the Laplacian eigenvector BEFORE the division (the dense eigh's
+   sign_flip_kernel, x_decomp/eigh_ops.mojo, through DevExec.eigh_into and its host twin eigh_op_sym_host), the same
+   answer only when the largest entry keeps its rank after the division; the Lanczos route has no rule on the
+   embedding (spectral/IDENTICAL_SPECTRAL_CONTRACT.md, rule (d)). The task: one device pass over the gathered
+   embedding (spectral/impl/preprocessing/detail/spectral_embedding.mojo `compute_eigenpairs_keep`, after
+   `embedding_gather_kernel`: per column the first index of the largest |value| by a fixed-order reduction, then the
+   column times that entry's sign) and its host twin (spectral/host/spectral_oracle.mojo `oracle_embedding_capped`,
+   after the division), applied only to SpectralEmbedding fits and manifold.spectral_embedding through one request
+   word resolved once per fit (not to SpectralClustering, whose kept prediction state must stay consistent with its
+   embedding; not to UMAP's spectral start, which umap-learn does not flip; not to DiffusionMap / DPT), both columns
+   in one order, bits change for those two names; then rule (d) of the contract and both docstrings; re-work
+   identity.judged.spectral-embedding and identity.judged.spectral-embedding-fn (the same answer on their fixture)
+   and add a judged test on the Lanczos route (n > k + 1). Not done by w674a because it is not confined to one body:
+   a new device reduction kernel and its host twin on every SpectralEmbedding route (dataset, graph, dense, rbf, knn,
+   resident) and a request word through the member, none of which this lane can compile.
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
@@ -148,6 +166,64 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    defines named nowhere: prove dead and delete, one at a time).
 6. The verify runner stays in the front library; it moves only if measured to cost (baseline: 11,629 lines, 13
    modules, also compiled into the evidence unit).
+7. (lane w644 / audit w644a, 2026-12-23) Native rows to REMOVE after the first fault run, each once its verify arm
+   reads CAUGHT (kept until then so no proven arm is lost): the five covariance rows (faults-covariance-lw-delta,
+   -oas-den, -shrunk-keep, -loglik-term, -empirical-divisor) and faults-core-formats-nifti-scl-inter, whose patches
+   the lane-w644 arms reuse, and the native rows of the 37 audit-w644a arms that reuse a native patch (ecg, survival
+   time-varying, portfolio CVaR, signal CSP / multitaper / Lomb-Scargle, stats-t-ppf-dof, lm3-plan-head-dim, combat):
+   each such arm's note in `tools/identity_lanes/coverage_sabotage.tsv` names its native twin. Then the remaining
+   list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
+   (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
+8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
+   removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
+   recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
+   2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
+   conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
+   four units: lm_corpus.require_vocabulary, with its exact obstacle) Judged answers for the six remaining units: READY TO
+   START, one lane per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
+   w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
+   field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
+   `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
+   lists, `"verify"` with makes passed by reference, an after call's own `expect` for a state answer), the standard of
+   the dated sections of `FAULT_COVERAGE_MAP_2026-12-21.md` (every answer worked by hand in exact fractions FROM THE
+   PRODUCT'S CODE, tolerances derived, settings the schema admits, one fault arm per answer in the function's own
+   arithmetic, `git apply --check --directory=src`, one row per patch), new tests in
+   `verify_lanes.d/judged_<unit>.json`, arms in a `# ---- lane <id>` block of `tools/identity_lanes/coverage_sabotage.tsv`,
+   the unit's map rows updated. The units and what each will find hard:
+   - stats (52): MCMC samplers (RandomWalkMetropolis, HMC, NUTS, MCMC) are seeded draws: judge a fixed point (a point
+     mass or a posterior whose every step is accepted at the same place) or a draw-free statistic; causal learners
+     (S/T/X/DR, IPW, matching) on two-row-per-arm data whose effects are exact; copulas at closed-form CDF points;
+     kriging and the variogram on 3 to 4 points (exact solves); GEE / MixedLM / MixedGLM / NonlinearMixedEffects and
+     the families at a saturated or balanced design; survival fitters (Kaplan-Meier, Cox, Aalen-Johansen, Fine-Gray,
+     the AFT family, RandomSurvivalForest) on 3 to 4 subjects with hand-countable risk sets; Sobol / Halton's first
+     points exactly; mcrisk, chem fingerprints, ballistic_trajectory, read_nmtran, logistic_inference.
+   - series (41): the Kalman family (Kalman, Extended, Unscented, LinearGauss, BearingsOnly) on scalar models whose
+     gains are rational; ParticleFilter is seeded (a one-particle or degenerate-noise fixture); ARIMA-type fits
+     (AutoARIMA, VAR, GARCH, ExponentialSmoothing, Croston x3, STL, Prophet, Pelt) where the optimum is closed form;
+     the spherical harmonic transforms by a round trip; signal filters (cheby1 / cheby2 coefficients at a known order,
+     sosfiltfilt, istft, spectrogram, online_changepoint_detection); the neuralops graph convolutions and their
+     backward by a 2-node graph with exact sums; medimg registration by an identity or one-voxel shift.
+   - nnsession (38, plus ParamGroup shared with nnlayer): every optimizer and schedule (Adam, AdamW, SGD, RMSprop,
+     LAMB, Lion, Adagrad, Adafactor, NAdam, Adamax; StepLR, ExponentialLR, OneCycleLR, Warmup*, ConstantLR and their
+     from_config) after ONE step on a one-weight model, worked in closed form; seeded neural training needs fixed-point
+     or closed-form fixtures (a zero gradient, a quadratic loss); the Mamba / Transformer blocks, states and decode
+     sessions on a tiny width with weights set to identity or zero; gradcheck and rms_norm_backward exact.
+   - nnlayer (25, plus ParamGroup): each layer's forward on weights set by hand (Conv, ConvTranspose, the pools, the
+     norms, Embedding, Upsample, Dropout2d in eval, GCNConv / SAGEConv on 2 nodes, BasicBlock / UNet / MoEBlock /
+     AFNO2D / Sequential / LanguageModel with identity or zero weights): exact sums and means.
+   - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
+     constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
+     on series whose fits are closed form.
+   - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
+     6 of 7 with lm_corpus.prepare. The named estimator oracle (tools/ops/gen_member_schema.py lane_expect_oracles,
+     tools/ops/gen_verify_table.py oracle_lines: {"name": a RESULT field, "values": the field whole, "atol"}) is in, and
+     every later unit's lane may use it for an answer that is not a call's first numeric field.) Left of them, ready to
+     start: lm_corpus.require_vocabulary (its output is the caller's own handle: a form that judges a given-param handle
+     without freeing it, or a refusal test of a mismatched record; its map row holds the exact obstacle, file:line);
+     CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
+     name in the same form as the split conformal tests); HashingVectorizer's hashed columns other than 0 (a MurmurHash3
+     worked by hand).
+   - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
 
@@ -233,6 +309,29 @@ the overstated texts, and wrote the designs and lanes L2-L10 (files named) into 
 (it edits `nn_session.json` and `session_member.mojo`).
 Standing order (Andrew, 2026-12-22): every lane audits AND fixes; no lane only reports. The alignment audits of
 2026-12-21 listed defects as tasks; each of those tasks is now a fix lane with its own audit-and-fix lane.
+- (lane w687, 2026-12-23; settled by audit lane w687a) THE DEVICE RUN'S END-OF-CALL SYNCHRONIZE: NOT OWED. A device
+  run given the caller's stream waits on it with one event (autograd/program_device_execution.mojo) and ends with the
+  executor's one sync, which blocks the calling thread until every write of the call is done: the outputs are complete
+  when the call returns, so a second event for the caller's stream would order nothing. Beside the sync stands the one
+  condition that changes this: removing the sync (a stream-ordered release in DeviceExec) makes the second event
+  REQUIRED in the same change. Judged on the GPU by L5's foreign-stream device-run lane.
+- (lane w687, 2026-12-23) CATBOOST STATUS EVENT: xtrees/tree_import_device.mojo's hashing batch synchronizes twice
+  because an old note said DeviceContext had no create_event (wrong: max 26.7.0 has it). Owed: on CUDA / ROCm, the
+  status copy's completion as an event the host waits on (DeviceEvent.synchronize) in place of the first whole-queue
+  synchronize; Metal keeps the synchronize (no stream()); a same-box A/B decides it (AGENTS.md part 3).
+- (lane w691, 2026-12-23; written for its audit-and-fix lane; the two entries above it, the direct DLPack form in
+  functions and the cross-language CPU DLPack element, are DONE in lane w691 and removed: plan
+  CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, the L3 amendment's w691 note) WHAT IS LEFT OF THEM, after audit lane
+  w691a (which did (1) and (2)): (1) DONE: Python lends too (`mojolearn.dlpack_lend`, `DLPackTensor`, the core's
+  mojolearn_dlpack_lend over a host array), its runner runs the CPU DLPack element and its declaration is gone; only
+  MATLAB declares it not applicable. (2) DECIDED: mojolearn_function_outputs and mojolearn_function_output_dtypes stay
+  as they are in signature (mojolearn_function_call_form's body and the column forward of the sizing,
+  core/column_forward.mojo column_call16, reach the other library through the exported outputs symbol; the Triton
+  backend and the C runner function_smoke.c call outputs with dense host arrays); output_dtypes now refuses a strided
+  / DLPack / device word in words naming call_form (it read such a word's element type as float32, silently), and
+  call_form passes its element words to the shared body. (3) RUN OWED at the merge (the orchestrator):
+  tools/ops/hand_numbers_slots.tsv records the verify C slot under its V3 names; the code holds V5 (23 entries):
+  re-record with tools/ops/check_hand_numbers.py --record-slots HEAD.
 
 ## E. New capabilities (after B; depth first)
 
@@ -247,6 +346,74 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
+  four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, SGD `early_stopping` /
+  `validation_fraction` / `n_iter_no_change` / `average` and MLP `early_stopping`, were NOT started and stay owed:
+  refused_params_2026-12-23.tsv rows sgd.json 19-287 and mlp.json 108 / 564). Owed by w689: (1) a random fit takes
+  the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
+  on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
+  that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
+  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched); (2)
+  no deterministic fault arm exists for "the selection word ignored" (the cyclic order also reaches the orthogonal
+  lanes' exact answer); the repeat lanes' cross-column digests cover it only as far as the stream's first epochs differ
+  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
+  the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
+  with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
+  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs). (3) found by audit
+  w689a, not w689's: a saved `Lasso` / `ElasticNet` model file (`mojolearn-cd-1`, core/native_archive_writer.mojo
+  `native_archive_cd_members`) keeps alpha, l1_ratio, tol, fit_intercept and max_iter only, so a loaded model's
+  get_params() shows the defaults of selection, random_state, positive, precompute and warm_start whatever was fitted;
+  the fitted coefficients load right. The fix adds those words to the format's `hyper` / `meta` members (writer and
+  reader in core/, a shared-core change that owes every family's rebuild: the orchestrator's call, with the next
+  change to the archive format).
+
+- (lane w665, 2026-12-23) `warm_start=True` is served for `RandomForest*`, `ExtraTrees*` and `RandomTreesEmbedding`.
+  Owed, each refused in words until done: (1) `IsolationForest(warm_start=True)`: its member keeps the forest resident
+  under a token keyed on the one borrowed training view and refits from it after an eviction, so a warm forest (two
+  fits, two X's) needs the image's fit from a tree index, the member owning the compact forest and scoring it as an
+  imported state does (IF_OP_FOREST_RUN), and `offset_` recomputed over every tree (docs/plans/refused_params_2026-12-23
+  .tsv row isolation_forest.json 219); (2) `oob_score=True` while adding trees to a `RandomForest*`: an out-of-bag pass
+  after the fit over the RF draws of every tree (the host oracle's `host_sampled_rows` arms and the device's), as
+  `_et_oob` is for ExtraTrees: the exact piece is a compile-time RF-draw variant of the ExtraTrees pass's mask step on
+  both columns (refused_params row forest.json 243); (3) DONE by audit w665a: a loaded forest warm-starts (the model
+  file's optional `importance_accumulator`); (4) the gradient boosting estimators' `warm_start` (the four gbdt.json
+  rows: adding stages, `_resize_state`); (5) (audit w665a) `oob_score=True` with `n_estimators` unchanged on a forest
+  fitted without it: scikit-learn computes the out-of-bag score over the existing trees, here refused in words (the
+  ExtraTrees pass could serve it from `_warm_plan`'s early return with the fit's X and y; the RF layout needs (2)).
+- (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
+  `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
+  distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
+  `moment`, `entropy`, `expect`, `rvs`. Owed, as function forms `stats.<dist>.<method>` of the one tail body and then
+  as frozen methods through the schema: (1) the tail table's codes (core/special_tails_eval.mojo: 8 a distribution,
+  all used since logcdf / logsf) widened to 16 a distribution, every `"operation"` of the six stats_<dist>.json files
+  renumbered with it; (2) a method that takes no argument of its own (mean, var, std, median, support): every
+  template's frozen emitter (plan.frozen_modules and the ten `frozen_*` functions) taught a method whose signature is
+  exactly the held names, and gen_function_schema.py `frozen_problems` admitting it; (3) a pair answer (support,
+  interval): the tail entry (core/special_tails_entry.mojo `_run`) minting two fields of one broadcast. `rvs` needs
+  the seeded samplers (core/seed_none.mojo's group) and is the C9 capability.
+- (audit w656a, 2026-12-23) The frozen form's call is checked against its function form's call record in the Python,
+  Julia and C++ forms tests (they read stub_last_call); the Go, Rust, R, MATLAB, Lean and Mojo forms tests read no
+  call record (their stub reaches no symbol outside the glue), so their frozen forms are compiled and constructed
+  there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
+  "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
+
+- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
+  `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
+  constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
+  builder.mojo :2235, per-node bounds in `EtDeviceLoop` :6677 and its host twin host_builder.mojo, the leaf clip),
+  on the one body ensemble/monotonic_cst.mojo. Also owed with the trees' constraint: `ccp_alpha > 0` together with
+  it (refused: `_ccp_prune` gives a collapsed node its unclipped mean; scikit-learn's pruned leaves keep the clipped
+  node value).
+- (audit w652a, 2026-12-23) `tree_` of a tree fitted with `monotonic_cst` differs from scikit-learn's where a node
+  was clipped: ensemble/forest_member_run.mojo `_tree_arrays` folds the internal nodes up from the leaves
+  (`_fold_tree_moments`), so an internal node's `value` is its unclipped mean (scikit-learn stores every node's value
+  clipped into its bounds, `_tree.pyx:266-267`), a regression leaf's `value` is its moments' unclipped mean beside the
+  clipped leaf it predicts, and a classifier's `impurity` is formed from the clipped leaf fractions (scikit-learn's
+  from the class weights). Owed, with the `ccp_alpha` route above (the same missing piece): each node's bounds
+  (Builder `mono_lo` / `mono_hi`, the host column's `_HostMonoTree.lo` / `hi`) and a classifier leaf's unclipped
+  class-0 weight kept in the fit's export beside the node moments (a new export block, a store version and the
+  model file's block), so `_tree_arrays` clips every node's value and forms the impurity from the true weights, and
+  `_ccp_prune` gives a collapsed node its clipped value.
 - `partial_dependence(method='auto')` is always 'brute' (scikit-learn: 'recursion' for trees); the inspection
   functions have no end-to-end judged answer.
 - `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
@@ -262,6 +429,101 @@ fits, a judged verify lane, a fault arm, one library unit.
   patches are regenerations (recorded as such).
 - SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
   moved by their tasks; check none is left after B.
+- DONE by lane w649 (item 1; compile, run and the arm owed to the orchestrator): `linalg.expm` of one matrix of order
+  >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
+  image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
+  shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
+- DONE by lane w649 (item 2; compile, generator run and the arm owed to the orchestrator): `linalg.matmul` of stacks
+  through the generator's new output form "lead_of" (core/function_call.mojo `function_output_lead`: sized, checked,
+  allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
+  (one GEMM per product). Audit w649a: a 1-D operand is served as numpy promotes it (the core's shape words,
+  `function_output_drop`), a stack by one matrix is ONE GEMM, and the fast float64 route serves stacks. STILL OPEN: a
+  general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the linalg table has no
+  batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack needs a new table
+  operation (host and device bodies, one fold order per cell, the batch-invariance clause of
+  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of `_matmul_stack` is removed.
+- Audit w649a: `linalg.expm`'s wide route reads 4 to 10 small downloads per matrix (was up to 86); the degree and
+  scaling decisions stay on the host because each decides whether the next product is computed. Its threshold (order
+  64) is cost reasoning in gemm/linalg_expm_wide.mojo; a measurement of the cross-over (orders 32 to 128, NVIDIA)
+  is owed when Andrew asks for measurement.
+- Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
+  its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
+  file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
+  Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
+  optional (UMAP's and 35 others). FIXED by w620c (2026-12-23, lane/w620-cross-language-once; each in its template's
+  general mechanism, regenerate and compile): C++ `clip_grad_norm_` (a required in-place array is the caller's own
+  Input, cpp_template `function_reason`); C++ and MATLAB ProphetForecaster (a rank-1 X; Rust already offered it);
+  Python FeatureHasher and DictVectorizer (a keyword is refused only when the method takes an input of its name);
+  Lean TfidfTransformer, FeatureHasher, DictVectorizer and the other 126 methods of another operation returning the
+  model (lean/c/mojolearn_lean.c routes them to the RESULT call); C++ the same 141 methods (`self_call`); Mojo
+  GradientBoosting and ParamGroup (`kwargs_keys` / `kwargs_values`), Mamba1/2/3Block and TransformerBlock (an array
+  block's method is the admit form; `with_arrays`), the 21 table constants (a function of the constant's name:
+  List[String] / List[Int] / List[Float64] or TreeValue), and a rank-3 X in every generated method (rows, steps,
+  features: `steps_variant`, mojo_api/member.mojo `f32_steps`), so the cross-language test has the spoc case
+  (SIGNAL_SPATIAL). STILL OPEN, method-level, each a general mechanism of its template (inventory of every header line:
+  `~/mojolearn-evidence/w620c/not_offered_blocks.txt`, by reason `reasons.txt`): RESULT attributes with no reader
+  (Julia 102, C++ 102, Mojo 101); Mojo's text attributes (34), rows / self through call_named (47), a result-form
+  method taking y (22), X of dtype "given" (21: a "given" X is also a ragged U8 text, so List[Float32] is not its form
+  in general), I64 and C64 outputs (12), method keywords (24: Member's call takes none), "a method without X" (85, less
+  the array-block methods now admit); C++ dtype ESTIMATOR outputs (14) and byte-string lists (5); Julia's Base.close
+  methods (11: the runtime's close frees the model; the core's close of a Checkpoint / session needs its own name) and
+  the 6 names that meet a model field; R's in-place arrays (17: R has copy semantics; the nearest form returns the
+  written arrays); scalar answers of a non-SCORE operation (Julia 5, Lean 5); Go and Rust AdaBoost staged_score (y on a
+  PREDICT call). By a language's own rule, not a defect: BF16 in R and MATLAB (no bfloat16 type: the other dtypes of
+  the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
+  term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
+  construction methods (the adapter's own call).
+- Lane w646 (2026-12-23, lane/w646-method-parity), METHOD PARITY: the grouped table is
+  `docs/plans/method_parity_2026-12-23.tsv` (class, languages, before, after, decision). FIXED by a mechanism each:
+  RESULT attributes in C++ (Model::attribute_result), Julia (the one `_present` read) and Mojo (Member.attribute_answer);
+  Mojo's text-list and dtype-by-read attributes, named methods taking y / sample_weight, rows methods with y (AdaBoost
+  staged_score: Member.call_sized) and I64 rows outputs; R's in-place arrays (returned copies, rich$returns); Julia's
+  Base.close of a class (its own type, then the free) and `in` (Python __contains__). STILL OPEN (the table's OPEN rows,
+  each with what it needs): Mojo X of dtype given / C64 (23), rows / self through call_named (47), X-less methods (85),
+  non-fit keywords and scalar queries (~45); Lean namespace clashes (~32); a non-fit call returning the model in C++ and
+  Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
+  Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
+  w632 owns them).
+- Lane w660 (2026-12-23, lane/w660-parity-rest), THE LAST FOUR OPEN GROUPS of `method_parity_2026-12-23.tsv`, each
+  a mechanism of its template and runtime (regenerate Julia, Lean, C++, Mojo and compile): one number from a non-SCORE
+  call in Julia (julia_template `scalar_call`, runtime.jl `_one_number`) and Lean (the stale reason deleted: the C shim
+  already reads the RESULT); C++ ESTIMATOR attributes and byte-string lists (Model::estimator_attribute,
+  Model::byte_items_attribute); Mojo keywords on non-fit methods (mojo_template `call_keywords` / `_keyword_lines`,
+  Member.call_keyworded / score_keyworded, NamedOutputs.into); Lean taken names (the core name for `public_taken`, a
+  trailing "_" for any other, `taken_name`). Audit w660a closed what w660 left: Lean's 4 binder clashes (Session.eye,
+  Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict: the argument escaped by the
+  same trailing "_", lean_template `method_binder_map`), Mojo's `_labels` / `_text` companions with the keywords, Julia's
+  C64 rows (RealSHT) and Julia / Lean's non-fit class-code y (as Go). Left by rule only (method_parity row "WHAT EACH OF
+  THE FOUR LANGUAGES STILL LEAVES OUT"). Owed: the orchestrator's generator run, tool tests and the compile of the
+  regenerated Julia, Lean, C++ and Mojo adapters.
+- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
+  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
+  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
+  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
+  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
+  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
+  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
+  with the catalog's recorded one ("match").
+- (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves: a multi-output y (the
+  export keeps one output's node moments), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
+  trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
+  as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
+  `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
+  device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
+  Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
+- (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
+  audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
+  shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
+  (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
+  number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
+  exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
+  back exactly only for inputs the direct sum serves as cheaply). Timed against the direct sum on one wide and one
+  narrow shape before any switch.
+  (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
+  host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
+  irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
+  has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
+  coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
@@ -335,6 +597,24 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
+- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`
+  refuses it in words in both forms (a list of str: every adapter refuses it where it packs the list, and the core
+  refuses a rank-2 [values, bytes] list whose bytes hold more values; the Arrow form: `_arrow_text`), because every
+  TEXT answer of `get` ends a value at its NUL. `read_h5ad` does NOT refuse it: an HDF5 fixed-length string keeps an
+  inner NUL (only trailing NULs are stripped, numpy's 'S' rule) and a variable-length one is read by its stored
+  length (h5py refuses to write such a value, another writer may not), and `formats/hdf5_data.mojo h5_text_bytes`
+  copies the bytes as they are (UTF-8 accepts NUL), so the element holds n values in its shape but n + k NUL-ended
+  values in its bytes: `get` answers n + k values for an n-value column, `write_h5ad` miscounts it. Silent today.
+  The two options:
+  (A) refuse it at the read too, in words naming the element (one compare per byte inside the copy the reader
+      already makes, so no extra pass; the cost is that such a file cannot be read at all, as `set` cannot take it);
+  (B) carry it: the container already stores Arrow offsets + bytes, so `get` would answer a text part as bytes and
+      offsets (Design 2's out form, `mojolearn_result_arrow`) and every language's reader would build its strings
+      from the offsets instead of splitting at NULs. Cost: a C call, an offsets allocation (8 (n + 1) bytes) and a
+      release per text answer in every language (ten readers changed), and a NUL-free answer pays it too; `set` of a
+      list of str would then need the Arrow form or a byte count to carry the NUL as well.
+  The audit lane's recommendation is (A) now (no silent answer; nothing changes for valid files) and (B) only if a
+  user needs NULs inside names.
 
 ## I. Release-line items carried from 0.9.1
 
@@ -391,3 +671,9 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   member machinery a family brings is expected, but 66,000 lines is large for a container that does no arithmetic.
   Owed: `python3 tools/ops/core_reach.py --out DIR` (chains.tsv, hubs.tsv) for the formats unit, name the imports
   that brought the lines, and cut what the container does not need (section F2's method).
+- (2026-12-23, lane w696) THE SELECT AND PREP FAMILIES HAVE NO MODEL FILE: `save` of SelectKBest, SelectPercentile,
+  VarianceThreshold and every Prep class answers "'<class>' object has no attribute 'save'"
+  (core/seam_family_map.mojo `seam_archive_body` names no MEMBER_FAMILY_SELECT / PREP body). Member case
+  w550_a2.w550_select_percentile_fit_save asserts a save. Owed: an archive body for the two families (their blocks
+  are already exported by index: x_prep/select_member.mojo `_export`), its seam ids and split unit answers, then the
+  case passes as written (~/mojolearn-evidence/w694/triage.tsv, row w696 / 78).

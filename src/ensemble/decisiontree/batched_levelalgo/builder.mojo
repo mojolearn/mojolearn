@@ -55,7 +55,12 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels_impl import
     launch_node_split_kernel,
     launch_finalize_pure_splits_kernel,
     launch_phase_setup_kernel,
+    # lane w652: the constrained builder's (Builder[..., MONO=True]) kernels
+    launch_find_best_splits_mono_kernel,
+    merge_split_candidates_mono_kernel,
+    mono_clip_leaves_kernel,
 )
+from ensemble.monotonic_cst import mono_child_bounds, mono_highest, mono_lowest, mono_middle
 from ensemble.decisiontree.decisiontree import (
     CRITERION_END,
     DecisionTreeParams,
@@ -1380,11 +1385,11 @@ struct SplitStaging(Movable):
 
 
 def flush_splits_downloads[
-    O: ObjectiveLike, sampled_labels: Bool = False
+    O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False
 ](
     ctx: DeviceContext,
     mut staging: SplitStaging,
-    mut builders: List[Builder[O, sampled_labels]],
+    mut builders: List[Builder[O, sampled_labels, MONO]],
 ) raises:
     """The cycle's ONE splits readback, DEVIATION 1908.
 
@@ -1416,8 +1421,18 @@ def flush_splits_downloads[
 # ===========================================================================
 
 
-struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
+struct Builder[O: ObjectiveLike, sampled_labels: Bool = False, MONO: Bool = False](Movable):
     """`ML::DT::Builder<ObjectiveT>`, `builder.cuh:147-698`.
+
+    MONO (lane w652, scikit-learn's `monotonic_cst`; default False = the builder every unconstrained fit builds, its
+    launches and host steps unchanged): the constrained builder, selected ONCE per fit by `fit_forest_prepared`
+    (ensemble/randomforest.mojo) when the fit carries constraints. It keeps each tree node's value bounds on the host
+    (`mono_lo` / `mono_hi`, the root's (-inf, inf)) and the middle value of each split node's children (`mono_mid`,
+    from the split search's own children values), uploads a batch's bounds with its work items, searches with the
+    constrained kernels (kernels/builder_kernels_impl.mojo `find_best_splits_mono_kernel`,
+    `merge_split_candidates_mono_kernel`), propagates the bounds to the children where the queue creates them
+    (`_mono_push`, the same driver loop over the batch's split nodes), and clips the leaves on the device after the
+    leaf pass (`mono_clip_leaves_kernel`). Every comptime branch on MONO is outside the kernels' loops.
 
     DEVIATION 2001 (`sampled_labels`, default False = the pre-2001
     builder): when True, the builder keeps a sampled-order copy of the
@@ -1632,6 +1647,29 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
     var leaf_d_leaves: DeviceBuffer[Self.O.DataT]
     var leaf_h_leaves: HostBuffer[Self.O.DataT]
 
+    # --- MONO (lane w652): the constrained builder's state. `Optional` so the unconstrained builder (MONO False)
+    # allocates NOTHING (as `labels_s` above); the host lists stay empty there and are never touched. -------------
+    #: each feature's constraint (+1 / -1 / 0, the classifier's signs already flipped), uploaded once per fit
+    #: (`set_monotonic`), and its host copy (the bounds propagation reads the split column's)
+    var mono_cst: Optional[DeviceBuffer[DType.int32]]
+    var mono_host_cst: List[Int32]
+    #: a search round's node bounds [lower, upper] per batch position (2 x max_batch), staged in pinned memory
+    var mono_d_bounds: Optional[DeviceBuffer[DType.float32]]
+    var mono_h_bounds: Optional[HostBuffer[DType.float32]]
+    #: the candidate slots' children values (2 per (node, column block) slot) and the node's after the fold
+    var mono_cand_vals: Optional[DeviceBuffer[DType.float32]]
+    var mono_d_vals: Optional[DeviceBuffer[DType.float32]]
+    var mono_h_vals: Optional[HostBuffer[DType.float32]]
+    #: the leaf pass's bounds (2 per tree node), grown as `leaf_capacity` grows
+    var mono_leaf_capacity: Int
+    var mono_leaf_d_bounds: Optional[DeviceBuffer[DType.float32]]
+    var mono_leaf_h_bounds: Optional[HostBuffer[DType.float32]]
+    #: per tree node (index = the node's index in `tree.sparsetree`): its bounds and, once its split is found, the
+    #: middle value of that split's children (scikit-learn's `middle_value`); reset per tree (`begin_tree`)
+    var mono_lo: List[Float32]
+    var mono_hi: List[Float32]
+    var mono_mid: List[Float32]
+
     def __init__(
         out self,
         ctx: DeviceContext,
@@ -1806,7 +1844,8 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             self.histograms, size_of[Self.O.BinT]() * max_len_histograms
         )
         self.hist_zeroed = 0
-        comptime if HIST_SPLIT_CANDIDATES_DEFAULT:
+        # (lane w652) the constrained builder searches in the candidates form on every build (its kernel's note)
+        comptime if HIST_SPLIT_CANDIDATES_DEFAULT or Self.MONO:
             self.split_cand = ctx.enqueue_create_buffer[DType.uint8](
                 size_of[Split[Self.O.DataT]]()
                 * max_batch
@@ -1878,6 +1917,33 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             self.leaf_capacity * n_out
         )
 
+        # MONO (lane w652): the constrained builder's buffers, once per builder (a fit); none for MONO False
+        self.mono_host_cst = List[Int32]()
+        self.mono_lo = List[Float32]()
+        self.mono_hi = List[Float32]()
+        self.mono_mid = List[Float32]()
+        comptime if Self.MONO:
+            var cand_slots = max_batch * blk_cols_for(self.original_n_sampled_cols)
+            self.mono_cst = Optional(ctx.enqueue_create_buffer[DType.int32](n_cols if n_cols > 0 else 1))
+            self.mono_d_bounds = Optional(ctx.enqueue_create_buffer[DType.float32](2 * max_batch))
+            self.mono_h_bounds = Optional(ctx.enqueue_create_host_buffer[DType.float32](2 * max_batch))
+            self.mono_cand_vals = Optional(ctx.enqueue_create_buffer[DType.float32](2 * cand_slots))
+            self.mono_d_vals = Optional(ctx.enqueue_create_buffer[DType.float32](2 * max_batch))
+            self.mono_h_vals = Optional(ctx.enqueue_create_host_buffer[DType.float32](2 * max_batch))
+            self.mono_leaf_capacity = self.leaf_capacity
+            self.mono_leaf_d_bounds = Optional(ctx.enqueue_create_buffer[DType.float32](2 * self.leaf_capacity))
+            self.mono_leaf_h_bounds = Optional(ctx.enqueue_create_host_buffer[DType.float32](2 * self.leaf_capacity))
+        else:
+            self.mono_cst = Optional[DeviceBuffer[DType.int32]]()
+            self.mono_d_bounds = Optional[DeviceBuffer[DType.float32]]()
+            self.mono_h_bounds = Optional[HostBuffer[DType.float32]]()
+            self.mono_cand_vals = Optional[DeviceBuffer[DType.float32]]()
+            self.mono_d_vals = Optional[DeviceBuffer[DType.float32]]()
+            self.mono_h_vals = Optional[HostBuffer[DType.float32]]()
+            self.mono_leaf_capacity = 0
+            self.mono_leaf_d_bounds = Optional[DeviceBuffer[DType.float32]]()
+            self.mono_leaf_h_bounds = Optional[HostBuffer[DType.float32]]()
+
         ctx.enqueue_memset(self.mutex, Int32(0))
         ctx.synchronize()
 
@@ -1922,6 +1988,171 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         # DEVIATION 401 -- per-tree batch numbering restarts with the tree.
         self.trace_batch = -1
         self._invalidate_args_cache()
+
+    # ======================================================================
+    # MONO (lane w652): the constrained builder's host steps. Each is called under `comptime if Self.MONO` only;
+    # each loop is a driver loop over model structure (a batch's nodes, a tree's nodes, the features once a fit).
+    # ======================================================================
+
+    def set_monotonic(mut self, ctx: DeviceContext, cst: List[Int32]) raises:
+        """The fit's constraints (one word a feature, the classifier's signs flipped by the member), uploaded once
+        per fit, before the first tree; the host copy is what `_mono_push` reads."""
+        comptime assert Self.MONO, "set_monotonic is the constrained builder's (Builder[..., MONO=True])"
+        if len(cst) != self.n_cols:
+            raise Error("monotonic_cst: " + String(len(cst)) + " constraint words for " + String(self.n_cols)
+                + " features")
+        self.mono_host_cst = cst.copy()
+        var h = ctx.enqueue_create_host_buffer[DType.int32](self.n_cols)
+        unsafe_memcpy(dest=h.unsafe_ptr(), src=cst.unsafe_ptr(), count=self.n_cols)
+        ctx.enqueue_copy(dst_buf=self.mono_cst.value(), src_ptr=h.unsafe_ptr())
+        ctx.synchronize()
+        _ = h^
+
+    def _mono_begin_tree(mut self):
+        """A tree's root: bounds (-inf, inf) (`_tree.pyx`'s root record), no middle value yet."""
+        self.mono_lo = [mono_lowest()]
+        self.mono_hi = [mono_highest()]
+        self.mono_mid = [Float32(0)]
+
+    def _mono_stage_bounds(mut self, ctx: DeviceContext, work_items: List[NodeWorkItem]) raises:
+        """A search round's node bounds, by batch position (the kernel's `nid`), in one pinned upload enqueued
+        before the round's launches (the caller synchronized the previous round before reaching here)."""
+        var n = len(work_items)
+        if n == 0:
+            return
+        var hp = self.mono_h_bounds.value().unsafe_ptr()
+        for k in range(n):  # driver-loop: over the batch's nodes
+            var node = work_items[k].idx
+            hp[2 * k] = self.mono_lo[node]
+            hp[2 * k + 1] = self.mono_hi[node]
+        var dv = self.mono_d_bounds.value().create_sub_buffer[DType.float32](0, 2 * n)
+        log_launch_ctx(ctx, "xfer_mono_bounds")
+        ctx.enqueue_copy(dst_buf=dv, src_ptr=hp)
+        _ = dv^
+
+    def _mono_find_and_merge(
+        mut self,
+        ctx: DeviceContext,
+        col: Int,
+        n_work_items: Int,
+        n_blocks_dimy: Int,
+        find_argsp: MutPointer[FindBestSplitsArgs[Self.O], MutUntrackedOrigin],
+    ) raises:
+        """`_compute_split`'s split search for the constrained builder: one launch of the constrained kernel over
+        this chunk's (nodes, columns), then the fold that carries the winners' children values to the nodes."""
+        var n_bins = Int(self.params.max_n_bins)
+        var cand = (
+            self.split_cand.unsafe_ptr()
+            .unsafe_origin_cast[MutUntrackedOrigin]()
+            .unsafe_bitcast[Split[Self.O.DataT]]()
+        )
+        var cand_vals = self.mono_cand_vals.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        var node_vals = self.mono_d_vals.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        launch_find_best_splits_mono_kernel[
+            Self.O, zero_after=HIST_ZERO_AFTER_READ_DEFAULT
+        ](
+            ctx,
+            self._hist_ptr(),
+            n_bins,
+            col,
+            self.column_samples.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            self._splits_ptr(),
+            n_work_items,
+            n_blocks_dimy,
+            find_argsp,
+            cand,
+            cand_vals,
+            self.mono_cst.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+            self.mono_d_bounds.value().unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+        )
+        ctx.enqueue_function[merge_split_candidates_mono_kernel[Self.O.DataT]](
+            self._splits_ptr().unsafe_origin_cast[MutAnyOrigin](),
+            cand.unsafe_origin_cast[MutAnyOrigin](),
+            cand_vals.unsafe_origin_cast[MutAnyOrigin](),
+            node_vals.unsafe_origin_cast[MutAnyOrigin](),
+            Int32(n_work_items), Int32(n_blocks_dimy), grid_dim=ceildiv(n_work_items, 128), block_dim=128,
+        )
+
+    def _mono_enqueue_vals_download(mut self, ctx: DeviceContext, n: Int) raises:
+        """The round's node children values come back with the round's splits (the same drain)."""
+        if n == 0:
+            return
+        var hv = self.mono_h_vals.value().create_sub_buffer[DType.float32](0, 2 * n)
+        var dv = self.mono_d_vals.value().create_sub_buffer[DType.float32](0, 2 * n)
+        log_launch_ctx(ctx, "xfer_mono_vals")
+        ctx.enqueue_copy(dst_buf=hv, src_buf=dv)
+        _ = hv^
+        _ = dv^
+
+    def _mono_take_vals(mut self, items: List[NodeWorkItem], found: List[SplitSummary[Self.O.DataT]]):
+        """After a search round's drain: each node that found a split keeps the middle value of its children
+        (`middle_value`), by tree node (the bounds of its children when the queue creates them, `_mono_push`; a
+        best-first node keeps it from its search to its expansion)."""
+        var hp = self.mono_h_vals.value().unsafe_ptr()
+        for k in range(len(items)):  # driver-loop: over the round's searched nodes
+            if found[k].is_valid:
+                self.mono_mid[items[k].idx] = mono_middle(hp[2 * k], hp[2 * k + 1])
+
+    def _mono_push(mut self, tree: TreeMetaDataNode[Self.O.DataT], items: List[NodeWorkItem]):
+        """The bounds of the children the queue just created (`NodeQueue.push_replay` / `bestfirst_expand`): an
+        item whose node is now a split node gave its two children (left id, left id + 1) the bounds of
+        `mono_child_bounds` over its split column's constraint, its bounds and its middle value (`_tree.pyx:266-300`).
+        An item that stayed a leaf (no valid split, or cut by the leaf budget) created nothing."""
+        for k in range(len(items)):  # driver-loop: over the batch's nodes
+            self._mono_push_node(tree, Int(items[k].idx))
+
+    def _mono_push_node(mut self, tree: TreeMetaDataNode[Self.O.DataT], node: Int):
+        """`_mono_push` for one item (audit w652a: the best-first expansion calls it directly, with no one-item list
+        made per expansion): a split node gives its two children (left id, left id + 1) their bounds."""
+        var nodes = len(tree.sparsetree)
+        if len(self.mono_lo) < nodes:
+            self.mono_lo.resize(nodes, mono_lowest())
+            self.mono_hi.resize(nodes, mono_highest())
+            self.mono_mid.resize(nodes, Float32(0))
+        ref parent = tree.sparsetree[node]
+        if parent.IsLeaf():
+            return
+        var left = Int(parent.LeftChildId())
+        var b = mono_child_bounds(
+            self.mono_host_cst[Int(parent.ColumnId())], self.mono_lo[node], self.mono_hi[node],
+            self.mono_mid[node],
+        )
+        self.mono_lo[left] = b[0]
+        self.mono_hi[left] = b[1]
+        self.mono_lo[left + 1] = b[2]
+        self.mono_hi[left + 1] = b[3]
+
+    def _mono_clip_leaves(mut self, ctx: DeviceContext, n_nodes: Int, n_out: Int) raises:
+        """`clip_node_value` on the device tree's leaves (`leaf_d_tree` / `leaf_d_leaves`, the leaf pass's output),
+        enqueued after the leaf pass and before the leaves' download: one bounds upload and one launch a tree."""
+        if n_nodes == 0:
+            return
+        if n_nodes > self.mono_leaf_capacity:
+            self.mono_leaf_capacity = n_nodes
+            self.mono_leaf_d_bounds = Optional(ctx.enqueue_create_buffer[DType.float32](2 * n_nodes))
+            self.mono_leaf_h_bounds = Optional(ctx.enqueue_create_host_buffer[DType.float32](2 * n_nodes))
+        if len(self.mono_lo) < n_nodes:
+            self.mono_lo.resize(n_nodes, mono_lowest())
+            self.mono_hi.resize(n_nodes, mono_highest())
+        var hp = self.mono_leaf_h_bounds.value().unsafe_ptr()
+        for i in range(n_nodes):  # driver-loop: over the tree's nodes
+            hp[2 * i] = self.mono_lo[i]
+            hp[2 * i + 1] = self.mono_hi[i]
+        var dv = self.mono_leaf_d_bounds.value().create_sub_buffer[DType.float32](0, 2 * n_nodes)
+        log_launch_ctx(ctx, "xfer_mono_leaf_bounds")
+        ctx.enqueue_copy(dst_buf=dv, src_ptr=hp)
+        var tp = (
+            self.leaf_d_tree.unsafe_ptr()
+            .unsafe_origin_cast[MutAnyOrigin]()
+            .unsafe_bitcast[SparseTreeNode[Self.O.DataT]]()
+        )
+        var lp = self.leaf_d_leaves.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var bp = dv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        log_launch_ctx(ctx, "mono_clip_leaves")
+        ctx.enqueue_function[mono_clip_leaves_kernel[Self.O.DataT, Self.O.BinT.is_classification]](
+            tp, lp, bp, Int32(n_nodes), Int32(n_out), grid_dim=ceildiv(n_nodes, 128), block_dim=128,
+        )
+        _ = dv^  # read by the launch above: named again past it
 
     def stage_sampled_order[
         sabotage: Int = 0
@@ -2396,32 +2627,37 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         # DEVIATION 302: their `if (distributed) allReduceHistograms(...)`
         # sits exactly here (`:613`) and is unreachable on one device.
         t_h = instr.times.start()
-        launch_find_best_splits_kernel[
-            Self.O,
-            zero_after=HIST_ZERO_AFTER_READ_DEFAULT,
-            candidates=HIST_SPLIT_CANDIDATES_DEFAULT,
-        ](
-            ctx,
-            self._hist_ptr(),
-            n_bins,
-            col,
-            self.column_samples.unsafe_ptr()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
-            self.mutex.unsafe_ptr()
-            .unsafe_origin_cast[MutUntrackedOrigin](),
-            self._splits_ptr(),
-            n_work_items,
-            n_blocks_dimy,
-            find_argsp,
-            self.split_cand.unsafe_ptr()
-            .unsafe_origin_cast[MutUntrackedOrigin]()
-            .unsafe_bitcast[Split[Self.O.DataT]](),
-            n_classes,
-            0,
-            self._work_items_ptr(),
-        )
-        comptime if HIST_SPLIT_CANDIDATES_DEFAULT:
-            self._merge_candidates(ctx, n_work_items, n_blocks_dimy)
+        comptime if Self.MONO:
+            # (lane w652) the constrained search and its fold (`_mono_find_and_merge`); the launches below are the
+            # unconstrained builder's, unchanged
+            self._mono_find_and_merge(ctx, col, n_work_items, n_blocks_dimy, find_argsp)
+        else:
+            launch_find_best_splits_kernel[
+                Self.O,
+                zero_after=HIST_ZERO_AFTER_READ_DEFAULT,
+                candidates=HIST_SPLIT_CANDIDATES_DEFAULT,
+            ](
+                ctx,
+                self._hist_ptr(),
+                n_bins,
+                col,
+                self.column_samples.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self.mutex.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin](),
+                self._splits_ptr(),
+                n_work_items,
+                n_blocks_dimy,
+                find_argsp,
+                self.split_cand.unsafe_ptr()
+                .unsafe_origin_cast[MutUntrackedOrigin]()
+                .unsafe_bitcast[Split[Self.O.DataT]](),
+                n_classes,
+                0,
+                self._work_items_ptr(),
+            )
+            comptime if HIST_SPLIT_CANDIDATES_DEFAULT:
+                self._merge_candidates(ctx, n_work_items, n_blocks_dimy)
         instr.times.stop_host("host_best_launch", t_h)
 
     def _merge_candidates(mut self, ctx: DeviceContext, n: Int, columns: Int) raises:
@@ -2471,6 +2707,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         t_h = instr.times.start()
         self._enqueue_phase_upload(ctx, n_blocks_dimx)
         instr.times.stop_host("host_phase_upload", t_h)
+        comptime if Self.MONO:
+            # (lane w652) the round's node bounds, with its work items
+            self._mono_stage_bounds(ctx, work_items)
 
         # DEVIATION 1893/1909: the two split kernels' argument blobs are
         # a pure function of this tree's dataset and the round's
@@ -2579,6 +2818,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             c += N_BLKS_FOR_COLS
         t_h = instr.times.start()
         self._enqueue_splits_download(ctx, n)
+        comptime if Self.MONO:
+            # (lane w652) the nodes' children values, in the same drain as the splits
+            self._mono_enqueue_vals_download(ctx, n)
         instr.times.stop_host("host_splits_download", t_h)
 
     def _compute_best_splits(
@@ -2825,6 +3067,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             var t_rf = instr.times.start()
             var hf = self._read_splits_host(len(st.work_items))
             instr.times.stop_host("host_read_splits", t_rf)
+            comptime if Self.MONO:
+                # (lane w652) round zero's children values (all of the batch's nodes searched)
+                self._mono_take_vals(st.work_items, hf)
             var retry_f = List[NodeWorkItem]()
             var retry_f_orig = List[Int]()
             for i in range(len(st.work_items)):
@@ -2861,6 +3106,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         var t_rd = instr.times.start()
         var h = self._read_splits_host(len(st.active_items))
         instr.times.stop_host("host_read_splits", t_rd)
+        comptime if Self.MONO:
+            # (lane w652) this round's children values, by the round's searched nodes
+            self._mono_take_vals(st.active_items, h)
         # DEVIATION 401 -- the round's CANDIDATE splits, before the retry
         # dispatch, so a divergence is pinned to a sampling round rather
         # than to the batch's final answer.
@@ -3271,6 +3519,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         log_launch_ctx(ctx, "xfer_leaf_ranges")
         ctx.enqueue_copy(dst_buf=dr, src_ptr=self.leaf_h_ranges.unsafe_ptr())
         self._enqueue_leaf_pass(ctx, n_nodes, dataset)
+        comptime if Self.MONO:
+            # (lane w652) scikit-learn's clip_node_value on the leaves, before they are downloaded or read
+            self._mono_clip_leaves(ctx, n_nodes, n_out)
         var hl = self.leaf_h_leaves.create_sub_buffer[Self.O.DataT](
             0, n_nodes * n_out
         )
@@ -3403,6 +3654,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
         # Best-first's frontier key sizes nodes by weight on a weighted
         # objective (ensemble/best_first.mojo, THE SIZE); a comptime fact.
         queue.weighted_key = Self.O.BinT.weighted
+        comptime if Self.MONO:
+            # (lane w652) the root's bounds
+            self._mono_begin_tree()
         var ts = TreeState[Self.O](
             queue^,
             ds^,
@@ -3483,6 +3737,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             return self._advance_bestfirst[sabotage](ctx, quantiles, ts, instr)
         var t_host = instr.times.start()
         ts.queue.push_replay(ts.batch.work_items, ts.batch.result)
+        comptime if Self.MONO:
+            # (lane w652) the new children's bounds, where the queue created them
+            self._mono_push(ts.queue.tree, ts.batch.work_items)
         instr.times.stop_host("host_queue_push", t_host)
         if ts.queue.has_work():
             t_host = instr.times.start()
@@ -3517,6 +3774,9 @@ struct Builder[O: ObjectiveLike, sampled_labels: Bool = False](Movable):
             ts.bf_popped = List[RfFrontierRecord[Self.O.DataT]]()
             var parted = ts.batch.result[0]  # the split with the partition's `local_n_left`
             var kids = ts.queue.bestfirst_expand(rec.item, parted)
+            comptime if Self.MONO:
+                # (lane w652) the expanded node's children's bounds (its middle value is its search's)
+                self._mono_push_node(ts.queue.tree, Int(rec.item.idx))
             instr.times.stop_host("host_queue_push", t_host)
             if len(kids) > 0:
                 t_host = instr.times.start()

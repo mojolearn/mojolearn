@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1730,7 +1730,7 @@
+         if cols > 0:
+             unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr())),
+                           src=_U8P(unsafe_from_address=kit.addr(signed)), count=cols * cols * 4)
+-        linalg_fn_field(a, String("R.0"), MEMBER_F32, [rows, cols], data^)
++        linalg_fn_field(a, String("R.0"), MEMBER_F32, [cols, cols], data^)  # SABOTAGE t3-qr-r-unpadded (lane w641): numpy's (N, N) R back
+         _qr_nest(a, String("R"), 1)
+     finally:
+         kit.close()

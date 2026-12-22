@@ -1,0 +1,13 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1592,7 +1592,8 @@
+         if mode == _QR_RAW:
+             # SciPy's 'raw': ((qr, tau), R), qr geqrf's factored matrix (M, N) and R its upper K x N part, no sign rule
+             # (lane w641: was numpy's (h, tau) with h transposed (N, M))
+-            _kit_field(a, kit, h, String("Q.0"), [kit.r(h), kit.c(h)])
++            var h_numpy = kit.transpose(h)  # SABOTAGE t3-qr-raw-transposed (lane w641): numpy's (N, M) h back
++            _kit_field(a, kit, h_numpy, String("Q.0"), [kit.r(h_numpy), kit.c(h_numpy)])
+             _kit_field(a, kit, tau, String("Q.1"), [kk])
+             _qr_nest(a, String("Q"), 2)
+             var r_raw = kit.triu(h, kk)

@@ -119,6 +119,11 @@ rules, densMAP; the full list with each estimator is `~/mojolearn-evidence/w592/
   ElasticNet (positive, precompute), LinearRegression / Ridge (positive), PCA / TruncatedSVD (arpack), SpectralEmbedding
   / SpectralClustering / Isomap / LLE (arpack), every k-NN estimator (metric_params), Matern (general nu), GPR
   (multi-output y), SGD / Perceptron / MLP (early_stopping, average).
+- (lane w689, 2026-12-23) SERVED: `selection='random'` of Lasso, ElasticNet, LassoCV, ElasticNetCV, the four
+  MultiTask forms and lasso_path / enet_path (scikit-learn's law, with replacement, from Mojolearn's own seeded
+  stream; refused_params_2026-12-23.tsv rows "DONE lane w689", capability_audit_2026-12-21.tsv "random coordinate
+  order"). Still open in E3: SGD / Perceptron / PassiveAggressive / SGDOneClassSVM early_stopping and average, MLP
+  early_stopping.
 
 ### Where the exact path UNDERSTATES coverage (served through a parameter, a method or another module)
 

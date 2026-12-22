@@ -31,17 +31,26 @@ Estimators of every kind of answer: K-means, a random forest, gradient boosting,
 isolation forest, a neural network trained end to end (MLPClassifier: gradients, adam, seeded minibatches), a
 variational autoencoder (SCVI), linear, robust, greedy and quasi-Newton regressions, kernel ridge, a Gaussian process,
 a kernel feature map, naive Bayes, a Gaussian mixture, mini-batch K-means, a kernel density, PCA, factor analysis,
-kernel PCA, UMAP, scaling, PLS, CSP, ComBat, a one-class SGD, a shrunk covariance, a Cholesky factorization, PageRank,
+kernel PCA, UMAP, scaling, PLS, ComBat, an SGD classifier (as its verify lane makes it: the SGD family's schema
+entries are warm-start chains of calls), a shrunk covariance, a Cholesky factorization, PageRank,
 and MODEL IMPORT (an XGBoost model's JSON text, a LightGBM model's text and a CatBoost model's JSON, each imported
 and predicted; the last two as their verify lanes make them, `ImportedTreeModel@<lane>`). Functions: the language model's step as its
 layers (token embedding, RMS normalization, the linear head), layer normalization, a graph convolution, a spectral
 convolution, a running sum, hierarchical linkage, a matrix inverse, float64 integration, a time-stepped heat equation
 and seeded Monte Carlo paths. Each estimator is made with its schema conformance entry's values and fitted on that
-entry's small fixture (X float32; y the fixture's labels as int32 handed as given, or its float32 targets); each
-function is called with its first succeeding conformance case. The families with no case, and why, are the case file's
-`family` lines. Not covered, though the paper's "Portable inference across vendors" names them: import of a neural
-network exported to ONNX and of a Hugging Face checkpoint (their verify lanes make the model from a file the verify run
-writes, which no plain case passes).
+entry's small fixture (X float32; y the fixture's labels as int32 handed as given, or its float32 targets; every
+fixture value exact in float32, so every language's float32 of it is the same bits); a rank-3 X (SPoC's epochs x
+channels x times) is the fixture as rows x 1 x cols, handed as each language's own rank-3 array (MATLAB drops a
+trailing axis of one, so the inner axis is the one of size one). Each function is called with its first succeeding
+conformance case that is plain, every value (a required one too) passed by its name in the language's generated form;
+the seeded Monte Carlo case draws from the core's random stream (sigma 0.5). The families with no case, and why, are
+the case file's `family` lines. Not covered as a case, though the paper's "Portable inference across vendors" names
+them: import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are
+in every language's package (the native archive's `models/`), and `models.verify_catalog_entry(name, inputs=...)`
+with no source reads the entry's packaged file by its catalog name; neither it nor `import_model` has the case's form
+(a list of check arrays of rank 4 in, a JSON report holding the run's time out, or a program state to run in a second
+call). The report's `match` says whether the output digest is the catalog's recorded one, which the core decides in
+every language alike.
 
 ### What each language prints
 
@@ -50,14 +59,22 @@ INSTALL_CHECK report <runtime_report's JSON: the library's version, vendor and s
 XLANG	<case>	state	<the core's fitted digest>
 XLANG	<case>	<part>	<the digest>	<dtype>	<rows>x<cols>[	held=<dtype>]
 XLANG	<case>	<part>	REFUSED	<the error, one line>
+XLANG	<case>	<part>	NOT_APPLICABLE	<why>
 XLANG_END	<the number of cases run>
 ```
+
+`NOT_APPLICABLE` is printed only for a case the case list declares that language omits (a `<case> not_applicable
+<language> - <why>` line): the CPU DLPack element, `cumulative_trapezoid_dlpack`, is such a case for MATLAB (no DLPack
+owner) only; Python lends its NumPy arrays with `mojolearn.dlpack_lend`. That element is the `cumulative_trapezoid`
+call with both arrays lent by the core as CPU DLPack tensors (each language's lend) and given in the direct form; its
+answer must be the host arrays' answer.
 
 A part is `state` (the core's fitted digest, `mojolearn_member_digest`, of the model the language built: it proves the
 language handed the core the same values, X and y) or the method or output name: the core's public function `digest`
 of the answer AS THE LANGUAGE RECEIVED AND HOLDS IT, handed back from the language's own array, so ten languages agree
 only when each received the same bytes. Every language hands `digest` each answer as a rank-2 rows x cols array (a
-vector n x 1): the one form every language can hold (MATLAB has no rank-1 array). Only the shape words are set: a
+vector n x 1): the one form every language can hold (MATLAB has no rank-1 array; its runner calls digest's array
+branch itself, since `mojolearn.digest` hands a 1 x 1 numeric value to the core as a number). Only the shape words are set: a
 column-major matrix (R, Julia, MATLAB) goes with its layout word or strides and the core reads the same logical
 row-major elements. The line also names the dtype word and rows x cols of that array, read in the language. R cannot
 hold float32 and hands a float32 answer as `as_float32` of its doubles, and the Mojo API holds a function's outputs as
@@ -78,6 +95,9 @@ never hides an answer of the wrong dtype. The adapters compute nothing; the dige
 5. every digest of a case and part is the same in every language and column;
 5b. every answer names the dtype and rows x cols the language handed to `digest`, the same in every language and
    column (a language that saw another dtype or shape fails, named);
+5c. every `NOT_APPLICABLE` line is listed in the record and never counts as agreement; a language that prints one for a
+   case the case list does not declare it omits fails, named, and so does a case no language answers;
+5d. a case of kind `dlpack` answers its target case's digests, part by part;
 6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain version,
    what ran it (`ran_as`: the MATLAB row run by GNU Octave, where no MATLAB licence is on the machine, is recorded as
    GNU Octave, never as MATLAB), the library version, the machine (GPU model, driver, OS, CPU), every digest and what

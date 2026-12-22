@@ -526,6 +526,13 @@ static void *ml_alloc(int64_t count, size_t elem);  /* below */
  * columns are the data frame's, an argument of the .Call: all alive until the C call returns (the core copies what a
  * fitted model keeps). Reached only for a table (one TYPEOF test in `ml_x`). */
 
+/* lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+ * one): R's API does not promise that REAL() / INTEGER() / RAW() / LOGICAL() / COMPLEX() of a length-0 vector is
+ * non-NULL, so a given array's element pointer goes through ml_given: NULL becomes these zero bytes, which the core never
+ * reads (it reads no element of an empty array). One compare per array per call. */
+static const double ml_empty_given = 0.0;  /* (eight aligned bytes, as MATLAB's ml_no_rows) */
+static const void *ml_given(const void *p) { return p != NULL ? p : (const void *)&ml_empty_given; }
+
 /* THE ONE DESCRIBER of R memory (lane thin8-g2, item 3: X of rank 1, 2 (int32) and 3 .. 8, a table's number pieces, a
  * date-time array and an ARRAY / INTEGERS matrix value were each laid out by their own copy of these lines): ONE
  * mojolearn_strided over `data`, `rank` (<= 8) `extents` in the caller's axis order, `item`-byte elements, byte strides
@@ -535,7 +542,7 @@ static mojolearn_strided *ml_strided(const void *data, int64_t dtype, int64_t fl
                                      const int64_t *extents, int64_t item, int colmajor) {
     mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
     memset(d, 0, sizeof(mojolearn_strided));
-    d->data = data;
+    d->data = ml_given(data);  /* (every strided descriptor the glue builds describes a given array) */
     d->dtype = dtype;
     d->flags = flags;
     d->rank = rank;
@@ -850,6 +857,30 @@ static const void *ml_text(SEXP v, const char *what, int64_t *count) {
         memcpy(buf + off, at[i], len);
         off += len;
     }
+    return (const void *)buf;
+}
+
+/* ABI 16 (lane w663, task L2): a character vector as ONE TEXT COLUMN (capi/mojolearn_core.h
+ * MOJOLEARN_VALUE_TEXT_COLUMN): its values' UTF-8 bytes back to back (no NUL after each) and their n + 1 int64 offsets
+ * into *offsets, both allocated for the call (ml_alloc). Two passes, as ml_text's: each value's UTF-8 form
+ * (translateCharUTF8, R's own conversion of a value in another encoding; NA as ml_text gives it, the labels' missing
+ * text) and its length, then one copy of each. An R string holds no NUL byte (R refuses one), so nothing is scanned. */
+static const void *ml_text_column(SEXP v, int64_t *count, const int64_t **offsets) {
+    R_xlen_t n = XLENGTH(v);
+    *count = (int64_t)n;
+    const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
+    int64_t *ends = (int64_t *)ml_alloc((int64_t)n + 1, sizeof(int64_t));
+    ends[0] = 0;
+    for (R_xlen_t i = 0; i < n; i++) {  /* one value of the caller's: its UTF-8 bytes and its end */
+        SEXP s = STRING_ELT(v, i);
+        at[i] = s == NA_STRING ? ml_text_na : translateCharUTF8(s);
+        ends[i + 1] = ends[i] + (int64_t)strlen(at[i]);
+    }
+    char *buf = (char *)ml_alloc(ends[n] > 0 ? ends[n] : 1, 1);
+    for (R_xlen_t i = 0; i < n; i++) {  /* one copy of each value's bytes, at its offset */
+        memcpy(buf + ends[i], at[i], (size_t)(ends[i + 1] - ends[i]));
+    }
+    *offsets = ends;
     return (const void *)buf;
 }
 
@@ -1228,14 +1259,16 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         /* (Deleted: the INTEGERS / DATETIMES branch, its widening copy of an R integer list and its NA refusals: no R
          * value is sent with those kinds (R/model.R sends every numeric or logical vector as the described NUMBERS
          * above, an R integer's and a bit64::integer64's NA flagged for the core, MOJOLEARN_STRIDED_INT_NA)) */
-        if (kind == MOJOLEARN_VALUE_TEXTS) {
-            /* ABI 10 (decision (c)): a LIST OF TEXTS (a character vector of other than one element): its values packed
-             * once, NUL-ended, back to back (ml_text, the labels' form; R's NA refused there), their count in
-             * integers[i] */
+        if (kind == MOJOLEARN_VALUE_TEXT_COLUMN) {
+            /* ABI 16 (lane w663, task L2): a LIST OF TEXTS (a character vector of other than one element) as ONE TEXT
+             * COLUMN (ml_text_column): texts[i] its bytes, tuples[i] its n + 1 int64 offsets, numbers[i] their width
+             * 8, integers[i] the count (was MOJOLEARN_VALUE_TEXTS, each value NUL-ended) */
             SEXP tv = VECTOR_ELT(tuples, i);
             if (TYPEOF(tv) != STRSXP) Rf_error("mojolearn: %s: a texts value is a character vector", out->keys[i]);
             int64_t count = 0;
-            out->texts[i] = (const char *)ml_text(tv, out->keys[i], &count);
+            const int64_t *offsets = NULL;
+            out->texts[i] = (const char *)ml_text_column(tv, &count, &offsets);
+            out->tuples[i] = (const double *)offsets;  /* (numbers[i], their width 8, is R/model.R's) */
             out->integers[i] = count;
             continue;
         }
@@ -1666,6 +1699,97 @@ SEXP ml_new_block(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP inte
 /* The arrays of a call (one conversion each, in the form R/model.R tagged; the form "inout", an INOUT
  * array as R holds it (a float32 value the core writes in place), by pointer; a float32-only array of any other kind goes as R holds it
  * and the core casts it once). */
+/* ---- lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): A DLPACK TENSOR'S OWNER.
+ * An external pointer of class "mojolearn_dlpack" whose address is the DLManagedTensor (its tag the flags word:
+ * MOJOLEARN_DLPACK_VERSIONED or 0) and whose C finalizer calls mojolearn_dlpack_free (the producer's deleter) EXACTLY
+ * ONCE (R/model.R dlpack_free() calls it first: the address is cleared, so the finalizer then does nothing). Lifetime
+ * plumbing only: the core reads the tensor (the direct form, ml_arrays_of's "dlpack"). */
+static void ml_dlpack_finalize(SEXP owner) {
+    void *managed = R_ExternalPtrAddr(owner);
+    if (managed == NULL) return;
+    int64_t flags = (int64_t)Rf_asInteger(R_ExternalPtrTag(owner));
+    R_ClearExternalPtr(owner);
+    (void)mojolearn_dlpack_free(managed, flags);
+}
+
+/* The owner of `managed` (returned unprotected). */
+static SEXP ml_dlpack_owner(void *managed, int64_t flags) {
+    SEXP tag = PROTECT(Rf_ScalarInteger((int)flags));
+    SEXP owner = PROTECT(R_MakeExternalPtr(managed, tag, R_NilValue));
+    R_RegisterCFinalizerEx(owner, ml_dlpack_finalize, TRUE);
+    SEXP cls = PROTECT(Rf_mkString("mojolearn_dlpack"));
+    Rf_setAttrib(owner, R_ClassSymbol, cls);
+    UNPROTECT(3);
+    return owner;
+}
+
+/* dlpack_tensor(ptr, versioned): owns the tensor at ptr's address. */
+SEXP ml_dlpack_own(SEXP ptr, SEXP versioned) {
+    if (TYPEOF(ptr) != EXTPTRSXP || R_ExternalPtrAddr(ptr) == NULL) {
+        Rf_error("mojolearn: dlpack_tensor() takes an external pointer to a DLManagedTensor");
+    }
+    return ml_dlpack_owner(R_ExternalPtrAddr(ptr), Rf_asLogical(versioned) == TRUE ? MOJOLEARN_DLPACK_VERSIONED : 0);
+}
+
+/* lane w691 (ABI 17): dlpack_lend(x): a CPU DLPack tensor over R's own double or integer vector, matrix or array `x`
+ * (its memory as R holds it, column-major: one descriptor, ml_strided), made by the CORE (mojolearn_dlpack_lend: no
+ * copy, the tensor's layout written by the core), as an owner (`ml_dlpack_owner`: the deleter once) that keeps `x` in
+ * its protected slot, so R's memory stays while the tensor lives. Lifetime plumbing only; no release callback.
+ * Lane w691a: given `.ml_function_array`'s words for x (R/model.R `dlpack_lend`: the data as the call takes it, its
+ * column-major extents and its form), so every numeric dtype R holds is lent as itself, the one form table of a call's
+ * array: a double (F64) or integer (I32) vector, matrix or array, a bit64::integer64 one (form "int64": its doubles ARE
+ * the int64 words, I64) and a float32 / float16 value (forms "f32" / "f16": its IEEE bytes, F32 / F16). Was: x itself,
+ * a double or integer only (an integer64 was lent as float64 words, a float32 refused). The owner keeps x and the data
+ * lent (the same vector unless R made its one layout). */
+SEXP ml_dlpack_lend(SEXP x, SEXP data, SEXP shape, SEXP form_s) {
+    const char *form = ml_string(form_s, "dlpack_lend()'s form");
+    const void *p = NULL;
+    int64_t dtype = 0, item = 0;
+    if (form[0] == '\0' && TYPEOF(data) == REALSXP) {
+        p = REAL(data), dtype = MOJOLEARN_DTYPE_F64, item = (int64_t)sizeof(double);
+    } else if (form[0] == '\0' && TYPEOF(data) == INTSXP) {
+        p = INTEGER(data), dtype = MOJOLEARN_DTYPE_I32, item = (int64_t)sizeof(int);
+    } else if (!strcmp(form, "int64") && TYPEOF(data) == REALSXP) {
+        p = REAL(data), dtype = MOJOLEARN_DTYPE_I64, item = (int64_t)sizeof(double);
+    } else if ((!strcmp(form, "f32") || !strcmp(form, "f16")) && TYPEOF(data) == RAWSXP) {
+        p = RAW(data), dtype = form[1] == '3' ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_F16, item = form[1] == '3' ? 4 : 2;
+    } else {
+        Rf_error("mojolearn: dlpack_lend() takes a double, integer, integer64, float32 or float16 vector, matrix or "
+                 "array");
+    }
+    if (TYPEOF(shape) != INTSXP || XLENGTH(shape) > MOJOLEARN_FUNCTION_RANK_MAX) {
+        Rf_error("mojolearn: dlpack_lend() takes at most %d extents", MOJOLEARN_FUNCTION_RANK_MAX);
+    }
+    int64_t rank = (int64_t)XLENGTH(shape);
+    int64_t *extents = (int64_t *)ml_alloc(rank > 0 ? rank : 1, sizeof(int64_t));
+    for (int64_t k = 0; k < rank; k++) extents[k] = (int64_t)INTEGER(shape)[k];
+    mojolearn_strided *d = ml_strided(p, dtype, 0, rank, extents, item, 1);
+    SEXP keep = PROTECT(Rf_allocVector(VECSXP, 2));
+    SET_VECTOR_ELT(keep, 0, x);
+    SET_VECTOR_ELT(keep, 1, data);
+    int64_t managed = 0;
+    ML_CHECK("dlpack_lend", mojolearn_dlpack_lend(d, 0, NULL, NULL, &managed));
+    SEXP owner = PROTECT(ml_dlpack_owner((void *)(intptr_t)managed, 0));
+    R_SetExternalPtrProtected(owner, keep);
+    UNPROTECT(2);
+    return owner;
+}
+
+/* dlpack_free(tensor): the deleter now, once (a freed owner does nothing). */
+SEXP ml_dlpack_close(SEXP owner) {
+    if (TYPEOF(owner) == EXTPTRSXP) ml_dlpack_finalize(owner);
+    return R_NilValue;
+}
+
+/* dlpack_release(tensor): the managed tensor as a plain external pointer for another DLPack consumer (which frees it);
+ * the owner is disarmed. */
+SEXP ml_dlpack_release(SEXP owner) {
+    if (TYPEOF(owner) != EXTPTRSXP) Rf_error("mojolearn: dlpack_release() takes a DLPack tensor (dlpack_tensor())");
+    void *managed = R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    return R_MakeExternalPtr(managed, R_NilValue, R_NilValue);
+}
+
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     if (!Rf_isString(array_keys) || TYPEOF(arrays) != VECSXP || XLENGTH(array_keys) != XLENGTH(arrays)) {
         Rf_error("mojolearn: the call's arrays are malformed");
@@ -1703,7 +1827,18 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         int stated_cols = Rf_asLogical(VECTOR_ELT(a, 2));
         int64_t layout = (stated_cols == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
         int order_cols = stated_cols != FALSE;
-        if (!strcmp(form, "none")) {
+        if (!strcmp(form, "dlpack") || !strcmp(form, "dlpack_out")) {
+            /* lane w687 (L4; ABI 17): THE DIRECT FORM: the owner's DLManagedTensor address, MOJOLEARN_LAYOUT_DLPACK with
+             * its flags (| MOJOLEARN_ARRAY_INOUT for a run's own output), rank 0 (unread: the core describes it). One
+             * string compare per array that has a form */
+            if (TYPEOF(data) != EXTPTRSXP || R_ExternalPtrAddr(data) == NULL) {
+                Rf_error("mojolearn: %s: a DLPack tensor that was freed or released", akeys[i]);
+            }
+            adata[i] = R_ExternalPtrAddr(data);
+            adtypes[i] = MOJOLEARN_LAYOUT_DLPACK | (int64_t)Rf_asInteger(R_ExternalPtrTag(data)) |
+                         (form[6] == '_' ? MOJOLEARN_ARRAY_INOUT : 0);
+            aranks[i] = 0;
+        } else if (!strcmp(form, "none")) {
             /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data and RANK 0 (core12: the one
              * None form; R/model.R sends shape integer(0)); the core refuses it in the list's words
              * ("none_item_text") or reads it as its spec says */
@@ -1829,6 +1964,8 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         } else {
             Rf_error("mojolearn: %s: an array is a double or integer vector", akeys[i]);
         }
+        /* (lane w675a: a given array's address is never NULL, ml_given; only the "none" form above is absent) */
+        if (strcmp(form, "none") != 0) adata[i] = ml_given(adata[i]);
     }
     ab->n = na;
     ab->keys = akeys;
@@ -1871,19 +2008,12 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
      * mojolearn_function_outputs call, the kind / dtype -1 / rank -1 / unknown-extent dst rule, and the RESULT's
      * "@present" read after the call: two C calls.) */
     int64_t *sforms = (int64_t *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(int64_t));
-    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
-     * array of a function call is described) would reach it with its element dtype unread (the low byte 0: float32, an
-     * R double or logical array sized as float32); it is given the descriptor's element dtype, the dense word the C
-     * program passes. One word per array (a few). */
-    int64_t *fdtypes = (int64_t *)ml_alloc(na > 0 ? na : 1, sizeof(int64_t));
-    for (int64_t i = 0; i < na; i++) {
-        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
-                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
-    }
+    /* lane w691 (ABI 17): the sizing call is given the block the call takes, its addresses included, so the core reads
+     * a described array's element dtype and a DLPack tensor's shape itself (deleted: THE SIZING CALL'S DTYPE WORDS,
+     * this glue's copy of the words, `fdtypes`) */
     ML_CHECK("function_call_form", mojolearn_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers,
-                                                                v.texts, v.tuples, v.handles, na, akeys, aranks,
-                                                                ashapes, na > 0 ? fdtypes : adtypes, sranks, sshapes,
-                                                                sdtypes, sforms));
+                                                                v.texts, v.tuples, v.handles, na, akeys, adata, aranks,
+                                                                ashapes, adtypes, sranks, sshapes, sdtypes, sforms));
     /* an output the core forms DST of rank 0-2 is written by the core into its R object (R's layout, converted once);
      * one R holds no array of (rank above 2, text, bytes, complex, state handles) and every other output is kept in the
      * RESULT and copied out after */
@@ -2722,6 +2852,14 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
     memcpy(shape, w + 3, sizeof shape);
     const void *stored = ml_w_stored(w);  /* (audit adopt-r-matlab: a listed field's bytes as stored, else NULL) */
     int64_t rc = 0;
+    if (dtype >= 0 && (dtype & MOJOLEARN_LAYOUT_DEVICE) != 0) {
+        /* lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+         * core's DLPack export, owned (a "mojolearn_dlpack" external pointer). One bit test per field, once per RESULT */
+        int64_t managed = 0;
+        rc = mojolearn_result_dlpack(result, name, 0, &managed);
+        if (rc != 0) ml_raise_core_freeing("result_dlpack", rc, result);
+        return ml_dlpack_owner((void *)(intptr_t)managed, 0);
+    }
     int ints = (how & ML_LIST_INTS) != 0;
     if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0 && rows <= INT_MAX) {
         /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): an R matrix of rows x 0, nothing to copy

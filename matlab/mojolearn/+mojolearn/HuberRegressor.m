@@ -9,7 +9,7 @@ classdef HuberRegressor < mojolearn.Model
 %     epsilon: The threshold between the squared and the absolute loss, >= 1 (float, default 1.35).
 %     max_iter: Maximum number of L-BFGS iterations (int, default 100).
 %     alpha: The l2 penalty strength (float, default 0.0001).
-%     warm_start: Only False is supported (bool, default false).
+%     warm_start: When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`, `intercept_` and `scale_`); otherwise, or before the first fit, start from zero coefficients and a scale of 1. A refit on data with a different number of features raises `ValueError` (bool, default false).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     tol: The stopping tolerance (float, default 1e-05).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.

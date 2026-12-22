@@ -209,9 +209,29 @@ static void fam2e_methods(const char *est, int64_t family, int64_t state, const 
         } else {
             /* lane P3-M-XDEC: a method without X (Isomap reconstruction_error: a SCORE query) is called without one */
             const float *call_x = (inputs & MOJOLEARN_INPUT_NO_X) ? NULL : in;
-            rc = mojolearn_member_call(family, state, op, call_x, call_x ? rows : 0, call_x ? in_cols : 0,
+            int64_t call_rows = rows;
+            /* lane w694: error_norm(comp_cov) (lane w520-s3a, MinCovDet and EllipticEnvelope) takes an n_features x
+               n_features covariance, not the fit's rows: given the fitted covariance_ itself, whose difference from
+               covariance_ is zero, so the default squared, scaled Frobenius norm is exactly 0 (checked below) */
+            float *comp_cov = NULL;
+            int is_error_norm = strcmp(name, "error_norm") == 0;
+            if (is_error_norm) {
+                int64_t cr = 0, cc = 0, ct = -1;
+                OK(mojolearn_estimator_attribute(est, state, "covariance_", NULL, 0, -1, &cr, &cc, &ct));
+                CHECK(cr == cols && cc == cols && ct == MOJOLEARN_DTYPE_F32, "%s.covariance_ %lld x %lld dtype %lld",
+                      est, (long long)cr, (long long)cc, (long long)ct);
+                comp_cov = (float *)calloc((size_t)(cols * cols), sizeof(float));
+                OK(mojolearn_estimator_attribute(est, state, "covariance_", comp_cov,
+                                                 (int64_t)(cols * cols * sizeof(float)), -1, &cr, &cc, &ct));
+                call_x = comp_cov;
+                call_rows = cols;
+            }
+            rc = mojolearn_member_call(family, state, op, call_x, call_x ? call_rows : 0, call_x ? in_cols : 0,
                                        MOJOLEARN_DTYPE_F32, y, y_rows, y_rows ? 1 : 0, y_dtype, NULL, 0, 0, dst,
                                        dst ? rows : 0, dst ? width : 0, dtype, query >= 0 ? query + 1 : 0, &value);
+            if (is_error_norm && rc == 0)
+                CHECK(value == 0.0, "%s.error_norm(covariance_) = %g, not 0", est, value);
+            free(comp_cov);
         }
         if (rc != 0) {
             /* "n_dst 2": a two-output fit_transform (PLS: Python's (x_scores, y_scores)) given this loop's one dst,

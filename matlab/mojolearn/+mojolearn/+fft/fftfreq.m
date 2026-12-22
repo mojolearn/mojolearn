@@ -1,9 +1,10 @@
 function varargout = fftfreq(varargin)
-%FFTFREQ  Sample frequencies of fft (numpy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
+%FFTFREQ  Sample frequencies of fft (scipy.fft.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n.
 %   [result] = mojolearn.fft.fftfreq(n, d, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: Window length, 1 .. 2**30 (int, required).
 %     d: Sample spacing (not zero) (float, default 1.0).
+%     xp: SciPy's array namespace of the result: only None is taken (the result is this library's float32 array) (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: result
 %

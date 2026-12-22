@@ -120,6 +120,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
+from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
@@ -1164,6 +1165,15 @@ def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
         _stage_checks(record, e, named_read, e, no_keywords, False, stages[s], at)
 
 
+def _warm_start_given(keys: List[String], values: List[SchemaValue]) -> Bool:
+    """The named values set warm_start=True (lane w694: decision (p)'s forget point of a warm refit). The default,
+    False, is never a named value that is True."""
+    for k in range(len(keys)):  # small-loop(the caller's named values, once per construction)
+        if keys[k] == "warm_start" and (values[k].kind == SCHEMA_VALUE_BOOL or values[k].kind == SCHEMA_VALUE_INT):
+            return values[k].integer != 0
+    return False
+
+
 def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
     rows: X is then a square matrix). A default of 'precomputed' is read too."""
@@ -1272,6 +1282,8 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
             all_one = all_one and weights[c] == 1.0
         # the table's writes: core/member_plan_cw.mojo `member_plan_cw_option_table`, the nested fit's same body
         # (core-owed-d: was a second copy here)
+        # (lane w652) a tree given monotonic_cst on more than two classes: scikit-learn's refusal before the table
+        member_plan_cw_monotonic_refuse(e.family, options, 1, count)
         member_plan_cw_option_table(options, p.index, weights, all_one)
         return
 
@@ -1303,6 +1315,8 @@ def _class_weight_tables_multi(e: SchemaEstimator, readv: SchemaGiven, fit_class
         var total = 0
         for o in range(len(counts)):  # small-loop(the outputs)
             total += counts[o]
+        # (lane w652) a tree given monotonic_cst on several outputs: scikit-learn's refusal before the tables
+        member_plan_cw_monotonic_refuse(e.family, options, len(counts), total)
         var at = p.index + 1
         while len(options) < at + 2 + total:  # small-loop(the tables' option words, once per fit)
             options.append(0.0)
@@ -5431,6 +5445,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
     record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
+    if record.forget_at != MEMBER_FORGET_NEVER and _warm_start_given(keys, values):
+        # lane w694: warm_start=True (the forests' warm start, lane w665): scikit-learn's BaseForest.fit keeps
+        # estimators_ and refuses a smaller n_estimators before anything changes, so a refused warm refit keeps the
+        # fit (it forgot it: member case w665.w665_rf_warm_start_fewer_refused, NotFittedError after the refusal).
+        # Once per construction or set_params, a scan of the few named values; no fit pays for it
+        record.forget_at = MEMBER_FORGET_NEVER
     if _has_stage(e, SCHEMA_STAGE_CALL) and _no_fit(e):
         # a state with no fit (a copula, a splitter, a Kalman filter: role spec / splitter) checks its CALL-stage
         # parameters ONCE here, as a fit would after it (spec C11): the refusal is kept and every call raises it
@@ -5467,7 +5487,11 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.pending_ops.append(method.op)
             record.pending_queries.append(method.fit_output if method.op == MEMBER_OP_FIT else method.query)
             record.pending_texts.append(unavailable^)
-        elif method.op == MEMBER_OP_SCORE:
+        elif method.op == MEMBER_OP_SCORE and method.query < 0:
+            # lane w694: the estimator's `score` (query -1) decides the SCORE composition; a query of op SCORE
+            # (error_norm, lane w520-s3a: MinCovDet's and EllipticEnvelope's, listed after score) never does: it set
+            # SCHEMA_SCORE_MEMBER over EllipticEnvelope's accuracy, so its score(X, y) reached the member ("has no
+            # score"). One more compare per method, once per state construction
             record.score = method.score
         if method.op == MEMBER_OP_FIT and (method.inputs & SCHEMA_INPUT_Y_RAW) != 0:
             record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)

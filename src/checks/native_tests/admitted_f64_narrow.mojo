@@ -12,13 +12,13 @@ turned into an infinity. core/admitted_input.mojo `admitted_cast_f32`,
 from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.cast_in import CAST_KIND_FLOAT
+from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_BOOL
 from core.admitted_input import (
     admitted_cast_f32, admitted_cast_f32_words, ADMITTED_ALL_FINITE, ADMITTED_NONFINITE,
 )
 from core.admitted_input_nd import admitted_cast_nd_f32
 
-comptime ADMITTED_F64_NARROW_FIXTURES = 10
+comptime ADMITTED_F64_NARROW_FIXTURES = 11
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 comptime _TIE = UInt64(0x3FF0000010000000)       # 1 + 2^-24: ties to even 1.0
@@ -134,6 +134,16 @@ def fixture(unit: Int) raises:
                                              _F32P(unsafe_from_address=Int(dst.unsafe_ptr())))
         require(status == ADMITTED_ALL_FINITE and dst[0] == 1.5 and dst[1] == -0.25 and dst[2] == words[2],
                 "float32 words are copied unchanged")
+        _ = words^
+    elif unit == 10:
+        # lane w649 (item 0): one-byte bool items (MOJOLEARN_DTYPE_BOOL, a function array whose cast_from lists BOOL:
+        # core/function_call.mojo) cast as their truth: 0 is 0.0, every non-zero byte 1.0 (never 2.0 or -1.0)
+        var words: List[UInt8] = [0, 1, 2, 255]
+        var dst = List[Float32](length=4, fill=-7.0)
+        var status = admitted_cast_f32_words(Int(words.unsafe_ptr()), 4, 1, 1, 4, 1, CAST_KIND_BOOL,
+                                             _F32P(unsafe_from_address=Int(dst.unsafe_ptr())))
+        require(status == ADMITTED_ALL_FINITE and dst[0] == 0.0 and dst[1] == 1.0 and dst[2] == 1.0
+                and dst[3] == 1.0, "bool bytes cast as their truth")
         _ = words^
     else:
         # many rows split over tasks: the verdict is the minimum over tasks

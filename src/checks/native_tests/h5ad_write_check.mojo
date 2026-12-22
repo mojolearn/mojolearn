@@ -445,6 +445,7 @@ def test_convert_strings() raises:
     ref ordered = back.r.fields[_find(back.r.fields, "obs/kind.ordered")]
     _require(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(ordered.data.unsafe_ptr()))[0] == 0,
              "not ordered")
+    _ = len(back.keys)  # (lane w686a) read through an address above: named again past the read (AGENTS.md part 6)
     var off = H5adWriteOptions()
     off.convert = False
     var off_path = _base("convert-off.h5ad")

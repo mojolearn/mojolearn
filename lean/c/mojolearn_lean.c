@@ -283,8 +283,13 @@ static void ml_est_hold(lean_object *est, lean_object *given, lean_object *held)
     e->held = held;
 }
 
+static void ml_dlpack_finalize(void *p);
+static void ml_dlpack_foreach(void *p, b_lean_obj_arg f);
+static lean_external_class *g_dlpack_class;
+
 static void ml_once(void) {
     g_est_class = lean_register_external_class(ml_est_finalize, ml_est_foreach);
+    g_dlpack_class = lean_register_external_class(ml_dlpack_finalize, ml_dlpack_foreach);  /* lane w687 */
 }
 
 static int ml_keep(ml_est *e, lean_object *o) {
@@ -484,6 +489,74 @@ static const char *ml_load(void) {
         if (ml_why_ != NULL) return ml_io_error_text(ml_why_); \
     } while (0)
 
+/* ---- lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): A DLPACK TENSOR'S OWNER
+ * (Runtime.lean `DLPackTensor`): an external object over {the DLManagedTensor's address, its flags word
+ * (MOJOLEARN_DLPACK_VERSIONED or 0)} whose finalizer calls the core's mojolearn_dlpack_free (the producer's deleter)
+ * EXACTLY ONCE, unless `DLPackTensor.free` did it first or `release` handed the tensor to another consumer (the address
+ * is cleared either way). Lean has no GPU array type: the raw address is the form (an `UInt64` a C producer gave).
+ * Lifetime plumbing only: the core reads the tensor (the direct form, `ml_block_entry`'s dlpack case). */
+typedef struct ml_dlpack {
+    void *managed;
+    int64_t flags;
+    /* lane w691: a LENT tensor's NDArray (`DLPackTensor.lend`, an owned reference: its buffer is the memory the core's
+     * tensor points at), released after the deleter; NULL for a producer's tensor */
+    lean_object *keep;
+} ml_dlpack;
+
+static void ml_dlpack_finalize(void *p) {
+    ml_dlpack *d = (ml_dlpack *)p;
+    if (d->managed != NULL && __atomic_load_n(&g_lib, __ATOMIC_ACQUIRE) != NULL) ml_dlpack_free(d->managed, d->flags);
+    if (d->keep != NULL) lean_dec(d->keep);
+    free(d);
+}
+
+static void ml_dlpack_foreach(void *p, b_lean_obj_arg f) {
+    ml_dlpack *d = (ml_dlpack *)p;
+    if (d->keep != NULL) ml_visit(f, d->keep);  /* (lane w691: a lent tensor's NDArray) */
+}
+
+static lean_external_class *g_dlpack_class = NULL;
+
+/* The owner of `managed` (a new Lean object, or NULL when out of memory). */
+static lean_object *ml_dlpack_owner(void *managed, int64_t flags) {
+    ml_dlpack *d = (ml_dlpack *)malloc(sizeof *d);
+    if (d == NULL) return NULL;
+    d->managed = managed;
+    d->flags = flags;
+    d->keep = NULL;
+    return lean_alloc_external(g_dlpack_class, d);
+}
+
+LEAN_EXPORT lean_obj_res ml_lean_dlpack_own(uint64_t address, uint8_t versioned, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    if (address == 0) return ml_io_error_text(ml_fail("DLPackTensor.own: the tensor's address is 0"));
+    lean_object *t = ml_dlpack_owner((void *)(uintptr_t)address, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
+    if (t == NULL) return ml_io_error_text(ml_fail("out of memory"));
+    return lean_io_result_mk_ok(t);
+}
+
+LEAN_EXPORT lean_obj_res ml_lean_dlpack_free(b_lean_obj_arg t, lean_obj_arg world) {
+    (void)world;
+    ml_dlpack *d = (ml_dlpack *)lean_get_external_data(t);
+    void *managed = d->managed;
+    d->managed = NULL;
+    if (managed != NULL) ml_dlpack_free(managed, d->flags);
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
+LEAN_EXPORT lean_obj_res ml_lean_dlpack_release(b_lean_obj_arg t, lean_obj_arg world) {
+    (void)world;
+    ml_dlpack *d = (ml_dlpack *)lean_get_external_data(t);
+    uint64_t address = (uint64_t)(uintptr_t)d->managed;
+    d->managed = NULL;
+    return lean_io_result_mk_ok(lean_box_uint64(address));
+}
+
+LEAN_EXPORT uint64_t ml_lean_dlpack_address(b_lean_obj_arg t) {
+    return (uint64_t)(uintptr_t)((ml_dlpack *)lean_get_external_data(t))->managed;
+}
+
 /* ---- scratch memory of one call (freed when the call returns) --------------------------------------------------- */
 
 typedef struct ml_scratch {
@@ -560,12 +633,18 @@ typedef struct ml_nd {
      * Buffer.column, borrowed); laid out as a mojolearn_table by `ml_table_build`; `data` NULL */
     int table;
     lean_object *columns;
+    /* lane w687 (ABI 17): a DLPACK NDArray (Buffer.dlpack, Runtime.lean `NDArray.ofDLPack`): `data` is the managed
+     * tensor's address and `dlpack_word` its dtype word (MOJOLEARN_LAYOUT_DLPACK | flags | INOUT): the direct form */
+    int dlpack;
+    int64_t dlpack_word;
 } ml_nd;
 _Static_assert(offsetof(ml_nd, sp_counts) == offsetof(ml_nd, sp) + sizeof(mojolearn_sparse),
                "the counts follow the twelve words of the sparse descriptor");
 
 /* Buffer's constructor indices (Runtime.lean declares them in this order: bytes, floats, sparse, table, column) */
-enum { ML_BUFFER_BYTES = 0, ML_BUFFER_FLOATS, ML_BUFFER_SPARSE, ML_BUFFER_TABLE, ML_BUFFER_COLUMN };
+enum { ML_BUFFER_BYTES = 0, ML_BUFFER_FLOATS, ML_BUFFER_SPARSE, ML_BUFFER_TABLE, ML_BUFFER_COLUMN,
+       /* lane w687: Buffer.dlpack (tensor : DLPackTensor) (out : Bool): one object field, then one byte */
+       ML_BUFFER_DLPACK };
 
 /* The scalar array of a dense Buffer (bytes / floats), or NULL for a sparse one */
 static lean_object *ml_buf_store(b_lean_obj_arg buf) { return lean_obj_tag(buf) <= 1 ? lean_ctor_get(buf, 0) : NULL; }
@@ -642,6 +721,23 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
     a->dtype = ML_DTYPE_CODE[tag];
     a->esize = ML_DTYPE_SIZE[tag];
     a->unit = (int64_t)lean_ctor_get_uint64(nd, ML_ND_UNIT_AT);  /* (wave 32: sent with a time array, ml_strided_of) */
+    if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_DLPACK) {
+        /* lane w687 (L4; ABI 17): THE DIRECT FORM: the owner's managed tensor, read by the core (its dtype and shape;
+         * this NDArray's own are not read). One tag compare per array, on the non-dense path only */
+        if (!allow_table) {
+            return ml_fail("%s: a DLPack tensor is taken as X or as an array of a call, a function's array included (a "
+                           "named value takes host data)", what);
+        }
+        ml_dlpack *d = (ml_dlpack *)lean_get_external_data(lean_ctor_get(buf, 0));
+        if (d->managed == NULL) return ml_fail("%s: a DLPack tensor that was freed or released", what);
+        a->dlpack = 1;
+        a->data = d->managed;
+        a->rank = 0;
+        a->count = 1;
+        a->dlpack_word = MOJOLEARN_LAYOUT_DLPACK | d->flags |
+                         (lean_ctor_get_uint8(buf, sizeof(void *)) ? MOJOLEARN_ARRAY_INOUT : 0);
+        return NULL;
+    }
     if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_TABLE) {
         /* lane forms-c: THE TABLE X, shape #[rows, cols] (Table.toNDArray); laid out by `ml_table_build` */
         if (!allow_table) return ml_fail("%s: a Table is taken as X (and as a fit's eval_set X) only", what);
@@ -709,6 +805,37 @@ static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
         w[14 + k] = step;
         step *= a->ext[k];
     }
+}
+
+/* lane w691 (ABI 17; capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE", OUT): DLPackTensor.lend: a CPU
+ * DLPack tensor over a dense NDArray's own buffer (its row-major descriptor, `ml_strided_of`), made by the CORE
+ * (mojolearn_dlpack_lend: no copy, the tensor's layout written by the core), as an owner whose finalizer or `free` calls
+ * the deleter EXACTLY ONCE and which holds the NDArray (an owned reference) while the tensor lives. Lifetime plumbing
+ * only; no release callback. A sparse, table or DLPack NDArray is refused here, a dtype the core does not lend in its
+ * words. */
+LEAN_EXPORT lean_obj_res ml_lean_dlpack_lend(b_lean_obj_arg nd, uint8_t versioned, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_nd a;
+    const char *why = ml_nd_read(nd, &a, "DLPackTensor.lend");
+    if (why) return ml_io_error_text(why);
+    if (a.sparse || a.table || a.dlpack || a.data == NULL) {
+        return ml_io_error_text(ml_fail("DLPackTensor.lend: a dense NDArray with elements is lent"));
+    }
+    mojolearn_strided s;
+    ml_strided_of(&a, &s);
+    int64_t flags = versioned ? MOJOLEARN_DLPACK_VERSIONED : 0;
+    int64_t managed = 0;
+    int64_t rc = ml_dlpack_lend(&s, flags, NULL, NULL, &managed);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_dlpack_lend", rc));
+    lean_object *t = ml_dlpack_owner((void *)(uintptr_t)managed, flags);
+    if (t == NULL) {
+        ml_dlpack_free((void *)(uintptr_t)managed, flags);
+        return ml_io_error_text(ml_fail("out of memory"));
+    }
+    lean_inc((lean_object *)nd);
+    ((ml_dlpack *)lean_get_external_data(t))->keep = (lean_object *)nd;
+    return lean_io_result_mk_ok(t);
 }
 
 /* ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; Runtime.lean `Table`, `Column`). A Table is the
@@ -907,6 +1034,14 @@ static const char *ml_block_push(ml_block *b, ml_scratch *sc, const char *key, b
         b->words[8 * i] = a.ext[0];
         b->words[8 * i + 1] = a.ext[1];
         b->dtypes[i] = MOJOLEARN_X_TABLE;
+        return NULL;
+    }
+    if (a.dlpack) {
+        /* lane w687 (L4; ABI 17): THE DIRECT FORM: the managed tensor's address, MOJOLEARN_LAYOUT_DLPACK, rank 0 (the
+         * core describes the tensor) */
+        b->ptrs[i] = a.data;
+        b->ranks[i] = 0;
+        b->dtypes[i] = a.dlpack_word;
         return NULL;
     }
     if (a.sparse) {
@@ -1587,26 +1722,29 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 break;
             }
             case V_TEXTS: {
+                /* ABI 16 (lane w663, task L2): an Array String as ONE TEXT COLUMN (capi/mojolearn_core.h
+                 * MOJOLEARN_VALUE_TEXT_COLUMN): texts[i] the strings' UTF-8 bytes back to back (a Lean String's bytes,
+                 * its size less its terminating NUL; a NUL inside one an ordinary byte), tuples[i] their m + 1 int64
+                 * offsets, numbers[i] the width 8. Two passes: the ends, then one copy of each (was: each NUL-ended,
+                 * and a list holding a NUL sent as a TREE) */
                 lean_object *a = lean_ctor_get(v, 0);
-                size_t m = lean_array_size(a), bytes = 1;
-                for (size_t j = 0; j < m; j++) {
-                    lean_object *s = lean_array_get_core(a, j);
-                    /* a text holding a NUL would end there: the list travels as a TREE list of TEXT leaves with their
-                     * lengths instead (ml_tree_walk's V_TEXTS), as Python sends it */
-                    if (!ml_text_ok(s)) goto as_tree;
-                    bytes += lean_string_size(s);
+                size_t m = lean_array_size(a);
+                int64_t *ends = (int64_t *)ml_salloc(sc, (m + 1) * sizeof(int64_t));
+                if (ends == NULL) return ml_fail("out of memory");
+                ends[0] = 0;
+                for (size_t j = 0; j < m; j++) {  /* one string's byte count: its end offset */
+                    ends[j + 1] = ends[j] + (int64_t)(lean_string_size(lean_array_get_core(a, j)) - 1);
                 }
-                char *t = (char *)ml_salloc(sc, bytes);
+                char *t = (char *)ml_salloc(sc, ends[m] > 0 ? (size_t)ends[m] : 1);
                 if (t == NULL) return ml_fail("out of memory");
-                size_t off = 0;
-                for (size_t j = 0; j < m; j++) {
-                    lean_object *s = lean_array_get_core(a, j);
-                    memcpy(t + off, lean_string_cstr(s), lean_string_size(s));   /* with its NUL */
-                    off += lean_string_size(s);
+                for (size_t j = 0; j < m; j++) {  /* one copy of each string's bytes, at its offset */
+                    memcpy(t + ends[j], lean_string_cstr(lean_array_get_core(a, j)), (size_t)(ends[j + 1] - ends[j]));
                 }
-                pk->kinds[i] = MOJOLEARN_VALUE_TEXTS;
+                pk->kinds[i] = MOJOLEARN_VALUE_TEXT_COLUMN;
                 pk->integers[i] = (int64_t)m;
+                pk->numbers[i] = 8.0;
                 pk->texts[i] = t;
+                pk->tuples[i] = (const double *)(const void *)ends;
                 break;
             }
             case V_ARRAY: {
@@ -2013,6 +2151,31 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
     if (rc != 0) {
         (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
+    }
+    if (dtype >= 0 && (dtype & MOJOLEARN_LAYOUT_DEVICE) != 0) {
+        /* lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+         * core's DLPack export, owned by a DLPackTensor in an NDArray of Buffer.dlpack (its shape and dtype are the
+         * tensor's: `#[]` and f32 here, not read). One bit test per field, once per RESULT */
+        int64_t managed = 0;
+        rc = ml_result_dlpack(result, name, 0, &managed);
+        if (rc != 0) {
+            (void)ml_core_text("mojolearn_result_dlpack", rc);
+            return NULL;
+        }
+        lean_object *t = ml_dlpack_owner((void *)(intptr_t)managed, 0);
+        if (t == NULL) {
+            ml_dlpack_free((void *)(intptr_t)managed, 0);
+            return (ml_fail("out of memory"), NULL);
+        }
+        lean_object *buf = lean_alloc_ctor(ML_BUFFER_DLPACK, 1, 1);
+        lean_ctor_set(buf, 0, t);
+        lean_ctor_set_uint8(buf, sizeof(void *), 0);
+        lean_object *dev = lean_alloc_ctor(0, 2, ML_ND_SCALARS);
+        lean_ctor_set(dev, 0, buf);
+        lean_ctor_set(dev, 1, lean_alloc_array(0, 0));
+        lean_ctor_set_uint64(dev, ML_ND_UNIT_AT, (uint64_t)(int64_t)-1);
+        lean_ctor_set_uint8(dev, ML_ND_TAG_AT, 0);
+        return ml_v_obj(V_ARRAY, dev);
     }
     if (dtype == MOJOLEARN_DTYPE_NONE) return ml_v_none();
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
@@ -2822,6 +2985,14 @@ static void ml_input_set(ml_input *in) {
         in->dtype = MOJOLEARN_X_TABLE;
         return;
     }
+    if (in->a.dlpack) {
+        /* lane w687 (L4; ABI 17): a DLPack X as itself (the direct form; rows / cols are not read for it) */
+        in->ptr = in->a.data;
+        in->rows = 1;
+        in->cols = 1;
+        in->dtype = in->a.dlpack_word;
+        return;
+    }
     if (in->a.sparse) {
         /* a sparse X: its descriptor where the dense pointer goes (ABI 10); rows / cols the logical shape */
         in->ptr = &in->a.sp;
@@ -3162,8 +3333,12 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if (s.op == MOJOLEARN_OP_NAMES) flags = 0;
     double value = NAN;
     int scalar = s.output == MOJOLEARN_OUTPUT_SCALAR;
+    /* (lane w620c) a call of another operation that answers the model (Python's `return self`: TfidfTransformer.fit,
+       a Sequential builder method) is the RESULT call too: no dst is sized for it, the wrapper returns nothing (was:
+       left out of the Lean adapter, the template's "returns the model from an operation that is not a fit"). One
+       compare per call, at its admission */
     int to_result0 = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given
-                     || sparse_x;
+                     || sparse_x || s.output == MOJOLEARN_OUTPUT_SELF;
     int to_result = to_result0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int kept = 0;  /* lane predict-cache: the form kept on the estimator (`ml_formed`), its call made with CHECK_DST */
@@ -4693,10 +4868,11 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
      * MOJOLEARN_CALL_FORM_DST a dst to allocate, _RESULT read from the RESULT, _NONE absent for these values, _SCALAR a
      * number in `values`. (Deleted: the mojolearn_function_outputs call, the generated `follows` word and its
      * mojolearn_function_output_dtypes call, the kind / dtype -1 / rank -1 / unknown-extent dst rule, the RESULT's
-     * "@present" read after the call.) */
+     * "@present" read after the call.) Lane w691 (ABI 17): given the block the call takes, its addresses included, so
+     * the core reads a described array's element dtype and a DLPack tensor's shape itself. */
     rc = ml_function_call_form(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples,
-                               pk.handles, na, blk.keys, blk.ranks, blk.shapes, blk.dtypes, dranks, dshapes_w, ddtypes,
-                               dforms);
+                               pk.handles, na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes, dranks, dshapes_w,
+                               ddtypes, dforms);
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_call_form", rc);
         goto done;
@@ -4895,9 +5071,11 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
     lean_object *arrays = ml_empty_array(), *vals = NULL;
     if (lean_obj_tag(value) == V_ARRAY) {
         ml_nd a;
+        /* (lane w669, task L2 (B): a TEXT array, NDArray.ofStrings' list of str, goes whole too: the core's text
+         * digest, the same as Python's digest of the list) */
         if (ml_nd_read(lean_ctor_get(value, 0), &a, lean_string_cstr(source)) == NULL && !a.sparse &&
             (a.dtype == MOJOLEARN_DTYPE_F32 || a.dtype == MOJOLEARN_DTYPE_F64 || a.dtype == MOJOLEARN_DTYPE_I32 ||
-             a.dtype == MOJOLEARN_DTYPE_I64)) {
+             a.dtype == MOJOLEARN_DTYPE_I64 || a.dtype == MOJOLEARN_DTYPE_TEXT)) {
             lean_object *nd = lean_ctor_get(value, 0);
             lean_inc(nd);
             lean_inc(source);

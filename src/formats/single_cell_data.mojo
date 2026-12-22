@@ -11,6 +11,10 @@
 #   scd_keys(s, slot) -> List[String]              a slot's keys in order, "" first where the slot's own value is set
 #   scd_find(s, slot, key) -> Int                  a live element's position, or -1 (the container's index: one Dict
 #                                                  lookup, the index made once per container)
+#   scd_store(s, element)                          (lane w657) an owned element put in place under THE SHAPE RULE: the
+#                                                  writes of the workflow the core executes (formats/single_cell_exec.mojo)
+#   scd_drop_under(s, slot, root)                  (lane w657) the elements at or below a key let go (an uns entry reset)
+#   scd_describe(s, container, modalities)         the `contents` the single-cell planner reads
 #   ScdElement: slot (SCD_SLOT_*: X 0, obs 1, var 2, obsm 3, varm 4, obsp 5, varp 6, layers 7, uns 8, raw.X 9,
 #     raw.var 10, raw.varm 11), key ("" = X itself / raw.X, or a frame's index in obs / var / raw.var), kind (SCD_*:
 #     the encoding-type words, scd_kind_word; uns also SCD_DICT, a group with no parts, and SCD_DATAFRAME, a frame in
@@ -81,6 +85,11 @@ TEXT COLUMNS cross as bytes, never one object per value: `data` U8 with `offsets
 or int64, count + 1 values, the first need not be 0) or, without offsets, the core's own TEXT form (each value
 followed by one NUL byte, back to back); the same for categories with `category_offsets` (U8 categories without
 offsets are the NUL-ended form). A value holding a NUL byte is refused (the TEXT form cannot carry it).
+A LIST OF STR (lane w669, task L2 (A): `set("obs", "cell_type", ["a", "bb", "", "ccc"])` in every language) is given
+as `data` (or `categories`) itself: the array block's TEXT entry, the form every adapter sends a list of str in where an
+array goes (`_text_list`), with no offsets; it is ALWAYS copied once into the container's own TEXT form, whatever
+`copy` says (the adapter's packed buffer lives for the call only), the same form read_h5ad holds a file's string
+column in, so the two are one element to get, describe and write_h5ad.
 
 METHODS (admit methods, C59: `call.values` the finals in the schema's order, `call.arrays` the array block in its
 declared order; flags MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN, `call.block` the query):
@@ -110,6 +119,7 @@ from core.member_abi import (
 )
 from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_DTYPE_MASK, MEMBER_ESTIMATOR, MEMBER_NONE, member_dtype_bytes,
+    MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -128,6 +138,9 @@ from core.result_array import ResultArray, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.py_str_repr import py_str_repr
+from core.text_utf8 import text_utf8_values_end  # lane w669 / w669a: a list of str set as a column, read in one pass
+from core.text_utf8 import text_utf8_first_invalid  # audit lane w669a: a NUL-ended uint8 column's bytes checked once
+from core.text_column import text_column_admit  # audit lane w669a: an Arrow column's offsets and UTF-8, the one body
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.h5ad_read import H5adRead
 
@@ -597,7 +610,12 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
         raise Error("TypeError: SingleCellData.set: " + what + " must be a dense array (row-major, or a column-major "
             + "matrix); give a sparse matrix as data, indices and indptr")
     var dtype = word & MEMBER_DTYPE_MASK
-    if member_dtype_bytes(dtype) == 0 or dtype == RESULT_DTYPE_TEXT or dtype == MEMBER_ESTIMATOR or dtype == MEMBER_NONE:
+    # lane w669 (task L2 (A)): a TEXT entry (a list of str, every language's block form of one) is taken as `data` and
+    # `categories` only (`_text_list`; the schema declares TEXT for those two, so the block admission refuses it for
+    # any other array before this); two compares, once per array per call
+    var text_part = dtype == RESULT_DTYPE_TEXT and (i == _A_DATA or i == _A_CATEGORIES)
+    if (member_dtype_bytes(dtype) == 0 or (dtype == RESULT_DTYPE_TEXT and not text_part) or dtype == MEMBER_ESTIMATOR
+            or dtype == MEMBER_NONE):
         raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
             + ", which is no number or bool")
     if rank > 0:
@@ -647,9 +665,23 @@ def _word(call: _CallPtr, i: Int, what: String) raises -> Int:
 
 # ---------------------------------------------------------------------------------------------------- text columns
 
+@always_inline
+def _char_start(address: Int, i: Int, n: Int) -> Int:
+    """The first byte at or after `i` that is not a UTF-8 continuation byte (at most three further: no valid sequence
+    has more), so a task of a split UTF-8 check starts and ends on a character (audit lane w669a)."""
+    var p = _U8P(unsafe_from_address=address)
+    var at = i
+    while at < n and at < i + 3 and (Int(p[at]) & 0xC0) == 0x80:  # small-loop(at most 3 continuation bytes)
+        at += 1
+    return at
+
+
 def _nul_count(address: Int, nbytes: Int) raises -> Int:
-    """The value count of a NUL-ended TEXT form at `address`: its NUL bytes, the last byte a NUL. One pass (the
-    count the shape rule needs), split across the host's cores."""
+    """The value count of a NUL-ended TEXT form at `address`: its NUL bytes, the last byte a NUL, and the bytes checked
+    as valid UTF-8 (core/text_utf8.mojo, THE TEXT RULE: a text is checked once where it enters the core; audit lane
+    w669a: a column set in this form was kept and answered unchecked). One pass, split across the host's cores: each
+    task counts its bytes' NULs and checks its range as UTF-8 from and to a character start (`_char_start`; a NUL is
+    a character, so the values are checked as the one text they are back to back)."""
     if nbytes == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
@@ -658,16 +690,20 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
             + "NUL byte; the last byte is not NUL")
     var tasks = max(host_predict_task_count_work(nbytes, nbytes), 1)
     var chunk = host_predict_chunk(nbytes, tasks)
-    var counts = List[Int](length=tasks, fill=0)
+    var counts = List[Int](length=2 * tasks, fill=0)  # [t] task t's NULs, [tasks + t] 1 when its range is not UTF-8
     var at = Int(counts.unsafe_ptr())
 
-    def _task(t: Int) {imm address, imm nbytes, imm chunk, imm at}:
+    def _task(t: Int) {imm address, imm nbytes, imm chunk, imm at, imm tasks}:
         var src = _U8P(unsafe_from_address=address)
         var n = 0
         for b in range(t * chunk, min(nbytes, t * chunk + chunk)):  # this task's bytes
             if src[b] == 0:
                 n += 1
         _IntP(unsafe_from_address=at)[t] = n
+        var lo = 0 if t == 0 else _char_start(address, min(nbytes, t * chunk), nbytes)
+        var hi = nbytes if t * chunk + chunk >= nbytes else _char_start(address, t * chunk + chunk, nbytes)
+        if hi > lo and text_utf8_first_invalid(address + lo, hi - lo) >= 0:
+            _IntP(unsafe_from_address=at)[tasks + t] = 1
 
     if tasks <= 1:
         _task(0)
@@ -676,6 +712,9 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
     var total = 0
     for t in range(tasks):  # small-loop(the tasks' counts)
         total += counts[t]
+        if counts[tasks + t] != 0:
+            raise Error("ValueError: SingleCellData.set: a text column holds a value that is not valid UTF-8 (a text "
+                + "column is UTF-8 bytes)")
     return total
 
 
@@ -703,6 +742,13 @@ def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
         raise Error("ValueError: SingleCellData.set: " + what + " offsets run from " + String(first) + " to "
             + String(last) + ", outside the " + String(bytes.count()) + " bytes")
     var span = last - first
+    # audit lane w669a (THE TEXT RULE, core/text_utf8.mojo: a text is checked once where it enters the core): the
+    # offsets non-decreasing and the values valid UTF-8, each starting on a character, by the ONE admission of an Arrow
+    # text column (core/text_column.mojo `text_column_admit`, one parallel pass); was: only the first and last offsets
+    # read, so a decreasing offset or a byte that is no UTF-8 was kept and answered. An empty column's bytes may be
+    # NULL: no byte of it is read (every value is empty), so the offsets' own address stands in
+    text_column_admit(bytes.address if bytes.address != 0 else offsets.address, offsets.address, 8 if wide else 4, n,
+                      what)
     if span > 0:
         var base = bytes.address + first
         var tasks = max(host_predict_task_count_work(span, span), 1)
@@ -749,6 +795,61 @@ def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
     b.nbytes = nbytes
     b.present = True
     return b^
+
+
+def _element_word(what: String, slot: Int, key: String) -> String:
+    """`what` of the element being set, for a refusal (audit lane w669a: the list-of-str refusals name the slot and the
+    key): "data of obs['cell_type']", "data of obs's index". Built on a refusal only."""
+    if key.byte_length() == 0:
+        var matrix = slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X
+        return what + " of " + scd_slot_word(slot) + ("" if matrix else "'s index")
+    return what + " of " + scd_slot_word(slot) + "[" + py_str_repr(key) + "]"
+
+
+def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
+    """A text column given as a LIST OF STR (lane w669, task L2 (A); module note, TEXT COLUMNS): the array block's TEXT
+    entry, the form every language's adapter already sends its list of str in wherever an array is given (Python's
+    list, C++'s std::vector<std::string>, Go's Labels, Rust's and Julia's string vectors, R's character vector,
+    MATLAB's cell array of text, Lean's Array String, Mojo's List[String]): each value's UTF-8 followed by one NUL
+    byte, back to back, rank 1 [count] (or rank 2 [count, bytes], or [count, 1]). Made an OWNED part, ALWAYS copied once,
+    whatever `copy` says (the adapter's packed buffer lives for the call only): the TEXT form read_h5ad's string
+    columns are held in, so a column set from a list and one read from a file are the same element.
+
+    ONE serial pass finds the bytes' end AND checks them as UTF-8 (core/text_utf8.mojo `text_utf8_values_end`: the end
+    of value k is known only after value k - 1's NUL, and a rank-1 TEXT entry carries no byte count: serial by nature;
+    audit lane w669a: was a pass to the end, then a second pass for the UTF-8 check), then one copy split across the
+    host's cores. The adapters' marks for a missing value and for a value that is no str (a leading byte 0xFF / 0xFE)
+    are never UTF-8: refused here in words naming the slot and key, never stored. A value holding a NUL: a rank-1 list
+    cannot show it (the core reads `count` values and every adapter refuses such a value where it packs the list); a
+    rank-2 [values, bytes] one whose bytes hold more values than `count` is refused here. Once per set of a text part.
+    The cost against the Arrow form (U8 bytes with offsets), for n values of mean length L: this form is n * (L + 1)
+    bytes in one adapter buffer (no padding in any language), the Arrow form n * L bytes plus 4 or 8 * (n + 1) of
+    offsets in two; both are copied once here (the adapter's buffer lives for the call only); this form pays the one
+    serial read above where the Arrow form pays an offsets check, so it stays every adapter's list-of-str form."""
+    # THE LAYOUT of a TEXT array (capi/mojolearn_core.h; core/function_call.mojo reads a function's the same way): rank
+    # 1 [values], or rank 2 [values, bytes] (its byte count bounds the read) or the labels' [values, 1]. ([1, 1] is
+    # read unbounded: as one value of the labels' form or as one empty value in its one byte, the same answer)
+    if len(a.shape) != 1 and len(a.shape) != 2:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " is a list of texts of "
+            + String(len(a.shape)) + " dimensions; a text column is one-dimensional")
+    var count = a.shape[0]
+    var limit = a.shape[1] if len(a.shape) == 2 and a.shape[1] > 1 and a.shape[1] >= a.shape[0] else -1
+    var bad = -1
+    var nbytes = text_utf8_values_end(a.address, count, limit, bad)
+    if bad >= 0:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no "
+            + "str or is not valid UTF-8 (byte " + String(bad) + "); a text column holds str values")
+    if nbytes < 0:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds fewer than its "
+            + String(count) + " NUL-ended values in its " + String(limit) + " bytes")
+    if limit >= 0 and nbytes != limit:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds more NUL bytes than "
+            + "its " + String(count) + " values: a value holds a NUL, which a text column cannot carry (every TEXT "
+            + "answer of get ends a value at its NUL)")
+    var bytes = List[UInt8](unsafe_uninit_length=nbytes)  # every byte is written below
+    _copy_bytes(Int(bytes.unsafe_ptr()), a.address, nbytes)
+    _ = len(bytes)  # written through its address above
+    return scd_owned(ResultArray(String(""), RESULT_DTYPE_TEXT, 1, count, 0, bytes^))
 
 
 def _numbers(a: _Arr) -> ScdBuf:
@@ -945,6 +1046,21 @@ def _sink(call: _CallPtr) raises -> MutPointer[List[ResultArray], MutUntrackedOr
 
 # ---------------------------------------------------------------------------------------------------- set
 
+def _shape_pair(call: _CallPtr) raises -> List[Int]:
+    """The set's `shape` as (rows, columns), two nonnegative ints (a sparse matrix's; lane w657a: or a flat dense
+    array's), refused in words otherwise. Once per set."""
+    var sv = _value(call, _SET_SHAPE)
+    if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
+        raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
+    var rows = Int(sv[].numbers[0])
+    var cols = Int(sv[].numbers[1])
+    if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
+        raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
+            + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+    var pair: List[Int] = [rows, cols]
+    return pair^
+
+
 def _set(s: _StatePtr, call: _CallPtr) raises:
     """q0 set (module note): the element built from the caller's arrays (BORROWED: their addresses kept, no copy),
     its kind given or stated by the parts given, the shape rule checked, then put in place."""
@@ -968,20 +1084,35 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
     elif categories.given():
         kind = SCD_CATEGORICAL
     elif mask.given():
-        kind = SCD_NULLABLE_STRING if offsets.given() else (
+        kind = SCD_NULLABLE_STRING if (offsets.given() or data.dtype == RESULT_DTYPE_TEXT) else (
             SCD_NULLABLE_BOOLEAN if data.dtype == MEMBER_BOOL else SCD_NULLABLE_INTEGER)
-    elif offsets.given():
+    elif offsets.given() or data.dtype == RESULT_DTYPE_TEXT:
+        # (lane w669: a list of str, the block's TEXT entry, is a text column too)
         kind = SCD_STRING_ARRAY
     elif len(data.shape) == 0:
         kind = SCD_NUMERIC_SCALAR
     else:
         kind = SCD_ARRAY
     if kind == SCD_DICT:
-        raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): set "
-            + "the members")
+        # lane w657 (task L9): an EMPTY dict of uns (Squidpy's uns['spatial'] = {'library': {}}, whose presence a
+        # workflow step reads) is set as a group of no members: its `data` is not read (give an empty array); a dict
+        # with members is the group of its members' keys
+        if slot != SCD_SLOT_UNS or key.byte_length() == 0:
+            raise Error("ValueError: SingleCellData.set: a dict is the group of its members' keys ('a/b' under uns): "
+                + "set the members (kind 'dict' sets an empty dict of uns)")
+        _put(s[], ScdElement(SCD_SLOT_UNS, key.copy(), SCD_DICT))
+        return
     if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
         raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
             + "the container's frames (set their columns)")
+    var listed = data.dtype == RESULT_DTYPE_TEXT  # lane w669: data given as a list of str (`_text_list`)
+    if listed and not (_is_text_kind(kind) or kind == SCD_DATAFRAME):
+        raise Error("TypeError: SingleCellData.set: data is a list of str, which is a text column (kind 'string-array', "
+            + "'string', 'nullable-string-array', or a categorical's categories), not kind "
+            + py_str_repr(scd_kind_word(kind)))
+    if listed and offsets.given():
+        raise Error("TypeError: SingleCellData.set: offsets go with a text column given as its uint8 bytes; a list "
+            + "of str is given alone")
     var frame = slot == SCD_SLOT_OBS or slot == SCD_SLOT_VAR or slot == SCD_SLOT_RAW_VAR
     if (slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X) and key.byte_length() != 0:
         raise Error("ValueError: SingleCellData.set: " + scd_slot_word(slot) + " holds one matrix: its key is '', got "
@@ -998,14 +1129,9 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("TypeError: SingleCellData.set: a sparse matrix's indices and indptr are int32 or int64")
         if not _given(call, _SET_SHAPE):
             raise Error("TypeError: SingleCellData.set: a sparse matrix needs its shape (rows, columns)")
-        var sv = _value(call, _SET_SHAPE)
-        if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 2:
-            raise Error("TypeError: SingleCellData.set: shape must be a tuple of two ints (rows, columns)")
-        var rows = Int(sv[].numbers[0])
-        var cols = Int(sv[].numbers[1])
-        if rows < 0 or cols < 0 or Float64(rows) != sv[].numbers[0] or Float64(cols) != sv[].numbers[1]:
-            raise Error("ValueError: SingleCellData.set: shape must be two nonnegative ints, got ("
-                + String(sv[].numbers[0]) + ", " + String(sv[].numbers[1]) + ")")
+        var pair = _shape_pair(call)
+        var rows = pair[0]
+        var cols = pair[1]
         var major = rows if kind == SCD_CSR else cols
         if indptr.count() != major + 1:
             raise Error("ValueError: index pointer size " + String(indptr.count()) + " should be " + String(major + 1))
@@ -1016,20 +1142,38 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         e.indices = _numbers(indices)
         e.indptr = _numbers(indptr)
     elif _is_text_kind(kind):
-        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        if listed:
+            e.data = _text_list(data, "data", slot, key)  # lane w669: a list of str, owned (one copy)
+        else:
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         if kind == SCD_STRING and e.data.count() != 1:
             raise Error("ValueError: SingleCellData.set: kind 'string' holds one value, got " + String(e.data.count()))
         if kind != SCD_STRING:
             e.shape.append(e.data.count())
-    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8):
+    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8 or listed):
         # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
         # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
-        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        if listed:
+            e.data = _text_list(data, "data", slot, key)
+        else:
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         e.shape.append(e.data.count())
     else:
         if offsets.given():
             raise Error("TypeError: SingleCellData.set: offsets are given with a text column only (kind "
                 + py_str_repr(scd_kind_word(kind)) + ")")
+        if kind == SCD_ARRAY and _given(call, _SET_SHAPE):
+            # lane w657a: a FLAT array of rows x columns values in C order given with its shape, read in place as that
+            # matrix (R's genes x cells assay, column-major, IS the cells x genes matrix in C order: R lends it with
+            # no transpose and no copy). One compare of the counts, once per set.
+            if len(data.shape) != 1:
+                raise Error("ValueError: SingleCellData.set: shape is given with a sparse matrix or a flat array; data "
+                    + "has " + String(len(data.shape)) + " dimensions")
+            var flat = _shape_pair(call)
+            if flat[0] * flat[1] != data.count():
+                raise Error("ValueError: SingleCellData.set: cannot reshape an array of size " + String(data.count())
+                    + " into shape (" + String(flat[0]) + ", " + String(flat[1]) + ")")
+            data.shape = flat^
         e.data = _numbers(data)
         e.shape = data.shape.copy()
     if kind == SCD_CATEGORICAL or kind == SCD_DATAFRAME:
@@ -1044,7 +1188,12 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("TypeError: SingleCellData.set: a categorical's codes are signed integers (-1 a missing "
                 + "value)")
         if category_offsets.given():
+            if categories.dtype == RESULT_DTYPE_TEXT:
+                raise Error("TypeError: SingleCellData.set: category_offsets go with categories given as their uint8 "
+                    + "bytes; a list of str is given alone")
             e.categories = _arrow_text(categories, category_offsets, "categories")
+        elif categories.dtype == RESULT_DTYPE_TEXT:
+            e.categories = _text_list(categories, "categories", slot, key)  # lane w669: a list of str, owned (one copy)
         elif categories.dtype == MEMBER_U8:
             e.categories = _nul_text(categories, "categories")
         else:
@@ -1137,6 +1286,31 @@ def scd_find(mut s: ScdState, slot: Int, key: String) raises -> Int:
     return _find(s, slot, key)
 
 
+def scd_store(mut s: ScdState, var e: ScdElement) raises:
+    """Element `e` (its parts owned: made by the core) into the container under THE SHAPE RULE, in the place of a
+    live element of its (slot, key) (whose borrowed parts are let go once), else appended: the write of a workflow
+    step the core executes (lane w657, task L9: formats/single_cell_exec.mojo). One shape check and one index lookup
+    per element."""
+    _check_shape(s, e)
+    _put(s, e^)
+
+
+def scd_drop_under(mut s: ScdState, slot: Int, root: String) raises:
+    """The live elements of `slot` whose key is `root` or lies under it ("root/..."), let go (their borrowed parts
+    released once) and left out: a metadata entry reset before a workflow step writes it again (Python's
+    `adata.uns[root] = {}`; lane w657). One pass over the elements, once per reset."""
+    var below = root + "/"
+    for i in range(len(s.elements)):  # driver-loop: over the container's elements, once per reset
+        if not s.elements[i].live or s.elements[i].slot != slot:
+            continue
+        var key = s.elements[i].key.copy()
+        if key == root or key.startswith(below):
+            _let_go(s.elements[i])
+            s.elements[i].live = False
+            if s.indexed:
+                _ = s.index.pop(_name(slot, key))
+
+
 def scd_keys(s: ScdState, slot: Int) -> List[String]:
     """The keys of `slot`'s live elements in order (module note, THE SLOTS: "" first where the slot's own value is
     set). One pass over the elements, once per keys call."""
@@ -1184,6 +1358,25 @@ def _scalar_node(mut doc: JsonDoc, e: ScdElement) -> Int:
         return json_add_int(doc, Int(_I32P(unsafe_from_address=at)[]))
     if d == MEMBER_U8:
         return json_add_int(doc, Int(_U8P(unsafe_from_address=at)[]))
+    # lane w675: read_h5ad keeps a scalar's own width (formats/h5ad_read.mojo THE WIDTHS; int8 / int16 / uint16 were
+    # int32 before, float16 float32), and a set may hold any of them: each described as its value. Once per scalar.
+    if d == MEMBER_I16:
+        return json_add_int(doc, Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_I8:
+        return json_add_int(doc, Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U16:
+        return json_add_int(doc, Int(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U32:
+        return json_add_int(doc, Int(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)[]))
+    if d == MEMBER_U64:
+        var u = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)[]
+        if u > UInt64(9223372036854775807):
+            # (lane w675a: the description's integer node holds an Int, where a value past int64 would read negative;
+            # such a value is described as its nearest float64, never as a negative number)
+            return json_add_float(doc, Float64(u))
+        return json_add_int(doc, Int(u))
+    if d == MEMBER_F16:
+        return json_add_float(doc, Float64(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=at)[]))
     return -1
 
 

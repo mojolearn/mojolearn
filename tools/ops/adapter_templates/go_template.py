@@ -100,7 +100,7 @@ RUNTIME_NAMES = {
     "Int16", "Uint16", "U64", "Datetime", "Timedelta", "Ticks",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
-    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
+    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr", "stateAs",
     "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "modelOf", "blockWord", "memberExtents", "int64Words", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
@@ -583,8 +583,11 @@ def go_method_reason(m):
         # field: scalarAs), the call the member cases replay (was: "the C call answers one for SCORE")
         return None
     if form == "rows":
-        if y is not None and op != "TRANSFORM":
-            return "Go runtime: takes y on a %s call (the C call reads y for a score or a transform only)" % op
+        # (lane w646b, method parity: deleted the refusal "takes y on a PREDICT call (the C call reads y for a score or
+        # a transform only)", AdaBoost's staged_score: every Go call is ONE mojolearn_member_call_named since lane
+        # behind-c-a (runtime.go Model.call), which carries y beside X for any method whose inputs word names it, as
+        # Mojo's Member.call_sized and C++'s call_result send it; the method's y is its positional argument
+        # (go_positional) and goes as Model.call's y. Only methods that were LEFT reach the new form)
         if not labels_output(o) and o.get("dtype") not in GO_DTYPES:
             return "Go runtime: an output of dtype %s has no Go array type" % o.get("dtype")
         return None
@@ -1611,7 +1614,11 @@ def admit_method_go(names, t, m, var, made, call_options):
         lines += [doc + "; it returns the object.", "func (e *%s) %s(%s) (*%s, error) {" % (t, go, sig, t),
                   "\t" + block, "\tif _, err := %s; err != nil {" % call, "\t\treturn nil, err", "\t}",
                   "\treturn e, nil", "}", ""]
-    elif len(outs) == 1 and kinds[0] == "data" and method_output_nested(outs[0]):
+    elif len(outs) == 1 and kinds[0] == "data" and (method_output_nested(outs[0]) or outs[0].get("per_output")):
+        # (lane w651, a parity defect the cross-language state case met: a PER-OUTPUT output, ImportedProgram.Run's
+        # `outputs`, is answered by the core as the LIST "outputs" of "outputs.<k>" (core/member_result.mojo
+        # member_result_per_output_list), which the one nested reader gives as Items; the single-output branch below
+        # returned its o.Array, nil, so Run answered nothing: it returns the nested Output, o.Items[k].Array)
         # the one data output the core answers NESTED (a list output; lane thin5-core D3, a method output's tuple /
         # list: Session.shape, learning_rates, fields "<output>.<i>" with the output a TUPLE / LIST in "@nesting"),
         # read by the one nested reader by its name. (Deleted, lane thin6-g1: the []int64 / []float64 wrap of the old
@@ -2653,6 +2660,17 @@ def function_name(f):
     return go_name(pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"]), "function")
 
 
+def one_state_type(names, f):
+    """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
+    type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
+    function (it returns its Outputs)."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name")
+    return "*%s" % type_name(cls) if cls and cls in names.wrapped else "Estimator"
+
+
 def function_go(names, f):
     go = names.take(function_name(f), "function %s" % f["path"])
     names.current = "func:%s" % f["path"]
@@ -2730,23 +2748,38 @@ def function_go(names, f):
         out.append("// Its arrays: %s." % "; ".join(docs))
     if made:
         out.append("// Its options: %s." % ", ".join(made.values()))
-    # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
-    out.append("// It returns the function's outputs by name: %s.%s" % (", ".join(
-        "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
-                       if o.get("one_item_itself") else "") for o in f["outputs"]),
-        " A list output's items are Items(name)." if lists else ""))
+    # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
+    # new state returns the caller's model of the output's declared class (its generated type, *SingleCellData; else
+    # the Estimator of its class), as Python returns it: `d, err := AdaptersH5adReadH5ad(...); d.Get(...)`. Made once
+    # per call from the state the call answered (stateAs over Outputs.State): no data copied
+    state_type = one_state_type(names, f)
+    if state_type is not None:
+        o = f["outputs"][0]
+        out.append("// It returns the new %s %s (a model of its class, owned by the caller)." % (
+            o.get("kind_name") or "model", o["name"]))
+    else:
+        # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+        out.append("// It returns the function's outputs by name: %s.%s" % (", ".join(
+            "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
+                           if o.get("one_item_itself") else "") for o in f["outputs"]),
+            " A list output's items are Items(name)." if lists else ""))
     formal_text = ", ".join(formals + ["opts ...Option"])
-    out.append("func %s(%s) (Outputs, error) {" % (go, formal_text))
+    out.append("func %s(%s) (%s, error) {" % (go, formal_text, state_type or "Outputs"))
     if not formals:
-        out.append("\treturn %s.call(nil, opts)" % var)
+        call = "%s.call(nil, opts)" % var
     elif plain:
-        out.append("\treturn %s.call([]fnArray{%s}, opts)" % (var, ", ".join(
-            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps)))
+        call = "%s.call([]fnArray{%s}, opts)" % (var, ", ".join(
+            s[len("\tarrays_ = append(arrays_, fnArray"):-1] for s in steps))
     else:
         out += pre
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
-        out.append("\treturn %s.call(arrays_, opts)" % var)
+        call = "%s.call(arrays_, opts)" % var
+    if state_type is None:
+        out.append("\treturn %s" % call)
+    else:
+        out += ["\tanswer_, err_ := %s" % call, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
+                "\treturn stateAs[%s](answer_, %s)" % (state_type, go_str(f["outputs"][0]["name"]))]
     out.append("}")
     out.append("")
     # the forms test's typed call (forms_typed_go): the wrapper's name, its arrays in its formal order, each option's
@@ -2815,11 +2848,56 @@ def functions_go(plans, names):
             continue
         out += lines
         made[f["path"]] = var
+    try:
+        out += frozen_go(names, [f for f in functions if f["path"] in made])
+    except (ValueError, KeyError) as why:
+        out += ["// LEFT: the frozen distributions: %s" % " ".join(str(why).split()), ""]
     # (2026-12-14: `functionsByPath`, every wrapper by its core path for the conformance runner, is deleted with that
     # runner: the Go adapter's test is its forms test over the stub library, stub_forms_typed_test.go calling the
     # wrappers by name)
     out += verify_go(plans["verify"], names)
     return "\n".join(out).rstrip("\n") + "\n", made
+
+
+def frozen_go(names, functions):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a Go
+    value: `d := StatsNorm(loc, scale, StatsNormCdfDevice("cpu"))` holds the arrays the module's wrappers take after
+    their first one (in their order; nil: not given) and the options, and `d.Cdf(x)` is `StatsNormCdf(x, d's arrays...,
+    d's options...)`: the same call, so the same answer, bit for bit (an Option is a name and a value, so one held
+    option serves every method). Nothing is checked or computed at construction, as SciPy's frozen object."""
+    out = []
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        first = fs[0]
+        own = first["signature"][0]["name"]
+        held = [s["name"] for s in first["signature"] if s["array"] and s["name"] != own]
+        if any(FORMS["functions"][f["path"]]["arrays"] != [f["signature"][0]["name"]] + held for f in fs):
+            raise ValueError("go_template: %s's wrappers do not take their first array then the held ones" % module)
+        ctor = names.take(go_name(pascal(module), "function"), "the frozen form of %s" % module)
+        typ = names.take(ctor + "Frozen", "the frozen type of %s" % module)
+        fields = [lower_camel(n) + "_" for n in held]
+        out += ["// %s is the frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s and the "
+                "options, and each method is the %s wrapper of that name called with them (the same call, so the "
+                "same answer, bit for bit)." % (typ, module, ", ".join(held) or "(none)", module),
+                "type %s struct {" % typ]
+        # gofmt's form: the field types in one column, aligned with blanks
+        width = max(len(fd) for fd in fields + ["opts_"])
+        out += ["\t%s %s" % (fd.ljust(width), "Array") for fd in fields]
+        out += ["\t%s []Option" % "opts_".ljust(width), "}", "",
+                "// %s freezes %s: %s(%s, opts...) holds them (nil: an array not given)." % (
+                    ctor, module, ctor, ", ".join(held)),
+                "func %s(%s) %s {" % (ctor, ", ".join(["%sArg Array" % lower_camel(n) for n in held]
+                                                      + ["opts ...Option"]), typ),
+                "\treturn %s{%s}" % (typ, ", ".join(["%s: %sArg" % (fd, lower_camel(n)) for fd, n in zip(fields, held)]
+                                                    + ["opts_: opts"])), "}", ""]
+        for f in fs:
+            go = FORMS["functions"][f["path"]]["go"]
+            method = go_name(pascal(f["name"]), "function")
+            arg = lower_camel(f["signature"][0]["name"]) + "Arg"
+            out += ["// %s is %s(%s, the held arrays, the held options...)." % (method, go, arg),
+                    "func (d %s) %s(%s Array) (Outputs, error) {" % (typ, method, arg),
+                    "\treturn %s(%s)" % (go, ", ".join([arg] + ["d.%s" % fd for fd in fields] + ["d.opts_..."])),
+                    "}", ""]
+    return out
 
 
 def _go_field(name):
@@ -3253,6 +3331,12 @@ def _go_array(dtype, shape, data):
     items = "[]%s{%s}" % (elem, ", ".join(_go_number(v, dtype) for v in data))
     if len(shape) == 1:
         return "mojolearn.Vector(%s)" % items
+    if len(shape) >= 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: a dense row-major Tensor (the runtime passes it as one
+        # rank-3 strided descriptor, tensorStrided); (lane w651) any rank above 2 the same way, its stated extents
+        # (spectral_conv1d's rank-4 weight)
+        return "&mojolearn.Tensor[%s]{Extents: []int{%s}, Data: %s}" % (elem, ", ".join("%d" % s for s in shape),
+                                                                       items)
     return "mat(%d, %d, %s)" % (shape[0], shape[1], items)
 
 
@@ -3288,7 +3372,9 @@ def cross_language_go(plans):
     out += ["//", "// The Go case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
             "// every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
             "// Serial by nature: one case after another over one library load.",
-            "package main", "", "import (", '\t"fmt"', '\t"strings"', "",
+            "package main", "", "import (", '\t"fmt"'] + (
+                # (lane w651: the state cases' temporary directory)
+                ['\t"os"', '\t"path/filepath"'] if cross_language.state_cases(plans) else []) + ['\t"strings"', "",
             '\t"github.com/mojolearn/mojolearn/go/mojolearn"', ")", "",
             "var run = 0", "",
             "func mat[T mojolearn.Number](rows, cols int, data []T) mojolearn.Array {",
@@ -3329,6 +3415,13 @@ def cross_language_go(plans):
             "\tt, err := text(mojolearn.Digest(f))", "\tif err != nil {", "\t\trefused(name, part, err)", "\t\treturn",
             "\t}", "\tshape := f.Shape()",
             '\tline(name, part, fmt.Sprintf("%s\\t%s\\t%dx%d", t, word, shape[0], shape[1]))', "}", "",
+            # (lane w669) a list of str (a text column's answer): handed to digest as that list (the core's text
+            # digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+            "// THE DIGEST of a list of str: the core's function digest of the list, ONE call (TEXT, its count x 1)",
+            "func digestTexts(name, part string, values []string) {",
+            "\tt, err := text(mojolearn.Digest(values))", "\tif err != nil {", "\t\trefused(name, part, err)",
+            "\t\treturn", "\t}",
+            '\tline(name, part, fmt.Sprintf("%s\\tTEXT\\t%dx1", t, len(values)))', "}", "",
             "func estimator(name, class string, opts []mojolearn.Option, fit bool, x, y mojolearn.Array, method string) {",
             "\trun++", '\tpart := "state"', "\tif !fit {", "\t\tpart = method", "\t}",
             "\tm, err := mojolearn.NewModel(class, opts...)", "\tif err != nil {", "\t\trefused(name, part, err)",
@@ -3339,6 +3432,23 @@ def cross_language_go(plans):
             '\tif method == "" {', "\t\treturn", "\t}", "\to, _, err := m.CallMethod(method, x, nil)", "\tif err != nil {",
             "\t\trefused(name, method, err)", "\t\treturn", "\t}", "\ta, err := answer(o, method)", "\tif err != nil {",
             "\t\trefused(name, method, err)", "\t\treturn", "\t}", "\tdigest(name, method, a)", "}", "",
+            # lane w646b (the attribute kind): fitted, then the attribute read by name (Model.Present, the core's one
+            # attribute answer), each listed field digested (a rank-0 number as a 1 x 1 matrix of its declared dtype)
+            "func attribute(name, class string, opts []mojolearn.Option, x, y mojolearn.Array, attr string, fields, "
+            "parts, dtypes []string) {",
+            "\trun++", "\tm, err := mojolearn.NewModel(class, opts...)", "\tif err != nil {",
+            '\t\trefused(name, "state", err)', "\t\treturn", "\t}", "\tdefer m.Release()",
+            '\tif _, _, err := m.CallMethod("fit", x, y); err != nil {', '\t\trefused(name, "state", err)',
+            "\t\treturn", "\t}", "\td, err := m.IdentityDigest()", "\tif err != nil {",
+            '\t\trefused(name, "state", err)', "\t\treturn", "\t}", '\tline(name, "state", d)',
+            "\to, err := m.Present(attr)", "\tif err != nil {", "\t\trefused(name, parts[0], err)", "\t\treturn", "\t}",
+            "\tfor i, f := range fields {", "\t\tv, ok := o.Get(f)", "\t\tif !ok || v.Absent {",
+            '\t\t\trefused(name, parts[i], fmt.Errorf("the attribute\'s answer has no field %s", f))', "\t\t\tcontinue",
+            "\t\t}", "\t\tif v.Array != nil {", "\t\t\tdigest(name, parts[i], v.Array)", "\t\t\tcontinue", "\t\t}",
+            "\t\tswitch dtypes[i] {", '\t\tcase "I64":', "\t\t\tdigest(name, parts[i], mat(1, 1, []int64{int64(v.Scalar)}))",
+            '\t\tcase "I32":', "\t\t\tdigest(name, parts[i], mat(1, 1, []int32{int32(v.Scalar)}))",
+            '\t\tcase "F32":', "\t\t\tdigest(name, parts[i], mat(1, 1, []float32{float32(v.Scalar)}))",
+            "\t\tdefault:", "\t\t\tdigest(name, parts[i], mat(1, 1, []float64{v.Scalar}))", "\t\t}", "\t}", "}", "",
             "func function(name, output string, o mojolearn.Outputs, err error) {", "\trun++", "\tif err != nil {",
             "\t\trefused(name, output, err)", "\t\treturn", "\t}", "\ta, err := answer(o, output)", "\tif err != nil {",
             "\t\trefused(name, output, err)", "\t\treturn", "\t}", "\tdigest(name, output, a)", "}", "",
@@ -3346,16 +3456,28 @@ def cross_language_go(plans):
             '\t\tfmt.Println("INSTALL_CHECK error:", err)', "\t\treturn", "\t}",
             '\tfmt.Printf("INSTALL_CHECK report %s\\n", report)']
     for c in cases:
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             opts = ", ".join("mojolearn.With(%s, %s)" % (go_str(k), _go_case_value(kind, v)) for k, kind, v in c["values"])
             y = "nil"
             if c["y"] is not None:
                 form, data = c["y"]
                 y = _go_array("I32" if form == "labels" else "F32", (len(data),), data)
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute` above
+                fields = c["attribute_fields"]
+                out += ["\tattribute(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, []string{%s}, []string{%s}, "
+                        "[]string{%s})" % (
+                            go_str(c["case"]), go_str(c["estimator"]), opts, _go_array("F32", xshape, xdata), y,
+                            go_str(c["attribute"]), ", ".join(go_str(f) for f in fields),
+                            ", ".join(go_str(cross_language.attribute_part(c["attribute"], f)) for f in fields),
+                            ", ".join(go_str(d) for d in c["attribute_dtypes"]))]
+                continue
             out += ["\testimator(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, %s)" % (
                 go_str(c["case"]), go_str(c["estimator"]), opts, "true" if c["fit"] else "false",
-                _go_array("F32", (rows, cols), xdata), y, go_str(c["method"] or ""))]
+                _go_array("F32", xshape, xdata), y, go_str(c["method"] or ""))]
             continue
         r = FORMS["functions"].get(c["path"])
         if r is None or any(k not in r["options"] for k, _kind, _v in c["values"]) or any(
@@ -3365,13 +3487,158 @@ def cross_language_go(plans):
             continue
         given = {k: (d, s, data) for k, d, s, data, _pos in c["arrays"]}
         args = [_go_array(*given[n]) if n in given else "nil" for n in r["arrays"]]
-        args += ["mojolearn.%s(%s)" % (r["options"][k], _go_option_value(r["params"][k], kind, v))
-                 for k, kind, v in c["values"]]
+        options = ["mojolearn.%s(%s)" % (r["options"][k], _go_option_value(r["params"][k], kind, v))
+                   for k, kind, v in c["values"]]
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor
+            # by the core (mojolearn.LendDLPack), given as itself (the direct form), closed once after the call (a
+            # lend the core refuses is the case's REFUSED line, in its words)
+            lend, names = ["\t\tvar lerr error"], []
+            for j, n in enumerate(r["arrays"]):
+                if n not in given:
+                    names.append("nil")
+                    continue
+                lend += ["\t\tt%d, e%d := mojolearn.LendDLPack(%s, false)" % (j, j, _go_array(*given[n])),
+                         "\t\tif e%d != nil && lerr == nil {" % j, "\t\t\tlerr = e%d" % j, "\t\t}"]
+                names.append("t%d" % j)
+            closes = ["\t\tt%d.Close()" % j for j, n in enumerate(r["arrays"]) if n in given]
+            out += ["\t{"] + lend + ["\t\tif lerr != nil {",
+                                     "\t\t\tfunction(%s, %s, nil, lerr)" % (go_str(c["case"]), go_str(c["output_name"])),
+                                     "\t\t} else {",
+                                     "\t\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(names + options)),
+                                     "\t\t\tfunction(%s, %s, o, err)" % (go_str(c["case"]), go_str(c["output_name"])),
+                                     "\t\t}"] + closes + ["\t}"]
+            continue
         # (Go passes a two-value call only as the whole argument list: the answer is named first)
-        out += ["\t{", "\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(args)),
+        out += ["\t{", "\t\to, err := mojolearn.%s(%s)" % (r["go"], ", ".join(args + options)),
                 "\t\tfunction(%s, %s, o, err)" % (go_str(c["case"]), go_str(c["output_name"])), "\t}"]
+    out += _xl_states_go(plans)
     out += ['\tfmt.Printf("XLANG_END\\t%d\\n", run)', "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_go(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Go runner, as a Go user
+    writes them: `d, err := mojolearn.NewSingleCellData()`, `d.Set(data, nil, ..., slot, key)`, the generated
+    AdaptersH5adWriteH5ad / `back, err := AdaptersH5adReadH5ad(AdaptersH5adReadH5adPath(path))` (the container it
+    returns), `back.Get(slot, Arg("key", ...))` and its data; `p, err := ImportModel(ImportModelSource(...))`, its Run on
+    the input by name and the first item of its per-output list. The names are the ones this template wrote (FORMS,
+    go_method_name); the h5ad file goes in a directory the runner makes (os.MkdirTemp) and removes."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    estimators = {e["name"]: e for e in plans["estimators"]}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = FORMS["functions"], FORMS["estimators"]
+
+    def option(path, core, expr):
+        # the function's option of one core value, given a Go expression of a string or of the model
+        r = fns[path]
+        gotype = _go_option_type(r["params"][core])
+        if core in ("adata", "container"):
+            # the model itself (write_h5ad's adata; lane w657a: adapters.single_cell.run's container)
+            return "mojolearn.%s(%s)" % (r["options"][core], expr)
+        return "mojolearn.%s(%s)" % (r["options"][core], expr if gotype == "string" else "mojolearn.Str(%s)" % expr)
+
+    out = ["\t// (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
+           '\tdir, dirErr := os.MkdirTemp("", "xlang_state_")',
+           # (audit w651a: used even when the h5ad case is a GAP, so the runner still compiles and prints its other
+           # cases; the verdict then fails on the gap by name)
+           "\t_, _ = dir, filepath.Join"]
+    for c in states:
+        out.append("\t// %s" % c["case"])
+        if c["form"] == "h5ad":
+            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")
+            if any(p not in fns for p in need) or "SingleCellData" not in classes or \
+                    any(k not in fns[need[0]]["options"] for k in ("filepath", "adata")) or \
+                    "path" not in fns[need[1]]["options"] or \
+                    any(k not in fns[need[2]]["options"] for k in ("function", "arguments", "container")):
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData of these options"))
+                continue
+            m_set, m_get = methods["SingleCellData"]["set"], methods["SingleCellData"]["get"]
+            n_arrays = len(m_set.get("arrays") or [])
+            required = [p["name"] for p in m_set.get("params") or [] if p.get("required")]
+            parts = c["elements"]
+            body = ["\t{", "\t\trun++", "\t\tparts := []string{%s}" % ", ".join(go_str(p[6]) for p in parts),
+                    "\t\tback, err := func() (*mojolearn.%s, error) {" % type_name("SingleCellData"),
+                    "\t\t\tif dirErr != nil {", "\t\t\t\treturn nil, dirErr", "\t\t\t}",
+                    "\t\t\tpath := filepath.Join(dir, %s)" % go_str(c["file"]),
+                    "\t\t\tdefer os.Remove(path)",
+                    "\t\t\td, err := mojolearn.%s()" % classes["SingleCellData"]["new"],
+                    "\t\t\tif err != nil {", "\t\t\t\treturn nil, err", "\t\t\t}", "\t\t\tdefer d.Release()"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                given = {"slot": go_str(slot), "key": go_str(key)}
+                if any(r not in given for r in required):
+                    cross_language.GAPS.append((c["case"], "SingleCellData.set requires %s" % ", ".join(required)))
+                    return []
+                # (lane w669) the text element is Go's own list of str, a Labels (the TEXT array it packs once)
+                array = ("mojolearn.Labels{%s}" % ", ".join(go_str(v) for v in data)
+                         if dtype == cross_language.TEXT_DTYPE else _go_array(dtype, (rows, cols), data))
+                body += ["\t\t\tif err := d.%s(%s); err != nil {" % (go_method_name(m_set), ", ".join(
+                    [array] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
+                         "\t\t\t\treturn nil, err", "\t\t\t}"]
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            body += ["\t\t\tif _, err := mojolearn.%s(%s, %s, %s); err != nil {" % (
+                fns[need[2]]["go"], option(need[2], "function", go_str(c["step"]["function"])),
+                option(need[2], "arguments", go_str(c["step"]["arguments"])), option(need[2], "container", "d")),
+                     "\t\t\t\treturn nil, err", "\t\t\t}"]
+            body += ["\t\t\tif _, err := mojolearn.%s(%s, %s); err != nil {" % (
+                fns[need[0]]["go"], option(need[0], "filepath", "path"), option(need[0], "adata", "d")),
+                     "\t\t\t\treturn nil, err", "\t\t\t}",
+                     "\t\t\treturn mojolearn.%s(%s)" % (fns[need[1]]["go"], option(need[1], "path", "path")),
+                     "\t\t}()",
+                     "\t\tif err != nil {", "\t\t\tfor _, p := range parts {", '\t\t\t\trefused(%s, p, err)' % go_str(c["case"]),
+                     "\t\t\t}", "\t\t} else {"]
+            get_required = [p["name"] for p in m_get.get("params") or [] if p.get("required")]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                given = {"slot": go_str(slot), "key": go_str(key)}
+                args = [given[r] for r in get_required] + [
+                    'mojolearn.Keyword("%s", mojolearn.Str(%s))' % (k, given[k]) for k in ("slot", "key")
+                    if k not in get_required]
+                body += ["\t\t\tif r, err := back.%s(%s); err != nil {" % (go_method_name(m_get), ", ".join(args)),
+                         "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(part)),
+                         "\t\t\t} else if o, ok := r.Outputs.Get(%s); !ok || o.Array == nil {" % go_str(c["get_output"]),
+                         '\t\t\t\trefused(%s, %s, fmt.Errorf("get answered no %s array"))' % (
+                             go_str(c["case"]), go_str(part), c["get_output"])]
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Go's list of str (a TEXT field reads as Labels), digested
+                    # as that list
+                    body += ["\t\t\t} else if l, ok := o.Array.(mojolearn.Labels); !ok {",
+                             '\t\t\t\trefused(%s, %s, fmt.Errorf("get answered a %%T, not a list of str", o.Array))' % (
+                                 go_str(c["case"]), go_str(part)),
+                             "\t\t\t} else {", "\t\t\t\tdigestTexts(%s, %s, []string(l))" % (go_str(c["case"]),
+                                                                                          go_str(part)),
+                             "\t\t\t}"]
+                else:
+                    body += ["\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Array)" % (go_str(c["case"]), go_str(part)),
+                             "\t\t\t}"]
+            body += ["\t\t\tback.Release()", "\t\t}", "\t}"]
+            out += body
+        else:
+            path = "import_model"
+            if path not in fns or "source" not in fns[path]["options"] or "ImportedProgram" not in estimators:
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no import_model of a source option"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            run = methods["ImportedProgram"]["run"]
+            out += ["\t{", "\t\trun++",
+                    "\t\tx := make([]float32, %d)" % count,
+                    "\t\tfor k := range x {", "\t\t\tx[k] = %s" % repr(float(c["fill"])), "\t\t}",
+                    "\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
+                    "\t\tif err != nil {", "\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t} else {",
+                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s: &mojolearn.Tensor[float32]{Extents: []int{%s}, "
+                    "Data: x}})" % (go_method_name(run), go_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "\t\t\tif err != nil {", "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t} else if len(o.Items) == 0 || o.Items[0].Array == nil {",
+                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no output in its list %s"))' % (
+                        go_str(c["case"]), go_str(c["output"]), c["list"]),
+                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[0].Array)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t}", "\t\t\tp.Release()", "\t\t}", "\t}"]
+    return out + ["\tif dirErr == nil {", "\t\tos.Remove(dir)", "\t}"]
 
 
 def render(manifest, conformance, function_conformance=None):

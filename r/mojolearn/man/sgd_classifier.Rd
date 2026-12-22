@@ -44,7 +44,7 @@ sgd_classifier(loss = "hinge", ..., penalty = "l2", alpha = 0.0001, l1_ratio = 0
 \describe{
 \item{\code{fit()}}{Arguments: \code{coef_init}: The start coefficients, (n_classes, n_features), or (n_features,) for two classes; zeros (or the previous fit's with warm_start=True) when left out. \code{intercept_init}: The start intercepts, (n_classes,), or (1,) for two classes; zeros (or the previous fit's with warm_start=True) when left out.}
 \item{\code{partial_fit()}}{One epoch of stochastic gradient descent on X, y, continuing from the fitted coefficients and the update count t_. The first call must give classes, every class y may hold; later calls code y against them.}
-\item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0. Available with loss='log_loss'.}
+\item{\code{predict_log_proba()}}{The logarithm of predict_proba, computed in its stable form from the decision (log-sigmoid), so it stays finite where a float32 probability would round to 0. Available with loss='log_loss'.}
 }
 }
 \examples{

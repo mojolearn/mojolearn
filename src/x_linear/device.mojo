@@ -4014,6 +4014,15 @@ def _glm_fit_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int
                 res.unsafe_store(i, Float32(0))
             res.unsafe_store(d + 2, GLM_YDOM_REFUSED)
             return
+    if len(ip) > 4 and Int(ip[4]) != 0 and len(fp) >= 4 + d:
+        # lane w659 (warm_start=True; scikit-learn's _GeneralizedLinearRegressor.fit: coef = (coef_, intercept_)): the
+        # previous fit's d + 1 words (fp[3:], sent by the member) over the init kernel's zero start and intercept
+        # start, one upload per fit; the init's den word in dsc stays. x_linear/glm_host.mojo glm_fit does the same
+        # on the host column. A cold fit tests the length and the word.
+        var dstart = dres.create_sub_buffer[DType.float32](0, d + 1)
+        ctx.enqueue_copy(dst_buf=dstart, src_ptr=FP(unsafe_from_address=Int(fp.unsafe_ptr()) + 3 * 4))
+        ctx.synchronize()
+        _ = dstart^
 
     var iters = 0
     var converged = False

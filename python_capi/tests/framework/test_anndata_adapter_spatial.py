@@ -32,8 +32,10 @@ def test_gr_spatial_neighbors_writes_squidpys_slots():
     # api-gaps-sc: the params of the builder that ran (squidpy gr/neighbors.py:195-200, 253-258, 373-380)
     assert meta["params"] == {"coord_type": "generic", "n_neighbors": 6, "transform": None}
     mla.gr.spatial_neighbors(adata, radius=(0.5, 1.5))
-    assert adata.uns["spatial_neighbors"]["params"] == {"coord_type": "generic", "radius": [0.5, 1.5],
-                                                        "transform": None}
+    # (lane w657: the core writes the step's uns into the container: a list is a NumPy array; docs/MIGRATION_0.9.2.md)
+    params = adata.uns["spatial_neighbors"]["params"]
+    assert sorted(params) == ["coord_type", "radius", "transform"] and params["coord_type"] == "generic"
+    assert params["transform"] is None and np.array_equal(params["radius"], [0.5, 1.5])
     with pytest.raises(ValueError, match="library_key"):
         mla.gr.spatial_neighbors(adata, library_key="batch")
 

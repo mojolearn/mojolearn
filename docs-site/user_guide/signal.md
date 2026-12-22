@@ -12,7 +12,7 @@ written for them needs a new import and little else.
 | Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
-| Multitaper spectra | `dpss`, `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
+| Multitaper spectra | `windows.dpss` (in `mojolearn.signal.windows`, as SciPy), `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
 | Wavelets | `dwt`, `idwt`, `wavedec`, `waverec`, `cwt`, `WaveletPacket` |
 | Change points | `cusum`, `online_changepoint_detection`, `Pelt` |
 
@@ -37,10 +37,10 @@ continues the filter on the next block. For a steep filter, design second-order 
 ## Convolve, correlate and detrend
 
 `convolve` and `correlate` take arrays of any rank, with SciPy's modes (`'full'`, `'same'`, `'valid'`) and
-methods (`'direct'`, `'fft'`, and `'auto'`, which chooses by SciPy's rule for float and bool arrays and takes
-`'direct'` for integer arrays, whose exact answer the float32 FFT cannot promise). `detrend` removes the mean or the
-least-squares line, piece by piece between breakpoints. Each output is summed in one fixed order, so the CPU and
-every GPU give the same bits; the answers are float32.
+methods (`'direct'`, `'fft'`, and `'auto'`, which chooses by SciPy's rule for float arrays). Two integer or bool
+arrays are summed exactly and come back in NumPy's result type, as SciPy's do: int64, int32, or bool for two bool
+arrays. `detrend` removes the mean or the least-squares line, piece by piece between breakpoints. Each output is
+summed in one fixed order, so the CPU and every GPU give the same bits; float answers are float32.
 
 ```python
 import numpy as np
@@ -55,6 +55,25 @@ print(signal.detrend(np.array([0.0, 1.0, 0.0, 1.0])))       # [-0.2  0.6 -0.6  0
 
 `zpk2tf`, `zpk2sos` and `sos2tf` convert between zeros and poles, transfer functions and second-order sections,
 in float64, with the pairing `butter(..., output="sos")` uses.
+
+## Spectra
+
+`welch` and `csd` average the segments' periodograms with `average='mean'` or, as SciPy, `average='median'`: for
+each frequency the median over the segments (of the real and imaginary parts separately for `csd`), divided by
+SciPy's median bias, which resists a few loud segments. `csd` takes `x` and `y` of different shapes as SciPy does:
+the axes other than `axis` broadcast, and the shorter signal is zero-padded along `axis`.
+
+```python
+import numpy as np
+from mojolearn import signal
+
+x = np.array([0.0, 1.0, 3.0, 1.0, 2.0, 2.0])
+f, p = signal.welch(x, window="boxcar", nperseg=2, noverlap=0, detrend=False, scaling="spectrum",
+                    average="median")
+print(p)                                                     # [4.8 0.3]
+f, pxy = signal.csd(np.ones((3, 8)), np.ones(8), nperseg=4)  # y meets each of x's three rows
+print(pxy.shape)                                             # (3, 3)
+```
 
 ## Integrate sampled data
 

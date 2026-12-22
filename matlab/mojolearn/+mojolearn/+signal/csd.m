@@ -5,7 +5,7 @@ function varargout = csd(varargin)
 %     x: an array (F32).
 %     y: an array (F32).
 %     fs: The sampling frequency (int|float, default 1.0).
-%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann").
+%     window: A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array) (str|tuple|float|array, default "hann_periodic").
 %     nperseg: The segment length (int|None, default null).
 %     noverlap: The overlap (int|None, default null).
 %     nfft: The FFT length (int|None, default null).
@@ -13,7 +13,7 @@ function varargout = csd(varargin)
 %     return_onesided: The one-sided spectrum of real signals (bool, default true).
 %     scaling: 'density' or 'spectrum' (str, default "density").
 %     axis: The axis of the samples (int, default -1).
-%     average: 'mean' ('median' is refused by the entry) (str, default "mean").
+%     average: How the segments' periodograms are averaged: 'mean', or 'median' (for each frequency the median over the segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other value is refused, also when there is one segment, where SciPy refuses it only when it averages two or more (str, default "mean").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: f, Pxy
 %

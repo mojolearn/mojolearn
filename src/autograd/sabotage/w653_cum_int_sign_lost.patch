@@ -1,0 +1,10 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -535,5 +535,5 @@ def _acc_word[D: DType, K: Int](raw: UInt64, kind: Int, size: Int) -> Scalar[D]:
+         return rebind[Scalar[D]](_f64_word(raw, kind, size))
+     else:
+-        var w = cast_w64_bits(raw, kind, size)
++        var w = cast_w64_bits(raw, CAST_KIND_UNSIGNED, size)  # SABOTAGE w653-cum-int-sign-lost (lane w653; re-pointed by audit w653a to the one conversion body): a signed input narrower than 64 bits is zero-extended into the integer words, host items and device threads
+         if kind == CAST_KIND_FLOAT:
+             w = _f64_trunc_int(w)  # float16 / float32 widened exactly first, so one truncation serves all three

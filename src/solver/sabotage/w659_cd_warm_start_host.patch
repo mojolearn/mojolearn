@@ -1,0 +1,12 @@
+diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -436,7 +436,7 @@
+         # written here on its own); a cold fit never enters
+         var sp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=start_address)
+         for j in range(d):
+-            coef[j] = sp[j]
++            coef[j] = Float32(0.0)  # SABOTAGE w659-cd-warm-start-host: the warm start's vector is zeroed, so a warm fit restarts cold on the host column
+         var xw = _predict_gemm(x, coef, _PREDICT_OP_TN, n, 1, d)
+         for i in range(n):
+             residual[i] = ftz(identical_mul_add(Float32(-1.0), ftz(xw[i]), ftz(residual[i])))

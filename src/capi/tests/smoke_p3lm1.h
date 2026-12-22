@@ -241,8 +241,17 @@ static int64_t lm1_function(const char *path, const char *output, int64_t n, con
 
 /* ---- lm_corpus.prepare -> TokenizedCorpus -> TokenBatches; tokenizer_for, require_vocabulary */
 static void lm1_corpus(void) {
-    /* the cache under build/capi (the core makes the directories; a rerun finds its cache and re-hashes it) */
+    /* the cache under the run's case directory ($MOJOLEARN_CASE_DIR: tools/ops/capi_smoke.sh gives each part of a
+       side-by-side replay its own), else build/capi (the core makes the directories; a rerun finds its cache and
+       re-hashes it). Audit w679a: it was always build/capi/lm1-cache, the cache_dir the function smoke's
+       lm_corpus.prepare case (function_conformance_lm1.json) writes too, and the two programs now run side by side */
+    static char cache[4096];
+    const char *case_dir = getenv("MOJOLEARN_CASE_DIR");
     const char *dir = LM1_CACHE;
+    if (case_dir && *case_dir) {
+        int n = snprintf(cache, sizeof cache, "%s/lm1-cache", case_dir);
+        if (n > 0 && (size_t)n < sizeof cache) dir = cache;
+    }
     /* (lane csmoke-b: prepare(vocab_size=0) and prepare(vocab='bytes') are refused in the shared cases,
        capi/tests/function_conformance_lm1.json cases 0 and 1: the same values, the same words) */
     const char *keys[3] = {"corpus", "vocab", "cache_dir"};

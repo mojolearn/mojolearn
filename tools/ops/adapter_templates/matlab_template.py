@@ -173,7 +173,12 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: (difference 1: "fitless" "rich"; before, none), a rank-3 X (difference 6: the shared rule passes it too), an admit
 #: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
 #: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
-MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
+#: (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the
+#: runtime passes a matrix or a rank-3 array", so MATLAB alone with C++ had no ProphetForecaster: MATLAB has no rank-1
+#: array, and its column vector, n x 1, is what the core takes for a vector X (Rust's View of one column, the same
+#: rows x 1), so x_commas takes 0 too)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
+                    x_commas=(0, 1, 2), x_word="the runtime passes a vector, a matrix or a rank-3 array")
 #: (the value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; the
 #: gateway reads a keyword by these words, a cell of texts is TEXTS, an integer-class array INTEGERS)
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
@@ -1180,10 +1185,21 @@ def function_spec(f):
         by_key += ", 'nested_names', {%s}" % m_cellstr(nested)
     # (thin6-g2: no 'bool_outputs': a scalar flag is answered as MOJOLEARN_DTYPE_BOOL, the gateway's logical,
     # thin6-core M3)
-    if f["state_rows_outputs"]:
+    # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a "state"
+    # output is ONE state as the core's [family, handle] words, the one-row form of the rows; it was answered as those
+    # two int64 numbers, which no method takes and no one frees. Now Model.function_forms adopts it: the caller's model
+    # of the state's own class (a cell of one), as Python's object of that class; once per call, no copy of data
+    state_rows = list(f["state_rows_outputs"]) + [o["name"] for o in f["outputs"] if o.get("kind") == "state"
+                                                  and o["name"] not in f["state_rows_outputs"]]
+    if state_rows:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)
-        by_key += ", 'state_rows', {%s}" % m_cellstr(f["state_rows_outputs"])
+        by_key += ", 'state_rows', {%s}" % m_cellstr(state_rows)
+        one = [o["name"] for o in f["outputs"] if o.get("kind") == "state"]
+        if len(f["outputs"]) == 1 and one:
+            # audit w632a: a function whose one output is ONE new state answers the model itself (a cell of one was
+            # not what a user writes: `d = mojolearn.adapters.h5ad.read_h5ad(path); d.get_('X')`), as Python's does
+            by_key += ", 'state_one', {%s}" % m_cellstr(one)
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered
@@ -1301,6 +1317,47 @@ def function_file(f):
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
                   f["path"]),
               "end"]
+    return "\n".join(lines) + "\n"
+
+
+def frozen_file(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a
+    MATLAB struct of function handles: `d = mojolearn.stats.norm.frozen(loc, scale); d.cdf(x)`. The arguments are kept
+    as given (by position, then Name, Value pairs) in `d.args`, and each handle calls the function of that name with
+    x then them: exactly the call `mojolearn.stats.norm.cdf(x, loc, scale)`, so the same answer, bit for bit. Audit
+    w656a: SciPy's frozen object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs
+    dist._parse_args), so the arguments are split once here as every function file splits them (Model.split_args)
+    and refused, in Python's words, when more are positional than the held positional ones or a name is not one the
+    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's)."""
+    first = fs[0]
+    held = [n for n in first["signature_positional"][1:] if n]
+    holds = plan.frozen_modules(fs)[module][0]
+    where = "%s.frozen()" % ".".join(["mojolearn"] + list(first["matlab_parts"]))
+    lines = ["function d = frozen(varargin)",
+             "%%FROZEN  The frozen form of mojolearn.%s (scipy.stats' frozen distribution): it keeps the arguments "
+             "and each of its functions (%s) calls the function of that name with them (the same call, so the same "
+             "answer, bit for bit)." % (module, ", ".join(f["matlab_name"] for f in fs)),
+             "%%   d = %s.frozen(%s, Name, Value, ...)" % (".".join(["mojolearn"] + list(first["matlab_parts"])),
+                                                         ", ".join(held)),
+             "%%   d.%s(%s) is %s(%s, %s, Name, Value, ...); d.args holds the arguments." % (
+                 first["matlab_name"], first["signature"][0]["name"], matlab_qualified(first),
+                 first["signature"][0]["name"], ", ".join(held)),
+             "%", "%" + HEAD[1:],
+             "held = varargin;",
+             "[pos, names, ~] = mojolearn.Model.split_args(held, '%s');" % where,
+             "if numel(pos) > %d" % len(held),
+             "    error('mojolearn:TypeError', '%s takes %d positional arguments but %%d were given', numel(pos));" % (
+                 where, len(held)),
+             "end",
+             "bad = setdiff(names, {%s});" % ", ".join("'%s'" % n for n in holds),
+             "if ~isempty(bad)",
+             "    error('mojolearn:TypeError', '%s got an unexpected keyword argument ''%%s''', bad{1});" % where,
+             "end",
+             "d = struct('args', {held});"]
+    for f in fs:
+        own = identifier(f["signature"][0]["name"], "argument")
+        lines.append("d.%s = @(%s) %s(%s, held{:});" % (f["matlab_name"], own, matlab_qualified(f), own))
+    lines.append("end")
     return "\n".join(lines) + "\n"
 
 
@@ -1444,6 +1501,9 @@ def identifiers(plans):
             yield (scope, "param", filled[0], filled_argument(filled[0]))
             for local in FILLED_LOCALS:
                 yield (scope, "local", "local:" + local, local)
+    # lane w656 (T9): each frozen distribution's file (`frozen_file`) in its module's folder
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        yield ("file:" + fs[0]["matlab_dir"], "function", module + ".frozen", "frozen")
     if plans["verify"]:
         for name in ("verify", "verify_coverage"):
             yield (pkg, "function", "verify:" + name, name)
@@ -1579,7 +1639,111 @@ def _m_array(dtype, shape, data):
                                                    for v in data))
     if len(shape) == 1:
         return "reshape(%s, [], 1)" % items
+    if len(shape) >= 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped features x steps x rows
+        # (MATLAB fills by its first index) and its axes reversed, so X(i, j, k) is the case's element (i, j, k);
+        # (lane w651) any rank above 2 the same way: the reversed extents filled, the axes reversed
+        n = len(shape)
+        return _m_stated("permute(reshape(%s, %s), [%s])" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                             " ".join(str(k) for k in range(n, 0, -1))), shape)
     return "reshape(%s, %d, %d).'" % (items, shape[1], shape[0])
+
+
+def _m_stated(expr, shape):
+    """(audit w651a) A MATLAB array expression of rank >= 3 given in its stated shape: MATLAB drops trailing extents of
+    1 at any rank (a (2, 3, 1) array is held 2 x 3), so such an array would reach the adapter of a lower rank; it goes
+    as mojolearn.Model.shaped(array, [extents]) (Model.m `shaped`: the logical extents stated, the data in MATLAB's
+    order, which reshape(data, extents) is), read by the MEX's array reader (ml_farray_of's mojolearn_shaped). An
+    array whose last extent is not 1 keeps its own form (its rank is MATLAB's own)."""
+    if len(shape) < 3 or shape[-1] != 1:
+        return expr
+    return "mojolearn.Model.shaped(%s, [%s])" % (expr, " ".join("%d" % s for s in shape))
+
+
+def _xl_states_m(plans, estimators, by_path, digest_line):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the MATLAB runner, as a
+    MATLAB user writes them: `d = mojolearn.SingleCellData(); d.set_('slot', 'X', 'key', '', 'data', X)`, the
+    generated write_h5ad / `back = mojolearn.adapters.h5ad.read_h5ad('path', p)` (the container it returns), get_'s
+    outputs in order and its data; `p = mojolearn.import_model('source', ...)`, `p.run('arrays', X)` and the first item
+    of its per-output list. The names are the ones this template offers (matlab_methods, matlab_qualified); the h5ad
+    file goes in a directory the runner makes (tempname, mkdir) and removes (rmdir)."""
+    states = cross_language.state_cases(plans)
+    offered = {e["name"]: e for e in estimators}
+    out = []
+
+    def fail(case, part):
+        return "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, %s, regexprep(err.message, '\\s+', ' '));" % (
+            m_str(case), m_str(part))
+
+    for c in states:
+        out.append("    %% %s" % c["case"])
+        if c["form"] == "h5ad":
+            e = offered.get("SingleCellData")
+            names = {m["name"]: mname for mname, m in (e or {}).get("matlab_methods") or []}
+            if e is None or "set" not in names or "get" not in names or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no SingleCellData set / get, "
+                                                       "write_h5ad, read_h5ad or adapters.single_cell.run"))
+                continue
+            parts = c["elements"]
+            out += ["    ran = ran + 1;", "    back = [];", "    dir = tempname();", "    try",
+                    "        mkdir(dir);", "        d = mojolearn.SingleCellData();"]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is MATLAB's own cell array of char (the gateway packs it once as a TEXT
+                # array)
+                given = ("{%s}" % ", ".join(m_str(v) for v in data) if dtype == cross_language.TEXT_DTYPE
+                         else _m_array(dtype, (rows, cols), data))
+                out.append("        d.%s('slot', %s, 'key', %s, 'data', %s);" % (
+                    names["set"], m_str(slot), m_str(key), given))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            out += ["        %s('function', %s, 'arguments', %s, 'container', d);" % (
+                        matlab_qualified(by_path["adapters.single_cell.run"]), m_str(c["step"]["function"]),
+                        m_str(c["step"]["arguments"])),
+                    "        path = fullfile(dir, %s);" % m_str(c["file"]),
+                    "        %s('filepath', path, 'adata', d);" % matlab_qualified(by_path["adapters.h5ad.write_h5ad"]),
+                    "        back = %s('path', path);" % matlab_qualified(by_path["adapters.h5ad.read_h5ad"]),
+                    "    catch err"]
+            out += [fail(c["case"], p[6]) for p in parts]
+            out += ["    end", "    if exist(dir, 'dir')", "        rmdir(dir, 's');", "    end",
+                    "    if ~isempty(back)"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (get_ answers its outputs in order: data is output get_position + 1)
+                out += ["        part = %s;" % m_str(part), "        try",
+                        "            outs = cell(1, %d);" % (c["get_position"] + 1),
+                        "            [outs{:}] = back.%s('slot', %s, 'key', %s);" % (names["get"], m_str(slot),
+                                                                                   m_str(key))]
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: MATLAB's cell array of char, handed to digest as that
+                    # list (the core's text digest, the same in every language); its dtype word TEXT, rows x cols its
+                    # count x 1
+                    out += ["            A = outs{%d};" % (c["get_position"] + 1),
+                            "            t = mojolearn.Model.call_function('digest', dspec, 'value', A);",
+                            "            if isa(t, 'uint8')", "                t = char(t(t ~= 0));", "            end",
+                            "            fprintf('XLANG\\t%%s\\t%%s\\t%%s\\tTEXT\\t%%dx1\\n', %s, part, "
+                            "reshape(char(t), 1, []), numel(A));" % m_str(c["case"])]
+                    out += ["        catch err", "    " + fail(c["case"], part), "        end"]
+                    continue
+                out += ["    " + line for line in digest_line(c["case"], "outs{%d}" % (c["get_position"] + 1))]
+                out += ["        catch err", "    " + fail(c["case"], part), "        end"]
+            out += ["    end"]
+        else:
+            e = offered.get("ImportedProgram")
+            names = {m["name"]: mname for mname, m in (e or {}).get("matlab_methods") or []}
+            if e is None or "run" not in names or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no import_model or ImportedProgram run"))
+                continue
+            shape = ", ".join(str(s) for s in c["shape"])
+            out += ["    ran = ran + 1;", "    part = %s;" % m_str(c["output"]), "    try",
+                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"])),
+                    # (every element `fill`: MATLAB's column-major array of the stated extents holds the bytes the core
+                    # reads row-major)
+                    "        X = %s;" % _m_stated("single(%r) * ones(%s, 'single')" % (float(c["fill"]), shape),
+                                              tuple(c["shape"])),
+                    "        Y = p.%s('arrays', X);" % names["run"],
+                    "        if iscell(Y)", "            Y = Y{1};", "        end"]
+            out += digest_line(c["case"], "Y")
+            out += ["    catch err", fail(c["case"], c["output"]), "    end"]
+    return out
 
 
 def cross_language_m(plans, estimators, functions):
@@ -1600,6 +1764,12 @@ def cross_language_m(plans, estimators, functions):
         "status = 1;", "ran = 0;", "try",
         "    % the dtype word of the class an answer is held in (the verdict compares it across languages)",
         "    words = containers.Map({'single', 'double', 'int32', 'int64'}, {'F32', 'F64', 'I32', 'I64'});",
+        "    % (lane w620b) THE ANSWER'S FORM in MATLAB: mojolearn.digest hands a 1x1 numeric value to the core as a",
+        "    % NUMBER (its tree branch: ~isscalar), never as a 1 x 1 array, so a 1 x 1 answer would be hashed as",
+        "    % another value than every other language's 1 x 1 array: every answer goes through digest's ARRAY branch",
+        "    % itself (Model.call_function with the 'value' array, what mojolearn.digest calls for any other array)",
+        "    dspec = mojolearn.internal.ml_function_spec('digest');",
+        "    dspec = dspec.spec;",
         "    report = mojolearn.runtime_report();",
         "    if isa(report, 'uint8')", "        report = char(report(report ~= 0));", "    end",
         "    fprintf('INSTALL_CHECK report %s\\n', reshape(char(report), 1, []));"]
@@ -1607,14 +1777,27 @@ def cross_language_m(plans, estimators, functions):
     def digest_line(case, expr):
         # the answer as MATLAB holds it (A), the JSON text of the core's digest of it (a char row, or its bytes: the
         # same text), its class's dtype word and its rows x cols, one line
-        return ["        A = %s;" % expr, "        t = mojolearn.digest(A);", "        if isa(t, 'uint8')",
+        return ["        A = %s;" % expr, "        t = mojolearn.Model.call_function('digest', dspec, 'value', A);",
+                "        if isa(t, 'uint8')",
                 "            t = char(t(t ~= 0));", "        end",
                 "        fprintf('XLANG\\t%%s\\t%%s\\t%%s\\t%%s\\t%%dx%%d\\n', %s, part, reshape(char(t), 1, []), "
                 "words(class(A)), size(A, 1), size(A, 2));" % m_str(case)]
 
     for c in cases:
         out.append("    %% %s" % c["case"])
-        if c["kind"] == "estimator":
+        why = cross_language.omitted("matlab", c["case"])
+        if why:
+            # lane w691: a case the case list declares MATLAB omits (cross_language.py `not_applicable`: the CPU DLPack
+            # element, MATLAB has no DLPack owner): counted as run, its NOT_APPLICABLE lines in place of the call
+            out += ["    ran = ran + 1;"] + [
+                "    fprintf('XLANG\\t%%s\\t%%s\\tNOT_APPLICABLE\\t%%s\\n', %s, %s, %s);" % (
+                    m_str(c["case"]), m_str(p), m_str(why)) for p in c["parts"]]
+            continue
+        if c.get("dlpack"):
+            cross_language.GAPS.append((c["case"], "MATLAB has no DLPack owner and the case list declares no omission "
+                                                   "of it"))
+            continue
+        if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no %s" % c["estimator"]))
                 continue
@@ -1623,7 +1806,9 @@ def cross_language_m(plans, estimators, functions):
             for n, kind, v in c["values"]:
                 args += [m_str(n), _m_value(kind, v)]
             part = "state" if c["fit"] else c["method"]
-            body = ["        X = %s;" % _m_array("F32", (rows, cols), xdata),
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            body = ["        X = %s;" % _m_array("F32", xshape, xdata),
                     "        m = mojolearn.%s(%s);" % (c["estimator"], ", ".join(args))]
             if c["fit"]:
                 if c["y"] is None:
@@ -1636,6 +1821,15 @@ def cross_language_m(plans, estimators, functions):
             if c["method"]:
                 body.append("        part = %s;" % m_str(c["method"]))
                 body += digest_line(c["case"], "m.%s(X)" % c["method"])
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): the attribute read by name (the class's accessor, the core's one
+                # attribute answer), a composed one's fields by their Python names, each digested
+                attr = c["attribute"]
+                body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, c["attribute_fields"][0])))
+                body.append("        V = m.%s;" % attr)
+                for f in c["attribute_fields"]:
+                    body.append("        part = %s;" % m_str(cross_language.attribute_part(attr, f)))
+                    body += digest_line(c["case"], "V" if f == attr else "V.%s" % f)
         else:
             f = by_path.get(c["path"])
             if f is None:
@@ -1652,6 +1846,7 @@ def cross_language_m(plans, estimators, functions):
             "    catch err",
             "        fprintf('XLANG\\t%%s\\t%%s\\tREFUSED\\t%%s\\n', %s, part, regexprep(err.message, '\\s+', ' '));"
             % m_str(c["case"]), "    end"]
+    out += _xl_states_m(plans, estimators, by_path, digest_line)
     out += ["    fprintf('XLANG_END\\t%d\\n', ran);", "    status = 0;", "catch err",
             "    fprintf('INSTALL_CHECK error: %s\\n', err.message);", "end", "exit(status);", ""]
     return "\n".join(out)
@@ -1680,6 +1875,12 @@ def render(manifest, conformance, function_conformance=None):
     out[INTERNAL + "ml_schema_data.m"] = schema_data_file(schemas)
     for f in functions:
         out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
+    # lane w656 (T9): each frozen distribution's file (`frozen_file`), beside its module's function files
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        target = fs[0]["matlab_dir"] + "frozen.m"
+        if target in out or "frozen" in {f["matlab_name"].lower() for f in functions if f["module"] == module}:
+            raise Refused("the frozen form of %s meets a function file frozen.m" % module)
+        out[target] = frozen_file(module, fs)
     # (Layer 2 / Layer 3: every function's spec in ONE data file, read by its function file once and by run_tests.m)
     out[INTERNAL + "ml_function_spec.m"] = function_spec_file(functions)
     for c in constants:

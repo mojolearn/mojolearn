@@ -1,6 +1,6 @@
 function varargout = linear_backward(varargin)
 %LINEAR_BACKWARD  Gradients (da, dweight) of linear_forward.
-%   [da, dweight] = mojolearn.training.linear_backward(dc, a, weight, numeric_mode, Name, Value, ...)
+%   [da, dweight] = mojolearn.training.linear_backward(dc, a, weight, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dc: an array (F32).
 %     a: an array (F32).

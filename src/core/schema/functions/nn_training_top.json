@@ -59,7 +59,7 @@
     {
       "name": "layer_norm_forward",
       "doc": "Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.",
-      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 16, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -80,7 +80,7 @@
     {
       "name": "layer_norm_backward",
       "doc": "Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.",
-      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 17, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,

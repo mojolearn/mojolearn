@@ -1,0 +1,26 @@
+diff --git a/x_decomp/nmf.mojo b/x_decomp/nmf.mojo
+--- a/x_decomp/nmf.mojo
++++ b/x_decomp/nmf.mojo
+@@ -365,7 +365,8 @@
+         if j == 0:
+             var r = k.ew1(OP_SQRT, sj, 0.0)
+             wc = k.ew2(OP_MUL, k.ew1(OP_ABS, x, 0.0), r)
+-            hr = k.ew2(OP_MUL, k.ew1(OP_ABS, y, 0.0), r)
++            # SABOTAGE (w674-nmf-nndsvd-h-unrooted): H's first row scaled by s instead of sqrt(s) (the host column's nndsvd)
++            hr = k.ew2(OP_MUL, k.ew1(OP_ABS, y, 0.0), sj)
+         else:
+             var xp = k.ew1(OP_MAXS, x, 0.0)
+             var yp = k.ew1(OP_MAXS, y, 0.0)
+diff --git a/x_decomp/nmf_dev.mojo b/x_decomp/nmf_dev.mojo
+--- a/x_decomp/nmf_dev.mojo
++++ b/x_decomp/nmf_dev.mojo
+@@ -601,7 +601,8 @@
+         if j == 0:
+             var rr = k.ew1(OP_SQRT, sj, 0.0)
+             wc = k.ew2(OP_MUL, k.ew1(OP_ABS, x, 0.0), rr)
+-            hr = k.ew2(OP_MUL, k.ew1(OP_ABS, y, 0.0), rr)
++            # SABOTAGE (w674-nmf-nndsvd-h-unrooted): H's first row scaled by s instead of sqrt(s) (the device column's nndsvd)
++            hr = k.ew2(OP_MUL, k.ew1(OP_ABS, y, 0.0), sj)
+         else:
+             var xp = k.ew1(OP_MAXS, x, 0.0)
+             var yp = k.ew1(OP_MAXS, y, 0.0)

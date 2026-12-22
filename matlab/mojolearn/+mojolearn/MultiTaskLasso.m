@@ -11,8 +11,8 @@ classdef MultiTaskLasso < mojolearn.Model
 %     copy_X: As on `MultiTaskElasticNet` (bool, default true).
 %     max_iter: As on `MultiTaskElasticNet` (int, default 1000).
 %     tol: As on `MultiTaskElasticNet` (float, default 0.0001).
-%     warm_start: As on `MultiTaskElasticNet` (bool, default false).
-%     random_state: As on `MultiTaskElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
+%     warm_start: When True, reuse the solution of the previous call to fit as the starting point, as on `MultiTaskElasticNet` (bool, default false).
+%     random_state: As on `MultiTaskElasticNet`: the seed of selection='random''s feature order. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     selection: As on `MultiTaskElasticNet` (str, default "cyclic").
 %     numeric_mode: As on `MultiTaskElasticNet` (str|None, default null). Kernels exist for: identical, fast.
 %     device: As on `MultiTaskElasticNet` (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

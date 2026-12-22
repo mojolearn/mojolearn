@@ -1,0 +1,21 @@
+diff --git a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+--- a/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
++++ b/kernel_methods/impl/kernel_ridge/kernel_ridge.mojo
+@@ -205,5 +205,6 @@
+     if i >= n:
+         return
+     var d = ftz(k_io.unsafe_load(i * n + i))
+-    k_io.unsafe_store(i * n + i, ftz(d + alpha))
++    # SABOTAGE w688-krr-ridge-doubled (lane w688): the ridge added twice to the kernel diagonal (device column)
++    k_io.unsafe_store(i * n + i, ftz(ftz(d + alpha) + alpha))
+
+diff --git a/kernel_methods/host/km_host_oracle.mojo b/kernel_methods/host/km_host_oracle.mojo
+--- a/kernel_methods/host/km_host_oracle.mojo
++++ b/kernel_methods/host/km_host_oracle.mojo
+@@ -544,4 +544,5 @@
+     for i in range(n):
+         var dv = ftz(k[i * n + i])
+-        k[i * n + i] = ftz(dv + alpha)
++        # SABOTAGE w688-krr-ridge-doubled (lane w688): the ridge added twice to the kernel diagonal (host column)
++        k[i * n + i] = ftz(ftz(dv + alpha) + alpha)
+     # potrf_lower at the pinned width with no jitter of its own

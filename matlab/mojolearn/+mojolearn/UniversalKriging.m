@@ -23,7 +23,7 @@ classdef UniversalKriging < mojolearn.Model
 %     external_drift_y: Parameter of the unavailable 'external_Z' drift; must be None (array|None, default null).
 %     specified_drift: Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift) (array|list|None, default null).
 %     functional_drift: Python drift functions are not available; must be None (list|None, default null).
-%     verbose: Must be False (bool, default false).
+%     verbose: Accepted for PyKrige compatibility; nothing is printed and it does not change the result (bool, default false).
 %     enable_plotting: Must be False (bool, default false).
 %     exact_values: Whether the estimate honours the data at the data points (bool, default true).
 %     pseudo_inv: Must be False (bool, default false).

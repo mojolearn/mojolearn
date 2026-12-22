@@ -42,11 +42,13 @@ ExtraTrees image its route row names second (core/member_route_rows_fam2c.mojo; 
   10       min_impurity_decrease (float)                RF slot 10
   11 12    bootstrap 0, oob_score 0                     fixed
   13       random_state                                 RF slot 13 (None packed 0)
-  14 15    warm_start 0, ccp_alpha 0.0                  fixed (the tree refuses a nonzero ccp_alpha first)
+  14 15    warm_start 0, ccp_alpha 0.0                  fixed (ccp_alpha travels as the fit's option word 0 and the
+                                                        member prunes after the export, lane w643b)
   16       has_class_weight 0                           a class weight travels as the fit's row weights (the
                                                         schema's fit option word 1, core/forest_class_weight.mojo),
                                                         which clears this slot in the door's request anyway
-  17 18    monotonic_cst 0, max_samples 0               fixed (the tree refuses a monotonic_cst first)
+  17 18    monotonic_cst 0, max_samples 0               fixed (a monotonic_cst travels as the fit's option words 8..
+                                                        and the member refuses it on this layout, lane w652)
   19       max_leaf_nodes, -1 for None                  RF slot 17 (-1 in words of fewer slots)
   20       device 1                                     fixed (extra_trees.json fixed_slots)
   21       criterion code                               RF word 2 (the same codes in both layouts)

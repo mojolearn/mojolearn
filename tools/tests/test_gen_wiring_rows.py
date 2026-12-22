@@ -140,6 +140,16 @@ def test_g08_w8_every_typed_kind_dtype_is_a_cast_source():
     assert '"cast_from": ["F64", "I32", "I64", "U8", "I8", "U32"]' not in astro
 
 
+def test_w649_bool_is_a_cast_source_read_as_its_truth():
+    # lane w649 (item 0): BOOL is a cast source (ndimage's binary images); the door reads each byte as its truth
+    spec = importlib.util.spec_from_file_location("gen_function_schema", OPS / "gen_function_schema.py")
+    fgen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fgen)
+    assert "BOOL" in fgen.CAST_SOURCES and fgen.ARRAY_DTYPE_MASK["BOOL"] == 131072
+    call = (ROOT / "src" / "core" / "function_call.mojo").read_text()
+    assert "CAST_KIND_BOOL if base == _FUNCTION_DTYPE_BOOL_CODE" in call
+
+
 # ---- G08 W4 (the schedules' config() dict and from_config) was removed by lane w662 with config() and from_config:
 # the schedules take their optimizer first, as torch's (the test below replaces it)
 

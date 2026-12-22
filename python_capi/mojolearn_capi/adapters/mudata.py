@@ -5,7 +5,8 @@
 # mojolearn.adapters.mudata onto the generated package). Every function of the AnnData front-end under the same name
 # with one more keyword, `mod`. It decides nothing: on a modality it is one call of the AnnData front-end and the
 # MuData object's own update methods for the slots the row writes; on the MuData object itself it is the AnnData
-# driver with `joint`, where the core's plan (adapters.single_cell.single_cell_plan) applies mudata.json's refusals (a row
+# driver with `joint` (lane w657: its own slots wrapped onto a SingleCellData and the step run by the core,
+# adapters.single_cell.run with container_type 'mudata' and the modalities), where the core's plan applies mudata.json's refusals (a row
 # that reads a modality's matrix, a missing joint representation or graph); `pp.intersect_obs` asks the core which
 # cells every modality holds (adapters.single_cell.intersect_names) and subsets with AnnData's own selection. The
 # refusal texts, the slots' update methods and the docstrings (assembled by the generator) are the core's table
@@ -111,9 +112,15 @@ def intersect_obs(mdata):
     for name, adata in modalities:  # over the modalities
         if not isinstance(adata, _ad._anndata.AnnData):
             _refuse(_CONTAINERS["pp.intersect_obs"]["refusals"][0]["text"], name=name, type=type(adata).__name__)
+    # lane w663 (task L2; w663a): every modality's obs names in ONE list, one modality after another, which the runtime
+    # sends as ONE TEXT COLUMN (`_texts_value`: one join, one encode, offsets by one running sum, all in C). An object
+    # Index of str gives its own str objects (`tolist`, `map(str, ...)` returns each str itself: no new object, no
+    # Python frame per name); a name of another type is made its str as `.astype(str)` made it. Was `.astype(str)
+    # .tolist()` (a new Index and a new str per name); lane w663's NumPy str array padded every name to the longest
+    # one, four bytes a character, then encoded and gathered it (a copy of every modality, then a concatenate)
     names, counts = [], []
-    for _, adata in modalities:  # over the modalities: their obs names, as texts, one list after another
-        names.extend(adata.obs_names.astype(str).tolist())
+    for _, adata in modalities:  # over the modalities
+        names.extend(map(str, adata.obs_names.tolist()))
         counts.append(adata.n_obs)
     keep, starts, subset = _ad._core("intersect_names")(names, _ad._np.asarray(counts, dtype=_ad._np.int64))
     keep = _ad._np.asarray(keep).view(_ad._np.bool_)  # one byte per name: a view, no copy

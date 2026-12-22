@@ -54,7 +54,8 @@ def manifest(estimators, functions=None, **kw):
     m = {"schema_hash": 7, "abi_version": 11, "package_version": "0.9.2",
          # (every word src/runtime.jl reads by name: render's runtime_names_check fails a manifest without one)
          "value_kinds": {"None": 0, "int": 1, "float": 2, "array": 6, "integers": 11, "texts": 12, "bool": 3,
-                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9},
+                         "str": 4, "tuple": 5, "list": 5, "dict": 7, "estimator": 8, "estimator_list": 9,
+                         "text_column": 19},  # (lane w663: MOJOLEARN_VALUE_TEXT_COLUMN, read by src/runtime.jl)
          # (_INPUT.X: the runtime's keyword-only X, b167bce6fc; capi MOJOLEARN_INPUT_X 1, MOJOLEARN_INPUT_Y 2)
          "value_flags": {"lent": 256, "strided": 64}, "inputs": {"X": 1, "y": 2, "sparse": 4096},
          "outputs": {"rows": 0, "result": 3, "scalar": 2}, "roles": {"values": 0},
@@ -298,6 +299,42 @@ def test_self_from_a_non_fit_and_rows_of_three_are_offered():
     assert "the runtime writes a vector or a matrix" in jt.julia_method_reason(four)
 
 
+def test_one_number_from_a_non_score_is_the_scalar_call():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 37; was LEFT "one number from an operation
+    that is not SCORE"): a tree's get_depth (no X, one number, op PREDICT) is offered as `_apply`'s :scalar call (src/
+    runtime.jl `_one_number`: the RESULT's one field, else the value word). A SCORE keeps :core (its value word, no
+    RESULT asked): its slot carries no call keyword, as before."""
+    depth = method("get_depth", inputs=(), form="scalar")
+    assert jt.julia_method_reason(depth) is None
+    assert jt.julia_call(depth) == ":scalar"
+    score = method("score", inputs=("X", "y"), form="scalar", op="SCORE")
+    assert jt.julia_method_reason(score) is None
+    assert jt.julia_call(score) == ":core"
+    text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), depth, score])]))
+    assert 'const _M_Est_get_depth = _Method("Est", "get_depth", :none; call = :scalar)' in text
+    assert 'const _M_Est_score = _Method("Est", "score", :none)' in text
+    assert "one number from an operation that is not SCORE" not in text
+    runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
+    assert "elseif s.call === :scalar" in runtime and "function _one_number(got, value::Float64, dtype::Int64)" in runtime
+    # audit w660a: a rows output of dtype C64 (RealSHT.__call__) is the presented form (`_form_x_array`, ComplexF32);
+    # another dtype with no Julia array form stays left in the buffer rule's words
+    c64 = method("transform")
+    c64["output"] = dict(c64["output"], dtype="C64")
+    assert jt.julia_method_reason(c64) is None
+    bf16 = method("transform")
+    bf16["output"] = dict(bf16["output"], dtype="BF16")
+    assert "an output of dtype BF16 has no Julia array form here" in (jt.julia_method_reason(bf16) or "")
+    # audit w660a: a NON-FIT method's y of class codes (LabelEncoder.inverse_transform) is passed as given, as Go passes
+    # it; a fit's stays left (the runtime passes labels to a fit)
+    codes_y = {"name": "y", "shape": "[n]", "class_codes": True, "labels": False}
+    inverse = method("inverse_transform", inputs=(), op="TRANSFORM")
+    inverse["inputs"], inverse["positional"] = [codes_y], ["y"]
+    assert jt.julia_method_reason(inverse) is None
+    coded_fit = fit()
+    coded_fit["inputs"] = [{"name": "X", "shape": "[n,d]"}, codes_y]
+    assert "its y is class codes" in (jt.julia_method_reason(coded_fit) or "")
+
+
 def test_attributes_none_positions_compose_model_file():
     attrs = [{"name": "coef_", "shape": "[d]", "rank": 1}, {"name": "best_", "none": True, "shape": ""},
              {"name": "support_", "shape": "[k]", "rank": 1, "positions": True},
@@ -313,6 +350,38 @@ def test_attributes_none_positions_compose_model_file():
     # (lane adopt-jl-lean, core-forms B1: the composed attribute is ONE present read; its field table is not generated)
     assert '"monitor_" => (Pair{Symbol,String}' not in text
     assert "_model_file(" not in text  # thin6-g2: the core refuses a model file of the class, in its words
+
+
+def test_result_attribute_is_offered_through_the_one_present_read():
+    # lane w646 (method parity): a RESULT attribute is offered (read by `attribute` / getproperty through runtime.jl
+    # `_present`, as every attribute); it was LEFT ("no Julia reader of its fields here yet")
+    # (lane w646b audit: an existing plain attribute beside it keeps its place: the new branch takes only what was LEFT)
+    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "rank": 0, "shape": "scalar", "doc": "C."},
+             {"name": "coef_", "dtype": "F64", "rank": 1, "shape": "[k]", "doc": "W."}]
+    text = estimators_text(manifest([estimator(attributes=attrs)]))
+    # (both names are in the estimator's row of the generated table; the lane guessed an `_attribute_names` method)
+    assert 'Symbol("cv_results_")' in text and 'Symbol("coef_")' in text
+    assert "no Julia reader of its fields" not in text
+
+
+def test_a_class_close_extends_base_close_for_its_type_and_still_frees():
+    # lane w646 (method parity; was LEFT "Base.close is the runtime's for every model"): Python's close() is
+    # Base.close of THIS type, the core's close then the runtime's free (`_close_with!`); no package generic `close`
+    cl = method("close", (), form="self", op="TRANSFORM", outputs=[])
+    text = estimators_text(manifest([estimator(methods=[fit(), cl])]))
+    assert "Base.close(model::Est) = _close_with!(() -> " in text
+    assert "Julia: Base.close is the runtime's" not in text
+    assert "\nfunction close(" not in text
+
+
+def test_contains_protocol_is_base_in():
+    # lane w646 (method parity; was LEFT "protocol contains has no Julia form"): `key in model`
+    params = [{"name": "name", "value": "str", "default": None, "keyword_only": False, "required": True}]
+    ct = method("__contains__", (), form="scalar", protocol="contains", params=params,
+                outputs=[{"name": "found", "kind": "int", "dtype": "I64"}])
+    text = estimators_text(manifest([estimator(methods=[fit(), ct])]))
+    assert "Base.in(key, model::Est) = !iszero(" in text
+    assert "protocol contains has no Julia form" not in text
 
 
 def test_call_protocol_and_construct_input():

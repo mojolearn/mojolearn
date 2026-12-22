@@ -756,8 +756,12 @@ def gbdt_host_predict(
         raise Error("gbdt host: n_rows, n_features and dim must be positive")
     if len(x_colmajor) < n_rows * n_features:
         raise Error("gbdt host: x holds fewer than n_rows * n_features values")
-    if capture != 0 and (n_stages < 1 or (capture == GBDT_HOST_CAPTURE_PER_TREE and n_stages != n_trees)):
-        raise Error("gbdt host: a capture holds n_stages >= 1 stages (one per tree for a per-tree capture)")
+    # (lane w693) a staged capture holds at least one stage per tree: tree t's cursor is written to stage t, so fewer
+    # stages than trees wrote past `output` (a whole-model link sent as one stage did: the C smoke's heap corruption)
+    if capture != 0 and (n_stages < 1 or (capture == GBDT_HOST_CAPTURE_PER_TREE and n_stages != n_trees) or (
+            capture == GBDT_HOST_CAPTURE_STAGED and n_stages < n_trees)):
+        raise Error("gbdt host: a capture holds n_stages >= 1 stages (one per tree for a per-tree capture, at least one "
+                    + "per tree for a staged capture)")
     if len(output) < n_rows * dim * (n_stages if capture != 0 else 1):
         raise Error("gbdt host: output holds fewer than n_rows * dim values")
     if Int(tree_offsets_p[0]) != 0 or Int(tree_offsets_p[n_trees]) != n_splits:

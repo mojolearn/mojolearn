@@ -108,6 +108,10 @@
 #             as a name, an unresolved name or import, a raise out of a function without `raises`, ... outside
 #             tools/mojo_name_lint_allow.txt). The lint existed and nothing ran it: a parameter named `out` in a native
 #             check cost the box run cpc1-0008 (2026-12-16; tools/tests/test_mojo_name_lint.py)
+#   ptrlife   tools/pointer_lifetime_lint.py count = PTRLIFE FAIL lines (an address of a local, `Int(x.unsafe_ptr())`,
+#             read or written after the local's last named use, where Mojo has freed it; a list grown while its address
+#             is held; outside tools/pointer_lifetime_lint_allow.txt). No compiler reports it: forest_member_run.mojo
+#             `_tree_arrays`'s `syy` cost two box rounds (lane w686a, 2026-12-22; tools/tests/test_pointer_lifetime_lint.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -136,7 +140,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr)
+names=(pyfree imports names hand adapter core capi pypi schema vcover formats layering versions guards pipes srconly unicode mathlint budget cprov placeh stage fastonly mojonames metalptr ptrlife)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -165,6 +169,7 @@ script_of() {
         fastonly) echo tools/ops/fast_only_lint.py ;;
         mojonames) echo tools/mojo_name_lint.py ;;
         metalptr) echo tools/ops/check_metal_pointers.py ;;
+        ptrlife) echo tools/pointer_lifetime_lint.py ;;
     esac
 }
 
@@ -201,6 +206,7 @@ run_one() {
         fastonly) python3 tools/ops/fast_only_lint.py ;;
         mojonames) python3 tools/mojo_name_lint.py ;;
         metalptr) python3 tools/ops/check_metal_pointers.py ;;
+        ptrlife) python3 tools/pointer_lifetime_lint.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -265,6 +271,7 @@ for name in "${names[@]}"; do
         fastonly) count=$(grep -c '^FASTONLY REFUSE ' "$log") ;;
         mojonames) count=$(grep -c '^NAMELINT FAIL ' "$log") ;;
         metalptr) count=$(grep -c '^METALPTR FAIL ' "$log") ;;
+        ptrlife) count=$(grep -c '^PTRLIFE FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

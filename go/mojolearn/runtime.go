@@ -465,16 +465,6 @@ func packText(texts []string) ([]byte, error) {
 	return packed, nil
 }
 
-// anyNul is whether one of texts holds a NUL byte (a TEXTS value then travels as a TREE list of TEXT leaves: pack).
-func anyNul(texts []string) bool {
-	for _, s := range texts { // small-loop(the caller's texts, one scan each)
-		if strings.IndexByte(s, 0) >= 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.
 func splitText(buf []byte) Labels {
 	var out Labels
@@ -940,11 +930,12 @@ var (
 	libErr  error
 )
 
-// runtimeABI is the C API version this runtime is written against (ABI 15, lane forms-a: FOLD_PAIRS, the lent float32
+// runtimeABI is the C API version this runtime is written against (ABI 16, lane w663: MOJOLEARN_VALUE_TEXT_COLUMN, the
+// form Texts sends; ABI 15, lane forms-a: FOLD_PAIRS, the lent float32
 // view, mojolearn_estimator_get_param_times, mojolearn_estimator_attribute_shape_n; ABI 12: mojolearn_verify_*; ABI
 // 11: mojolearn_estimator_class, the LENT flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or
 // generated file of another is refused.
-const runtimeABI = 15
+const runtimeABI = 16
 
 // The generated wrappers' ABI equals the runtime's, checked by the compiler (an array of negative length does not
 // compile), so checkLibrary compares the library with one number.
@@ -1229,10 +1220,24 @@ func IntegerMatrix(m *Matrix[int64]) Value {
 }
 
 // Texts is a list of texts (Python's list of str: a categories list, a partial fit's text classes, the
-// input_features of get_feature_names_out, a tokenizer's encode_batch texts): MOJOLEARN_VALUE_TEXTS. When a text holds
-// a NUL byte the list is sent as a TREE list of TEXT leaves with their lengths instead (pack), as Python sends it.
+// input_features of get_feature_names_out, a tokenizer's encode_batch texts, an index's names), sent as ONE TEXT
+// COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): the texts' bytes back to back and their n + 1
+// int64 offsets, packed once here (one pass, two allocations). A NUL byte inside a text is an ordinary byte (was: such
+// a list sent as a TREE of TEXT leaves).
 func Texts(v ...string) Value {
-	return Value{kind: C.MOJOLEARN_VALUE_TEXTS, integer: int64(len(v)), texts: v}
+	total := 0
+	for _, s := range v { // small-loop(the texts' byte counts: the buffer sized once)
+		total += len(s)
+	}
+	data := make([]byte, 0, total+1)
+	offsets := make([]int64, 1, len(v)+1)
+	for _, s := range v { // small-loop(one copy of each text's bytes, its end offset)
+		data = append(data, s...)
+		offsets = append(offsets, int64(len(data)))
+	}
+	// (one zero byte after the texts, read by no offset: &bytes[0] is a real address for a column of empty texts)
+	return Value{kind: C.MOJOLEARN_VALUE_TEXT_COLUMN, integer: int64(len(v)), number: 8, texts: v,
+		bytes: append(data, 0), ints: offsets}
 }
 
 // TimesValue is a list of datetimes (MOJOLEARN_VALUE_DATETIMES: Prophet's changepoints / holidays dates), converted
@@ -1717,13 +1722,9 @@ func pack(keys []string, values []Value) (*packed, error) {
 		// tokenizer's text) and refuses it in its own words elsewhere.
 		if v.kind == C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(v.text, 0) >= 0 {
 			v = Value{kind: treeRootKind, list: []Value{v}}
-		} else if v.kind == C.MOJOLEARN_VALUE_TEXTS && anyNul(v.texts) {
-			leaves := make([]Value, len(v.texts))
-			for k, s := range v.texts { // small-loop(the caller's texts, one leaf each)
-				leaves[k] = Str(s)
-			}
-			v = Value{kind: treeListKind, list: leaves}
 		}
+		// (lane w663: a list of texts is ONE TEXT COLUMN, Texts, where a NUL is an ordinary byte: the scan of every item
+		// for one and the TREE list it made are deleted)
 		p.kinds[i] = C.int64_t(v.kind)
 		if v.bools {
 			p.kinds[i] |= C.MOJOLEARN_VALUE_BOOLS // lane wiring-rows: a boolean mask's 0 / 1 elements
@@ -1786,18 +1787,13 @@ func pack(keys []string, values []Value) (*packed, error) {
 			p.pin.Pin(d)
 			p.descs = append(p.descs, d)
 			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
-		case C.MOJOLEARN_VALUE_TEXTS:
-			// texts[i] points at the items, NUL-ended, back to back: one Go buffer, pinned for the call
-			buf, err := packText(v.texts)
-			if err != nil {
-				p.free()
-				return nil, err
-			}
-			if len(buf) > 0 {
-				p.pin.Pin(&buf[0])
-				p.texts[i] = (*C.char)(unsafe.Pointer(&buf[0]))
-			}
-			p.bufs = append(p.bufs, buf)
+		case C.MOJOLEARN_VALUE_TEXT_COLUMN:
+			// ABI 16 (lane w663, task L2): texts[i] the column's bytes, tuples[i] its n + 1 int64 offsets, numbers[i]
+			// their width 8 (above): Texts' two buffers, pinned for the call, never copied here
+			p.pin.Pin(&v.bytes[0])
+			p.texts[i] = (*C.char)(unsafe.Pointer(&v.bytes[0]))
+			p.pin.Pin(&v.ints[0])
+			p.tuples[i] = (*C.double)(unsafe.Pointer(&v.ints[0]))
 		case C.MOJOLEARN_VALUE_TENSORS:
 			// ABI 13 (wire-core A3.3): integers[i] the count n, handles[i] the n int64 tensor ids, borrowed for the call
 			p.lists = true
@@ -3601,6 +3597,18 @@ func (r *resultRead) fieldAt(i int) (Array, error) {
 		}
 	}
 	name := r.names[i]
+	if int64(dt) >= 0 && int64(dt)&int64(C.MOJOLEARN_LAYOUT_DEVICE) != 0 {
+		// lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+		// core's DLPack export, owned by a *DLPackTensor (Close frees it once). One bit test per field, once per RESULT
+		cname := keyCString(name)
+		var managed C.int64_t
+		if err := ccall("result_dlpack", func() C.int64_t {
+			return C.mojolearn_result_dlpack(r.result, cname, 0, &managed)
+		}); err != nil {
+			return nil, err
+		}
+		return OwnDLPack(*(*unsafe.Pointer)(unsafe.Pointer(&managed)), false), nil // (the int64 word as the C pointer it is)
+	}
 	stored, addr := w[11], w[12]
 	a, err := shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
 		if n != stored || addr == 0 {
@@ -3988,7 +3996,9 @@ func (m *Model) SetAttribute(name string, a Array) error {
 	var v arrayView
 	if a != nil {
 		var err error
-		if v, err = a.view(); err != nil {
+		// (lane w675, item 3: givenViewOf, the one rule of a given empty array: a non-NULL address with no element, so
+		// the core refuses an empty attribute by its shape, never as the absent one NULL means; was a.view(): NULL)
+		if v, err = givenViewOf(a); err != nil {
 			return err
 		}
 	}
@@ -5999,33 +6009,21 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var adataPtr *unsafe.Pointer
 	var aranksPtr, adtypesPtr *C.int64_t
 	var ashapesPtr **C.int64_t
-	// THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-	// MOJOLEARN_LAYOUT_STRIDED word (a BoolMatrix) would reach it with its element dtype unread (the low byte 0: float32,
-	// where the C program states MOJOLEARN_DTYPE_BOOL); it is given the descriptor's element dtype, the dense word.
-	// Copied only when an array is described (a few words).
-	formDtypes := b.dtypes
-	// driver-loop: over the function's arrays (a few)
-	for k := range b.dtypes {
-		if b.dtypes[k]&C.MOJOLEARN_LAYOUT_STRIDED != 0 && b.ptrs[k] != nil {
-			if &formDtypes[0] == &b.dtypes[0] {
-				formDtypes = append([]C.int64_t(nil), b.dtypes...)
-			}
-			formDtypes[k] = (*C.mojolearn_strided)(b.ptrs[k]).dtype
-		}
-	}
-	var formDtypesPtr *C.int64_t
+	// (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+	// array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays' addresses
+	// now, ABI 17, and the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
 	if len(b.keys) > 0 {
 		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0],
 			&b.shapes[0]
-		formDtypesPtr = &formDtypes[0]
 	}
 	nArrays := C.int64_t(len(b.keys))
 	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
 	// and CALL FORM from the core (deleted: the second call mojolearn_function_output_dtypes for a generated `follows`
-	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)
+	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms);
+	// lane w691: given the block the call takes, its addresses included (the same words, pinned on p.pin)
 	err = ccall("function_call_form", func() C.int64_t {
 		return C.mojolearn_function_call_form(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
-			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, formDtypesPtr,
+			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, adataPtr, aranksPtr, ashapesPtr, adtypesPtr,
 			&sranks[0], &sshapes[0], &sdtypes[0], &sforms[0])
 	})
 	if err != nil {

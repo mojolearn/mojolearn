@@ -15,7 +15,7 @@ from core.packed_rows import PackedReader, PackedText
 from core.function_call import FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec
 
 #: the layout's stamp (tools/ops/packed_rows.py `Layout.stamp`): first in every layout row
-comptime FUNCTION_LAYOUT_STAMP = 1516015617
+comptime FUNCTION_LAYOUT_STAMP = 2171679909
 
 
 def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:
@@ -87,54 +87,60 @@ def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:
             v.column_major = r.next_flag()
             continue
         if f == 19:
-            v.rank_slot = r.next_int()
+            v.lead_axes = r.next_flag()
             continue
         if f == 20:
-            v.mismatch_text = r.next_text()
+            v.lead_right = r.next_flag()
             continue
         if f == 21:
-            v.mismatch_dims.append(r.next_int())
+            v.rank_slot = r.next_int()
             continue
         if f == 22:
-            v.mismatch_texts.append(r.next_text())
+            v.mismatch_text = r.next_text()
             continue
         if f == 23:
-            v.extents_slot = r.next_int()
+            v.mismatch_dims.append(r.next_int())
             continue
         if f == 24:
-            v.sparse = r.next_flag()
+            v.mismatch_texts.append(r.next_text())
             continue
         if f == 25:
-            v.list = r.next_flag()
+            v.extents_slot = r.next_int()
             continue
         if f == 26:
-            v.named = r.next_flag()
+            v.sparse = r.next_flag()
             continue
         if f == 27:
-            v.any_rank = r.next_flag()
+            v.list = r.next_flag()
             continue
         if f == 28:
-            v.same_rows = r.next_flag()
+            v.named = r.next_flag()
             continue
         if f == 29:
-            v.min_items = r.next_int()
+            v.any_rank = r.next_flag()
             continue
         if f == 30:
-            v.max_items = r.next_int()
+            v.same_rows = r.next_flag()
             continue
         if f == 31:
-            v.min_text = r.next_text()
+            v.min_items = r.next_int()
             continue
         if f == 32:
-            v.none_item_text = r.next_text()
+            v.max_items = r.next_int()
             continue
         if f == 33:
-            v.fold_tail = r.next_flag()
+            v.min_text = r.next_text()
             continue
         if f == 34:
-            v.positions = r.next_flag()
+            v.none_item_text = r.next_text()
             continue
         if f == 35:
+            v.fold_tail = r.next_flag()
+            continue
+        if f == 36:
+            v.positions = r.next_flag()
+            continue
+        if f == 37:
             v.positions_none = r.next_flag()
             continue
         raise Error("mojolearn core: packed rows: FunctionArraySpec has no field " + String(f))
@@ -386,78 +392,84 @@ def _output_spec(mut r: PackedReader, owner: String) raises -> FunctionOutputSpe
             v.tail_of = r.next_int()
             continue
         if f == 30:
-            v.notice_bits.append(r.next_int())
+            v.lead_a = r.next_int()
             continue
         if f == 31:
-            v.notice_categories.append(r.next_int())
+            v.lead_b = r.next_int()
             continue
         if f == 32:
-            v.notice_texts.append(r.next_text())
+            v.notice_bits.append(r.next_int())
             continue
         if f == 33:
-            v.is_state = r.next_flag()
+            v.notice_categories.append(r.next_int())
             continue
         if f == 34:
-            v.state_family = r.next_int()
+            v.notice_texts.append(r.next_text())
             continue
         if f == 35:
-            v.state_kind = r.next_int()
+            v.is_state = r.next_flag()
             continue
         if f == 36:
-            v.dtype_follows = r.next_int()
+            v.state_family = r.next_int()
             continue
         if f == 37:
-            v.dtype_word = r.next_int()
+            v.state_kind = r.next_int()
             continue
         if f == 38:
-            v.positions = r.next_flag()
+            v.dtype_follows = r.next_int()
             continue
         if f == 39:
-            v.none_when_word = r.next_flag()
+            v.dtype_word = r.next_int()
             continue
         if f == 40:
-            v.none_value = r.next_int()
+            v.positions = r.next_flag()
             continue
         if f == 41:
-            v.entry_may_omit = r.next_flag()
+            v.none_when_word = r.next_flag()
             continue
         if f == 42:
-            v.digest_of.append(r.next_text())
+            v.none_value = r.next_int()
             continue
         if f == 43:
-            v.given_param = r.next_text()
+            v.entry_may_omit = r.next_flag()
             continue
         if f == 44:
-            v.one_item_itself = r.next_flag()
+            v.digest_of.append(r.next_text())
             continue
         if f == 45:
-            v.list_items = r.next_flag()
+            v.given_param = r.next_text()
             continue
         if f == 46:
-            v.split_by = r.next_int()
+            v.one_item_itself = r.next_flag()
             continue
         if f == 47:
-            v.split_form = r.next_int()
+            v.list_items = r.next_flag()
             continue
         if f == 48:
-            v.split_minus = r.next_int()
+            v.split_by = r.next_int()
             continue
         if f == 49:
-            v.families_of = r.next_int()
+            v.split_form = r.next_int()
             continue
         if f == 50:
-            v.text_form = r.next_int()
+            v.split_minus = r.next_int()
             continue
         if f == 51:
-            v.container_form = r.next_int()
+            v.families_of = r.next_int()
             continue
         if f == 52:
-            v.container_rows = r.next_flag()
+            v.text_form = r.next_int()
             continue
         if f == 53:
-            v.parts_tuple = r.next_flag()
+            v.container_form = r.next_int()
             continue
         if f == 54:
+            v.container_rows = r.next_flag()
+            continue
+        if f == 55:
+            v.parts_tuple = r.next_flag()
+            continue
+        if f == 56:
             v.field_names.append(r.next_text())
             continue
         raise Error("mojolearn core: packed rows: FunctionOutputSpec has no field " + String(f))
@@ -494,6 +506,12 @@ def _text_spec(mut r: PackedReader, owner: String) raises -> FunctionTextSpec:
             continue
         if f == 6:
             v.given_value = r.next_int()
+            continue
+        if f == 7:
+            v.offsets_slot = r.next_int()
+            continue
+        if f == 8:
+            v.width_slot = r.next_int()
             continue
         raise Error("mojolearn core: packed rows: FunctionTextSpec has no field " + String(f))
     r.skip_end()

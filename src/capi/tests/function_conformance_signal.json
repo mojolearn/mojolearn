@@ -15,10 +15,17 @@
     },
     {
       "function": "signal.filtfilt",
-      "fixture": "bindings/signal_door.mojo:548-550 (method='gust')",
+      "fixture": "worked by hand (scipy/signal/_signaltools.py _filtfilt_gust, SciPy 1.18.1, :4588-4718; lane w671: method='gust' was refused): b = [0.5, 0.5], a = [1], x = [1, 2, 3, 4], order 1, m = n = 4: O = [1, 0, 0, 0] (the zero-input response from the state 1), S = lfilter(b, a, O reversed) = [0, 0, 0, 0.5], M = [S^R - O, O^R - S] = columns [-0.5, 0, 0, 0] and [0, 0, 0, 0.5], W = [S^R, O^R]; y_f = [0.5, 1.5, 2.5, 3.5], y_fb = [1, 2, 3, 1.75], y_b = [1.5, 2.5, 3.5, 2], y_bf = [0.75, 2, 3, 2.75], delta = [-0.25, 0, 0, 1], ic = lstsq(M, delta) = [0.5, 2] (orthogonal columns), y = y_fb + W ic = [1.25, 2, 3, 3.75] (every word exact in float32)",
       "values": [{"key": "method", "kind": "str", "text": "gust"}],
+      "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "expect": [{"name": "y", "values": [1.25, 2, 3, 3.75], "tolerance": 0, "shape": [4]}]
+    },
+    {
+      "function": "signal.filtfilt",
+      "fixture": "lane w671: irlen (method='gust') must be a positive integer (SciPy's m = irlen would be empty or negative and fail inside numpy); refused in words naming it",
+      "values": [{"key": "method", "kind": "str", "text": "gust"}, {"key": "irlen", "kind": "int", "integer": 0}],
       "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
-      "refusal": "ValueError: mojolearn.signal.filtfilt: method='gust' (Gustafsson's initial conditions) is not available; use method='pad'"
+      "refusal": "ValueError: mojolearn.signal.filtfilt: irlen must be a positive integer, got 0"
     },
     {
       "function": "signal.sosfiltfilt",
@@ -114,10 +121,10 @@
     },
     {
       "function": "signal.welch",
-      "fixture": "bindings/signal_door.mojo:1113-1118 `_average_mean` (average='median')",
-      "values": [{"key": "average", "kind": "str", "text": "median"}],
-      "arrays": [{"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 2, 3, 4, 5, 6, 7, 8]}],
-      "refusal": "ValueError: mojolearn.signal.welch: average='median' is not available; use average='mean'"
+      "fixture": "lane w678: average='median' is served (it was refused), worked by hand (scipy/signal/_spectral_py.py csd :951-959, _median_bias :2464-2489, SciPy 1.18.1): x = [0, 1, 3, 1, 2, 2], boxcar, nperseg 2, noverlap 0 (three segments [0, 1], [3, 1], [2, 2]), detrend False, scaling 'spectrum' (1 / (sum w)^2 = 1 / 4); X_0 = a + b = 1, 4, 4 and X_1 = a - b = -1, 2, 0; the medians of |X_k|^2: median(1, 16, 16) = 16, median(1, 4, 0) = 1; the bias for three segments 1 + 1/3 - 1/2 = 5/6; Pxx = [16, 1] / (5/6) / 4 = [4.8, 0.3] (bins 0 and Nyquist, not doubled)",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "nperseg", "kind": "int", "integer": 2}, {"key": "noverlap", "kind": "int", "integer": 0}, {"key": "detrend", "kind": "bool", "integer": 0}, {"key": "scaling", "kind": "str", "text": "spectrum"}, {"key": "average", "kind": "str", "text": "median"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 6, "cols": 0, "data": [0, 1, 3, 1, 2, 2]}],
+      "expect": [{"name": "f", "values": [0, 0.5], "tolerance": 1e-12}, {"name": "Pxx", "values": [4.8, 0.3], "tolerance": 1e-5}]
     },
     {
       "function": "signal.welch",
@@ -163,10 +170,17 @@
     },
     {
       "function": "signal.istft",
-      "fixture": "bindings/signal_door.mojo:1358-1360 (input_onesided=False)",
-      "values": [{"key": "input_onesided", "kind": "bool", "integer": 0}],
-      "arrays": [{"key": "Zxx", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 1, 0, 1, 0]}],
-      "refusal": "ValueError: mojolearn.signal.istft: input_onesided=False is not available; pass the one-sided STFT of a real signal"
+      "fixture": "worked by hand (scipy/signal/_spectral_py.py istft, SciPy 1.18.1, :1816-1910; lane w671: input_onesided=False was refused): a two-sided Zxx of 2 frequencies x 2 segments, columns [1, 0] and [0, 1j], boxcar, nperseg = nfft = 2 (the frequency count), noverlap 1, boundary False: ifft [1, 0] = [0.5, 0.5], ifft [0, 1j] = [0.5j, -0.5j], each times sum(w) = 2, overlap-added at steps of 1: [1, 1 + 1j, -1j], over the norm [1, 2, 1]: x = [1, 0.5 + 0.5j, -1j] complex64; t = arange(3) / 1",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "input_onesided", "kind": "bool", "integer": 0}, {"key": "boundary", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "Zxx", "dtype": "C64", "rows": 2, "cols": 2, "data": [1, 0, 0, 0, 0, 0, 0, 1]}],
+      "expect": [{"name": "t", "values": [0, 1, 2], "tolerance": 1e-12}, {"name": "x", "dtype": "C64", "values": [1, 0, 0.5, 0.5, 0, -1], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.istft",
+      "fixture": "worked by hand (scipy/signal/_spectral_py.py istft :1902-1907, SciPy 1.18.1; lane w671): a one-sided Zxx of 2 frequencies x 1 segment, column [1, 0], window 'hann_symmetric' (the symmetric Hann of 3 points, [0, 1, 0], by SciPy 1.18's suffix), nperseg 3 (so nfft 3, an odd segment), noverlap 0, boundary False: the summed squared window is 0 at positions 0 and 2, so NOLA fails and SciPy's UserWarning (category 1) says so with its boundary words; those positions are not divided. irfft n=3 of [1, 0] = [1/3, 1/3, 1/3], times sum(w) = 1 and the window: x = [0, 1/3, 0]",
+      "values": [{"key": "window", "kind": "str", "text": "hann_symmetric"}, {"key": "nperseg", "kind": "int", "integer": 3}, {"key": "noverlap", "kind": "int", "integer": 0}, {"key": "boundary", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "Zxx", "dtype": "C64", "rows": 2, "cols": 1, "data": [1, 0, 0, 0]}],
+      "expect": [{"name": "x", "values": [0, 0.3333333333333333, 0], "tolerance": 1e-6}, {"name": "notices", "contains": "NOLA condition failed, STFT may not be invertible. Possibly due to missing boundary"}, {"name": "notice_categories", "values": [1], "tolerance": 0}]
     },
     {
       "function": "signal.istft",
@@ -183,9 +197,16 @@
     },
     {
       "function": "signal.csd",
-      "fixture": "bindings/signal_door.mojo:1314-1321 (x and y of different shapes)",
-      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
-      "refusal": "ValueError: mojolearn.signal.csd: x and y must have the same shape, got (4,) and (3,)"
+      "fixture": "lane w678: x and y of different lengths are served as SciPy 1.18.1 serves them (scipy/signal/_spectral_py.py csd :891, :916-923: y zero-padded to x's length; it was refused), worked by hand: x = [3, 1, 0, 2], y = [1, 3, 2] read as [1, 3, 2, 0], boxcar, nperseg 2, noverlap 0, nfft 4 (two segments), detrend 'constant', scaling 'spectrum' (1 / 4). A segment [a, b] detrended is [d, -d] with d = (a - b) / 2, zero-padded to 4: X_0 = 0, X_1 = d (1 + i), X_2 = 2 d. x's d: 1, -1; y's d: -1 (the segment [1, 3]), 1 (the segment [2, 0] that runs past y's end); conj(X_k) Y_k = 2 dx dy at k = 1, 4 dx dy at k = 2: -2 and -4 in both segments; Pxy = [0, -2 x 2, -4] / 4 = [0, -1, -1] (bin 1 doubled, bin 2 the Nyquist bin)",
+      "values": [{"key": "window", "kind": "str", "text": "boxcar"}, {"key": "nperseg", "kind": "int", "integer": 2}, {"key": "noverlap", "kind": "int", "integer": 0}, {"key": "nfft", "kind": "int", "integer": 4}, {"key": "scaling", "kind": "str", "text": "spectrum"}],
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 0, "data": [3, 1, 0, 2]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 3, 2]}],
+      "expect": [{"name": "f", "values": [0, 0.25, 0.5], "tolerance": 1e-12}, {"name": "Pxy", "dtype": "C64", "values": [0, 0, -1, 0, -1, 0], "tolerance": 1e-6}]
+    },
+    {
+      "function": "signal.csd",
+      "fixture": "lane w678: the axes other than `axis` must broadcast (SciPy 1.18.1 scipy/signal/_spectral_py.py csd :874-881, np.broadcast_shapes of (2,) and (3,)): refused in SciPy's words",
+      "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 4, "data": [1, 2, 3, 4, 5, 6, 7, 8]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 4, "data": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}],
+      "refusal": "ValueError: x and y cannot be broadcast together."
     },
     {
       "function": "signal.csd",

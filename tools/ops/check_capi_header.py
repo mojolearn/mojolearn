@@ -114,7 +114,7 @@ SOURCES = {
     # TABLE_* of core/admission_table.mojo)
     "table": "core/admission_table.mojo",
     # audit interchange: the DLPack words (MOJOLEARN_DLPACK_VERSIONED == DLPACK_VERSIONED, _READ_ONLY ==
-    # OUT_DLPACK_READ_ONLY); MOJOLEARN_DLPACK_INFO_WORDS has no Mojo constant (the four info words are written by name)
+    # OUT_DLPACK_READ_ONLY); (lane w691: MOJOLEARN_DLPACK_INFO_WORDS deleted with mojolearn_dlpack_describe)
     "dlpack": "core/dlpack_in.mojo",
     "interchange": "core/interchange_out.mojo",
     # 2026-12-15 (the header's values written from Mojo by tools/ops/gen_core_header.py): the RESULT directory's word
@@ -154,7 +154,8 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_result_read", "mojolearn_estimator_present_read", "mojolearn_estimator_get_params_read",
                     # ABI 15 (lane interchange; audit: the Python runtime declares these at import, the Rust / Go /
                     # C++ / Julia runtimes call them): DLPack and the Arrow C data interface
-                    "mojolearn_dlpack_describe", "mojolearn_dlpack_free", "mojolearn_arrow_release",
+                    # (lane w691: mojolearn_dlpack_describe deleted, ABI 17: the direct form is the one way in)
+                    "mojolearn_dlpack_free", "mojolearn_arrow_release",
                     "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
                     "mojolearn_arrow_lend",
                     # ABI 15 (2026-12-15): THE KEY SEGMENTS decoded once, in the core, for every adapter's reader
@@ -181,7 +182,16 @@ MOVE_ABI_VERSION = 14
 #: ABI 15 (2026-12-08, wave 3, lane parity-wiring: mojolearn_estimator_get_param_times): the header's version now; the
 #: move lanes' other words are unchanged since 14
 WAVE3_ABI_VERSION = 15
-MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE3_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
+#: ABI 16 (2026-12-23, lane w663, task L2: the TEXT COLUMN value kind 19, an offsets + bytes block; ABI 15 shipped with
+#: 0.9.1): the header's version now, and the kind's number pinned
+TEXT_COLUMN_ABI_VERSION = 16
+#: ABI 17 (2026-12-23, lane w683, task L3: a device run's outputs by MOJOLEARN_ARRAY_INOUT, core-allocated RESULT device
+#: fields exported as kDLCUDA / kDLROCM; io_layout): the header's version now; MOJOLEARN_ARRAY_INOUT 512 and
+#: MOJOLEARN_LAYOUT_DEVICE 16384, the two words the device run's output rule reads, pinned
+DEVICE_RUN_ABI_VERSION = 17
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": DEVICE_RUN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
+                "MOJOLEARN_ARRAY_INOUT": 512, "MOJOLEARN_LAYOUT_DEVICE": 16384, "MOJOLEARN_LAYOUT_DLPACK": 32768,
+                "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
                 "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
                 "MOJOLEARN_DTYPE_U64": 19, "MOJOLEARN_DTYPE_DATETIME": 20, "MOJOLEARN_SPARSE_DENSIFY": 4,
@@ -261,6 +271,8 @@ def mojo_name(define):
              # the sparse input's layout bit (decision (g))
              "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
              "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
+             # ABI 16 (lane w663, L2): the text column, a wire kind like TEXTS (decoded into TEXT)
+             "MOJOLEARN_VALUE_TEXT_COLUMN": ("capi", "CAPI_VALUE_TEXT_COLUMN"),
              "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
              # lane wire6: the per-call notice channel
              "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),
@@ -324,6 +336,8 @@ def mojo_name(define):
              "MOJOLEARN_NESTING_MAPPING": ("nesting", "RESULT_FORM_MAPPING"),  # audit core-forms: an empty mapping
              # audit interchange: the DLPack flags words
              "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
+             # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where an array goes
+             "MOJOLEARN_LAYOUT_DLPACK": ("dlpack", "DLPACK_LAYOUT_DLPACK"),
              "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY"),
              # 2026-12-15: mojolearn_result_read's word counts and mojolearn_member_output_form's rank-1 word
              "MOJOLEARN_RESULT_FIELD_WORDS": ("result_c", "_RESULT_FIELD_WORDS"),

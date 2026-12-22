@@ -1,0 +1,10 @@
+diff --git a/model_selection/msel_scorer_spec.mojo b/model_selection/msel_scorer_spec.mojo
+--- a/model_selection/msel_scorer_spec.mojo
++++ b/model_selection/msel_scorer_spec.mojo
+@@ -340,4 +340,5 @@ def msel_scorer_spec_of(keys: List[String], values: List[SchemaValue]) raises -> MselScorerSpec:
+         elif keys[i] == "greater_is_better":
+             # `sign = 1 if msel_flag_truth(greater_is_better) else -1` (model_selection_native_door.mojo:353)
+-            spec.sign = 1 if _truth(values[i]) else -1
++            # SABOTAGE w692-scorer-sign-dropped (lane w692): make_scorer's greater_is_better=False no longer negates (the spec's sign stays +1; host code on every column)
++            spec.sign = 1
+         elif keys[i] != "device":

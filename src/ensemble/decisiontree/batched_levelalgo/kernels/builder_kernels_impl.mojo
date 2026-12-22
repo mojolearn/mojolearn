@@ -450,6 +450,9 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels import (
     sampled_columns_for_node,
 )
 from ensemble.flatnode import SparseTreeNode
+# lane w652: the constrained builder's kernels (`find_best_splits_mono_kernel` and after) only
+from checks.numerics import ftz
+from ensemble.monotonic_cst import mono_clip
 
 
 # `builder_kernels_impl.cuh:34` -- `static constexpr int TPB_DEFAULT = 128;`
@@ -3770,6 +3773,272 @@ def merge_split_candidates_kernel[
             changed = True
     if changed:
         splits[unsafe_offset=nid] = reg.copy()
+
+
+# ===========================================================================
+# MONOTONIC CONSTRAINTS (lane w652, scikit-learn's `monotonic_cst`): the constrained builder's three kernels.
+# SEPARATE KERNELS, selected once per fit by `Builder[..., MONO=True]` (builder.mojo `_compute_split`,
+# `set_leaf_predictions`): `find_best_splits_kernel`, `merge_split_candidates_kernel` and `leaf_kernel` above are not
+# touched, so a fit without the constraint launches the very kernels it launched before. The constraint's arithmetic
+# is ensemble/monotonic_cst.mojo's one body (the host column, ensemble/host/rf_oracle.mojo, calls the same).
+# ===========================================================================
+
+
+def find_best_splits_mono_kernel[
+    O: ObjectiveLike,
+    TPB: Int,
+    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
+    zero_after: Bool = False,
+](
+    argsp: MutPointer[FindBestSplitsArgs[O], MutAnyOrigin],
+    histograms: MutPointer[O.BinT, MutAnyOrigin],
+    max_n_bins: Int32,
+    col_start: Int32,
+    column_samples: MutPointer[Int32, MutAnyOrigin],
+    splits: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand: MutPointer[Split[O.DataT], MutAnyOrigin],
+    cand_vals: MutPointer[Float32, MutAnyOrigin],
+    mono_cst: MutPointer[Int32, MutAnyOrigin],
+    mono_bounds: MutPointer[Float32, MutAnyOrigin],
+):
+    """`find_best_splits_kernel` in its CANDIDATES form (one slot per (node, column) block, folded after the kernel by
+    `merge_split_candidates_mono_kernel`) for a fit with monotonic constraints. The same scans, the same purity word,
+    the same reduction and the same hand-back of the cells; two differences:
+
+    - a column whose constraint `mono_cst[col]` is +1 / -1 searches with `GainStridedMono` (every candidate `Gain`
+      admits, rejected when its children break the constraint or leave the node's bounds `mono_bounds[2 nid ..]`,
+      scikit-learn's `_splitter.pyx:426-436`); a free column searches with `Gain`, as the unconstrained kernel does
+      (scikit-learn tests no bound on a free feature's split). The branch is per block (one column a block), never
+      inside the bin loop;
+    - thread 0, which holds the block's winner after the reduction, writes the winner's children values
+      (`MonoChildValues` at its bin, the same values on every bin of its equivalent range: one left partition) to
+      `cand_vals[2 slot ..]`, which the fold carries to the node: the middle value of its children's bounds
+      (builder.mojo `_mono_push`). An invalid winner writes zeros (never read: the node does not split).
+
+    The constrained fit forces the candidates form on every build (the mutex publish of `eval_best_split` has no
+    slot to carry the values), so `splits` is written only through the purity word, as the candidates arm of
+    `find_best_splits_kernel` writes it."""
+    comptime assert (not pinned_reduce) or (
+        TPB % PINNED_SPLIT_REDUCE_LANES == 0
+    ), "pinned split reduce needs TPB % 32 == 0 (DEVIATION 404)"
+    comptime N_SPLIT_SCRATCH = TPB if pinned_reduce else ceildiv(
+        TPB, WARP_SIZE
+    )
+    var split_scratch = stack_allocation[
+        N_SPLIT_SCRATCH,
+        Split[O.DataT],
+        address_space = AddressSpace.SHARED,
+    ]()
+    ref args = argsp[unsafe_offset=0]
+    var objective = args.objective.copy()
+    var nid = Int32(Int(block_idx.x))
+    var col_index = col_start + Int32(Int(block_idx.y))
+    var col = column_samples[
+        unsafe_offset = Int(nid) * Int(args.dataset.n_sampled_cols)
+        + Int(col_index)
+    ]
+    var n_bins = args.quantiles.n_bins_array[unsafe_offset = Int(col)]
+    var n_classes = objective.NumClasses()
+    var slot = Int(nid) * Int(grid_dim.y) + Int(block_idx.y)
+    var histogram = histograms.unsafe_offset(
+        slot * Int(max_n_bins) * Int(n_classes)
+    )
+    var quantiles_for_split = args.quantiles.quantiles_array.unsafe_offset(
+        Int(max_n_bins) * Int(col)
+    )
+    # the scans of `find_best_splits_kernel` (every thread reaches every `pdf_to_cdf`: it holds barriers)
+    var scan_histogram = histogram.unsafe_bitcast[ScanBin[O.BinT]]()
+    var global_sample_count = Int64(0)
+    var max_class_count = Int64(0)
+    var node_units = Int64(0)
+    for c in range(Int(n_classes)):
+        var total = pdf_to_cdf[
+            ScanBin[O.BinT],
+            TPB,
+            address_space = AddressSpace.GENERIC,
+        ](scan_histogram.unsafe_offset(Int(n_bins) * c), n_bins)
+        var class_count = Int64(Int(total.b.Count()))
+        comptime if O.BinT.weighted:
+            node_units += Int64(Int(total.b.WeightUnits()))
+        if class_count > max_class_count:
+            max_class_count = class_count
+        global_sample_count += class_count
+    barrier()
+    # the column's constraint and the node's bounds: three loads a block, uniform across its threads
+    var cst = mono_cst[unsafe_offset = Int(col)]
+    var lower = mono_bounds[unsafe_offset = 2 * Int(nid)]
+    var upper = mono_bounds[unsafe_offset = 2 * Int(nid) + 1]
+    var sp: Split[O.DataT]
+    if cst == Int32(0):
+        sp = objective.Gain(
+            histogram, quantiles_for_split, col, global_sample_count, n_bins
+        )
+    else:
+        sp = objective.GainStridedMono(
+            histogram,
+            quantiles_for_split,
+            col,
+            global_sample_count,
+            n_bins,
+            Int32(Int(thread_idx.x)),
+            Int32(Int(block_dim.x)),
+            cst,
+            lower,
+            upper,
+        )
+    var node_pure = (
+        n_classes > Int32(1)
+        and global_sample_count > Int64(0)
+        and max_class_count == global_sample_count
+        and objective.PureNodeIsTerminal()
+    )
+    sp.pure = Int32(1) if node_pure else Int32(0)
+    comptime if O.BinT.weighted:
+        sp.node_units = node_units
+    barrier()
+    comptime if pinned_reduce:
+        sp.eval_best_split_pinned_to_candidate(
+            split_scratch, cand.unsafe_offset(slot), quantiles_for_split, n_bins
+        )
+    else:
+        sp.eval_best_split_to_candidate(
+            split_scratch, cand.unsafe_offset(slot), quantiles_for_split, n_bins
+        )
+    # thread 0 holds the block's winner (midpoint applied): its children's values, read from the cumulative cells
+    # before they are handed back below
+    if Int(thread_idx.x) == 0:
+        var values = SIMD[DType.float32, 2](0.0, 0.0)
+        if sp.IsValid():
+            values = objective.MonoChildValues(histogram, sp.split_start, n_bins)
+        cand_vals[unsafe_offset = 2 * slot] = values[0]
+        cand_vals[unsafe_offset = 2 * slot + 1] = values[1]
+    if Int(block_idx.y) == 0 and Int(thread_idx.x) == 0:
+        Split[O.DataT].pure_flag_ptr(splits.unsafe_offset(Int(nid)))[
+            unsafe_offset=0
+        ] = sp.pure
+    comptime if zero_after:
+        # `find_best_splits_kernel`'s hand-back (its note: a write after reads, each cell by the thread that scanned it)
+        barrier()
+        for c in range(Int(n_classes)):
+            var z = Int(thread_idx.x)
+            while z < Int(n_bins):
+                histogram[unsafe_offset = c * Int(n_bins) + z] = O.BinT()
+                z += TPB
+
+
+def launch_find_best_splits_mono_kernel[
+    O: ObjectiveLike,
+    TPB: Int = TPB_DEFAULT,
+    pinned_reduce: Bool = SPLIT_REDUCE_PINNED_DEFAULT,
+    zero_after: Bool = False,
+](
+    ctx: DeviceContext,
+    histograms: MutPointer[O.BinT, MutUntrackedOrigin],
+    max_n_bins: Int,
+    col_start: Int,
+    column_samples: MutPointer[Int32, MutUntrackedOrigin],
+    splits: MutPointer[Split[O.DataT], MutUntrackedOrigin],
+    split_grid_x: Int,
+    split_grid_y: Int,
+    argsp: MutPointer[FindBestSplitsArgs[O], MutUntrackedOrigin],
+    cand: MutPointer[Split[O.DataT], MutUntrackedOrigin],
+    cand_vals: MutPointer[Float32, MutUntrackedOrigin],
+    mono_cst: MutPointer[Int32, MutUntrackedOrigin],
+    mono_bounds: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """One launch of `find_best_splits_mono_kernel` over (nodes, this chunk's columns), as
+    `launch_find_best_splits_kernel` launches its block kernel."""
+    if split_grid_x <= 0 or split_grid_y <= 0:
+        return
+    comptime k = find_best_splits_mono_kernel[O, TPB, pinned_reduce, zero_after]
+    log_launch_ctx(ctx, "find_best_splits_mono")
+    ctx.enqueue_function[k](
+        argsp.unsafe_origin_cast[MutAnyOrigin](),
+        histograms.unsafe_origin_cast[MutAnyOrigin](),
+        Int32(max_n_bins),
+        Int32(col_start),
+        column_samples.unsafe_origin_cast[MutAnyOrigin](),
+        splits.unsafe_origin_cast[MutAnyOrigin](),
+        cand.unsafe_origin_cast[MutAnyOrigin](),
+        cand_vals.unsafe_origin_cast[MutAnyOrigin](),
+        mono_cst.unsafe_origin_cast[MutAnyOrigin](),
+        mono_bounds.unsafe_origin_cast[MutAnyOrigin](),
+        grid_dim=(split_grid_x, split_grid_y),
+        block_dim=TPB,
+    )
+
+
+def merge_split_candidates_mono_kernel[
+    dtype: DType
+](
+    splits: MutPointer[Split[dtype], MutAnyOrigin],
+    cand: MutPointer[Split[dtype], MutAnyOrigin],
+    cand_vals: MutPointer[Float32, MutAnyOrigin],
+    node_vals: MutPointer[Float32, MutAnyOrigin],
+    n_nodes: Int32,
+    n_cand: Int32,
+):
+    """`merge_split_candidates_kernel`'s fold (the same `update` order, the same carried words) that also carries the
+    winning candidate's children values into `node_vals[2 nid ..]`: the values of the LAST candidate whose `update`
+    took (a replace, or a merge of the same column's equivalent range, whose values are the same), which is the
+    node's split after the fold. Across a round's column chunks a node keeps the values of the chunk its split came
+    from (a later chunk that does not move the split writes nothing)."""
+    var nid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if nid >= Int(n_nodes):
+        return
+    var reg = splits[unsafe_offset=nid].copy()
+    var changed = False
+    var value_left = Float32(0)
+    var value_right = Float32(0)
+    for y in range(Int(n_cand)):
+        var at = nid * Int(n_cand) + y
+        var c = cand[unsafe_offset=at].copy()
+        if not c.IsValid():
+            continue
+        if reg.update(
+            c.quesval,
+            c.colid,
+            c.best_metric_val,
+            c.global_nLeft,
+            c.split_start,
+            c.split_end,
+        ):
+            reg.pure = c.pure
+            reg.node_units = c.node_units
+            value_left = cand_vals[unsafe_offset = 2 * at]
+            value_right = cand_vals[unsafe_offset = 2 * at + 1]
+            changed = True
+    if changed:
+        splits[unsafe_offset=nid] = reg.copy()
+        node_vals[unsafe_offset = 2 * nid] = value_left
+        node_vals[unsafe_offset = 2 * nid + 1] = value_right
+
+
+def mono_clip_leaves_kernel[
+    dtype: DType, CLASSIFIER: Bool
+](
+    tree: MutPointer[SparseTreeNode[dtype], MutAnyOrigin],
+    leaves: MutPointer[Scalar[dtype], MutAnyOrigin],
+    bounds: MutPointer[Float32, MutAnyOrigin],
+    n_nodes: Int32,
+    n_out: Int32,
+):
+    """scikit-learn's `clip_node_value` on every leaf of a constrained tree, after the leaf pass and before the
+    leaves are read: the leaf's value (a classifier's class-0 probability) clipped into the node's bounds
+    `bounds[2 i ..]` (ensemble/monotonic_cst.mojo `mono_clip`); a binary classifier's class-1 probability is then
+    `1 - p0`, as theirs sets it on every clipped node. One thread a node; an internal node's zeros are left."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(n_nodes):
+        return
+    if not tree[unsafe_offset=i].IsLeaf():
+        return
+    var at = i * Int(n_out)
+    var lower = bounds[unsafe_offset = 2 * i]
+    var upper = bounds[unsafe_offset = 2 * i + 1]
+    var v0 = mono_clip(leaves[unsafe_offset=at].cast[DType.float32](), lower, upper)
+    leaves[unsafe_offset=at] = v0.cast[dtype]()
+    comptime if CLASSIFIER:
+        leaves[unsafe_offset = at + 1] = ftz(Float32(1.0) - v0).cast[dtype]()
 
 
 # (Sweep 2026-11-15: merge_split_candidates_parallel_kernel, launched only under the folded T07, removed.)

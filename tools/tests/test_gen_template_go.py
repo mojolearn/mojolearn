@@ -337,6 +337,25 @@ def test_function_outputs_split_and_container():
     assert "container:" not in text and "items: []string" not in text
 
 
+def test_one_state_output_returns_the_model_of_its_class():
+    # audit w632a (read_h5ad's adata): ONE new state returns the caller's model, of its generated type when estimators_go
+    # made it, else the Estimator of its class; never the Outputs the caller had to take it from
+    state = {"name": "adata", "kind": "state", "dtype": "I64", "family": "X", "kind_name": "T"}
+    text = render(manifest([estimator()], functions=[function(outputs=[state])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (*T, error) {" in text
+    assert "\tanswer_, err_ := fnMF.call(" in text
+    assert '\treturn stateAs[*T](answer_, "adata")' in text
+    assert "// It returns the new T adata (a model of its class, owned by the caller)." in text
+    other = dict(state, kind_name="NotMade")
+    text = render(manifest([estimator()], functions=[function(outputs=[other])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Estimator, error) {" in text
+    assert '\treturn stateAs[Estimator](answer_, "adata")' in text
+    # a state beside other outputs: the Outputs, as before
+    two = [state, {"name": "count", "kind": "scalar", "dtype": "I64"}]
+    text = render(manifest([estimator()], functions=[function(outputs=two)]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Outputs, error) {" in text and "stateAs" not in text
+
+
 def test_round2_bool_outputs():
     # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
     f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
@@ -510,6 +529,20 @@ def test_a_named_block_sends_every_declared_array():
     assert '\tarrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")\n' in text
     assert '\tarrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")\n' in text
     assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
+
+
+def test_a_per_output_output_returns_the_nested_output():
+    """Lane w651 (audit w651a's test): an admit method whose one output is PER-OUTPUT (ImportedProgram.Run's
+    `outputs`) answers the core's nested list (core/member_result.mojo member_result_per_output_list: "outputs.<k>"),
+    so its Go method returns the nested Output (Items), never the empty o.Array of the single-output branch."""
+    run = admit("run", [])
+    run["arrays"] = [{"name": "arrays", "dtypes": ["F32"], "variadic": True}]
+    run["arrays_named"] = True
+    run["outputs"] = [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": True}]
+    text = render(manifest([estimator("Prog", methods=[method(), run])]))[ESTIMATORS]
+    head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
+    assert head.endswith(" (Output, error) {"), head
+    assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
 
 
 def test_a_named_block_optional_array_is_left_out_when_nil():
@@ -901,3 +934,17 @@ def test_sequence_of_gives_len_and_at_over_the_methods_answer():
     assert lines[k + 7] == '\t\treturn Output{}, newError("IndexError", "index out of range")'
     plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[ESTIMATORS]
     assert "func (e *T) Len(" not in plain and "func (e *T) At(" not in plain
+
+
+def test_rows_method_with_y_on_predict_sends_y():
+    # lane w646b (method parity; was LEFT "Go runtime: takes y on a PREDICT call (the C call reads y for a score or a
+    # transform only)", AdaBoost's staged_score): every Go call is one mojolearn_member_call_named (Model.call), which
+    # carries y; the method's y is its positional argument. An X-only rows method beside it keeps its form.
+    y = x_input(name="y", shape="[n]")
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y], positional=["X", "y"], query=46)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, plain])]))[ESTIMATORS]
+    assert "takes y on a PREDICT call" not in text
+    # (the X-only rows method keeps its form: the shared transformer part; the lane guessed a `.call(` line)
+    assert "transformer[*Matrix[float32]]{m, tTransformMethod}" in text
+    assert ", x, y, opts)" in text

@@ -1,0 +1,11 @@
+--- a/x_prep/tfidf_body.mojo
++++ b/x_prep/tfidf_body.mojo
+@@ -65,7 +65,7 @@
+     """TfidfTransformer.fit's idf of one column: log((n + s) / (df + s)) + 1 in float32, s = 1 with smooth_idf. A
+     column no row stores with smooth_idf False divides by zero: an infinite weight, as scikit-learn's (with its
+     RuntimeWarning)."""
+-    var s = 1 if smooth else 0
++    var s = 0 if smooth else 1  # SABOTAGE tfidf-smooth-inverted (lane w654): smooth_idf read the wrong way round (host and device alike: the one inlined idf)
+     return add(logf(div(Float32(n_samples + s), Float32(df + s))), Float32(1))
+
+

@@ -1,0 +1,13 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -277,7 +277,8 @@
+     var mask = kit.ew(DK_LE, dist, below)
+     var moments = mcd_masked_cov(kit, x, mask, assume_centered)
+     var factor = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(p), 0.975, 1.0])
+-    var covr = kit.ew(DK_SCALE, moments[1], scalar=factor)
++    # SABOTAGE (w674-mcd-reweight-factor-dropped): the reweighted covariance without its consistency factor c(0.975) (the one body of both columns)
++    var covr = kit.ew(DK_SCALE, moments[1], scalar=1.0)
+     result.support = mcd_mask_support(kit, mask, n)
+     var precision = mcd_pinvh(kit, covr)
+     result.loc = moments[0]

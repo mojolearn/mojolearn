@@ -1,0 +1,10 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -548,5 +548,5 @@ def _low[W: DType](w: UInt64) -> Scalar[W]:
+     [100, 100, -128] with dtype='int8': 100, -56, 72 both ways). THE ONE BODY of `_narrow` and `cum_narrow_kernel`."""
+-    return w.cast[W]()
++    return (w >> 8).cast[W]()  # SABOTAGE w653-cum-narrow-high-byte (lane w653; re-pointed by audit w653a to the one narrowing body): a narrower integer result keeps the bytes above its own, host items and device threads
+
+
+ def _admit[D: DType, K: Int, W: DType, SIZE: Int](src: Int, dst: Int, count: Int, kind: Int):

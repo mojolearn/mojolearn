@@ -387,8 +387,8 @@ checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_in
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_quantize_int15_rowblock_gpu.patch
 # faults-linalg-dequantize-int15-gpu: gemm/checks/gemm_int15.mojo:362 (planes dequant exponent + 1); names: linalg.dequantize_int15; C smoke: dequantize_int15 row catches it
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_dequantize_int15_gpu.patch
-# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg_fast.matmul_bf16; device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
-# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch
+# faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16 ulp up); names: linalg.matmul_bf16 in the fast Apple library (lane w641, decision D5: was linalg_fast.matmul_bf16); device column, Apple fast GPU build only (AFN_GEMM_BF16_MMA)
+# C smoke: no CPU-column case reaches the Apple kernel; does not catch
 # (row moved to tools/identity_lanes/native_faults_apple.checks: the Apple fast GPU build only)
 # faults-pde-sw-y-momentum: pde/pde_body.mojo:523 pde_sw_point, the hv flux difference along y adds the bottom face (both columns, shared body)
 # names: pde.shallow_water; C smoke capi/tests/function_conformance_pde.json:40 (lake at rest, hv 0) also catches it
@@ -638,6 +638,11 @@ core/tests/core_member_smoke.mojo	core/sabotage/sparse_index_shift.patch
 # instead of adding it (both columns: host densify); caught by sparse_admit_suite densify_case (5 summed) and by
 # smoke_sparse.h's PCA(whiten=True) COO case (components_ of a matrix whose (5, 3) is 3, not 5)
 core/tests/core_member_smoke.mojo	core/sabotage/sparse_densify_overwrite.patch
+# faults-sparse-data-unsigned-as-signed (lane w675a): core/sparse_admit.mojo:299 `sparse_data_kind` reads a sparse X's
+# uint8 / uint16 / uint32 values as signed (both columns: host admission and densify); caught by sparse_admit_suite
+# widths_case (uint16 60000 read as -5536). C smoke: member_cases_generic_forms.json's int8 / float16 PageRank cases
+# give no unsigned values (not caught there)
+core/tests/core_member_smoke.mojo	core/sabotage/sparse_data_unsigned_as_signed.patch
 # ---- sparse2 (lane sparse2, 2026-12-07: a sparse RESULT and the sparse keyword arrays)
 # faults-sparse-result-widen: core/sparse_result.mojo:54 `_widen` stores every index one past (both columns: host
 # RESULT build); names: HighlyVariableGenes.transform / fit_transform of a sparse X. Caught by core/tests/
@@ -1398,9 +1403,10 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/c_mlcm_sides_swapped.patch	# co
 # copies), and metrics.confusion_matrix_at_thresholds and calibration.calibration_curve (their lanes' y_true {0, 1}:
 # the counts and prob_true flip)
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.patch	# column: cpu
-# coverage-c-scorer-names-unsorted: model_selection/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
-# model_selection.get_scorer_names (its lane digests the list in order)
-capi/tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	# column: cpu
+# coverage-c-scorer-names-unsorted: moved (audit w684a, 2026-12-23; docs/plans/FAULT_COVERAGE_MAP_2026-12-21.md part
+# (b): one patch, one arm, kept where the verify test catches it): core/sabotage/c_scorer_names_unsorted.patch is the
+# row w684-scorer-names-unsorted of tools/identity_lanes/coverage_sabotage.tsv, which names this row's lane
+# metrics.get_scorer_names (its digest) beside identity.judged.get-scorer-names (its judged answer), every column
 # ---- lane w520-s3a (2026-12-20): the clustering / decomposition / covariance fits' steps as scikit-learn's functions,
 # each caught by its own core verify lane (test_cluster_decomposition_step_functions); references OWED until the
 # release's record.

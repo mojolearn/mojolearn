@@ -1,0 +1,33 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/objectives.mojo b/ensemble/decisiontree/batched_levelalgo/objectives.mojo
+--- a/ensemble/decisiontree/batched_levelalgo/objectives.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/objectives.mojo
+@@ -1043,7 +1043,7 @@ struct ClassificationObjectiveFunction[
+                 )
+                 if gain > self.min_impurity_decrease:
+                     var values = self.MonoChildValues(shist, i, n_bins)
+-                    if mono_split_ok(cst, lower, upper, values[0], values[1]):
++                    if True:  # SABOTAGE w652-mono-check: the constraint and the bounds never reject a candidate
+                         _ = sp.update_bin(
+                             squantiles[unsafe_offset = Int(i)],
+                             col,
+@@ -1725,7 +1725,7 @@ struct RegressionObjectiveFunction[
+                 )
+                 if gain > self.min_impurity_decrease:
+                     var values = self.MonoChildValues(shist, i, n_bins)
+-                    if mono_split_ok(cst, lower, upper, values[0], values[1]):
++                    if True:  # SABOTAGE w652-mono-check: the constraint and the bounds never reject a candidate
+                         _ = sp.update_bin(
+                             squantiles[unsafe_offset = Int(i)],
+                             col,
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -1972,7 +1972,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
+                                     classification, weighted, counts, label_sums, wraw, i, nb, n_classes,
+                                     label_scale, wscale,
+                                 )
+-                                admit = mono_split_ok(col_cst, mono_lower, mono_upper, values[0], values[1])
++                                admit = True  # SABOTAGE w652-mono-check: the constraint never rejects a candidate
+                             if admit:
+                                 _ = sp.update(HostSplit(
+                                     Int32(0), q.values[col_q + i], Int32(col), gain,

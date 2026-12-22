@@ -1,0 +1,114 @@
+{
+ "source": "lane w669 (2026-12-23; task L2 (A) of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2: a column of strings into and out of the container): SingleCellData.set takes a LIST OF STR as data (and as a categorical's categories): the array block's TEXT entry (each value's UTF-8 and one NUL, rank 1 [count]), the form every language's adapter sends its list of str in where an array goes; the container keeps its own copy (always, copy=False included) in the TEXT form read_h5ad holds a file's string column in, so write_h5ad writes it and read_h5ad reads the same element back. Every expected text is written out by hand: 'a', the empty value, U+00E9 (C3 A9) and U+65E5 U+672C (E6 97 A5 E6 9C AC). A value holding a NUL byte cannot be held by the container's TEXT form: given in Arrow's layout it is refused in words (formats/single_cell_data.mojo `_arrow_text`); a list of str of any other kind is refused in words. The verify test is identity.single-cell-data.text-list (core/schema/verify_lanes.d/single_cell_data.json).",
+ "cases": [
+  {
+   "name": "text_list_set_get_write_read_round_trip",
+   "fixture": "X float32 (4, 1) [1, 2, 3, 4] (fixes n_obs 4), obs['cell_type'] the list of str 'a', '', U+00E9, U+65E5 U+672C (TEXT, shape [4], copy=False: copied all the same; its kind read from the list: 'string-array'; four distinct values, so write_h5ad's convert_strings_to_categoricals leaves it text) and obs['batch'] a categorical (codes int64 [0, 1, 1, 0] over the list of str categories 'x', 'y') set; each get holds the values byte for byte; written (compression None), read back: each get of the container read back holds the same fields (every_field: kind, data, indices, indptr, categories, mask, shape and ordered), each of the same dtype, extents and bytes, as before the write",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],
+     "arrays": [{"key": "data", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 2, 3, 4]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"},
+                {"key": "copy", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [4], "data": ["a", "", "\u00e9", "\u65e5\u672c"]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "batch"}],
+     "arrays": [{"key": "data", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 1, 0]},
+                {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["x", "y"]}]},
+    {"method": "get", "as": "$x0",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}]},
+    {"method": "get", "as": "$t0",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
+     "expect": [
+      {"of": "kind", "text": "string-array"},
+      {"of": "data", "at": [0], "text": "a"},
+      {"of": "data", "at": [1], "text": ""},
+      {"of": "data", "at": [2], "text": "\u00e9"},
+      {"of": "data", "at": [3], "text": "\u65e5\u672c"},
+      {"of": "shape", "values": [4]}
+     ]},
+    {"method": "get", "as": "$b0",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "batch"}],
+     "expect": [
+      {"of": "kind", "text": "categorical"},
+      {"of": "data", "values": [0, 1, 1, 0]},
+      {"of": "categories", "at": [0], "text": "x"},
+      {"of": "categories", "at": [1], "text": "y"}
+     ]},
+    {"function": "adapters.h5ad.write_h5ad",
+     "values": [{"key": "filepath", "kind": "str", "text": "{case_dir}/member_cases_w669_text_list.h5ad"},
+                {"key": "adata", "ref": "$self"}]},
+    {"function": "adapters.h5ad.read_h5ad",
+     "values": [{"key": "path", "kind": "str", "text": "{case_dir}/member_cases_w669_text_list.h5ad"}],
+     "states": [{"of": "adata", "as": "$back"}]},
+    {"method": "get", "on": "$back",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],
+     "expect": [{"of": "*", "same_as": "$x0.*"}]},
+    {"method": "get", "on": "$back",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
+     "expect": [{"of": "*", "same_as": "$t0.*"}]},
+    {"method": "get", "on": "$back",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "batch"}],
+     "expect": [{"of": "*", "same_as": "$b0.*"}]}
+   ]
+  },
+  {
+   "name": "text_list_empty_is_given",
+   "fixture": "lane w675 (item 3; capi/mojolearn_core.h: a GIVEN array of zero elements has a non-NULL address, NULL is only ever 'not given'): uns['no_names'] set as the EMPTY list of str (TEXT, shape [0], Python's []) is a string-array of no values, never refused as a missing data array (Go's Labels{}, Mojo's text_matrix of no labels and every other adapter send it at a non-NULL address of no bytes)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "no_names"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [0], "data": []}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "no_names"}],
+     "expect": [
+      {"of": "kind", "text": "string-array"},
+      {"of": "shape", "values": [0]}
+     ]}
+   ]
+  },
+  {
+   "name": "text_list_value_holding_nul_refused",
+   "fixture": "obs's index given in Arrow's layout as the one value 'a', NUL, 'b' (bytes 61 00 62, int32 offsets 0 3): refused in words, never split into two values (the container's TEXT form, and every TEXT answer of get, ends a value at its NUL)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": ""}],
+     "arrays": [{"key": "data", "dtype": "U8", "rows": 3, "cols": 0, "data": [97, 0, 98]},
+                {"key": "offsets", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 3]}],
+     "refusal": {"contains": "holds a NUL byte, which a text column cannot carry"}}
+   ]
+  },
+  {
+   "name": "text_list_value_not_utf8_refused",
+   "fixture": "audit lane w669a (core/text_utf8.mojo, THE TEXT RULE: a text is checked once where it enters the core): obs['cell_type'] set as a list of str whose value 1 is the two bytes 61 ff (text_hex 61 / 61ff / 62; a lone ff is never UTF-8, the mark an adapter writes for a missing value) is refused in words naming the slot and the key and the byte (the bytes are 61 00 61 ff 00 62 00, so the bad byte is byte 3), never stored (formats/single_cell_data.mojo `_text_list`, one pass: core/text_utf8.mojo `text_utf8_values_end`)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [3], "text_hex": ["61", "61ff", "62"]}],
+     "refusal": {"contains": "data of obs['cell_type'] holds a value that is no str or is not valid UTF-8 (byte 3)"}}
+   ]
+  },
+  {
+   "name": "text_list_of_another_kind_refused",
+   "fixture": "a list of str set with kind 'array': refused in words naming the text kinds (a list of str is never read as numbers)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"},
+                {"key": "kind", "kind": "str", "text": "array"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [2], "data": ["a", "bb"]}],
+     "refusal": {"contains": "data is a list of str, which is a text column"}}
+   ]
+  }
+ ]
+}

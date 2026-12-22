@@ -25,13 +25,13 @@ random_forest_regressor(n_estimators = 100, ..., criterion = "squared_error",
 \item{min_impurity_decrease}{Minimum impurity decrease required to split (default 0.0).}
 \item{bootstrap}{Sample rows with replacement for each tree (default TRUE).}
 \item{oob_score}{Compute the out-of-bag score during `fit`; requires `bootstrap=True` (default FALSE).}
-\item{n_jobs}{Only None is accepted (default NULL).}
+\item{n_jobs}{Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value (default NULL).}
 \item{random_state}{Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{verbose}{Only 0 is accepted (default 0).}
-\item{warm_start}{Only False is accepted (default FALSE).}
-\item{ccp_alpha}{Only 0.0 is accepted (default 0.0).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default 0).}
+\item{warm_start}{When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state (default FALSE).}
+\item{ccp_alpha}{Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused (default 0.0).}
 \item{max_samples}{Fraction of rows drawn per tree, in (0, 1] (default NULL).}
-\item{monotonic_cst}{Only None is accepted (default NULL).}
+\item{monotonic_cst}{The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32 (default NULL).}
 \item{max_leaves}{cuML's leaf cap on a level-order grower; -1 (or None) means unlimited (default -1).}
 \item{n_bins}{Number of per-feature quantile bins searched for splits (default 128).}
 \item{n_streams}{cuML's stream count parameter (default 4).}

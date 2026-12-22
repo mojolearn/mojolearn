@@ -1,0 +1,25 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -316,7 +316,8 @@
+     elif op == OP_SOFT:
+         var m = sub(abs(x), s)
+         if m > Float32(0):
+-            r = m if x > Float32(0) else -m
++            # SABOTAGE (w674-soft-threshold-sign-dropped): the soft threshold keeps |x| - s and drops x's sign (the device cell)
++            r = m
+         else:
+             r = Float32(0)
+     elif op == OP_SUBMUL:
+diff --git a/x_decomp/host_ew.mojo b/x_decomp/host_ew.mojo
+--- a/x_decomp/host_ew.mojo
++++ b/x_decomp/host_ew.mojo
+@@ -145,6 +145,7 @@
+     elif op == OP_SOFT:
+         var m = _sub(abs(x), s)
+-        r = m.gt(0).select(x.gt(0).select(m, -m), V(0))
++        # SABOTAGE (w674-soft-threshold-sign-dropped): the soft threshold keeps |x| - s and drops x's sign (the host column's vector cell)
++        r = m.gt(0).select(m, V(0))
+     elif op == OP_SUBMUL:
+         r = _mul(_sub(x, y), z)
+     elif op == OP_MINS:

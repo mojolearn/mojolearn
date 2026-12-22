@@ -1,0 +1,18 @@
+--- a/ecg/qrs_body.mojo
++++ b/ecg/qrs_body.mojo
+@@ -188,6 +188,6 @@
+     left, so one line runs on one host task or device thread (the lines are the parallel units)."""
+     var row = line * cap
+     for k in range(cap):  # the row starts empty
+-        beats[row + k] = Int32(-1)
++        beats[row + k] = Int32(0)  # SABOTAGE empty-beats-and-up-peaks (lane w654b): an empty beat slot reads sample 0, not -1 (the one line body: host task and device thread)
+     # every window from fs (no 200 Hz constant): 200 ms refractory, 150 ms QRS window, 360 ms T-wave window, 2 s
+     # learning phase
+@@ -429,6 +429,6 @@
+         if direction == CP_BOTH:
+             dst[line * cap + q] = both[line * cap + q]
+         elif take_up:
+-            dst[line * cap + q] = up[line * cap + q]
++            dst[line * cap + q] = up[line * cap + q] + 1  # SABOTAGE empty-beats-and-up-peaks (lane w654b): correct_peaks' up-moved peaks written one sample late
+         else:
+             dst[line * cap + q] = down[line * cap + q]

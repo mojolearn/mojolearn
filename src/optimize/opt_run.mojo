@@ -151,6 +151,9 @@ def _min_message(code: Int, lbfgs: Bool) -> String:
     if code == MIN_LINE_SEARCH:
         return "ABNORMAL_TERMINATION_IN_LNSRCH"
     if code == MIN_MAXFEV:
+        # lane w641 (T1): L-BFGS-B's maxfun stop in SciPy's words (scipy/optimize/_lbfgsb_py.py: status 1)
+        if lbfgs:
+            return "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"
         return "Maximum number of function evaluations has been exceeded."
     if lbfgs:
         return "STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT"

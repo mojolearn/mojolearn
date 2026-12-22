@@ -75,8 +75,10 @@ def refusal(fn, *args, **kwargs):
 
 
 def gen_dpss():
-    fix = fx("dpss", f"{SCIPY} scipy.signal.windows.dpss(M, NW, Kmax, sym, norm, return_ratios)",
-             "mojolearn.signal.dpss(M, NW, Kmax=..., sym=..., norm=..., return_ratios=...)")
+    # lane w671 (T6): dpss is mojolearn.signal.windows.dpss, SciPy's module (the file stays dpss.oracle)
+    fix = Fixture(FAMILY, "mojolearn.signal.windows.dpss",
+                  f"{SCIPY} scipy.signal.windows.dpss(M, NW, Kmax, sym, norm, return_ratios)",
+                  "mojolearn.signal.windows.dpss(M, NW, Kmax=..., sym=..., norm=..., return_ratios=...)", REGEN)
     rows = [("single_default", 64, 2.5, None, True, None),
             ("periodic_eight", 128, 4.0, 8, False, None),
             ("odd_length", 101, 3.0, 5, True, None),

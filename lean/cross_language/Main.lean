@@ -52,6 +52,20 @@ def digestOf (name part : String) (v : Value) : IO Unit := do
     | .error t => refusedLine name part t
   | other => refusedLine name part s!"the answer is {other}, not an array of its stored dtype"
 
+/-- (lane w669) A list of str (a text column's answer, `Value.texts`): handed to digest as that list, its TEXT array
+(`NDArray.ofStrings`: the core's text digest, the same in every language); the line's dtype word TEXT and rows x cols
+its count x 1. -/
+def digestTexts (name part : String) (v : Value) : IO Unit := do
+  match v with
+  | .texts xs =>
+    match NDArray.ofStrings xs with
+    | .ok a =>
+      match textOf (← Mojolearn.digest (.array a)) with
+      | .ok t => line name part s!"{t}\tTEXT\t{xs.size}x1"
+      | .error t => refusedLine name part t
+    | .error t => refusedLine name part t
+  | other => refusedLine name part s!"the answer is {other}, not a list of str"
+
 def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit : Bool) (X : NDArray)
     (y : Option NDArray) (method : Option String) : IO Unit := do
   ran.modify (· + 1)
@@ -69,6 +83,32 @@ def estimatorCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (fit 
     | Option.none => pure ()
   catch e => refusedLine name part (toString e)
 
+/-- lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+(Runtime.attr, the core's one attribute answer: a dense attribute its array, a composed one a `Value.fields` by Python
+name), each listed (field, part) digested -/
+def attributeCase (ran : IO.Ref Nat) (name cls : String) (values : Kwargs) (X : NDArray) (y : Option NDArray)
+    (attr : String) (fields : Array (String × String)) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let m ← Runtime.construct cls values Option.none
+    let _ ← Runtime.call m Runtime.noSlot "fit" (Option.some X) y Option.none #[]
+    line name "state" (← Runtime.digest m 0)
+    let first := (fields[0]?.map (·.2)).getD attr
+    try
+      let v ← Runtime.attr m attr
+      for (field, part) in fields do
+        if field == attr then
+          digestOf name part v
+        else
+          match v with
+          | .fields fs =>
+            match fs.find? (·.1 == field) with
+            | Option.some (_, x) => digestOf name part x
+            | Option.none => refusedLine name part s!"the attribute's answer has no field {field}"
+          | other => refusedLine name part s!"the attribute is {other}, not fields by name"
+    catch e => refusedLine name first (toString e)
+  catch e => refusedLine name "state" (toString e)
+
 def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × Option NDArray))
     (values : Kwargs) : IO Unit := do
   ran.modify (· + 1)
@@ -80,6 +120,85 @@ def functionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array 
       | x => x
     digestOf name output out
   catch e => refusedLine name output (toString e)
+
+-- lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+-- (DLPackTensor.lend), given as itself (NDArray.ofDLPack, the direct form) to the same call; each tensor freed once
+-- after it (DLPackTensor.free). A lend the core refuses is the case's REFUSED line.
+def dlpackFunctionCase (ran : IO.Ref Nat) (name path output : String) (arrays : Array (String × NDArray))
+    (values : Kwargs) : IO Unit := do
+  -- (lane w691a: `try` / `catch` with a `let mut` set in the catch, the forms test's form (StubForms.lean "a count read
+  -- exactly"); was `try ... finally` inside `do`, used nowhere else here. functionCase catches its own refusals, so only
+  -- a lend is caught; a tensor lent before a refused lend is freed by its finalizer)
+  let mut lent : Array (String × DLPackTensor) := #[]
+  let mut refusal : Option String := Option.none
+  try
+    for (k, a) in arrays do
+      lent := lent.push (k, ← DLPackTensor.lend a)
+  catch e =>
+    refusal := Option.some (toString e)
+  match refusal with
+  | Option.some why =>
+    ran.modify (· + 1)
+    refusedLine name output why
+  | Option.none =>
+    functionCase ran name path output (lent.map fun (k, t) => (k, Option.some (NDArray.ofDLPack t))) values
+    for (_, t) in lent do DLPackTensor.free t
+
+/-- (lane w651) the state cases (cross_language.state_cases): a state a function returns, then a method on it -/
+def stateCase0 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  let dir : System.FilePath := s!"xlang_state_{← IO.monoNanosNow}"
+  let parts : Array String := #["X", "obsm.X_pca", "layers.counts", "var.gene_name", "obs.label"]
+  try
+    IO.FS.createDirAll dir
+    let d ← Mojolearn.SingleCellData.new
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 32, 64, 0, 0, 64, 192, 0, 0, 128, 64, 0, 0, 0, 0, 0, 0, 200, 64]) .f32 #[1, 6]) (slot := (Arg.given (.text "X"))) (key := (Arg.given (.text "")))
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 224, 63, 0, 0, 0, 0, 0, 0, 248, 191]) .f64 #[1, 2]) (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
+    let _ ← Mojolearn.SingleCellData.set d (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 64, 64, 0, 0, 0, 0]) .f32 #[1, 6]) (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
+    let _ ← Mojolearn.SingleCellData.set d (← IO.ofExcept (NDArray.ofStrings #["a", "bb", "", "ccc", "dddd", "eeeee"])) (slot := (Arg.given (.text "var"))) (key := (Arg.given (.text "gene_name")))
+    let _ ← Mojolearn.SingleCellData.set d (← IO.ofExcept (NDArray.ofStrings #["only"])) (slot := (Arg.given (.text "obs"))) (key := (Arg.given (.text "label")))
+    let _ ← Mojolearn.Adapters.SingleCell.run (function := Arg.given (.text "pp.normalize_total")) (arguments := Arg.given (.text "{\"target_sum\": 12.0, \"layer\": \"counts\"}")) (container := Arg.given (.estimator d.model))
+    let path := (dir / "xlang_round_trip.h5ad").toString
+    let _ ← Mojolearn.Adapters.H5ad.writeH5ad (filepath := Arg.given (.text path)) (adata := Arg.given (.estimator d.model))
+    let back ← Mojolearn.Adapters.H5ad.readH5ad (path := Arg.given (.text path))
+    IO.FS.removeDirAll dir
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "X"))) (key := (Arg.given (.text "")))
+      digestOf "state_h5ad_round_trip" "X" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "X" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "obsm"))) (key := (Arg.given (.text "X_pca")))
+      digestOf "state_h5ad_round_trip" "obsm.X_pca" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "obsm.X_pca" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "layers"))) (key := (Arg.given (.text "counts")))
+      digestOf "state_h5ad_round_trip" "layers.counts" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "layers.counts" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "var"))) (key := (Arg.given (.text "gene_name")))
+      digestTexts "state_h5ad_round_trip" "var.gene_name" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "var.gene_name" (toString e)
+    try
+      let got ← Mojolearn.SingleCellData.get back (slot := (Arg.given (.text "obs"))) (key := (Arg.given (.text "label")))
+      digestTexts "state_h5ad_round_trip" "obs.label" ((Value.field? got "data").getD Value.none)
+    catch e => refusedLine "state_h5ad_round_trip" "obs.label" (toString e)
+  catch e =>
+    try IO.FS.removeDirAll dir catch _ => pure ()
+    for part in parts do
+      refusedLine "state_h5ad_round_trip" part (toString e)
+
+def stateCase1 (ran : IO.Ref Nat) : IO Unit := do
+  ran.modify (· + 1)
+  try
+    let p ← Mojolearn.importModel (source := (Arg.given (.text "mnist-12-opset13.onnx")))
+    let mut b := ByteArray.empty
+    for _ in [0:784] do
+      b := (((b.push 0).push 0).push 0).push 63
+    let x := NDArray.ofBytes b .f32 #[1, 1, 28, 28]
+    let answer ← Mojolearn.ImportedProgram.run p #[("Input3", x)]
+    digestOf "state_import_model" "Plus214_Output_0" (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)
+  catch e => refusedLine "state_import_model" "Plus214_Output_0" (toString e)
+
 
 def main : IO UInt32 := do
   IO.println s!"INSTALL_CHECK library {← Mojolearn.Runtime.load}"
@@ -110,6 +229,10 @@ def main : IO UInt32 := do
   estimatorCase ran "scvi" "SCVI" #[("n_hidden", .int (8)), ("n_latent", .int (2)), ("max_epochs", .int (2)), ("batch_size", .int (6)), ("random_state", .int (0))] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 64, 64, 0, 0, 160, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 64, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64]) .f32 #[12, 3]) Option.none Option.none
   -- ridge
   estimatorCase ran "ridge" "Ridge" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "predict")
+  -- ridge_coef
+  attributeCase ran "ridge_coef" "Ridge" #[] (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) "coef_" #[("coef_", "coef_")]
+  -- hmm_monitor
+  attributeCase ran "hmm_monitor" "GaussianHMM" #[] (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none "monitor_" #[("history", "monitor_.history")]
   -- huber
   estimatorCase ran "huber" "HuberRegressor" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "predict")
   -- omp
@@ -136,6 +259,8 @@ def main : IO UInt32 := do
   estimatorCase ran "factor_analysis" "FactorAnalysis" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none (Option.some "transform")
   -- kernel_pca
   estimatorCase ran "kernel_pca" "KernelPCA" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none (Option.some "transform")
+  -- umap
+  estimatorCase ran "umap" "UMAP" #[("n_neighbors", .int (5)), ("target_metric", .text "l2"), ("n_epochs", .int (32))] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none (Option.some "transform")
   -- standard_scaler
   estimatorCase ran "standard_scaler" "StandardScaler" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none (Option.some "transform")
   -- robust_scaler
@@ -144,8 +269,16 @@ def main : IO UInt32 := do
   estimatorCase ran "pls" "PLSRegression" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "predict")
   -- combat
   estimatorCase ran "combat" "ComBat" #[("batch_col", .int (0))] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 64, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 128, 63, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 63, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 0, 0, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 0, 0, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 128, 63, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 44, 65, 0, 0, 128, 63, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 36, 65, 0, 0, 128, 63, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 40, 65]) .f32 #[12, 4]) Option.none (Option.some "transform")
+  -- spoc
+  estimatorCase ran "spoc" "SPoC" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 1, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65]) .f32 #[12])) (Option.some "transform")
+  -- sgd
+  estimatorCase ran "sgd" "SGDClassifier" #[("store_history", .bool true), ("max_iter", .int (8)), ("random_state", .int (0))] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) (Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]) .i32 #[12])) (Option.some "decision_function")
   -- ledoit_wolf
   estimatorCase ran "ledoit_wolf" "LedoitWolf" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none Option.none
+  -- cholesky
+  estimatorCase ran "cholesky" "Cholesky" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 64, 0, 0, 0, 64, 0, 0, 0, 63, 0, 0, 0, 64, 0, 0, 160, 64, 0, 0, 128, 63, 0, 0, 0, 63, 0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[3, 3]) Option.none Option.none
+  -- page_rank
+  estimatorCase ran "page_rank" "PageRank" #[] true (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 64, 0, 0, 0, 64, 0, 0, 0, 63, 0, 0, 0, 64, 0, 0, 160, 64, 0, 0, 128, 63, 0, 0, 0, 63, 0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[3, 3]) Option.none Option.none
   -- imported_tree
   estimatorCase ran "imported_tree" "ImportedTreeModel" #[("model_str", .text "{\"learner\":{\"attributes\":{},\"feature_names\":[],\"feature_types\":[],\"gradient_booster\":{\"model\":{\"gbtree_model_param\":{\"num_parallel_tree\":\"1\",\"num_trees\":\"1\"},\"iteration_indptr\":[0,1],\"tree_info\":[0],\"trees\":[{\"base_weights\":[0E0,-5E-1,5E-1],\"categories\":[],\"categories_nodes\":[],\"categories_segments\":[],\"categories_sizes\":[],\"default_left\":[1,0,0],\"id\":0,\"left_children\":[1,-1,-1],\"loss_changes\":[1E0,0E0,0E0],\"parents\":[2147483647,0,0],\"right_children\":[2,-1,-1],\"split_conditions\":[5E-1,-5E-1,5E-1],\"split_indices\":[0,0,0],\"split_type\":[0,0,0],\"sum_hessian\":[1.2E1,6E0,6E0],\"tree_param\":{\"num_deleted\":\"0\",\"num_feature\":\"3\",\"num_nodes\":\"3\",\"size_leaf_vector\":\"1\"}}]},\"name\":\"gbtree\"},\"learner_model_param\":{\"base_score\":\"5E-1\",\"boost_from_average\":\"1\",\"num_class\":\"0\",\"num_feature\":\"3\",\"num_target\":\"1\"},\"objective\":{\"name\":\"reg:squarederror\",\"reg_loss_param\":{\"scale_pos_weight\":\"1\"}}},\"version\":[2,1,0]}")] false (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65]) .f32 #[12, 3]) Option.none (Option.some "predict")
   -- imported_lightgbm
@@ -154,6 +287,8 @@ def main : IO UInt32 := do
   estimatorCase ran "imported_catboost" "ImportedTreeModel" #[("model_str", .text "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}")] false (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 128, 190, 0, 0, 0, 0, 0, 0, 128, 62, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65, 0, 0, 28, 65, 0, 0, 32, 65, 0, 0, 36, 65]) .f32 #[12, 1]) Option.none (Option.some "predict")
   -- lm_embedding
   functionCase ran "lm_embedding" "training.embedding_forward" "y" #[("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64]) .f32 #[3, 2])), ("ids", Option.some (NDArray.ofBytes (ByteArray.mk #[2, 0, 0, 0, 0, 0, 0, 0]) .i32 #[2]))] #[]
+  -- lm_rms_norm
+  functionCase ran "lm_rms_norm" "training.rms_norm_forward" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 64, 0, 0, 64, 64]) .f32 #[2]))] #[("eps", .float (0.0))]
   -- lm_linear
   functionCase ran "lm_linear" "training.linear_forward" "y" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0]) .f32 #[2, 2]))] #[]
   -- layer_norm
@@ -161,7 +296,7 @@ def main : IO UInt32 := do
   -- gcn_conv
   functionCase ran "gcn_conv" "neuralops.gcn_conv" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 128, 63]) .f32 #[2, 1])), ("edge_index", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 1, 0, 0, 0]) .i32 #[2, 1])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63]) .f32 #[1, 1]))] #[("normalize", .bool false)]
   -- spectral_conv1d
-  functionCase ran "spectral_conv1d" "neuralops.spectral_conv1d" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0]) .f32 #[1, 2]))] #[]
+  functionCase ran "spectral_conv1d" "neuralops.spectral_conv1d" "y" #[("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 64, 64]) .f32 #[1, 1, 2])), ("weight", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 0]) .f32 #[1, 1, 1, 2]))] #[]
   -- cumsum
   functionCase ran "cumsum" "cumsum" "result" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64, 0, 0, 160, 64, 0, 0, 192, 64, 0, 0, 224, 64, 0, 0, 0, 65, 0, 0, 16, 65, 0, 0, 32, 65, 0, 0, 48, 65, 0, 0, 64, 65, 0, 0, 80, 65, 0, 0, 96, 65, 0, 0, 112, 65, 0, 0, 128, 65, 0, 0, 136, 65, 0, 0, 144, 65, 0, 0, 152, 65, 0, 0, 160, 65, 0, 0, 168, 65, 0, 0, 176, 65, 0, 0, 184, 65, 0, 0, 192, 65, 0, 0, 200, 65, 0, 0, 208, 65, 0, 0, 216, 65, 0, 0, 224, 65, 0, 0, 232, 65, 0, 0, 240, 65, 0, 0, 248, 65, 0, 0, 0, 66, 0, 0, 4, 66, 0, 0, 8, 66, 0, 0, 12, 66, 0, 0, 16, 66, 0, 0, 20, 66, 0, 0, 24, 66, 0, 0, 28, 66, 0, 0, 32, 66, 0, 0, 36, 66, 0, 0, 40, 66, 0, 0, 44, 66, 0, 0, 48, 66, 0, 0, 52, 66, 0, 0, 56, 66, 0, 0, 60, 66, 0, 0, 64, 66, 0, 0, 68, 66, 0, 0, 72, 66, 0, 0, 76, 66, 0, 0, 80, 66, 0, 0, 84, 66, 0, 0, 88, 66, 0, 0, 92, 66, 0, 0, 96, 66, 0, 0, 100, 66, 0, 0, 104, 66, 0, 0, 108, 66, 0, 0, 112, 66, 0, 0, 116, 66, 0, 0, 120, 66, 0, 0, 124, 66, 0, 0, 128, 66, 0, 0, 130, 66, 0, 0, 132, 66, 0, 0, 134, 66, 0, 0, 136, 66, 0, 0, 138, 66, 0, 0, 140, 66]) .f32 #[70]))] #[]
   -- linkage
@@ -170,5 +305,13 @@ def main : IO UInt32 := do
   functionCase ran "inverse" "linalg.inv" "ainv" #[("a", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 64, 64, 0, 0, 128, 64]) .f32 #[2, 2]))] #[]
   -- cumulative_trapezoid
   functionCase ran "cumulative_trapezoid" "integrate.cumulative_trapezoid" "res" #[("y", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 8, 64, 0, 0, 0, 0, 0, 0, 20, 64]) .f64 #[4])), ("x", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 24, 64, 0, 0, 0, 0, 0, 0, 28, 64]) .f64 #[4]))] #[("initial", .float (0.0))]
+  -- cumulative_trapezoid_dlpack
+  dlpackFunctionCase ran "cumulative_trapezoid_dlpack" "integrate.cumulative_trapezoid" "res" #[("y", (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 8, 64, 0, 0, 0, 0, 0, 0, 20, 64]) .f64 #[4])), ("x", (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 24, 64, 0, 0, 0, 0, 0, 0, 28, 64]) .f64 #[4]))] #[("initial", .float (0.0))]
+  -- heat
+  functionCase ran "heat" "pde.heat" "u" #[("u0", Option.some (NDArray.ofBytes (ByteArray.mk #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 0]) .f64 #[3]))] #[("diffusivity", .float (1.0)), ("dt", .float (0.1)), ("steps", .int (1))]
+  -- simulate_gbm
+  functionCase ran "simulate_gbm" "mcrisk.simulate_gbm" "paths" #[] #[("S0", .float (1.0)), ("mu", .float (0.25)), ("sigma", .float (0.5)), ("T", .float (1.0)), ("n_steps", .int (2)), ("n_paths", .int (2)), ("random_state", .int (3))]
+  stateCase0 ran
+  stateCase1 ran
   IO.println s!"XLANG_END\t{← ran.get}"
   return 0

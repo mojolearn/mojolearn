@@ -422,11 +422,12 @@ class AdaptersStep(unittest.TestCase):
         self.assertNotIn('PYTHON="$PY"', block)
         self.assertIn("$INSTALL_SET numpy", text)
 
-    def test_the_runner_has_its_own_slow_budget_and_pypi_before_publication_is_not_a_failure(self):
-        # lane w483: the hosted runner's per-lane budget is its own (the CPU column's 2000 ms x its measured 2.25), and
-        # a version PyPI does not have yet (404) is not a failed install (the default-scorer probe step ended red)
+    def test_the_runner_keeps_no_budget_of_its_own_and_pypi_before_publication_is_not_a_failure(self):
+        # lane w483: a version PyPI does not have yet (404) is not a failed install (the default-scorer probe step
+        # ended red). Audit w644a: the runner keeps no budget of its own (was SLOW_MS "4500", the old 2000 ms x 2.25):
+        # the one budget is core/verify_documents.mojo VERIFY_TEST_BUDGET_NS, the column tool's default
         wf = (ROOT / ".github" / "workflows" / "verify-smoke.yml").read_text()
-        self.assertIn('SLOW_MS: "4500"', wf)
+        self.assertNotIn("SLOW_MS:", wf)
         probe = wf[wf.index("- name: Default-scorer probe"):wf.index("- name: The smoke")]
         self.assertIn('"https://pypi.org/pypi/mojolearn/$ver/json"', probe)
         self.assertLess(probe.index('if [ "$code" = 404 ]'), probe.index('"mojolearn==$ver"'))

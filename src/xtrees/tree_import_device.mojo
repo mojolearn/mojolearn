@@ -465,8 +465,12 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
             if batch.hashes:
-                # Cost per kind of batch (lane cxe-catboost removed the stream event of lane cxd: Mojo's
-                # DeviceContext has no create_event, and stream() raises on Metal, gbdt/gpu_lib/gpu_base.mojo:134).
+                # Cost per kind of batch (lane cxe-catboost removed the stream event of lane cxd, reading that Mojo's
+                # DeviceContext had no create_event. CORRECTED by lane w687, 2026-12-23: max 26.7.0 has
+                # DeviceContext.create_event(), DeviceContext.stream(), DeviceStream.record_event / enqueue_wait_for
+                # and create_external_stream; only stream() and external streams raise on Metal,
+                # gbdt/gpu_lib/gpu_base.mojo:134. Whether this batch's first synchronize can become an event again on
+                # CUDA / ROCm is docs/plans/OPEN_WORK_0.9.2.md's task "catboost status event", not changed here.)
                 # A batch that HASHES categories: the hash and projection stage and the small status copy are
                 # already enqueued (xtrees/catboost_hash_device.mojo); one synchronize, read the status; invalid
                 # raises with dst untouched and nothing else enqueued; valid enqueues scoring, the ONE copy into dst

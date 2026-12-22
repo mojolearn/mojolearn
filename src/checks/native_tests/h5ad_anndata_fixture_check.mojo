@@ -16,8 +16,10 @@ hdf5_gheap_offset.patch (core/sabotage) breaks its text elements."""
 from std.testing import TestSuite
 from std.os.path import isfile
 from checks.native_tests.testsuite_cases import require as _require
-from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FN_TEXT
-from core.member_dtypes import MEMBER_BOOL
+from checks.native_tests.testsuite_base import read_fixture_bytes
+from core.native_json_value import JsonDoc, json_parse, json_member, json_string
+from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_I16
 from formats.h5ad_read import h5ad_read
 from formats.single_cell_data import (
     ScdState, ScdBuf, scd_from_h5ad, scd_kind_word, scd_keys, scd_describe, SCD_SLOT_X, SCD_SLOT_OBS,
@@ -55,6 +57,14 @@ def _f64(b: ScdBuf, i: Int) -> Float64:
         return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
     if b.field.dtype == FN_I64:
         return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    # lane w675: the file's own widths (formats/h5ad_read.mojo THE WIDTHS): scipy's int32 indices and indptr, pandas'
+    # int8 codes
+    if b.field.dtype == FN_I32:
+        return Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+    if b.field.dtype == MEMBER_I8:
+        return Float64(Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+    if b.field.dtype == MEMBER_I16:
+        return Float64(Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[i]))
     return Float64(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[i]))
 
 
@@ -80,28 +90,86 @@ def _texts(b: ScdBuf, want: List[String], what: String) raises:
         _require(b.field.data[k] == joined[k], what + ": byte " + String(k) + " differs")
 
 
+def _stored_dtypes(mut doc: JsonDoc) raises -> Int:
+    """cases.json's `stored_dtypes` object (lane w675a): the numpy dtype each index, pointer and codes dataset has in
+    the file, recorded by generate.py from the file it wrote (its source note: anndata's write_cs, scipy, pandas)."""
+    var path = String(H5AD_FIXTURES) + "cases.json"
+    _require(isfile(path), path + " is absent")
+    var root = json_parse(doc, read_fixture_bytes(path))
+    var stored = json_member(doc, root, String("stored_dtypes"))
+    _require(stored >= 0, path + " records no stored_dtypes")
+    return stored
+
+
+def _stored(doc: JsonDoc, stored: Int, name: String) raises -> String:
+    var word = json_string(doc, json_member(doc, stored, name))
+    _require(word.byte_length() > 0, "cases.json's stored_dtypes names no " + name)
+    return word^
+
+
+def _served_index(word: String) raises -> Int:
+    """The dtype word read_h5ad serves for a sparse index or pointer stored as numpy dtype `word` (formats/h5ad_read.mojo
+    THE WIDTHS, written out here by hand: int32 / int64 as stored; the narrower integers int32; uint32 / uint64
+    int64)."""
+    if word == "int32" or word == "int8" or word == "uint8" or word == "int16" or word == "uint16":
+        return FN_I32
+    if word == "int64" or word == "uint32" or word == "uint64":
+        return FN_I64
+    raise Error("cases.json: an index stored as " + word + " has no served width")
+
+
+def _served_codes(word: String) raises -> Int:
+    """The dtype word read_h5ad serves for categorical codes stored as numpy dtype `word` (THE WIDTHS, by hand: the
+    signed widths as stored; uint8 int16, uint16 int32, uint32 / uint64 int64)."""
+    if word == "int8":
+        return MEMBER_I8
+    if word == "int16" or word == "uint8":
+        return MEMBER_I16
+    if word == "int32" or word == "uint16":
+        return FN_I32
+    if word == "int64" or word == "uint32" or word == "uint64":
+        return FN_I64
+    raise Error("cases.json: codes stored as " + word + " have no served width")
+
+
 def _csr(s: ScdState, slot: Int, key: String, data: List[Float64], indices: List[Float64],
-         indptr: List[Float64], rows: Int, cols: Int) raises:
+         indptr: List[Float64], rows: Int, cols: Int, doc: JsonDoc, stored: Int, path: String) raises:
     var at = _at(s, slot, key, "csr_matrix")
     _values(s.elements[at].data, data, key + ".data")
     _values(s.elements[at].indices, indices, key + ".indices")
     _values(s.elements[at].indptr, indptr, key + ".indptr")
     _require(s.elements[at].shape[0] == rows and s.elements[at].shape[1] == cols, key + "'s shape")
+    # lane w675 / w675a: the file's own width kept (anndata's write_cs stores the arrays' own dtypes and read_sparse
+    # returns them), as cases.json records the stored dtype
+    var want_indices = _served_index(_stored(doc, stored, path + ".indices"))
+    var want_indptr = _served_index(_stored(doc, stored, path + ".indptr"))
+    _require(s.elements[at].indices.field.dtype == want_indices, key + ".indices: dtype " + String(
+        s.elements[at].indices.field.dtype) + ", not " + String(want_indices) + " (stored " + _stored(doc, stored,
+        path + ".indices") + ")")
+    _require(s.elements[at].indptr.field.dtype == want_indptr, key + ".indptr: dtype " + String(
+        s.elements[at].indptr.field.dtype) + ", not " + String(want_indptr) + " (stored " + _stored(doc, stored,
+        path + ".indptr") + ")")
 
 
 def _check(name: String) raises:
     var s = _read(name)
+    var doc = JsonDoc()
+    var stored = _stored_dtypes(doc)
     _require(s.n_obs == 4 and s.n_vars == 3, name + ": n_obs 4 and n_vars 3")
     var xd: List[Float64] = [1, 2, 3, 4, 5, 6]
     var xi: List[Float64] = [0, 2, 2, 0, 1, 1]
     var xp: List[Float64] = [0, 2, 3, 5, 6]
-    _csr(s, SCD_SLOT_X, String(""), xd, xi, xp, 4, 3)
-    _csr(s, SCD_SLOT_LAYERS, String("counts"), xd, xi, xp, 4, 3)
+    _csr(s, SCD_SLOT_X, String(""), xd, xi, xp, 4, 3, doc, stored, String("X"))
+    _csr(s, SCD_SLOT_LAYERS, String("counts"), xd, xi, xp, 4, 3, doc, stored, String("layers/counts"))
     var oi: List[String] = [String("c0"), String("c1"), String("c2"), String("c3")]
     _texts(s.elements[_at(s, SCD_SLOT_OBS, String(""), "string-array")].data, oi, "obs's index")
     var ct = _at(s, SCD_SLOT_OBS, String("cell_type"), "categorical")
     var codes: List[Float64] = [0, 2, 0, 1]
     _values(s.elements[ct].data, codes, "cell_type's codes")
+    var codes_word = _stored(doc, stored, String("obs/cell_type.codes"))
+    var want_codes = _served_codes(codes_word)
+    _require(s.elements[ct].data.field.dtype == want_codes, "cell_type's codes: dtype " + String(
+        s.elements[ct].data.field.dtype) + ", not " + String(want_codes) + " (stored " + codes_word + ")")
     var cats: List[String] = [String("B"), String("NK"), String("T")]
     _texts(s.elements[ct].categories, cats, "cell_type's categories")
     _require(not s.elements[ct].ordered, "cell_type unordered")
@@ -129,7 +197,7 @@ def _check(name: String) raises:
     var cd: List[Float64] = [1, 1, 1, 1]
     var ci: List[Float64] = [1, 0, 3, 2]
     var cp: List[Float64] = [0, 1, 2, 3, 4]
-    _csr(s, SCD_SLOT_OBSP, String("connectivities"), cd, ci, cp, 4, 4)
+    _csr(s, SCD_SLOT_OBSP, String("connectivities"), cd, ci, cp, 4, 4, doc, stored, String("obsp/connectivities"))
     var eye: List[Float64] = [1, 0, 0, 0, 1, 0, 0, 0, 1]
     _values(s.elements[_at(s, SCD_SLOT_VARP, String("corr"), "array")].data, eye, "corr")
     var colors: List[String] = [String("#1f77b4"), String("#ff7f0e"), String("#2ca02c")]

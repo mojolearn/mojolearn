@@ -1,0 +1,12 @@
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -3427,6 +3427,6 @@
+         linalg_fn_field(a, String("exponents"), MEMBER_I32, se, _copy_bytes(a[LINALG_FN_IN0 + 1], se[0] * 4))
+     var shape_words = List[UInt8](length=16, fill=UInt8(0))
+     var sw = _I64P(unsafe_from_address=Int(shape_words.unsafe_ptr()))
+-    sw[0] = Int64(shape[0])
+-    sw[1] = Int64(shape[1])
++    sw[0] = Int64(shape[1])  # SABOTAGE low-weight-shape-swapped (lane w654b): the weight's shape field answers (cols, rows) (host work, both columns)
++    sw[1] = Int64(shape[0])
+     linalg_fn_field(a, String("shape"), MEMBER_I64, [2], shape_words^)
+     linalg_fn_text(a, String("format"), _format_name(kind))

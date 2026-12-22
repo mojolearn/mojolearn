@@ -175,6 +175,8 @@ from checks.numerics import identical_mul64, identical_log64
 from x_linear.lars import LARS_RECORD_B, lars_path_words
 from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
+from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
+from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
 from x_decomp.ops import FP, IP
 from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
 from core.base_helpers_calls import base_gather_rows_bytes
@@ -199,6 +201,7 @@ from core.member_abi import (
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -341,7 +344,7 @@ def xl_member_param_count(kind: Int) -> Int:
     if kind == XL_MEMBER_RIDGE_CV:
         return 5  # + the A alphas (word 4)
     if kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV:
-        return 10  # + the L ratios (word 9) and, when explicit, the G alphas (word 7)
+        return 12  # + the L ratios (word 9) and, when explicit, the G alphas (word 7); lane w689: + selection, seed
     if kind == XL_MEMBER_LOGISTIC_CV:
         return 7  # + the C values (word 6)
     if kind == XL_MEMBER_ISOTONIC:
@@ -684,6 +687,38 @@ def _keep_block(slot: _SlotP, result: List[Float32], d: Int):
     slot[].features = d
 
 
+#: warm_start (lane w659): the FIT option word 0 of PoissonRegressor, GammaRegressor, TweedieRegressor and
+#: HuberRegressor (core/schema/xlinear.json "pack": {"fit_option": 0}), read by core/member_history.mojo
+#: `history_asked` (the one FIT option word reader); no other kind of this member sends fit options
+comptime _FIT_OPTION_WARM = 0
+
+
+def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, estimator: String) raises -> List[Float64]:
+    """The warm start's words for the GLM kinds (0-2) and HuberRegressor (3), empty for a cold start (no option, an
+    unfitted state, any other kind). scikit-learn 1.9.1: the GLMs start L-BFGS at (coef_, intercept_) (coef_ alone
+    without an intercept), Huber at (coef_, intercept_, scale_); here the GLM words are [coef | intercept, 0 without
+    one] (x_linear/glm_host.mojo's d + 1 start words) and Huber's [coef | intercept with fit_intercept | log(scale_)]
+    (huber_fit's theta, whose last word is the log of the scale; the log is pinned, `identical_log64`, so every
+    column starts from the same word). A fitted state of another feature count is refused (scikit-learn's minimizer
+    fails on the shape). Once per fit; the loop is over the coefficients."""
+    var words = List[Float64]()
+    if kind > XL_MEMBER_HUBER or not slot[].fitted or not history_asked(call, _FIT_OPTION_WARM):
+        return words^
+    if slot[].features != d or len(slot[].block) < d or len(slot[].scalars) < 2:
+        raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)
+            + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")
+    words.reserve(d + 2)
+    for j in range(d):  # driver-loop: over the coefficients (model structure), once per warm fit
+        words.append(Float64(slot[].block[j]))
+    if kind == XL_MEMBER_HUBER:
+        if fi:
+            words.append(slot[].scalars[0])
+        words.append(identical_log64(slot[].scalars[1]))
+    else:
+        words.append(slot[].scalars[0] if fi else 0.0)
+    return words^
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     var kind = _kind(slot)
@@ -715,6 +750,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var y_size = n * (1 + has_sw)
     var p = slot[].params.copy()
     var intercept = 1 if p[1] != 0.0 else 0
+    # warm_start (lane w659; PoissonRegressor, GammaRegressor, TweedieRegressor, HuberRegressor): the FIT option word
+    # 0, read once per fit, the start taken from the state before it is forgotten (empty: the cold start)
+    var start = _warm_start_words(slot, call, kind, d, intercept == 1, estimator)
+    var warm = 1 if len(start) > 0 else 0
     slot[].forget()
     if kind == XL_MEMBER_ISOTONIC:
         _isotonic_fit(slot, call, p, n, y, y_size, has_sw)
@@ -726,8 +765,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         # The request words of bindings/x_linear_regressors_unpack.mojo
         # `xl_fit_huber_unpack`; the outlier flags come from the same session.
         var width = d + 2 if intercept == 1 else d + 1
-        var ip: List[Int] = [Int(p[2]), intercept, has_sw]
+        var ip: List[Int] = [Int(p[2]), intercept, has_sw, warm]
         var fp: List[Float64] = [p[3], p[4], p[5]]
+        fp.extend(start.copy())  # lane w659: the warm start's `width` words after the three (none for a cold fit)
         var result = List[Float32](length=d + 4 + width, fill=0.0)
         var flags = List[UInt8](length=n, fill=0)
         var request = XlFitRequest(call[].route.entry.call, ALGO_HUBER, call[].x.data, n * d, n, d, y, y_size, ip^,
@@ -759,8 +799,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         return
     # GLM: the request words of `xl_fit_glm_unpack`.
     var m = d + 1
-    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw]
+    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm]
     var fp: List[Float64] = [p[4], p[5], p[6]]
+    fp.extend(start^)  # lane w659: the warm start's d + 1 words after the three (none for a cold fit)
     var result = List[Float32](length=d + 3, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_GLM, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
         d + 3, 3 * n + m * m + 3 * m, 1, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -1329,8 +1370,12 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     ip[5] = 1 if explicit else 0
     ip[6] = 1 if p[5] != 0.0 else 0
     ip[7] = weighted
-    var fp: List[Float64] = [p[3], p[4]]
     var listed = ratios + (grid if explicit else 0)
+    # lane w689 (scikit-learn's selection='random' and random_state): the member's last two words, after the
+    # l1_ratios and the alphas (x_linear/xlinear_schema.mojo's finish), read once per fit
+    ip[ECV_IP_RANDOM] = 1 if p[10 + listed] != 0.0 else 0
+    ip[ECV_IP_SEED] = Int(cd_seed_word(Int(p[11 + listed])))  # the low 32 bits as a signed word (an Int32 request)
+    var fp: List[Float64] = [p[3], p[4]]
     for i in range(listed):  # driver-loop: over the l1_ratio and alpha grids
         fp.append(p[10 + i])
     var paths = ratios * grid
@@ -3558,7 +3603,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if kind == XL_MEMBER_RIDGE_CV and call[].param_count >= 5:
             count = 5 + Int(words[4])
         if _enetcv(kind) and call[].param_count >= 10:
-            count = 10 + Int(words[9]) + (Int(words[7]) if words[8] != 0.0 else 0)
+            # lane w689: + selection and random_state, the last two words (x_linear/xlinear_schema.mojo's finish)
+            count = 10 + Int(words[9]) + (Int(words[7]) if words[8] != 0.0 else 0) + 2
         if kind == XL_MEMBER_LOGISTIC_CV and call[].param_count >= 7:
             count = 7 + Int(words[6])
         if kind == XL_MEMBER_RIDGE_CLASSIFIER_CV and call[].param_count >= 5:

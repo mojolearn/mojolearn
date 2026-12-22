@@ -30,7 +30,7 @@ library by default; `mojolearn_column()` says which).
 |---|---|---|---|---|
 | `rand_forest()` | classification | `random_forest_classifier()` | `trees` -> `n_estimators`; `mtry` -> `max_features` (a count of columns); `min_n` -> `min_samples_split` | `class`, `prob` |
 | `rand_forest()` | regression | `random_forest_regressor()` | as above | `numeric` |
-| `decision_tree()` | classification | `decision_tree_classifier()` | `tree_depth` -> `max_depth`; `min_n` -> `min_samples_split`; `cost_complexity`: 0 only | `class`, `prob` |
+| `decision_tree()` | classification | `decision_tree_classifier()` | `tree_depth` -> `max_depth`; `min_n` -> `min_samples_split`; `cost_complexity` -> `ccp_alpha` | `class`, `prob` |
 | `decision_tree()` | regression | `decision_tree_regressor()` | as above | `numeric` |
 | `linear_reg()` | regression | `linear_regression()`, or `elastic_net()` when `penalty` is above 0 | `penalty` -> `alpha`; `mixture` -> `l1_ratio` | `numeric` |
 | `logistic_reg()` | classification | `logistic_regression()` | `penalty` -> `C = 1 / penalty` (`penalty = 0`: no penalty); `mixture` -> `penalty = "l2"` (0), `"l1"` (1) or `"elasticnet"` with `l1_ratio = mixture` | `class`, `prob` |
@@ -64,7 +64,8 @@ Notes on the arguments:
 - `mlp(penalty)` is the L2 strength `alpha` of scikit-learn's MLP. The estimator has no dropout: `dropout` other
   than 0 is refused.
 - `margin` is the width of the regression tube (`epsilon`) and is refused for a classifier.
-- The trees have no cost-complexity pruning: `decision_tree(cost_complexity)` other than 0 is refused.
+- `decision_tree(cost_complexity)` is scikit-learn's `ccp_alpha` (minimal cost-complexity pruning, on the scale of
+  the weighted impurity, not rpart's `cp` relative to the root's error).
   `boost_tree()` has no `mojolearn` engine.
 - Every other parameter of the estimator is given to `set_engine()` by its own name, for example
   `set_engine("mojolearn", criterion = "entropy", max_depth = 8)`. A parsnip argument and its estimator spelling

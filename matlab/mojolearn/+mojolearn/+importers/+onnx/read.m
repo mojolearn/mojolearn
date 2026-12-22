@@ -2,7 +2,7 @@ function varargout = read(varargin)
 %READ  Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.
 %   [graph] = mojolearn.importers.onnx.read(path, binding, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     path: The ONNX model file (str, required).
+%     path: The ONNX model file. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx') is read from the package's models directory (str, required).
 %     binding: Accepted for compatibility and not used: the library's own reader reads the file (int|float|bool|str|None|tuple|list|dict, default null).
 %   Outputs, in this order: graph
 %

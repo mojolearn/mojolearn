@@ -1,6 +1,6 @@
 function varargout = shared_neighbors_graph(varargin)
 %SHARED_NEIGHBORS_GRAPH  Shared-nearest-neighbor graph of a kNN graph (Seurat's FindNeighbors / ComputeSNN): Jaccard-weighted, pruned below prune_snn.
-%   [graph] = mojolearn.shared_neighbors_graph(knn, prune_snn, numeric_mode, Name, Value, ...)
+%   [graph] = mojolearn.shared_neighbors_graph(knn, prune_snn, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     knn: an array (I32).
 %     prune_snn: Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value (float|int|bool|str, default 0.06666666666666667).

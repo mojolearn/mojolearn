@@ -36,6 +36,10 @@ live_states() = ccall(ML.Libdl.dlsym(ML._LIB[], :stub_live_states), Int64, ())
 
 echo(; arrays = NamedTuple(), values = NamedTuple()) = stubcall("stub.echo"; arrays, values)
 
+# lane w687: a DLPack deleter that counts its calls (a C function pointer: @cfunction of a top-level function)
+const _DLPACK_DELETED = Ref(0)
+_dlpack_count_delete(::Ptr{Cvoid}) = (_DLPACK_DELETED[] += 1; nothing)
+
 function line(record::AbstractString, head::AbstractString)
     for l in split(record, '\n')
         startswith(l, head * " ") && return String(l)
@@ -166,8 +170,10 @@ end
         @test live_states() == before - 1
     end
 
-    # THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype
-    # must reach it in its word (every Julia array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+    # THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane
+    # w691, ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's
+    # element dtype from its descriptor as the core does (every Julia array is described: its bare
+    # MOJOLEARN_LAYOUT_STRIDED word was read as float32; this runtime's copy of the words is deleted)
     @testset "the sizing call carries each array's dtype" begin
         for (a, word, shape) in ((Bool[1 0 1; 0 1 1], "BOOL", "rank=2 shape=2x3"), ([1.0, 2.0, 3.0, 4.0], "F64", "rank=1 shape=4"),
                                  (Float16[1, 2], "F16", "rank=1 shape=2"), (view([1.0 2.0 3.0; 4.0 5.0 6.0], :, 1:2:3), "F64", "rank=2 shape=2x2"))
@@ -309,6 +315,31 @@ end
                                                          block = ["weights" => w])
         @test live_states() == before
     end
+    @testset "a DLPack tensor goes into a block as itself and is freed once (lane w687)" begin
+        # a CPU DLPack 0.x tensor (kDLCPU: the same entry the core serves for a CUDA / ROCm one) laid out in Julia
+        # memory under the standard's layout: data, device (type 1, id 0), ndim | dtype (kDLFloat 32 bits, 1 lane),
+        # shape, strides NULL, byte_offset 0, manager_ctx, deleter
+        T = ML.Estimator{:StubBlock}
+        w = Float32[1, 2, 3, 4]
+        shape = Int64[2, 2]
+        deleted = _DLPACK_DELETED
+        deleted[] = 0
+        del = @cfunction(_dlpack_count_delete, Cvoid, (Ptr{Cvoid},))
+        words = Int64[Int64(UInt(pointer(w))), Int64(1), Int64(2) | (Int64(2) << 32) | (Int64(32) << 40) | (Int64(1) << 48),
+                      Int64(UInt(pointer(shape))), 0, 0, 0, Int64(UInt(del))]
+        GC.@preserve w shape words begin
+            owner = ML.DLPackOwner(Ptr{Cvoid}(pointer(words)))
+            m = ML._construct_any(T, "StubBlock", String[], NamedTuple(), NamedTuple(); block = ["weights" => owner])
+            lw = line(last_call(), "array weights")
+            @test occursin("layout=dlpack", lw) && occursin("dtype=F32", lw) && occursin("shape=2x2", lw) &&
+                  occursin("sum=10", lw)
+            @test deleted[] == 0  # borrowed for the call: the core never calls the deleter
+            close(m)
+            close(owner)
+            close(owner)  # a second close does nothing
+            @test deleted[] == 1
+        end
+    end
 end
 
 # ---- THE ADAPTER'S OWN PACKING, moved from the deleted test/testsets.jl (no core call, no library: what Julia builds
@@ -445,11 +476,11 @@ end
     @test data === p && dtype == (Mojolearn._DTYPE_F32 | Mojolearn._ARRAY_INOUT)
 end
 
-# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
-@testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
+# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 9)
+@testset "notice categories 1 .. 9 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning, OptimizeWarning)" begin
     @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
                                            :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
-                                           :NumericProfileSpeedWarning, :FitFailedWarning)
+                                           :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning)
 end
 
 
@@ -492,4 +523,22 @@ end
     end
     @test getfield(m, :fitted)
     close(m)
+end
+
+# audit w656a (SCIPY_NUMPY_ALIGNMENT T9): a frozen distribution's method makes exactly the C call of its function form
+# with the held arguments (the same record), so its answer is that call's, bit for bit; a held shape parameter too
+@testset "a frozen distribution makes its function form's call" begin
+    x = [0.0, 1.0, 2.0]
+    ML.StatsNorm.cdf(x; loc = [1.0], scale = [2.0])
+    want = last_call()
+    d = ML.StatsNorm.Frozen(; loc = [1.0], scale = [2.0])
+    ML.StatsNorm.cdf(d, x)
+    @test last_call() == want
+    @test startswith(want, "function stats.norm.cdf\n")
+    ML.StatsT.logsf(x, [3.0]; loc = [0.5])
+    want = last_call()
+    ML.StatsT.logsf(ML.StatsT.Frozen([3.0]; loc = [0.5]), x)
+    @test last_call() == want
+    @test startswith(want, "function stats.t.logsf\n")
+    @test_throws MethodError ML.StatsNorm.Frozen(; locc = [1.0])  # a wrong name refused at construction
 end

@@ -53,8 +53,8 @@ def cases(language, offered_function=None, offered_estimator=None):
         # a language whose stated fact is that it lends no writable array (expected_calls.json "language_facts", from
         # src/capi/tests/stand_in/language_facts.json with its reason) sends no in-place output: that array's line is
         # not expected of it
-        # (lane w682a: the fact is about OPTIONAL in-place outputs only, out=; a required in-place array is sent by
-        # every language, C++'s through its writable mojolearn::InOut)
+        # (lanes w620c, w682a: the fact is about OPTIONAL in-place outputs only, out=; a required in-place array,
+        # clip_grad_norm_'s grads, is sent by every language, C++'s through its writable mojolearn::InOut)
         dropped = {a["name"] for a in c["arrays"] if a.get("inplace") and a.get("optional")
                    and facts.get("optional_in_place_outputs") is False}
         arrays = [a for a in c["arrays"] if a["name"] not in dropped]

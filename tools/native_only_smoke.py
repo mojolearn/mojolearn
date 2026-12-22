@@ -54,6 +54,7 @@ def closure(root, source):
     root = root.resolve()
     todo = [root / source]
     seen, errors = {}, []
+    listings = {}  # bincache._names_in: the tree does not change while this walk reads it
     while todo:
         path = todo.pop().resolve()
         if path in seen:
@@ -68,7 +69,8 @@ def closure(root, source):
             if module == "python" or module.startswith(("python.", "std.python")):
                 errors.append(f"{relative}: Python dependency {module}")
             # the import roots: src/ (the Mojo import root, 2026-12-09) and the repository root (bench/, packaging/)
-            dependencies = bincache.resolve(module, names, path, [root / "src", root])
+            # one directory listing per directory for this walk (lane w645: listed again for every import before)
+            dependencies = bincache.resolve(module, names, path, [root / "src", root], listings)
             if dependencies is None:
                 errors.append(f"{relative}: unresolved import {module}")
             else:

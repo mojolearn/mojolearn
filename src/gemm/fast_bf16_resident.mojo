@@ -31,8 +31,8 @@ the operand traffic and on the half-precision instruction.
   - THE PUBLIC BOUNDARY: FP32. `bf16_resident_product` writes an FP32 output from FP32 accumulation; the last
     product of a chain and every result a caller downloads use it.
 
-WHAT IS RELAXED. Each operand is rounded to bfloat16 (8 significant bits) by round to nearest even with subnormals
-flushed (checks/numerics.mojo::f32_to_bf16_bits_rne, contract L-2): relative error at most 2^-9 per operand. The
+WHAT IS RELAXED. Each operand is rounded to bfloat16 (8 significant bits) by round to nearest even, subnormals
+included (checks/numerics.mojo::f32_to_bf16_bits_rne, contract L-2): relative error at most 2^-9 per operand. The
 unit multiplies the rounded operands exactly and accumulates in FP32. For one cell c = sum_k a_k b_k:
 
     |c_bf16 - c_fp32|  <=  (2 * 2^-9 + 2^-18) * sum_k |a_k b_k|  +  the FP32 accumulation difference

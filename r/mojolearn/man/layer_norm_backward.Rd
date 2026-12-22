@@ -5,7 +5,7 @@
 \description{Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.}
 \usage{
 layer_norm_backward(dy, x, normalized_shape = NULL, weight = NULL, bias = NULL,
-    eps = 1e-05, numeric_mode = NULL, ..., device = NULL)
+    eps = 1e-05, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{dy}{an array (F32).}

@@ -1,0 +1,320 @@
+schema_file	line	estimator	parameter	reference_meaning	class	decision
+bayes.json	43	MCMC	postprocess_fn	Python callable transforming samples	D	keep refused: a Python callable; the core never calls back into Python (the constrained draws are returned as they are)
+bayes.json	365	HMC	dense_mass	full mass-matrix adaptation	B	implement later (dense mass-matrix adaptation of the HMC step); refused until then
+bayes.json	402	NUTS	dense_mass	full mass-matrix adaptation	B	implement later, with HMC.dense_mass (one body)
+biomed.json	73	CoxTimeVaryingFitter	show_progress	print Newton iterations	C	accept: prints nothing, does not change the result
+biomed.json	82	CoxTimeVaryingFitter	initial_point	Newton starting coefficients	B	implement later (starting point of the Newton solve)
+biomed.json	85	CoxTimeVaryingFitter	formula	patsy formula for covariates	B	implement later (formula parsing in the core); refused until then
+biomed.json	88	CoxTimeVaryingFitter	fit_options	Newton step and tolerance dict	B	implement later (step_size, precision, max_steps of lifelines' Newton)
+cd.json	45	ElasticNet	positive	constrain coefficients nonnegative	A	DONE lane w643: the soft-threshold's floor of every sweep kernel and the host column, the signed dual norm (solver/impl/cd.mojo cd_l1_floor, cd_gap_value; solver/host/cd_oracle.mojo); verify identity.cd-positive.gram / .rows; arms w643-cd-positive-floor-device / -host
+cd.json	51	ElasticNet	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/cd_member.mojo through core/member_history.mojo history_asked; lane w659a: the start's gap is checked before the first sweep, so a converged warm refit reports n_iter_ 0 as scikit-learn's does), the solver request's tenth word, one upload of the start (solver/estimator.mojo cd_fit_host) and the start state of every route (solver/impl/cd.mojo cd_warm_residual: row sweeps, IDENTICAL Gram q, fast grid c, fast multi-device q; solver/host/cd_oracle.mojo); another feature count refused (ValueError); verify identity.cd-warm-start.rows / .gram / .weighted; arms w659-cd-warm-start-device / -host
+cd.json	57	ElasticNet	precompute	use a Gram matrix	A	DONE lane w643b: word 8 (CD member 9 words, solver request ninth word); solver/impl/cd_gram_rule.mojo cd_idn_gram_shape(..., precompute), the one route rule of device and host column; verify identity.cd-precompute.*; a Gram matrix given as an array is not taken (owed). Audit w643a: three-valued (0 False never a Gram route, as scikit-learn; 1 True, refused above the kernel's 256 columns by cd_precompute_refusal; 2 'auto', the default here, the work rule); arms w643b-cd-precompute-rule, w643a-cd-precompute-false; owed: in fast mode on one NVIDIA / AMD device True takes the row sweeps (no fast Gram sweeps there)
+cd.json	63	ElasticNet	copy_X	copy X, else may overwrite	C	accept: the caller's X is never written (scikit-learn says "may be overwritten"); does not change the result
+cd.json	135	Lasso	positive	constrain coefficients nonnegative	A	DONE lane w643, with ElasticNet.positive (one body)
+cd.json	141	Lasso	warm_start	start from previous coef_	A	DONE lane w659 with ElasticNet.warm_start (the same member and solver; member case w659_lasso_warm_start_continues)
+cd.json	147	Lasso	precompute	use a Gram matrix	A	DONE lane w643b, with ElasticNet.precompute (one body)
+cd.json	153	Lasso	copy_X	copy X, else may overwrite	C	accept: as ElasticNet.copy_X
+cd.json	30	ElasticNet	selection	'random': a coordinate drawn at random each step	A	DONE lane w689: word 6 = 1 (the solver request's shuffle word) with random_state word 9 (its eleventh word); the one draw solver/impl/cd_selection.mojo (Philox, uniform with replacement, Mojolearn's own stream) on every route of solver/impl/cd.mojo (the Gram kernels' RANDOM instantiation, the per-epoch refill of the in-place row sweeps, the fast grid and multi-device forms) and the host column (solver/host/cd_oracle.mojo cd_oracle_fit[RANDOM]); verify core/schema/verify_lanes.d/cd_selection_random.json, arms w689-cd-random-*
+cd.json	132	Lasso	selection	'random': a coordinate drawn at random each step	A	DONE lane w689, with ElasticNet.selection (one body)
+xlinear.json	390	LassoCV	selection	'random': a coordinate drawn at random each step	A	DONE lane w689: words 12 / 13 (moved last by x_linear/xlinear_schema.mojo's finish), the path request's ip[10] / ip[11] (x_linear/cd.mojo ECV_IP_RANDOM / ECV_IP_SEED); solver/impl/cd_gram_rows.mojo's RANDOM instantiation, call = the alpha's index, on the host and the device grid
+xlinear.json	431	ElasticNetCV	selection	'random': a coordinate drawn at random each step	A	DONE lane w689, with LassoCV.selection (one body)
+functions/linear_model.json	140	lasso_path	selection	'random': a coordinate drawn at random each step	A	DONE lane w689: ints 15 / 16, the path request's ip[10] / ip[11] (x_linear/linear_fn_entry.mojo _op_cd_path), each alpha its own draws
+functions/linear_model.json	181	enet_path	selection	'random': a coordinate drawn at random each step	A	DONE lane w689, with lasso_path.selection
+multitask.json	49	MultiTaskElasticNet	selection	'random': a feature drawn at random each step	A	DONE lane w689: words 6 / 7 (x_linear/linext_words.mojo LX_MT_WORDS 8), the problem descriptor's MT_FLAG_RANDOM and seed word (x_linear/linext_mt.mojo MT_DESC 7); the block coordinate of solver/impl/cd_gram_rows.mojo's RANDOM instantiation on the host team of one and the device block teams
+multitask.json	117	MultiTaskLasso	selection	'random': a feature drawn at random each step	A	DONE lane w689, with MultiTaskElasticNet.selection
+multitask.json	208	MultiTaskElasticNetCV	selection	'random': a feature drawn at random each step	A	DONE lane w689: words 10 / 11 (LX_MTCV_WORDS 12, the tails after them), every problem descriptor (each fold's path, the refit)
+multitask.json	293	MultiTaskLassoCV	selection	'random': a feature drawn at random each step	A	DONE lane w689, with MultiTaskElasticNetCV.selection
+compose.json	27	FeatureUnion	verbose	print fit times per step	C	accept: prints nothing, does not change the result
+compose.json	77	ColumnTransformer	verbose	print fit times per transformer	C	accept: prints nothing, does not change the result
+compose.json	154	TransformedTargetRegressor	func	Python callable target transform	D	keep refused: a Python callable; native alternative transformer= (a fitted Mojolearn transformer)
+compose.json	158	TransformedTargetRegressor	inverse_func	Python callable inverse transform	D	keep refused: as func
+cross_vendor.json	93	Coordinator	on_step	Python callback per step	D	keep refused: a Python callback; the step history is returned instead
+cross_vendor.json	219	Worker	on_commit	Python callback per commit	D	keep refused: a Python callback
+density.json	66	KernelDensity	atol	absolute tolerance of tree estimate	C	accept: the estimate is computed exactly, which meets every tolerance; validated >= 0 as scikit-learn does
+density.json	77	KernelDensity	rtol	relative tolerance of tree estimate	C	accept: as atol
+density.json	88	KernelDensity	breadth_first	tree traversal order	C	accept: no tree is traversed; does not change the result
+density.json	99	KernelDensity	leaf_size	tree leaf size	C	accept: no tree is built; does not change the result; validated >= 1
+density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
+discriminant.json	103	LinearDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement (E7: a Mojolearn covariance estimator's covariance_ in place of the empirical one)
+discriminant.json	435	QuadraticDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement with LDA's (one body)
+ensemble_vote.json	28	VotingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	97	VotingRegressor	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	156	StackingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	236	StackingRegressor	verbose	print member fit times	C	accept: prints nothing, does not change the result
+ensemble_vote.json	305	OneVsRestClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
+extra_trees.json	133	ExtraTreesClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+extra_trees.json	150	ExtraTreesClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
+extra_trees.json	482	ExtraTreesClassifier	monotonic_cst	per-feature monotonic constraints	A	REFUSED, route not built (lane w652): the ExtraTrees builder's integer-keyed candidate kernels (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235) and its device-resident level loop (`EtDeviceLoop` :6677) with its host twin (host_builder.mojo) need their own constrained variant and per-node bounds; the refusal names the route and the classes that take it. Owed: the ExtraTrees constrained builder (also DecisionTree*(splitter='random'), which the member refuses in its words)
+extra_trees.json	739	ExtraTreesRegressor	n_jobs	parallel tree jobs	C	accept: as ExtraTreesClassifier.n_jobs
+extra_trees.json	756	ExtraTreesRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
+extra_trees.json	1066	ExtraTreesRegressor	monotonic_cst	per-feature monotonic constraints	A	REFUSED, route not built (lane w652): as ExtraTreesClassifier.monotonic_cst
+feature_extraction_text.json	22	CountVectorizer	preprocessor	Python callable preprocessing	D	keep refused: a Python callable; native alternatives lowercase=, strip_accents=
+feature_extraction_text.json	23	CountVectorizer	tokenizer	Python callable tokenizer	D	keep refused: a Python callable; native alternative token_pattern=
+feature_extraction_text.json	78	TfidfVectorizer	preprocessor	Python callable preprocessing	D	keep refused: as CountVectorizer.preprocessor
+feature_extraction_text.json	79	TfidfVectorizer	tokenizer	Python callable tokenizer	D	keep refused: as CountVectorizer.tokenizer
+feature_extraction_text.json	139	HashingVectorizer	preprocessor	Python callable preprocessing	D	keep refused: as CountVectorizer.preprocessor
+feature_extraction_text.json	140	HashingVectorizer	tokenizer	Python callable tokenizer	D	keep refused: as CountVectorizer.tokenizer
+feature_extraction_text.json	272	DictVectorizer	dict_type	Python mapping type for vocabulary	D	keep refused: a Python type object; vocabulary_ is a plain mapping
+forecast.json	27	ARIMA	verbose	cuML log level	C	accept: prints nothing, does not change the result
+forecast.json	28	ARIMA	output_type	cuML array container type	C	keep refused: accepting 'cupy' or 'cudf' and returning another container would lie; results are Mojolearn arrays
+forecast_seq.json	30	AutoTheta	level	prediction interval levels	B	implement later (statsforecast intervals for the theta family); refused until then
+forecast_seq.json	31	AutoTheta	level	prediction interval levels	B	as the row above (forecast method)
+forecast_seq.json	63	Theta	level	prediction interval levels	B	as AutoTheta.level (one body)
+forecast_seq.json	64	Theta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	96	OptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	97	OptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	129	DynamicTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	130	DynamicTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	162	DynamicOptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	163	DynamicOptimizedTheta	level	prediction interval levels	B	as AutoTheta.level
+forecast_seq.json	195	ETS	level	prediction interval levels	B	implement later (ETS intervals)
+forecast_seq.json	196	ETS	level	prediction interval levels	B	as the row above
+forecast_x.json	25	CrostonClassic	level	prediction interval levels	B	implement later (statsforecast's Croston intervals); refused until then
+forecast_x.json	29	CrostonClassic	level	prediction interval levels	B	as the row above
+forecast_x.json	30	CrostonClassic	fitted	return in-sample fitted values	B	implement later (the in-sample one-step forecasts)
+forecast_x.json	55	CrostonOptimized	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	59	CrostonOptimized	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	60	CrostonOptimized	fitted	return in-sample fitted values	B	as CrostonClassic.fitted
+forecast_x.json	85	CrostonSBA	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	89	CrostonSBA	level	prediction interval levels	B	as CrostonClassic.level
+forecast_x.json	90	CrostonSBA	fitted	return in-sample fitted values	B	as CrostonClassic.fitted
+forecast_x.json	162	VAR	exog	exogenous regressors	B	implement later (statsmodels VAR exog columns in the least-squares design)
+forecast_x.json	170	VAR	ic	lag order by criterion	B	implement later (aic/bic/hqic/fpe lag selection)
+forecast_x.json	342	AutoARIMA	level	prediction interval levels	B	implement later (AutoARIMA intervals)
+forecast_x.json	346	AutoARIMA	level	prediction interval levels	B	as the row above
+forest.json	243	RandomForestClassifier	warm_start	add trees to fitted forest	A	DONE lane w665 (with RandomForestRegressor, ExtraTreesClassifier / Regressor, RandomTreesEmbedding): NEW parameter slot 6 (the request's max_features fraction slot, free in the NEW words; a fit option word has no fixed index past the class_weight table and the monotonic constraints), read once per fit by ensemble/forest_member_run.mojo `_warm_asked`; `_warm_plan` (scikit-learn's ValueError for fewer trees, its UserWarning and no tree for the same count, MEMBER_NOTICE_WARM_NO_TREES; refusals: another feature / class / output count, no importance accumulator (a forest made from its arrays, or a model file written without it), oob_score=True with new trees on the RF layout); the new trees from tree index len(estimators_) on through the request's tree start (the tree-ID shards' rule, both builders), joined behind the kept ones (`_join_trees`); feature_importances_ over every tree: audit w665a replaced the kept split gains (8 bytes a node for every forest's life, carried under MEMBER_HELD_CARRY) by the importance accumulator (`imp_acc`, one soft binary64 word a feature, formed by the first importances fold, which drops the gains as before): the new trees' gains folded onto it in tree order (ensemble/forest_importance_body.mojo `forest_importances_fold`), a cold fit's words; it travels in the index walk (FM_BLOCK_IMP_ACC: set_params carries it, as every block) and in the model file (`importance_accumulator`, optional on read), so a saved and loaded forest grows too; verify identity.warm-start.* (the regressors' lanes digest the fitted state), member cases w665_*, fault arms w665-warm-tree-index / -drop-kept / -imp-acc. OWED: oob_score=True with new trees on the RF layout. The missing piece, exactly: the RF image forms its out-of-bag outputs inside its fit and refuses a tree start with oob (ensemble/randomforest.mojo:2988, ensemble/mojolearn_rf_host_run.mojo:510 / 572 / 660); the ExtraTrees pass after the fit (`_et_oob`: ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo `forest_et_oob_device`) draws each tree's in-bag rows as `uniform_int_host(row_sample_seed(seed, tree))`, while the RF trees draw theirs as ensemble/host/rf_oracle.mojo `host_sampled_rows(seed, tree, ...)` (host_seed_tree and the per-index generator, the device RowSampler's kernel): the pass needs the RF draw as a compile-time variant of its mask step on both columns (host: host_sampled_rows per tree; device: the RowSampler's draw into the mask), then `rf_host_oob_masked` / the device body over the joined forest unchanged, and a proof that its masks are the image's stored bootstrap masks so a warm fit's oob_score_ is a cold fit's
+forest.json	260	RandomForestClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b: fit option word 0, ensemble/forest_member_run.mojo `_ccp_prune` (one task a tree) after the export; verify identity.ccp-alpha.*; one output; oob_score=True with it refused. Audit w643a, the three refusals scikit-learn serves, each owed with its missing piece: (1) a multi-output y: the export keeps one output's node moments (owed: each output's class weights / sums per node); (2) RandomForest oob_score=True: scikit-learn's _set_oob_score_and_attributes runs on the PRUNED trees, ours is formed inside the RF fit before the export (owed: the RF draws' in-bag masks regenerated after the pruning and the RF out-of-bag body run over the pruned forest, as `_et_oob` does for ExtraTrees, whose oob already runs after the pruning); (3) see RandomForestRegressor
+forest.json	300	RandomForestClassifier	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeClassifier.monotonic_cst (binary only, scikit-learn's refusal)
+forest.json	317	RandomForestClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+forest.json	334	RandomForestClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
+forest.json	980	RandomForestRegressor	warm_start	add trees to fitted forest	A	DONE lane w665 with RandomForestClassifier.warm_start (slot 6)
+forest.json	997	RandomForestRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with RandomForestClassifier.ccp_alpha (squared_error only: the fit keeps no sums of log y for the other criteria' impurity). Audit w643a: owed for criterion='poisson' (scikit-learn serves it): each node's sum of w y log y, written by the export's node loop beside the moments (the leaf pass has the rows), so `_node_impurity` can form the half Poisson deviance; friedman_mse and absolute_error are refused as criteria altogether; gamma / inverse_gaussian are not scikit-learn's
+forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeRegressor.monotonic_cst
+forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
+forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
+gbdt.json	79	GradientBoosting	subgroup_id	CatBoost ranking group ids	B	implement later with CatBoost's ranking losses (no loss reads it today)
+gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	implement later (a split floor in the stage tree's split search)
+gbdt.json	135	GradientBoostingClassifier	verbose	print stage progress	C	accept: prints nothing, does not change the result
+gbdt.json	137	GradientBoostingClassifier	warm_start	add stages to fitted model	A	implement (E1: continue boosting from the fitted stages)
+gbdt.json	141	GradientBoostingClassifier	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body, per stage tree
+gbdt.json	201	GradientBoostingRegressor	min_impurity_decrease	minimum split gain	B	as GradientBoostingClassifier.min_impurity_decrease
+gbdt.json	206	GradientBoostingRegressor	verbose	print stage progress	C	accept: prints nothing, does not change the result
+gbdt.json	208	GradientBoostingRegressor	warm_start	add stages to fitted model	A	implement with GradientBoostingClassifier.warm_start
+gbdt.json	212	GradientBoostingRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
+gbdt.json	267	HistGradientBoostingClassifier	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	273	HistGradientBoostingClassifier	verbose	print iteration progress	C	accept: prints nothing, does not change the result
+gbdt.json	330	HistGradientBoostingRegressor	warm_start	add iterations to fitted model	A	implement with the boosting warm_start
+gbdt.json	336	HistGradientBoostingRegressor	verbose	print iteration progress	C	accept: prints nothing, does not change the result
+geostat.json	127	SimpleKriging	variogram_function	Python callable variogram	D	keep refused: a Python callable; native alternative variogram_model= by name with variogram_parameters=
+geostat.json	131	SimpleKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	134	SimpleKriging	enable_plotting	plot the variogram	C	keep refused: nothing is plotted (plotting is not planned); accepting True would lie
+geostat.json	137	SimpleKriging	enable_statistics	compute Q1, Q2, cR statistics	B	implement later (PyKrige's cross-validation statistics)
+geostat.json	140	SimpleKriging	pseudo_inv	pseudo-inverse kriging solve	B	implement later (the kriging system by pseudo-inverse)
+geostat.json	235	SimpleKriging	mask	execute-grid point mask	B	implement later (masked points of execute)
+geostat.json	286	OrdinaryKriging	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	290	OrdinaryKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	293	OrdinaryKriging	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	296	OrdinaryKriging	enable_statistics	compute Q1, Q2, cR statistics	B	as SimpleKriging.enable_statistics
+geostat.json	299	OrdinaryKriging	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	390	OrdinaryKriging	mask	execute-grid point mask	B	as SimpleKriging.mask
+geostat.json	440	UniversalKriging	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	444	UniversalKriging	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	447	UniversalKriging	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	450	UniversalKriging	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	453	UniversalKriging	point_drift	point-log drift terms	B	implement later (PyKrige's point logarithmic drift)
+geostat.json	456	UniversalKriging	external_drift	external drift grid	B	implement later (external drift interpolated from a grid)
+geostat.json	459	UniversalKriging	external_drift_x	external drift grid x	B	with external_drift
+geostat.json	462	UniversalKriging	external_drift_y	external drift grid y	B	with external_drift
+geostat.json	465	UniversalKriging	functional_drift	Python callable drift terms	D	keep refused: Python callables; native alternative drift_terms= by name
+geostat.json	565	UniversalKriging	mask	execute-grid point mask	B	as SimpleKriging.mask
+geostat.json	615	OrdinaryKriging3D	variogram_function	Python callable variogram	D	keep refused: as SimpleKriging.variogram_function
+geostat.json	619	OrdinaryKriging3D	verbose	print fitting messages	C	accept: prints nothing, does not change the result
+geostat.json	622	OrdinaryKriging3D	enable_plotting	plot the variogram	C	keep refused: as SimpleKriging.enable_plotting
+geostat.json	625	OrdinaryKriging3D	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
+geostat.json	737	OrdinaryKriging3D	mask	execute-grid point mask	B	as SimpleKriging.mask
+gp.json	73	GaussianProcessRegressor	copy_X_train	store a copy of X	C	accept: the fitted model always holds its own copy of the training rows; does not change the result
+gp.json	80	GaussianProcessRegressor	n_targets	number of outputs for prior sampling	A	implement (E6 multi-output y and n_targets, with Matern's general nu: after C19b)
+gp.json	229	GaussianProcessClassifier	warm_start	reuse previous Laplace mode	A	implement (warm_start: the previous latent mode as the Newton start)
+gp.json	236	GaussianProcessClassifier	copy_X_train	store a copy of X	C	accept: as GaussianProcessRegressor.copy_X_train
+gp.json	252	GaussianProcessClassifier	n_jobs	parallel one-vs-rest fits	C	accept: the binary fits run across the device; the result does not depend on it
+gp.json	274	GaussianProcessClassifier	theta	hyperparameters to evaluate at	B	implement later (log_marginal_likelihood at given theta, needs GPC's optimizer of task 10)
+gp.json	277	GaussianProcessClassifier	eval_gradient	return the likelihood gradient	B	with theta
+graph.json	293	PhenoGraph	directed	directed k-NN graph	B	implement later (directed modularity)
+graph.json	299	PhenoGraph	jaccard	Jaccard edge weights	B	implement later (Jaccard reweighting of the k-NN graph)
+hdbscan.json	147	HDBSCAN	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params (one distance-cell body)
+hierarchy.json	75	AgglomerativeClustering	memory	cache the tree computation	C	accept: no cache is written; does not change the result
+isolation_forest.json	219	IsolationForest	warm_start	add trees to fitted forest	A	implement with the forest warm_start. NOT DONE by lane w665 (refusal unchanged): its member (isolation_forest/isolation_forest_member.mojo) keeps the fitted forest RESIDENT in the image under a token keyed on the one borrowed training view and refits the whole forest from that view after an eviction; a warm forest is two fits' trees over possibly two X's, so it needs the image's fit from a tree index (if_tree_sample / if_tree_features per absolute tree), the member owning the compact forest (offsets, feature, threshold, left, right) and scoring it through IF_OP_FOREST_RUN as an imported state does, never a refit from X, and offset_ recomputed over every tree (contamination's quantile of score_samples(X)): a member change of its own, with the scalars' max_samples_ kept per fit. The no-new-trees notice (MEMBER_NOTICE_WARM_NO_TREES) already names it. (Audit w665a, read again: not finishable on the forests' mechanism: the IsolationForest builder is its own image, and a tree start exists only on the multi-GPU shard fit, isolation_forest/multi_gpu.mojo `global_tree_start`; the one-device fit, the member's ownership of an exported forest scored through IF_OP_FOREST_RUN and the offset_ recompute over every tree are each missing. scikit-learn 1.9.1 sklearn/ensemble/_iforest.py fit -> BaseBagging._fit: the same n_estimators rule and words, then offset_ from score_samples(X) over every tree)
+isolation_forest.json	236	IsolationForest	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+isolation_forest.json	253	IsolationForest	verbose	print tree progress	C	accept: prints nothing, does not change the result
+isolation_forest.json	270	IsolationForest	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+kernel_approx.json	61	Nystroem	kernel_params	extra kernel keyword arguments	A	DONE lane w643b: kernel_methods/kernel_params_schema.mojo nystroem_kernel_params_hook writes the dict's gamma / degree / coef0 into those parameters' words when they are None (scikit-learn's _get_kernel_params); member case w643b_nystroem_kernel_params
+kernel_ridge.json	36	KernelRidge	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's kernel_ridge.py:167-172 reads kernel_params for a callable kernel only (refused, class D); a named kernel ignores it: accepted, changes nothing (member case w643b_kernel_ridge_kernel_params_named_kernel)
+kernel_svm.json	130	SVC	verbose	libsvm log output	C	accept: prints nothing, does not change the result
+kernel_svm.json	137	SVC	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+kernel_svm.json	343	SVR	verbose	libsvm log output	C	accept: prints nothing, does not change the result
+kernel_svm.json	350	SVR	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
+linear.json	59	LinearRegression	positive	nonnegative least squares	A	implement (E2, after C6's nnls: LinearRegression(positive) is nnls). BLOCKED on task C6 (nnls): stays with that task (lane w643b)
+linear.json	281	Ridge	positive	nonnegative ridge coefficients	A	implement (E2: scikit-learn's lbfgs with bounds, on minimize's L-BFGS-B body)
+linear_svm.json	52	LinearSVC	penalized_intercept	cuML: penalize appended bias	B	implement later (a column of ones penalized like the weights)
+linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scale	B	implement later (the synthetic feature's value when the intercept is penalized)
+linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	as LinearSVC.penalized_intercept
+linear_svm.json	260	LinearSVR	intercept_scaling	liblinear synthetic feature scale	B	as LinearSVC.intercept_scaling
+logistic.json	49	LogisticRegression	dual	solve the dual problem	B	implement later (liblinear's dual coordinate descent for l2)
+logistic.json	180	QNRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo into the QN solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1; host and device); another feature count refused (ValueError), a changed fit_intercept starts cold (LogisticRegression's rule); verify identity.qn-warm-start.regressor; member case w659_qnregressor_warm_start; arm w659-qn-warm-start. LogisticRegression's warm start (lane w520-s1) now refuses another shape in scikit-learn's words (member case w659_logistic_warm_start_shape_change)
+manifold.json	71	UMAP	densmap	density-preserving embedding	A	implement (E7 densMAP regularizer)
+mixedmodels.json	39	GEE	dep_data	dependence structure data	B	implement later (statsmodels' nested / autoregressive dependence data)
+mixedmodels.json	40	GEE	constraint	linear equality constraint	B	implement later (constrained GEE)
+mixedmodels.json	41	GEE	weights	observation weights	B	implement later (weighted estimating equations)
+mixedmodels.json	92	GEE	scale	fixed or estimated scale	B	implement later (scale='X2' / fixed float)
+mixedmodels.json	171	MixedLM	exog_vc	variance component design	B	implement later (variance components)
+mixedmodels.json	182	MixedLM	start_params	starting parameter values	B	implement later (optimizer start)
+mixedmodels.json	190	MixedLM	fe_pen	fixed-effect penalty	B	implement later (penalized MixedLM)
+mixedmodels.json	191	MixedLM	cov_pen	covariance penalty	B	implement later (penalized MixedLM)
+mixedmodels.json	192	MixedLM	free	free parameter pattern	B	implement later (constrained covariance pattern)
+mlp.json	108	MLPRegressor	early_stopping	stop on validation score	A	implement (E3: the validation split and scikit-learn's n_iter_no_change rule)
+mlp.json	119	MLPRegressor	warm_start	continue from previous weights	A	implement (E3)
+mlp.json	130	MLPRegressor	verbose	print loss per iteration	C	accept: prints nothing (the losses are in loss_curve_), does not change the result
+mlp.json	564	MLPClassifier	early_stopping	stop on validation score	A	implement with MLPRegressor.early_stopping
+mlp.json	575	MLPClassifier	warm_start	continue from previous weights	A	implement with MLPRegressor.warm_start
+mlp.json	586	MLPClassifier	verbose	print loss per iteration	C	accept: as MLPRegressor.verbose
+multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/linext_member.mojo through core/member_history.mojo history_asked); x_linear/linext_run.mojo mt_fit_on puts the start into the slot's W (one put, one transpose launch), descriptor bit MT_FLAG_WARM keeps x_linear/linext_mt.mojo mt_problem from zeroing it (the one body of the host and device columns; the sweep already recomputes Qw and checks the starting gap); another (targets, features) shape refused (ValueError); verify identity.mt-warm-start; arm w659-mt-warm-start
+multitask.json	106	MultiTaskLasso	warm_start	start from previous coef_	A	DONE lane w659 with MultiTaskElasticNet.warm_start (member case w659_mtlasso_warm_start_converged: a warm refit of a converged fit runs no sweep, n_iter_ 0)
+neighbors.json	150	NearestNeighbors	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
+neighbors.json	361	KNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	578	KNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	688	RadiusNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	898	RadiusNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+nlme.json	208	NonlinearMixedEffects.from_nmtran	model	set by the control stream	C	keep refused: the control stream sets it; a second spelling of one value is refused
+nlme.json	209	NonlinearMixedEffects.from_nmtran	theta	set by the control stream	C	keep refused: as model
+nlme.json	210	NonlinearMixedEffects.from_nmtran	omega	set by the control stream	C	keep refused: as model
+nlme.json	211	NonlinearMixedEffects.from_nmtran	sigma	set by the control stream	C	keep refused: as model
+nlme.json	212	NonlinearMixedEffects.from_nmtran	eta	set by the control stream	C	keep refused: as model
+nlme.json	213	NonlinearMixedEffects.from_nmtran	eta_model	set by the control stream	C	keep refused: as model
+nlme.json	214	NonlinearMixedEffects.from_nmtran	error	set by the control stream	C	keep refused: as model
+nlme.json	215	NonlinearMixedEffects.from_nmtran	covariates	set by the control stream	C	keep refused: as model
+nlme.json	216	NonlinearMixedEffects.from_nmtran	theta_bounds	set by the control stream	C	keep refused: as model
+nlme.json	217	NonlinearMixedEffects.from_nmtran	theta_fixed	set by the control stream	C	keep refused: as model
+nlme.json	218	NonlinearMixedEffects.from_nmtran	covariate_bounds	set by the control stream	C	keep refused: as model
+nlme.json	219	NonlinearMixedEffects.from_nmtran	covariate_fixed	set by the control stream	C	keep refused: as model
+nlme.json	220	NonlinearMixedEffects.from_nmtran	omega_fixed	set by the control stream	C	keep refused: as model
+nlme.json	221	NonlinearMixedEffects.from_nmtran	sigma_fixed	set by the control stream	C	keep refused: as model
+nlme.json	222	NonlinearMixedEffects.from_nmtran	parameterization	set by the control stream	C	keep refused: as model
+nlme.json	223	NonlinearMixedEffects.from_nmtran	dose_parameters	set by the control stream	C	keep refused: as model
+nn_blocks.json	556	Mamba1State	affine_boundary	affine state boundary transform	B	nn family: files owned by a lane in flight; not edited here
+nn_blocks.json	557	Mamba1State	affine_a	affine state coefficient a	B	nn family: not edited here
+nn_blocks.json	558	Mamba1State	affine_b	affine state coefficient b	B	nn family: not edited here
+nn_graph_layers.json	157	Embedding	max_norm	renormalize rows to max norm	B	nn family: not edited here
+nn_graph_layers.json	158	Embedding	norm_type	p of the max_norm	B	nn family: not edited here
+nn_graph_layers.json	159	Embedding	scale_grad_by_freq	scale gradient by frequency	B	nn family: not edited here
+nn_graph_layers.json	160	Embedding	sparse	sparse gradient tensor	C	nn family (accept: same values in another storage); not edited here
+nn_graph_layers.json	192	Embedding.from_pretrained	max_norm	renormalize rows to max norm	B	nn family: not edited here
+nn_graph_layers.json	193	Embedding.from_pretrained	norm_type	p of the max_norm	B	nn family: not edited here
+nn_graph_layers.json	194	Embedding.from_pretrained	scale_grad_by_freq	scale gradient by frequency	B	nn family: not edited here
+nn_graph_layers.json	195	Embedding.from_pretrained	sparse	sparse gradient tensor	C	nn family (accept); not edited here
+nn_optim.json	33	SGD	foreach	PyTorch multi-tensor implementation	C	nn family (accept: an implementation switch, same result); not edited here
+nn_optim.json	34	SGD	fused	PyTorch fused kernel	C	nn family (accept); not edited here
+nn_optim.json	35	SGD	capturable	CUDA-graph capture safety	C	nn family (accept); not edited here
+nn_optim.json	36	SGD	differentiable	autograd through the step	B	nn family: not edited here
+nn_optim.json	37	SGD	amsgrad	AMSGrad max of second moments	B	nn family: not edited here
+nn_optim.json	38	SGD	dtype	optimizer state dtype	B	nn family: not edited here
+nn_optim.json	39	SGD	param_groups	per-group hyperparameters	B	nn family: not edited here
+nn_optim.json	40	SGD	params_groups	per-group hyperparameters (spelling)	B	nn family: not edited here
+nn_optim.json	41	SGD	dropout	dropout rate (non-reference)	B	nn family: not edited here
+nn_optim.json	42	SGD	distributed	distributed data-parallel step	B	nn family: not edited here
+nn_optim.json	43	SGD	world_size	ranks of distributed step	B	nn family: not edited here
+nn_optim.json	44	SGD	rank	this process's rank	B	nn family: not edited here
+nn_optim.json	155	Adam	foreach	PyTorch multi-tensor implementation	C	nn family (accept); not edited here
+nn_optim.json	156	Adam	fused	PyTorch fused kernel	C	nn family (accept); not edited here
+nn_optim.json	157	Adam	capturable	CUDA-graph capture safety	C	nn family (accept); not edited here
+nn_optim.json	158	Adam	differentiable	autograd through the step	B	nn family: not edited here
+nn_optim.json	159	Adam	dtype	optimizer state dtype	B	nn family: not edited here
+nn_optim.json	160	Adam	param_groups	per-group hyperparameters	B	nn family: not edited here
+nn_optim.json	161	Adam	params_groups	per-group hyperparameters (spelling)	B	nn family: not edited here
+nn_optim.json	162	Adam	dropout	dropout rate (non-reference)	B	nn family: not edited here
+nn_optim.json	163	Adam	distributed	distributed data-parallel step	B	nn family: not edited here
+nn_optim.json	164	Adam	world_size	ranks of distributed step	B	nn family: not edited here
+nn_optim.json	165	Adam	rank	this process's rank	B	nn family: not edited here
+nn_sequential.json	616	Sequential	device	device of the parameters	B	nn family: not edited here
+pipeline.json	24	Pipeline	transform_input	route params through transforms	B	implement later (metadata routing of fit parameters through the earlier steps)
+pipeline.json	29	Pipeline	memory	cache fitted transformers	C	accept: no cache is written; does not change the result
+pipeline.json	34	Pipeline	verbose	print step fit times	C	accept: prints nothing, does not change the result
+prep.json	697	SplineTransformer	sparse_output	return a sparse matrix	A	implement (E7 sparse outputs: csgraph's CSR output form)
+prep.json	1503	LabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
+prep.json	1557	MultiLabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
+randstream.json	227	Sobol	optimization	scramble-point optimization pass	B	implement later (SciPy's 'random-cd' / 'lloyd' passes)
+randstream.json	275	Halton	optimization	scramble-point optimization pass	B	as Sobol.optimization
+robust_linear.json	17	RANSACRegressor	estimator	base estimator object	B	implement later (a Mojolearn regressor as the base model; the default LinearRegression is served)
+robust_linear.json	37	RANSACRegressor	is_data_valid	Python callable subset check	D	keep refused: a Python callable; the core never calls back into Python
+robust_linear.json	41	RANSACRegressor	is_model_valid	Python callable model check	D	keep refused: a Python callable
+seqmc.json	35	CategoricalHMM	verbose	print EM progress	C	accept: prints nothing (monitor_ holds the history), does not change the result
+seqmc.json	169	GaussianHMM	verbose	print EM progress	C	accept: as CategoricalHMM.verbose
+seqmc.json	324	ParticleFilter	verbose	print filter progress	C	accept: prints nothing, does not change the result
+seqmc.json	328	ParticleFilter	qmc	quasi-Monte Carlo draws	B	implement later (Sobol draws in the proposal)
+seqmc.json	332	ParticleFilter	collect	extra quantities to keep	C	keep refused: the weighted means and variances are always kept; accepting other names and not returning them would lie
+sequence.json	32	LSTMRegressor	class_weight	per-class loss weights	C	keep refused: a regressor has no classes
+sequence.json	216	GRURegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
+sequence.json	400	RNNRegressor	class_weight	per-class loss weights	C	keep refused: as LSTMRegressor.class_weight
+sgd.json	19	SGDClassifier	early_stopping	stop on validation score	A	implement (E3: validation split, n_iter_no_change on the validation score)
+sgd.json	20	SGDClassifier	average	averaged SGD coefficients	A	implement (E3: the running average of the weights from the average-th update)
+sgd.json	79	SGDRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	80	SGDRegressor	average	averaged SGD coefficients	A	implement with SGDClassifier.average
+sgd.json	133	Perceptron	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	186	PassiveAggressiveClassifier	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	187	PassiveAggressiveClassifier	average	averaged coefficients	A	implement with SGDClassifier.average
+sgd.json	238	PassiveAggressiveRegressor	early_stopping	stop on validation score	A	implement with SGDClassifier.early_stopping
+sgd.json	239	PassiveAggressiveRegressor	average	averaged coefficients	A	implement with SGDClassifier.average
+sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	implement with SGDClassifier.average
+signal.json	34	Pelt	custom_cost	Python cost object	D	keep refused: a Python object; native alternative model= ('l1', 'l2', 'rbf', 'normal', ...)
+signal.json	41	Pelt	params	parameters of custom_cost	D	keep refused: read only with custom_cost
+spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement (E4, after C17: the one Lanczos eigensolver under scikit-learn's names). BLOCKED on task C17 (the ARPACK-named solvers): stays with that task (lane w643b)
+spectral.json	100	SpectralClustering	degree	polynomial affinity degree	C	DONE lane w643b, reclassified from A: scikit-learn's cluster/_spectral.py:728-734 hands degree to pairwise_kernels with filter_params=True, which drops it for every affinity offered: accepted, changes nothing (member case w643b_spectral_kernel_words_rbf). OWED, a new item: the 'poly' / 'sigmoid' / other kernel affinities themselves (the pairwise_kernels body), which would read it
+spectral.json	112	SpectralClustering	coef0	polynomial/sigmoid affinity offset	C	DONE lane w643b, with degree (reclassified from A; the same owed affinities)
+spectral.json	124	SpectralClustering	kernel_params	extra affinity kernel arguments	C	DONE lane w643b, with degree (scikit-learn overwrites its gamma / degree / coef0 and filter_params drops the rest)
+spectral.json	304	SpectralEmbedding	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement with SpectralClustering.eigen_solver
+statespace.json	195	UnscentedKalmanFilter	transition_functions	Python callable transition	D	keep refused: Python callables; native alternative a saved ops program
+statespace.json	199	UnscentedKalmanFilter	observation_functions	Python callable observation	D	keep refused: as transition_functions
+statespace.json	402	UnobservedComponents	callback	Python callback per iteration	D	keep refused: a Python callback
+statespace.json	421	UnobservedComponents	dynamic	dynamic prediction start	B	implement later (statsmodels' dynamic in-sample prediction)
+survival.json	174	CoxPHFitter	n_baseline_knots	spline baseline knot count	B	implement later (lifelines' spline / piecewise baseline)
+survival.json	177	CoxPHFitter	knots	spline baseline knots	B	with n_baseline_knots
+survival.json	180	CoxPHFitter	breakpoints	piecewise baseline breakpoints	B	with n_baseline_knots
+survival.json	233	CoxPHFitter	show_progress	print Newton iterations	C	accept: prints nothing, does not change the result
+survx.json	292	WeibullAFTFitter	fit_intercept	add an intercept column	B	implement later (lifelines' fit_intercept=False)
+survx.json	295	WeibullAFTFitter	model_ancillary	regress the ancillary parameter	B	implement later (covariates on rho)
+survx.json	311	WeibullAFTFitter	ancillary	ancillary regression design	B	with model_ancillary
+survx.json	397	ExponentialAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	400	ExponentialAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	416	ExponentialAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+survx.json	502	LogNormalAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	505	LogNormalAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	521	LogNormalAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+survx.json	607	LogLogisticAFTFitter	fit_intercept	add an intercept column	B	as WeibullAFTFitter.fit_intercept
+survx.json	610	LogLogisticAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
+survx.json	626	LogLogisticAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
+tree.json	238	DecisionTreeClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b (the one pruning body; cost_complexity_pruning_path not yet exposed: a method row is owed)
+tree.json	278	DecisionTreeClassifier	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652: fit option words 8.. (count, one constraint a feature), the forest member's `_monotonic_words` (scikit-learn's refusals, the classifier's sign flip), the RF images' constrained builder Builder[..., MONO=True] (device) and rf_oracle MONO (host), selected once per fit; verify identity.monotonic-cst.*, fault arms w652-mono-*, native check trees_monotonic_cst; refused with splitter='random' and with ccp_alpha > 0
+tree.json	774	DecisionTreeRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with DecisionTreeClassifier.ccp_alpha
+tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeClassifier.monotonic_cst
+trees_extra.json	99	RandomTreesEmbedding	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
+trees_extra.json	110	RandomTreesEmbedding	verbose	print tree progress	C	accept: prints nothing, does not change the result
+trees_extra.json	121	RandomTreesEmbedding	warm_start	add trees to fitted forest	A	DONE lane w665 with the forest warm_start: the embedding's ExtraTrees slot 14 (no longer fixed 0), `_rte_fit`, xtrees/trees_boost_run.mojo rte_fit_run's kept_trees (the same targets, the new trees only); verify identity.warm-start.rte, member case w665_rte_warm_start_equals_cold
+tsne.json	74	TSNE	n_iter_without_progress	stop after stalled iterations	A	implement (E7 t-SNE stopping rules: scikit-learn's _gradient_descent checks every 50 iterations)
+tsne.json	78	TSNE	min_grad_norm	stop below gradient norm	A	implement with n_iter_without_progress
+xdecomp.json	490	DictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback; the error history is error_
+xdecomp.json	595	MiniBatchDictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback
+xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/xlinear_member.mojo _warm_start_words through core/member_history.mojo history_asked: [coef | intercept] taken before the state is forgotten; another feature count refused, ValueError); the request's ip[4] and the start's d + 1 float words after the three; x_linear/glm_host.mojo glm_fit (host) and x_linear/device.mojo _glm_fit_grid (one upload over the init kernel's start) start the Newton iteration there; verify identity.glm-warm-start.poisson; member case w659_poisson_warm_start_continues; arms w659-glm-warm-start-host / -device
+xlinear.json	46	GammaRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit; member case w659_gamma_warm_start_shape_change)
+xlinear.json	77	TweedieRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit)
+xlinear.json	108	HuberRegressor	warm_start	start from previous coef_	A	DONE lane w659: the start [coef | intercept | log(scale_)] (the member's pinned log), ip[3] and the P float words after the three; x_linear/huber_host.mojo huber_fit (host), x_linear/huber_grid.mojo huber_fit_grid and the fast x_linear/huber_fast.mojo (theta uploaded once over the zero fill); verify identity.glm-warm-start.huber; member case w659_huber_warm_start_start; arms w659-huber-warm-start-host / -device
+xlinear.json	220	Lars	jitter	noise added to y	B	implement later (uniform noise on y from random_state, scikit-learn's form)
+xlinear.json	257	LassoLars	jitter	noise added to y	B	as Lars.jitter
+xlinear.json	299	QuantileRegressor	solver_options	HiGHS solver option dict	B	implement later (with linprog's HiGHS names, task 20)
+xlinear.json	323	RidgeClassifier	positive	nonnegative ridge coefficients	A	implement with Ridge.positive (one body)
+xlinear.json	357	RidgeCV	scoring	scorer for alpha selection	B	implement later (a scorer name in place of the leave-one-out squared error)
+xlinear.json	358	RidgeCV	alpha_per_target	one alpha per target	B	implement later (the leave-one-out choice per target column)
+xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	as LogisticRegression.dual
+xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 attribute shapes	B	implement later (the attribute layout switch of scikit-learn 1.9)
+xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	implement later (refit=False averages the fold coefficients)
+xlinear.json	671	RidgeClassifierCV	scoring	scorer for alpha selection	B	as RidgeCV.scoring
+xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params
+xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's decomposition/_kernel_pca.py:319-326 reads it for a callable kernel only (refused, class D): accepted, changes nothing

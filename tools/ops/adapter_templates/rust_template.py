@@ -135,7 +135,9 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  # lane thin9-g1: a dict value with text values
                  "DictValue",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
-                 "Table", "TableColumn", "CodeElement"}
+                 "Table", "TableColumn", "CodeElement",
+                 # lane w687 (L4): the DLPack owner and a RESULT's device field (runtime.rs, src/lib.rs)
+                 "DlpackTensor", "DeviceOutput"}
 #: THE NAMES RULE OF A GENERATED STRUCT (orchestrator's decision, audit left-rust, 2026-12-10), stated once here and in
 #: the generated file's header (HEADER_NAMING):
 #: 1. a generated member keeps the CORE's name (a method its public name, an attribute its name, a named constructor
@@ -1322,6 +1324,12 @@ def identifiers(plans):
 #: method's state output is returned as its class's struct when there is one
 #: (lane left-rust: core name -> its struct name, rust_type)
 OFFERED_TYPES = {}
+#: audit w632a: the estimator_type! structs estimators_text WROTE (core name -> struct name): the classes a function
+#: answering ONE new state returns as their struct (function_rs); any other class's state is the generic Estimator
+STATE_TYPES = {}
+#: (lane w658) the methods estimator_rs WROTE per class (core name -> {core method name}; a method LEFT with its reason
+#: is not in it), so the cross-language runner (_xl_states_rs) calls only what the struct offers
+METHODS_WRITTEN = {}
 
 
 def admit_rs(e, m, cell, names):
@@ -2328,6 +2336,7 @@ def estimator_rs(e):
             lazy = iterated_rs(e, m)
             if lazy is None:
                 body += method_rs(e, m, kind, detail, cells[m["name"]], names)
+                METHODS_WRITTEN.setdefault(core, set()).add(m["name"])  # (lane w658: written, not LEFT)
             else:
                 # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the public
                 # method is Python's generator as Rust walks it. Lane w17-core: the crate-private whole-answer form
@@ -2470,6 +2479,8 @@ def estimators_text(plans):
     constructors = [e for e in estimators if e["constructs"]]
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
+    STATE_TYPES.clear()
+    METHODS_WRITTEN.clear()
     STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
@@ -2489,6 +2500,10 @@ def estimators_text(plans):
             continue
         seen.update((rs_name, rs_name + "Builder"))
         structs[e["name"]] = rs_name
+        if e["name"] in OFFERED_TYPES:
+            # audit w632a: a struct written by estimator_type! (its from_inner crate-visible): a function that answers
+            # ONE new state of this class returns it (function_rs)
+            STATE_TYPES[e["name"]] = rs_name
         record("crate", "type %s" % e["name"], e["name"], rs_name)
         record("crate", "type %sBuilder" % e["name"], e["name"], rs_name + "Builder")
         out += lines
@@ -2654,8 +2669,15 @@ def function_rs(f, ind, names):
         (optional if item[4] else required).append(item)
     pad = ind
     # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
+    # (lane w632: a "state" output says how its model is taken: Outputs::take_estimators, function_forms)
+    # (audit w632a: ONE state output is the model `call` answers; a state beside other outputs, take_estimator)
+    alone = one_state_type(f) is not None
     outs_doc = ", ".join("`%s` (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
-                                          if o.get("one_item_itself") else "") for o in f["outputs"])
+                                          if o.get("one_item_itself") else
+                                          ("; a new %s, %s" % (o.get("kind_name") or "model",
+                                                               "the model `call` answers" if alone else
+                                                               "`take_estimator(\"%s\")`" % o["name"])
+                                           if o.get("kind") == "state" else "")) for o in f["outputs"])
     out = doc(f["doc"], pad)
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])
@@ -2690,15 +2712,30 @@ def function_rs(f, ind, names):
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,
                 "%s    }" % pad, ""]
+    # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
+    # new state returns the caller's model of the output's declared class (its struct, when estimators.rs writes one;
+    # else the Estimator of its class), as Python returns it: `let d = read_h5ad(path).call()?; d.get(...)`. Made once
+    # per call from the state the call answered (Outputs::take_estimator): no data copied; it drops, the state is freed
+    state_type = one_state_type(f)
+    if state_type is None:
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
+               "%s    pub fn call(self) -> Result<Outputs> {" % pad,
+               "%s        self.call.run(&%s)" % (pad, cell),
+               "%s    }" % pad]
+    else:
+        taken = "outputs.take_estimator(%s)?" % rust_str(f["outputs"][0]["name"])
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+               "new `%s` the model of its class, owned by the caller." % (pad, f["outputs"][0]["name"]),
+               "%s    pub fn call(self) -> Result<%s> {" % (pad, state_type),
+               "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
+               "%s        Ok(%s)" % (pad, taken if state_type == "crate::runtime::Estimator" else
+                                     "%s::from_inner(%s)" % (state_type, taken)),
+               "%s    }" % pad]
     out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
             "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
             "%s        self.call.keyword(name, value.into());" % pad,
             "%s        self" % pad,
-            "%s    }" % pad, "",
-            "%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
-            "%s    pub fn call(self) -> Result<Outputs> {" % pad,
-            "%s        self.call.run(&%s)" % (pad, cell),
-            "%s    }" % pad,
+            "%s    }" % pad, ""] + run + [
             "%s}" % pad, "",
             # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
             # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
@@ -2713,8 +2750,22 @@ def function_rs(f, ind, names):
     FORMS["functions"][f["path"]] = {
         "ident": ident, "module": f["module"],
         "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
-        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
+        "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional},
+        # lane w656 (T9): each optional argument's setter (name, type, statement, doc), for a frozen distribution's
+        # setters (`frozen_rs`: the same statements, into its held arguments)
+        "setters": {arg_core.get(o[0], o[0]): (o[0], o[1], o[2], o[3]) for o in optional}, "struct": struct}
     return out
+
+
+def one_state_type(f):
+    """audit w632a: the type a function's `call` answers when its one output is ONE new state (kind "state"): its
+    declared class's struct (`crate::estimators::SingleCellData`, when estimators_text wrote it: STATE_TYPES), else
+    `crate::runtime::Estimator`; None for any other function (it answers its Outputs)."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name") or ""
+    return "crate::estimators::%s" % STATE_TYPES[cls] if cls in STATE_TYPES else "crate::runtime::Estimator"
 
 
 def function_forms(f):
@@ -2734,7 +2785,12 @@ def function_forms(f):
         # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
         # (handle_family; lane adopt-rust-mojo R17: the given_param is the CORE's, answered as "@given.<output>" in the
         # call's RESULT, so `given` is no longer emitted)
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; it was left an i64 array, two numbers no method can be called on and no one frees. Now
+            # Outputs::take_estimators gives the caller's Estimator of its own class, as Python's object of that
+            # class; once per call, no copy of data
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
@@ -2757,18 +2813,87 @@ def emit_functions(node, ind, where):
                 "%suse crate::runtime::TreeArg;" % ind,
                 "%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::{record_part, OutputForm};" % ind, ""]
+    made = []
     for f in node["items"]:
         # lane FIX-TEMPLATES: a function the Rust form cannot name or map is LEFT with its reason, never a raise
         try:
             out += function_rs(f, ind, names)
+            made.append(f)
         except (TemplateError, KeyError) as why:
             out += ["%s// LEFT: %s: %s" % (ind, f["path"], " ".join(str(why).split())), ""]
+    for module, (_holds, fs) in plan.frozen_modules(made).items():
+        try:
+            out += frozen_rs(module, fs, ind, names)
+        except (ValueError, KeyError) as why:
+            out += ["%s// LEFT: the frozen form of %s: %s" % (ind, module, " ".join(str(why).split())), ""]
     for seg, child in node["mods"].items():
         names.take(seg, "module %s" % seg)
         out += ["%s/// The public module `%s`." % (ind, seg), "%spub mod %s {" % (ind, seg)]
         out += emit_functions(child, ind + "    ", where + "." + seg)
         out += ["%s}" % ind, ""]
     return out
+
+
+def frozen_rs(module, fs, ind, names):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+    module's `mod`, in the builder idiom the function forms use: `let d = norm::frozen().loc(&loc).scale(&scale);`
+    then `d.cdf(&x).call()`. `frozen(..)` takes the function forms' required arguments after their first (a shape
+    parameter: `t::frozen(&df)`), its setters are theirs (the same names, types and statements, into the held
+    arguments: runtime `Held`), and each method `cdf(&self, x)` is the function's builder `cdf(x, ..)` with the held
+    arguments applied: the same call, so the same answer, bit for bit. Nothing is checked or computed here."""
+    first = FORMS["functions"][fs[0]["path"]]
+    own = fs[0]["signature"][0]["name"]
+    required = [r for r in first["required"] if r[2] != own]
+    for f in fs:
+        rec = FORMS["functions"][f["path"]]
+        if [r[2] for r in rec["required"]] != [own_name(f)] + [r[2] for r in required] \
+                or set(rec["setters"]) != set(first["setters"]):
+            raise TemplateError("%s: its functions do not take the same held arguments" % module)
+    ctor = names.take("frozen", "the frozen form of %s" % module)
+    typ = names.take("Frozen", "the frozen type of %s" % module)
+    pad = ind + "    "
+    fields = [(r[0], r[0]) for r in required]
+    out = ["%s#[allow(unused_imports)]" % ind, "%suse crate::runtime::Held;" % ind, ""]
+    out += doc("The frozen form of `%s` (scipy.stats' frozen distribution): it holds the arguments [`%s`] takes and "
+               "its setters give, and each method is the function of that name with them (the same call, so the same "
+               "answer, bit for bit)." % (module, ctor), ind)
+    out += ["%s#[derive(Clone, Debug)]" % ind, "%spub struct %s<'a> {" % (ind, typ)]
+    out += ["%s%s: ArrayRef<'a>," % (pad, fd) for fd, _ in fields]
+    out += ["%sheld: Held<'a>," % pad, "%s}" % ind, ""]
+    out += doc("Freezes `%s`: the required arguments here, the optional ones through the setters of [`%s`]." % (
+        module, typ), ind)
+    out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (ind, ctor, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
+                                                 typ),
+            "%s%s { %s }" % (pad, typ, ", ".join(["%s: %s.into()" % (fd, arg) for fd, arg in fields]
+                                                 + ["held: Held::default()"])),
+            "%s}" % ind, "", "%simpl<'a> %s<'a> {" % (ind, typ)]
+    for core in first["setters"]:
+        arg, ty, stmt, text = first["setters"][core]
+        if not (stmt.startswith("call.array(") or stmt.startswith("call.value(")):
+            raise TemplateError("%s: the setter %s is no single array or value (%s)" % (module, core, stmt))
+        out += doc(text + ".", pad)
+        out += ["%spub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
+                "%s    let call = &mut self.held;" % pad,
+                "%s    %s" % (pad, stmt),
+                "%s    self" % pad,
+                "%s}" % pad, ""]
+    for f in fs:
+        rec = FORMS["functions"][f["path"]]
+        mine = rec["required"][0]
+        out += doc("[`%s`] (`%s`) with the held arguments: run it with `.call()`." % (rec["ident"], f["path"]), pad)
+        out += ["%spub fn %s(&self, %s: %s) -> %s<'a> {" % (pad, rec["ident"], mine[0], mine[1], rec["struct"]),
+                "%s    let mut builder = %s(%s);" % (pad, rec["ident"], ", ".join(
+                    [mine[0]] + ["self.%s" % fd for fd, _ in fields])),
+                "%s    self.held.apply(&mut builder.call);" % pad,
+                "%s    builder" % pad,
+                "%s}" % pad, ""]
+    out += ["%s}" % ind, ""]
+    return out
+
+
+def own_name(f):
+    """A function's own first argument's core name (its signature's first)."""
+    return f["signature"][0]["name"]
 
 
 def functions_text(plans):
@@ -3172,8 +3297,8 @@ def _rs_case_value(kind, value):
             "str": "Value::Text(%s.to_owned())" % rust_str(value) if kind == "str" else ""}[kind]
 
 
-CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, Estimator, FunctionArray, FunctionOutput, MatrixView, NdArray,
-                Options, Output, Outputs, Params, Target, Value};
+CROSS_LANGUAGE_RS = r'''use mojolearn::{call_function, ArrayData, ArrayRef, DlpackTensor, Estimator, FunctionArray, FunctionOutput, MatrixView,
+                NdArray, Options, Output, Outputs, PackedText, Params, Target, Value, View};
 
 fn line(name: &str, part: &str, text: &str) {
     println!("XLANG\t{name}\t{part}\t{text}");
@@ -3217,6 +3342,22 @@ fn digest(name: &str, part: &str, answer: Answer<'_>) {
     }
 }
 
+/// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list, a PackedText (the
+/// core's text digest, the same in every language); the line's dtype word TEXT and rows x cols its count x 1
+fn digest_texts(name: &str, part: &str, values: &[String]) {
+    let packed = match PackedText::new(values) {
+        Ok(p) => p,
+        Err(e) => return refused(name, part, e.text()),
+    };
+    match call_function("digest", &[("value", ArrayRef::from(&packed).into())], &[]) {
+        Ok(o) => match text_of(&o) {
+            Ok(t) => line(name, part, &format!("{t}\tTEXT\t{}x1", values.len())),
+            Err(t) => refused(name, part, &t),
+        },
+        Err(e) => refused(name, part, e.text()),
+    }
+}
+
 /// THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1)
 fn shaped<'a, T: mojolearn::Element>(data: &'a [T], rows: usize, cols: usize, dtype: &'static str)
                                      -> Result<Answer<'a>, String> {
@@ -3251,15 +3392,22 @@ fn nd_ref(a: &NdArray) -> Result<Answer<'_>, String> {
 }
 
 #[allow(clippy::too_many_arguments)]
+// `steps` 0: X is rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c:
+// View::sequences, passed as one rank-3 strided descriptor)
 fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool, x: &[f32], rows: usize, cols: usize,
-             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
     *run += 1;
     let first = if fit { "state" } else { method.unwrap_or("state") };
     let mut est = match Estimator::new(class, &params) {
         Ok(e) => e,
         Err(e) => return refused(name, first, e.text()),
     };
-    let xv = match MatrixView::new(x, rows, cols) {
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
         Ok(v) => v,
         Err(e) => return refused(name, first, e.text()),
     };
@@ -3290,6 +3438,84 @@ fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool
     }
 }
 
+/// lane w646b (the attribute kind): one field of an attribute's answer digested: an array as it is, a number as a
+/// 1 x 1 array of the field's declared dtype
+fn field_answer(name: &str, part: &str, value: &FunctionOutput, dtype: &str) {
+    let answer = match value {
+        FunctionOutput::Array(a) => nd_ref(a),
+        FunctionOutput::Scalar(v) => {
+            match dtype {
+                "I64" => { let w = [*v as i64]; return match shaped(&w, 1, 1, "I64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "I32" => { let w = [*v as i32]; return match shaped(&w, 1, 1, "I32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "F32" => { let w = [*v as f32]; return match shaped(&w, 1, 1, "F32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                _ => { let w = [*v]; return match shaped(&w, 1, 1, "F64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+            }
+        }
+        other => Err(format!("the field is {other:?}, not a number or an array")),
+    };
+    match answer {
+        Ok(r) => digest(name, part, r),
+        Err(t) => refused(name, part, &t),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+/// lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+/// (Estimator::present, the core's one attribute answer: a dense attribute its value, a composed one a Map of its
+/// fields by Python name), each listed field (field, part, declared dtype) digested
+fn attribute(run: &mut usize, name: &str, class: &str, params: Params, x: &[f32], rows: usize, cols: usize,
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, attr: &str,
+             fields: &[(&str, &str, &str)]) {
+    *run += 1;
+    let mut est = match Estimator::new(class, &params) {
+        Ok(e) => e,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
+        Ok(v) => v,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let options = Options::new();
+    let y = match (labels, targets) {
+        (Some(l), _) => Some(Target::Numeric(MatrixView::vector(l).into())),
+        (None, Some(t)) => Some(Target::Numeric(MatrixView::vector(t).into())),
+        (None, None) => None,
+    };
+    if let Err(e) = est.fit(xv, y, &options) {
+        return refused(name, "state", e.text());
+    }
+    match est.digest() {
+        Ok(d) => line(name, "state", &d),
+        Err(e) => return refused(name, "state", e.text()),
+    }
+    let first = fields.first().map(|f| f.1).unwrap_or(attr);
+    let value = match est.present(attr) {
+        Ok(r) => match r.into_value() {
+            Some(v) => v,
+            None => return refused(name, first, "the attribute hands out fitted states, not a value"),
+        },
+        Err(e) => return refused(name, first, e.text()),
+    };
+    for &(field, part, dtype) in fields {
+        if field == attr {
+            field_answer(name, part, &value, dtype);
+            continue;
+        }
+        match &value {
+            FunctionOutput::Map(o) => match o.get(field) {
+                Some(v) => field_answer(name, part, v, dtype),
+                None => refused(name, part, &format!("the attribute's answer has no field {field}")),
+            },
+            other => refused(name, part, &format!("the attribute is {other:?}, not fields by name")),
+        }
+    }
+}
+
 fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) {
     *run += 1;
     match call_function(path, arrays, values) {
@@ -3302,6 +3528,29 @@ fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&s
         },
         Err(e) => refused(name, output, e.text()),
     }
+}
+
+// lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array LENT as a kDLCPU tensor by the core
+// (DlpackTensor::lend), given as itself (the direct form, as_array) to the same call; every tensor dropped (its deleter,
+// once) when this returns. A lend the core refuses is the case's REFUSED line.
+fn dlpack_function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)],
+                   values: &[(&str, Value)]) {
+    let mut lent: Vec<(&str, DlpackTensor<'_>)> = Vec::with_capacity(arrays.len());
+    for (key, a) in arrays {
+        // (lane w691a: a safe fn; each tensor borrows its case array, all dropped at the end of this function)
+        match DlpackTensor::lend(a, false) {
+            Ok(t) => lent.push((*key, t)),
+            Err(e) => {
+                *run += 1;
+                refused(name, output, e.text());
+                return;
+            }
+        }
+    }
+    // (audit w682d: call_function by path takes a FunctionArray; a lent tensor is read, never written)
+    let direct: Vec<(&str, FunctionArray<'_>)> =
+        lent.iter().map(|(k, t)| (*k, FunctionArray::Read(t.as_array()))).collect();
+    function(run, name, path, output, &direct, values);
 }
 
 fn main() {
@@ -3338,7 +3587,7 @@ def cross_language_rs(plans):
         "// Serial by nature: one case after another over one library load."]
     out += CROSS_LANGUAGE_RS.split("\n")
     for k, c in enumerate(cases):
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             body = ["        let mut p = Params::new();"]
             body += ["        p.set(%s, %s);" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
@@ -3350,9 +3599,18 @@ def cross_language_rs(plans):
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
                 labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
-            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %s, %s, %s);" % (
-                rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols, labels,
-                targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute` above, (field, part, declared dtype) per field
+                fields = ", ".join("(%s, %s, %s)" % (rust_str(f), rust_str(cross_language.attribute_part(
+                    c["attribute"], f)), rust_str(d)) for f, d in zip(c["attribute_fields"], c["attribute_dtypes"]))
+                body.append("        attribute(&mut run, %s, %s, p, &x, %d, %d, %d, %s, %s, %s, &[%s]);" % (
+                    rust_str(c["case"]), rust_str(c["estimator"]), rows, cols, c.get("x_steps", 0), labels, targets,
+                    rust_str(c["attribute"]), fields))
+            else:
+                body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %d, %s, %s, %s);" % (
+                    rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols,
+                    c.get("x_steps", 0), labels, targets,
+                    "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
         else:
             body = []
             refs = []
@@ -3371,12 +3629,159 @@ def cross_language_rs(plans):
                              "(%s, FunctionArray::Read(ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\")))")
                             % (rust_str(key), j, shown))
             values = ["(%s, %s)" % (rust_str(n), _rs_case_value(kind, v)) for n, kind, v in c["values"]]
-            body.append("        function(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
+            # (lane w691: the CPU DLPack element, `dlpack_function` above: the same arrays lent as tensors)
+            body.append("        %s(&mut run, %s, %s, %s, &[%s], &[%s]);" % (
+                "dlpack_function" if c.get("dlpack") else "function",
                 rust_str(c["case"]), rust_str(c["path"]), rust_str(c["output_name"]), ", ".join(refs),
                 ", ".join(values)))
         out += ["    // %s" % c["case"], "    {"] + body + ["    }"]
+    out += _xl_states_rs(plans)
     out += ['    println!("XLANG_END\\t{run}");', "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_rs(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Rust runner, as a Rust
+    user writes them: `SingleCellData::builder().build()?`, `data.set(ArrayRef, None, ..., &Options::new()
+    .keyword("slot", ..).keyword("key", ..))`, the generated `write_h5ad(path, &data).call()` and `let back =
+    read_h5ad(path).call()?` (the container it returns), `back.get(..)?.array("data")`; `import_model(source).call()?`,
+    its run on the input by name and the first item of its per-output list. The names are the ones this template wrote
+    (FORMS); the h5ad file goes in a directory of the runner's own, removed after."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns = FORMS["functions"]
+    # (lane w658: the orchestrator's generator run printed "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Rust adapter
+    # writes no write_h5ad, read_h5ad or SingleCellData": the check read FORMS["estimators"], the forms test's table of
+    # SETTERS, which a class with no parameter (SingleCellData()) never enters, while the crate wrote the struct. The
+    # classes are now the structs estimators_text WROTE (STATE_TYPES: the type read_h5ad's call returns, one_state_type)
+    # with the plain build (`builder().build()`), and their methods the ones estimator_rs WROTE (METHODS_WRITTEN))
+    plain = {e["name"] for e in plans["estimators"] if not (e.get("construct_with") or e.get("construct_input"))}
+
+    def written(cls, names, built):
+        # (`built`: the runner makes it with builder().build(), the plain build)
+        return cls in STATE_TYPES and (cls in plain or not built) and all(
+            n in METHODS_WRITTEN.get(cls, ()) for n in names)
+
+    def fn(path, given):
+        # the generated function by its module and name, its required arguments by core name (a `&str` one as the
+        # text, any other as a Value), then `.call()`
+        r = fns[path]
+        module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
+        args = []
+        for _arg, ty, core in r["required"]:
+            text, value = given[core]
+            args.append(text if ty.strip().startswith("&str") else value)
+        return "mojolearn::%s::%s(%s).call()" % (module, r["ident"], ", ".join(args))
+
+    out = ["    // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file there)",
+           "    let dir = std::env::temp_dir().join(format!(\"xlang_state_{}\", std::process::id()));",
+           "    let made = std::fs::create_dir_all(&dir).is_ok();"]
+    for c in states:
+        out.append("    // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                          "adapters.single_cell.run")) or \
+                    not written("SingleCellData", ("set", "get"), True):
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData"))
+                continue
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            body = ["    {", "        run += 1;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element: Rust's own list of str, packed once (PackedText) at its set
+                    body.append("        let e%d: [&str; %d] = [%s];" % (j, len(data),
+                                                                       ", ".join(rust_str(v) for v in data)))
+                    continue
+                body.append("        let e%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
+            body += ["        let path = dir.join(%s).to_string_lossy().into_owned();" % rust_str(c["file"]),
+                     "        let made_back = (|| -> mojolearn::Result<mojolearn::%s> {" % STATE_TYPES["SingleCellData"],
+                     "            let data = mojolearn::%s::builder().build()?;" % STATE_TYPES["SingleCellData"]]
+            for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
+                given = ("ArrayRef::from(&PackedText::new(&e%d)?)" % j if dtype == cross_language.TEXT_DTYPE
+                         else "ArrayRef::new(&e%d, &[%d, %d])?" % (j, rows, cols))
+                body.append("            data.set(%s, %s&Options::new().keyword(\"slot\", %s)"
+                            ".keyword(\"key\", %s))?;" % (given, "None, " * (n_arrays - 1), rust_str(slot),
+                                                          rust_str(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            step, step_arguments = rust_str(c["step"]["function"]), rust_str(c["step"]["arguments"])
+            body += ["            %s?;" % fn("adapters.single_cell.run", {
+                "function": (step, "Value::Text(%s.to_owned())" % step),
+                "arguments": (step_arguments, "Value::Text(%s.to_owned())" % step_arguments),
+                "container": ("&data", "&data")})]
+            body += ["            %s?;" % fn("adapters.h5ad.write_h5ad", {"filepath": ("&path", "path.as_str()"),
+                                                                       "adata": ("&data", "&data")}),
+                     "            %s" % fn("adapters.h5ad.read_h5ad", {"path": ("&path", "path.as_str()")}),
+                     "        })();",
+                     "        let _ = std::fs::remove_file(&path);",
+                     "        match made_back {",
+                     "            Ok(back) => {"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Rust's list of str (Outputs::texts), digested as that list
+                    body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
+                             % (rust_str(slot), rust_str(key)),
+                             "                    Ok(o) => match o.texts(%s) {" % rust_str(c["get_output"]),
+                             "                        Some(t) => digest_texts(%s, %s, t)," % (rust_str(c["case"]),
+                                                                                         rust_str(part)),
+                             "                        None => refused(%s, %s, \"get answered no %s list of str\")," % (
+                                 rust_str(c["case"]), rust_str(part), c["get_output"]),
+                             "                    },",
+                             "                    Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]),
+                                                                                        rust_str(part)),
+                             "                }"]
+                    continue
+                body += ["                match back.get(&Options::new().keyword(\"slot\", %s).keyword(\"key\", %s)) {"
+                         % (rust_str(slot), rust_str(key)),
+                         "                    Ok(o) => match o.array(%s).map(nd_ref) {" % rust_str(c["get_output"]),
+                         "                        Some(Ok(a)) => digest(%s, %s, a)," % (rust_str(c["case"]), rust_str(part)),
+                         "                        Some(Err(t)) => refused(%s, %s, &t)," % (rust_str(c["case"]),
+                                                                                         rust_str(part)),
+                         "                        None => refused(%s, %s, \"get answered no %s array\")," % (
+                             rust_str(c["case"]), rust_str(part), c["get_output"]),
+                         "                    },",
+                         "                    Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]),
+                                                                                    rust_str(part)),
+                         "                }"]
+            body += ["            }", "            Err(e) => {"]
+            body += ["                refused(%s, %s, if made { e.text() } else { \"no temporary directory\" });" % (
+                rust_str(c["case"]), rust_str(p[6])) for p in parts]
+            body += ["            }", "        }", "    }"]
+            out += body
+        else:
+            # (lane w658: and the ImportedProgram struct with its run, which import_model's call returns: STATE_TYPES)
+            if "import_model" not in fns or not written("ImportedProgram", ("run",), False):
+                cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model or ImportedProgram "
+                                                       "run"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            src = c["source"]
+            out += ["    {", "        run += 1;",
+                    "        let x = vec![%sf32; %d];" % (repr(float(c["fill"])), count),
+                    "        let answered = (|| -> mojolearn::Result<Outputs> {",
+                    "            let program = %s?;" % fn("import_model", {"source": (rust_str(src),
+                                                                                "Value::Text(%s.to_owned())" % rust_str(src))}),
+                    "            program.run(&[(%s, ArrayRef::new(&x, &[%s])?)], &Options::new())" % (
+                        rust_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "        })();",
+                    "        match answered {",
+                    "            Ok(o) => match o.list(%s).and_then(|items| items.first()) {" % rust_str(c["list"]),
+                    "                Some(FunctionOutput::Array(a)) => match nd_ref(a) {",
+                    "                    Ok(r) => digest(%s, %s, r)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                    Err(t) => refused(%s, %s, &t)," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "                },",
+                    "                other => refused(%s, %s, &format!(\"the run's first output is {other:?}\"))," % (
+                        rust_str(c["case"]), rust_str(c["output"])),
+                    "            },",
+                    "            Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]), rust_str(c["output"])),
+                    "        }", "    }"]
+    return out + ["    let _ = std::fs::remove_dir(&dir);"]
 
 
 def render(manifest, conformance, function_conformance=None):

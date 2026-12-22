@@ -21,7 +21,7 @@ use core::ffi::{CStr, c_char, c_void};
 pub const LINKED_LIBRARY: &str = env!("MOJOLEARN_LINKED_LIBRARY");
 
 /// The layout of THIS header's functions; bumped on any change of a signature or a meaning.
-pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 15;
+pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 17;
 /// The caller's fields of a `flags` word (ABI 8, above).
 pub const MOJOLEARN_QUERY_MASK: i64 = 65535;
 /// `#define MOJOLEARN_X_STEPS_SHIFT` of the header.
@@ -315,29 +315,14 @@ pub const MOJOLEARN_CELL_OVERFLOW: i64 = 6;
 pub const MOJOLEARN_CELL_BAD_TEXT: i64 = 7;
 /// text the language cannot encode as UTF-8 (refused as a category)
 pub const MOJOLEARN_CELL_OTHER: i64 = 8;
-/// ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
-/// core/device_route.mojo DEVICE_ARRAY_WORDS, autograd/session_op_admit.mojo `SessionArrays.device_input`): A DEVICE
-/// ARRAY THE CALLER OWNS. A framework's tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, a MAX buffer on its
-/// accelerator) is ONE borrowed mojolearn_device_array descriptor passed where the array's pointer goes in an array
-/// block, with MOJOLEARN_LAYOUT_DEVICE or-ed into its array_dtypes word (the low byte its dtype, ranks[i] / shapes[i]
-/// its logical shape, as for any array). Taken today by a Program's run (ImportedProgram.run and run_torch, Program.run:
-/// mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
-/// every other method. Such a run's block is the program's inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte
-/// elements in C order: float32, or int32 for an integer output, of the output's shape), which the core writes; every
-/// array of the call is a device array (a host input among them is refused: "the inputs use different devices"); no
-/// optimize, dynamic shapes or profile. The core reads the inputs DEVICE TO DEVICE into the program's input slots (a
-/// float32 C-order input is one device copy, any other dtype or a rank-2 strided one a device cast) and copies the
-/// outputs device to device into the caller's arrays: nothing crosses the host. WHERE: a device array is read only by a
-/// GPU library of its vendor, on device 0 (the library runs on its first visible device: torch's cuda:0 under the same
-/// CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES); any other is refused in words naming .to('cuda:0') or .cpu(): another
-/// ordinal, another vendor, the CPU library, and every Metal array (PyTorch exposes no supported raw pointer for an MPS
-/// tensor and MAX exposes no Metal buffer a C caller can lend: an Apple GPU array is copied to the host by its owner).
-/// LIFETIME: borrowed for the one call. The caller finishes its own writes to the inputs before the call (its
-/// framework's stream synchronized: the adapter does it) and keeps every array alive until the call returns; the
-/// outputs are written when the call returns (the core synchronizes its own queue). No state keeps a device array.
+/// MOJOLEARN_LAYOUT_DEVICE: in a RESULT field's dtype word, a field on the device (handed out by mojolearn_result_dlpack
+/// only); never given by a caller (ABI 17). MOJOLEARN_DEVICE_ARRAY_WORDS: the words of the core's own description of a
+/// device tensor (the same 22 as MOJOLEARN_STRIDED_WORDS). MOJOLEARN_LAYOUT_DLPACK: the direct form above.
 pub const MOJOLEARN_LAYOUT_DEVICE: i64 = 16384;
 /// `#define MOJOLEARN_DEVICE_ARRAY_WORDS` of the header.
 pub const MOJOLEARN_DEVICE_ARRAY_WORDS: i64 = 22;
+/// `#define MOJOLEARN_LAYOUT_DLPACK` of the header.
+pub const MOJOLEARN_LAYOUT_DLPACK: i64 = 32768;
 /// Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
 /// Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
 /// X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -742,7 +727,8 @@ pub const MOJOLEARN_VALUE_BYTES: i64 = 15;
 /// list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
 /// points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
 /// partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
-/// back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+/// back (a value holding a NUL cannot be passed: MOJOLEARN_VALUE_TEXT_COLUMN, below, can; it is the form every adapter
+/// sends since ABI 16). Both borrowed for the call; the core keeps the exact elements beside
 /// their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
 /// were given as (mojolearn_estimator_get_param_items: the elements).
 pub const MOJOLEARN_VALUE_INTEGERS: i64 = 11;
@@ -765,6 +751,24 @@ pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
 /// order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
 /// parameter; an adapter never refuses it itself.
 pub const MOJOLEARN_VALUE_OBJECT: i64 = 18;
+/// ABI 16 (lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; the number moves:
+/// ABI 15 shipped with 0.9.1 and every adapter now sends this kind): A TEXT COLUMN, a list of texts as ONE offsets +
+/// bytes block, Arrow's utf8 / large_utf8 layout (an Arrow string array's own two buffers, lent by pointer, no copy):
+/// integers[i] its value count n; texts[i] the address of its UTF-8 bytes; tuples[i] the address of its n + 1 offsets;
+/// numbers[i] the offsets' width in bytes, 4 (int32, Arrow utf8) or 8 (int64, Arrow large_utf8). Value k is the bytes
+/// [offsets[k], offsets[k + 1]); offsets[0] need not be 0 (an Arrow array's slice offset is its first offset). A value
+/// may be empty and may hold NUL bytes (an ordinary byte here: nothing is NUL-ended and no separator is written); n 0
+/// lends no bytes (texts[i] and tuples[i] may then be NULL). Admitted ONCE per call, never repaired (a repair could merge
+/// two names), refused in words naming the parameter: a count outside 0 .. 2147483647, a width other than 4 / 8, a NULL
+/// address of a non-empty column, an offset below offsets[0] or below the one before it, and bytes that are not valid
+/// UTF-8 or a value that starts inside a character (one pass over the bytes, one compare per value). Borrowed for the
+/// call. Where a function reads a text column (adapters.single_cell.name_positions, category_codes, intersect_names) the
+/// core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
+/// that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
+/// holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
+/// above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
+/// caller.
+pub const MOJOLEARN_VALUE_TEXT_COLUMN: i64 = 19;
 /// ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
 /// dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
 /// check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -1266,7 +1270,11 @@ pub const MOJOLEARN_RESULT_FORM_SHARED_TABLE: i64 = 6;
 /// nested; read it from the RESULT by name), MOJOLEARN_CALL_FORM_NONE (absent for these values, or the sizes another
 /// output is cut by: pass NULL, nothing to read), MOJOLEARN_CALL_FORM_SCALAR (a number: its slot in `values`, in the
 /// outputs' order, kept whether it exists or not). An adapter allocates by dst_forms alone: no generated "follows" fact,
-/// no second call, no rule of its own on kinds, extents or nested outputs.
+/// no second call, no rule of its own on kinds, extents or nested outputs. ABI 17 (lane w691): `arrays` are the
+/// addresses the coming mojolearn_function_call passes (its block as it will be given; NULL: the ranks, shapes and dtype
+/// words are read as given): a DLPack tensor in the direct form (MOJOLEARN_LAYOUT_DLPACK, rank 0, shape NULL) is sized
+/// from the tensor, and a strided descriptor's element dtype is read from the descriptor (an adapter passes the words it
+/// passes to the call, never a copy of its own). No element is read.
 pub const MOJOLEARN_CALL_FORM_NONE: i64 = 4;
 /// `#define MOJOLEARN_CALL_FORM_SCALAR` of the header.
 pub const MOJOLEARN_CALL_FORM_SCALAR: i64 = 5;
@@ -1316,24 +1324,27 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).
 /// They are THE way a framework's array or a dataframe's columns cross the boundary; no second path is kept beside them.
 ///
-/// IN, DLPACK. mojolearn_dlpack_describe reads a `DLManagedTensor *` (flags 0: DLPack 0.x, the "dltensor" capsule) or a
-/// `DLManagedTensorVersioned *` (MOJOLEARN_DLPACK_VERSIONED: DLPack 1.x, "dltensor_versioned"; a major version other
-/// than 1 is refused) into the 22 int64 words at `descriptor`, which the caller passes where any array goes (x, y,
-/// sample_weight, an array block, a function's array, a table's NUMBERS piece, a named value) with info[0] as its dtype
-/// word: a HOST tensor (kDLCPU, kDLCUDAHost, kDLROCMHost) becomes a `mojolearn_strided` (info[0]
-/// MOJOLEARN_LAYOUT_STRIDED: the one host admission then takes it by pointer when dense in a dtype the argument takes and
-/// converts it once otherwise, the SAME BITS as the same values given as any strided array); a CUDA / ROCm tensor
-/// (kDLCUDA, kDLCUDAManaged, kDLROCM) becomes a `mojolearn_device_array` (info[0] MOJOLEARN_LAYOUT_DEVICE | its dtype:
-/// read device to device where a method takes device arrays, refused in words everywhere else: a device array is
-/// never copied to the host by the core). info[1] is 1 when the tensor may be written in place (not READ_ONLY), info[2]
-/// its rank. Refused in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 /
-/// float6 / float4 and opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied
-/// to the host by its owner) and any other device. DLPack carries no byte order: elements are native. Strides count
-/// elements (NULL: compact C order); the byte offset is added to data.
-/// OWNERSHIP: the core NEVER takes ownership of a managed tensor; describing it and every call reading the descriptor
-/// BORROW it for that call. The caller (the DLPack consumer) keeps it alive until the call returns, then calls its
-/// deleter EXACTLY ONCE: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
-/// pointer). Python never does: an unconsumed capsule's own destructor calls the deleter.
+/// IN, DLPACK (ABI 17, lanes w687 and w691: THE ONE WAY). A `DLManagedTensor *` (DLPack 0.x, the "dltensor" capsule)
+/// or a `DLManagedTensorVersioned *` (MOJOLEARN_DLPACK_VERSIONED or-ed into the word: DLPack 1.x,
+/// "dltensor_versioned"; a major version other than 1 is refused) is given AS ITSELF where the array goes, its dtype
+/// word MOJOLEARN_LAYOUT_DLPACK (the direct form, the device-array note above): X, y, sample_weight, a member call's
+/// array block, mojolearn_estimator_new_with_block's block and a function's array block (mojolearn_function_call and
+/// mojolearn_function_call_form). The receiving entry describes it once: a HOST tensor (kDLCPU, kDLCUDAHost,
+/// kDLROCMHost) becomes the core's strided descriptor (the one host admission then takes it by pointer when dense in a
+/// dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
+/// array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
+/// a Program's run, refused in words by every other method and function); a device array is never copied to the host
+/// by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
+/// mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
+/// in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
+/// opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied to the host by its
+/// owner) and any other device. DLPack carries no byte order: elements are native. Strides count elements (NULL:
+/// compact C order); the byte offset is added to data.
+/// OWNERSHIP: the core NEVER takes ownership of a managed tensor; every call reading it BORROWS it for that call. The
+/// caller (the DLPack consumer) keeps it alive until the last call that reads it returns;
+/// its OWNER object (each language's DLPack owner: a destructor, a finalizer or an explicit close) calls the deleter
+/// EXACTLY ONCE when it ends: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
+/// pointer); never the call path. Python never does: an unconsumed capsule's own destructor calls the deleter.
 ///
 /// IN, ARROW. An Arrow array goes as the table it is (`mojolearn_table` of MOJOLEARN_COLUMN_ARROW pieces, data the
 /// `struct ArrowArray *`, aux the `struct ArrowSchema *`, one piece per chunk, MOJOLEARN_X_TABLE in the dtype word):
@@ -1357,8 +1368,10 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// them with mojolearn_result_get). Arrow out: rank 0 / 1 a primitive array, rank 2 a fixed-size list "+w:<cols>" of
 /// the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
 /// above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
-/// thread. No public RESULT field lives on a device: a Program run's device outputs are the caller's own device arrays,
-/// written device to device.
+/// thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the one kind of RESULT field that lives
+/// on a device is a Program run's core-allocated output (MOJOLEARN_LAYOUT_DEVICE in its dtype word, the device-array
+/// note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+/// id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
 /// LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
 /// one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
 /// thread either comes after the hold (the bytes stay until the export's last release) or before it (the export is
@@ -1370,8 +1383,6 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 pub const MOJOLEARN_DLPACK_VERSIONED: i64 = 1;
 /// `#define MOJOLEARN_DLPACK_READ_ONLY` of the header.
 pub const MOJOLEARN_DLPACK_READ_ONLY: i64 = 2;
-/// `#define MOJOLEARN_DLPACK_INFO_WORDS` of the header.
-pub const MOJOLEARN_DLPACK_INFO_WORDS: i64 = 4;
 /// ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
 ///
 /// The verify of this library's bits, INSIDE the core. ONE LANE per served estimator (its conformance case: the schema's
@@ -1429,7 +1440,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 467;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1145745849320973312;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 219603972708134361;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1496,6 +1507,10 @@ pub const MOJOLEARN_NOTICE_FUNC_INVERSE: i64 = 29;
 pub const MOJOLEARN_NOTICE_SELF_NO_UNLABELED: i64 = 30;
 /// `#define MOJOLEARN_NOTICE_SELF_K_BEST` of the header.
 pub const MOJOLEARN_NOTICE_SELF_K_BEST: i64 = 31;
+/// `#define MOJOLEARN_NOTICE_WARM_BALANCED` of the header.
+pub const MOJOLEARN_NOTICE_WARM_BALANCED: i64 = 33;
+/// `#define MOJOLEARN_NOTICE_WARM_NO_TREES` of the header.
+pub const MOJOLEARN_NOTICE_WARM_NO_TREES: i64 = 32;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.
@@ -1512,6 +1527,10 @@ pub const MOJOLEARN_NOTICE_CATEGORY_COMPLEX: i64 = 6;
 pub const MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED: i64 = 7;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED: i64 = 8;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE: i64 = 9;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT: i64 = 10;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
@@ -5491,7 +5510,7 @@ pub const MOJOLEARN_EST_SOBOL_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
 /// `#define MOJOLEARN_EST_SOBOL_KIND` of the header.
 pub const MOJOLEARN_EST_SOBOL_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_SOBOL_PARAMS` of the header.
-pub const MOJOLEARN_EST_SOBOL_PARAMS: i64 = 6;
+pub const MOJOLEARN_EST_SOBOL_PARAMS: i64 = 7;
 /// `#define MOJOLEARN_EST_SOBOL_DEVICES` of the header.
 pub const MOJOLEARN_EST_SOBOL_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_SOBOL_MODES` of the header.
@@ -5503,7 +5522,7 @@ pub const MOJOLEARN_EST_HALTON_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
 /// `#define MOJOLEARN_EST_HALTON_KIND` of the header.
 pub const MOJOLEARN_EST_HALTON_KIND: i64 = 2;
 /// `#define MOJOLEARN_EST_HALTON_PARAMS` of the header.
-pub const MOJOLEARN_EST_HALTON_PARAMS: i64 = 5;
+pub const MOJOLEARN_EST_HALTON_PARAMS: i64 = 6;
 /// `#define MOJOLEARN_EST_HALTON_DEVICES` of the header.
 pub const MOJOLEARN_EST_HALTON_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_HALTON_MODES` of the header.
@@ -7269,59 +7288,6 @@ pub struct mojolearn_table {
 }
 const _: () = assert!(core::mem::size_of::<mojolearn_table>() == MOJOLEARN_TABLE_WORDS as usize * 8);
 
-/// `struct mojolearn_device_array` of the header.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-#[allow(non_camel_case_types)]
-pub struct mojolearn_device_array {
-    /// the device address of element (0, 0, ...)
-    pub data: *mut c_void,
-    /// MOJOLEARN_DTYPE_F32 / _F64 / _F16 / _BF16 / _I8 / _I32 / _I64 / _U8 / _U32 (the word's byte)
-    pub dtype: i64,
-    /// 0 .. 8
-    pub rank: i64,
-    /// MOJOLEARN_VENDOR_CUDA 2 / _HIP 3 (_METAL 1 is refused)
-    pub vendor: i64,
-    /// the device's index as its framework counts it (torch's device.index)
-    pub ordinal: i64,
-    /// 0 (the caller synchronized its stream before the call); any other value refused
-    /// words 6 .. 13: the extents, axis 0 first (mojolearn_strided's positions)
-    pub stream: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent0: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent1: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent2: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent3: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent4: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent5: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent6: i64,
-    /// words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise)
-    pub extent7: i64,
-    /// `stride0` of the header.
-    pub stride0: i64,
-    /// `stride1` of the header.
-    pub stride1: i64,
-    /// `stride2` of the header.
-    pub stride2: i64,
-    /// `stride3` of the header.
-    pub stride3: i64,
-    /// `stride4` of the header.
-    pub stride4: i64,
-    /// `stride5` of the header.
-    pub stride5: i64,
-    /// `stride6` of the header.
-    pub stride6: i64,
-    /// `stride7` of the header.
-    pub stride7: i64,
-}
-const _: () = assert!(core::mem::size_of::<mojolearn_device_array>() == MOJOLEARN_DEVICE_ARRAY_WORDS as usize * 8);
-
 extern "C" {
     /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
     /// also where the core does its once-per-process setup before any device context (core/process_setup.mojo): the AMD
@@ -7970,7 +7936,7 @@ extern "C" {
     /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
     /// UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
     /// _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
-    /// FitFailedWarning: mojolearn_estimators.h). Every pointer may be NULL.
+    /// FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL.
     pub fn mojolearn_estimator_notice(family: i64, state: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64, category: *mut i64, count: *mut i64) -> i64;
     /// The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
     /// top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length.
@@ -8011,16 +7977,18 @@ extern "C" {
     /// None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
     /// before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
     /// function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
-    /// No data is read.
+    /// No data is read. ABI 17: the ranks and shapes are read as given (this entry takes no array address): a DLPack
+    /// tensor in the direct form, whose rank and extents are inside it, is sized by mojolearn_function_call_form.
     pub fn mojolearn_function_outputs(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, ranks: *const i64, shapes: *const *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64) -> i64;
     /// THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
     /// call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
     /// each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
     /// MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
-    /// output returns at once.
+    /// output returns at once. ABI 17: a strided descriptor's or a DLPack tensor's word (its element dtype is inside it)
+    /// is refused in words: mojolearn_function_call_form, given the block's addresses, sizes such a call.
     pub fn mojolearn_function_output_dtypes(function: i64, n_arrays: i64, array_keys: *const *const c_char, array_dtypes: *const i64, n_dst: i64, dst_dtypes: *mut i64) -> i64;
     /// `mojolearn_function_call_form` of the header.
-    pub fn mojolearn_function_call_form(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, ranks: *const i64, shapes: *const *const i64, array_dtypes: *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64, dst_forms: *mut i64) -> i64;
+    pub fn mojolearn_function_call_form(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, array_dtypes: *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64, dst_forms: *mut i64) -> i64;
     /// ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
     /// function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
     /// visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN); a
@@ -8103,8 +8071,6 @@ extern "C" {
     /// refused in words and nothing is written. A language's own array type made from a column-major, strided or read-only
     /// buffer (the Python Array.from_buffer without NumPy) calls it; no adapter walks strides. Any thread.
     pub fn mojolearn_array_contiguous(src: *const mojolearn_strided, dst: *mut c_void, dst_bytes: i64) -> i64;
-    /// `mojolearn_dlpack_describe` of the header.
-    pub fn mojolearn_dlpack_describe(managed: *const c_void, flags: i64, descriptor: *mut i64, info: *mut i64) -> i64;
     /// `mojolearn_dlpack_free` of the header.
     pub fn mojolearn_dlpack_free(managed: *mut c_void, flags: i64) -> i64;
     /// `mojolearn_arrow_release` of the header.

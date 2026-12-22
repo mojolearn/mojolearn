@@ -1,0 +1,21 @@
+diff --git a/solver/impl/cd_gram_rows.mojo b/solver/impl/cd_gram_rows.mojo
+--- a/solver/impl/cd_gram_rows.mojo
++++ b/solver/impl/cd_gram_rows.mojo
+@@ -216,7 +216,7 @@
+         for jj in range(d):
+             var j = jj
+             comptime if RANDOM:
+-                j = cd_random_coordinate(seed, call, it, jj, d)
++                j = cd_random_coordinate(seed, call, it, jj, d - 1)  # SABOTAGE w689-cd-random-range-gram-rows: the draw's range drops the last coordinate
+             var qjj = ld(fw, gg + j * d + j)
+             if qjj == 0:
+                 continue
+@@ -286,7 +286,7 @@
+         for jj in range(d):
+             var j = jj
+             comptime if RANDOM:
+-                j = cd_random_coordinate(seed, call, it, jj, d)
++                j = cd_random_coordinate(seed, call, it, jj, d - 1)  # SABOTAGE w689-cd-random-range-gram-rows: the draw's range drops the last coordinate
+             var qjj = ld(fw, gg + j * d + j)
+             if qjj == 0:
+                 continue

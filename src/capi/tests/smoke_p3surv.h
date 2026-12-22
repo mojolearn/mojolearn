@@ -499,14 +499,13 @@ static void p3sv_cox(void) {
     REFUSED(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &fit), "CoxPHFitter strata twice");
     EXPECT_TEXT("ValueError: CoxPHFitter: strata was given to the constructor and to fit; give it once");
     OK(mojolearn_member_free(family, state));
-    /* show_progress=True (bindings/survival_cox_door.mojo:323-325) */
+    /* show_progress=True: accepted, prints nothing and changes nothing (lane w643, 2026-12-23, class C of
+     * docs/plans/refused_params_2026-12-23.tsv; was refused) */
     p3sv_kw none = {0};
     OK(p3sv_new(est, &none, &family, &state));
     p3sv_kw progress = {0};
     p3sv_bool(&progress, "show_progress", 1);
-    REFUSED(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &progress), "CoxPHFitter show_progress");
-    EXPECT_TEXT("ValueError: CoxPHFitter: show_progress=True is not available (the native fit prints nothing); read "
-                "iterations_ and converged_ after the fit");
+    OK(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &progress));
     OK(mojolearn_member_free(family, state));
 }
 

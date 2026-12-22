@@ -248,6 +248,13 @@ def test_positions_are_r_integers_by_name_pairs_and_function_mark():
     # a method's int64 position output under a name that is not always one (RandomStream.permutation's "values")
     perm = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values")])
     assert 'position_outputs = c("values")' in r_template.method_data(perm)
+    # (lane w680, T11) the same output declared "entry" (int64 positions of an int x, an array x's own entries):
+    # still R's position output (r_template.py `r_position_outputs` takes "I64" and "entry")
+    entry = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values", dtype="entry")])
+    assert 'position_outputs = c("values")' in r_template.method_data(entry)
+    plain = method("choice", inputs=(), form="result",
+                   outputs=[{"name": "values", "kind": "data", "dtype": "entry", "role": "values"}])
+    assert "position_outputs = " not in r_template.method_data(plain)
     # a function's int64 position outputs whose name is not on R's list -> `position_outputs`
     f = {"path": "model_selection.default_folds", "module": "model_selection", "name": "default_folds", "doc": "Folds.",
          "signature": [{"name": "y", "array": True, "keyword_only": False}],
@@ -428,6 +435,19 @@ def test_inout_arrays_not_held_are_named_for_the_f32io_copy():
     assert 'held = c("params")' in data
     assert 'inout = c("grads")' in data
     assert 'inout = c("params"' not in data
+    # lane w646: a method that updates held arrays returns none of its other in-place arrays
+    assert "returns = " not in data and r_template.returned_inout(mp) == []
+
+
+def test_a_method_writing_only_the_callers_arrays_returns_them():
+    # lane w646 (method parity; was LEFT "R writes no caller's array in place"): zero_grad's grads, no held array, is
+    # offered and returns the written copies (R/model.R `.ml_call_rich` rich$returns)
+    zg = method("zero_grad", (), op="PREDICT", form="result",
+                arrays=[{"name": "grads", "dtypes": ["F32"], "variadic": True, "role": "inout"}])
+    mp = r_template.plan.method_plan(zg)
+    assert r_template.returned_inout(mp) == ["grads"]
+    assert 'returns = c("grads")' in r_template.rich_data(mp)
+    assert r_template.r_method_reason(mp) is None
 
 
 # ---- lane w140 (2026-12-14): the C glue and its registration, generated (adapter_templates/r_glue.py) ----
@@ -676,7 +696,9 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # preparation): ml_core_symbols, ml_bind and ml_select, which R/library.R calls to open the library at load
     # 41 (2026-12-15): ml_keys, the one key decoder of the core (mojolearn_result_key) that replaced R's own
     # 42 (2026-12-16): ml_int64_read, the exact words of an int64 answer
-    assert len(found) == 42
+    # 46 (2026-12-23, lanes w687 / w691: the device hand-over): ml_dlpack_own, ml_dlpack_close, ml_dlpack_release, ml_dlpack_lend
+    # (a DLPack tensor in, an owner out, the lend for tests)
+    assert len(found) == 46
     assert "ml_keys" in {n for n, _ in found}
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 3)} <= set(found)

@@ -1,0 +1,26 @@
+diff --git a/x_decomp/pca.mojo b/x_decomp/pca.mojo
+--- a/x_decomp/pca.mojo
++++ b/x_decomp/pca.mojo
+@@ -210,7 +210,8 @@
+     ctx.enqueue_function[scale_in_place_kernel](
+         cov.unsafe_ptr(),
+         Int32(n_cols * n_cols),
+-        Float32(1.0) / Float32(n_rows - 1),
++        # SABOTAGE (w674-pca-cov-divisor-n): the covariance divided by n instead of n - 1 (the device column's covariance arm)
++        Float32(1.0) / Float32(n_rows),
+         grid_dim=((n_cols * n_cols + 255) // 256, 1, 1),
+         block_dim=(256, 1, 1),
+     )
+diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
+--- a/x_decomp/pca_oracle.mojo
++++ b/x_decomp/pca_oracle.mojo
+@@ -763,6 +763,7 @@
+     else:
+         var centered = host_shift_columns(x, mu, n_rows, n_cols, Float32(-1.0))
+         cov = host_gemm_tn(centered, n_cols, n_rows)
+-    host_scale_in_place(cov, Float32(1.0) / Float32(n_rows - 1))
++    # SABOTAGE (w674-pca-cov-divisor-n): the covariance divided by n instead of n - 1 (the host column's covariance arm)
++    host_scale_in_place(cov, Float32(1.0) / Float32(n_rows))
+     var result = host_eig_and_truncate(cov, n_cols, n_components, n_rows - 1)
+     return PCAHostFit(result^, mu^)
+

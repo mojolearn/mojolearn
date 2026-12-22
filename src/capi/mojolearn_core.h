@@ -271,7 +271,6 @@
  *   mojolearn_verify_find               name, lane may NOT be NULL
  *   mojolearn_verify_run                result may NOT be NULL
  *   mojolearn_verify_coverage           result may NOT be NULL
- *   mojolearn_dlpack_describe           managed, descriptor, info may NOT be NULL
  *   mojolearn_dlpack_free               managed NULL (or its deleter NULL): nothing is called
  *   mojolearn_arrow_release             array, schema may each be NULL (that one is skipped)
  *   mojolearn_result_dlpack             name, managed may NOT be NULL
@@ -297,7 +296,31 @@ extern "C" {
 /* ---- version ---------------------------------------------------------------------------------- */
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
-#define MOJOLEARN_CORE_ABI_VERSION 15
+#define MOJOLEARN_CORE_ABI_VERSION 17
+/* 17 (2026-12-23, lane w683, task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): every ABI 16
+ * signature is unchanged. Meanings changed: a Program's run on device arrays takes the n_in inputs, then (only when the
+ * caller gives them) one output array per output marked MOJOLEARN_ARRAY_INOUT; without them the core allocates the
+ * outputs on the inputs' device and answers RESULT fields that live there (MOJOLEARN_LAYOUT_DEVICE in their dtype
+ * word), handed out by mojolearn_result_dlpack as kDLCUDA / kDLROCM tensors (ABI 15's "inputs then always one array per
+ * output" count rule is replaced, no second form). New method: Program / ImportedProgram io_layout (typed descriptors).
+ * Lane w687 (same bump, every signature unchanged; Andrew 2026-12-23): THE DIRECT DLPACK FORM, MOJOLEARN_LAYOUT_DLPACK
+ * 32768, a new value of the existing dtype word (no struct changes): a member call's array, X, y or sample_weight is the
+ * DLPack tensor itself, described by the core once per call (A DEVICE ARRAY THE CALLER OWNS, below); the caller-filled
+ * `mojolearn_device_array` is no longer public; (lane w691: mojolearn_dlpack_describe, kept then for a function's
+ * array, deleted below). New keyword: a run's `stream` (Program.run, ImportedProgram.run / run_torch), the caller's
+ * stream the core waits on before it reads.
+ * Lane w691 (same bump: ABI 17 has not shipped): ONE WAY TO HAND OVER A DLPACK TENSOR. A function's array takes the
+ * direct form too (mojolearn_function_call lowers it as a member call's block). ONE SIGNATURE CHANGED:
+ * mojolearn_function_call_form takes `arrays` (const void *const *, after array_keys, the addresses the coming
+ * mojolearn_function_call passes, in its order), so it reads a tensor's rank and extents from the tensor and a strided
+ * descriptor's element dtype from the descriptor (each adapter's copy of the dtype words is gone). Deleted:
+ * mojolearn_dlpack_describe and MOJOLEARN_DLPACK_INFO_WORDS (both shipped with ABI 15 in 0.9.1: the change is
+ * docs/MIGRATION_0.9.2.md's; give the tensor itself with MOJOLEARN_LAYOUT_DLPACK where the descriptor went).
+ */
+/* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
+ * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,
+ * a list of texts as ONE offsets + bytes block (Arrow's utf8 / large_utf8 layout), which every adapter sends for its
+ * language's list of str / string vector; MOJOLEARN_VALUE_TEXTS stays accepted. */
 /* 15 (2026-12-08, wave 3, ONE BUMP for the wave's additions; lane parity-wiring): every ABI 14 signature is unchanged.
  * New entry: mojolearn_estimator_get_param_times (a DATETIMES parameter's elements in the caller's tick and epoch:
  * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself);
@@ -841,38 +864,72 @@ typedef struct mojolearn_table {
 } mojolearn_table;
 /* ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
  * core/device_route.mojo DEVICE_ARRAY_WORDS, autograd/session_op_admit.mojo `SessionArrays.device_input`): A DEVICE
- * ARRAY THE CALLER OWNS. A framework's tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, a MAX buffer on its
- * accelerator) is ONE borrowed mojolearn_device_array descriptor passed where the array's pointer goes in an array
- * block, with MOJOLEARN_LAYOUT_DEVICE or-ed into its array_dtypes word (the low byte its dtype, ranks[i] / shapes[i]
- * its logical shape, as for any array). Taken today by a Program's run (ImportedProgram.run and run_torch, Program.run:
+ * ARRAY THE CALLER OWNS. ABI 17 (lane w687, Andrew 2026-12-23: the hand-over is managed inside the core): a framework's
+ * tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, CuPy, a MAX buffer on its accelerator) is given AS ITS
+ * DLPACK TENSOR: the `DLManagedTensor *` (or `DLManagedTensorVersioned *`) where the array's pointer goes, its dtype
+ * word MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED for the versioned struct; | MOJOLEARN_ARRAY_INOUT for an
+ * array the core writes), its rank and shape words unread (the tensor states them: give 0 and NULL). The same form is
+ * taken for X, y and sample_weight of mojolearn_member_fit / _call / _call_named, their sizing asks
+ * (mojolearn_member_call_form / _named, _output_form_x), mojolearn_estimator_new_with_block and (lane w691) a
+ * function's array block (mojolearn_function_call and its sizing call mojolearn_function_call_form, which takes the
+ * arrays' addresses for it), host or device: the
+ * entry DESCRIBES it once, into words the call owns and frees when it returns on every path (core/dlpack_in.mojo "THE
+ * DIRECT FORM"); a CUDA / ROCm tensor becomes the core's own device record (MOJOLEARN_LAYOUT_DEVICE | dtype inside
+ * the core: the caller-filled record of ABI 15, `mojolearn_device_array`, is no longer public, and a caller's
+ * MOJOLEARN_LAYOUT_DEVICE word in those entries is refused in words, and so is the direct form's word with a NULL
+ * tensor). The core never calls the tensor's deleter: the caller's OWNER of the tensor does, once, when the owner ends
+ * (a destructor, a finalizer or an explicit close; mojolearn_dlpack_free for a language that cannot call a C function
+ * pointer), never the call path: one tensor may be lent to any number of calls. A read-only tensor (DLPack 1.x READ_ONLY) marked MOJOLEARN_ARRAY_INOUT is refused in words where the core
+ * must write it (an output array of a run) and taken read-only where writing is only allowed (a copy=False X). This
+ * is the ONE public way a DLPack tensor is handed over (lane w691: a function's array was the exception, given as
+ * mojolearn_dlpack_describe's descriptor of a host tensor because mojolearn_function_call_form took no array address;
+ * it takes them now, and the describe entry is deleted). A function reads host arrays: a CUDA / ROCm tensor given to a
+ * function is refused in words. THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
+ * that wrote the inputs, PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
+ * cupy.cuda.get_current_stream().ptr): the core's queue waits on it (one event, recorded on that stream, waited on by
+ * the library's queue) before its first read, so the caller synchronizes nothing; 0: no wait, the caller synchronized
+ * the stream that wrote the inputs before the call (a producer on CUDA's legacy default stream, whose handle is 0,
+ * synchronizes that stream and gives 0; the core never assumes an implicit order with it). A `stream` given to a run on
+ * host arrays is refused in words. The call still ends with the core synchronizing
+ * its own queue, so the outputs are complete when it returns. Device arrays are taken today by a Program's run
+ * (ImportedProgram.run and run_torch, Program.run:
  * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
- * every other method. Such a run's block is the program's inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte
- * elements in C order: float32, or int32 for an integer output, of the output's shape), which the core writes; every
- * array of the call is a device array (a host input among them is refused: "the inputs use different devices"); no
- * optimize, dynamic shapes or profile. The core reads the inputs DEVICE TO DEVICE into the program's input slots (a
- * float32 C-order input is one device copy, any other dtype or a rank-2 strided one a device cast) and copies the
- * outputs device to device into the caller's arrays: nothing crosses the host. WHERE: a device array is read only by a
+ * every other method. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
+ * a rule told by the count): such a run's block is the program's n_in INPUTS; then, ONLY when the caller gives its own
+ * output arrays (PyTorch's `out`), ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte elements in C order: float32, or int32
+ * for an integer output, of the output's shape: io_layout's `outputs` rows), EACH MARKED MOJOLEARN_ARRAY_INOUT in its
+ * array_dtypes word (MOJOLEARN_ARRAY_INOUT | MOJOLEARN_LAYOUT_DLPACK: "the core writes this array"), which the core
+ * writes. WITHOUT output arrays (the RESULT asked: a call that asks none is refused in words)
+ * the core ALLOCATES each output on the inputs' device (the library's own device context, the allocator its kernels
+ * use) and answers a RESULT whose fields output0, output1, ... LIVE ON THE DEVICE:
+ * mojolearn_result_fields / _read give each its element dtype with MOJOLEARN_LAYOUT_DEVICE or-ed in, its rank and
+ * extents, and byte count 0 and address 0 (no host bytes: a reader that copies a field from the directory finds it
+ * short and reads it by name, which is refused in words); it is handed out ONLY by mojolearn_result_dlpack (a kDLCUDA /
+ * kDLROCM tensor over the device bytes, its device id, C strides, writable: no copy; the "DLPACK AND THE ARROW C DATA INTERFACE" OUT rule below); a host read
+ * (mojolearn_result_get / _read's copy), an Arrow export and mojolearn_result_digest of such a field are refused in
+ * words. Its device bytes stay until mojolearn_result_free AND every export of it are released (the existing hold
+ * rule), then are freed once, on whichever thread drops the last hold. Refused in words naming both counts: inputs
+ * other than n_in, output arrays other than none or one per output. Every array of the call is a device array (a host
+ * input among them is refused: "the inputs use different devices"); no optimize, dynamic shapes or profile. The core
+ * reads the inputs DEVICE TO DEVICE into the program's input slots (a float32 C-order input is one device copy, any
+ * other dtype or a rank-2 strided one a device cast) and copies each output device to device into the caller's array
+ * or the core's own: nothing crosses the host. WHERE: a device array is read only by a
  * GPU library of its vendor, on device 0 (the library runs on its first visible device: torch's cuda:0 under the same
  * CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES); any other is refused in words naming .to('cuda:0') or .cpu(): another
  * ordinal, another vendor, the CPU library, and every Metal array (PyTorch exposes no supported raw pointer for an MPS
  * tensor and MAX exposes no Metal buffer a C caller can lend: an Apple GPU array is copied to the host by its owner).
- * LIFETIME: borrowed for the one call. The caller finishes its own writes to the inputs before the call (its
- * framework's stream synchronized: the adapter does it) and keeps every array alive until the call returns; the
- * outputs are written when the call returns (the core synchronizes its own queue). No state keeps a device array. */
+ * LIFETIME: borrowed for the one call. The caller's writes to the inputs are complete before the core reads them (the
+ * run's `stream` keyword, above, or the caller's own synchronize when it gives 0) and the caller keeps every tensor
+ * alive until the call returns; the outputs are written when the call returns (the core synchronizes its own queue
+ * once, after the last copy; a refused call drains it too, so nothing reads a borrowed tensor after any return). No
+ * state keeps a device array. The caller's owner calls each tensor's deleter once when the owner ends; the core never
+ * calls it. */
+/* MOJOLEARN_LAYOUT_DEVICE: in a RESULT field's dtype word, a field on the device (handed out by mojolearn_result_dlpack
+ * only); never given by a caller (ABI 17). MOJOLEARN_DEVICE_ARRAY_WORDS: the words of the core's own description of a
+ * device tensor (the same 22 as MOJOLEARN_STRIDED_WORDS). MOJOLEARN_LAYOUT_DLPACK: the direct form above. */
 #define MOJOLEARN_LAYOUT_DEVICE 16384
 #define MOJOLEARN_DEVICE_ARRAY_WORDS 22
-typedef struct mojolearn_device_array {
-    void *data;             /* the device address of element (0, 0, ...) */
-    int64_t dtype;          /* MOJOLEARN_DTYPE_F32 / _F64 / _F16 / _BF16 / _I8 / _I32 / _I64 / _U8 / _U32 (the word's byte) */
-    int64_t rank;           /* 0 .. 8 */
-    int64_t vendor;         /* MOJOLEARN_VENDOR_CUDA 2 / _HIP 3 (_METAL 1 is refused) */
-    int64_t ordinal;        /* the device's index as its framework counts it (torch's device.index) */
-    int64_t stream;         /* 0 (the caller synchronized its stream before the call); any other value refused */
-    /* words 6 .. 13: the extents, axis 0 first (mojolearn_strided's positions) */
-    int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
-    /* words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise) */
-    int64_t stride0, stride1, stride2, stride3, stride4, stride5, stride6, stride7;
-} mojolearn_device_array;
+#define MOJOLEARN_LAYOUT_DLPACK 32768
 /* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
  * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -1196,7 +1253,8 @@ typedef struct mojolearn_device_array {
  * list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
  * points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
  * partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
- * back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+ * back (a value holding a NUL cannot be passed: MOJOLEARN_VALUE_TEXT_COLUMN, below, can; it is the form every adapter
+ * sends since ABI 16). Both borrowed for the call; the core keeps the exact elements beside
  * their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
  * were given as (mojolearn_estimator_get_param_items: the elements). */
 #define MOJOLEARN_VALUE_INTEGERS 11
@@ -1217,6 +1275,24 @@ typedef struct mojolearn_device_array {
  * order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
  * parameter; an adapter never refuses it itself. */
 #define MOJOLEARN_VALUE_OBJECT 18
+/* ABI 16 (lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; the number moves:
+ * ABI 15 shipped with 0.9.1 and every adapter now sends this kind): A TEXT COLUMN, a list of texts as ONE offsets +
+ * bytes block, Arrow's utf8 / large_utf8 layout (an Arrow string array's own two buffers, lent by pointer, no copy):
+ * integers[i] its value count n; texts[i] the address of its UTF-8 bytes; tuples[i] the address of its n + 1 offsets;
+ * numbers[i] the offsets' width in bytes, 4 (int32, Arrow utf8) or 8 (int64, Arrow large_utf8). Value k is the bytes
+ * [offsets[k], offsets[k + 1]); offsets[0] need not be 0 (an Arrow array's slice offset is its first offset). A value
+ * may be empty and may hold NUL bytes (an ordinary byte here: nothing is NUL-ended and no separator is written); n 0
+ * lends no bytes (texts[i] and tuples[i] may then be NULL). Admitted ONCE per call, never repaired (a repair could merge
+ * two names), refused in words naming the parameter: a count outside 0 .. 2147483647, a width other than 4 / 8, a NULL
+ * address of a non-empty column, an offset below offsets[0] or below the one before it, and bytes that are not valid
+ * UTF-8 or a value that starts inside a character (one pass over the bytes, one compare per value). Borrowed for the
+ * call. Where a function reads a text column (adapters.single_cell.name_positions, category_codes, intersect_names) the
+ * core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
+ * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
+ * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
+ * above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
+ * caller. */
+#define MOJOLEARN_VALUE_TEXT_COLUMN 19
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -2417,7 +2493,7 @@ int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *tr
  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
  * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
  * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
- * FitFailedWarning: mojolearn_estimators.h). Every pointer may be NULL. */
+ * FitFailedWarning, _OPTIMIZE 9 SciPy's OptimizeWarning: mojolearn_estimators.h). Every pointer may be NULL. */
 int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
                                    int64_t *length, int64_t *category, int64_t *count);
 
@@ -2426,8 +2502,11 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  * row-major (a rank-2 matrix may be MOJOLEARN_LAYOUT_COLUMN_MAJOR in its dtype word, an array of rank above 2 is
  * row-major), dtype a MOJOLEARN_DTYPE_*; borrowed for the call, except an array the function writes in place (its
  * mojolearn_function_array says so in its documentation): that buffer is written. A NULL array is an absent optional
- * one. The named values are as mojolearn_estimator_new_with_handles takes them, or positional (keys NULL: the
- * function's parameters in their order). Each call refuses in the Python function's words.
+ * one. A GIVEN array of zero elements (an empty list of texts, a 0-row matrix: Python's [] and np.empty) is passed
+ * with any non-NULL address, never read through (lane w675: the one rule of every adapter, for the function and
+ * member arrays, X, y and the weights alike; NULL is only ever "not given", so an empty array sent as NULL is taken as
+ * absent and refused as a missing one). The named values are as mojolearn_estimator_new_with_handles takes them, or
+ * positional (keys NULL: the function's parameters in their order). Each call refuses in the Python function's words.
  * ABI 10 (decision (c)): an array of LABELS (a metric's y_true / y_pred on str labels) may be TEXT: dtype
  * MOJOLEARN_DTYPE_TEXT, rank 1 [values] (ABI 11: or rank 2 [values, bytes], the byte count every NUL included, the
  * canonical case form), data its NUL-ended UTF-8 values back to back (the TEXT y form);
@@ -2519,7 +2598,8 @@ int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_bu
  * None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
  * before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
  * function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
- * No data is read. */
+ * No data is read. ABI 17: the ranks and shapes are read as given (this entry takes no array address): a DLPack
+ * tensor in the direct form, whose rank and extents are inside it, is sized by mojolearn_function_call_form. */
 int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                    const double *numbers, const int64_t *integers, const char *const *texts,
                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
@@ -2529,7 +2609,8 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
  * call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
  * each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
  * MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
- * output returns at once. */
+ * output returns at once. ABI 17: a strided descriptor's or a DLPack tensor's word (its element dtype is inside it)
+ * is refused in words: mojolearn_function_call_form, given the block's addresses, sizes such a call. */
 int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
                                          const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
 /* ABI 15 (lane behind-c-a, E4; same bump): A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS, in one call:
@@ -2541,13 +2622,17 @@ int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, con
  * nested; read it from the RESULT by name), MOJOLEARN_CALL_FORM_NONE (absent for these values, or the sizes another
  * output is cut by: pass NULL, nothing to read), MOJOLEARN_CALL_FORM_SCALAR (a number: its slot in `values`, in the
  * outputs' order, kept whether it exists or not). An adapter allocates by dst_forms alone: no generated "follows" fact,
- * no second call, no rule of its own on kinds, extents or nested outputs. */
+ * no second call, no rule of its own on kinds, extents or nested outputs. ABI 17 (lane w691): `arrays` are the
+ * addresses the coming mojolearn_function_call passes (its block as it will be given; NULL: the ranks, shapes and dtype
+ * words are read as given): a DLPack tensor in the direct form (MOJOLEARN_LAYOUT_DLPACK, rank 0, shape NULL) is sized
+ * from the tensor, and a strided descriptor's element dtype is read from the descriptor (an adapter passes the words it
+ * passes to the call, never a copy of its own). No element is read. */
 #define MOJOLEARN_CALL_FORM_NONE 4
 #define MOJOLEARN_CALL_FORM_SCALAR 5
 int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                      const double *numbers, const int64_t *integers, const char *const *texts,
                                      const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
-                                     const char *const *array_keys, const int64_t *ranks,
+                                     const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
                                      const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
                                      int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
 
@@ -2687,24 +2772,27 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).
  * They are THE way a framework's array or a dataframe's columns cross the boundary; no second path is kept beside them.
  *
- * IN, DLPACK. mojolearn_dlpack_describe reads a `DLManagedTensor *` (flags 0: DLPack 0.x, the "dltensor" capsule) or a
- * `DLManagedTensorVersioned *` (MOJOLEARN_DLPACK_VERSIONED: DLPack 1.x, "dltensor_versioned"; a major version other
- * than 1 is refused) into the 22 int64 words at `descriptor`, which the caller passes where any array goes (x, y,
- * sample_weight, an array block, a function's array, a table's NUMBERS piece, a named value) with info[0] as its dtype
- * word: a HOST tensor (kDLCPU, kDLCUDAHost, kDLROCMHost) becomes a `mojolearn_strided` (info[0]
- * MOJOLEARN_LAYOUT_STRIDED: the one host admission then takes it by pointer when dense in a dtype the argument takes and
- * converts it once otherwise, the SAME BITS as the same values given as any strided array); a CUDA / ROCm tensor
- * (kDLCUDA, kDLCUDAManaged, kDLROCM) becomes a `mojolearn_device_array` (info[0] MOJOLEARN_LAYOUT_DEVICE | its dtype:
- * read device to device where a method takes device arrays, refused in words everywhere else: a device array is
- * never copied to the host by the core). info[1] is 1 when the tensor may be written in place (not READ_ONLY), info[2]
- * its rank. Refused in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 /
- * float6 / float4 and opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied
- * to the host by its owner) and any other device. DLPack carries no byte order: elements are native. Strides count
- * elements (NULL: compact C order); the byte offset is added to data.
- * OWNERSHIP: the core NEVER takes ownership of a managed tensor; describing it and every call reading the descriptor
- * BORROW it for that call. The caller (the DLPack consumer) keeps it alive until the call returns, then calls its
- * deleter EXACTLY ONCE: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
- * pointer). Python never does: an unconsumed capsule's own destructor calls the deleter.
+ * IN, DLPACK (ABI 17, lanes w687 and w691: THE ONE WAY). A `DLManagedTensor *` (DLPack 0.x, the "dltensor" capsule)
+ * or a `DLManagedTensorVersioned *` (MOJOLEARN_DLPACK_VERSIONED or-ed into the word: DLPack 1.x,
+ * "dltensor_versioned"; a major version other than 1 is refused) is given AS ITSELF where the array goes, its dtype
+ * word MOJOLEARN_LAYOUT_DLPACK (the direct form, the device-array note above): X, y, sample_weight, a member call's
+ * array block, mojolearn_estimator_new_with_block's block and a function's array block (mojolearn_function_call and
+ * mojolearn_function_call_form). The receiving entry describes it once: a HOST tensor (kDLCPU, kDLCUDAHost,
+ * kDLROCMHost) becomes the core's strided descriptor (the one host admission then takes it by pointer when dense in a
+ * dtype the argument takes and converts it once otherwise, the SAME BITS as the same values given as any strided
+ * array); a CUDA / ROCm tensor (kDLCUDA, kDLCUDAManaged, kDLROCM) the core's own device record (read device to device by
+ * a Program's run, refused in words by every other method and function); a device array is never copied to the host
+ * by the core. A table's piece and a named value take the language's host array, not a tensor. (Deleted, lane w691:
+ * mojolearn_dlpack_describe, which wrote a host tensor's descriptor for the caller to pass: a second way in.) Refused
+ * in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 / float6 / float4 and
+ * opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied to the host by its
+ * owner) and any other device. DLPack carries no byte order: elements are native. Strides count elements (NULL:
+ * compact C order); the byte offset is added to data.
+ * OWNERSHIP: the core NEVER takes ownership of a managed tensor; every call reading it BORROWS it for that call. The
+ * caller (the DLPack consumer) keeps it alive until the last call that reads it returns;
+ * its OWNER object (each language's DLPack owner: a destructor, a finalizer or an explicit close) calls the deleter
+ * EXACTLY ONCE when it ends: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
+ * pointer); never the call path. Python never does: an unconsumed capsule's own destructor calls the deleter.
  *
  * IN, ARROW. An Arrow array goes as the table it is (`mojolearn_table` of MOJOLEARN_COLUMN_ARROW pieces, data the
  * `struct ArrowArray *`, aux the `struct ArrowSchema *`, one piece per chunk, MOJOLEARN_X_TABLE in the dtype word):
@@ -2728,8 +2816,10 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * them with mojolearn_result_get). Arrow out: rank 0 / 1 a primitive array, rank 2 a fixed-size list "+w:<cols>" of
  * the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
  * above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
- * thread. No public RESULT field lives on a device: a Program run's device outputs are the caller's own device arrays,
- * written device to device.
+ * thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the one kind of RESULT field that lives
+ * on a device is a Program run's core-allocated output (MOJOLEARN_LAYOUT_DEVICE in its dtype word, the device-array
+ * note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+ * id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
  * LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
  * one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
  * thread either comes after the hold (the bytes stay until the export's last release) or before it (the export is
@@ -2740,8 +2830,6 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * alive (Python never unloads it; a C caller that dlclose()s it first leaves the consumer a dangling callback). */
 #define MOJOLEARN_DLPACK_VERSIONED 1
 #define MOJOLEARN_DLPACK_READ_ONLY 2
-#define MOJOLEARN_DLPACK_INFO_WORDS 4
-int64_t mojolearn_dlpack_describe(const void *managed, int64_t flags, int64_t *descriptor, int64_t *info);
 int64_t mojolearn_dlpack_free(void *managed, int64_t flags);
 int64_t mojolearn_arrow_release(void *array, void *schema);
 int64_t mojolearn_result_dlpack(int64_t result, const char *name, int64_t flags, int64_t *managed);

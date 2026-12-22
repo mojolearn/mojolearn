@@ -124,6 +124,19 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
            through mojolearn_member_call_named (smoke_lack_b.h `lackb_names`); IsotonicRegression gained it with
            scikit-learn's (rt-classical: this loop sized it and called it as a plain output) */
         if (op == MOJOLEARN_OP_NAMES) continue;
+        if (op == MOJOLEARN_OP_PARTIAL_FIT) {
+            /* lane w694: partial_fit (lane w520-s1: every SGD kind, scikit-learn's one epoch from the fitted state) is
+               mojolearn_member_fit with flags MOJOLEARN_OP_PARTIAL_FIT (ABI 8, as smoke_fam2e.h calls it), never a
+               member call; one more epoch over the fitted state with the fit's y; its exact t_ and its two-epoch
+               identity are member case w694.sgd_regressor_two_partial_fits_are_two_epochs */
+            const void *py = labelled ? (const void *)MOJOLEARN_CONFORMANCE_Y_CODES
+                                      : ((fit_inputs & MOJOLEARN_INPUT_Y) ? (const void *)y : NULL);
+            OK(mojolearn_member_fit(family, state, x, n, cols, MOJOLEARN_DTYPE_F32, py, py ? n : 0, py ? 1 : 0,
+                                    labelled ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
+                                    labelled ? MOJOLEARN_CONFORMANCE_CLASSES : 0, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, 0, 0,
+                                    0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+            continue;
+        }
         int64_t out_op = op == MOJOLEARN_OP_FIT ? fo : op;
         int64_t oc = 1, od = -1;
         if (output != MOJOLEARN_OUTPUT_SCALAR) {
@@ -159,6 +172,10 @@ static void fam2a_methods(const fam2a_case *k, int64_t family, int64_t state, co
             have_score = 1;
         }
         if (rc == 0 && dst != NULL && fam2a_is_float(dtype)) {
+            /* lane w696 (restored): every float output is finite, predict_log_proba's included: scikit-learn's
+               np.log of its float64 expit is finite for these decisions, and x_linear/sgd_member.mojo
+               `_log_proba_rows` writes the stable log-sigmoid (lane w694 had admitted -inf, the log of a float32
+               probability that underflowed to 0) */
             for (int64_t i = 0; i < n * oc; i++)
                 if (!isfinite(fam2a_elem(dst, dtype, i))) {
                     CHECK(0, "%s.%s output [%lld] is %g", k->est, name, (long long)i, fam2a_elem(dst, dtype, i));
@@ -218,6 +235,17 @@ static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols, int l
             continue;
         }
         int64_t rc = mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t);
+        if (rc == 0 && r == 0) {
+            /* lane w694: an empty read is Python's None only where the library presents it so: an always-None
+               attribute (rows 0, cols 0, MOJOLEARN_DTYPE_NONE: RidgeClassifier.n_iter_ of the closed-form solve, lane
+               w520-s1; LogisticRegressionCV.l1_ratio_ / l1_ratios_ with no elastic-net search) or a "none_when_empty"
+               one left empty by its settings (history_ without store_history=True, lane w530-t11, as stored 0 x 1) */
+            int64_t form = -1;
+            OK(mojolearn_estimator_attribute_form(k->est, state, name, &form));
+            CHECK(form == MOJOLEARN_PRESENT_NONE, "%s.%s: %lld x %lld (dtype %lld), presented as form %lld, not None",
+                  k->est, name, (long long)r, (long long)c, (long long)t, (long long)form);
+            continue;
+        }
         CHECK(rc == 0 && r >= 1 && c >= 0, "%s.%s: %lld x %lld (%s)", k->est, name, (long long)r, (long long)c,
               rc == 0 ? "sized" : last_error());
         if (rc != 0) continue;

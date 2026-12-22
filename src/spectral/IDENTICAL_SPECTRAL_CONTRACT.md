@@ -89,6 +89,13 @@ Four clauses make that sentence total:
       by the start vector of DEVIATION 772, so the Ritz vectors' signs and
       the embedding's signs are determined without a second rule. **There
       is no sign pin on the embedding.** Adding one would be a v2.
+      (Audit w674a, 2026-12-23: this is the Lanczos route. The direct
+      route, k == n - 1, takes the dense eigh's rule instead: each
+      eigenvector's largest-magnitude entry positive, the lower index on a
+      tie (x_decomp/eigh_ops.mojo sign_flip_kernel, DevExec.eigh_into; the
+      host column's eigh_op_sym_host), before the division by
+      sqrt(degree). scikit-learn's rule acts after the division, on every
+      route: docs/plans/OPEN_WORK_0.9.2.md part B item 8.)
 
 **WHY THE FIRST NONZERO AND NOT, SAY, THE LARGEST COMPONENT.** A
 largest-magnitude rule needs a tie-break when two components tie in

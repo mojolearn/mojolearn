@@ -190,6 +190,10 @@ MODEL_MEMBERS = {
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
+    # lane w646 (method parity): a RESULT attribute's one read
+    "attribute_result",
+    # lane w660 (method parity): an ESTIMATOR attribute's one model, a list of byte strings
+    "estimator_attribute", "byte_items_attribute",
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
@@ -562,8 +566,11 @@ def cpp_method_reason(m):
     if other:
         return "takes %s: the C++ runtime has no form for it in this pass" % ", ".join(other)
     x = input_of(m, "X")
-    if x is not None and len(shape_dims(x.get("shape"))) not in (2, 3):
-        return "takes X of shape %s: the C++ runtime passes a matrix or an n x t x f array" % x.get("shape")
+    # (lane w620c, a parity defect: a rank-1 X, ProphetForecaster's fit(t [o]) / predict(t [m]), was refused "the C++
+    # runtime passes a matrix or an n x t x f array", while Go, Rust, Python, Julia, R and Lean pass it: an Input of rank
+    # 1, Input(data, {n}), which the runtime describes as the vector it is)
+    if x is not None and len(shape_dims(x.get("shape"))) not in (1, 2, 3):
+        return "takes X of shape %s: the C++ runtime passes a vector, a matrix or an n x t x f array" % x.get("shape")
     return None
 
 
@@ -682,15 +689,25 @@ def method_form(e, m):
         # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
         # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)
         if input_of(m, "sample_weight") is not None:
-            return None, ("C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for "
-                          "SCORE only)")
+            # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads
+            # weights for SCORE only)", AdaBoost's staged_score): the call that carries the weights is
+            # mojolearn_member_call_named, which Go's callSelf, Mojo's call_sized and this runtime's call_result make:
+            # the "result" form (Model::call_result, X, y and sample_weight as given, every output by name). Only
+            # methods that were LEFT reach here (a weighted rows method had no form before)
+            return "result", None
         # rows and columns (a query method's too: the query flags go with the ask) are the core's answer for each call
         # (mojolearn_member_outputs); a size the inputs do not give is refused there in words. A required y (a
         # transform's: RegressOut's covariates, a label transformer's labels) travels with the call (ABI 10)
         return "rows", None
     if form == "scalar":
         return "scalar", None
-    return None, "C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass"
+    if form == "self" and not m.get("result_object"):
+        # lane w620c (a parity defect: every method of another operation that returns the model, Python's `return
+        # self`, was left out of C++ (141 header lines: TfidfTransformer / FeatureHasher / DictVectorizer.fit, the
+        # set_* and *_ methods ...) while Python serves it through call_named): the ONE call_result
+        # (mojolearn_member_call_named with n_dst 0, the RESULT read by no one), then the model, as `fit` returns it
+        return "self_call", None
+    return None, "C++ runtime: output form %s of operation %s has no C++ form in this pass" % (form, op)
 
 
 #: the MOJOLEARN_INPUT_* bits of capi/mojolearn_core.h by value (gen_member_schema.py INPUT_BITS), in bit order: the
@@ -1343,6 +1360,15 @@ def _method_body(e, cls, m, form, names, name):
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
+    elif form == "self_call":
+        # lane w620c (method_form): another operation that returns the model (Python's `return self`): its one
+        # call_result, then the model
+        out.append("    /// %s(%s): runs the method on the model and returns the model." % (shown_name, shown))
+        out += keyword_doc(m)
+        out.append("    %s &%s(%s) {" % (cls, name, params))
+        out.append("        (void)call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
+        out.append("        return *this;")
+        out.append("    }")
     elif form == "result" and m.get("ragged"):
         # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
         # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (call_ragged: no
@@ -1556,6 +1582,16 @@ def keyed_state_cpp(a, attributes):
     return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
+#: audit w632a: {Python class: C++ class} of every class estimators_hpp wrote (cleared by render)
+CLASSES = {}
+
+
+def state_class(o):
+    """The C++ class of a "state" output's declared class (its kind_name) when estimators.hpp writes it, else None (the
+    generic Estimator, its class the core's answer)."""
+    return CLASSES.get(o.get("kind_name") or "")
+
+
 def function_forms_cpp(f):
     """The detail::OutputForm items of a function (FunctionTable): NEW states and one handle (contract K8) and, lane
     adapters-thin, each output the core answers nested (`nested`: no dst, Outputs::nested: a split, a list and,
@@ -1579,7 +1615,12 @@ def function_forms_cpp(f):
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
             continue
-        if o["name"] in state_rows:
+        if o["name"] in state_rows or o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): a
+            # "state" output is ONE state as the core's [family, handle] words, the one-row form of the (family,
+            # handle) rows; without its form the entry held no states, so the function's take_models answered an
+            # empty vector and the state was never owned or freed. Now the caller's model of the state's own class
+            # (Outputs::take_models), as Python's object of that class; once per call, no copy of data
             items.append(form(o["name"], rows_of_states=True))
             continue
         if "handle_family" in o:
@@ -1600,9 +1641,12 @@ def attribute_form(a):
         return answer, None
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
-    if a.get("result"):
-        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-        return None, "a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet"
+    if a.get("result") and not a.get("state"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name); lane w646
+        # (method parity, as go_template.py's Model.AttributeResult): read once by Model::attribute_result as Outputs
+        # (was not offered: "no C++ reader of its fields here yet"). A RESULT attribute that is also "state" falls to
+        # the "state" form below (new models the caller owns), as Go's TypedEstimators.
+        return "result", None
     if a.get("keyed_states"):
         # a state attribute keyed by another (plan "keyed_states"): std::map of the two reads (contract K4 "Kept")
         return "keyed_states", None
@@ -1615,9 +1659,11 @@ def attribute_form(a):
     if a.get("self"):
         return "self", None  # misc-b W5: the estimator itself
     if a.get("ragged_lengths"):
-        # lm1 G5: split by a lengths block the manifest names no reader of
-        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
-                      "with Model::attribute")
+        # lm1 G5: a list of byte strings the core splits by its lengths block and serves as a LIST attribute; lane w660
+        # (method parity, as Go's attributeByteItems and Rust's attribute_byte_items): read item by item as stored,
+        # Model::byte_items_attribute. Was LEFT: "a lengths block the manifest names no reader of" (5). The branch is
+        # where that refusal was, so only those attributes take the new form
+        return "byte_items", None
     if a.get("text") in ("utf8", "json"):
         # lm1 G2: a U8 attribute of UTF-8 text / a JSON document (the standard library has no JSON value: its text)
         return "u8text", None
@@ -1651,6 +1697,13 @@ def attribute_form(a):
         if rank in (1, 2):
             return "bytes", None
         return None, "C++ runtime: a bool attribute of rank %s has no C++ form in this pass" % rank
+    if dtype == "ESTIMATOR" and rank == 0:
+        # lane w660 (method parity, as Go's attributeEstimator): ONE model the attribute holds (a decode session's
+        # state, an optimizer's lr_schedule), a new one the caller owns, std::nullopt for None
+        # (Model::estimator_attribute). Was LEFT: "dtype ESTIMATOR has no C++ element type" (14). Placed just before that
+        # refusal (ESTIMATOR is no ELEMENT), so only those attributes take the new form; a list of models stays the
+        # "state" form above
+        return "estimator", None
     if dtype not in ELEMENT:
         return None, "C++ runtime: dtype %s has no C++ element type" % dtype
     if rank == 0:
@@ -1692,6 +1745,11 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    /// Python's %s as the core nests it (NestedValue: a tuple / list of items, one per row, or a "
                    "sparse matrix: sparse())." % (a.get("container") or "container"))
         out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
+    elif form == "result":
+        # lane w646 (method parity): ONE mojolearn_estimator_result read (Model::attribute_result), its fields by name
+        out.append("    /// Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models "
+                   "the caller owns (take_models).")
+        out.append("    Outputs %s() { return attribute_result(%s); }" % (name, key))
     elif form == "keyed_states":
         ctype, expr = a["_keyed_cpp"]
         out.append("    /// Python's dict of new models keyed by %s (one core answer)." % a["keyed_states"])
@@ -1725,6 +1783,14 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "state":
         out.append("    /// New models the caller owns (one, or one per item), each of its own class as the core keeps it.")
         out.append("    std::vector<Estimator> %s() { return estimators_attribute(%s); }" % (name, key))
+    elif form == "estimator":
+        # lane w660: the one model an ESTIMATOR attribute holds (attribute_form "estimator")
+        out.append("    /// A new model of its own class that the caller owns; std::nullopt when Python holds None.")
+        out.append("    std::optional<Estimator> %s() { return estimator_attribute(%s); }" % (name, key))
+    elif form == "byte_items":
+        # lane w660: a list of byte strings (attribute_form "byte_items")
+        out.append("    /// One byte string per item, as stored.")
+        out.append("    std::vector<std::vector<std::uint8_t>> %s() { return byte_items_attribute(%s); }" % (name, key))
     elif form == "shaped":
         out.append("    /// In its run-time shape (%s by the model's settings), as float64." % " | ".join(
             a.get("shapes") or [str(a.get("shape"))]))
@@ -2194,6 +2260,9 @@ def estimators_hpp(plans, top, left_classes=None):
         # lane FIX-TEMPLATES: a class C++ cannot name or map is LEFT with its reason (no conformance row), never a raise
         try:
             out += class_lines(e, top, left_classes)
+            # audit w632a: the classes written, by Python name: a function that answers ONE new state of one of them
+            # returns that class (function_lines `state_class`)
+            CLASSES[e["name"]] = cpp_name(e["name"], "estimator")
         except (Refused, KeyError) as why:
             left_classes.add(e["name"])
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
@@ -2382,7 +2451,8 @@ def function_reason(f):
     # the answer back instead: function_lines drops it from the arrays. Lane w682a: a REQUIRED in-place array (nn.init's
     # tensor, clip_grad_norm_'s grads) is taken as the caller's writable mojolearn::InOut (mojolearn.hpp), so the
     # function is offered; before, "the C++ runtime passes arrays read-only in this pass" left every such function out
-    # of C++ while the other languages offered it)
+    # of C++ while the other languages offered it. Lane w620c closed the same gap with a read-only Input; the InOut,
+    # made only from non-const storage, replaces it. Its doc line says the array is written)
     return None
 
 
@@ -2536,6 +2606,15 @@ def function_lines(f, scope_names, scope, mode=None):
     if one is not None and one["kind"] == "scalar":
         ret, tail = "double", "    return answer.scalar(std::size_t{0});"
         returns = "the number %s" % one["name"]
+    elif one is not None and one["kind"] == "state" and not one.get("list"):
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state, the
+        # caller's model of the output's declared class (kind_name) as Python returns it, so `auto d =
+        # read_h5ad(path); d.get(...)` is what a user writes (a vector of one was not); owned and freed once by that
+        # model (Model's move-only rule), made once per call from the state the RESULT already holds: no data copied
+        cls = state_class(one)
+        ret = "::mojolearn::%s" % cls if cls else "Estimator"
+        tail = "    return answer.take_model<%s>(%s);" % (ret, cstr(one["name"]))
+        returns = "the new %s %s" % (cls or "model (of its own class)", one["name"])
     elif one is not None and (one["kind"] == "state" or str(one.get("dtype")).upper() == "ESTIMATOR"):
         # ABI 11 (a function Python returns an estimator from: from_nmtran, check_cv, get_scorer): NEW states the caller
         # owns, as models of their own classes (an AnyArray of their handles would leave them unowned)
@@ -2574,6 +2653,11 @@ def function_lines(f, scope_names, scope, mode=None):
                                                                          "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
+    written = [a for a in order if arrays[a].get("inplace")]
+    if written:
+        # lane w620c (function_reason): a required in-place array is the caller's own, written by the core
+        out.append("/// %s: written IN PLACE by the core (pass your own writable arrays: each InOut views it)." %
+                   ", ".join(written))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # (lane behind-c-a, E4: no `follows` argument: mojolearn_function_call_form answers an output whose dtype follows
     # an input array's in it, matmul's product; lane w630a: no `by_key` argument, genfix4 G4-1's one RESULT field per
@@ -2589,9 +2673,12 @@ def function_lines(f, scope_names, scope, mode=None):
     if mode == "array" and not dst_params:
         # thin-g1 audit: only a float32 / float64 / int32 / int64 array is the source's own array path (Python's, the
         # Rust and Go runtimes'); any other array (a bool one) is ONE ARRAY node of a TREE, as it was before the lane
+        # (lane w669, task L2 (B): a TEXT array, a std::vector<std::string> given as the Input, is the source's own
+        # path too: the core's text digest, the same as Python's digest of the list)
         src = argname[filled[0]]
         out.append("    if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
-                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64) {" % ((src,) * 4))
+                   "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64 && "
+                   "%s.dtype() != MOJOLEARN_DTYPE_TEXT) {" % ((src,) * 5))
         # (the TREE overload: declared above the array overload, defined just below it)
         out.append("        return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
         out.append("    }")
@@ -2657,7 +2744,11 @@ def function_lines(f, scope_names, scope, mode=None):
             "scope": scope, "name": name, "struct": struct,
             "order": [(a, "named" if arrays[a].get("named") else "list" if arrays[a].get("list")
                        else "inout" if arrays[a].get("inplace") else "plain")  # lane w682a: a writable InOut
-                      for a in order]}
+                      for a in order],
+            # lane w656 (T9): the wrapper's return type, formals and value fields, for a frozen distribution's methods
+            # (`frozen_lines`)
+            "ret": ret, "formals": list(params),
+            "fields": [field_name(p["name"], False) for p in value_params]}
     return out
 
 
@@ -2716,7 +2807,9 @@ def functions_hpp(plans, top, scopes, left_functions=None):
     out += plan.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_FUNCTIONS_HPP", "#define MOJOLEARN_CPP_FUNCTIONS_HPP", "",
             "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
-            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"', "",
+            "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"',
+            # audit w632a: the classes a function that answers ONE new state returns (read_h5ad's SingleCellData)
+            '#include "estimators.hpp"', "",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(plans["words"]["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -2764,9 +2857,70 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "inline std::string check_result_object(const std::string &result_class) {",
                     "    check_params params_;", "    params_.estimator = Value();",
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
+    made = [f for f in offered if f["path"] in TYPED_FORMS["functions"]]
+    for module, (_holds, fs) in plan.frozen_modules(made).items():
+        try:
+            out += frozen_lines(module, fs, top, scopes)
+        except (Refused, KeyError) as why:
+            out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
+
+
+def frozen_lines(module, fs, top, scopes):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a C++
+    value in the module's namespace: `const mojolearn::stats::norm::frozen d(loc, scale);` then `d.cdf(x)`. It holds
+    the arrays the module's wrappers take after their first one (their formals and defaults: `stats::t::frozen d(df)`)
+    and the first wrapper's params struct (`cdf_params`, whose fields every wrapper of the module has); each method is
+    the wrapper of that name called with them (the held fields copied into its own params struct): the same call, so
+    the same answer, bit for bit. Nothing is checked or computed here."""
+    path, scope, names = module_scope(module, "the frozen form of %s" % module, top, scopes)
+    claim(scope, names, "frozen", "the frozen form of %s" % module)
+    first = TYPED_FORMS["functions"][fs[0]["path"]]
+    n_arrays = len(first["order"])
+    held = first["formals"][1:n_arrays]
+
+    def arg_of(formal):
+        return formal.split("=")[0].split("&")[-1].strip()
+    args = [arg_of(x) for x in held]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        if ([a for a, _k in rec["order"][1:]] != [a for a, _k in first["order"][1:]]
+                or [arg_of(x) for x in rec["formals"][1:len(rec["order"])]] != args
+                or rec["fields"] != first["fields"] or bool(rec["struct"]) != bool(first["struct"])):
+            raise Refused("cpp_template: %s's wrappers do not take the same held arguments" % module)
+    struct = first["struct"]
+    ctor = held + (["const %s &params = %s()" % (struct, struct)] if struct else [])
+    inits = ["%s_(%s)" % (a, a) for a in args] + (["params_(params)"] if struct else [])
+    out = ["", ] + open_namespaces(path) + ["",
+           "/// The frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s%s, and each method is "
+           "the function of that name called with them (the same call, so the same answer, bit for bit). The arrays "
+           "are held as views, as every Input is (never copied): they must outlive the object." % (
+               module, ", ".join(args) or "(none)", " and the named values (a %s)" % struct if struct else ""),
+           "struct frozen {"]
+    out += ["    Input %s_;  ///< the held array %s" % (a, a) for a in args]
+    if struct:
+        out.append("    %s params_;  ///< the held named values (every method's params struct has these fields)" % struct)
+    out += ["    /// Freezes %s: the arrays as the functions take them after their first, then the named values." % module,
+            "    explicit frozen(%s)%s {}" % (", ".join(ctor), (" : " + ", ".join(inits)) if inits else "")]
+    for f in fs:
+        rec = TYPED_FORMS["functions"][f["path"]]
+        own = arg_of(rec["formals"][0])
+        target = "::%s::%s" % (rec["scope"], rec["name"])
+        call_args = [own] + ["%s_" % a for a in args]
+        body = []
+        if struct and rec["struct"] == struct:
+            call_args.append("params_")
+        elif struct:
+            body.append("        %s params;" % rec["struct"])
+            body += ["        params.%s = params_.%s;" % (fd, fd) for fd in rec["fields"]]
+            call_args.append("params")
+        body.append("        return %s(%s);" % (target, ", ".join(call_args)))
+        out += ["    /// %s(%s, the held arrays, the held named values)." % (f["path"], own),
+                "    %s %s(%s) const {" % (rec["ret"], rec["name"], rec["formals"][0])] + body + ["    }"]
+    out += ["};", ""] + close_namespaces(path)
+    return out
 
 
 def verify_hpp(verify, top):
@@ -3302,7 +3456,10 @@ CPP_ELEM = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std:
 CROSS_LANGUAGE_CPP = r'''#include <mojolearn/estimators.hpp>
 #include <mojolearn/functions.hpp>
 
+#include <stdlib.h>  // (lane w651: mkdtemp, POSIX, for the state cases' own temporary directory)
+
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <sstream>
@@ -3357,16 +3514,25 @@ std::string digest_any(const mojolearn::AnyArray &a) {
     }
 }
 
-// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T
+// (lane w669) THE DIGEST of a list of str (a text column's answer): handed to digest as that list (a TEXT array: the
+// core's text digest, the same in every language); the dtype word TEXT and rows x cols its count x 1
+std::string digest_texts(const std::vector<std::string> &values) {
+    return mojolearn::digest(mojolearn::Input(values)) + "\tTEXT\t" + std::to_string(values.size()) + "x1";
+}
+
+// an estimator case: made by name with its values, fitted, its fitted digest, then its method as T. `steps` 0: X is
+// rows x cols; t > 0: X is of rank 3, rows x t x (cols / t), the same row-major values (lane w620c: the Input of
+// rank 3, which the runtime passes as one rank-3 strided descriptor)
 template <class T>
 void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
-               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
-               const char *method) {
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *method) {
     ++run;
     std::string part = fit ? "state" : (method ? method : "state");
     try {
         mojolearn::Estimator m(cls, values);
-        const mojolearn::Input X(x.data(), rows, cols);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
         if (fit) {
             m.fit(X, y);
             line(name, "state", m.fitted_digest());
@@ -3375,6 +3541,48 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
             part = method;
             mojolearn::Matrix<T> answer = m.call<T>(method, X);
             line(name, part, digest_of(answer.data(), answer.rows(), answer.cols()));
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
+// lane w646b (the attribute kind): a FITTED ATTRIBUTE read by name, the core's one attribute answer (Model::present:
+// Outputs, a dense attribute its field named as itself, a composed one a field per Python field name), each listed
+// field digested (a rank-0 number in its declared dtype, the dtype word of the case)
+void attribute(const std::string &name, const char *cls, const mojolearn::Keywords &values,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *attr, const std::vector<std::string> &fields,
+               const std::vector<std::string> &parts, const std::vector<std::string> &dtypes) {
+    ++run;
+    std::string part = "state";
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
+        m.fit(X, y);
+        line(name, "state", m.fitted_digest());
+        part = parts.front();
+        const mojolearn::Outputs answer = m.present(attr);
+        for (std::size_t f = 0; f < fields.size(); ++f) {  // small-loop(the attribute's listed fields)
+            part = parts[f];
+            const mojolearn::Outputs::Entry *e = answer.find(fields[f]);
+            if (e == nullptr) throw mojolearn::Error("KeyError: the attribute's answer has no field " + fields[f]);
+            if (e->array.rank() > 0 || e->kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+                line(name, part, digest_any(e->array));
+            } else if (dtypes[f] == "I64") {
+                const std::int64_t v = static_cast<std::int64_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "I32") {
+                const std::int32_t v = static_cast<std::int32_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "F32") {
+                const float v = static_cast<float>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else {
+                const double v = e->number;
+                line(name, part, digest_of(&v, 1, 1));
+            }
         }
     } catch (const std::exception &e) {
         refused(name, part, e.what());
@@ -3429,7 +3637,7 @@ def cross_language_cpp(plans):
         values = "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), _cpp_value(kind, v))
                                                         for n, kind, v in c["values"])
         out += ["    // %s" % c["case"], "    {"]
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             out.append("        const std::vector<float> x = {%s};" % _cpp_numbers("F32", xdata))
             y = "mojolearn::Input()"
@@ -3439,20 +3647,138 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
-            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s);" % (
-                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols, y,
-                cstr(c["method"]) if c["method"] else "nullptr"))
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): fitted, then the attribute read by name (`attribute` above)
+                fields = c["attribute_fields"]
+                out.append("        attribute(%s, %s, %s, x, %d, %d, %d, %s, %s, {%s}, {%s}, {%s});" % (
+                    cstr(c["case"]), cstr(c["estimator"]), values, rows, cols, c.get("x_steps", 0), y,
+                    cstr(c["attribute"]), ", ".join(cstr(f) for f in fields),
+                    ", ".join(cstr(cross_language.attribute_part(c["attribute"], f)) for f in fields),
+                    ", ".join(cstr(d) for d in c["attribute_dtypes"])))
+                out.append("    }")
+                continue
+            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (
+                elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols,
+                c.get("x_steps", 0), y, cstr(c["method"]) if c["method"] else "nullptr"))
         else:
             keys, inputs = [], []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
                 out.append("        static const %s a%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
                 keys.append(cstr(key))
-                inputs.append("mojolearn::Input(a%d, {%s})" % (j, ", ".join(str(s) for s in shape)))
+                host = "mojolearn::Input(a%d, {%s})" % (j, ", ".join(str(s) for s in shape))
+                if c.get("dlpack"):
+                    # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): the array lent as a kDLCPU
+                    # tensor by the core (mojolearn::dlpack_lend), given as itself (Input::dlpack), freed once by its
+                    # owner at the end of this block
+                    # (a lend the core refuses leaves the owner empty: the call then refuses its NULL tensor in words,
+                    # printed as the case's REFUSED line)
+                    out.append("        mojolearn::DLPackTensor t%d;" % j)
+                    out.append("        try { t%d = mojolearn::dlpack_lend(%s); } catch (const std::exception &) {}" % (
+                        j, host))
+                    host = "mojolearn::Input::dlpack(t%d)" % j
+                inputs.append(host)
             out.append("        function(%s, %s, %s, {%s}, {%s}, %s);" % (
                 cstr(c["case"]), cstr(c["path"]), cstr(c["output_name"]), ", ".join(keys), ", ".join(inputs), values))
         out.append("    }")
+    out += _xl_states_cpp(plans)
     out += ['    std::cout << "XLANG_END\\t" << run << "\\n";', "    return 0;", "}", ""]
     return "\n".join(out)
+
+
+def _xl_states_cpp(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the C++ runner, as a C++
+    user writes them: `mojolearn::SingleCellData data; data.set(Input, ..., {{"slot", ...}, {"key", ...}})`, the
+    generated write_h5ad / read_h5ad (`auto back = mojolearn::adapters::h5ad::read_h5ad(...)`, the container it
+    returns), `back.get(...).array("data")`; `auto program = mojolearn::import_model(...)`, its run on the input by
+    name and the first item of its per-output list. The names are the ones this template wrote (TYPED_FORMS); the h5ad
+    file goes in a directory the runner makes (mkdtemp) and removes."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return []
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    fns, classes = TYPED_FORMS["functions"], TYPED_FORMS["estimators"]
+
+    def fn(path, keywords):
+        r = fns[path]
+        return "%s::%s(%s::%s(), mojolearn::Keywords{%s})" % (r["scope"], r["name"], r["scope"], r["struct"],
+                                                               keywords)
+
+    out = ["    {", "        // (lane w651) the state cases' own temporary directory (the h5ad round trip writes its file "
+           "there)", "        char dir[] = \"xlang_state_XXXXXX\";", "        const char *made = mkdtemp(dir);"]
+    for c in states:
+        out.append("        // %s" % c["case"])
+        if c["form"] == "h5ad":
+            if any(p not in fns for p in ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad",
+                                          "adapters.single_cell.run")) or "SingleCellData" not in classes:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData"))
+                continue
+            cls = classes["SingleCellData"]["cls"]
+            n_arrays = len(methods["SingleCellData"]["set"].get("arrays") or [])
+            parts = c["elements"]
+            out += ["        {", "            ++run;"]
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element: C++'s own list of str (the Input packs it once as a TEXT array)
+                    out.append("            static const std::vector<std::string> e%d = {%s};" % (
+                        j, ", ".join(cstr(v) for v in data)))
+                    continue
+                out.append("            static const %s e%d[] = {%s};" % (CPP_ELEM[dtype], j, _cpp_numbers(dtype, data)))
+            out += ["            bool written = false;", "            std::string why;",
+                    "            try {",
+                    "                if (made == nullptr) throw mojolearn::Error(\"no temporary directory\");",
+                    "                const std::string path = std::string(made) + \"/\" + %s;" % cstr(c["file"]),
+                    "                mojolearn::%s data;" % cls]
+            for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
+                given = ("mojolearn::Input(e%d)" % j if dtype == cross_language.TEXT_DTYPE
+                         else "mojolearn::Input(e%d, {%d, %d})" % (j, rows, cols))
+                out.append("                data.set(%s, %smojolearn::Keywords{{\"slot\", %s}, "
+                           "{\"key\", %s}});" % (given, "mojolearn::Input(), " * (n_arrays - 1),
+                                                 _cpp_value("str", slot), _cpp_value("str", key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            out += ["                %s;" % fn("adapters.single_cell.run", "{\"function\", %s}, {\"arguments\", %s}, "
+                                                                          "{\"container\", Value(data)}" % (
+                                                                              _cpp_value("str", c["step"]["function"]),
+                                                                              _cpp_value("str", c["step"]["arguments"])))]
+            out += ["                %s;" % fn("adapters.h5ad.write_h5ad", "{\"filepath\", Value(path)}, "
+                                                                          "{\"adata\", Value(data)}"),
+                    "                auto back = %s;" % fn("adapters.h5ad.read_h5ad", "{\"path\", Value(path)}"),
+                    "                std::remove(path.c_str());",
+                    "                written = true;"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer is C++'s list of str (Outputs::texts), digested as that list
+                answer = ("digest_texts(got.texts(%s))" if dtype == cross_language.TEXT_DTYPE
+                          else "digest_any(got.array(%s))") % cstr(c["get_output"])
+                out += ["                try {",
+                        "                    mojolearn::Outputs got = back.get(mojolearn::Keywords{{\"slot\", %s}, "
+                        "{\"key\", %s}});" % (_cpp_value("str", slot), _cpp_value("str", key)),
+                        "                    line(%s, %s, %s);" % (cstr(c["case"]), cstr(part), answer),
+                        "                } catch (const std::exception &e) {",
+                        "                    refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(part)),
+                        "                }"]
+            out += ["            } catch (const std::exception &e) {", "                why = e.what();", "            }",
+                    "            if (!written) {"]
+            out += ["                refused(%s, %s, why);" % (cstr(c["case"]), cstr(p[6])) for p in parts]
+            out += ["            }", "        }"]
+        else:
+            if "import_model" not in fns:
+                cross_language.GAPS.append((c["case"], "the C++ adapter writes no import_model"))
+                continue
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            out += ["        {", "            ++run;", "            try {",
+                    "                auto program = %s;" % fn("import_model", "{\"source\", %s}" % _cpp_value(
+                        "str", c["source"])),
+                    "                const std::vector<float> x(%d, %sf);" % (count, repr(float(c["fill"]))),
+                    "                mojolearn::Outputs answer = program.run({{%s, mojolearn::Input(x.data(), {%s})}});"
+                    % (cstr(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "                line(%s, %s, digest_any(answer.nested(%s)[0].array()));" % (
+                        cstr(c["case"]), cstr(c["output"]), cstr(c["list"])),
+                    "            } catch (const std::exception &e) {",
+                    "                refused(%s, %s, e.what());" % (cstr(c["case"]), cstr(c["output"])),
+                    "            }", "        }"]
+    return out + ["        if (made != nullptr) std::remove(made);", "    }"]
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -3470,6 +3796,7 @@ def render(manifest, conformance, function_conformance=None):
     plans = plan.build_plans(manifest, conformance, function_conformance)
     TYPED_FORMS["functions"].clear()
     TYPED_FORMS["estimators"].clear()
+    CLASSES.clear()
     out = {OUT_ESTIMATORS: estimators_hpp(plans, top, left_classes)}
     out[OUT_FUNCTIONS] = functions_hpp(plans, top, scopes, left_functions)
     out[OUT_CONSTANTS] = constants_hpp(plans, top, scopes)

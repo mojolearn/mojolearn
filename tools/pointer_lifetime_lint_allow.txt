@@ -1,0 +1,64 @@
+# tools/pointer_lifetime_lint.py allow list: <path>:<rule>:<function>.<owner>  # <reason>
+# One line per finding that is not a use after free, with the reason the owner outlives every read through its address
+# (the line that keeps it, or the job that ran the path). <path> is import-root-relative under src/ (`core/x.mojo`),
+# else the repository path (`tests/native/x.mojo`); <rule> and the name are as the lint prints them. A real defect is
+# fixed in the source (`_ = len(OWNER)` past the last read, once per call, outside every loop), never listed here. A
+# line that matches nothing fails as stale. Tuned by the orchestrator against its first full run (lane w686a,
+# 2026-12-22).
+# --- lane w693 (2026-12-23): the trees families (gbdt, ensemble, xtrees), every finding read at its line. "A load" means
+# the lint read `Int(OWNER.unsafe_ptr().unsafe_load(k))` / `Int(OWNER.unsafe_ptr()[k])` as an address: it is Int() of
+# a VALUE loaded through the owner's own (origin-carrying) pointer at that line; no address is kept.
+gbdt/ctrs/fast_prep.mojo:ptr-outlives-owner:_read_counts_wide.h_absent  # a load: `absent` is the loaded Int32 count, not an address
+gbdt/data/group_layout.mojo:ptr-outlives-owner:device_group_layout.h  # a load: `largest` is a loaded word; h is named again (`_ = h^`) after it
+gbdt/data/group_layout.mojo:ptr-outlives-owner:device_group_layout.h_total  # a load: `total` is a loaded word; h_total is named again after it
+gbdt/gbdt_member.mojo:ptr-realloc:_fit_body.codes  # the "growth" is the other arm of the if / elif (a classifier's codes or a multi-target y's column-major copy): one assignment per fit, before the address; codes named past the fit, importances and _sk_oob
+gbdt/gpu_importance.mojo:ptr-outlives-owner:gbdt_feature_importances_device.h_fail  # a load: `failed` is a loaded word after the drain; h_fail named again (`_ = h_fail^`)
+gbdt/grid_creator/gls_borders_device.mojo:ptr-outlives-owner:device_float_borders.h_mode  # a load per column after the drain: `m` is a value
+gbdt/grid_creator/gls_borders_device.mojo:ptr-outlives-owner:device_float_borders.h_counts  # a load per column after the drain: `nb` is a value
+gbdt/methods/doc_parallel_boosting.mojo:ptr-outlives-owner:raise_failure.h_struct  # a load: `status` is a loaded word after the drain
+gbdt/methods/doc_parallel_boosting.mojo:addr-in-call:raise_failure.h_part  # a load inside the error text (the size-sum word), through the host buffer's own pointer: no address leaves the statement
+gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo:ptr-outlives-owner:run_one_level.hob  # a load: `best` is a loaded word after the drain
+gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo:addr-in-call:run_one_level.osz  # two loads as LevelResult's arguments: values, through the buffer's own pointer
+gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo:ptr-outlives-owner:run_tree.h_sz  # a load per live leaf into `out` (values)
+gbdt/methods/greedy_subsets_searcher/greedy_search_helper.mojo:ptr-outlives-owner:run_sequential_two_level_feature_freq_tree.state  # loads per leaf into `offsets` / `sizes` (values) from the workspace's host buffers
+gbdt/methods/pointwise_multi_gpu.mojo:ptr-outlives-owner:pointwise_feature_shards.hf  # loads: `bin_first` / `bin_end` are loaded words (values)
+gbdt/methods/pointwise_multi_gpu.mojo:ptr-outlives-owner:pointwise_feature_shards.hn  # a load: part of `bin_end` (a value)
+ensemble/checks/atomic_width_probe.mojo:ptr-outlives-owner:main.hg32  # a load: `sab_c` is a loaded count
+ensemble/checks/cuml_oracle_check.mojo:ptr-outlives-owner:run_checks.h_oi  # a load: `got_gnl` is a loaded word
+ensemble/ensemble_member.mojo:addr-in-call:_plan_slot_address.store  # `store` is a pointer to the process-lifetime plan store (SharedSlot get_or_create_ptr), not a local's storage
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_codes_into.wide  # the later use of `call` is the other arm (call.dst = dst); in this arm wide is read and named (`_ = len(wide)`) after the call that wrote it
+ensemble/ensemble_member.mojo:ptr-realloc:_fit_stack.composed  # the address is of an inner list's buffer (composed[last]); the outer list's growth moves the inner List headers, not their buffers; composed named past every read (`_ = len(composed)`)
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_fit_cal.composed  # the later "uses" of tr_x / te_x are `_ = len(tr_x)` / `_ = len(te_x)` (naming the address lists, no read through them)
+ensemble/ensemble_member.mojo:ptr-realloc:_fit_cal.composed  # inner list buffers (composed[last]); the outer list's growth does not move them
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_fit_bag.unit_w  # the later use of unit_w_at is `_ = len(unit_w_at)` (naming the address list), after unit_w is named past the fits
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.gains  # the later use of `dst` is `_ = len(dst)` (naming it); gains is named after the export and the imports
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.node_counts  # as gains: `_ = len(dst)` names the address list only
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.round_imp  # call.x is replaced (scalars) before the next import; the later uses of `call` read call.state only; round_imp named after its import
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_ada_import_round.scalars  # scalars named after its import; the later use of `call` is `return call.state`
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_multi_outputs.bufs  # the later use of buf_at is `_ = len(buf_at)` (naming it), after bufs is named past the tasks
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_proba_multi.bufs  # the later use of buf_at is `_ = len(buf_at)` (naming it)
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_rfecv_fold.y_te  # `fold_scores` holds the step scores' VALUES (the lint read the append of _rfecv_step_score(...) as an address); y_te named past the last score
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_rfecv_fold.res  # `fold_scores` holds score values, not res's addresses; res is named in the finally block after the last score
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_rfecv_fold.step  # `fold_scores` holds score values; step named (`_ = step.n_te`) after the last score
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_call_rfe.block  # the later uses of `inner` read inner.value / inner.out_cols (scalars); block named after the call that read it
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_fit_tuned.labels  # `values` holds the scorer's values; labels named after the batch loop
+ensemble/ensemble_member.mojo:ptr-outlives-owner:_fit_tuned.truth  # `values` holds the scorer's values; truth named after the batch loop
+ensemble/forest_inference.mojo:ptr-outlives-owner:forest_pack_resident.h  # a load: `n_leaf` is a loaded count
+ensemble/forest_inference_pool.mojo:ptr-outlives-owner:load_groves.h  # a load: `n` is a loaded count
+ensemble/forest_member_run.mojo:ptr-realloc:_fit.y_fold  # the "replacement" is the other arm of the elif (multi-output codes or one output's codes): one assignment per fit, before the address
+ensemble/meta_pipeline_run.mojo:ptr-outlives-owner:meta_score_composed.codes  # the later use of `predict` is the regressor's arm after the classifier's return; codes named after the metric
+ensemble/meta_ttr_run.mojo:ptr-outlives-owner:ttr_predict.pred32  # pred32 named after the inverse_transform call; the later use of `inv` reads inv.out_cols (a scalar)
+ensemble/mojolearn_rf_host_run.mojo:addr-in-call:_host_sessions_word.reg  # `reg` is a pointer to the process-lifetime session registry (SharedSlot), not a local's storage
+ensemble/mojolearn_rf_host_run.mojo:ptr-outlives-owner:_rf_multi_reg_fit_forest.columns  # `scales` holds the label scales' VALUES (Float32 of rf_host_label_scale); columns named after the loop
+ensemble/mojolearn_rf_run.mojo:addr-in-call:_rf_sessions_word.reg  # `reg` is a pointer to the process-lifetime session registry (SharedSlot)
+ensemble/randomforest.mojo:ptr-outlives-owner:compute_oob_score.h_stats  # a load: `dev_n_valid` is a loaded count
+ensemble/rsf_device.mojo:ptr-outlives-owner:rsf_predict_resident_device.store  # `store` is a pointer to the process-lifetime resident store (SharedSlot); the addresses are of its entry's device words, which the store owns
+xtrees/folds_device.mojo:ptr-outlives-owner:leaf_numbering.h_tail  # loads: `count` is the sum of two loaded words
+xtrees/glue_runs.mojo:addr-in-call:x_trees_glue_unkeyed_address.unkeyed  # `unkeyed` is a pointer to the image-lifetime entry list (SharedSlot), whose address the function returns by design
+xtrees/oob.mojo:ptr-outlives-owner:count_equal_device.h_t  # a load: `out_count` is a loaded count
+xtrees/ops_device.mojo:ptr-outlives-owner:_compact_device.h_tot  # a load: `total` is a loaded count
+xtrees/ops_device_boost.mojo:ptr-outlives-owner:_last_i32.h  # a load: `v` is a loaded word
+xtrees/ops_device_elem.mojo:ptr-outlives-owner:_read_i32.h  # loads into `res` (values)
+xtrees/tree_member.mojo:addr-in-call:tree_member_unkeyed_address.unkeyed  # `unkeyed` is a pointer to the image-lifetime entry list (SharedSlot), whose address the function returns by design
+xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:member_f32_block.wide  # the later use of `call` is the other arm (F32 words); in this arm wide is read and named (`_ = wide^`) after the call that wrote it
+xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:_member_codes_into.wide  # the later use of `call` is the other arm (int32 dst); in this arm wide is read and named (`_ = wide^`) after the call

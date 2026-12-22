@@ -467,6 +467,11 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
+            # lane w696: LayerNorm's weight and bias are trained parameters (torch.nn.LayerNorm's elementwise affine),
+            # so a model of LayerNorm layers has something to train, as torch's nn.Sequential(nn.LayerNorm(d)) does;
+            # the refusal below stays for a model with no trained parameter (activations only). The optimizer cases
+            # of lane w600a (member_cases_w600.json) start from one LayerNorm's known weights (1, 0) and were refused
+            has_linear = True
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -594,6 +599,7 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
+            has_linear = True  # lane w696: trained parameters (weight, bias), as in `parse_model` above
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")

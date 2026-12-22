@@ -158,6 +158,19 @@ static size_t g_held_n = 0, g_held_cap = 0;
 
 static void ml_fail(const char *fmt, ...); /* below, with the errors */
 
+/* lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md): MATLAB'S DEVICE ARRAYS ARE REFUSED IN
+ * WORDS. A gpuArray reaches a MEX function as an mxArray of class "gpuArray". MATLAB's GPU interface for MEX files
+ * (the mxGPUArray functions of the Parallel Computing Toolbox) has no DLPack export, and no installation or header of
+ * it was at hand to read whether a gpuArray can wrap device memory MATLAB did not allocate (lane w603a, lane w687:
+ * nothing is claimed beyond that), so this adapter takes no device array (a language limit, not the core's). The words
+ * name the host path. Read on a refusal only (the class refusals of an array, X, y and sample_weight below): nothing
+ * on a host call's path. */
+static const char *ml_gpu_words(const mxArray *a) {
+    return (a != NULL && strcmp(mxGetClassName(a), "gpuArray") == 0)
+               ? " (a gpuArray: MATLAB lends no device memory to a C library; give gather(x), the host array)"
+               : "";
+}
+
 /* a process-lifetime copy of a name of any length (malloc, never mxMalloc: it outlives the command); the old copy
  * freed. No length cap: the core reads NUL-ended names whole. */
 static char *ml_keep_name(char *old, const char *name) {
@@ -822,6 +835,39 @@ static char *ml_pack_texts(const mxArray *c, const char *what, int64_t *count, s
     return buf;
 }
 
+/* ABI 16 (lane w663, task L2): a cell of texts as ONE TEXT COLUMN (capi/mojolearn_core.h MOJOLEARN_VALUE_TEXT_COLUMN):
+ * its values' UTF-8 bytes back to back (no NUL after each; a NUL inside a value an ordinary byte) and their n + 1
+ * int64 offsets into *offsets, both mxMalloc'ed for the call. Two passes: each value's UTF-8 form (ml_utf8, MATLAB's
+ * UTF-16 to UTF-8, its own conversion; an unset cell or [] the missing text MOJOLEARN_TEXT_NA, as ml_pack_texts gives
+ * it) and its end offset, then one copy of each. */
+static char *ml_pack_text_column(const mxArray *c, const char *what, int64_t *count, const int64_t **offsets) {
+    if (!mxIsCell(c)) ml_fail("%s is a cell array of texts", what);
+    size_t n = mxGetNumberOfElements(c);
+    char **parts = (char **)mxMalloc(sizeof(char *) * (n ? n : 1));
+    int64_t *ends = (int64_t *)mxMalloc(sizeof(int64_t) * (n + 1));
+    static char na[1] = {(char)MOJOLEARN_TEXT_NA};
+    ends[0] = 0;
+    for (size_t i = 0; i < n; i++) {  /* one value of the caller's: its UTF-8 bytes and its end */
+        const mxArray *e = mxGetCell(c, (mwIndex)i);
+        size_t len = 1;
+        if (e == NULL || ml_is_none(e)) {
+            parts[i] = na;
+        } else {
+            parts[i] = ml_utf8(e, what, &len);
+        }
+        ends[i + 1] = ends[i] + (int64_t)len;
+    }
+    char *buf = (char *)mxMalloc(ends[n] > 0 ? (size_t)ends[n] : 1);
+    for (size_t i = 0; i < n; i++) {  /* one copy of each value's bytes, at its offset */
+        memcpy(buf + ends[i], parts[i], (size_t)(ends[i + 1] - ends[i]));
+        if (parts[i] != na) mxFree(parts[i]);
+    }
+    mxFree(parts);
+    *count = (int64_t)n;
+    *offsets = ends;
+    return buf;
+}
+
 /* ---- 3. arrays ------------------------------------------------------------------------------------------------- */
 
 static size_t ml_elem(int64_t dtype) {
@@ -935,7 +981,7 @@ static double *ml_as_double(const mxArray *a) {
          * refusal past 2^53 is deleted) */
         case mxINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const int64_t *)p)[i]; break;
         case mxUINT64_CLASS: for (size_t i = 0; i < n; i++) d[i] = (double)((const uint64_t *)p)[i]; break;
-        default: ml_fail("an array of class %s is not numeric", mxGetClassName(a));
+        default: ml_fail("an array of class %s is not numeric%s", mxGetClassName(a), ml_gpu_words(a));
     }
     return d;
 }
@@ -1068,7 +1114,7 @@ static void ml_x_words(const void *words, int64_t dt, size_t elem, const int64_t
 /* A real numeric or logical X as MATLAB holds it (`ml_x_words` over its own data: no copy). */
 static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml_xarg *x) {
     int64_t dt = ml_class_dtype(mxGetClassID(data));
-    if (dt < 0) ml_fail("X of class %s is not read by the core", mxGetClassName(data));
+    if (dt < 0) ml_fail("X of class %s is not read by the core%s", mxGetClassName(data), ml_gpu_words(data));
     ml_x_words(mxGetData(data), dt, mxGetElementSize(data), ext, rank, x);
 }
 
@@ -1338,7 +1384,9 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         x->dtype = MOJOLEARN_LAYOUT_SPARSE;
         return;
     }
-    if (!mxIsNumeric(X) && !mxIsLogical(X)) ml_fail("X is a numeric or logical matrix, not a %s", mxGetClassName(X));
+    if (!mxIsNumeric(X) && !mxIsLogical(X)) {
+        ml_fail("X is a numeric or logical matrix, not a %s%s", mxGetClassName(X), ml_gpu_words(X));
+    }
     mwSize nd = mxGetNumberOfDimensions(X);
     const mwSize *d = mxGetDimensions(X);
     if (nd > 8) ml_fail("X has %d dimensions; an array has at most 8", (int)nd);
@@ -1404,7 +1452,7 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
                     (unsigned long long)mxGetNumberOfElements(data));
         }
         int64_t cdt = ml_class_dtype(mxGetClassID(data));
-        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(data));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core%s", mxGetClassName(data), ml_gpu_words(data));
         mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
         ml_strided_col(st, mxGetData(data), cdt, (int)rank, ext, mxGetElementSize(data));
         *rows = ext[0];
@@ -1448,7 +1496,7 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
          * out of range in its words. (Deleted: the widening copy to float64 here, `ml_as_double`, and its 2^53 check.)
          * mxMalloc'd scratch of the command. */
         int64_t cdt = ml_class_dtype(mxGetClassID(y));
-        if (cdt < 0) ml_fail("y of class %s is not read by the core", mxGetClassName(y));
+        if (cdt < 0) ml_fail("y of class %s is not read by the core%s", mxGetClassName(y), ml_gpu_words(y));
         mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
         int64_t ext[2] = {*rows, *cols};
         int64_t n = *rows * *cols;
@@ -1469,10 +1517,12 @@ static const void *ml_w_of(const mxArray *w, int64_t *n, int64_t *dtype) {
     *n = 0;
     *dtype = MOJOLEARN_DTYPE_F64;
     if (ml_is_none(w)) return NULL;
-    if (mxIsComplex(w) || mxIsSparse(w) || (!mxIsNumeric(w) && !mxIsLogical(w))) ml_fail("sample_weight is numeric");
+    if (mxIsComplex(w) || mxIsSparse(w) || (!mxIsNumeric(w) && !mxIsLogical(w))) {
+        ml_fail("sample_weight is numeric%s", ml_gpu_words(w));
+    }
     *n = (int64_t)mxGetNumberOfElements(w);
     int64_t dt = ml_class_dtype(mxGetClassID(w));
-    if (dt < 0) ml_fail("sample_weight of class %s is not read by the core", mxGetClassName(w));
+    if (dt < 0) ml_fail("sample_weight of class %s is not read by the core%s", mxGetClassName(w), ml_gpu_words(w));
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof(mojolearn_strided));
     if (mxGetNumberOfDimensions(w) == 2 && mxGetM(w) > 1 && mxGetN(w) > 1) {
         /* lane w37-audit: a MATRIX sample_weight (a sequence estimator's one weight a step) described with its shape,
@@ -2249,23 +2299,15 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             out->texts[i] = t.texts;
             return;
         }
+        /* ABI 16 (lane w663, task L2): a cell of texts (a string array arrives as one, Model.m) as ONE TEXT COLUMN:
+         * texts[i] the values' UTF-8 bytes back to back, tuples[i] their n + 1 int64 offsets, numbers[i] the width 8
+         * (ml_pack_text_column). A NUL inside a text is an ordinary byte (was: such a cell sent as a TREE list) */
         int64_t count = 0;
-        char *packed = ml_pack_texts(v, key, &count, NULL, 0);
-        if (packed == NULL) {
-            /* a text holding a NUL byte (which would end it in the TEXTS form): the cell travels as ONE TREE, a list of
-             * TEXT leaves each with its length (ml_tree_node), as Python sends it; the core takes it where it can (a
-             * tokenizer's encode_batch) and refuses it in its own words elsewhere */
-            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
-            ml_tree_node(&t, v, key);
-            out->kinds[i] = MOJOLEARN_VALUE_TREE;
-            out->integers[i] = t.n;
-            out->handles[i] = t.words;
-            out->tuples[i] = t.numbers;
-            out->texts[i] = t.texts;
-            return;
-        }
-        out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
-        out->texts[i] = packed;
+        const int64_t *offsets = NULL;
+        out->kinds[i] = MOJOLEARN_VALUE_TEXT_COLUMN;
+        out->texts[i] = ml_pack_text_column(v, key, &count, &offsets);
+        out->tuples[i] = (const double *)offsets;
+        out->numbers[i] = 8.0;
         out->integers[i] = count;
         return;
     }
@@ -4592,6 +4634,14 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     }
     size_t numel = mxGetNumberOfElements(a);
     if (mxIsCell(a)) {
+        /* lane w675 (item 4): a function's TEXT array is ONE list of texts (the header: rank 1 [values], or rank 2
+         * [values, bytes]); a cell MATRIX went as its values in MATLAB's column-major order, a list of another shape.
+         * Refused in words, as R refuses a character matrix and Python a 2-D array of str (a row or a column cell is
+         * the list it holds) */
+        if (mxGetNumberOfDimensions(a) > 2 || (mxGetM(a) > 1 && mxGetN(a) > 1)) {
+            ml_fail("%s: a text array is one list of texts (one axis of values); a %d x %d cell of texts is not taken: "
+                    "give its values as a(:)' or one cell per column", key, (int)mxGetM(a), (int)mxGetN(a));
+        }
         int64_t count = 0;
         f->data = ml_pack_texts(a, key, &count, NULL, 1);
         f->rank = 1;
@@ -4764,18 +4814,12 @@ static void cmd_function_call(ML_ARGS) {
      * mojolearn_function_outputs and mojolearn_function_output_dtypes calls, the kind / dtype -1 / rank -1 / unknown
      * extent dst rule, and the RESULT's "@present" read after the call.) */
     int64_t *sforms = (int64_t *)mxMalloc(sizeof(int64_t) * no);
-    /* THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word (every
-     * numeric array of a function call is described) would reach it with its element dtype unread (the low byte 0:
-     * float32, a double or logical array sized as float32); it is given the descriptor's element dtype, the dense word
-     * the C program passes. One word per array (a few). */
-    int64_t *fdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na > 0 ? (size_t)na : 1));
-    for (size_t i = 0; i < (size_t)na; i++) {
-        fdtypes[i] = ((adtypes[i] & MOJOLEARN_LAYOUT_STRIDED) && adata[i] != NULL)
-                         ? ((const mojolearn_strided *)adata[i])->dtype : adtypes[i];
-    }
+    /* lane w691 (ABI 17): the sizing call is given the block the call takes, its addresses included, so the core reads
+     * a described array's element dtype itself (deleted: THE SIZING CALL'S DTYPE WORDS, this gateway's copy of the
+     * words, `fdtypes`) */
     ML_CHECK("function_call_form", ml_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
-                                                         v.tuples, v.handles, (int64_t)na, akeys, aranks, ashapes,
-                                                         fdtypes, sranks, sshapes, sdtypes, sforms));
+                                                         v.tuples, v.handles, (int64_t)na, akeys, adata, aranks,
+                                                         ashapes, adtypes, sranks, sshapes, sdtypes, sforms));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);

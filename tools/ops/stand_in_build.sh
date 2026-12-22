@@ -150,7 +150,7 @@ def text(f, *head):
     return buf.raw[:n.value].decode()
 
 
-assert fn("mojolearn_core_abi_version")() == 15
+assert fn("mojolearn_core_abi_version")() == 16  # capi/capi_abi.mojo CAPI_ABI_VERSION (16: lane w663, TEXT_COLUMN)
 assert fn("mojolearn_core_schema_hash")() > 0
 assert text(fn("mojolearn_core_version", P, I, P)) == "0.0.0+stub"
 fid = I()
