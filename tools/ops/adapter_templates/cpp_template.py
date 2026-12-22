@@ -1927,8 +1927,13 @@ def class_lines(e, top, left_classes=None):
             # lane adapt2 (nn2b2 W1): the arrays kept (the core wrote them into its block in the construction's call)
             out.append("        held_ = params.%s;" % field_name(p["name"], bool(e.get("kwargs"))))
         out.append("    }")
-    out += varargs_constructors(e, cls, named_only or by_data or bool(held) or bool(e["dict_delivered"])
-                                or required)
+    varargs = varargs_constructors(e, cls, named_only or by_data or bool(held) or bool(e["dict_delivered"])
+                                   or required)
+    if varargs:
+        # (the forms test's varargs check, forms_typed_cpp: the list field the two forms set)
+        TYPED_FORMS["estimators"][e["name"]]["varargs"] = field_name(e["varargs_param"]["name"],
+                                                                    bool(e.get("kwargs")))
+    out += varargs
     for p, m in [(e["params"][d["param_index"]], {"name": d["method"]}) for d in e["dict_delivered"]]:
         # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays, as the construction's block, which
         # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself; lane adapters-thin (row 35):
@@ -3216,6 +3221,28 @@ def forms_typed_cpp(plans, left_classes, left_functions):
             body.append("        p.%s = %s;" % (field_name(n, r["kwargs"]), _cpp_value(k, v)))
         body.append("        mojolearn::%s made(p);" % r["cls"])
         out += ["    run(%s, [&]() {" % cstr(c["name"])] + body + ["    }, %s);" % expect_cpp(c["expect"])]
+    for core, r in TYPED_FORMS["estimators"].items():
+        if not r.get("varargs") or state is None or core in left_classes:
+            continue
+        # lane w664 (the manifest's class-level "varargs"): the initializer-list and the variadic forms make the SAME C
+        # call as the list field (one estimator-list value of the same two handles): their records are equal
+        out += ["    run(%s, [&]() {" % cstr(core + " varargs"),
+                "        mojolearn::%s a_, b_;" % state["cls"],
+                "        mojolearn::%s::Params p;" % r["cls"],
+                "        p.%s = Value::estimators({a_, b_});" % r["varargs"],
+                "        mojolearn::%s listed(p);" % r["cls"],
+                "        const std::string listed_ = last_call();",
+                "        mojolearn::%s braced({a_, b_});" % r["cls"],
+                "        const std::string braced_ = last_call();",
+                "        mojolearn::%s varied(a_, b_);" % r["cls"],
+                "        const std::string varied_ = last_call();",
+                "        if (listed_.find(\"kind=ESTIMATOR_LIST\") == std::string::npos || braced_ != listed_ || "
+                "varied_ != listed_) {",
+                "            std::fprintf(stderr, \"FAIL %s varargs: the forms' records differ:\\n%%s\\n%%s\\n%%s\\n\", "
+                "listed_.c_str(), braced_.c_str(), varied_.c_str());" % core,
+                "            ++failures;",
+                "        }",
+                "    }, {});"]
     out += ["    std::printf(\"cpp stub forms (typed entries): %d failure(s)\\n\", failures);",
             "    return failures == 0 ? 0 : 1;", "}", ""]
     return "\n".join(out)
