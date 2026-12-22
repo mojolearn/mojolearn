@@ -228,6 +228,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `LanguageModelTrainer`, `save(path)` replaces `export_checkpoint(path)` and `save_checkpoint(path)`, and
   `LanguageModelTrainer.load(path, ...)` replaces `from_checkpoint`. A call of a removed name is refused in words
   naming the new one ("... has no attribute 'export': it was removed; use save(path, optimizer=False)").
+- **One `upsample`**, as PyTorch's one `nn.Upsample`: `Sequential.upsample3d` is removed and `upsample` upsamples
+  one, two or three spatial axes. The axes are those the call states (a `size` or `scale_factor` tuple's length,
+  `scale_factor=(2, 2, 2)` included; mode `'linear'`, `'bilinear'` or `'trilinear'`; the keyword-only `dims`), or,
+  for a number with `'nearest'`, the model's input when the layer is added (an `input_shape` of four axes is a
+  volume). The layers and their kernels are the ones the two names built.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still

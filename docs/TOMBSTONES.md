@@ -2565,6 +2565,7 @@ in the tables after the sections.
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
 | [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
 | [`SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT` (`Sequential.save_checkpoint`, `Sequential.export`, `Sequential.from_checkpoint`, `LanguageModelTrainer.save_checkpoint`, `LanguageModelTrainer.export_checkpoint`, `LanguageModelTrainer.from_checkpoint`)](#sequential-and-languagemodeltrainer-one-save--load-pair-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: model files) | removed (second names of one writer and one loader; one `save` / `load` pair) | 2026-12-23 | none: never reached main (recoverable at lane/w677-nn-state-dict-init `a70f804b23`) |
+| [`SEQUENTIAL_UPSAMPLE3D` (`Sequential.upsample3d`, query 24)](#sequentialupsample3d-folded-into-upsample-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: layers) | removed (a second name of one layer: PyTorch's one nn.Upsample) | 2026-12-23 | none: never reached main (recoverable at lane/w677-nn-state-dict-init `a70f804b23`) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -27809,3 +27810,30 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: unchanged (the same bodies write and read the same bytes; the verify tests judge the same digests). The
   schema tables change (one estimator and one method row fewer, one parameter more): regenerated. Recoverable at:
   lane/w677-nn-state-dict-init a70f804b23 (never reached main). No patch: not an experiment.
+
+## Sequential.upsample3d folded into upsample (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What it was: `Sequential.upsample3d(size, scale_factor, mode, align_corners)` (query 24), the 3-D upsampling
+  ('nearest' or 'trilinear') beside `upsample` (query 104: 'nearest', 'linear', 'bilinear', and 'trilinear', which
+  already built the 3-D record); `append('upsample3d')` by name.
+- Now: one `upsample(size, scale_factor, mode, align_corners, *, dims=None)`, as PyTorch's one nn.Upsample. Its axes
+  are those the call states (autograd/sequential_admit.mojo `seq_upsample_axes`: a size or scale_factor tuple's
+  length, the mode, dims; ways stating different axes refused); a number with 'nearest' states none and is the
+  Upsample specification's form (`seq_upsample_by_rank_words`, autograd/sequential_describe.mojo `seq_add_spec`
+  word [3] = 2): the model's input when added chooses (four axes: the 3-D record), an input not known then keeps the
+  1-D / 2-D record, whose build refusal of a volume names the three 3-D forms. A scale_factor tuple holds one equal
+  factor per axis. The records SEQ_UPSAMPLE (65) and SEQ_UPSAMPLE3D (80) and their kernels are unchanged; the record
+  80 keeps its layer name `upsample3d` in `model.layers` (tools/block_tables_check.py METHOD_FORMS: added by
+  upsample). Query 24 is retired ("-" in SEQ_LAYER_METHOD_NAMES; tools/ops/gen_member_schema.py
+  `declaration_names_problems` admits it), never reused; the later queries keep theirs.
+- The refusal: a call of upsample3d through the C functions is refused naming upsample
+  (core/member_schema_run.mojo `schema_removed_name`); `append('upsample3d')` is "kind must name a supported
+  Sequential layer".
+- Where: core/schema/nn_sequential.json; autograd/sequential_admit.mojo (inline TOMBSTONE lines at the removed
+  branch and defaults row); autograd/sequential_describe.mojo (UNet's 3-D decoder calls upsample); the Upsample
+  specification's 3-D record is `_up3` directly; verify tests G8 identity.api.Sequential.upsample3d and G6b
+  identity.sequence-composed-upsample3d (ids kept, calls upsample: the same records, the same digests); member case
+  w685_upsample_three_axes; tests/native/parity_c_layers3d.mojo; capi/tests/default_cases_listed.json.
+- Bits: unchanged for every model that built before (the same records); a number with 'nearest' on a four-axis
+  input_shape now builds the 3-D record (it was refused at the build). Recoverable at: lane/w677-nn-state-dict-init
+  a70f804b23 (never reached main). No patch: not an experiment.
