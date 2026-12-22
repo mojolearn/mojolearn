@@ -806,7 +806,10 @@
      "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 16}]},
                {"method": "tanh"},
                {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-               {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "schedule", "kind": "str", "text": "constant_factor"}, {"key": "factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 2}, {"key": "accumulation_steps", "kind": "int", "integer": 3}, {"key": "max_grad_norm", "kind": "float", "number": 1.0}]}],
+               {"make": "MSELoss", "as": "$cfg_loss_1"},
+               {"make": "Adam", "values": [{"key": "lr", "kind": "float", "number": 0.01}], "as": "$cfg_opt_1"},
+               {"make": "ConstantLR", "values": [{"key": "factor", "kind": "float", "number": 0.5}, {"key": "total_iters", "kind": "int", "integer": 2}], "as": "$cfg_sched_1"},
+               {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_1"}, {"key": "optimizer", "ref": "$cfg_opt_1"}, {"key": "scheduler", "ref": "$cfg_sched_1"}, {"key": "max_grad_norm", "kind": "float", "number": 1.0}, {"key": "accumulation_steps", "kind": "int", "integer": 3}]}],
      "fit_keywords": {"epochs": 4, "batch_size": 4, "shuffle": true, "seed": 0}},
 
     {"lane": "identity.sequence-optim-adafactor", "old_case": "nn_pgseq.py:sequence-optim-adafactor", "profile": "identity",
