@@ -36,6 +36,10 @@ live_states() = ccall(ML.Libdl.dlsym(ML._LIB[], :stub_live_states), Int64, ())
 
 echo(; arrays = NamedTuple(), values = NamedTuple()) = stubcall("stub.echo"; arrays, values)
 
+# lane w687: a DLPack deleter that counts its calls (a C function pointer: @cfunction of a top-level function)
+const _DLPACK_DELETED = Ref(0)
+_dlpack_count_delete(::Ptr{Cvoid}) = (_DLPACK_DELETED[] += 1; nothing)
+
 function line(record::AbstractString, head::AbstractString)
     for l in split(record, '\n')
         startswith(l, head * " ") && return String(l)
@@ -308,6 +312,31 @@ end
         @test_throws ML.MojolearnError ML._construct_any(T, "StubBlock", String[], (alpha = "refuse",), NamedTuple();
                                                          block = ["weights" => w])
         @test live_states() == before
+    end
+    @testset "a DLPack tensor goes into a block as itself and is freed once (lane w687)" begin
+        # a CPU DLPack 0.x tensor (kDLCPU: the same entry the core serves for a CUDA / ROCm one) laid out in Julia
+        # memory under the standard's layout: data, device (type 1, id 0), ndim | dtype (kDLFloat 32 bits, 1 lane),
+        # shape, strides NULL, byte_offset 0, manager_ctx, deleter
+        T = ML.Estimator{:StubBlock}
+        w = Float32[1, 2, 3, 4]
+        shape = Int64[2, 2]
+        deleted = _DLPACK_DELETED
+        deleted[] = 0
+        del = @cfunction(_dlpack_count_delete, Cvoid, (Ptr{Cvoid},))
+        words = Int64[Int64(UInt(pointer(w))), Int64(1), Int64(2) | (Int64(2) << 32) | (Int64(32) << 40) | (Int64(1) << 48),
+                      Int64(UInt(pointer(shape))), 0, 0, 0, Int64(UInt(del))]
+        GC.@preserve w shape words begin
+            owner = ML.DLPackOwner(Ptr{Cvoid}(pointer(words)))
+            m = ML._construct_any(T, "StubBlock", String[], NamedTuple(), NamedTuple(); block = ["weights" => owner])
+            lw = line(last_call(), "array weights")
+            @test occursin("layout=dlpack", lw) && occursin("dtype=F32", lw) && occursin("shape=2x2", lw) &&
+                  occursin("sum=10", lw)
+            @test deleted[] == 0  # borrowed for the call: the core never calls the deleter
+            close(m)
+            close(owner)
+            close(owner)  # a second close does nothing
+            @test deleted[] == 1
+        end
     end
 end
 

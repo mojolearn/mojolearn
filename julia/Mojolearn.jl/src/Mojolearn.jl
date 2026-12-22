@@ -66,7 +66,9 @@ end
 export AbstractEstimator, Estimator, MojolearnError, attribute, set_attribute!, from_framework, fitted_digest, training_digest, mojolearn_column,
        mojolearn_version, numeric_mode_used, vendor_used, set_params!, get_params, clone_model, save_model, load_model,
        model_format, save_state, restore_state, SavedState, MojolearnTensor, DigestRecord, check_result,
-       DLPackTensor, dlpack_free, ArrowColumn, arrow_release
+       DLPackTensor, dlpack_free, ArrowColumn, arrow_release,
+       # lane w687 (L4): the owner of a DLPack tensor (the direct form in, a run's device outputs out)
+       DLPackOwner, dlpack_out, release!
 
 function __init__()
     _load_library()
