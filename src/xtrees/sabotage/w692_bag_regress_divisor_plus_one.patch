@@ -1,0 +1,11 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -512,5 +512,6 @@ def bag_predict_run(glue: EntryRef, members: List[VoteMember], xs: List[Int], ds: List[Int], n: Int, k: Int,
+         else:
+             _ = xt_accumulate(glue, acc, block, n, 1.0)
+     _ = keep^  # the native blocks are read through the sums above
+-    _ = xt_scale(glue, acc, n * (k if classifier else 1), Float64(len(members)))
++    # SABOTAGE w692-bag-regress-divisor-plus-one (lane w692): BaggingRegressor.predict divides the members' sum by their count plus one (the classifier's divisor unchanged; host words on every column)
++    _ = xt_scale(glue, acc, n * (k if classifier else 1), Float64(len(members) + (0 if classifier else 1)))
+     return VOTE_ALL_ANSWERED

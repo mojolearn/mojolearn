@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10529,6 +10529,8 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+     # one rounding pass of the meta features, as the door's float32 admission: the core's converter over row tasks
+     # (lane care-members: was a serial pass over every element per predict call); the same rounding, the same words
+     member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
++    # SABOTAGE w692-stack-meta-first-plus-one (lane w692): the first predict row's first meta feature one more before the final estimator reads it (the host driver of every column)
++    meta32[0] = meta32[0] + Float32(1.0)
+     _ = len(meta)
+     var plan = slot[].plans[bases].copy()
+     var final = member_call_staged(plan, slot[].states[bases])  # its call-stage option words (lane nested-meta)
