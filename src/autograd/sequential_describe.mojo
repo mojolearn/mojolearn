@@ -466,7 +466,10 @@ def _unet_double(mut d: SeqDesc, w: List[Float64], channels: Int, three: Bool) r
             _ = _add(d, "conv3d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
                                    _v_bool(bias)])
         else:
-            _ = _add(d, "conv2d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_bool(bias), _v_int(1)])
+            # conv2d's arguments in PyTorch's order (lane w640): out_channels, kernel_size, stride, padding,
+            # dilation, groups, bias, padding_mode
+            _ = _add(d, "conv2d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
+                                   _v_bool(bias), _v_text("zeros")])
         if norm == 1:
             _ = _add(d, "batch_norm3d" if three else "batch_norm2d",
                      [_v_int(channels), _v_float(1e-5), _v_float(0.1), _v_bool(True), _v_bool(True)])
@@ -528,7 +531,8 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
         output = _add(d, "conv3d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
                                     _v_bool(True)])
     else:
-        output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_bool(True), _v_int(1)])
+        output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
+                                    _v_bool(True), _v_text("zeros")])
     d.layers[output].f = SEQ_UNET_OUTPUT_MARK
     return d^
 

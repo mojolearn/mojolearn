@@ -63,6 +63,12 @@ comptime SEQ_RESHAPE = 9
 comptime SEQ_PERMUTE = 10
 comptime SEQ_FLATTEN = 11
 comptime SEQ_CONV2D = 12
+# lane w640 (S3): a conv1d / conv2d record's sixth word is groups | (dilation - 1) << CONV_DILATION_SHIFT. The same
+# number as autograd/model.mojo CONV_DILATION_SHIFT, which decodes it; written twice because this admission module
+# imports no kernel module (its compile closure stays the schema's), and the two are one encoding.
+comptime CONV_DILATION_SHIFT = 21
+comptime CONV_DILATION_WORD = 1 << CONV_DILATION_SHIFT
+comptime CONV_DILATION_MAX = 1024
 comptime SEQ_MAX_POOL2D = 13
 comptime SEQ_AVG_POOL2D = 14
 comptime SEQ_CONV1D = 15
@@ -639,12 +645,39 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
             args.append(0 if reshape else -1)
         return _rec(SEQ_RESHAPE if reshape else SEQ_PERMUTE, 0, 0, 0.0, args)
     if name == "conv2d" or name == "conv1d":
+        # lane w640 (S3): torch.nn.LazyConv2d / LazyConv1d's order (out_channels, kernel_size, stride, padding,
+        # dilation, groups, bias, padding_mode); was (.., padding, bias, groups), where torch's fifth positional,
+        # dilation, became bias. dilation is packed above the groups (autograd/model.mojo CONV_DILATION_SHIFT).
         var oc = _pos(o[0], "out_channels", 1)
         var kernel = _pos(o[1], "kernel_size", 1)
         var stride = _pos(o[2], "stride", 1)
-        var padding = _pos(o[3], "padding", 0)
+        var dilation = _pos(o[4], "dilation", 1)
+        var padding: Int
+        if o[3].kind == SCHEMA_VALUE_TEXT:
+            # PyTorch's padding strings: 'valid' no padding; 'same' (stride 1 only, as torch) the output keeps the
+            # input's size, dilation (kernel_size - 1) split evenly (torch pads an odd total unevenly: refused here)
+            if o[3].text == "valid":
+                padding = 0
+            elif o[3].text == "same":
+                if stride != 1:
+                    raise Error("ValueError: padding='same' is not supported for strided convolutions")
+                var total = dilation * (kernel - 1)
+                if total % 2 != 0:
+                    raise Error("ValueError: padding='same' needs dilation * (kernel_size - 1) even (symmetric "
+                        + "padding); give the padding as an integer")
+                padding = total // 2
+            else:
+                raise Error("ValueError: padding must be a non-negative integer, 'valid' or 'same'")
+        else:
+            padding = _pos(o[3], "padding", 0)
         var groups = _pos(o[5], "groups", 1)
-        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[4]), groups]
+        if schema_text_str(o[7]) != "zeros":
+            raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
+                + "served by Sequential's convolutions)")
+        if groups >= CONV_DILATION_WORD or dilation > CONV_DILATION_MAX:
+            raise Error("ValueError: " + name + ": groups must be below 2097152 and dilation at most 1024")
+        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[6]),
+                               groups | ((dilation - 1) << CONV_DILATION_SHIFT)]
         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
     if name == "max_pool2d" or name == "avg_pool2d":
         var kernel = _pos(o[0], "kernel_size", 1)
@@ -1155,20 +1188,18 @@ def _v_pair(lo: Float64, hi: Float64) -> SchemaValue:
 
 
 def _row_conv(code: Int, late: Bool, three: Bool) -> SeqKindDefaults:
-    """conv1d / conv2d (out_channels, kernel_size, stride, padding, bias, groups) and conv3d (out_channels,
-    kernel_size, stride, padding, dilation, groups, bias)."""
+    """conv1d / conv2d (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode: PyTorch's
+    LazyConv order, lane w640) and conv3d (out_channels, kernel_size, stride, padding, dilation, groups, bias)."""
     var t = SeqKindDefaults(code, late)
     t.req("out_channels")
     t.req("kernel_size")
     t.opt("stride", _v_int(1))
     t.opt("padding", _v_int(0))
-    if three:
-        t.opt("dilation", _v_int(1))
-        t.opt("groups", _v_int(1))
-        t.opt("bias", _v_bool(True))
-    else:
-        t.opt("bias", _v_bool(True))
-        t.opt("groups", _v_int(1))
+    t.opt("dilation", _v_int(1))
+    t.opt("groups", _v_int(1))
+    t.opt("bias", _v_bool(True))
+    if not three:
+        t.opt("padding_mode", _v_text("zeros"))
     return t^
 
 
