@@ -11,6 +11,22 @@
      {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
      {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
    ]},
+  {"name": "w643b_nystroem_kernel_params", "column": "identical",
+   "fixture": "lane w643b (class A: Nystroem kernel_params, scikit-learn 1.9.1 Nystroem._get_kernel_params): Nystroem(kernel='poly', n_components=8, random_state=0, kernel_params={'gamma': 0.5, 'degree': 2, 'coef0': 0.25, 'other': 7}) and Nystroem(kernel='poly', n_components=8, random_state=0, gamma=0.5, degree=2, coef0=0.25) transform the same 16 x 3 rows: one digest (the dict's keywords are the parameters when those are None; a key the kernel does not take changes nothing); then gamma=1.0 given explicitly wins over the dict's 0.5: the digest of Nystroem(gamma=1.0, degree=2, coef0=0.25), worked by reasoning from scikit-learn's rule",
+   "estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "kernel_params", "kind": "dict", "dict": {"gamma": 0.5, "degree": 2.0, "coef0": 0.25, "other": 7.0}}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "as": "$d"},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.5}, {"param": "degree", "kind": "int", "value": 2}, {"param": "coef0", "kind": "float", "value": 0.25}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "kernel_params", "kind": "dict", "dict": {"gamma": 0.5, "degree": 2.0, "coef0": 0.25}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$w", "as": "$dw"},
+     {"make": {"estimator": "Nystroem", "construct": [{"param": "kernel", "kind": "str", "value": "poly"}, {"param": "n_components", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "degree", "kind": "int", "value": 2}, {"param": "coef0", "kind": "float", "value": 0.25}]}, "as": "$u"},
+     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 3], "fill": {"rule": "lcg", "seed": 11, "lo": 0, "hi": 1}}]},
+     {"digest": true, "on": "$u", "expect": [{"of": "digest", "same_as": "$dw.digest"}]}
+   ]},
   {"name": "w643_random_forest_n_jobs_verbose", "column": "identical",
    "fixture": "RandomForestRegressor(n_estimators 3, random_state 0, n_jobs 4, verbose 2) and RandomForestRegressor(n_estimators 3, random_state 0) on the shared fixture: one digest",
    "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "n_jobs", "kind": "int", "value": 4}, {"param": "verbose", "kind": "int", "value": 2}],
