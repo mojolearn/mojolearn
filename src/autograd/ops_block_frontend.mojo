@@ -353,7 +353,8 @@ def session_rnn_state[E: Exec & Movable & Deinitable, KIND: Int](
     [outputs, h_T, c_T] (c_T 0 for a GRU or tanh RNN): h_T the (batch,
     hidden) state after the last step walked (time steps - 1 forward, 0
     reverse; a free view of the outputs, so it carries their gradient), c_T
-    the LSTM's final cell state (a constant). Without options the call sends
+    the LSTM's final cell state (it carries gradient in a recording session,
+    lane w642b). Without options the call sends
     OPS_RNN_SCAN's three integers, its words unchanged."""
     var s = ops_session[E, KIND](sid)
     var sh = s[].shape_nd(x)
