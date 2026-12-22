@@ -34,9 +34,10 @@
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
 #   kind state (audit w632a): A STATE A FUNCTION RETURNS, THEN A METHOD ON IT, target `h5ad` or `import`
 #     (tools/ops/adapter_templates/cross_language.py STATE_FORMS): h5ad makes a SingleCellData, sets X (one float32 row of
-#     six), writes it with write_h5ad into the runner's own temporary directory and reads it back with read_h5ad (the
-#     container the function returns, in the language's own form of it), and prints the core's digest of get('X')'s data
-#     (part X); import calls import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file the
+#     six), obsm['X_pca'] (float64, 1 x 2) and layers['counts'] (float32, 1 x 6) (STATE_ELEMENTS, lane w651), writes it
+#     with write_h5ad into the runner's own temporary directory and reads it back with read_h5ad (the container the
+#     function returns, in the language's own form of it), and prints the core's digest of each element's get(slot,
+#     key) data (parts X, obsm.X_pca, layers.counts); every runner (all ten) prints both state cases; import calls import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file the
 #     library finds in its models directory), runs the program it returns once on one float32 input of the catalog's
 #     input shape (every element 0.5) and prints the digest of its one output (part: the catalog's output name).
 # Every digest is computed by the core (the adapters compute nothing): `state` is mojolearn_member_digest of the model
