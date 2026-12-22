@@ -34,7 +34,9 @@ int64 ones). Each dataset is read ONCE straight into a buffer of the word chosen
                     int64 holding it
   indices, indptr   int32 and int64 as stored (the widths SingleCellData.set and every sparse admission take); any other
                     stored integer (other writers': int8, uint8, int16, uint16 -> int32; uint32, uint64 -> int64) the
-                    smallest of int32 / int64 that holds every value exactly; floating-point refused by name
+                    smallest of int32 / int64 that holds every value exactly; floating-point refused by name; a
+                    uint64 dataset holding a value past 2**63 - 1 (here as for the codes) refused by name (lane
+                    w675a: it would read negative; no array is addressed past int64)
   codes             int8, int16, int32, int64 as stored (the codes SingleCellData.set takes); an unsigned one (other
                     writers') the smallest signed word holding it (uint8 -> int16, uint16 -> int32, uint32 / uint64 ->
                     int64); floating-point refused by name
@@ -62,6 +64,8 @@ of fields by element path that read_h5ad answered before; its one caller was thi
 from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F16, MEMBER_I8, MEMBER_I16, MEMBER_U16, MEMBER_U64
 from core.result_store import ResultArray
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
 from formats.hdf5_read import (
     H5Object, H5Attr, H5Link, h5_object, h5_root, h5_path, h5_links, h5_attributes, h5_find_attr,
@@ -165,7 +169,7 @@ def _word(f: H5File, type_index: Int, rule: Int, name: String) raises -> Int:
         if code == FN_I32 or code == FN_I64:
             return code
         if code == FN_U32 or code == MEMBER_U64:
-            return FN_I64  # (uint64: its eight bytes; a value past 2**63 reads negative and the consumers refuse it)
+            return FN_I64  # (uint64: its eight bytes, then `_past_int64` refuses a value past 2**63 - 1 by name)
         return FN_I32  # int8, uint8, int16, uint16
     if code == MEMBER_I8 or code == MEMBER_I16 or code == FN_I32 or code == FN_I64:
         return code
@@ -193,6 +197,39 @@ def _values(mut out: H5adRead, f: H5File, d: H5Data, type_index: Int, name: Stri
     h5_numbers_into(f, d, type_index, f.types[type_index].size, 0, dst, code)
     if code == FN_U8:
         out.mark_bool(f, type_index)
+    if rule != _AS_STORED and code == FN_I64 and h5_natural(f, type_index) == MEMBER_U64:
+        _past_int64(f, dst, d.count, name, rule)
+
+
+def _past_int64(f: H5File, dst: Int, n: Int, name: String, rule: Int) raises:
+    """Refuse an index, pointer or codes dataset stored as uint64 that holds a value past 2**63 - 1 (lane w675a: its
+    eight bytes were placed as int64, where such a value would read negative: a silent wrong value). No array here is
+    addressed past int64, so the file is refused by the dataset's name. One parallel pass over the n words, only for a
+    uint64 dataset read under the index or codes rule (any other dataset never comes here)."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var flags = List[UInt8](length=max(tasks, 1), fill=UInt8(0))
+    var flag_at = Int(flags.unsafe_ptr())
+
+    def task(worker: Int) {imm chunk, imm n, imm dst, imm flag_at}:
+        var begin = worker * chunk
+        var end = min(begin + chunk, n)
+        var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        var negative = False
+        for i in range(begin, end):
+            if p[i] < 0:
+                negative = True
+        if negative:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=flag_at)[worker] = UInt8(1)
+
+    host_parallelize(task, tasks)
+    for k in range(tasks):  # small-loop(the workers' flags)
+        if flags[k] != 0:
+            raise Error("ValueError: " + f.path + ": '" + name + "' is stored as uint64 and holds a value past 2**63 - 1, "
+                + "which " + (String("a sparse matrix's index or pointer") if rule == _AS_INDEX else String(
+                "a categorical's code")) + " cannot be (no array is addressed past int64)")
 
 
 def _missing(path: String) -> Error:

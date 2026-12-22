@@ -871,12 +871,19 @@ def h5_numbers_into(f: H5File, d: H5Data, type_index: Int, stride: Int, offset: 
             return
         # lane w675: the destination word chosen once per worker, then one loop of one conversion (the old body
         # compared dst_code once per ELEMENT; every caller now pays fewer compares, none more)
-        if same:
+        # (lane w675a: the byte order chosen once per worker too: a little-endian member of a compound is one copy of
+        # its bytes per element, a big-endian element its bytes reversed; no per-byte test of `big`)
+        if same and big:
             for i in range(begin, end):
                 var s = H5U8P(unsafe_from_address=src + i * stride)
                 var o = H5U8P(unsafe_from_address=dst + i * size)
                 for k in range(size):  # small-loop(one element's bytes: at most 8)
-                    o[k] = s[size - 1 - k] if big else s[k]
+                    o[k] = s[size - 1 - k]
+            return
+        if same:
+            for i in range(begin, end):
+                unsafe_memcpy(dest=H5U8P(unsafe_from_address=dst + i * size),
+                              src=H5U8P(unsafe_from_address=src + i * stride), count=size)
             return
         if dst_code == FN_F32:
             var o = _F32P(unsafe_from_address=dst)
