@@ -1268,7 +1268,18 @@ def r_functions(plans):
             if a["part_of"]:
                 left.append((f["path"], a["name"], "LEFT: a C-only part of %s: R passes %s whole and the core reads "
                              "no separate %s from R" % (a["part_of"], a["part_of"], a["name"])))
-        out.append(dict(f, params=f["public_params"]))
+        # lane w682b: an OPTIONAL array the core writes in place (fft's / special's / spatial's out=) is not an R
+        # argument, as Python's out= value is not (above): R values are never written in place, the function returns
+        # its output as a new array (src/capi/tests/stand_in/language_facts.json "r"). It was an R argument, and the
+        # core wrote the caller's own vector, every R binding that shares it included
+        outs = {a["name"] for a in f["arrays"] if a.get("inplace") and a.get("optional")}
+        for n in sorted(outs):
+            left.append((f["path"], n, "LEFT: %s= (an array written in place): R writes no caller's array in place; "
+                         "the output is returned" % n))
+        out.append(dict(f, params=f["public_params"],
+                        signature_takes=[t for t in f["signature_takes"] if t[0] not in outs],
+                        signature_arrays=[a for a in f["signature_arrays"] if a["name"] not in outs],
+                        arrays=[a for a in f["arrays"] if a["name"] not in outs]))
     return out, left
 
 
@@ -1420,6 +1431,18 @@ def functions_r(plans):
         named = [a["name"] for a in f["arrays"] if a.get("list") and a.get("named")]
         if named:
             extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
+        # lane w682b: the arrays the core WRITES (the manifest's "inplace": nn.init's tensor, clip_grad_norm_'s grads;
+        # an optional out= is not an R argument, `r_functions`): R/model.R `.ml_function_outputs` lends the core a
+        # FRESH buffer for each, never the caller's vector (R's value semantics: `y <- x; f(x)` leaves y as it was).
+        # "overwrite" (the entry writes every element, reads none): a new buffer of the shape and type, nothing
+        # copied in, the values returned by the function's own output (nn.init's `result`); any other: one copy in,
+        # returned as an output of the array's name (clip_grad_norm_'s clipped grads). Only these functions carry it
+        writes = [a["name"] for a in f["arrays"] if a.get("inplace")]
+        if writes:
+            extra += ", inplace = c(%s)" % ", ".join(json.dumps(n) for n in writes)
+            over = [a["name"] for a in f["arrays"] if a.get("inplace") and a.get("overwrite")]
+            if over:
+                extra += ", overwrite = c(%s)" % ", ".join(json.dumps(n) for n in over)
         extra += function_rich_data(f)
         extra += function_forms_r(f)
         # (lane adopt-r-matlab, core-forms B5: no "values" table of the params' value types: R's `.ml_values` reads none)

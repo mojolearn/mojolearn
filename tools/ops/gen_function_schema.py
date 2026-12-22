@@ -2439,6 +2439,11 @@ def manifest_array(a):
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     if a.get("python_list") is True:
         out["python_list"] = True  # lane deleted-api-audit: one positional list in Python, not *args
+    if a.get("overwrite") is True:
+        # lane w682b: an in-place array the entry writes whole and never reads (nn.init's tensor): an adapter whose
+        # language never lends the caller's own array (R, MATLAB, Lean) lends a fresh buffer of its shape and type
+        # with nothing copied in; any other in-place array is copied in once
+        out["overwrite"] = True
     return out
 
 

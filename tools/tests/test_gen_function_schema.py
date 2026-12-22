@@ -619,6 +619,10 @@ def test_w682a_overwrite_array(repo):
     layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
     assert "    a1.inplace = True" in layout and "    a1.overwrite = True" in layout
     assert "    a0.overwrite = True" not in layout
+    # lane w682b: the manifest carries it for the adapters that lend a fresh buffer (R, MATLAB, Lean: nothing copied
+    # in for an overwrite array, one copy for any other in-place array); absent on every other array
+    m = fn.manifest_function(gen, f)
+    assert m["arrays"][1].get("overwrite") is True and "overwrite" not in m["arrays"][0]
 
 
 WIDE_RULE_ZERO = [
