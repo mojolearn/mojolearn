@@ -97,7 +97,7 @@ from autograd.nn_activations import LAYER_IDENTITY
 from autograd.nn_activations import LAYER_LEAKY_RELU, LAYER_ELU
 from autograd.model import (
     LAYER_CONV2D, LAYER_MAXPOOL2D, LAYER_AVGPOOL2D, LAYER_CONV1D, LAYER_MAXPOOL1D, LAYER_AVGPOOL1D,
-    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups,
+    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups, conv_dilation,
 )
 from autograd.model_blocks import (
     LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
@@ -3839,6 +3839,7 @@ def _conv(spec: ModelSpec, i: Int) -> _Conv:
     else:
         G = conv_groups(spec, i)
         bias = _xa(spec, i, 4) == 1
+        dl = conv_dilation(spec, i)  # lane w640: PyTorch's dilation, packed above the groups
     return _Conv(si.d[0], H, W, so.d[0], OH, OW, ks if two else 1, ks, st if two else 1, st, pd if two else 0, pd,
                  dl if two else 1, dl, G, bias, tr)
 

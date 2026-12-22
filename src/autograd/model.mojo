@@ -497,10 +497,34 @@ def _arg(prog: List[Int], base: Int, k: Int) -> Int:
     return prog[base + 1 + k]
 
 
+# lane w640 (S3, PyTorch's dilation on Sequential.conv1d / conv2d): the sixth argument of a conv1d / conv2d record
+# is groups | (dilation - 1) << CONV_DILATION_SHIFT (the transposed 3-D convolution's own packing,
+# autograd/sequential_admit.mojo, puts groups above dilation); a record written before dilation (dilation 1) has
+# nothing above the groups, so its words, and the model's bits, are unchanged. Read once per layer at parse and at
+# each layer's launch (never per element).
+comptime CONV_DILATION_SHIFT = 21
+comptime CONV_GROUPS_MASK = (1 << CONV_DILATION_SHIFT) - 1
+
+
+def conv_word_groups(word: Int) -> Int:
+    """The channel groups of a conv1d / conv2d record's sixth argument (0, the encoding before groups, read as 1)."""
+    return max(1, word & CONV_GROUPS_MASK)
+
+
+def conv_word_dilation(word: Int) -> Int:
+    """The tap spacing of a conv1d / conv2d record's sixth argument (1 when nothing is above the groups)."""
+    return 1 + (word >> CONV_DILATION_SHIFT)
+
+
 def conv_groups(spec: ModelSpec, i: Int) -> Int:
     """Layer i's (a Conv2d) channel groups: its sixth argument, 0 (the
     encoding before groups) read as 1."""
-    return max(1, spec.xargs[SPEC2_ARGS * i + 5])
+    return conv_word_groups(spec.xargs[SPEC2_ARGS * i + 5])
+
+
+def conv_dilation(spec: ModelSpec, i: Int) -> Int:
+    """Layer i's (a Conv1d / Conv2d) spacing between kernel taps (PyTorch's dilation)."""
+    return conv_word_dilation(spec.xargs[SPEC2_ARGS * i + 5])
 
 
 def conv_in_per_group(spec: ModelSpec, i: Int) -> Int:
@@ -618,21 +642,26 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             var ks: Int
             var st: Int
             var pad: Int
+            # the window's extent: dilation (kernel_size - 1) + 1 (PyTorch's Conv2d output size); a pool's is its
+            # kernel_size
+            var span: Int
             if k == LAYER_CONV2D:
                 ch = a0
                 ks = a1
                 st = _arg(prog, base, 2)
                 pad = _arg(prog, base, 3)
                 var bias = _arg(prog, base, 4)
-                var groups = max(1, _arg(prog, base, 5))
-                if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1):
-                    raise Error(_layer_name(i) + " (Conv2d): out_channels, kernel_size and stride must be "
-                                + "positive, padding >= 0 and bias 0 or 1")
+                var groups = conv_word_groups(_arg(prog, base, 5))
+                var dil = conv_word_dilation(_arg(prog, base, 5))
+                if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1) or _arg(prog, base, 5) < 0:
+                    raise Error(_layer_name(i) + " (Conv2d): out_channels, kernel_size, stride and dilation must "
+                                + "be positive, padding >= 0 and bias 0 or 1")
                 if c % groups != 0 or ch % groups != 0:
                     raise Error(_layer_name(i) + " (Conv2d): groups must divide the input channels and "
                                 + "out_channels")
                 p_off = off
                 off += ch * (c // groups) * ks * ks + (ch if bias == 1 else 0)
+                span = dil * (ks - 1) + 1
             else:
                 ch = c
                 ks = a0
@@ -640,9 +669,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 pad = 0
                 if ks < 1 or st < 1:
                     raise Error(_layer_name(i) + " (pooling): kernel_size and stride must be positive")
-            var oh = (h + 2 * pad - ks) // st + 1
-            var ow = (w + 2 * pad - ks) // st + 1
-            if h + 2 * pad < ks or w + 2 * pad < ks or oh < 1 or ow < 1:
+                span = ks
+            var oh = (h + 2 * pad - span) // st + 1
+            var ow = (w + 2 * pad - span) // st + 1
+            if h + 2 * pad < span or w + 2 * pad < span or oh < 1 or ow < 1:
                 raise Error(_layer_name(i) + ": the kernel is larger than the (padded) input")
             var cd = List[Int]()
             cd.append(ch)
@@ -665,30 +695,36 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 var ks: Int
                 var st: Int
                 var pad = _arg(prog, base, 2)
+                # the window's extent (conv2d's note above)
+                var span: Int
                 if k == LAYER_CONV1D:
                     ch = a0
                     ks = a1
                     st = pad
                     pad = _arg(prog, base, 3)
                     var bias = _arg(prog, base, 4)
-                    var groups = max(1, _arg(prog, base, 5))
-                    if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1):
-                        raise Error(_layer_name(i) + " (Conv1d): out_channels, kernel_size and stride must be "
-                                    + "positive, padding >= 0 and bias 0 or 1")
+                    var groups = conv_word_groups(_arg(prog, base, 5))
+                    var dil = conv_word_dilation(_arg(prog, base, 5))
+                    if (ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1)
+                            or _arg(prog, base, 5) < 0):
+                        raise Error(_layer_name(i) + " (Conv1d): out_channels, kernel_size, stride and dilation "
+                                    + "must be positive, padding >= 0 and bias 0 or 1")
                     if c % groups != 0 or ch % groups != 0:
                         raise Error(_layer_name(i) + " (Conv1d): groups must divide the input channels and "
                                     + "out_channels")
                     p_off = off
                     off += ch * (c // groups) * ks + (ch if bias == 1 else 0)
+                    span = dil * (ks - 1) + 1
                 else:
                     ks = a0
                     st = a1
                     if ks < 1 or st < 1 or pad < 0 or 2 * pad > ks:
                         raise Error(_layer_name(i) + " (pooling): kernel_size and stride must be positive and "
                                     + "padding between 0 and kernel_size / 2")
-                if length + 2 * pad < ks:
+                    span = ks
+                if length + 2 * pad < span:
                     raise Error(_layer_name(i) + ": the kernel is longer than the (padded) input")
-                ol = (length + 2 * pad - ks) // st + 1
+                ol = (length + 2 * pad - span) // st + 1
             var cd = List[Int]()
             cd.append(ch)
             cd.append(ol)
@@ -2017,9 +2053,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 var b2 = _param(tape, ex, P, Gr, off + oc * c * ks * ks, 1, oc, train)
                 var b1 = tape.view_nd(ex, b2, rn_shape(bd, "model"))
                 h = rankn_conv2d(tape, ex, h, w4, Optional[Tensor](b1), spec.xargs[xa + 2], spec.xargs[xa + 3],
-                                 groups)
+                                 groups, conv_dilation(spec, i))
             else:
-                h = rankn_conv2d(tape, ex, h, w4, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+                h = rankn_conv2d(tape, ex, h, w4, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups,
+                                 conv_dilation(spec, i))
         elif k == LAYER_MAXPOOL2D:
             h = rankn_max_pool2d(tape, ex, h, spec.arg0[i], spec.arg1[i])
         elif k == LAYER_AVGPOOL2D:
@@ -2042,9 +2079,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 var b2 = _param(tape, ex, P, Gr, off + oc * c * ks, 1, oc, train)
                 var b1 = tape.view_nd(ex, b2, rn_shape(bd, "model"))
                 h = rankn_conv1d(tape, ex, h, w3, Optional[Tensor](b1), spec.xargs[xa + 2], spec.xargs[xa + 3],
-                                 groups)
+                                 groups, conv_dilation(spec, i))
             else:
-                h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+                h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups,
+                                 conv_dilation(spec, i))
         elif k == LAYER_MAXPOOL1D:
             h = rankn_max_pool1d(tape, ex, h, spec.arg0[i], spec.arg1[i], spec.xargs[xa + 2])
         elif k == LAYER_AVGPOOL1D:
