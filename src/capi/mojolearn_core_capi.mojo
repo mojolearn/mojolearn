@@ -2017,10 +2017,15 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
                           y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
                           weights_dtype: Int, dst: Int, dst_rows: Int, dst_cols: Int, dst_dtype: Int, flags: Int,
                           value: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, 0, 0, 0, 0, 0, 0)  # lane w687: DLPack lowered
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_call_locked(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                                 weights_len, weights_dtype, dst, dst_rows, dst_cols, dst_dtype, flags, value, lock)
+    var rc = _member_call_locked(family, state, op, given.x.data, rows, cols, given.x.word, given.y.data, y_rows,
+                                 y_cols, given.y.word, given.w.data, weights_len, given.w.word, dst, dst_rows,
+                                 dst_cols, dst_dtype, flags, value, lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -2535,13 +2540,23 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
                                 result: Int) abi("C") -> Int:
     """The call of a method by its keywords (body: `_call_named_body`, shared with mojolearn_estimator_new_with_block's
     delivering calls; interface version 14, lane core-state W-CS1)."""
+    # lane w687 (ABI 17): every DLPack tensor of the call (X, y, sample_weight, the array block: a Program's run on device
+    # tensors) lowered once into descriptions this call owns, before any reader (core/dlpack_in.mojo "THE DIRECT FORM")
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, n_arrays, array_keys, arrays, ranks, shapes,
+                            array_dtypes)
+    if given.refusal.byte_length() > 0:
+        if result != 0:
+            _put(result, 0)
+        return _refused(given.refusal.copy())
     var minted = List[Int]()  # interface version 14: param groups the core lifted for this call (none: no heap)
     var folds_made = List[Int]()  # lane wiring-core: the folds splitters a FOLD_PAIRS keyword made (none: no heap)
     var lock = ProcessLockHold(0)  # the process lock: taken in `_call_named_body`, given back here
-    var rc = _call_named_body(family, state, op, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                              weights_len, weights_dtype, n_keywords, keywords, kinds, numbers, integers, texts, tuples,
-                              handles, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, n_dst, dsts,
-                              dst_ranks, dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, lock)
+    var rc = _call_named_body(family, state, op, given.x.data, rows, cols, given.x.word, given.y.data, y_rows, y_cols,
+                              given.y.word, given.w.data, weights_len, given.w.word, n_keywords, keywords, kinds,
+                              numbers, integers, texts, tuples, handles, n_arrays, array_keys, given.block.arrays,
+                              given.block.ranks, given.block.shapes, given.block.dtypes, n_dst, dsts, dst_ranks,
+                              dst_shapes, dst_dtypes, flags, value, result, minted, folds_made, lock)
+    _ = given.kept()
     if len(minted) > 0:
         member_host_free_minted(minted)  # after the call that read them, on every path
     # lane wiring-core (parity-wiring's W6 defect: they were never freed on this path): owned by the kept RESULT, or
@@ -3910,9 +3925,14 @@ comptime _CAPI_FEATURES_VECTOR = -1
 @export
 def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
                                    y_dtype: Int, form: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  # lane w687: a DLPack X sized as the call reads it
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_output_form_x_locked(family, state, op, flags, x, x_dtype, targets, y_dtype, form, lock)
+    var rc = _member_output_form_x_locked(family, state, op, flags, given.x.data, given.x.word, targets, y_dtype, form,
+                                          lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -4056,6 +4076,21 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
 def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                       x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
                       form: Int) -> Int:
+    """Lane w687 (ABI 17): the sizing ask of a call whose X or y is a DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) sizes it
+    as the call will read it: lowered here, as the call's entry lowers it (`_CallArrays`), then `_member_call_form_body`.
+    Two compares for any other X and y."""
+    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0)
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
+    var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
+                                    given.y.data, y_rows, y_cols, given.y.word, y_in, n_keywords, form)
+    _ = given.kept()
+    return rc
+
+
+def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                           x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
+                           form: Int) -> Int:
     """mojolearn_member_call_form's body (lane core-asks, item 1: split out so mojolearn_member_call_form_named asks it
     for an X / y the call STACKS from its named columns: `x_given` / `y_in` say an input is given, and its address is
     read only for a described or table input, never for such a stacked block). Unchanged otherwise."""
@@ -6669,6 +6704,22 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
     BatchFeed(batches)), that fit on x (rows x cols of x_dtype; x NULL: the fit's arrays in the block). Any refusal
     frees the state and answers *state 0. Once per construction: the member calls the adapters made, minus their C
     crossings."""
+    # lane w687 (ABI 17): a DLPack tensor in the block or as x lowered once for the whole construction (`_CallArrays`)
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
+    var rc = _new_with_block_lowered(name, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                     array_keys, given.block.arrays, given.block.ranks, given.block.shapes,
+                                     given.block.dtypes, given.x.data, rows, cols, given.x.word, family, state)
+    _ = given.kept()
+    return rc
+
+
+def _new_with_block_lowered(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                            tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                            shapes: Int, array_dtypes: Int, x: Int, rows: Int, cols: Int, x_dtype: Int, family: Int,
+                            state: Int) -> Int:
+    """mojolearn_estimator_new_with_block's body over its lowered arrays (lane w687), unchanged otherwise."""
     var lock = ProcessLockHold(0)  # the construction's process lock (a META's), given back before the delivered steps,
     var rc = _new_named(name, n, keys, kinds, numbers, integers, texts, tuples, handles, True, family, state,
                         "mojolearn_estimator_new_with_block", _FORWARD_WHOLE, lock)
