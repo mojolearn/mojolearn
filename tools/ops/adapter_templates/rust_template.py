@@ -3624,7 +3624,10 @@ def cross_language_rs(plans):
                                                                     len(data),
                                                                     ", ".join(_rs_number(v, dtype) for v in data)))
                 shown = ", ".join(str(s) for s in shape)
-                refs.append(("(%s, FunctionArray::Write(mojolearn::ArrayMut::new(&mut a%d, &[%s]).expect(\"the "
+                # (lane w701: a DLPack case's arrays are plain ArrayRefs: `dlpack_function` lends each as a tensor and
+                # makes the FunctionArray itself; such a case writes none)
+                refs.append(("(%s, ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\"))" if c.get("dlpack") else
+                             "(%s, FunctionArray::Write(mojolearn::ArrayMut::new(&mut a%d, &[%s]).expect(\"the "
                              "case's shape\")))" if writes else
                              "(%s, FunctionArray::Read(ArrayRef::new(&a%d, &[%s]).expect(\"the case's shape\")))")
                             % (rust_str(key), j, shown))
