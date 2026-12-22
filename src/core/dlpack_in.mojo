@@ -310,7 +310,10 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
             _direct_word_check(word, _c_name(keys, i))  # (raises: the name built on the refusal only)
         var managed = low.ptr_copy[i]
         if managed == 0:
-            continue  # an absent optional array stays absent (NULL)
+            # lane w687a: the direct form's word with a NULL tensor is an owner that was freed or handed on before the
+            # call (an absent optional array is NULL with an ordinary dtype word): refused here, once for ten runtimes
+            raise Error("ValueError: " + _c_name(keys, i) + ": a DLPack tensor given as NULL (its owner was freed or "
+                + "released before the call)")
         var desc = base + k * _LOWERED_WORDS * 8
         var info = desc + 22 * 8
         try:
@@ -365,7 +368,13 @@ def dlpack_lower_one(data: Int, word: Int, what: StaticString) raises -> DLPackO
     "may be written", so a read-only tensor is taken read-only). One compare for any other argument; a caller's own
     device record refused as `dlpack_lower_block` refuses it."""
     var one = DLPackOne(data, word)
-    if data == 0 or word < 0 or (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) == 0:
+    if word < 0 or (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) == 0:
+        return one^
+    if data == 0:
+        if (word & DLPACK_LAYOUT_DLPACK) != 0:
+            # lane w687a: as `dlpack_lower_block`: a NULL tensor in the direct form is an owner freed before the call
+            raise Error("ValueError: " + String(what) + ": a DLPack tensor given as NULL (its owner was freed or "
+                + "released before the call)")
         return one^
     if (word & DLPACK_LAYOUT_DLPACK) == 0:
         raise Error("ValueError: " + String(what) + ": a device array is given as its DLPack tensor "
