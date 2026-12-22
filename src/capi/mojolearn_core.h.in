@@ -1208,7 +1208,8 @@ typedef struct mojolearn_device_array {
  * list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
  * points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
  * partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
- * back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+ * back (a value holding a NUL cannot be passed: MOJOLEARN_VALUE_TEXT_COLUMN, below, can; it is the form every adapter
+ * sends since ABI 16). Both borrowed for the call; the core keeps the exact elements beside
  * their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
  * were given as (mojolearn_estimator_get_param_items: the elements). */
 #define MOJOLEARN_VALUE_INTEGERS @mojo
