@@ -2525,6 +2525,19 @@ TAPE_LOSS = "bce_with_logits"
 FIT_PREDICT_CHUNK = 65536
 
 
+def _configure_bce_adam(ml, model, kw):
+    """The two Sequential fit lanes' BCE-with-logits / Adam settings `kw` given to `model.configure` as 0.9.2 takes them
+    (lane w650: loss and optimizer objects, no scheduler for the constant rate; lane w701: this tool still passed the
+    names, which 0.9.2 refuses), or to `compile` on an older wheel this tool also times. Once per model, outside the
+    clock."""
+    if getattr(model, "configure", None) is None:
+        return model.compile(**kw)
+    return model.configure(ml.nn.BCEWithLogitsLoss(),
+                           ml.optim.Adam(lr=kw["lr"], betas=(kw["beta1"], kw["beta2"]), eps=kw["eps"],
+                                         weight_decay=kw["weight_decay"]),
+                           tol=kw["tol"], n_iter_no_change=kw["n_iter_no_change"])
+
+
 def _ours_sequential(ml, lane):
     """A Sequential fit lane's network through the public mojolearn.Sequential: linear(h), relu, ...,
     linear(1) (Sequential.linear takes the output width; the input width comes from X at fit), compiled with
@@ -2549,8 +2562,7 @@ def _ours_sequential(ml, lane):
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
     try:
-        # lane w640: Mojolearn 0.9.2's configure, or compile on an older wheel this tool also times
-        (getattr(model, "configure", None) or model.compile)(**accepted)
+        _configure_bce_adam(ml, model, accepted)
     except TypeError as exc:
         raise RuntimeError("REFUSED: %s: mojolearn.Sequential.configure does not take the lane's explicit Adam "
                            "settings %s (%r); every work setting is passed on every arm" % (lane, sorted(accepted), exc))
@@ -2592,7 +2604,7 @@ def _ours_seqfit(ml, lane, d):
     accepted = dict(loss="bce_with_logits", optimizer="adam", lr=FIT_ADAM["lr"], beta1=FIT_ADAM["betas"][0],
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
-    (getattr(model, "configure", None) or model.compile)(**accepted)  # lane w640: configure (compile before 0.9.2)
+    _configure_bce_adam(ml, model, accepted)
     return model, accepted
 
 
