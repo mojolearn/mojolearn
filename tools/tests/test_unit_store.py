@@ -912,3 +912,92 @@ def test_the_row_put_at_once_has_the_fields_of_the_row_capi_split_writes():
     assert "sys.stdout.write(line)" in tiers[tiers.index("def run_claiming"):tiers.index("def run_claiming") + 1600]
     store = (ROOT / "tools" / "ops" / "unit_store.py").read_text()
     assert "sys.stdout.write(line)" in store[store.index("def run_build"):store.index("def run_build") + 900]
+
+
+# ---------------------------------------------------------------- audit w645a: the cases the lane's tests left out
+
+def test_a_killed_build_keeps_what_finished_and_says_so(tmp_path, monkeypatch, capsys):
+    # the job's cap sends TERM to the build in the middle: the two libraries that finished are in the store already,
+    # and the build's last lines say what finished and is stored and what never finished
+    import os
+    import signal
+    import time
+    import pytest
+    keys = _host_keys()
+    out = tmp_path / "a"
+    out.mkdir()
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], keys, out, keys.names, whole=True, **EARLY)
+
+    def build():
+        for n in ("u1", "u2"):
+            (out / keys.fields[n]["file"]).write_bytes(b"lib " + n.encode())
+            print("capi_split: %-14s rc=0    10s peak=1.0 GiB (est 1.0)" % n, flush=True)
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(30)   # the handler ends the build here
+        return 0
+
+    def exit_now(code):
+        raise SystemExit(code)
+    monkeypatch.setattr(us.os, "_exit", exit_now)
+    monkeypatch.setenv("UNIT_STORE_TERM_WAIT", "10")
+    with pytest.raises(SystemExit) as stopped:
+        us.run_watched(ep, build)
+    assert stopped.value.code == 128 + signal.SIGTERM
+    assert _stored(tmp_path / "store") == sorted(f"host/identical/{n}/{keys.key[n]}" for n in ("u1", "u2"))
+    said = capsys.readouterr().out
+    assert "unit_store: host identical: STOPPED (signal SIGTERM)" in said
+    assert "finished and stored in every store at once: 2: u1,u2" in said and "front,u3,u4,u5" in said
+
+
+class _FlakyR2:
+    """A store whose first put fails as an HTTP PUT can (`skipped: ...`), then takes the library."""
+    where = "r2"
+
+    def __init__(self):
+        self.puts, self.fail = [], 1
+
+    def put(self, key, fields, entry, extra):
+        self.puts.append((key, sorted(p.name for p in Path(entry).iterdir())))
+        if self.fail:
+            self.fail -= 1
+            return "skipped: PUT HTTP 500"
+        return "uploaded 7"
+
+    def get(self, key, fields, dest):
+        return "miss", 0
+
+
+def test_an_early_put_a_store_skipped_is_tried_again_at_the_end(tmp_path, capsys):
+    # fail soft, retried: settle's answer keeps a library out of the end put, so a skipped R2 upload is made there
+    keys = _host_keys()
+    out = tmp_path / "a"
+    out.mkdir()
+    r2 = _FlakyR2()
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store"), r2], keys, out, keys.names, whole=True, **EARLY)
+    (out / keys.fields["u1"]["file"]).write_bytes(b"lib u1")
+    ep.line("capi_split: u1             rc=0    10s peak=1.0 GiB (est 1.0)")
+    ep.wait()
+    assert ep.said["u1"] == ["dir stored", "r2 skipped: PUT HTTP 500"]
+    assert "u1" in ep.settle()
+    assert [k for k, _files in r2.puts] == [keys.key["u1"]] * 2 and r2.puts[1][1] == sorted([keys.fields["u1"]["file"],
+                                                                                           us.RECORD])
+    assert ep.said["u1"] == ["dir stored", "r2 uploaded 7"]
+    assert "unit_store: put again at the end u1 " in capsys.readouterr().out
+
+
+def test_a_partial_line_of_another_thread_never_hides_a_builds_line():
+    # print writes its text and its newline apart: a put's `say` in a pool thread between them must not join the
+    # build's `capi_split: <unit> rc=0` line (it then matched nothing), and a partial line is never handed on
+    import io
+    import threading
+    got = []
+    lines = us._Lines(io.StringIO(), got.append)
+    t = threading.Thread(target=lambda: lines.write("unit_store: put at once u9"))
+    t.start()
+    t.join()
+    lines.write("capi_split: u1 rc=0 10s peak=1.0 GiB (est 1.0)\n")
+    assert got == ["capi_split: u1 rc=0 10s peak=1.0 GiB (est 1.0)"]
+    lines.write("capi_split: u2 rc=0 10s")
+    assert len(got) == 1   # no newline yet: nothing handed on
+    lines.write(" peak=1.0 GiB (est 1.0)\n")
+    assert got[1] == "capi_split: u2 rc=0 10s peak=1.0 GiB (est 1.0)"
