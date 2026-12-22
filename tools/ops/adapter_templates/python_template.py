@@ -2501,6 +2501,13 @@ def _class_body(e):
             # ImportedProgram's inputs / outputs): read at each access, nothing kept
             out.append("")
             out.append("    %s = property(lambda self: self.%s()[%r])" % (attr, def_name(m), attr))
+        for attr, (rows, names) in sorted((m.get("python_layout_attributes") or {}).items()):
+            # audit w683a (No duplicates: the JSON method io deleted): an attribute Python has, built from the offered
+            # method's typed io rows and names (ImportedProgram.inputs / .outputs from io_layout): [(name, shape,
+            # dtype name)] in order, layout only (`_layout_attribute`), read at each access, nothing kept
+            out.append("")
+            out.append("    %s = property(lambda self: _layout_attribute(self.%s(), %r, %r))"
+                       % (attr, def_name(m), rows, names))
     if setters:
         out.append("")
         out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
@@ -2728,6 +2735,8 @@ def _estimators_lines(plans):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _reduce_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
+            # audit w683a: an attribute from an io_layout's typed rows and names (ImportedProgram.inputs / .outputs)
+            "                       _layout_attribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped

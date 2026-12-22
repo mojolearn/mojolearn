@@ -889,6 +889,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # audit w683a (manifest only): Python attributes built from an OFFERED method's typed rows and names
+               # ({attribute: [an I64 (n, 12) io rows output, its TEXT names output]}: ImportedProgram.io_layout's
+               # inputs / outputs, which replaced the JSON method io)
+               "python_layout_attributes",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
@@ -3447,6 +3451,16 @@ def check_wave1_method(e, m, w):
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_layout_attributes" in m:
+        # audit w683a: {attribute: [rows output, names output]}: each an output of this offered method, the rows I64
+        # data, the names TEXT data
+        pla, outs = m["python_layout_attributes"], {o.get("name"): o for o in m.get("outputs") or []}
+        if m.get("python_hidden") or not isinstance(pla, dict) or not pla or not all(
+                isinstance(a, str) and a.isidentifier() and isinstance(pair, list) and len(pair) == 2
+                and (outs.get(pair[0]) or {}).get("dtype") == "I64" and (outs.get(pair[1]) or {}).get("dtype") == "TEXT"
+                for a, pair in pla.items()):
+            problem(w, "python_layout_attributes maps each Python attribute to [an I64 rows output, a TEXT names "
+                       "output] of this offered method")
     if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
                                    or m.get("arrays") or "admit" in m):
         # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
@@ -8023,6 +8037,8 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                # audit w683a: the attributes Python builds from this method's typed io rows and names
+                "python_layout_attributes",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
                 "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias

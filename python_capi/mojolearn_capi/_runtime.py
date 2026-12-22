@@ -3651,6 +3651,26 @@ def _segment(p):
     return float(text) if kind.value == _KEY_FLOAT else text
 
 
+#: audit w683a: the element type names of io_layout's rows (word 9, MOJOLEARN_DTYPE_*: a program reads and writes
+#: float32 or int32 words), as the deleted JSON method io named them
+_LAYOUT_DTYPE_NAMES = {DTYPE_F32: "float32", DTYPE_I32: "int32"}
+
+
+def _layout_attribute(layout, rows, names):
+    """python_layout_attributes (audit w683a; the JSON method io deleted, its one description io_layout): an
+    ImportedProgram's `inputs` / `outputs` as [(name, shape, dtype name)] in order, from io_layout's I64 (n, 12) rows
+    field `rows` (rank, extents 0 .. 7, dtype code, element bytes, byte count) and TEXT field `names`. Layout only: the
+    core's words, regrouped into Python's tuples; once per attribute read, a loop over the program's few tensors."""
+    table = getattr(layout, rows) if hasattr(layout, rows) else layout[rows]
+    labels = getattr(layout, names) if hasattr(layout, names) else layout[names]
+    out = []
+    for k in range(len(labels)):  # small-loop(the program's declared tensors)
+        row = table[k]
+        rank = int(row[0])
+        out.append((str(labels[k]), tuple(int(row[1 + a]) for a in range(rank)), _LAYOUT_DTYPE_NAMES[int(row[9])]))
+    return out
+
+
 def _nest_flat(fields):
     """python_result "flat_dict" (nn2b2 W2): the RESULT fields' dotted names as Python's nested dict (a digit segment an
     int key: torch's state['state'][0]['exp_avg']), each field as the core shaped it (a rank-0 field a number). ABI 14
