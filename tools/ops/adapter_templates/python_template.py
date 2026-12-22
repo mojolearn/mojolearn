@@ -3106,8 +3106,8 @@ def function_lines(f, def_name=None):
     # output's tuple parts, a mapping by name: manifest "core_nested"), read by the one nested reader by name, no dst
     nested_outputs = tuple(o["name"] for o in f["outputs"] if o.get("core_nested"))
     for o in f["outputs"]:
-        if o["fields_by_key"] or o.get("core_nested"):
-            continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
+        if o.get("core_nested"):
+            continue  # its nested answer (`nested_outputs` below), never a "<prefix><i>" list
         if o.get("nested"):
             # lane adapters-thin (rows 2, 20; plan output "nested"): a per-item, list or split_by output arrives as the
             # core's "<output>.<i>" fields (a named list's "<output>.<item name>"), read by its "<output>." prefix
@@ -3156,9 +3156,7 @@ def function_lines(f, def_name=None):
         extra.append("states=%s" % py_value(states))
     # (Deleted, lane adopt-py (behind-c-a E4): the "follows" table, an output allocated in a named input's dtype; the
     # core answers that dtype in mojolearn_function_call_form)
-    if f["by_key_outputs"]:
-        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
-        extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
+    # (Deleted, lane w630a: `by_key=`, read_h5ad's one RESULT field per key; read_h5ad answers a SingleCellData now)
     if nested_outputs:
         # lane thin6-core (item 1; was `containers=`, the runtime's `_contain`, and the forms python_nested /
         # python_fields): the core's nested answer of each such output
