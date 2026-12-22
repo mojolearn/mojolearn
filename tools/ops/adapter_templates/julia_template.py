@@ -164,7 +164,10 @@ MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "stat
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
              "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply"),
              # audit doors-data D (WaveletPacket's node edit): Python's __setitem__ as Julia's `model[key] = value`
-             "setitem": ("Base.setindex!", "_apply")}
+             "setitem": ("Base.setindex!", "_apply"),
+             # lane w646 (method parity; was LEFT "protocol contains has no Julia form", 3 classes): Python's
+             # __contains__ (`name in checkpoint`) as Julia's `name in model` (Base.in of our own type)
+             "contains": ("Base.in", "_call_rich")}
 #: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
 #: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
 #: method of one of these names is not offered (it would replace the runtime's method for its type)
@@ -628,6 +631,13 @@ def julia_offered(plans):
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
                 # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
                 # reads as Julia's own
+                if name == "close" and not m.get("inputs"):
+                    # lane w646 (method parity; was LEFT "Base.close is the runtime's for every model", 11 classes):
+                    # Python's close() (a session's, a file's, a stream's) extends Base.close for THIS class only
+                    # (dispatch on our own type, no piracy): the core's close method, then the runtime's free that
+                    # every model's close does (src/runtime.jl `_close_with!`), so close(model) still frees it
+                    keep.append(dict(m, julia_close=True, julia_hidden=True))
+                    continue
                 if name in RUNTIME_BASE_METHODS or name in PROTOCOL_BASE_METHODS:
                     # audit-a3-julia F4: the runtime (or a protocol) already extends this Base function for every model;
                     # a method of that name would replace it for this type (close(model) would no longer free it)
@@ -676,10 +686,11 @@ def julia_offered(plans):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
-            elif a.get("result"):
-                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Julia "
-                                                   "reader of its fields here yet"))
+            # (lane w646, method parity: a meta-estimator's RESULT attribute, LEFT since lane GENFIX3 as "no Julia
+            # reader of its fields here yet", is offered: `attribute(model, :name)` / `model.name` reads it through
+            # src/runtime.jl `_present`, the one mojolearn_estimator_present_read every attribute takes, as R's
+            # `attribute()` reads it: a RESULT form the nested value of its fields by name (`_result_value`), a state
+            # form the new models (`_wrap_states`). No runtime change; nothing added to any other attribute's read)
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))
@@ -1300,6 +1311,12 @@ def method_def(e, m, defs=None):
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       "; " + ", ".join(kws) if kws else "")]
+    if m.get("julia_close"):
+        # lane w646 (method parity): Base.close of THIS class: the core's close, then the model freed (`_close_with!`)
+        call = ("_call_rich(model, %s, (), pairs(NamedTuple()))" % slot if m["rich"] else
+                "_apply(model, %s, nothing, nothing, nothing, pairs(NamedTuple()))" % slot)
+        lines.append("Base.close(model::%s) = _close_with!(() -> %s, model)" % (e["julia_name"], call))
+        return lines
     if m.get("julia_hidden"):
         # (a construct_input estimator's fit: its constructor calls it; no fit! of its own)
         return lines
@@ -1323,6 +1340,17 @@ def method_def(e, m, defs=None):
             else:
                 lines.append("%s(%s, value, key) = (_apply(model, %s, nothing, nothing, nothing, pairs((%s = key, %s = "
                              "value))); model)" % (base, model, slot, keyword(ps[0]), keyword(ps[1])))
+            return lines
+        if m["protocol"] == "contains":
+            # lane w646 (method parity): Python's __contains__(key) as Julia's `key in model` (Base.in(key, model)): its
+            # one keyword the key as given, its one number answer true when nonzero
+            ps = [p["name"] for p in m.get("params", [])]
+            if len(ps) != 1:
+                raise ValueError("julia_template: %s.%s: __contains__ takes one keyword (its key), the manifest gives %d"
+                                 % (e["name"], m["name"], len(ps)))
+            call = ("_call_rich(model, %s, (key,), pairs(NamedTuple()))" % slot if m["rich"] else
+                    "_apply(model, %s, nothing, nothing, nothing, pairs((%s = key,)))" % (slot, keyword(ps[0])))
+            lines.append("%s(key, %s) = !iszero(%s)" % (base, model, call))
             return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))
@@ -2003,6 +2031,22 @@ def cross_language_jl(plans):
         "        if method !== nothing", "            part = method[1]",
         "            answer_line(name, part, method[2](m, X))", "        end",
         "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (ML.attribute, the core's one
+        # attribute answer through `_present`: a dense attribute its array, a composed one its fields by Python name)
+        "# one field of an attribute's answer: the value itself, or a composed answer's field by its Python name",
+        "field_of(v, f) = v isa AbstractDict ? v[f] : v isa NamedTuple ? v[Symbol(f)] : getproperty(v, Symbol(f))",
+        "function attribute_case(name, make, X, y, attr, fields)",
+        "    RUN[] += 1", "    part = \"state\"",
+        "    try", "        m = make()",
+        "        y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
+        "        line(name, \"state\", ML.fitted_digest(m))",
+        "        part = fields[1][2]",
+        "        v = ML.attribute(m, attr)",
+        "        for (field, p) in fields",
+        "            part = p",
+        "            answer_line(name, part, field == attr ? v : field_of(v, field))",
+        "        end",
+        "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
         "function function_case(name, output, call)", "    RUN[] += 1",
         "    try", "        answer_line(name, output, call())", "    catch e",
         "        refused(name, output, e)", "    end", "end", "",
@@ -2011,7 +2055,7 @@ def cross_language_jl(plans):
         "    println(\"INSTALL_CHECK report \", as_text(ML.runtime_report()))"]
     for c in cases:
         out.append("    # %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             e = offered.get(c["estimator"])
             if e is None or not e.get("julia_name"):
                 # (audit w620a) julia_offered keeps a named constructor's entry with julia_name None (its class is made
@@ -2030,6 +2074,14 @@ def cross_language_jl(plans):
                 method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above, (field, part) per listed field
+                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(cross_language.attribute_part(
+                    c["attribute"], f))) for f in c["attribute_fields"])
+                out.append("    attribute_case(%s, %s, %s, %s, %s, [%s])" % (
+                    jl_string(c["case"]), make, _jl_array("F32", xshape, xdata), y, jl_string(c["attribute"]),
+                    fields))
+                continue
             out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
                 jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
                 method))

@@ -1338,6 +1338,60 @@ def _family_of(class_name: String) raises -> Int:
 # DATETIME_F64 and an ESTIMATOR's handle word, so an attribute of those dtypes was read into a buffer too small for it)
 
 
+def _handles_field(fields: NamedOutputs, name: String) raises -> String:
+    """The int64 field holding a state RESULT's handles: the one "@handles" names (core/member_result.mojo
+    member_result_form), else the attribute's own name (ABI 10's rule). Once per attribute read."""
+    if fields.has(String("@handles")):
+        var named = fields.texts(String("@handles"))
+        if len(named) > 0 and named[0].byte_length() > 0:
+            return named[0].copy()
+    return name.copy()
+
+
+struct AttributeAnswer(Movable):
+    """A RESULT-VALUED attribute read once (Member.attribute_answer): `fields`, its fields by name (NamedOutputs'
+    readers: `names`, `f64`, `ints`, `text`, `count`), and, when the RESULT holds fitted estimators (its "family"
+    field), those NEW states, owned here until taken: `models()` how many, `model(k)` the k-th as a fitted Member the
+    caller owns. A state never taken is freed once when this value goes (lane w646, method parity)."""
+
+    var fields: NamedOutputs
+    var handles: List[Int64]
+    var families: List[Int64]
+
+    def __init__(out self, var fields: NamedOutputs, name: String) raises:
+        # (the two word fields from the RESULT's one read, no call: as Member.attribute_state reads them). Lane w646b
+        # audit: the handles are the int64 field "@handles" names (core/member_result.mojo member_result_form: the
+        # attribute's own field, else the ONE int64 / ESTIMATOR field beside "family"), as C++'s present() and Rust's
+        # attr reads take it; a RESULT with no "@handles" (form VALUE / FIELDS) holds no states
+        var handles = List[Int64]()
+        var families = List[Int64]()
+        if fields.has(String("family")) and fields.has(String("@handles")):
+            handles = fields._i64(_handles_field(fields, name))
+            families = fields._i64(String("family"))
+        self.fields = fields^
+        self.handles = handles^
+        self.families = families^
+
+    def __del__(deinit self):
+        for k in range(min(len(self.handles), len(self.families))):  # small-loop(the answer's states): untaken freed
+            if self.handles[k] != 0:
+                _ = mojolearn_member_free(Int(self.families[k]), Int(self.handles[k]))
+
+    def models(self) -> Int:
+        """How many fitted states the answer holds (0: none; a single estimator 1)."""
+        return min(len(self.handles), len(self.families))
+
+    def model(mut self, k: Int) raises -> Member:
+        """The k-th fitted state as a NEW Member the caller owns (taken once; a second take is refused in words)."""
+        if k < 0 or k >= self.models():
+            raise mojo_api_error("the attribute holds " + String(self.models()) + " fitted states, no item " + String(k))
+        var h = self.handles[k]
+        if h == 0:
+            raise mojo_api_error("fitted state " + String(k) + " of the attribute was already taken")
+        self.handles[k] = 0
+        return Member(family=Int(self.families[k]), minted=Int(h))
+
+
 struct StoredAttribute(Movable):
     """One attribute read by name as stored (`Member.attribute_stored`): its MOJOLEARN_DTYPE_* word, the rows and
     columns the core sized it as, and its row-major bytes (one copy by the core)."""
@@ -1803,6 +1857,21 @@ struct Member(Movable):
             return
         _ = self._call(operation, -1, x, y, weights, MemberMatrix())
 
+    def call_sized[dt: DType](mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                              weights: MemberMatrix, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A ROWS method that takes y (and sample_weight) beside X (AdaBoost's staged_score: a query word over PREDICT
+        with y and the weights), or answers words of a dtype with no apply helper (int64: a forest's apply; y
+        `MemberMatrix()`): sized by the two-call protocol from X's rows x features and y's columns, then ONE call
+        with X, y and the weights, as `score` sends them, written whole by the core into the list as `dtype_word`
+        (MEMBER_F32 ...). Lane w646 (method parity; the generated form sent X only). One sizing call and one call per
+        call, nothing per element."""
+        var size = self.outputs(operation, query, x.rows, x.cols, y.cols if y.cols > 0 else 1)
+        var out = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill)
+        _ = self._call(operation, query, x, y, weights,
+                       MemberMatrix(Int(out.unsafe_ptr()) if len(out) > 0 else 0, size[0], size[1], dtype_word))
+        _ = len(out)  # (named after the call: AGENTS.md part 6)
+        return out^
+
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
         """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
         return self._call(operation, -1, x, y, MemberMatrix(), MemberMatrix())
@@ -2059,8 +2128,9 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         var answer = NamedOutputs(0.0, Int(out[0]))
-        # (lane fields-form: both word fields from the answer's one read, no call)
-        var handles = answer._i64(name)
+        # (lane fields-form: both word fields from the answer's one read, no call; lane w646b audit: the handles' field
+        # is the one "@handles" names, else the attribute's own, as AttributeAnswer and C++ / Rust read it)
+        var handles = answer._i64(_handles_field(answer, name))
         var families = answer._i64(String("family"))
         var take = 0 if item < 0 else item
         if take >= len(handles) or take >= len(families):
@@ -2081,6 +2151,14 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         return NamedOutputs(0.0, Int(out[0]))
+
+    def attribute_answer(self, name: String) raises -> AttributeAnswer:
+        """A RESULT-VALUED attribute (the schema's "result" attribute: a search's cv_results_ / best_params_, a
+        meta-estimator's estimator_ / estimators_) read ONCE (mojolearn_estimator_result): its fields by name and the
+        NEW fitted states it holds, owned by the answer until taken (AttributeAnswer). Lane w646 (method parity): as
+        Go's Model.AttributeResult, Rust's Estimator::attr_result and C++'s Model::attribute_result; was not offered in
+        Mojo. One C call and the RESULT's one read per call; nothing per element."""
+        return AttributeAnswer(self.attribute_result(name), name)
 
     def present(self, name: String) raises -> NamedOutputs:
         """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`

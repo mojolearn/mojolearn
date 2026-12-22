@@ -190,6 +190,8 @@ MODEL_MEMBERS = {
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
+    # lane w646 (method parity): a RESULT attribute's one read
+    "attribute_result",
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
@@ -685,8 +687,12 @@ def method_form(e, m):
         # rows, which the core sizes it by (core/member_host_door.mojo member_host_outputs_sized `label_sized`) or
         # refuses in words (the round-two LEFT "sizing by y's rows" is served by the core already)
         if input_of(m, "sample_weight") is not None:
-            return None, ("C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for "
-                          "SCORE only)")
+            # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads
+            # weights for SCORE only)", AdaBoost's staged_score): the call that carries the weights is
+            # mojolearn_member_call_named, which Go's callSelf, Mojo's call_sized and this runtime's call_result make:
+            # the "result" form (Model::call_result, X, y and sample_weight as given, every output by name). Only
+            # methods that were LEFT reach here (a weighted rows method had no form before)
+            return "result", None
         # rows and columns (a query method's too: the query flags go with the ask) are the core's answer for each call
         # (mojolearn_member_outputs); a size the inputs do not give is refused there in words. A required y (a
         # transform's: RegressOut's covariates, a label transformer's labels) travels with the call (ABI 10)
@@ -1609,9 +1615,12 @@ def attribute_form(a):
         return answer, None
     if a.get("c_pending"):
         return None, "C path: %s" % a["c_pending"]
-    if a.get("result"):
-        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-        return None, "a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet"
+    if a.get("result") and not a.get("state"):
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name); lane w646
+        # (method parity, as go_template.py's Model.AttributeResult): read once by Model::attribute_result as Outputs
+        # (was not offered: "no C++ reader of its fields here yet"). A RESULT attribute that is also "state" falls to
+        # the "state" form below (new models the caller owns), as Go's TypedEstimators.
+        return "result", None
     if a.get("keyed_states"):
         # a state attribute keyed by another (plan "keyed_states"): std::map of the two reads (contract K4 "Kept")
         return "keyed_states", None
@@ -1701,6 +1710,11 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    /// Python's %s as the core nests it (NestedValue: a tuple / list of items, one per row, or a "
                    "sparse matrix: sparse())." % (a.get("container") or "container"))
         out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
+    elif form == "result":
+        # lane w646 (method parity): ONE mojolearn_estimator_result read (Model::attribute_result), its fields by name
+        out.append("    /// Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models "
+                   "the caller owns (take_models).")
+        out.append("    Outputs %s() { return attribute_result(%s); }" % (name, key))
     elif form == "keyed_states":
         ctype, expr = a["_keyed_cpp"]
         out.append("    /// Python's dict of new models keyed by %s (one core answer)." % a["keyed_states"])
@@ -3304,6 +3318,48 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
     }
 }
 
+// lane w646b (the attribute kind): a FITTED ATTRIBUTE read by name, the core's one attribute answer (Model::present:
+// Outputs, a dense attribute its field named as itself, a composed one a field per Python field name), each listed
+// field digested (a rank-0 number in its declared dtype, the dtype word of the case)
+void attribute(const std::string &name, const char *cls, const mojolearn::Keywords &values,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *attr, const std::vector<std::string> &fields,
+               const std::vector<std::string> &parts, const std::vector<std::string> &dtypes) {
+    ++run;
+    std::string part = "state";
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
+        m.fit(X, y);
+        line(name, "state", m.fitted_digest());
+        part = parts.front();
+        const mojolearn::Outputs answer = m.present(attr);
+        for (std::size_t f = 0; f < fields.size(); ++f) {  // small-loop(the attribute's listed fields)
+            part = parts[f];
+            const mojolearn::Outputs::Entry *e = answer.find(fields[f]);
+            if (e == nullptr) throw mojolearn::Error("KeyError: the attribute's answer has no field " + fields[f]);
+            if (e->array.rank() > 0 || e->kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+                line(name, part, digest_any(e->array));
+            } else if (dtypes[f] == "I64") {
+                const std::int64_t v = static_cast<std::int64_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "I32") {
+                const std::int32_t v = static_cast<std::int32_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "F32") {
+                const float v = static_cast<float>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else {
+                const double v = e->number;
+                line(name, part, digest_of(&v, 1, 1));
+            }
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
 // a function case: called by its path with its arrays and values, its one output by name
 void function(const std::string &name, const char *path, const char *output, const std::vector<const char *> &keys,
               const std::vector<mojolearn::Input> &arrays, const mojolearn::Keywords &values) {
@@ -3352,7 +3408,7 @@ def cross_language_cpp(plans):
         values = "mojolearn::Keywords{%s}" % ", ".join("{%s, %s}" % (cstr(n), _cpp_value(kind, v))
                                                         for n, kind, v in c["values"])
         out += ["    // %s" % c["case"], "    {"]
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             out.append("        const std::vector<float> x = {%s};" % _cpp_numbers("F32", xdata))
             y = "mojolearn::Input()"
@@ -3362,6 +3418,16 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): fitted, then the attribute read by name (`attribute` above)
+                fields = c["attribute_fields"]
+                out.append("        attribute(%s, %s, %s, x, %d, %d, %d, %s, %s, {%s}, {%s}, {%s});" % (
+                    cstr(c["case"]), cstr(c["estimator"]), values, rows, cols, c.get("x_steps", 0), y,
+                    cstr(c["attribute"]), ", ".join(cstr(f) for f in fields),
+                    ", ".join(cstr(cross_language.attribute_part(c["attribute"], f)) for f in fields),
+                    ", ".join(cstr(d) for d in c["attribute_dtypes"])))
+                out.append("    }")
+                continue
             out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %d, %s, %s);" % (
                 elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols,
                 c.get("x_steps", 0), y, cstr(c["method"]) if c["method"] else "nullptr"))
