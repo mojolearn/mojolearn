@@ -109,6 +109,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`stats.spearmanr(x, y)`** with two 1-D arrays answers the correlation of the two.
 - **Kriging's `variogram_parameters` list** is `[sill, range, nugget]` with the full sill first, as PyKrige reads it (the
   first entry was taken as the partial sill); a dict still names `psill` or `sill`.
+- **`ProphetForecaster`** fitted on a constant series keeps the initial line and forecasts the constant exactly, as
+  Prophet does (it ran the optimizer, whose objective has no minimum there).
 - **`logistic_inference`** accepts a `LogisticRegression` at its default `penalty` (scikit-learn 1.9's
   `penalty='deprecated'`, read as the estimator reads it: `l2` for `l1_ratio=0`).
 - **Pharmacometrics fits** (`FOCEI`, `SAEM`'s FOCEI step) stop as converged where the line search can no longer
