@@ -80,7 +80,12 @@ else
     mkdir -p "$case_dir"
 fi
 keep="$keep MOJOLEARN_CASE_DIR=$case_dir"
-env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
+# lane w672 (run r6 4d2f5ce6fa: the estimator smoke died of SIGSEGV, rc 139, and the box keeps only a long log's first
+# error block, marker lines and last 200 lines, all of them the function smoke's that runs after it, so the crash's
+# place was lost): its output (stdout is line-buffered, capi_smoke.c main) is also kept in its own file, and on a
+# failure its last lines are printed at the end as CAPI_SMOKE_STOP marker lines, which every kept log holds
+est_out="build/capi/capi_smoke_$name.out"
+env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" 2>&1 | tee "$est_out" || estimator_rc=${PIPESTATUS[0]}
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
 # `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
@@ -93,6 +98,8 @@ function_rc=0
 env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" || function_rc=$?
 if [ "$estimator_rc" -ne 0 ]; then
     echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
+    echo "CAPI_SMOKE_STOP: the estimator smoke's last 30 lines before it stopped (all of them: $est_out)" >&2
+    tail -n 30 "$est_out" | sed 's/^/CAPI_SMOKE_STOP: /' >&2 || true
     exit "$estimator_rc"
 fi
 exit "$function_rc"
