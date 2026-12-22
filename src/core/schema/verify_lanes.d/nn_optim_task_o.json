@@ -18,7 +18,8 @@
               {"name": "state.0.exp_avg_sq", "dtype": "F32", "values": [1.0, 9.0], "tolerance": 0}]},
   {"lane": "identity.native-schedule-series.onecycle_three_phase_hand", "profile": "identity",
    "note": "OneCycleLR(max_lr=1, total_steps=10, pct_start=0.25, anneal_strategy='linear', div_factor=4, final_div_factor=2, three_phase=True, cycle_momentum=False).lr_values(4): torch's three phases (torch/optim/lr_scheduler.py OneCycleLR: ends at pct T - 1 = 1.5, 2 pct T - 2 = 3, T - 1 = 9; initial 1 / 4, min initial / 2; linear (end - start) pct + start): steps 0 .. 3 give 0.25, 0.75, 0.75, 0.25 (the two-phase cycle gives 0.25, 0.75, 0.9416..., ...). No input word: as every schedule lane, a tamper run reports REFUSED.",
-   "estimator": "OneCycleLR", "construct": {"max_lr": 1.0, "total_steps": 10, "pct_start": 0.25, "anneal_strategy": "linear", "div_factor": 4.0, "final_div_factor": 2.0, "three_phase": true, "cycle_momentum": false}, "fit": false,
+   "make": [{"estimator": "SGD", "construct": {"lr": 0.1}}],
+   "estimator": "OneCycleLR", "construct": {"max_lr": 1.0, "total_steps": 10, "pct_start": 0.25, "anneal_strategy": "linear", "div_factor": 4.0, "final_div_factor": 2.0, "three_phase": true, "cycle_momentum": false}, "refs": {"optimizer": 0}, "fit": false,
    "call": {"method": "lr_values", "keywords": {"n": 4}},
    "expect": [{"name": "values", "dtype": "F32", "values": [0.25, 0.75, 0.75, 0.25], "tolerance": 0}]}
  ]}

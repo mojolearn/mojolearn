@@ -819,12 +819,12 @@
    "estimator": "TransformerBlock", "construct": {"n_heads": 2, "window": 4},
    "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}}, "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}},
   {"lane": "identity.optim-sgd", "old_case": "tools/identity_break.py:optim-sgd", "profile": "identity",
-   "note": "SGD with momentum 0.9, Nesterov, coupled weight decay 0.01, a clip on the step (max_norm 1) and a constant schedule with warmup (ConstantWithWarmupLR peak 0.01, two warmup steps; lane w655: the class ConstantLR renamed); the state after a step digested.",
-   "make": [{"estimator": "ConstantWithWarmupLR", "construct": {"peak_lr": 0.01, "warmup_steps": 2}}],
-   "estimator": "SGD", "construct": {"lr": 0.01, "momentum": 0.9, "dampening": 0.0, "nesterov": true, "weight_decay": 0.01}, "refs": {"lr_schedule": 0}, "fit": false, "calls": [
-     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}], "keywords": {"max_norm": 1.0}},
-     {"method": "state_dict", "digest": true}]},
+   "note": "SGD with momentum 0.9, Nesterov, coupled weight decay 0.01, a clip on the step (max_norm 1) and a constant schedule with warmup over it (ConstantWithWarmupLR(sgd, warmup_steps=2): lane w662, PyTorch's form; the schedule's construction writes step 1's rate 0.005, the rate the removed lr_schedule gave step 1); the optimizer's state after a step digested.",
+   "make": [{"estimator": "SGD", "construct": {"lr": 0.01, "momentum": 0.9, "dampening": 0.0, "nesterov": true, "weight_decay": 0.01}}],
+   "estimator": "ConstantWithWarmupLR", "construct": {"warmup_steps": 2}, "refs": {"optimizer": 0}, "fit": false, "calls": [
+     {"method": "bind_params", "on": 0, "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "step", "on": 0, "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}], "keywords": {"max_norm": 1.0}},
+     {"method": "state_dict", "on": 0, "digest": true}]},
   {"lane": "identity.optim-sgd.dampening", "old_case": "tools/identity_break.py:optim-sgd", "profile": "identity",
    "note": "The second optimizer of optim-sgd: SGD momentum 0.9 with dampening 0.5, no Nesterov, no clip.",
    "estimator": "SGD", "construct": {"lr": 0.01, "momentum": 0.9, "dampening": 0.5, "nesterov": false}, "fit": false, "calls": [
@@ -832,12 +832,12 @@
      {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
      {"method": "state_dict", "digest": true}]},
   {"lane": "identity.optim-adam-clip", "old_case": "tools/identity_break.py:optim-adam-clip", "profile": "identity",
-   "note": "Adam with coupled weight decay 0.01 under a warmup-linear schedule (WarmupLinearLR peak 0.001, two warmup steps of eight, min 0) and a clip on the step (max_norm 1).",
-   "make": [{"estimator": "WarmupLinearLR", "construct": {"peak_lr": 0.001, "warmup_steps": 2, "total_steps": 8, "min_lr": 0.0}}],
-   "estimator": "Adam", "construct": {"lr": 0.001, "weight_decay": 0.01}, "refs": {"lr_schedule": 0}, "fit": false, "calls": [
-     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
-     {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}], "keywords": {"max_norm": 1.0}},
-     {"method": "state_dict", "digest": true}]},
+   "note": "Adam with coupled weight decay 0.01 under a warmup-linear schedule over it (WarmupLinearLR(adam, warmup_steps=2, total_steps=8, min_lr=0): lane w662, PyTorch's form, the peak the optimizer's lr 0.001) and a clip on the step (max_norm 1); the optimizer's state after a step digested.",
+   "make": [{"estimator": "Adam", "construct": {"lr": 0.001, "weight_decay": 0.01}}],
+   "estimator": "WarmupLinearLR", "construct": {"warmup_steps": 2, "total_steps": 8, "min_lr": 0.0}, "refs": {"optimizer": 0}, "fit": false, "calls": [
+     {"method": "bind_params", "on": 0, "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
+     {"method": "step", "on": 0, "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}], "keywords": {"max_norm": 1.0}},
+     {"method": "state_dict", "on": 0, "digest": true}]},
   {"lane": "identity.optim-maximize.sgd", "old_case": "tools/identity_break.py:optim-maximize", "profile": "identity",
    "note": "maximize=True: SGD momentum 0.9, Nesterov, coupled decay 0.01, under the clip; every step reads the sign-flipped gradient. The seam is the sign of a zero: the gradient carries planted +0.0 and -0.0 and the parameters a planted -0.0, where -g and 0.0 - g part ways; the state (the momentum buffer) digested.",
    "estimator": "SGD", "construct": {"lr": 0.01, "momentum": 0.9, "nesterov": true, "weight_decay": 0.01, "maximize": true}, "fit": false, "calls": [
