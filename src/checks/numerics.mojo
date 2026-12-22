@@ -1726,14 +1726,23 @@ def bf16_bits_to_f32(bits: UInt16) -> Float32:
 
 def f32_to_bf16_bits_rne(x_in: Float32) -> UInt16:
     """DEVIATION 2901: the narrowing seam, round to nearest even on the
-    discarded 16 bits, after the flush. Contract L-2.
+    discarded 16 bits. Contract L-2.
 
     A NaN keeps its sign and top payload bits and is forced quiet, so a NaN
     never narrows to an infinity. An overflow rounds up into the infinity
     encoding, which is what round-to-nearest means at the top of the range.
+    A float32 subnormal rounds to its nearest bf16 (a bf16 subnormal or the
+    signed zero), as PyTorch's `Tensor.to(torch.bfloat16)` rounds it: the
+    rule is integer arithmetic on the bits, the same words on every column
+    with no flush-to-zero dependency. Lane w641 (T3 of
+    docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D5: ONE bf16
+    rounding, the fast build's): the identical build flushed the input
+    first (`ftz`), so linalg.to_bf16 and the removed linalg_fast.to_bf16
+    answered two words for every subnormal; bf16 has float32's exponent
+    range, so the flush threw away values the format holds. Bits change for
+    subnormal inputs only, on every column together.
     """
-    var x = ftz(x_in)
-    var b = bitcast[DType.uint32](x)
+    var b = bitcast[DType.uint32](x_in)
     if (b & UInt32(0x7F800000)) == UInt32(0x7F800000) and (
         b & UInt32(0x007FFFFF)
     ) != UInt32(0):

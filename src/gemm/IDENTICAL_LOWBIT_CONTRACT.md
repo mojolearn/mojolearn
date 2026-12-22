@@ -35,7 +35,7 @@ both sides describes a per-cell scale.
 | clause | seam | spelling | deviation |
 |---|---|---|---|
 | L-1 | bf16 widening | `bf16_bits_to_f32`: bits shifted up 16; exact | 2900 |
-| L-2 | bf16 narrowing | `f32_to_bf16_bits_rne`: `ftz` first, then round to nearest even on the low 16 bits; NaN kept quiet with its sign; overflow rounds to the infinity | 2901 |
+| L-2 | bf16 narrowing | `f32_to_bf16_bits_rne`: round to nearest even on the low 16 bits, subnormals included (no flush first, since 2026-12-23); NaN kept quiet with its sign; overflow rounds to the infinity | 2901 |
 | L-3 | int8 row scale | `int8_row_exponent`: `e = floor(log2 absmax) - 6`, read from the exponent field, so `absmax * 2^-e` lies in `[64, 128)`; an all-zero row takes `e = 0`; the absmax is a maximum, exact and order-free | 2905 |
 | L-4 | int8 code | `quantize_int8_value`: `clamp(rne(ftz(x) * 2^-e), -127, 127)`; the multiply is by a power of two and exact unless it lands below the smallest normal, where the flush zeroes it; for a row whose `e` is below -127 (absmax below `2^-121`, so `2^-e` is not a float32) the product is formed as `(x * 2^64) * 2^(-e - 64)`, two exact steps, the same value (lane oracle-G3, 2026-12-04: before, `2^-e` was the infinity, the row's nonzero codes clamped to 127 and its zeros were `0 * inf`); `rne` is the magic-constant rounding `f32_round_half_even`; a NaN codes to 0 | 2902, 2905 |
 | L-5 | sum to float | `i32_to_f32_pinned`: the Int32 sum split into a 20-bit high part and a 12-bit low part, each converted exactly, the high part scaled by `2^12` exactly, one IEEE addition | 2904 |
@@ -44,13 +44,18 @@ both sides describes a per-cell scale.
 | L-8 | bf16 execution plans | FUSED (`identical_gemm_bf16w_flat_kernel`, the fp32 flat plan with the right operand widened at the load) below `BF16W_FUSED_MAX_CELLS` output cells, WIDEN (`bf16_widen_kernel` then `identical_gemm_into[False]`) above; both are the profile and `check_bf16_plans_agree` requires their bits to match on every shape, so the threshold is scheduling | 2906 |
 | L-9 | int8 execution plans, matrix units | FLAT (`identical_gemm_int8_flat_kernel`, one thread per cell) on every column; MMA (`identical_gemm_int8_mma_kernel`, the vendor's integer matrix unit, Int32 accumulation, zero-code padding) on a column whose kernel-matrix row `lib_int8_matrix_unit_for` says True; both are the profile and `check_int8_mma_matches_flat` requires their bits to match on every shape, so the choice is scheduling; section 1.1 | 2910 |
 
-The narrowing seam L-2 is ordered flush-then-round. They do not commute at
-the subnormal boundary: a float32 subnormal rounds to a bf16 subnormal or to
-the smallest bf16 normal, and the flush would then be a no-op on a value the
-fp32 profile has already declared zero. Flushing first keeps the bf16 image
-of a flushed float32 equal to the bf16 image the fp32 profile's own output
-seam (5g) would have produced. Every bf16 subnormal therefore narrows to a
-signed zero, and the gate counts all 254 of them.
+The narrowing seam L-2 rounds every float32 to its nearest bf16, subnormals
+included (lane w641, 2026-12-23, decision D5 of
+`docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`: ONE bf16 rounding, the one the
+fast build and PyTorch's `Tensor.to(torch.bfloat16)` use). The rule is integer
+arithmetic on the bits, so it gives the same words on every column with no
+flush-to-zero dependency; bf16 has float32's exponent range, so a flush would
+throw away values the format holds. A float32 that the fp32 profile's output
+seam (5g) has flushed is already a signed zero and narrows to it. Every bf16
+subnormal therefore widens and narrows back to itself, and the gate counts all
+254 of them. (Until 2026-12-23 the seam flushed first in the identical build,
+so a bf16 subnormal narrowed to the signed zero there and to itself in the fast
+build.)
 
 ### 1.1 Clause L-9, the integer matrix units
 

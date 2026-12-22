@@ -272,7 +272,8 @@ def _pade13(ws: FPtr, wb: Int, n: Int, s: Int):
 
 
 def pk_expm(ws: FPtr, wb: Int, piv: IPtr, pb: Int, n: Int, a: FPtr, ab: Int, dst: FPtr, db: Int) -> Int:
-    """dst = expm(A) for the n x n column-major matrix at a[ab..] (n <= PK_MMAX). Returns PK_EXPM_OK, or
+    """dst = expm(A) for the n x n column-major matrix at a[ab..] (any n: the caller's workspace holds
+    pk_expm_ws_words(n) words at wb and n pivot words at pb; lane w641). Returns PK_EXPM_OK, or
     PK_EXPM_NONFINITE for a non-finite input word, or PK_EXPM_SINGULAR when the Pade denominator has a zero pivot
     (SciPy raises for that case as well). `dst` may alias `a`."""
     var nn = n * n
