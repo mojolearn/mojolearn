@@ -20,8 +20,14 @@ so one matrix answers the same words wherever it runs. The words differ from the
 folds in its own order, and the 1-norms here are SciPy's ||A||_1 of the row-major A where the unit reads A's words
 column-major); bits change for matrices of that order, on every column together.
 
-The host scalar reads (`max_word`, `gesv`'s info) are a driver loop over the algorithm's fixed structure: a few
-norms, the 2m + 1 powers of each `_ell` estimate, one pivot word; never over rows or elements."""
+The host scalar reads are a driver loop over the algorithm's fixed structure, never over rows or elements, and
+each is ONE download of a few words (audit w649a; `LinKit.words_of`: before it, every norm and every power of an
+`_ell` estimate was its own read, up to 86 synchronisations for one matrix): the first three norms together; each
+`_ell` estimate the algorithm evaluates (its 2m + 1 words together); ||A^8||_1 and ||A^10||_1 when degree 13 or 9
+needs them (each depends on the decision before it); `gesv`'s pivot word; the answer. A degree-13 matrix pays six
+(norms, A^8, A^10, `_ell(13)`, pivot, answer), a degree-3 matrix four, the worst case ten. The degree and the scaling
+are sequential decisions (each decides whether the next product is computed at all), so they are read where they are
+decided; the products, the Pade sums, the solve and the s squarings run with no host read between them."""
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SCALE, OP_DIV, OP_ADD, OP_SUB, OP_AXPY
@@ -34,10 +40,13 @@ from pkpd.codes import PK_EXPM_OK, PK_EXPM_SINGULAR, PK_EXPM_NONFINITE
 
 #: The order from which one matrix takes the wide route. Cost reasoning, every column alike: the per-matrix unit runs
 #: about ten n x n products and one LU in one thread, about 10 n^3 fused operations in sequence; the wide route pays
-#: about forty kit launches and thirty scalar reads per matrix whatever n is. At n = 64 the one thread's chain is about
-#: 2.6e6 dependent operations, longer than the wide route's fixed cost on a GPU column and enough work to spread over
-#: the host cores; below it a stack fills the column one matrix per unit and one matrix finishes in less time than the
-#: launches would take. A size rule from cost, not a benchmark shape.
+#: about forty kit launches and four to ten small downloads per matrix whatever n is (module note). At n = 64 the one
+#: thread's chain is about 2.6e6 dependent operations (milliseconds on one device thread at ~1 GHz), longer than the
+#: wide route's fixed cost (tens of microseconds of launches and downloads on a GPU column) and enough work to spread
+#: over the host cores; at n = 32 the chain is 8 times shorter and a stack fills the column one matrix per unit, so
+#: one matrix finishes in about the time the launches take. The cross-over lies between those two orders; 64, the
+#: power of two at the upper end, is chosen so neither side is near a loss. A size rule from cost that holds for every
+#: neighbouring order, not a benchmark shape (no board row times expm).
 comptime EXPM_WIDE_MIN_ORDER = 64
 
 
@@ -49,7 +58,12 @@ def _scaled_identity(mut kit: LinKit, n: Int, alpha: Float32) raises -> Int:
 def _ell(mut kit: LinKit, a: Int, na1: Float32, scale: Float32, m: Int) raises -> Int:
     """SciPy's `_ell(scale * A, m)` (pkpd/expm_bodies.mojo `_ell`'s steps on the kit): ||abs(B)^(2m+1)||_1 as the
     column sums of the power, w = abs(B)^T v from v = 1, each power's vector renormalised by its largest word so the
-    27th power never overflows float32. `na1` is ||A||_1."""
+    27th power never overflows float32. `na1` is ||A||_1.
+    Audit w649a: each power's largest word stays where the reduction wrote it and divides the vector there (a 1 x 1
+    operand of the kit's elementwise division, so nothing is read and nothing is uploaded per power); the 2m + 1 words
+    come down together ONCE (`LinKit.words_of`) and are summed as log2 in ascending order, as before. A power whose
+    largest word is not positive answers 0 as before (the later powers are then zeros, divided by a zero through the
+    kit's `div0`, and never read)."""
     var na = pk_m(na1, scale)
     if not (na > Float32(0)):
         return 0
@@ -58,15 +72,19 @@ def _ell(mut kit: LinKit, a: Int, na1: Float32, scale: Float32, m: Int) raises -
     if scale != Float32(1.0):
         b_abs = kit.ew(OP_SCALE, b_abs, scalar=Float64(scale))
     var v = kit.constant(Float32(1.0), n, 1)
-    var log_norm = Float32(0)
-    for _ in range(2 * m + 1):  # driver-loop: over the 2m + 1 powers of the estimate
+    var tops = List[Int](capacity=2 * m + 1)
+    for _ in range(2 * m + 1):  # driver-loop: over the 2m + 1 powers of the estimate (no host read inside)
         var w = kit.mm(b_abs, v, ta=True)
-        var top = kit.max_word(w)
+        var top = kit.max_of(w)
+        tops.append(top)
+        v = kit.ew(OP_DIV, w, top)
+    var words = kit.words_of(tops)
+    var log_norm = Float32(0)
+    for i in range(len(words)):  # driver-loop: over the 2m + 1 downloaded words
+        var top = words[i]
         if not (top > Float32(0)):
             return 0
         log_norm = pk_a(log_norm, pk_log2(top))
-        var c = kit.constant(top)
-        v = kit.ew(OP_DIV, w, c)
     return pk_expm_ell_from(log_norm, na, m)
 
 
@@ -124,9 +142,15 @@ def lin_expm_wide(mut kit: LinKit, a_addr: Int, dst: MutPointer[Float32, MutUntr
     var a2 = kit.mm(a, a)
     var a4 = kit.mm(a2, a2)
     var a6 = kit.mm(a4, a2)
-    var na1 = kit.onenorm(a)
-    var d4 = pk_pow(kit.onenorm(a4), Float32(0.25))
-    var d6 = pk_pow(kit.onenorm(a6), Float32(1.0 / 6.0))
+    # audit w649a: the three first norms in ONE download (they were three)
+    var first = List[Int](capacity=3)
+    first.append(kit.onenorm_of(a))
+    first.append(kit.onenorm_of(a4))
+    first.append(kit.onenorm_of(a6))
+    var norms = kit.words_of(first)
+    var na1 = norms[0]
+    var d4 = pk_pow(norms[1], Float32(0.25))
+    var d6 = pk_pow(norms[2], Float32(1.0 / 6.0))
     var eta_1 = pk_max(d4, d6)
     var m = 0
     var s = 0
