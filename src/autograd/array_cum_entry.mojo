@@ -403,7 +403,7 @@ def _f64_word(raw: UInt64, kind: Int, size: Int) -> UInt64:
     if kind == CAST_KIND_BOOL:
         return SF64_ONE if raw != 0 else SF64_ZERO
     if kind == CAST_KIND_SIGNED:
-        return sf64_from_i64(Int(Int64(cast_w64_bits(raw, kind, size))))
+        return sf64_from_i64(Int(cast_w64_bits(raw, kind, size).cast[DType.int64]()))
     return sf64_from_u64(raw)
 
 
