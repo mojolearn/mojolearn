@@ -312,6 +312,12 @@ extern "C" {
  * outputs on the inputs' device and answers RESULT fields that live there (MOJOLEARN_LAYOUT_DEVICE in their dtype
  * word), handed out by mojolearn_result_dlpack as kDLCUDA / kDLROCM tensors (ABI 15's "inputs then always one array per
  * output" count rule is replaced, no second form). New method: Program / ImportedProgram io_layout (typed descriptors).
+ * Lane w687 (same bump, every signature unchanged; Andrew 2026-12-23): THE DIRECT DLPACK FORM, MOJOLEARN_LAYOUT_DLPACK
+ * 32768, a new value of the existing dtype word (no struct changes): a member call's array, X, y or sample_weight is the
+ * DLPack tensor itself, described by the core once per call (A DEVICE ARRAY THE CALLER OWNS, below); the caller-filled
+ * `mojolearn_device_array` is no longer public; mojolearn_dlpack_describe describes HOST tensors only (a function's
+ * array). New keyword: a run's `stream` (Program.run, ImportedProgram.run / run_torch), the caller's stream the core
+ * waits on before it reads.
  */
 /* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
  * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,
@@ -860,19 +866,36 @@ typedef struct mojolearn_table {
 } mojolearn_table;
 /* ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
  * core/device_route.mojo DEVICE_ARRAY_WORDS, autograd/session_op_admit.mojo `SessionArrays.device_input`): A DEVICE
- * ARRAY THE CALLER OWNS. A framework's tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, a MAX buffer on its
- * accelerator) is ONE borrowed mojolearn_device_array descriptor passed where the array's pointer goes in an array
- * block, with MOJOLEARN_LAYOUT_DEVICE or-ed into its array_dtypes word (the low byte its dtype, ranks[i] / shapes[i]
- * its logical shape, as for any array). Taken today by a Program's run (ImportedProgram.run and run_torch, Program.run:
+ * ARRAY THE CALLER OWNS. ABI 17 (lane w687, Andrew 2026-12-23: the hand-over is managed inside the core): a framework's
+ * tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, CuPy, a MAX buffer on its accelerator) is given AS ITS
+ * DLPACK TENSOR: the `DLManagedTensor *` (or `DLManagedTensorVersioned *`) where the array's pointer goes, its dtype
+ * word MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED for the versioned struct; | MOJOLEARN_ARRAY_INOUT for an
+ * array the core writes), its rank and shape words unread (the tensor states them: give 0 and NULL). The same form is
+ * taken for X, y and sample_weight of mojolearn_member_fit / _call / _call_named, their sizing asks
+ * (mojolearn_member_call_form / _named, _output_form_x) and mojolearn_estimator_new_with_block, host or device: the
+ * entry DESCRIBES it once, into words the call owns and frees when it returns on every path (core/dlpack_in.mojo "THE
+ * DIRECT FORM"); a CUDA / ROCm tensor becomes the core's own device record (MOJOLEARN_LAYOUT_DEVICE | dtype inside
+ * the core: the caller-filled record of ABI 15, `mojolearn_device_array`, is no longer public, and a caller's
+ * MOJOLEARN_LAYOUT_DEVICE word in those entries is refused in words). The core never calls the tensor's deleter: the
+ * caller's owner does, once, after the call (mojolearn_dlpack_free for a language that cannot call a C function
+ * pointer). A read-only tensor (DLPack 1.x READ_ONLY) marked MOJOLEARN_ARRAY_INOUT is refused in words where the core
+ * must write it (an output array of a run) and taken read-only where writing is only allowed (a copy=False X). A
+ * FUNCTION's array (mojolearn_function_call) is still given as mojolearn_dlpack_describe's strided descriptor of a
+ * HOST tensor: its outputs are sized before the call from ranks and extents (mojolearn_function_call_form), which the
+ * direct form does not state. THE CALLER'S STREAM: a run's `stream` keyword (an integer: the CUstream / hipStream_t
+ * that wrote the inputs, PyTorch's torch.cuda.current_stream().cuda_stream, CuPy's
+ * cupy.cuda.get_current_stream().ptr): the core's queue waits on it (one event, recorded on that stream, waited on by
+ * the library's queue) before its first read, so the caller synchronizes nothing; 0: the caller synchronized its stream
+ * before the call (or wrote the inputs on the legacy default stream). The call still ends with the core synchronizing
+ * its own queue, so the outputs are complete when it returns. Device arrays are taken today by a Program's run
+ * (ImportedProgram.run and run_torch, Program.run:
  * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
  * every other method. ABI 17 (lane w683; replaces ABI 15's "the inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT",
  * a rule told by the count): such a run's block is the program's n_in INPUTS; then, ONLY when the caller gives its own
  * output arrays (PyTorch's `out`), ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte elements in C order: float32, or int32
  * for an integer output, of the output's shape: io_layout's `outputs` rows), EACH MARKED MOJOLEARN_ARRAY_INOUT in its
- * array_dtypes word (MOJOLEARN_ARRAY_INOUT | MOJOLEARN_LAYOUT_DEVICE | dtype: "the core writes this array"), which the
- * core writes. The core cannot see a DLPack tensor's READ_ONLY flag in the descriptor: the caller that described it
- * (mojolearn_dlpack_describe's info[1] 0: a versioned tensor marked READ_ONLY) never marks it MOJOLEARN_ARRAY_INOUT and
- * gives a writable array instead. WITHOUT output arrays (the RESULT asked: a call that asks none is refused in words)
+ * array_dtypes word (MOJOLEARN_ARRAY_INOUT | MOJOLEARN_LAYOUT_DLPACK: "the core writes this array"), which the core
+ * writes. WITHOUT output arrays (the RESULT asked: a call that asks none is refused in words)
  * the core ALLOCATES each output on the inputs' device (the library's own device context, the allocator its kernels
  * use) and answers a RESULT whose fields output0, output1, ... LIVE ON THE DEVICE:
  * mojolearn_result_fields / _read give each its element dtype with MOJOLEARN_LAYOUT_DEVICE or-ed in, its rank and
@@ -891,27 +914,18 @@ typedef struct mojolearn_table {
  * CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES); any other is refused in words naming .to('cuda:0') or .cpu(): another
  * ordinal, another vendor, the CPU library, and every Metal array (PyTorch exposes no supported raw pointer for an MPS
  * tensor and MAX exposes no Metal buffer a C caller can lend: an Apple GPU array is copied to the host by its owner).
- * LIFETIME: borrowed for the one call. The caller finishes its own writes to the inputs before the call (its
- * framework's stream synchronized: the adapter does it, ONCE per call, before it; the stream word must be 0: Mojo's
- * device context offers no way yet to wait on a stream it did not create, an ask recorded for Modular) and keeps
- * every array alive until the call returns; the outputs are written when the call returns (the core synchronizes its
- * own queue once, after the last copy). No state keeps a device array. A DLPack consumer that made the descriptor
- * with mojolearn_dlpack_describe calls the tensor's deleter once after the call (the DLPack IN rule below); the core
- * never calls it. */
+ * LIFETIME: borrowed for the one call. The caller's writes to the inputs are complete before the core reads them (the
+ * run's `stream` keyword, above, or the caller's own synchronize when it gives 0) and the caller keeps every tensor
+ * alive until the call returns; the outputs are written when the call returns (the core synchronizes its own queue
+ * once, after the last copy). No state keeps a device array. The caller's owner calls each tensor's deleter once after
+ * the call; the core never calls it. */
+/* MOJOLEARN_LAYOUT_DEVICE: in a RESULT field's dtype word, a field on the device (handed out by mojolearn_result_dlpack
+ * only); never given by a caller (ABI 17). MOJOLEARN_DEVICE_ARRAY_WORDS: the words of a description
+ * (mojolearn_dlpack_describe's descriptor, the same 22 as MOJOLEARN_STRIDED_WORDS). MOJOLEARN_LAYOUT_DLPACK: the direct
+ * form above. */
 #define MOJOLEARN_LAYOUT_DEVICE @mojo
 #define MOJOLEARN_DEVICE_ARRAY_WORDS @mojo
-typedef struct mojolearn_device_array {
-    void *data;             /* the device address of element (0, 0, ...) */
-    int64_t dtype;          /* MOJOLEARN_DTYPE_F32 / _F64 / _F16 / _BF16 / _I8 / _I32 / _I64 / _U8 / _U32 (the word's byte) */
-    int64_t rank;           /* 0 .. 8 */
-    int64_t vendor;         /* MOJOLEARN_VENDOR_CUDA 2 / _HIP 3 (_METAL 1 is refused) */
-    int64_t ordinal;        /* the device's index as its framework counts it (torch's device.index) */
-    int64_t stream;         /* 0 (the caller synchronized its stream before the call); any other value refused */
-    /* words 6 .. 13: the extents, axis 0 first (mojolearn_strided's positions) */
-    int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
-    /* words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise) */
-    int64_t stride0, stride1, stride2, stride3, stride4, stride5, stride6, stride7;
-} mojolearn_device_array;
+#define MOJOLEARN_LAYOUT_DLPACK @mojo
 /* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
  * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,
@@ -2045,9 +2059,9 @@ typedef struct mojolearn_device_array {
  * word: a HOST tensor (kDLCPU, kDLCUDAHost, kDLROCMHost) becomes a `mojolearn_strided` (info[0]
  * MOJOLEARN_LAYOUT_STRIDED: the one host admission then takes it by pointer when dense in a dtype the argument takes and
  * converts it once otherwise, the SAME BITS as the same values given as any strided array); a CUDA / ROCm tensor
- * (kDLCUDA, kDLCUDAManaged, kDLROCM) becomes a `mojolearn_device_array` (info[0] MOJOLEARN_LAYOUT_DEVICE | its dtype:
- * read device to device where a method takes device arrays, refused in words everywhere else: a device array is
- * never copied to the host by the core). info[1] is 1 when the tensor may be written in place (not READ_ONLY), info[2]
+ * (kDLCUDA, kDLCUDAManaged, kDLROCM) is refused here in words (ABI 17, lane w687): it is given to a member call as
+ * itself (MOJOLEARN_LAYOUT_DLPACK, the device-array note above), where the core describes it and keeps the device
+ * record to itself; a device array is never copied to the host by the core. info[1] is 1 when the tensor may be written in place (not READ_ONLY), info[2]
  * its rank. Refused in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 /
  * float6 / float4 and opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied
  * to the host by its owner) and any other device. DLPack carries no byte order: elements are native. Strides count
