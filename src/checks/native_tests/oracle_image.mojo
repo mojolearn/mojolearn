@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The scipy-convention image functions `mojolearn.image.zoom`, `map_coordinates`, `spline_filter` and
+"""The scipy-convention image functions `mojolearn.ndimage.zoom` (moved from image by lane w641), `map_coordinates`, `spline_filter` and
 `spline_filter1d` against their pinned scipy.ndimage fixtures (lane oracle-G7, 2026-12-04).
 
 Each function has one file under checks/oracle_fixtures/image/ (written once, offline, by tools/oracle/gen_image.py
