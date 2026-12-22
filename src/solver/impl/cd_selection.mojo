@@ -13,7 +13,7 @@ updated twice in one epoch and another not at all), from a `rand_r` state seeded
 THE DRAW HERE. The same law (uniform over [0, d), with replacement, d draws per epoch), from Mojolearn's OWN stream,
 not scikit-learn's bits: visit `pos` of epoch `epoch` of descent `call` of a fit seeded `seed` updates
 
-    j = (philox4x32_10((pos, epoch, call, CD_SELECTION_SALT), (seed low 32 bits, seed high 32 bits))[0] * d) >> 32
+    j = (philox4x32_10((pos, epoch, call, CD_SELECTION_SALT), (seed low 32 bits, 0))[0] * d) >> 32
 
 (core/philox.mojo's Philox-4x32-10; the multiply-shift maps the 32-bit word onto [0, d) without a division). It is a
 PURE FUNCTION OF INTEGERS: no state, no allocation, no float, so the device kernels, the host driver loops and the
@@ -47,10 +47,22 @@ def cd_random_coordinate(seed: Int, call: Int, epoch: Int, pos: Int, d: Int) -> 
         UInt32(call & 0xFFFFFFFF),
         CD_SELECTION_SALT,
     )
-    var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32((seed >> 32) & 0xFFFFFFFF))
+    # the key is the seed's low 32 bits (the schema packs random_state with low_bits 32, and a kernel argument
+    # carries those bits as an Int32: `seed & 0xFFFFFFFF` restores them there), the second word 0
+    var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(0))
     var u = Int(philox4x32_10(ctr, key)[0])
     # u < 2^32 and d < 2^31: the product fits a signed 64-bit Int
     return (u * d) >> 32
+
+
+@always_inline
+def cd_seed_word(seed: Int) -> Int32:
+    """The seed's low 32 bits as the Int32 kernel argument the device draws read (`Int(word) & 0xFFFFFFFF` gives them
+    back); once per fit on the host."""
+    var low = seed & 0xFFFFFFFF
+    if low >= 0x80000000:
+        low -= 0x100000000
+    return Int32(low)
 
 
 def cd_fill_random_order(mut order: List[Int], seed: Int, call: Int, epoch: Int, d: Int):
