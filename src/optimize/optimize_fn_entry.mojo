@@ -63,6 +63,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f64  # lane w641 (T1): linprog's finite check
+from core.result_array import result_notices_append  # lane w641 (T1): minimize's OptimizeWarning notices
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.member_schema_text import schema_repr_text
@@ -817,9 +819,31 @@ struct _MinOptions(Movable):
         self.fatol = Float64(1e-4)
 
 
-def _min_options(v: _Options, lbfgs: Bool, n: Int, tol_given: Bool, tol: Float64,
-                 where: String) raises -> _MinOptions:
-    """The door's `_min_options` (:883-952) over the lent dict and `tol`."""
+def _min_unknown(v: _Options, known: List[String]) -> String:
+    """SciPy's notice of the options its method does not take (scipy/optimize/_optimize.py:176-182
+    `_check_unknown_options`: "Unknown solver options: k1, k2", an OptimizeWarning), "" when every key is known. Once
+    per call, only when a key was not found (the method's few keys against the caller's few)."""
+    var text = String("")
+    for k in range(len(v.keys)):  # small-loop(the caller's option keys: a handful)
+        var found = False
+        for j in range(len(known)):  # small-loop(the method's option keys: a dozen)
+            if v.keys[k] == known[j]:
+                found = True
+                break
+        if not found:
+            text += (", " if len(text) > 0 else "") + v.keys[k]
+    return ("Unknown solver options: " + text) if len(text) > 0 else String("")
+
+
+def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool, tol: Float64, where: String,
+                 mut notices: List[String]) raises -> _MinOptions:
+    """The door's `_min_options` (:883-952) over the lent dict and `tol`. lane w641 (T1 of
+    docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): each method takes SciPy's keys (L-BFGS-B: maxcor, maxls, ftol,
+    gtol, maxfun (enforced: the evaluations' limit), eps, finite_diff_rel_step, workers; SLSQP: ftol, eps,
+    finite_diff_rel_step, workers; Nelder-Mead: maxfev, xatol, fatol, adaptive, initial_simplex, bounds); eps,
+    finite_diff_rel_step and workers set SciPy's finite-difference gradient, and every objective here has its analytic
+    gradient (SciPy too takes no finite difference when jac is given), so they change nothing; any other key is SciPy's
+    OptimizeWarning notice "Unknown solver options: ..." (was a ValueError) appended to `notices`."""
     var o = _MinOptions(lbfgs, n)
     if tol_given:
         opt_nonneg(tol, "tol", where)
@@ -838,20 +862,39 @@ def _min_options(v: _Options, lbfgs: Bool, n: Int, tol_given: Bool, tol: Float64
     k = v.find("disp", seen)
     if k >= 0 and v.values[k] != 0.0:
         raise Error("NotImplementedError: " + where + ": options['disp']=True is not available")
+    var known = List[String]()
+    known.append("maxiter")
+    known.append("disp")
     if lbfgs:
+        # SciPy's keys of both gradient methods: the finite-difference settings (no effect: analytic gradients)
+        _ = v.find("eps", seen)
+        _ = v.find("finite_diff_rel_step", seen)
+        _ = v.find("workers", seen)
+        k = v.find("ftol", seen)
+        if k >= 0:
+            o.ftol = v.values[k]
+        known.append("eps")
+        known.append("finite_diff_rel_step")
+        known.append("workers")
+        known.append("ftol")
+    if lbfgs and not slsqp:
         k = v.find("maxcor", seen)
         if k >= 0:
             o.maxcor = _opt_int(v.values[k], "options['maxcor']", where)
         k = v.find("maxls", seen)
         if k >= 0:
             o.maxls = _opt_int(v.values[k], "options['maxls']", where)
-        k = v.find("ftol", seen)
-        if k >= 0:
-            o.ftol = v.values[k]
         k = v.find("gtol", seen)
         if k >= 0:
             o.gtol = v.values[k]
-    else:
+        k = v.find("maxfun", seen)
+        if k >= 0:
+            o.maxfev = _opt_int(v.values[k], "options['maxfun']", where)
+        known.append("maxcor")
+        known.append("maxls")
+        known.append("gtol")
+        known.append("maxfun")
+    elif not lbfgs:
         k = v.find("maxfev", seen)
         if k >= 0:
             o.maxfev = _opt_int(v.values[k], "options['maxfev']", where)
@@ -867,8 +910,18 @@ def _min_options(v: _Options, lbfgs: Bool, n: Int, tol_given: Bool, tol: Float64
         k = v.find("initial_simplex", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['initial_simplex'] is not available")
+        k = v.find("bounds", seen)
+        if k >= 0:
+            # SciPy's minimize passes its bounds argument to Nelder-Mead as this keyword, so the option is a TypeError
+            # there (two values for one keyword)
+            raise Error("TypeError: " + where + ": options['bounds'] is minimize's bounds argument: pass the bounds "
+                        + "there")
+        known.append("maxfev")
+        known.append("xatol")
+        known.append("fatol")
+        known.append("adaptive")
     if seen != len(v.keys):
-        raise Error("ValueError: " + where + ": unknown key in options " + v.keys_text())
+        notices.append(_min_unknown(v, known))
     if o.maxiter < 0 or o.maxiter > 16777216 or o.maxfev < 1 or o.maxfev > 16777216:
         raise Error("ValueError: " + where + ": maxiter and maxfev must be in [0, 16777216] (maxfev at least 1)")
     if o.maxcor < 1 or o.maxcor > 100:
@@ -922,25 +975,43 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
         else:
             unsafe_memcpy(dest=dst + ineq_at, src=src + r * cols + 1, count=n + 1)
             ineq_at += n + 1
-    var bounds_at = (meq + mineq) * (n + 1)
-    var lb = dst + bounds_at
-    var ub = dst + bounds_at + n
+    _fill_bounds(a, q, n, dst + (meq + mineq) * (n + 1))
+    return block^
+
+
+def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """lb (n words) then ub (n words) at `dst`: the caller's (n, 2) (lo, hi) pairs, or the door's -1e30 / +1e30 fill
+    (an infinity, a NaN, or a value of magnitude 1e30 or more is an unbounded side in the body). lane w641 (T1): SciPy's
+    words (scipy/optimize/_minimize.py:1108-1118 `standardize_bounds` / `_validate_bounds`) for a bounds count other
+    than x0's length and for an upper bound below its lower one (were the library's own). Once per call."""
+    var lb = dst
+    var ub = dst + n
     for j in range(n):  # admission: the variables' default bounds (the door's -1e30 / +1e30 fill)
         lb[j] = Float32(-1.0e30)
         ub[j] = Float32(1.0e30)
     if a[4] != 0:
         var bs = _shape(q, 4)
-        if len(bs) == 0 or bs[0] != n:
-            raise Error("ValueError: " + where + ": bounds must hold " + String(n) + " (lo, hi) pairs")
-        if len(bs) != 2 or bs[1] != 2:
-            raise Error("ValueError: " + where + ": each bound must be a (lo, hi) pair")
+        if len(bs) != 2 or bs[1] != 2 or bs[0] != n:
+            raise Error("ValueError: The number of bounds is not compatible with the length of `x0`.")
         var bsrc = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
         for j in range(n):  # admission: over the variables' bounds
             lb[j] = bsrc[2 * j]
             ub[j] = bsrc[2 * j + 1]
-            if lb[j] > ub[j]:
-                raise Error("ValueError: " + where + ": a bound's lo is above its hi")
-    return block^
+            if ub[j] < lb[j]:
+                raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
+
+
+def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
+    """Whether a start of x0 (`count` words, n a problem) lies outside the bounds (SciPy's Nelder-Mead check before
+    its clip, scipy/optimize/_optimize.py:783-786). Once per call, Nelder-Mead with bounds only."""
+    if n <= 0:
+        return False
+    var x = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x0)
+    for t in range(count // n):  # admission: the starts (one or the batch's), Nelder-Mead with bounds only
+        for j in range(n):  # admission: one start's words, one compare pair each
+            if x[t * n + j] < block[j] or x[t * n + j] > block[n + j]:
+                return True
+    return False
 
 
 def _objective_plan(handle: Int, where: String, wrong: String) raises -> List[Float32]:
@@ -1021,14 +1092,20 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     var kind = named if named >= 0 else OBJ_USER
     var method = q[_I_METHOD]
+    var has_constraints = a[3] != 0 and f5_count(_shape(q, 3)) > 0
+    if method < 0:
+        # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): method=None, SciPy's rule
+        # (scipy/optimize/_minimize.py:600-606): constraints SLSQP, else bounds L-BFGS-B, else BFGS, which is not
+        # built yet (capability task C5): L-BFGS-B without bounds answers it (stated in the doc)
+        method = MIN_SLSQP if has_constraints else MIN_LBFGS
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or not lbfgs):
         raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
                     + "analytic gradients are used; a Python function is never called during the solve")
-    if not slsqp and a[4] != 0:
-        raise Error("NotImplementedError: " + where + ": bounds are available with method='SLSQP'; without them "
-                    + "L-BFGS-B is L-BFGS")
+    # lane w641 (T1): bounds are honoured by every method (L-BFGS-B's projected method and Nelder-Mead's clip,
+    # optimize/min_body.mojo; SLSQP's rows): the refusal "bounds are available with method='SLSQP'" is gone
+    var bounded = a[4] != 0 and not slsqp
     if not slsqp and a[3] != 0:
         var cs = _shape(q, 3)
         if f5_count(cs) > 0:
@@ -1090,7 +1167,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         else:
             m = rows
     var given = _options(a, q)
-    var opts = _min_options(given, lbfgs, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where)
+    var notices = List[String]()
+    var opts = _min_options(given, lbfgs, slsqp, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     if slsqp:
         # scipy's SLSQP defaults where the caller set none: maxiter 100, ftol (its acc) 1e-6
         if not given.has("maxiter"):
@@ -1102,15 +1180,23 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
     if slsqp:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq)
+    elif bounded:
+        # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
+        sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
+        _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
     var is_batch = batch.size >= 0
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
+    if bounded and not lbfgs and _x0_outside(a[0], (B if bx else 1) * n, n, sqp_block):
+        # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips)
+        notices.append("Initial guess is not within the specified bounds")
     var a_words = n * n if kind == OBJ_QUADRATIC else m * n
     var b_words = n if kind == OBJ_QUADRATIC else m
     var ints: List[Int] = [n, m, B, MIN_SLSQP if slsqp else (MIN_LBFGS if lbfgs else MIN_NELDER_MEAD), kind,
                            opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, n if bx else 0,
-                           a_words if bA else 0, b_words if bb else 0, sqp_meq, sqp_mineq]
+                           a_words if bA else 0, b_words if bb else 0, sqp_meq, sqp_mineq,
+                           1 if bounded else 0]  # MW_BOUNDED (lane w641)
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
     var x = f5_field("x", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
     var g = f5_field("jac", MEMBER_F32, opt_out_shape(is_batch, B, n), False)
@@ -1157,6 +1243,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     fields.append(nfevs^)
     if lbfgs:
         fields.append(njevs^)
+    if len(notices) > 0:
+        # lane w641 (T1): SciPy's OptimizeWarning notices (unknown options; x0 outside Nelder-Mead's bounds)
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 
