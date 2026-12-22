@@ -863,5 +863,6 @@ def test_rows_method_with_y_on_predict_sends_y():
     plain = method("transform", "TRANSFORM", "rows")
     text = render(manifest([estimator(methods=[method(), staged, plain])]))[ESTIMATORS]
     assert "takes y on a PREDICT call" not in text
-    assert "modelOf(e).call(tTransformMethod, x, nil, opts)" in text
+    # (the X-only rows method keeps its form: the shared transformer part; the lane guessed a `.call(` line)
+    assert "transformer[*Matrix[float32]]{m, tTransformMethod}" in text
     assert ", x, y, opts)" in text

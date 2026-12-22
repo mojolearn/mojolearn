@@ -5,10 +5,6 @@
 // The estimators of the Go adapter and the data its runtime (runtime.go) reads.
 // Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang go.
 //
-// NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   AdaBoostClassifier.staged_score: Go runtime: takes y on a PREDICT call (the C call reads y for a score or a transform only)
-//   AdaBoostRegressor.staged_score: Go runtime: takes y on a PREDICT call (the C call reads y for a score or a transform only)
-//
 // NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods
 // (Release, ToSavedState, IdentityDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so
 // that no core name meets them. Two core names of one type that give one Go name are told apart by the core
@@ -6149,7 +6145,7 @@ var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: para
 //
 // Make it with NewAdaBoostClassifier; its parameters are the fields of AdaBoostClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdaBoostClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdaBoostClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdaBoostClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdaBoostClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, DecisionFunction, PredictProba, PredictLogProba, StagedPredict, StagedPredictProba, StagedDecisionFunction, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, DecisionFunction, PredictProba, PredictLogProba, StagedPredict, StagedPredictProba, StagedDecisionFunction, StagedScore, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdaBoostClassifier struct {
 	*Model
 	cloner[AdaBoostClassifier]
@@ -6222,6 +6218,17 @@ func (e *AdaBoostClassifier) StagedDecisionFunction(x Array, opts ...CallOption)
 	return answerAs[*Matrix[float64]](modelOf(e).call(adaBoostClassifierStagedDecisionFunctionMethod, x, nil, opts))
 }
 
+var adaBoostClassifierStagedScoreMethod = &methodInfo{name: "staged_score", op: opPredict, fitOutput: 0, query: 46, takesY: true, noX: false, result: false}
+
+// StagedScore: The mean accuracy on X and y after each boosting round: entry s is the
+// (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length
+// rounds kept. Raises NotFittedError before fit.
+//
+// StagedScore returns the Python method staged_score's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostClassifier) StagedScore(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(adaBoostClassifierStagedScoreMethod, x, y, opts))
+}
+
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AdaBoostClassifier) EstimatorWeights() (Output, error) {
 	return attributeNested(modelOf(e), "estimator_weights_")
@@ -6253,13 +6260,13 @@ var adaBoostClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_pro
 var adaBoostClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: paramsOf[AdaBoostClassifierParams], wrap: wrapAs[AdaBoostClassifier], fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictLogProbaMethod, adaBoostClassifierStagedPredictMethod, adaBoostClassifierStagedPredictProbaMethod, adaBoostClassifierStagedDecisionFunctionMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
+var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: paramsOf[AdaBoostClassifierParams], wrap: wrapAs[AdaBoostClassifier], fit: adaBoostClassifierFitMethod, methods: []*methodInfo{adaBoostClassifierFitMethod, adaBoostClassifierDecisionFunctionMethod, adaBoostClassifierPredictProbaMethod, adaBoostClassifierPredictLogProbaMethod, adaBoostClassifierStagedPredictMethod, adaBoostClassifierStagedPredictProbaMethod, adaBoostClassifierStagedDecisionFunctionMethod, adaBoostClassifierStagedScoreMethod, adaBoostClassifierPredictMethod, adaBoostClassifierScoreMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
 
 // AdaBoostRegressor is An AdaBoost regressor (AdaBoost.R2).
 //
 // Make it with NewAdaBoostRegressor; its parameters are the fields of AdaBoostRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdaBoostRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdaBoostRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdaBoostRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdaBoostRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, StagedPredict, StagedScore, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdaBoostRegressor struct {
 	*Model
 	cloner[AdaBoostRegressor]
@@ -6306,6 +6313,17 @@ func (e *AdaBoostRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[
 	return answerAs[*Matrix[float32]](modelOf(e).call(adaBoostRegressorStagedPredictMethod, x, nil, opts))
 }
 
+var adaBoostRegressorStagedScoreMethod = &methodInfo{name: "staged_score", op: opPredict, fitOutput: 0, query: 46, takesY: true, noX: false, result: false}
+
+// StagedScore: The R^2 on X and y after each boosting round: entry s is the
+// (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score,
+// float64 of length rounds kept. Raises NotFittedError before fit.
+//
+// StagedScore returns the Python method staged_score's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostRegressor) StagedScore(x, y Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(adaBoostRegressorStagedScoreMethod, x, y, opts))
+}
+
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AdaBoostRegressor) EstimatorWeights() (Output, error) {
 	return attributeNested(modelOf(e), "estimator_weights_")
@@ -6334,7 +6352,7 @@ func (e *AdaBoostRegressor) FeatureImportances() ([]float64, error) {
 var adaBoostRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorStagedPredictMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
+var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorStagedPredictMethod, adaBoostRegressorStagedScoreMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
 
 // GridSearchCV is Exhaustive search over a parameter grid by cross-validation.
 //
