@@ -1189,45 +1189,89 @@ def finish_directory(out_dir: Path, target: str, mode: str, repo: Path, env: dic
     """What tools/ops/capi_build.sh --split does after capi_split.py build (its lines from `sel_flags=` to `capi_wheel.py
     columns`), and the owned host math capi_split.py build writes beside every identical library, for a directory every
     library of which came from a store: libMojolearnMath (identical, the owned host math on), the selector library and
-    program, the selector's OWNED HOST MATH audit and columns.json. Serial by nature (three small C compiles and two
-    reads of the directory, seconds). Keep it in step with capi_build.sh (tools/tests/test_unit_store.py reads both)."""
+    program, the selector's OWNED HOST MATH audit and columns.json. The three small C compiles run side by side, the
+    audit is skipped for bytes it passed before (below), the rest is two reads of the directory. Keep it in step with
+    capi_build.sh (tools/tests/test_unit_store.py reads both)."""
     import host_math
+    import hashlib
     ext = "dylib" if sys.platform == "darwin" else "so"
     out_dir = Path(out_dir)
-    if host_math.staged(target, mode) and env.get(host_math.OWNED_SWITCH, "1") != "0":
-        try:
-            receipt = host_math.build_helper(out_dir, env.get("CC") or None)
-        except (OSError, subprocess.SubprocessError) as exc:
-            say("REFUSING: libMojolearnMath did not build (tools/ops/host_math.py helper): %s" % exc)
-            return 1
-        (out_dir / "logs").mkdir(exist_ok=True)
-        (out_dir / "logs" / ("libMojolearnMath.%s_%s.json" % (target, mode))).write_text(
-            json.dumps(receipt, sort_keys=True) + "\n")
     cc = env.get("CC") or "cc"
     sel = ["-dynamiclib"] if ext == "dylib" else ["-shared", "-fPIC"]
     source = "adapters/select/mojolearn_select.c"
     steps = [[cc, "-O2", *sel, "-o", str(out_dir / ("libmojolearn_select." + ext)), source, "-ldl"],
              [cc, "-O2", "-DMOJOLEARN_SELECT_MAIN", "-o", str(out_dir / "mojolearn_select"), source, "-ldl"]]
-    for cmd in steps:
-        if subprocess.run(cmd, cwd=repo, env=env).returncode != 0:
-            say("the selector beside the library did not build: %s" % " ".join(cmd))
+    # THE THREE C COMPILES SIDE BY SIDE (lane w679): the owned host math helper and the selector's library and program
+    # are independent compiles of the box's C compiler (each writes its own file); they ran one after the other, about
+    # 22 s of round 6's library step with every library fetched (the unit_store summary's `built 0 (22 s)`). Three
+    # threads, each waiting on its own compiler process (the helper's build_helper runs its compiles the same way)
+    helper = host_math.staged(target, mode) and env.get(host_math.OWNED_SWITCH, "1") != "0"
+
+    def build_one(which):
+        if which == "helper":
+            try:
+                return which, host_math.build_helper(out_dir, env.get("CC") or None), ""
+            except (OSError, subprocess.SubprocessError) as exc:
+                return which, None, str(exc)
+        rc = subprocess.run(steps[which], cwd=repo, env=env).returncode
+        return which, None, "" if rc == 0 else " ".join(steps[which])
+    jobs = (["helper"] if helper else []) + [0, 1]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        done = list(pool.map(build_one, jobs))
+    for which, receipt, failed in done:
+        if which == "helper":
+            if failed:
+                say("REFUSING: libMojolearnMath did not build (tools/ops/host_math.py helper): %s" % failed)
+                return 1
+            (out_dir / "logs").mkdir(exist_ok=True)
+            (out_dir / "logs" / ("libMojolearnMath.%s_%s.json" % (target, mode))).write_text(
+                json.dumps(receipt, sort_keys=True) + "\n")
+        elif failed:
+            say("the selector beside the library did not build: %s" % failed)
             return 1
-    with open(out_dir / "libmojolearn_select.hostmath.json", "w") as sink:
-        rc = subprocess.run([sys.executable, "tools/ops/host_math.py", "audit",
-                             str(out_dir / ("libmojolearn_select." + ext))], cwd=repo, env=env, stdout=sink).returncode
-    if rc != 0:
-        say("the selector imports the platform's math (tools/ops/host_math.py audit)")
-        return 1
+    # THE SELECTOR'S AUDIT, ONCE PER BYTES (lane w679): the verdict of tools/ops/host_math.py audit is kept beside the
+    # report as the sha256 of the bytes it passed and of the audit's own script (logs/select-audit-passed.txt: under
+    # logs/, never beside the libraries, where tools/ops/built_bytes.py HELPER_PREFIXES would count a file named
+    # libmojolearn_select.* as a helper library of every row's bytes key), and a selector of the same bytes under the
+    # same audit (the box's store directory keeps both across jobs) is not audited again; other bytes or another audit are
+    selector = out_dir / ("libmojolearn_select." + ext)
+    report, passed = out_dir / "libmojolearn_select.hostmath.json", out_dir / "logs" / "select-audit-passed.txt"
+    tool = Path(repo) / "tools" / "ops" / "host_math.py"
+    digest = (hashlib.sha256(selector.read_bytes()).hexdigest() + " " + hashlib.sha256(tool.read_bytes()).hexdigest()
+              if selector.is_file() and tool.is_file() else "")
+    try:
+        same = bool(digest) and report.is_file() and passed.read_text().strip() == digest
+    except OSError:
+        same = False
+    if same:
+        say("the selector's host math audit: passed for these bytes before (%s), not run again" % digest[:12])
+    else:
+        passed.unlink(missing_ok=True)
+        with open(report, "w") as sink:
+            rc = subprocess.run([sys.executable, "tools/ops/host_math.py", "audit", str(selector)], cwd=repo, env=env,
+                                stdout=sink).returncode
+        if rc != 0:
+            say("the selector imports the platform's math (tools/ops/host_math.py audit)")
+            return 1
+        if digest:
+            passed.parent.mkdir(exist_ok=True)
+            passed.write_text(digest + "\n")
     if subprocess.run([sys.executable, "tools/ops/capi_wheel.py", "columns", str(out_dir)], cwd=repo, env=env).returncode:
         say("columns.json beside the library was not written (tools/ops/capi_wheel.py columns)")
         return 1
     return 0
 
 
-def write_unit_keys(out_dir: Path, keys: Keys, repo: Path, env: dict) -> int:
+def write_unit_keys(out_dir: Path, keys: Keys, repo: Path, env: dict, units: dict | None = None) -> int:
     """<front stem>.unit-keys.json from the units actually present (module note ASSEMBLING): capi_split.py keys in the
     caller's environment, as capi_build.sh write_unit_keys runs it, written only when every unit of the column is
-    present with its row's bytes; else no record (the checks then refuse the directory, as for a partial build)."""
+    present with its row's bytes; else no record (the checks then refuse the directory, as for a partial build).
+    UNITS (THE VERIFY KEYS ONCE PER JOB, lane w679): capi_split.verify_keys's rows for this checkout, column and key
+    environment, computed by the caller's own staging (tools/ops/check_tiers.py lib reads them from the keys step's
+    library facts, which it accepts only for this tree and this key environment): the document is then written here by
+    capi_split.keys_document, the same function `capi_split.py keys` ends in, and no second staging and walk runs.
+    Round 6 (box-r6-4d2f5ce6fa, logs/lib-cpu.log): with all 30 libraries fetched in 27 s, this record's `capi_split.py
+    keys` was about 630 of the step's 688 s (the unit_store summary line's total less its fetch, finish and put)."""
     out_dir = Path(out_dir)
     front = out_dir / front_file(keys.target, keys.mode)
     record = out_dir / (front.name.split(".")[0] + ".unit-keys.json")
@@ -1241,6 +1285,19 @@ def write_unit_keys(out_dir: Path, keys: Keys, repo: Path, env: dict) -> int:
     if helper.is_file():
         libs += ["--library", str(helper)]
     tmp = record.with_name(record.name + ".tmp")
+    if units:
+        import copy
+        try:
+            doc = capi_split.keys_document(copy.deepcopy(units), keys.target, keys.mode, libs[1::2])
+            tmp.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            tmp.unlink(missing_ok=True)
+            say("WARNING: no verify reuse keys written from the given unit facts (%s); this library is not reusable"
+                % exc)
+            return 1
+        os.replace(tmp, record)
+        say("verify reuse keys -> %s (the keys step's verify keys of this tree: no second staging)" % record)
+        return 0
     rc = subprocess.run([sys.executable, "tools/ops/capi_split.py", "keys", "--target", keys.target, "--mode", keys.mode,
                          *libs, "--json", str(tmp)], cwd=repo, env=env, stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL).returncode
@@ -1458,17 +1515,21 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
             return 6
         say("%s %s: the %d libraries placed from a store pass the build's audits (rewriting nothing)" % (
             target, mode, len(files)))
+    t0 = time.time()
     if not whole:
         # (capi_build.sh writes no key record for a build of chosen units, and none ran when every library was a hit)
         (record or write_unit_keys)(out_dir, keys, repo, env)
+    t_record = time.time() - t0
     t0 = time.time()
     said = put(stores, keys, out_dir, [n for n in (keys.names if put_all else misses) if n not in early_ok], workers,
                extra={"built_here": misses})
+    # THE SUB-STEPS' SECONDS (lane w679): every part of the total is named, so a step that takes the time is seen
+    # (round 6: 630 of 688 s were the key record's second staging, which this line did not name)
     say("%s %s: libraries %d: fetched %d (%.1f MB, %.0f s), built %d (%.0f s%s), put at once %d, put: %s (%.0f s); "
-        "keys %.0f s; total %.0f s" % (target, mode, len(keys.names), len(hits),
-                                       sum(h["bytes"] for h in hits.values()) / 1e6, t_fetch, len(misses), t_build,
-                                       ": " + ",".join(misses) if misses else "", len(early_ok), put_summary(said),
-                                       time.time() - t0, t_keys, time.time() - began))
+        "keys %.0f s; key record %.0f s; total %.0f s" % (
+            target, mode, len(keys.names), len(hits), sum(h["bytes"] for h in hits.values()) / 1e6, t_fetch,
+            len(misses), t_build, ": " + ",".join(misses) if misses else "", len(early_ok), put_summary(said),
+            time.time() - t0, t_keys, t_record, time.time() - began))
     return 0
 
 
