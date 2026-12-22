@@ -285,6 +285,7 @@ struct SgdExt(Copyable, Movable):
     variants."""
     var avg: Int
     var avg_b: Int
+    var avg_s: Int
     var avg_a: Int
     var avg_u: Int
     var order: Int
@@ -297,7 +298,7 @@ struct SgdExt(Copyable, Movable):
 
 def sgd_ext_off() -> SgdExt:
     """No average, no early stopping."""
-    return SgdExt(0, 0, 0, 1, 0, 0, 0, 0, Float32(1), False)
+    return SgdExt(0, 0, 0, 0, 1, 0, 0, 0, 0, Float32(1), False)
 
 
 @always_inline
@@ -711,6 +712,7 @@ def sgd_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     # one-class: the slot holds offset_ = 1 - intercept (`oc_offset`)
     st(b, boff, oc_offset(intercept, il) if one_class else intercept)
     comptime if AVG:
+        st(FP(unsafe_from_address=ext.avg_s), 0, i2f(1 if t > ext.avg_a else 0))
         if one_class:
             # the average's intercept word in the slot's convention too: SGDOneClassSVM's offset_ = 1 - intercept
             var ab = FP(unsafe_from_address=ext.avg_b)
@@ -1683,6 +1685,7 @@ def sgd_mb_one[HIST: Bool = False, AVG: Bool = False, ES: Bool = False](
     # one-class: the slot holds offset_ = 1 - intercept (`oc_offset`; bl is 0 with ocm 0)
     st(b, boff, (oc_offset(bias, bl) if ocm != 0 else fs(Float32(1), bias)) if one_class else bias)
     comptime if AVG:
+        st(FP(unsafe_from_address=ext.avg_s), 0, i2f(1 if u > ext.avg_a else 0))
         if one_class:
             # the average's intercept word in the slot's convention: offset_ = 1 - the averaged intercept
             var ab = FP(unsafe_from_address=ext.avg_b)

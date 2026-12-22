@@ -180,8 +180,8 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     # AVERAGED SGD AND EARLY STOPPING (lane w698, x_linear/sgd.mojo): ip[18..20], read once per fit; the variant
     # chosen once per problem. The average block of the result words (x_linear/sgd_loop_words.mojo `sgd_avg_word`)
     # holds problem c's running averages during the fit: its d weights at avg_base + 4 c d, its intercept at
-    # avg_base + 4 (P d + c); a warm start with the average (a partial_fit) seeds them from the start words' second
-    # half [averaged coef (P x d) | averaged intercept (P)] behind the first.
+    # avg_base + 4 (P d + c), its started word at avg_base + 4 (P d + P + c); a warm start with the average (a
+    # partial_fit) seeds the averages from the start words' second half [averaged coef (P x d) | averaged intercept (P)] behind the first.
     var avg_a = Int(ldi(ip, SGD_IP_AVG))
     var avg_u = max(Int(ldi(ip, SGD_IP_AVG_U)), 1)
     var n_val = Int(ldi(ip, SGD_IP_VAL))
@@ -243,7 +243,7 @@ def sgd_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
                     var v = ld(src, problems * d + c)
                     # (SGDOneClassSVM's start word is its averaged offset_ o: the averaged intercept 1 - o)
                     st(FP(unsafe_from_address=avg_b), 0, fs(Float32(1), v) if k == 1 else v)
-                ext = SgdExt(avg_w, avg_b, avg_a, avg_u, order, n_tr if es_on else n, n_val,
+                ext = SgdExt(avg_w, avg_b, avg_b + 4 * problems, avg_a, avg_u, order, n_tr if es_on else n, n_val,
                              Int(terms.unsafe_ptr()), val_den, k == 0)
             var a = _SgdProblem(
                 Int(x), Int(ys), n, d, loss, penalty, alpha, l1r, lr, eta0, power_t, eps, fit_intercept, max_iter,

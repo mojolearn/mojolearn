@@ -439,10 +439,12 @@ def sgd_ps_val_kernel(x: FP, lab: FP, swp: FP, order: IP, w: FP, ps: FP, act: IP
 
 
 def sgd_avg_res_kernel(avg: FP, avg_b: FP, res: FP, at: Int32, c0: Int32, pc: Int32, d: Int32, problems: Int32,
-                       one_class: Int32):
-    """The average block of the result words (x_linear/sgd_loop_words.mojo `sgd_avg_word`, [P x d | P] at `at`) for
+                       one_class: Int32, pt: IP, u_end: Int32, avg_a: Int32):
+    """The average block of the result words (x_linear/sgd_loop_words.mojo `sgd_avg_word`, [P x d | P | P] at `at`) for
     problems c0 .. c0 + pc - 1 from the running averages (avg: pc x d weights, avg_b: pc intercepts), a thread a
-    word; SGDOneClassSVM's intercept word is its offset_ = 1 - the averaged intercept (the host's words)."""
+    word; SGDOneClassSVM's intercept word is its offset_ = 1 - the averaged intercept (the host's words). The started
+    word is 1 when the problem's next sample count (u_end >= 0: the minibatch driver's; else the per-sample kernel's own
+    pt[cl]) is past the average's start avg_a."""
     var q = Int(block_idx.x) * SGD_END_TPB + Int(thread_idx.x)
     var dd = Int(d)
     var np = Int(pc)
@@ -453,6 +455,10 @@ def sgd_avg_res_kernel(avg: FP, avg_b: FP, res: FP, at: Int32, c0: Int32, pc: In
         var cl = q - np * dd
         var v = ld(avg_b, cl)
         st(res, Int(at) + Int(problems) * dd + Int(c0) + cl, fs(Float32(1), v) if one_class != 0 else v)
+    elif q < np * dd + 2 * np:
+        var cl = q - np * dd - np
+        var u = Int(u_end) if u_end >= 0 else Int(ldi(pt, cl))
+        st(res, Int(at) + Int(problems) * dd + Int(problems) + Int(c0) + cl, i2f(1 if u > Int(avg_a) else 0))
 
 
 # ------------------------------------------------ the epoch loop's activity words and criteria

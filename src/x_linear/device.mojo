@@ -2688,7 +2688,8 @@ struct _SgdMbEpochs(LoopStep, Movable):
             cx.enqueue_function[sgd_avg_res_kernel](
                 self.davg.unsafe_ptr(), self.davgb.unsafe_ptr(), self.dres.unsafe_ptr(), Int32(at), Int32(self.c),
                 Int32(1), Int32(self.d), Int32(self.problems), Int32(1 if self.one_class else 0),
-                grid_dim=_sgd_end_blocks(self.d + 1), block_dim=SGD_END_TPB,
+                self.dact.unsafe_ptr(), Int32(min(self.ae.avg_u0 + epochs * self.rows, 2147483647)),
+                Int32(self.ae.avg_a), grid_dim=_sgd_end_blocks(self.d + 2), block_dim=SGD_END_TPB,
             )
         return epochs
 
@@ -4006,7 +4007,8 @@ struct _SgdPsEpochs(LoopStep, Movable):
             cx.enqueue_function[sgd_avg_res_kernel](
                 self.davg.unsafe_ptr(), self.davgb.unsafe_ptr(), self.dres.unsafe_ptr(), Int32(at), Int32(0),
                 Int32(self.problems), Int32(self.d), Int32(self.problems), Int32(1 if self.one_class else 0),
-                grid_dim=_sgd_end_blocks(self.problems * self.d + self.problems), block_dim=SGD_END_TPB,
+                self.dpt.unsafe_ptr(), Int32(-1), Int32(self.ae.avg_a),
+                grid_dim=_sgd_end_blocks(self.problems * self.d + 2 * self.problems), block_dim=SGD_END_TPB,
             )
         cx.enqueue_copy(dst_ptr=res, src_buf=self.dres)
         cx.synchronize()

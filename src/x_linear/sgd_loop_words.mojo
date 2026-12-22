@@ -34,11 +34,12 @@ def sgd_result_words(problems: Int, d: Int, history_epochs: Int = 0, average: Bo
     """The SGD fit's result length: [coef | intercept | the tail], then, only when the fit keeps its history
     (store_history, lane w530-t11: the request's int word SGD_IP_HISTORY with `history_epochs` = max_iter), the
     history block `sgd_history_words(problems, history_epochs)`, then, only for an averaged fit (lane w698, the
-    request's SGD_IP_AVG), the average block [averaged coef (P x d) | averaged intercept (P)] (`sgd_avg_word`):
+    request's SGD_IP_AVG), the average block [averaged coef (P x d) | averaged intercept (P) | started (P)] (`sgd_avg_word`;
+    started 1 when problem c's sample count reached the average's start, else 0 and its average words are the start's):
     [coef | intercept] stay the last iterate, the words every route already writes."""
     var base = problems * d + problems + SGD_RESULT_TAIL
     var hist = sgd_history_words(problems, history_epochs) if history_epochs > 0 else 0
-    return base + hist + (problems * d + problems if average else 0)
+    return base + hist + (problems * d + 2 * problems if average else 0)
 
 
 def sgd_avg_word(problems: Int, d: Int, history_epochs: Int) -> Int:
