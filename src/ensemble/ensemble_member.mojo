@@ -11942,6 +11942,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
         var given = member_state_find(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
         var plan = given[].plan.copy()
+        if len(plan.params) == 0:
+            # (lane w695) a leaf state made by name keeps its NEW words in its record (`member_route` leaves the plan's
+            # empty: the note in `_set_bag_batched`), so the copy's NEW takes those: with the plan's empty
+            # words every FrozenEstimator of a LogisticRegression was refused "a logistic member takes ten parameters"
+            # (the first verify run, local-units-r9). Once per adoption
+            plan.params = given[].record.words.copy()
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
