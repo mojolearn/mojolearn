@@ -161,7 +161,34 @@ def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
     refused in the table's own words."""
     # lane w622: the section first, then the bound (its directory's count: one field load where the generated count
     # was a constant; `_section()` was the next call before, so a use does the same work)
+    return _estimator_in(_section(), index)
+
+
+def schema_kind_ref(family: Int, kind: Int, plain: Bool, mut found: Int) raises -> SchemaEstimatorPtr:
+    """The first schema estimator of member `family` and `kind` (with `plain`, the first that is no named constructor,
+    C56), read as `schema_estimator_ref` reads it; `found` its table index, -1 when none (the pointer is then null and
+    is never read). Audit w622a (Care, "No refactor adds cost on a hot path"): ONE section lookup serves the scan and
+    the estimator. The scanners of (family, kind) (core/member_host_door.mojo `member_host_attribute_state`, once per
+    state-valued attribute read; core/member_state_ops.mojo `member_state_schema_of`, once per function state output)
+    read the generated count and digits at no lookup and then took the estimator (one lookup); lane w622 made them
+    ask the directory first (a second lookup per call in a split library). Here they pay the one lookup they paid,
+    and the scan reads the section's directory digits as the generated index's were read: nothing in the loop but
+    the digits (and, with `plain`, the matching estimators' kept words, as the old loop's `schema_estimator_ref`)."""
     var section = _section()
+    var d = section[].directory
+    found = -1
+    for i in range(d.count):  # small-loop(the schema's estimators, once per question)
+        if d.family_at(i) != family or d.kind_at(i) != kind:  # the directory's digits: nothing is decoded
+            continue
+        var e = _estimator_in(section, i)
+        if not plain or e[].constructs < 0:
+            found = i
+            return e
+    return SchemaEstimatorPtr(unsafe_from_address=0)
+
+
+def _estimator_in(section: _SectionPtr, index: Int) raises -> SchemaEstimatorPtr:
+    """`schema_estimator_ref`'s body over a section the caller already holds (no second lookup)."""
     if index < 0 or index >= section[].directory.count:
         raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")  # the table's words
     var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()) + index

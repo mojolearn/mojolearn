@@ -279,7 +279,7 @@ from core.member_sequence_steps import (
 )
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
-from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
+from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
@@ -4822,16 +4822,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     # model's fitters_ are CoxPHFitter states of family SURVIVAL)
     var family = a.state_family if a.state_family >= 0 else plan.family
     # the schema estimator of (family, kind): the class the new state is (one pass over the kept table, once per read)
+    # (audit w622a: the scan and the estimator under ONE section lookup, as the old code paid one: the scan read the
+    # generated digits at no lookup and then `schema_estimator_ref`; core/member_schema_cache.mojo `schema_kind_ref`)
     var found = -1
-    var d = schema_directory()  # lane w622: once, before the pass (the pass reads its digits as before)
-    for i in range(d.count):  # small-loop(the schema's estimators, once per read)
-        if d.family_at(i) == family and d.kind_at(i) == kind:  # the directory's words: nothing is decoded
-            found = i
-            break
+    var made_at = schema_kind_ref(family, kind, False, found)
     if found < 0:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " names member kind " + String(kind)
             + ", which no schema estimator of its family is")
-    ref made_e = schema_estimator_ref(found)[]
+    ref made_e = made_at[]
     var new_plan = member_route(made_e.family, made_e.kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
     var made = _new_made(found, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)

@@ -108,10 +108,8 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE  # `member_seed_elsewhere`
 from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.seam_trees import seam_explain_publish_late
-# lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index
-# (`member_state_schema_of` decodes only the estimators of the family and kind it looks for)
-# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
-from core.member_schema_directory_source import schema_directory
+# (lane w55-schema-tables: `member_state_schema_of` decodes only the estimators of the family and kind it looks for;
+# audit w622a: it reads them through core/member_schema_cache.mojo `schema_kind_ref`, no list compiled here)
 from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
@@ -131,7 +129,7 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.seam_meta import seam_meta_fitted_clone
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
-from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_cache import schema_estimator_ref, schema_kind_ref
 from core.member_present import member_present_take_y_matrix, member_present_y_role
 from core.member_present import member_present_take_text_objects  # lane w14-core item 1
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
@@ -1568,14 +1566,12 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
 def member_state_schema_of(family: Int, kind: Int) raises -> Int:
     """The schema estimator of `family` and `kind` that is not a named constructor (C56), -1 none: what a function's
     "state" output makes when the generator gave no index. A scan of the schema table, once per such state output."""
-    var d = schema_directory()  # lane w622: once, before the scan (the scan reads its digits as before)
-    for i in range(d.count):  # small-loop(the schema's estimators, once per function state output)
-        if d.family_at(i) != family or d.kind_at(i) != kind:  # the directory's words: nothing is decoded
-            continue
-        ref e = schema_estimator_ref(i)[]
-        if e.constructs < 0:
-            return i
-    return -1
+    # audit w622a: the scan under ONE section lookup (core/member_schema_cache.mojo `schema_kind_ref`): the old loop read
+    # the generated digits at no lookup and took one `schema_estimator_ref` per matching estimator; lane w622 added a
+    # directory lookup before it. Now one lookup in all, none in the loop
+    var found = -1
+    _ = schema_kind_ref(family, kind, True, found)
+    return found
 
 
 def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: Int, plan: MemberPlan,
