@@ -706,11 +706,15 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
     elif code == LAYER_EMBEDDING:
         out.append(".weight")
     elif code == LAYER_ATTENTION:
-        out.append(".q_weight")
-        out.append(".k_weight")
-        out.append(".v_weight")
-        out.append(".o_weight")
+        # lane w677 (S6): Sequential.attention (grouped-query, rotary, causal) has no PyTorch module; its projections
+        # take the names Hugging Face's attention of that form gives them (LlamaAttention's q_proj / k_proj / v_proj /
+        # o_proj, bias-free nn.Linear: '.q_proj.weight' ...); were '.q_weight' .. '.o_weight'
+        out.append(".q_proj.weight")
+        out.append(".k_proj.weight")
+        out.append(".v_proj.weight")
+        out.append(".o_proj.weight")
     elif code == LAYER_RECURRENT:
+        # (lane w677: PyTorch's '_l<k>' / '_l<k>_reverse' follows each name: the record's suffix, state_dict's keys)
         out.append(".weight_ih")
         out.append(".weight_hh")
         out.append(".bias_ih")
