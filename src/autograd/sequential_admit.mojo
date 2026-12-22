@@ -608,7 +608,7 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         return _rec(code, 0, 0, 0.0, List[Int](length=6, fill=0))
     if name == "linear":
         if not _is_int(o[0]) or _int(o[0]) < 1:
-            raise Error("ValueError: units must be a positive integer")
+            raise Error("ValueError: out_features must be a positive integer")
         return _rec0(SEQ_LINEAR, _int(o[0]), _bool_word(o[1]), 0.0)
     if name == "layer_norm":
         if not _gt(o[0], 0.0):
@@ -1272,13 +1272,13 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     # ---- the kinds of 0.9.0 (the door's `_sequential_add_named` branches, in its order)
     if name == "linear":
         var t = SeqKindDefaults(SEQ_LINEAR, False)
-        t.req("units")
+        t.req("out_features")  # lane w640 (S4): PyTorch's name (was units)
         t.opt("bias", _v_bool(True))
         return t^
     if name == "layer_norm":
         return _row_one(SEQ_LAYER_NORM, False, "eps", _v_float(1e-5))
     if name == "dropout":
-        return _row_required(SEQ_DROPOUT, False, "p")
+        return _row_one(SEQ_DROPOUT, False, "p", _v_float(0.5))  # lane w640 (S4): PyTorch's default p=0.5
     if name == "residual":
         return _row_one(SEQ_RESIDUAL, False, "source", _v_int(-1))
     if name == "reshape":
