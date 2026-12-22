@@ -376,6 +376,26 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   writes its outputs into it (L9: the container is wrapped once per run, `as_single_cell_data` /
   `sce_as_single_cell_data`, and packaged back once) is it the one source of what the object holds; then `describe`
   replaces both hand-written descriptions with no added work.
+  WRITTEN by lane w657 (2026-12-23): `adapters.single_cell.run(function, arguments, container, *,
+  container_type='anndata', modalities=None)` (core/schema/functions/single_cell.json; table
+  mojolearn.single_cell.run.v1, formats/single_cell_exec.mojo, routed by formats/function_rows_single_cell.mojo):
+  the container resolved once, described by `scd_describe`, planned by `single_cell_plan_build` (the plan's node read
+  in place; the table rows now name their `inputs` and `array_keywords`), every read in place (CSR / CSC as the
+  sparse descriptor over the container's parts), the ONE call through the library's own C functions (the published
+  entries of core/verify_c.mojo, `mojolearn_function_find` added as entry 22), every output moved into the container;
+  the answer is three TEXT lists `slots`, `keys`, `forms`. Python (`adapters/anndata.py`, `mudata.py`) and R
+  (`single_cell.R`) wrap and package only; their interpreters and descriptions are deleted. `single_cell_plan` stays
+  as the description of a run (its lanes judge the plan's decisions). Verify: identity.single-cell-run.{normalize-log,
+  pca,neighbors} with the fault arms formats-run-wrong-key / -wrong-layer; member case
+  capi/tests/member_cases_single_cell_run.json (values worked by hand). AUDITED by lane w657a (2026-12-23): a step
+  lends ONLY the elements it reads (the plan's new `reads`; the adapters describe their object, keys and flags only,
+  call single_cell_plan once and pass the description to run as `contents=`): Python borrows every array it lends
+  and joins the gene names once per var index, only for a step that reads them; R borrows (copy = FALSE, the lent
+  objects held by sce_run until packaged), a dgCMatrix assay as its own arrays and a dense assay as the cells x genes
+  values it already is (SingleCellData.set's flat form with shape). tl.scvi exposed; the TEXTS list and task count
+  one body each (single_cell_names); write_h5ad writes nothing for a None in uns; the cross-language state case runs
+  pp.normalize_total on layers['counts'] in all ten languages. highly_variable_ stays int32 0 / 1 words
+  (prep.json:1450 "as": "I32", the fit's block layout): its bool form is the run's `_as_bool`, one pass.
 - L10 the single-cell operations on the container in every language (generated) and the workflow case of L5 run in
   each language's verify.
 

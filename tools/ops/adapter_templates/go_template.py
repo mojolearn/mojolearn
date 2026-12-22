@@ -3380,7 +3380,8 @@ def _xl_states_go(plans):
         # the function's option of one core value, given a Go expression of a string or of the model
         r = fns[path]
         gotype = _go_option_type(r["params"][core])
-        if core == "adata":
+        if core in ("adata", "container"):
+            # the model itself (write_h5ad's adata; lane w657a: adapters.single_cell.run's container)
             return "mojolearn.%s(%s)" % (r["options"][core], expr)
         return "mojolearn.%s(%s)" % (r["options"][core], expr if gotype == "string" else "mojolearn.Str(%s)" % expr)
 
@@ -3392,12 +3393,13 @@ def _xl_states_go(plans):
     for c in states:
         out.append("\t// %s" % c["case"])
         if c["form"] == "h5ad":
-            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")
+            need = ("adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")
             if any(p not in fns for p in need) or "SingleCellData" not in classes or \
                     any(k not in fns[need[0]]["options"] for k in ("filepath", "adata")) or \
-                    "path" not in fns[need[1]]["options"]:
-                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad or "
-                                                       "SingleCellData of these options"))
+                    "path" not in fns[need[1]]["options"] or \
+                    any(k not in fns[need[2]]["options"] for k in ("function", "arguments", "container")):
+                cross_language.GAPS.append((c["case"], "the Go adapter writes no write_h5ad, read_h5ad, "
+                                                       "adapters.single_cell.run or SingleCellData of these options"))
                 continue
             m_set, m_get = methods["SingleCellData"]["set"], methods["SingleCellData"]["get"]
             n_arrays = len(m_set.get("arrays") or [])
@@ -3418,6 +3420,11 @@ def _xl_states_go(plans):
                 body += ["\t\t\tif err := d.%s(%s); err != nil {" % (go_method_name(m_set), ", ".join(
                     [_go_array(dtype, (rows, cols), data)] + ["nil"] * (n_arrays - 1) + [given[r] for r in required])),
                          "\t\t\t\treturn nil, err", "\t\t\t}"]
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            body += ["\t\t\tif _, err := mojolearn.%s(%s, %s, %s); err != nil {" % (
+                fns[need[2]]["go"], option(need[2], "function", go_str(c["step"]["function"])),
+                option(need[2], "arguments", go_str(c["step"]["arguments"])), option(need[2], "container", "d")),
+                     "\t\t\t\treturn nil, err", "\t\t\t}"]
             body += ["\t\t\tif _, err := mojolearn.%s(%s, %s); err != nil {" % (
                 fns[need[0]]["go"], option(need[0], "filepath", "path"), option(need[0], "adata", "d")),
                      "\t\t\t\treturn nil, err", "\t\t\t}",
