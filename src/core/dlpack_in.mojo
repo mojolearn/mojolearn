@@ -34,6 +34,7 @@ CARE: once per array per public call (a handful of word reads, at most eight axe
 from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admission_item_bytes
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
 from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
+from core.text_utf8 import text_admitted  # lane w687: an array's name in a refusal of the direct form
 
 #: capi MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE, restated: that module imports this
 #: one's neighbours)
@@ -83,7 +84,7 @@ def _device_words(device_type: Int) -> String:
             + "kDLROCMHost) and CUDA / ROCm device memory")
 
 
-def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
+def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int, device_ok: Bool = True) raises:
     """The DLPack tensor at `managed` described into the 22 words at `dst` (module note): a `mojolearn_strided` for a
     host tensor, a `mojolearn_device_array` for a CUDA / ROCm one. `info` (4 int64 words): [0] the dtype word to pass
     with the descriptor (MOJOLEARN_LAYOUT_STRIDED, or MOJOLEARN_LAYOUT_DEVICE | dtype), [1] 1 when the tensor may be
@@ -128,6 +129,13 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     var vendor = VENDOR_CUDA if (device_type == 2 or device_type == 13) else (VENDOR_HIP if device_type == 10 else -1)
     if not host and vendor < 0:
         raise Error("TypeError: a DLPack tensor on " + _device_words(device_type))
+    if not host and not device_ok:
+        # lane w687 (ABI 17): the exported description is the HOST form only (a function's array, which its caller
+        # sizes before the call); a device tensor goes to a member call as itself (MOJOLEARN_LAYOUT_DLPACK), where the
+        # core describes it and keeps the device record to itself
+        raise Error("TypeError: a DLPack tensor on a CUDA / ROCm device is given to a call as itself, its address "
+            + "with MOJOLEARN_LAYOUT_DLPACK where the array goes (a Program's run reads it device to device); "
+            + "mojolearn_dlpack_describe describes host tensors only")
     var words = _I64P(unsafe_from_address=dst)
     var count = 1
     var span = 1  # lane w461: the compact strides' product below (an extent 0 counted as 1)
@@ -205,7 +213,7 @@ def _c_name(keys: Int, i: Int) -> String:
             while src[k] != 0 and k < 256:  # small-loop(the bytes of one array name, at most 256 in a refusal)
                 bytes.append(src[k])
                 k += 1
-            return String(unsafe_from_utf8=bytes)
+            return text_admitted(bytes^)
     return "array " + String(i)
 
 
@@ -298,8 +306,8 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
         var word = Int(low.dtype_copy[i])
         if word < 0 or (word & DLPACK_LAYOUT_DLPACK) == 0:
             continue
-        var what = _c_name(keys, i) if (word & ~(DLPACK_LAYOUT_DLPACK | DLPACK_VERSIONED | _DLPACK_ARRAY_INOUT)) != 0 else String("")
-        _direct_word_check(word, what)
+        if (word & ~(DLPACK_LAYOUT_DLPACK | DLPACK_VERSIONED | _DLPACK_ARRAY_INOUT)) != 0:
+            _direct_word_check(word, _c_name(keys, i))  # (raises: the name built on the refusal only)
         var managed = low.ptr_copy[i]
         if managed == 0:
             continue  # an absent optional array stays absent (NULL)

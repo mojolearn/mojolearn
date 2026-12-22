@@ -336,6 +336,8 @@ comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
 from core.dlpack_in import dlpack_describe, dlpack_free
+# lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here
+from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -1825,17 +1827,55 @@ def mojolearn_member_used(family: Int, state: Int, device: Int, vendor: Int, mod
 #|                              int64_t n_keywords, const char *const *keywords, const int64_t *kinds,
 #|                              const double *numbers, const int64_t *integers, const char *const *texts,
 #|                              const double *const *tuples);
+struct _CallArrays(Movable):
+    """Lane w687 (ABI 17; core/dlpack_in.mojo "THE DIRECT FORM"): a member call's X, y, sample_weight and array block
+    as its readers see them, each DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) lowered ONCE by the entry into a description
+    this value owns; the caller's own words for every other argument (nothing copied, nothing allocated: empty lists).
+    A refusal of a tensor is kept in `refusal` and answered by the entry before its body. The entry names the value
+    again after its body (`kept`), so the descriptions outlive every reader, on every path. CARE: once per call, three
+    compares plus one per block array for a call with no DLPack tensor."""
+    var x: DLPackOne
+    var y: DLPackOne
+    var w: DLPackOne
+    var block: DLPackLowered
+    var refusal: String
+
+    def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
+                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int):
+        self.x = DLPackOne(x, x_dtype)
+        self.y = DLPackOne(y, y_dtype)
+        self.w = DLPackOne(weights, weights_dtype)
+        self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
+        self.refusal = String()
+        try:
+            self.x = dlpack_lower_one(x, x_dtype, "X")
+            self.y = dlpack_lower_one(y, y_dtype, "y")
+            self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight")
+            self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+        except error:
+            self.refusal = String(error)
+
+    def kept(self) -> Int:
+        """Names every description after the call that read it (Mojo frees a value at its last use)."""
+        return len(self.x.words) + len(self.y.words) + len(self.w.words) + len(self.block.words)
+
+
 @export
 def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
                          y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int, weights_len: Int,
                          weights_dtype: Int, classes: Int, flags: Int, fit_output: Int, dst: Int, dst_rows: Int,
                          dst_cols: Int, dst_dtype: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int,
                          integers: Int, texts: Int, tuples: Int) abi("C") -> Int:
+    var given = _CallArrays(x, x_dtype, y, y_dtype, weights, weights_dtype, 0, 0, 0, 0, 0, 0)  # lane w687: DLPack lowered
+    if given.refusal.byte_length() > 0:
+        return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _member_fit_locked(family, state, x, rows, cols, x_dtype, y, y_rows, y_cols, y_dtype, weights,
-                                weights_len, weights_dtype, classes, flags, fit_output, dst, dst_rows, dst_cols,
-                                dst_dtype, n_keywords, keywords, kinds, numbers, integers, texts, tuples, lock)
+    var rc = _member_fit_locked(family, state, given.x.data, rows, cols, given.x.word, given.y.data, y_rows, y_cols,
+                                given.y.word, given.w.data, weights_len, given.w.word, classes, flags, fit_output, dst,
+                                dst_rows, dst_cols, dst_dtype, n_keywords, keywords, kinds, numbers, integers, texts,
+                                tuples, lock)
     lock.give()
+    _ = given.kept()
     return rc
 
 
@@ -10282,11 +10322,12 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 #| int64_t mojolearn_dlpack_describe(const void *managed, int64_t flags, int64_t *descriptor, int64_t *info);
 @export
 def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
-    """A DLPack tensor described into the 22 words every array path reads (core/dlpack_in.mojo `dlpack_describe`):
-    a host tensor a `mojolearn_strided`, a CUDA / ROCm one a `mojolearn_device_array`; info[0] the dtype word to pass.
+    """A HOST DLPack tensor described into the `mojolearn_strided` every array path reads (core/dlpack_in.mojo
+    `dlpack_describe`); info[0] the dtype word to pass. Lane w687 (ABI 17): a CUDA / ROCm tensor is refused here in
+    words: it is given to a member call as itself (MOJOLEARN_LAYOUT_DLPACK), and the device record is the core's own.
     Borrowed: nothing copied, nothing released. Any thread."""
     try:
-        dlpack_describe(managed, flags, descriptor, info)
+        dlpack_describe(managed, flags, descriptor, info, False)
         return CAPI_OK
     except error:
         return _refused(String(error))
