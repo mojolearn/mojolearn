@@ -636,6 +636,21 @@ def _texts(data: Int, count: Int) -> String:
     return out^
 
 
+def _column_texts(data: Int, offsets: Int, width: Int, count: Int) -> String:
+    """' texts=a|b|..' of a TEXT COLUMN's `count` values (lane w663): value k is the bytes [offsets[k], offsets[k + 1])
+    at `data`, the offsets int32 (`width` 4) or int64 (8)."""
+    var out = String(" texts=")
+    for i in range(count):  # small-loop(the values of one column value)
+        var lo = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=offsets)[i]) if width == 8 else Int(
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=offsets)[i])
+        var hi = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=offsets)[i + 1]) if width == 8 else Int(
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=offsets)[i + 1])
+        if i > 0:
+            out += "|"
+        out += _esc_at(data + lo, hi - lo)
+    return out^
+
+
 def _shape_text(rank: Int, ext: List[Int]) -> String:
     var out = " rank=" + String(rank) + " shape="
     for a in range(rank):  # small-loop(the axes)
@@ -994,6 +1009,13 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
         out += " count=" + String(integer)
         if text != 0:
             out += _texts(text, integer)
+    elif kind == H_VALUE_TEXT_COLUMN:
+        # lane w663 (task L2): a TEXT COLUMN, offsets + bytes (texts[i] the bytes, tuples[i] the offsets, numbers[i]
+        # their width): recorded as the values it holds, the same ' texts=a|b|..' a TEXTS value shows, so a forms case
+        # reads what the adapter laid out whichever kind carried it
+        out += " count=" + String(integer) + " width=" + _number(number)
+        if integer > 0 and text != 0 and tuple != 0:
+            out += _column_texts(text, tuple, Int(number), integer)
     elif kind == H_VALUE_BYTES:
         out += " count=" + String(integer) + " lengths="
         if handle != 0:

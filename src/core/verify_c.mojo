@@ -137,6 +137,7 @@ comptime VERIFY_C_OK = 0  # CAPI_OK
 comptime VERIFY_C_NOTICED = 3  # CAPI_NOTICED: a success that left a warning
 comptime VERIFY_C_VALUE_INTEGERS = 11  # CAPI_VALUE_INTEGERS
 comptime VERIFY_C_VALUE_TEXTS = 12  # CAPI_VALUE_TEXTS
+comptime VERIFY_C_VALUE_TEXT_COLUMN = 19  # CAPI_VALUE_TEXT_COLUMN (lane w663, L2)
 comptime VERIFY_C_VALUE_TREE = 16  # CAPI_VALUE_TREE
 comptime VERIFY_C_VALUE_BYTES = 15  # CAPI_VALUE_BYTES
 comptime VERIFY_C_VALUE_BOOLS = 128  # CAPI_VALUE_BOOLS
@@ -462,6 +463,18 @@ struct _CNamed(Movable):
         self.text_store.append(bytes^)
         return at
 
+    def _column_offsets(mut self, items: List[String]) -> Int:
+        """Lane w663 (task L2): the int64 offsets of `items` as a TEXT COLUMN's (`len(items)` + 1 of them, the first 0,
+        each item's bytes after the one before: the bytes `_texts(items, False)` lays out), kept for the call."""
+        var words = List[UInt8](length=8 * (len(items) + 1), fill=UInt8(0))
+        var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+        var at = 0
+        for k in range(len(items)):  # small-loop(the items of one value, once per call)
+            p[k] = Int64(at)
+            at += items[k].byte_length()
+        p[len(items)] = Int64(at)
+        return self._keep_bytes(words^)
+
     def _texts(mut self, items: List[String], nul: Bool) -> Int:
         """Items back to back, each followed by a NUL (`nul`: a TEXTS value, a TREE's node texts) or not (BYTES, read
         by their lengths), in one buffer sized once."""
@@ -537,9 +550,14 @@ struct _CNamed(Movable):
             integer = v.integer  # the exact int64 (a BOOL is decoded from its number, 1.0 / 0.0)
         elif kind == SCHEMA_VALUE_TEXT:
             if len(v.texts) > 0:
-                kind = VERIFY_C_VALUE_TEXTS  # a list of texts: its items NUL-ended back to back
+                # lane w663 (task L2): a list of texts as every adapter sends one now, ONE TEXT COLUMN (the bytes back
+                # to back, int64 offsets, width 8); a C caller's TEXTS form is the C replay's (capi/tests/
+                # function_smoke.c), so both forms reach the core
+                kind = VERIFY_C_VALUE_TEXT_COLUMN
                 integer = Int64(len(v.texts))
-                text = self._texts(v.texts, True)
+                number = 8.0
+                text = self._texts(v.texts, False)
+                tuple_at = self._column_offsets(v.texts)
             else:
                 text = self._keep_bytes(_c_text(v.text))
         elif kind == SCHEMA_VALUE_NUMBERS:
