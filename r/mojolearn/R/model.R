@@ -966,6 +966,9 @@ held_params <- function(model) {
   # "arrays_named" list keeps the caller's names (a ragged X's items first, each keyed "X")
   keys <- rep("X", length(ragged))
   arrays <- ragged
+  # lane w646 (method parity): the call's own copies of the caller's arrays a method writes in place (rich$returns:
+  # zero_grad's grads, an optimizer step's params), RETURNED after the call (R's copy-on-modify idiom)
+  written <- list()
   for (a in rich$arrays) {
     if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
@@ -1007,10 +1010,18 @@ held_params <- function(model) {
       # never written (R values are copy-on-modify). The core converts a float64 gradient once where the step writes
       # nothing into it and refuses it where max_norm clips in place; R rounds nothing
       items <- if (is.list(v) && !is.data.frame(v)) unname(v) else list(v)
+      # lane w646 (method parity; was LEFT "R writes no caller's array in place"): an array the method RETURNS
+      # (rich$returns: the method's whole effect is on the caller's arrays) goes as the call's own float32 copy, which
+      # the core writes in place, and that copy is the call's answer: R's doubles converted once by as_float32 (the
+      # core writes float32 in place, never R's doubles), a mojolearn_float32 copied once (.ml_own_inout). One copy
+      # per array per call, which R's copy-on-modify requires; nothing for a method without rich$returns
+      returned <- a$name %in% rich$returns
+      owned <- lapply(items, function(p) {
+        if (returned && !inherits(p, "mojolearn_float32")) as_float32(p) else .ml_own_inout(p)
+      })
+      if (returned) written[[a$name]] <- if (is.list(v) && !is.data.frame(v)) owned else owned[[1L]]
       keys <- c(keys, rep(a$name, length(items)))
-      arrays <- c(arrays, lapply(items, function(p) {
-        .ml_held_array(.ml_own_inout(p))
-      }))
+      arrays <- c(arrays, lapply(owned, .ml_held_array))
       next
     }
     if (isTRUE(rich$arrays_named) && is.list(v)) {
@@ -1088,6 +1099,12 @@ held_params <- function(model) {
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
+  }
+  if (length(written) > 0L) {
+    # lane w646 (method parity): the arrays the core wrote (rich$returns) are the answer, R's idiom for an in-place
+    # method (`grads <- zero_grad(opt, grads)`): one array itself, else a named list beside the call's other outputs
+    values <- c(values, written)
+    return(if (length(values) == 1L) values[[1L]] else values)
   }
   if (length(values) == 0L) {
     if (any(vapply(outs, function(o) o$kind == "self", logical(1)))) {
