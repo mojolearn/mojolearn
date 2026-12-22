@@ -490,5 +490,29 @@ well as the clustering ones. The table's rows say which test judges each name.
   CagraIndex's GPU arm (coverage-x_ann-abi, out_f32_to) is read as reaching its search output, which the first fault run
   confirms or refutes.
 
-**Units not started: decomposition (25), prepsel (25), metricsfn (11): 61 names left.** References of the 27 linear and 25
+**Audit w668a (2026-12-23, same branch): 27 of 30 judged, 3 recorded with a reason, 0 left.** Every one of the 25 answers
+was worked again in exact fractions against the product's code (OPTICS through x_cluster/optics.mojo `kth` with the row
+itself counted and optics_init_kernel's -1 predecessors; PageRank through `_pr_rowsum`, `_pr_vectors`, `pr_step_csr` and
+`_pr_iterate`'s stop at sum |x' - x| < n tol, its self-loops admitted by cluster/graph_member.mojo `_graph`; Louvain's
+coloured moves through `lv_move_item`, whose equal gains keep a node in its own community whatever the colour order,
+`_lv_renum`'s rank numbering; PhenoGraph's kNN without the query and `_sr_key`'s size-then-id order; LOF, KNNImputer's
+tie mean, the kernel approximation, KDE, OneClassSVM's libsvm start, KernelPCA's centering, the radius-0 batch SOM from
+every one of its 16 possible starts, DiffusionMap's T - I order and the CAGRA seeds (t * n) // n_seeds): no expected
+value changed, and no fixture is one the product refuses (SpectralEmbedding: 2 eigenpairs of 3 rows, the direct
+decomposition; DiffusionMap: ncv 4 of 6; IVF and CAGRA: n_lists, degrees and seeds within the members' rules).
+Defects fixed: (1) Harmony and SVGP gained judged tests, their recorded reasons being wrong: with one batch level the
+batch coefficient of harmony's ridge solve is exactly 0 on four rows (`identity.judged.harmony`, embedding_ = X at
+tolerance 0), and SVGP's fit is the closed-form variational optimum, no optimizer (`identity.judged.svgp`); (2) four
+arms whose effect on the judged answer was not worked or not reached are joined by worked ones (block `# ---- audit
+w668a`): DiffusionMap's density over q_r + q_c (second eigenvalue 0.8337), SpectralEmbedding on the plain Laplacian
+(+-0.2113 at the centre; its CPU twin), CAGRA's search distance from 1 (coverage-x_ann-abi only swaps two graph words on
+the CPU column, which a search seeded at every row does not see, so that row no longer names the test), and IVFIndex's
+GPU twin is the existing post090-ivf-distance-gpu; Harmony's intercept penalized and SVGP's noise doubled arm the new
+tests; (3) the "tamper" marks of the four one-call lanes were redundant (a lane's tamper already moves its first call's
+first array) and are gone. PAGA, PolynomialCountSketch and SkewedChi2Sampler keep their reasons, each challenged in its
+table row with the exact obstacle (PAGA: core/verify_c.mojo:1074 refuses a CSR container, and the single-cell route's
+CSR elements are digested only; the sketch's one draw-free answer is the zero row; SkewedChi2's log(x + c) = 0 still
+leaves cos(b)).
+
+**Units not started: decomposition (25), prepsel (25), metricsfn (11): 61 names left.** References of the 27 linear and 27
 cluster new tests are owed (recorded at the release).
