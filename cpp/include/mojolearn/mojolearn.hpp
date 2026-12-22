@@ -4175,10 +4175,27 @@ public:
         require();
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
-        Outputs out = detail::read_result(kept.handle);
+        // (lane w646b audit: the RESULT's ONE read, then its form, as present() reads it: a state form's NEW states are
+        // the int64 field "@handles" names (else the attribute's own) beside "family", owned at once by adopted_states
+        // and ridden on that field's entry; was read_result alone, which adopts only ESTIMATOR-dtype fields, so an
+        // int64 handle field came back as numbers and its states were never freed)
+        const detail::ResultRead read = detail::read_whole(kept.handle);
+        const std::int64_t *form = read.form;
+        if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
+            form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+            Outputs out = detail::read_result(read, false);
+            for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
+                if (!e.states) continue;
+                for (detail::Adopted &s : *e.states) s.lent = lent_;  // small-loop(the field's few models)
+            }
+            return out;
+        }
+        std::string handles = read.text("@handles");
+        if (handles.empty()) handles = name;
+        auto states = std::make_shared<std::vector<detail::Adopted>>(adopted_states(read, handles));
+        Outputs out = detail::read_result(read, true);
         for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
-            if (!e.states) continue;
-            for (detail::Adopted &s : *e.states) s.lent = lent_;  // small-loop(the field's few models)
+            if (e.name == handles) e.states = states;
         }
         return out;
     }
@@ -5583,7 +5600,12 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     {
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
-        states = adopted_states(detail::read_whole(kept.handle), name);
+        // (lane w646b audit: the handles' field is the one "@handles" names, else the attribute's own, as present()
+        // and Rust's attr reads take it; was the attribute's own name only)
+        const detail::ResultRead read = detail::read_whole(kept.handle);
+        std::string handles = read.text("@handles");
+        if (handles.empty()) handles = name;
+        states = adopted_states(read, handles);
     }
     std::vector<Estimator> out;
     out.reserve(states.size());

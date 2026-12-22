@@ -1338,6 +1338,16 @@ def _family_of(class_name: String) raises -> Int:
 # DATETIME_F64 and an ESTIMATOR's handle word, so an attribute of those dtypes was read into a buffer too small for it)
 
 
+def _handles_field(fields: NamedOutputs, name: String) raises -> String:
+    """The int64 field holding a state RESULT's handles: the one "@handles" names (core/member_result.mojo
+    member_result_form), else the attribute's own name (ABI 10's rule). Once per attribute read."""
+    if fields.has(String("@handles")):
+        var named = fields.texts(String("@handles"))
+        if len(named) > 0 and named[0].byte_length() > 0:
+            return named[0].copy()
+    return name.copy()
+
+
 struct AttributeAnswer(Movable):
     """A RESULT-VALUED attribute read once (Member.attribute_answer): `fields`, its fields by name (NamedOutputs'
     readers: `names`, `f64`, `ints`, `text`, `count`), and, when the RESULT holds fitted estimators (its "family"
@@ -1349,11 +1359,14 @@ struct AttributeAnswer(Movable):
     var families: List[Int64]
 
     def __init__(out self, var fields: NamedOutputs, name: String) raises:
-        # (the two word fields from the RESULT's one read, no call: as Member.attribute_state reads them)
+        # (the two word fields from the RESULT's one read, no call: as Member.attribute_state reads them). Lane w646b
+        # audit: the handles are the int64 field "@handles" names (core/member_result.mojo member_result_form: the
+        # attribute's own field, else the ONE int64 / ESTIMATOR field beside "family"), as C++'s present() and Rust's
+        # attr reads take it; a RESULT with no "@handles" (form VALUE / FIELDS) holds no states
         var handles = List[Int64]()
         var families = List[Int64]()
-        if fields.has(String("family")):
-            handles = fields._i64(name)
+        if fields.has(String("family")) and fields.has(String("@handles")):
+            handles = fields._i64(_handles_field(fields, name))
             families = fields._i64(String("family"))
         self.fields = fields^
         self.handles = handles^
@@ -2115,8 +2128,9 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         var answer = NamedOutputs(0.0, Int(out[0]))
-        # (lane fields-form: both word fields from the answer's one read, no call)
-        var handles = answer._i64(name)
+        # (lane fields-form: both word fields from the answer's one read, no call; lane w646b audit: the handles' field
+        # is the one "@handles" names, else the attribute's own, as AttributeAnswer and C++ / Rust read it)
+        var handles = answer._i64(_handles_field(answer, name))
         var families = answer._i64(String("family"))
         var take = 0 if item < 0 else item
         if take >= len(handles) or take >= len(families):

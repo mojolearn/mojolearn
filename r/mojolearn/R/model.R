@@ -1019,7 +1019,12 @@ held_params <- function(model) {
       owned <- lapply(items, function(p) {
         if (returned && !inherits(p, "mojolearn_float32")) as_float32(p) else .ml_own_inout(p)
       })
-      if (returned) written[[a$name]] <- if (is.list(v) && !is.data.frame(v)) owned else owned[[1L]]
+      if (returned) {
+        # (lane w646b audit: the list made here, once, by the first returned array: `[[<-` on NULL makes an atomic
+        # vector, not a list, for a value of length 0 or 1, so an empty array's raw bytes were not kept as one item)
+        if (is.null(written)) written <- list()
+        written[[a$name]] <- if (is.list(v) && !is.data.frame(v)) owned else owned[[1L]]
+      }
       keys <- c(keys, rep(a$name, length(items)))
       arrays <- c(arrays, lapply(owned, .ml_held_array))
       next
