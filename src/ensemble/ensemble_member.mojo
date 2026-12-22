@@ -11832,7 +11832,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             _expand(slot, count)
         elif _rfe_kind(slot[].kind):
             # lane w696b: AN RFE KIND'S FITTED PLANS ARE ITS FINAL ESTIMATOR'S ALONE, as its fits keep them (`_rfe_keep`;
-            # `_fit_sfs`'s none), not the plans it was admitted with: a RFECV / SequentialFeatureSelector made by name
+            # `_fit_sequential`'s none), not the plans it was admitted with: a RFECV / SequentialFeatureSelector made by name
             # is admitted with its cross-validation carrier beside its estimator (two plans), so the completing import
             # counted two plans against RFECV's one state and SequentialFeatureSelector's none and refused every saved
             # one ("a meta member import needs its nested states"). One plan copied, once per restore
