@@ -332,7 +332,10 @@ def _attribute_case(name, target, attribute, plans):
             and not x.get("dtype_from_block") and not x.get("state")
 
     if a.get("compose"):
-        fields = [(f, attrs[src]) for f, src in a["compose"]["fields"] if src in attrs and dense(attrs[src])]
+        # (its FLOAT fields only: R and MATLAB hold no int64, so an integer field would reach `digest` in another dtype
+        # in two languages; a float32 / float64 field is held exactly in all ten)
+        fields = [(f, attrs[src]) for f, src in a["compose"]["fields"] if src in attrs and dense(attrs[src])
+                  and (attrs[src].get("as") or attrs[src].get("dtype")) in ("F32", "F64")]
         if not fields:
             return None, "composed attribute %s has no dense numeric field" % attribute
         names = [f for f, _src in fields]

@@ -2463,6 +2463,20 @@ def cross_language_r(plans):
         "    if (!is.null(method)) {", "      part <- method",
         "      answer_line(name, method, call(m, X), dtype)", "    }",
         "  }, error = function(e) refused(name, part, e))", "}", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (attribute(), the core's one
+        # attribute answer: a dense attribute its value, a composed one a list of its fields by Python name)
+        "attribute_case <- function(name, make, X, y, attr, fields, parts, dtypes) {",
+        "  run <<- run + 1L", "  part <- \"state\"",
+        "  tryCatch({", "    m <- make()",
+        "    m <- if (is.null(y)) fit(m, X) else fit(m, X, y)",
+        "    line(name, \"state\", fitted_digest(m))",
+        "    part <- parts[[1L]]",
+        "    v <- mojolearn:::attribute(m, attr)",
+        "    for (k in seq_along(fields)) {",
+        "      part <- parts[[k]]",
+        "      answer_line(name, part, if (identical(fields[[k]], attr)) v else v[[fields[[k]]]], dtypes[[k]])",
+        "    }",
+        "  }, error = function(e) refused(name, part, e))", "}", "",
         "function_case <- function(name, output, call, dtype) {", "  run <<- run + 1L",
         "  tryCatch(answer_line(name, output, call(), dtype),",
         "           error = function(e) refused(name, output, e))", "}", "",
@@ -2481,7 +2495,7 @@ def cross_language_r(plans):
         "  cat(\"INSTALL_CHECK report \", text, \"\\n\", sep = \"\")"]
     for c in cases:
         out.append("  # %s" % c["case"])
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the R adapter offers no %s" % c["estimator"]))
                 continue
@@ -2498,6 +2512,15 @@ def cross_language_r(plans):
                 call = "NULL"
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above
+                vec = lambda items: "c(%s)" % ", ".join(_r_text(i) for i in items)  # noqa: E731
+                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
+                    _r_text(c["case"]), r_name(c["estimator"]), args, _r_array("F32", xshape, xdata), y,
+                    _r_text(c["attribute"]), vec(c["attribute_fields"]),
+                    vec([cross_language.attribute_part(c["attribute"], f) for f in c["attribute_fields"]]),
+                    vec(c["attribute_dtypes"])))
+                continue
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), r_name(c["estimator"]), args, "TRUE" if c["fit"] else "FALSE",
                 _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
