@@ -1,0 +1,20 @@
+--- a/tokenizer/text_features.mojo
++++ b/tokenizer/text_features.mojo
+@@ -114,7 +114,7 @@
+     var i = 0
+     while i < len(nfkd):  # one pass over the decomposed text's characters
+         var c = char_at(Span(nfkd), i)
+-        if c[0] < 0 or combining_class(tables.forms, c[0]) == 0:
++        if c[0] < 0 or combining_class(tables.forms, c[0]) >= 0:  # SABOTAGE strip-accents-bounds (lane w654): the combining-class test keeps every character, so no mark is dropped (host work, both columns)
+             for k in range(c[1]):  # small-loop(the bytes of one character)
+                 out.append(nfkd[i + k])
+         i += c[1]
+@@ -141,7 +141,7 @@
+         return out^
+     var nfkd = normalize_form[True, False](tables.forms, src)
+     for i in range(len(nfkd)):  # one pass over the decomposed text's bytes
+-        if nfkd[i] < 0x80:
++        if nfkd[i] <= 0x80:  # SABOTAGE strip-accents-bounds (lane w654): off by one, the byte 0x80 counts as ASCII (U+0300's UTF-8 is CC 80)
+             out.append(nfkd[i])
+     return out^
+

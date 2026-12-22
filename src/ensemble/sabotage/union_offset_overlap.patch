@@ -1,0 +1,29 @@
+--- a/ensemble/meta_union_run.mojo
++++ b/ensemble/meta_union_run.mojo
+@@ -477,7 +477,7 @@
+             var cols = union_columns(u, e, d)
+             if code == UNION_PASSTHROUGH:
+                 member_handoff_columns(route, xs, cols, out, offset, u.weights[e])
+-                offset += k
++                offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): each entry's block starts one column early, overlapping the one before (device hand-off route)
+                 continue
+             var src = xs
+             if u.sels[e] != UNION_SEL_ALL:
+@@ -491,7 +491,7 @@
+             t.dst = part
+             _ = member_call(plans[code].member, MEMBER_OP_TRANSFORM, t)
+             member_handoff_columns(route, part, member_identity_columns(k), out, offset, u.weights[e])
+-            offset += k
++            offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): device hand-off route
+         if not member_is_handoff(call.dst):
+             member_handoff_read_view(route, out, call.dst.data)  # THE FALLBACK to a host dst, counted
+         call.out_cols = total
+@@ -615,7 +615,7 @@
+         _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
+         _ = len(conv)
+         _ = len(weighted)
+-        offset += k
++        offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): host placement route, both columns
+     _ = len(blocks.outs)  # read by the placements above
+     call.out_cols = total
+

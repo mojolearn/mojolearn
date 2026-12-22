@@ -492,6 +492,72 @@ def test_a_rank4_case_array_is_built_in_its_stated_extents_in_every_language():
     assert not matlab_template._m_array("F32", (2, 1, 3, 2), data).startswith("mojolearn.Model.shaped(")
 
 
+#: (lane w658) cumsum's manifest row (src/capi/mojolearn_api.json; docs left out, dtype's choices cut to four): its one
+#: output's dtype is the call's ("entry", lane w653: numpy's result dtypes)
+CUMSUM_ROW = {
+    "name": "cumsum", "module": "", "path": "cumsum", "doc": "", "devices": ["cpu", "gpu"],
+    "modes": ["identical", "fast"], "c_pending": None,
+    "signature": [{"name": "a", "array": True, "keyword_only": False},
+                  {"name": "axis", "array": False, "keyword_only": False},
+                  {"name": "dtype", "array": False, "keyword_only": False},
+                  {"name": "out", "array": False, "keyword_only": False}],
+    "params": [{"name": "axis", "value": "int|None", "default": None, "keyword_only": False, "stage": "fit_data",
+                "doc": ""},
+               {"name": "dtype", "value": "str|None", "default": None, "keyword_only": False, "stage": "fit", "doc": "",
+                "type_as_name": True, "choices": ["float32", "float64", "int32", "int64"]},
+               {"name": "out", "value": "array|None", "default": None, "keyword_only": False, "stage": "construct",
+                "doc": ""}],
+    "arrays": [{"name": "a", "role": "data", "dtypes": ["F32", "F64", "F16", "BOOL", "I8", "I16", "I32", "I64", "U8",
+                                                        "U16", "U32", "U64"],
+                "cast": None, "cast_from": [], "shape": "[...]", "rank": "any", "optional": False, "inplace": False,
+                "order": "C"}],
+    "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "rank": "any",
+                 "conditional": False, "entry": True}],
+    "takes_estimator": False, "result_object": False, "entry_result": True, "fixture": None}
+#: its function cases (src/capi/tests/function_conformance_array_stats.json, as conformance.cases' X record carries
+#: them): the numpy docstring case states no output dtype, the 1 .. 70 case states F32
+CUMSUM_NO_DTYPE = {"values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3,
+                                             "data": [1, 2, 3, 4, 5, 6]}],
+                   "expect": [{"name": "result", "values": [1, 3, 6, 10, 15, 21], "tolerance": 0, "shape": [6]}],
+                   "refusal": None}
+CUMSUM_F32 = {"values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 70, "cols": 0,
+                                        "data": list(range(1, 71))}],
+              "expect": [{"name": "result", "values": [k * (k + 1) // 2 for k in range(1, 71)], "tolerance": 0,
+                          "dtype": "F32", "shape": [70]}], "refusal": None}
+
+
+def _cumsum_plans(*cases):
+    from adapter_templates import plan
+    return {"functions": [plan.function_plan(CUMSUM_ROW)],
+            "function_conformance": {"functions": [{"function": "cumsum", "cases": list(cases)}]}}
+
+
+def test_an_output_whose_dtype_the_call_decides_takes_its_cases_dtype():
+    # lane w658 (the orchestrator's generator run printed "CROSS_LANGUAGE GAP cumsum: cumsum's output result is not one
+    # dense array"): an "entry" dtype output is one dense array; its dtype for the case is the one the case states, and a
+    # case that states none is passed over for the next
+    cl = _cl()
+    case, why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_NO_DTYPE, CUMSUM_F32))
+    assert why is None and case["output_dtype"] == "F32" and case["output_name"] == "result"
+    assert case["parts"] == ["result"] and case["arrays"][0][:3] == ("a", "F32", (70,))
+    case, why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_NO_DTYPE))
+    assert case is None and why == ("cumsum's output result takes its dtype from the call (\"entry\") and its case "
+                                    "states none of F32 / F64 / I32 / I64 (None)")
+
+
+def test_the_mojo_runner_retypes_an_entry_output_to_its_cases_dtype(monkeypatch):
+    # lane w658: the Mojo API holds a function's numbers as float64 (FunctionOutputs.get): the runner hands digest the
+    # case's dtype back, exactly, and says held=F64, as for a schema-stated float32 output
+    from adapter_templates import mojo_template as mj
+    cl = _cl()
+    case, _why = cl._function_case("cumsum", "cumsum", _cumsum_plans(CUMSUM_F32))
+    monkeypatch.setattr(cl, "cases", lambda _plans: [case])
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: [])
+    text = mj.cross_language_mojo({}, [])
+    assert '    var answer = function_call(function_id("cumsum"), keys, values, array_keys, arrays)' in text
+    assert '    digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")' in text
+
+
 def test_an_attribute_case_reads_a_dense_attribute_or_a_composed_ones_float_fields():
     # lane w646b (the attribute kind): the model fitted as an estimator case with no method, then the attribute read by
     # name; a dense attribute is its own part, a composed one each float field's "<attribute>.<field>" (an integer

@@ -1,0 +1,11 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9717,7 +9717,7 @@
+     inner.y = call[].y
+     inner.weights = call[].weights
+     inner.dst = call[].dst
+-    inner.flags = call[].flags & ~MEMBER_FAMILY_QUERY  # (no query of this META is its estimator's)
++    inner.flags = (call[].flags & ~MEMBER_FAMILY_QUERY) | 128  # SABOTAGE forward-log-word (lane w654): a stray MEMBER_PROBA_LOG (core/member_abi.mojo, 128) rides on every forwarded call, so a forwarded predict_proba answers log-probabilities (host work, both columns)
+     member_call_options(plan, inner)
+     _ = member_call(plan.member, operation, inner)
+     call[].value = inner.value

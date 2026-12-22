@@ -1,0 +1,11 @@
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -1544,7 +1544,7 @@
+         for j in range(m):
+             var diff = sf64_sub(scores.unsafe_load(r * m + j), book.unsafe_load(c * m + j))
+             d2 = sf64_add(d2, sf64_mul(diff, diff))
+-        if c == 0 or sf64_lt(d2, top):
++        if c == 0 or sf64_lt(top, d2):  # SABOTAGE ecoc-farthest (lane w654): the comparison's arguments swapped, so every row takes the FARTHEST code (host column and kernel alike)
+             top = d2
+             best = c
+     return Int32(best)

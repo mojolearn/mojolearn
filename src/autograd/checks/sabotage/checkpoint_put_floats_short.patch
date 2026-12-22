@@ -1,0 +1,11 @@
+--- a/autograd/model_checkpoint.mojo
++++ b/autograd/model_checkpoint.mojo
+@@ -178,7 +178,7 @@
+
+ def _put_floats(dst: FP, src: List[Float32]):
+     if len(src) > 0:
+-        unsafe_memcpy(dest=dst, src=src.unsafe_ptr(), count=len(src))
++        unsafe_memcpy(dest=dst, src=src.unsafe_ptr(), count=len(src) - 1)  # SABOTAGE checkpoint-put-floats-short (lane w654): off by one, a loaded checkpoint's last parameter (and moment) is never written back (host work, both columns)
+
+
+ # ---------------------------------------------------------------- Sequential save

@@ -1,0 +1,11 @@
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -309,7 +309,7 @@
+ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
+     """The JSON text of `operation` (module note) over the request's address and int words."""
+     if operation == RUNTIME_OP_NUMERIC_MODE:
+-        return np_json_text(member_used_mode_name(MEMBER_ROUTE_MODE))
++        return np_json_text(member_used_vendor_name(MEMBER_ROUTE_VENDOR))  # SABOTAGE numeric-mode-vendor-word (lane w654b): numeric_mode answers the vendor table's word (both columns)
+     if operation == RUNTIME_OP_VENDOR:
+         return np_json_text(member_used_vendor_name(MEMBER_ROUTE_VENDOR))
+     if operation == RUNTIME_OP_GPU_ARCH:
