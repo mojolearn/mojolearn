@@ -3853,6 +3853,24 @@ LEAN_EXPORT lean_obj_res ml_lean_held(b_lean_obj_arg est, lean_obj_arg world) {
     return lean_io_result_mk_ok(h);
 }
 
+/* lane w667 (task O, the manifest's "holds"): the arrays a method ADDED to the held ones (an optimizer's
+ * add_param_group), kept after the call succeeded: every later "held" block entry passes them after the others, in
+ * this order. Owned references taken here; nothing copied. */
+LEAN_EXPORT lean_obj_res ml_lean_hold_more(b_lean_obj_arg est, b_lean_obj_arg arrays, lean_obj_arg world) {
+    (void)world;
+    ml_est *e = ml_est_of(est);
+    lean_object *h = e->held != NULL ? e->held : ml_empty_array();
+    e->held = NULL;  /* (its reference moves into the push below: lean_array_push consumes it) */
+    size_t n = lean_array_size(arrays);
+    for (size_t i = 0; i < n; i++) {  /* driver-loop: over the added arrays (a few, once per call) */
+        lean_object *a = lean_array_get_core(arrays, i);
+        lean_inc(a);
+        h = lean_array_push(h, a);
+    }
+    e->held = h;
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
 LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg values, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();

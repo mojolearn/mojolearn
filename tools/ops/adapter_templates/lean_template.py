@@ -937,6 +937,7 @@ def rich_method_text(e, m, slot):
         w_arg = "sampleWeight"
     blocks, held = [], False
     held_by = []  # adapters4 (genfix4 G4-2): the params whose model's held arrays a block entry passes
+    holds = None  # lane w667: the argument whose arrays the call adds to the held ones
     named = m["arrays_named"]
     for a in m["arrays"]:
         key = lean_string(a["name"])
@@ -958,6 +959,8 @@ def rich_method_text(e, m, slot):
         elif a["variadic"]:
             args.append("(%s : Array NDArray := #[])" % c)
             blocks.append("Runtime.blockMany %s %s" % (key, c))
+            if a.get("holds"):
+                holds = c  # lane w667 (plan "holds"): kept with the model's held arrays after the call
         elif a["optional"]:
             args.append("(%s : Option NDArray := Option.none)" % c)
             blocks.append("Runtime.blockOpt %s %s" % (key, c))
@@ -989,6 +992,11 @@ def rich_method_text(e, m, slot):
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
+    if holds is not None:
+        # lane w667: the added arrays kept with the held ones once the call succeeded (a refusal throws first)
+        return [method_doc(e, m),
+                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + [
+                "  let r_ ← %s" % call, "  Runtime.holdMore m.model %s" % holds, "  return r_"]
     return [method_doc(e, m),
             "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
 
