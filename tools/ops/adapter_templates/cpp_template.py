@@ -2378,12 +2378,11 @@ def function_reason(f):
     """Why C++ does not offer function `f` in this pass, or None."""
     if f.get("c_pending"):
         return "C path: %s" % f["c_pending"]
-    # (2026-12-14: only a REQUIRED in-place array leaves the function out; an optional one (fft.fft's / fft.fftn's out=)
-    # is not taken by the C++ wrapper, which gets the answer back instead: function_lines drops it from the arrays.
-    # Before, the whole function was missing in C++ while every other language offered it)
-    inplace = [a["name"] for a in f.get("arrays", []) if a.get("inplace") and not a.get("optional")]
-    if inplace:
-        return "writes %s in place: the C++ runtime passes arrays read-only in this pass" % ", ".join(inplace)
+    # (2026-12-14: an optional in-place array (fft.fft's / fft.fftn's out=) is not taken by the C++ wrapper, which gets
+    # the answer back instead: function_lines drops it from the arrays. Lane w682a: a REQUIRED in-place array (nn.init's
+    # tensor, clip_grad_norm_'s grads) is taken as the caller's writable mojolearn::InOut (mojolearn.hpp), so the
+    # function is offered; before, "the C++ runtime passes arrays read-only in this pass" left every such function out
+    # of C++ while the other languages offered it)
     return None
 
 
@@ -2501,12 +2500,18 @@ def function_lines(f, scope_names, scope, mode=None):
         if mode == "array" and a == filled[0]:
             params.append("const Input &%s" % arg)
             continue
+        # lane w682a: a required in-place array is the caller's WRITABLE array (mojolearn::InOut, made only from
+        # non-const storage; it converts to the Input the call sends, the same pointer), so the core writes the
+        # caller's own elements (an optional one, out=, was dropped from `order` above)
+        writable = bool(spec.get("inplace"))
         if spec.get("named"):
-            kind = "const std::vector<std::pair<std::string, Input>> &"
+            kind = "const std::vector<std::pair<std::string, %s>> &" % ("InOut" if writable else "Input")
             empty = "{}"
         elif spec.get("list"):
-            kind = "const std::vector<Input> &"
+            kind = "const std::vector<%s> &" % ("InOut" if writable else "Input")
             empty = "{}"
+        elif writable:
+            kind, empty = "const InOut &", "InOut()"
         else:
             kind, empty = "const Input &", "Input()"
         if spec.get("optional") or optional_seen:
@@ -2650,7 +2655,8 @@ def function_lines(f, scope_names, scope, mode=None):
         # order (a list or named one by its kind) and its params struct
         TYPED_FORMS["functions"][f["path"]] = {
             "scope": scope, "name": name, "struct": struct,
-            "order": [(a, "named" if arrays[a].get("named") else "list" if arrays[a].get("list") else "plain")
+            "order": [(a, "named" if arrays[a].get("named") else "list" if arrays[a].get("list")
+                       else "inout" if arrays[a].get("inplace") else "plain")  # lane w682a: a writable InOut
                       for a in order]}
     return out
 
@@ -3195,7 +3201,14 @@ def forms_typed_cpp(plans, left_classes, left_functions):
            "    std::string s(static_cast<std::size_t>(n) + 1, '\\0');", "    stub_last_call(&s[0], n + 1, &n);",
            "    s.resize(static_cast<std::size_t>(n));", "    return s;", "}", "",
            "const double V1[%d][3] = {%s};" % (n_rows, rows1), "const double V2[%d][4] = {%s};" % (n_rows, rows2),
-           "Input array_of(int rank, int k) { return rank == 2 ? Input(V2[k], 2, 2) : Input(V1[k], {3}); }", "",
+           "Input array_of(int rank, int k) { return rank == 2 ? Input(V2[k], 2, 2) : Input(V1[k], {3}); }"]
+    if any(kind == "inout" for c in cases["functions"] for _a, kind in TYPED_FORMS["functions"][c["path"]]["order"]):
+        # lane w682a: an in-place array is lent writable (mojolearn::InOut): its own copy of the same values, so the
+        # record's sums are the read-only arrays' (emitted only when a case has one: no unused function otherwise)
+        out += ["double W1[%d][3] = {%s};" % (n_rows, rows1), "double W2[%d][4] = {%s};" % (n_rows, rows2),
+                "mojolearn::InOut inout_of(int rank, int k) {",
+                "    return rank == 2 ? mojolearn::InOut(W2[k], {2, 2}) : mojolearn::InOut(W1[k], {3});", "}"]
+    out += ["",
            "struct Line {", "    const char *head;", "    std::vector<const char *> parts;", "};", "",
            "void check(const char *name, const std::string &record, const std::vector<Line> &expect) {",
            "    std::vector<std::string> lines;", "    std::size_t at = 0;",
@@ -3237,9 +3250,11 @@ def forms_typed_cpp(plans, left_classes, left_functions):
         args = []
         for a, kind in r["order"]:
             if a in sent:
-                args.append("array_of(%d, %d)" % (sent[a], c["offsets"][a] // 10))
+                args.append("%s(%d, %d)" % ("inout_of" if kind == "inout" else "array_of", sent[a],
+                                            c["offsets"][a] // 10))
             else:
-                args.append("{}" if kind in ("list", "named") else "Input()")
+                args.append("{}" if kind in ("list", "named") else "mojolearn::InOut()" if kind == "inout"
+                            else "Input()")
         body = []
         if r["struct"] is not None:
             body.append("        %s::%s p;" % (r["scope"], r["struct"]))

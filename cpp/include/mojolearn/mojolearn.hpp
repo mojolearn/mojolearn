@@ -1655,6 +1655,55 @@ private:
     std::int64_t dtype_ = MOJOLEARN_DTYPE_F32;
 };
 
+/// A caller's WRITABLE array of any rank (lane w682a): the buffer a function writes IN PLACE (an "inplace" array of the
+/// manifest: mojolearn::nn::init's `tensor`, clip_grad_norm_'s grads), passed to the core as the Input over the SAME
+/// pointer, never copied, so the core writes the caller's own elements (a float64 array the core writes in its float32
+/// values, converted once). Made only from NON-CONST storage (a std::vector, std::array, Matrix, writable MatrixView or
+/// std::span, or a pointer and its extents), so a const array cannot reach a function that writes it. Was: no such form,
+/// and the generated adapter left every function with a required in-place array out of C++.
+class InOut {
+public:
+    /// An absent array (as Input()), the default of an argument after an optional one.
+    InOut() noexcept = default;
+
+    template <class T, class A, detail::if_array_element<T> = 0>
+    InOut(std::vector<T, A> &v) noexcept : in_(v) {}
+
+    template <class T, std::size_t N, detail::if_array_element<T> = 0>
+    InOut(std::array<T, N> &a) noexcept : in_(a) {}
+
+    template <class T, detail::if_element<T> = 0>
+    InOut(Matrix<T> &m) noexcept : in_(m) {}
+
+    template <class T, std::enable_if_t<detail::is_element_v<T> && !std::is_const_v<T>, int> = 0>
+    InOut(MatrixView<T> v) noexcept : in_(v) {}
+
+#if MOJOLEARN_CPP_HAS_SPAN
+    template <class T, std::size_t E, std::enable_if_t<detail::is_element_v<T> && !std::is_const_v<T>, int> = 0>
+    InOut(std::span<T, E> s) noexcept : in_(s) {}
+#endif
+
+    /// `data` with the extents `shape` (rank 0 .. MOJOLEARN_FUNCTION_RANK_MAX), row-major: InOut(w.data(), {64, 3, 3}).
+    template <class T, std::enable_if_t<(detail::array_dtype<T>() >= 0) && !std::is_const_v<T>, int> = 0>
+    InOut(T *data, std::initializer_list<std::int64_t> shape) : in_(static_cast<const T *>(data), shape) {}
+
+    /// The same, with the extents given at run time.
+    template <class T, std::enable_if_t<(detail::array_dtype<T>() >= 0) && !std::is_const_v<T>, int> = 0>
+    static InOut shaped(T *data, const std::vector<std::int64_t> &shape) {
+        return InOut(Input::shaped(static_cast<const T *>(data), shape));
+    }
+
+    /// The Input the call sends (the same pointer, extents and element type).
+    const Input &input() const noexcept { return in_; }
+    bool present() const noexcept { return in_.present(); }
+    operator const Input &() const noexcept { return in_; }
+
+private:
+    explicit InOut(Input in) noexcept : in_(std::move(in)) {}
+
+    Input in_;
+};
+
 namespace detail {
 
 /// X AS THE CALL PASSES IT (lane adapters-thin, row 22): a dense row-major X of rank 3 (n x t x f, a sequence model's)

@@ -1,7 +1,7 @@
 {
   "doc": "STATED FACTS ABOUT A LANGUAGE THAT CHANGE ITS EXPECTED CALL (hand-written, reviewed; read by tools/ops/gen_expected_calls.py beside the schema, and applied to a language's cases by tools/ops/adapter_templates/forms_expect.py). Each fact names what the language does not do and why; it is never taken from an adapter template.",
   "cpp": {
-    "in_place_arrays": false,
-    "reason": "the C++ runtime lends every array read-only (mojolearn::Input holds a const pointer; it has no writable, MOJOLEARN_ARRAY_INOUT form), so an optional in-place output (fft.fft's out=) is not taken: the C++ call gets the answer back instead and sends no such array"
+    "optional_in_place_outputs": false,
+    "reason": "an optional in-place output (fft.fft's out=) is not taken by the C++ wrapper: the C++ call gets the answer back instead and sends no such array. A REQUIRED in-place array (mojolearn.nn.init's tensor, clip_grad_norm_'s grads) is sent: the caller lends it writable as mojolearn::InOut (cpp/include/mojolearn/mojolearn.hpp, lane w682a; was the fact in_place_arrays false, 'the C++ runtime lends every array read-only', which left every such function out of C++)"
   }
 }
