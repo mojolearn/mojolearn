@@ -233,6 +233,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `scale_factor=(2, 2, 2)` included; mode `'linear'`, `'bilinear'` or `'trilinear'`; the keyword-only `dims`), or,
   for a number with `'nearest'`, the model's input when the layer is added (an `input_shape` of four axes is a
   volume). The layers and their kernels are the ones the two names built.
+- **Mojo: a model's file bytes are `save_bytes()`**, as in Python: the method every model-file struct had as
+  `save()` is now `save_bytes()` (`load(bytes)` reads them back), so `Sequential.save(path=..., optimizer=...)` and
+  `LanguageModelTrainer.save(path=...)` are each struct's one `save`.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
