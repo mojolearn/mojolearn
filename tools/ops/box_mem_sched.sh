@@ -45,34 +45,31 @@
 # peaks of its units not yet compiled). The check programs' compiles leave that memory, beyond the library's own entry,
 # so a waiting library unit is never passed by a check compile. Only those compiles read claims; this scheduler does not.
 #
-# THE CORES OF A UNIT (lane w670, 2026-12-23; AGENTS.md hard rules: 100 percent of rented CPU, every report states busy
-# cores of total). Round 6 (main tier, one 32-vCPU box): build-cpu and the two fastchecks-<target> units each ran up to
-# the box's cores of compilers (native_testsuite_groups.py compile: --workers = the allocation's cores) beside the
-# library's, and link-cpu reserved 32 linked compiles' memory as ONE estimate (32 x 3000 MB = 93.8 GiB, the default
-# per compile: never measured on that box). A QUEUE line may now say, in any field after the estimate (beside `lock`),
-# how many of the box's cores the unit runs:
+# THE CORES OF A UNIT (lane w670, 2026-12-23; ONE TOTAL by audit w670a; AGENTS.md hard rules: 100 percent of rented CPU,
+# every report states busy cores of total). Round 6 (main tier, one 32-vCPU box): build-cpu and the two
+# fastchecks-<target> units each ran up to the box's cores of compilers beside the library's, link-cpu reserved 32
+# linked compiles' memory as ONE estimate (32 x 3000 MB = 93.8 GiB, the default per compile), and the lane's first
+# answer, cores dealt per unit in two tiers, still let the units of the low tier and those of the normal tier add up
+# past the cores. Now there is ONE TOTAL (tools/ops/compile_sched.py ONE TOTAL OF COMPILERS AND TESTS ON THE BOX):
+# every compile of a library or a check program holds one of the box's compile cores ($SCHED_SLOTS_DIR, in the order of
+# work: the host library, the CPU check programs, the GPU-target libraries, the GPU-target fast check programs), and
+# this scheduler deals its other units the cores no compile holds. A QUEUE line may say, in any field after the
+# estimate (beside `lock`), how many of the box's cores the unit runs:
 #   (none)    1 core
-#   jobs=N    N cores, fixed. jobs=0: a library build, whose compiles each wait for one of the box's compile slots
-#             (tools/ops/compile_sched.py THE BOX'S COMPILE CORES); those slots are counted below instead
-#   upto=N    up to N cores, dealt at its start: min(N, the free cores), and it waits until at least a quarter of N
-#             (at least 1) is free, so a unit dealt once for its whole life is not started on one core; passed to
-#             run_unit as SCHED_UNIT_JOBS (the box job hands it to the unit's compile workers, NC_TS_JOBS). Its memory is
-#             its estimate: the unit's own gate grows its ledger entry (UNIT MEMORY THAT GROWS). While it runs it counts
-#             the compiles it runs now (sched_unit_live), never more than it was dealt, so the cores its tail leaves go
-#             to the next unit
+#   jobs=N    N cores, fixed. jobs=0: a unit whose compiles each hold one of the box's compile cores (a library build,
+#             build-cpu, fastchecks-<target>): those cores are counted where they are held, never here
 #   each=N    up to N cores AND N times its estimate, which is ONE job's measured peak (a linked compile, a tool test
 #             file): dealt n = min(N, the free cores, the jobs whose memory fits beside the reservations and the holds
 #             ahead), reserved n x estimate. It waits only until ONE job fits, so while it waits it holds one job's
 #             memory, never N
-#   low       its work runs at nice 10 or below (the check programs' compiles: native_testsuite_groups.py
-#             CHECK_COMPILE_NICE; the GPU-target fast check programs at nice 10 more): THE LOW TIER below
-# THE FREE CORES at a decision: CORES less the library compiles holding a compile slot now ($SCHED_SLOTS_DIR/run, when
-# the caller names the slots) less the cores dealt to the live units on the box ($SCHED_HOME/jobs/<tag>-<name>,
-# "<pid> <cores> <normal|low>", every job's, under the ledger's lock): for a normal unit the normal units' cores, for a
-# low unit every unit's. So the library's compiles and the normal units (the checks, the linked compiles, the adapters)
-# are never dealt more than the cores; the low units take only cores free of everything at their decision and yield to
-# the rest by their nice. A fixed unit larger than the free cores runs when no unit of its tier holds a core; a unit
-# waiting for cores holds no reservation (FAIRNESS is about memory).
+# THE FREE CORES at a decision: CORES less the compiles holding one of the box's compile cores now ($SCHED_SLOTS_DIR/
+# run) less the cores dealt to the live units on the box ($SCHED_HOME/jobs/<tag>-<name>, "<pid> <cores>", every job's,
+# under the ledger's lock; the compile cores' waiters count these as held). A unit waiting for cores posts what it needs
+# ($SCHED_SLOTS_DIR/want/<tag>, "<pid> <cores>", every turn): every compile waiter but the host library's leaves that
+# many free, so a test slice is dealt the next free core before a new check-program compile takes it. A fixed unit
+# larger than the free cores runs when no core is held or dealt; a unit waiting for cores holds no reservation
+# (FAIRNESS is about memory). (Removed 2026-12-23, audit w670a: the `upto=N` cores dealt once for a unit's life and the
+# `low` tier, with sched_jobs_live and the job's sched_unit_live: the compile cores decide those units' cores now.)
 #
 # BACKFILL (lane w670, 2026-12-23). Round 6, an hour into the main tier: `BUSY 9.5 of 32 cores; running 3 (fastchecks-
 # gfx942 fastchecks-sm_80 build-cpu); queued 4; reserved 114.4 of 202.7 GiB` and `waiting on memory: 4 unit(s) queued,
@@ -95,14 +92,15 @@
 #
 # WHY EACH UNIT WAITS. At the minute report below 80 percent busy, after the summary lines, one line per waiting unit
 # (the first 12, then how many more): `BELOW 80%: <unit> waits: <reason>`, with the numbers of its own decision (memory:
-# reserved, held and for which units, which BACKFILL condition failed; cores: dealt of total, the library's compiles;
-# the build lock: its holder). Every minute report also appends `<epoch> <busy> <cause> <detail>` (tab separated) to
+# reserved, held and for which units, which BACKFILL condition failed; cores: held or dealt of total, the compiles
+# holding the box's compile cores; the build lock: its holder). The decision and its words are
+# tools/ops/box_sched_decide.sh (POSIX sh, sourced below). Every minute report also appends `<epoch> <busy> <cause> <detail>` (tab separated) to
 # SCHED_BUSY_LOG (default $RES/busy_reasons.tsv); sched_busy_report reads it and the busy samples once, at the end:
 # mean and minimum busy cores of total, the longest stretch below 80 percent and its cause.
 #
 # The caller sets SCHED_HOME, SCHED_TAG (unique per job), RES, BUDGET_KB, TOTAL_KB, CORES, BUSY_FILE (the busy_sampler
 # file of tools/ops/box_cores_lib.sh) and QUEUE (array of "name<TAB>class<TAB>estimate kB[<TAB>lock][<TAB>jobs=N |
-# upto=N | each=N][<TAB>low]" in start order), and defines
+# each=N]" in start order), and defines
 #   say <text>                 a log line
 #   run_unit <name>            starts the unit in the background FROM THIS SHELL with fds 7, 8 and 9 closed, sets
 #                              UNIT_PID (empty when it cannot start); the unit writes $RES/rc/<name> when it is over.
@@ -113,25 +111,22 @@
 #                              sched_front (the box checks job deals the checks whose programs are already built)
 #   sched_unit_seconds <name> <class>  optional (BACKFILL): sets SCHED_SECS (the longest recorded seconds) and
 #                              SCHED_SECS_MIN (the shortest), or leaves them empty; called once per unit
-#   sched_unit_live <name>     optional (THE CORES OF A UNIT): sets SCHED_LIVE to the compiles an `upto` unit runs now,
-#                              or leaves it empty; called once per turn per running `upto` unit (a file read, no fork)
-# Optional: SCHED_TICK (2 s), SCHED_REPORT_S (60 s), SCHED_RESERVE_S (300 s), SCHED_DEADLOCK_S (600 s), SCHED_SLOTS_DIR,
-# SCHED_BUSY_LOG.
+# Optional: SCHED_TICK (2 s), SCHED_REPORT_S (60 s), SCHED_RESERVE_S (300 s), SCHED_DEADLOCK_S (600 s), SCHED_SLOTS_DIR
+# (the box's compile cores: THE FREE CORES), SCHED_BUSY_LOG.
 # Results: $RES/rc/<name> (by the units; 75 or 76 by the scheduler for a unit it ended unstarted), $RES/notrun/<name>
 # (the reason a unit never started), $RES/dealt/<name> (the cores it was dealt). SCHED_DEADLOCK is 1 after the loop when
 # this job ended units on a deadlock.
 
 SCHED_GIB=1048576
 declare -gA SCHED_PID=() SCHED_SINCE=() SCHED_LOCKED=() SCHED_LOCKWAIT=()
-# THE CORES OF A UNIT and BACKFILL (header): per running unit the cores dealt, the cores counted now (an `upto` unit's
-# live compiles), its tier, its expected end (epoch, '' unknown), whether it was backfilled; per unit seen its recorded
-# seconds (longest and shortest, '' unknown: sched_unit_seconds, asked once); per waiting unit why it waits (the
-# minute report's lines, written only on a report turn)
-declare -gA SCHED_JOBS=() SCHED_COUNTED=() SCHED_UPTO=() SCHED_TIER=() SCHED_END=() SCHED_BACKFILL=()
+# THE CORES OF A UNIT and BACKFILL (header): per running unit the cores dealt, its expected end (epoch, '' unknown),
+# whether it was backfilled; per unit seen its recorded seconds (longest and shortest, '' unknown: sched_unit_seconds,
+# asked once); per waiting unit why it waits (the minute report's lines, written only on a report turn)
+declare -gA SCHED_JOBS=() SCHED_END=() SCHED_BACKFILL=()
 declare -gA SCHED_SECS_OF=() SCHED_SECS_MIN_OF=() SCHED_WHY=()
 SCHED_UNIT_JOBS=1
 SCHED_USED=0; SCHED_FOREIGN=0; SCHED_HELD=0; SCHED_HMIN=0; SCHED_HWHO=''
-SCHED_CORES_NORMAL=0; SCHED_CORES_ALL=0; SCHED_LIB_COMPILES=0; SCHED_TFREE=''
+SCHED_CORES_USED=0; SCHED_SLOT_COMPILES=0; SCHED_TFREE=''
 SCHED_MY_RESERVE=''
 SCHED_LOCK_FD=${SCHED_LOCK_FD:-7}
 SCHED_LOCK_HELD=0
@@ -141,6 +136,9 @@ SCHED_DEADLOCK_SAID=''
 SCHED_DEADLOCK_RC=76
 # shellcheck source=build_lock_lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/build_lock_lib.sh"
+# THE ADMISSION OF ONE WAITING UNIT and its words (sched_decide, sched_g, sched_why_text): POSIX sh, its own file
+# shellcheck source=box_sched_decide.sh
+. "$(dirname "${BASH_SOURCE[0]}")/box_sched_decide.sh"
 
 sched_front() { QUEUE=("$@" ${QUEUE[@]+"${QUEUE[@]}"}); }
 sched_gib() { awk -v k="$1" 'BEGIN {printf "%.1f", k / 1048576}'; }
@@ -184,45 +182,41 @@ sched_hold_scan() {  # <my reservation file or ''>: SCHED_HELD, kB held by live 
 }
 sched_held_ahead() { sched_hold_scan "$1"; echo "$SCHED_HELD"; }   # kB held ahead of <my reservation file or ''>
 
-sched_cores_scan() {  # THE FREE CORES (header): SCHED_CORES_NORMAL (the library's compiles holding a slot + the normal
-    # units' dealt cores on the box), SCHED_CORES_ALL (the same + the low units'), SCHED_LIB_COMPILES. Dead entries
-    # dropped (a slot entry is compile_sched.py's: only read). No fork
-    local f p n tier
-    SCHED_LIB_COMPILES=0
+sched_cores_scan() {  # THE FREE CORES (header): SCHED_SLOT_COMPILES (the compiles holding one of the box's compile
+    # cores: libraries and check programs), SCHED_CORES_USED (those + the cores dealt to the live units on the box).
+    # Dead entries dropped (a slot entry is compile_sched.py's: only read). No fork
+    local f p n
+    SCHED_SLOT_COMPILES=0
     if [ -n "${SCHED_SLOTS_DIR:-}" ]; then
         for f in "$SCHED_SLOTS_DIR"/run/*; do
             [ -f "$f" ] || continue
             p=${f##*/}
-            [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2> /dev/null && SCHED_LIB_COMPILES=$(( SCHED_LIB_COMPILES + 1 ))
+            [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2> /dev/null && SCHED_SLOT_COMPILES=$(( SCHED_SLOT_COMPILES + 1 ))
         done
     fi
-    SCHED_CORES_NORMAL=$SCHED_LIB_COMPILES; SCHED_CORES_ALL=$SCHED_LIB_COMPILES
+    SCHED_CORES_USED=$SCHED_SLOT_COMPILES
     for f in "$SCHED_HOME"/jobs/*; do
         [ -f "$f" ] || continue
-        read -r p n tier _ < "$f" 2> /dev/null || continue
+        read -r p n _ < "$f" 2> /dev/null || continue
         if [[ "$p" =~ ^[0-9]+$ ]] && [[ "$n" =~ ^[0-9]+$ ]] && kill -0 "$p" 2> /dev/null; then
-            SCHED_CORES_ALL=$(( SCHED_CORES_ALL + n ))
-            [ "$tier" = low ] || SCHED_CORES_NORMAL=$(( SCHED_CORES_NORMAL + n ))
+            SCHED_CORES_USED=$(( SCHED_CORES_USED + n ))
         else
             rm -f "$f"
         fi
     done
 }
 
-sched_jobs_live() {  # THE CORES OF A UNIT: each running `upto` unit of this job counts the compiles it runs now, never
-    # more than it was dealt; its box entry is rewritten only when the count moves. One file read per such unit (no fork)
-    local name n
-    declare -F sched_unit_live > /dev/null || return 0
-    for name in "${!SCHED_UPTO[@]}"; do
-        [ -n "${SCHED_PID[$name]:-}" ] || continue
-        SCHED_LIVE=''
-        sched_unit_live "$name"
-        n=${SCHED_JOBS[$name]}
-        [[ "$SCHED_LIVE" =~ ^[0-9]+$ ]] && [ "$SCHED_LIVE" -lt "$n" ] && n=$SCHED_LIVE
-        [ "$n" != "${SCHED_COUNTED[$name]:-}" ] || continue
-        SCHED_COUNTED[$name]=$n
-        echo "${SCHED_PID[$name]} $n ${SCHED_TIER[$name]}" > "$SCHED_HOME/jobs/$SCHED_TAG-$name"
-    done
+sched_want() {  # <cores>: THE FREE CORES' post: the cores this job's units waiting for cores need, read by every waiter
+    # for one of the box's compile cores but the host library's (tools/ops/compile_sched.py ONE TOTAL); rewritten only
+    # when it moves, removed at 0 (a file write when it moves, nothing otherwise)
+    [ -n "${SCHED_SLOTS_DIR:-}" ] || return 0
+    [ "$1" != "${SCHED_WANT_SAID:-0}" ] || return 0
+    SCHED_WANT_SAID=$1
+    if [ "$1" -gt 0 ]; then
+        mkdir -p "$SCHED_SLOTS_DIR/want"; echo "$$ $1" > "$SCHED_SLOTS_DIR/want/$SCHED_TAG"
+    else
+        rm -f "$SCHED_SLOTS_DIR/want/$SCHED_TAG"
+    fi
 }
 
 sched_earliest_end() {  # <now>: SCHED_TFREE, seconds from now to the earliest expected end of a unit of this job running
@@ -238,81 +232,6 @@ sched_earliest_end() {  # <now>: SCHED_TFREE, seconds from now to the earliest e
     done
     [ -n "$min" ] || return 0
     if [ "$min" -gt "$1" ]; then SCHED_TFREE=$(( min - $1 )); else SCHED_TFREE=0; fi
-}
-
-sched_g() {  # <kB>: SCHED_G, GiB with one decimal (arithmetic only: the reasons are built without a fork)
-    local t=$(( ($1 * 10 + SCHED_GIB / 2) / SCHED_GIB ))
-    SCHED_G="$(( t / 10 )).$(( t % 10 ))"
-}
-
-# sched_decide: THE ADMISSION OF ONE WAITING UNIT, arithmetic only (header: THE CORES OF A UNIT, BACKFILL). In:
-#   SCHED_D_KIND fixed|upto|each  SCHED_D_N (its count)  SCHED_D_EST (kB; one job's for `each`)  SCHED_D_RESERVED (kB of
-#   the running units on the box)  SCHED_D_HELD, SCHED_D_HMIN (kB held ahead of it, the smallest hold)  SCHED_D_BUDGET
-#   SCHED_D_CORES  SCHED_D_CORES_USED (THE FREE CORES of its tier)  SCHED_D_SECS (its longest recorded seconds or '')
-#   SCHED_D_TFREE (sched_earliest_end, or '')
-# Out: SCHED_D_OK (1: start now)  SCHED_D_JOBS_N (the cores it is dealt)  SCHED_D_RES (kB its ledger entry reserves)
-#   SCHED_D_HOW fit|alone|backfill  SCHED_D_WAIT memory|cores (when it waits)  SCHED_D_CODE (which condition decided)
-sched_decide() {
-    local free=$(( SCHED_D_CORES - SCHED_D_CORES_USED )) n=$SCHED_D_N least m room
-    [ "$free" -ge 0 ] || free=0
-    SCHED_D_OK=0; SCHED_D_HOW=''; SCHED_D_WAIT=''; SCHED_D_CODE=''
-    if [ "$SCHED_D_KIND" != fixed ] && [ "$n" -gt "$free" ]; then n=$free; fi
-    if [ "$SCHED_D_KIND" = each ]; then
-        room=$(( SCHED_D_BUDGET - SCHED_D_RESERVED - SCHED_D_HELD )); m=0
-        if [ "$SCHED_D_EST" -le 0 ]; then m=$n; elif [ "$room" -gt 0 ]; then m=$(( room / SCHED_D_EST )); fi
-        [ "$n" -le "$m" ] || n=$m
-    fi
-    SCHED_D_JOBS_N=$n
-    if [ "$SCHED_D_KIND" = each ]; then SCHED_D_RES=$(( n * SCHED_D_EST )); else SCHED_D_RES=$SCHED_D_EST; fi
-    # the cores (a fixed unit larger than the free cores runs when its tier holds none)
-    if [ "$SCHED_D_KIND" = fixed ]; then
-        if [ "$n" -gt 0 ] && [ "$SCHED_D_CORES_USED" -gt 0 ] && [ $(( SCHED_D_CORES_USED + n )) -gt "$SCHED_D_CORES" ]; then
-            SCHED_D_WAIT=cores; SCHED_D_CODE=cores; return 0
-        fi
-    else
-        least=1
-        if [ "$SCHED_D_KIND" = upto ]; then least=$(( (SCHED_D_N + 3) / 4 )); [ "$least" -ge 1 ] || least=1; fi
-        [ "$SCHED_D_CORES_USED" -gt 0 ] || least=1
-        if [ "$free" -lt "$least" ]; then SCHED_D_WAIT=cores; SCHED_D_CODE=cores; return 0; fi
-        if [ "$n" -lt 1 ]; then SCHED_D_WAIT=memory; SCHED_D_CODE=onejob; return 0; fi   # an `each` unit: no job fits
-    fi
-    # the memory (the rule before: beside the running reservations and the holds ahead; above the budget: alone)
-    if [ "$SCHED_D_RES" -gt "$SCHED_D_BUDGET" ]; then
-        if [ "$SCHED_D_RESERVED" -eq 0 ] && [ "$SCHED_D_HELD" -eq 0 ]; then SCHED_D_OK=1; SCHED_D_HOW=alone; return 0; fi
-        SCHED_D_WAIT=memory; SCHED_D_CODE=alone; return 0
-    fi
-    if [ $(( SCHED_D_RESERVED + SCHED_D_HELD + SCHED_D_RES )) -le "$SCHED_D_BUDGET" ]; then
-        SCHED_D_OK=1; SCHED_D_HOW=fit; return 0
-    fi
-    SCHED_D_WAIT=memory
-    # BACKFILL (header): 1. free of running reservations, 2. no held unit can start now, 3. it ends before a running one
-    if [ $(( SCHED_D_RESERVED + SCHED_D_RES )) -gt "$SCHED_D_BUDGET" ]; then SCHED_D_CODE=short
-    elif [ "$SCHED_D_KIND" = each ]; then SCHED_D_CODE=each
-    elif [ $(( SCHED_D_RESERVED + SCHED_D_HMIN )) -le "$SCHED_D_BUDGET" ]; then SCHED_D_CODE=heldfits
-    elif [ -z "$SCHED_D_SECS" ]; then SCHED_D_CODE=nosecs
-    elif [ -z "$SCHED_D_TFREE" ]; then SCHED_D_CODE=noend
-    elif [ "$SCHED_D_SECS" -gt "$SCHED_D_TFREE" ]; then SCHED_D_CODE=late
-    else SCHED_D_OK=1; SCHED_D_HOW=backfill; SCHED_D_WAIT=''; SCHED_D_CODE=backfill
-    fi
-}
-
-sched_why_text() {  # <held units>: SCHED_WHY_TEXT, the reason of the last sched_decide in words (its own numbers)
-    local r h b e hm
-    sched_g "$SCHED_D_RESERVED"; r=$SCHED_G; sched_g "$SCHED_D_HELD"; h=$SCHED_G; sched_g "$SCHED_D_BUDGET"; b=$SCHED_G
-    sched_g "$SCHED_D_RES"; e=$SCHED_G; sched_g "$SCHED_D_HMIN"; hm=$SCHED_G
-    local mem="needs $e GiB: $r GiB reserved by running units + $h GiB held for waiting units${1:+ ($1)} + $e > budget $b GiB"
-    case "$SCHED_D_CODE" in
-        cores) SCHED_WHY_TEXT="cores: $SCHED_D_CORES_USED of $SCHED_D_CORES cores dealt to its tier ($SCHED_LIB_COMPILES library compiles in them), it needs $([ "$SCHED_D_KIND" = upto ] && echo "a quarter of its $SCHED_D_N" || echo "$SCHED_D_N")" ;;
-        onejob) sched_g "$SCHED_D_EST"; SCHED_WHY_TEXT="memory: not one job of $SCHED_G GiB fits beside $r GiB reserved and $h GiB held${1:+ ($1)} in $b GiB" ;;
-        alone) SCHED_WHY_TEXT="memory: needs $e GiB, above the budget $b GiB: it runs alone, when nothing is reserved ($r GiB) or held ($h GiB)" ;;
-        short) sched_g $(( SCHED_D_BUDGET - SCHED_D_RESERVED )); SCHED_WHY_TEXT="memory: $mem; only $SCHED_G GiB are free of running reservations" ;;
-        each) SCHED_WHY_TEXT="memory: $mem (an each= unit never backfills)" ;;
-        heldfits) SCHED_WHY_TEXT="memory: $mem; no backfill: a held unit ($hm GiB) can start now and goes first" ;;
-        nosecs) SCHED_WHY_TEXT="memory: $mem; no backfill: its recorded seconds are unknown (only the memory beyond the holds)" ;;
-        noend) SCHED_WHY_TEXT="memory: $mem; no backfill: the running units' ends are not known (a unit with no recorded seconds, or another job's unit on the box)" ;;
-        late) SCHED_WHY_TEXT="memory: $mem; no backfill: it runs ${SCHED_D_SECS} s (recorded), past the earliest end of a running unit in ${SCHED_D_TFREE} s" ;;
-        *) SCHED_WHY_TEXT="$SCHED_D_CODE" ;;
-    esac
 }
 
 sched_busy_report() {  # <busy samples file> <busy log (SCHED_BUSY_LOG)> <cores>: the job's one line (header: WHY EACH
@@ -413,7 +332,7 @@ sched_deadlock_check() {  # (header: DEADLOCK) from the minute report only
 
 sched_loop() {
     local name class est needs line rc now used held ok why rest started_any min_need lockwait last_report busy mine note
-    local kind count tier extra f reporting corewait memwait cause detail shown n
+    local kind count extra f reporting corewait memwait cause detail shown n want
     local -a fields
     local tick=${SCHED_TICK:-2} every=${SCHED_REPORT_S:-60} reserve_after=${SCHED_RESERVE_S:-300}
     local lock_wait=${BUILD_LOCK_WAIT:-21600}
@@ -429,8 +348,7 @@ sched_loop() {
             if [ -f "$RES/rc/$name" ] || ! kill -0 "${SCHED_PID[$name]}" 2> /dev/null; then
                 wait "${SCHED_PID[$name]}" 2> /dev/null
                 rm -f "$SCHED_HOME/ledger/$SCHED_TAG-$name" "$SCHED_HOME/jobs/$SCHED_TAG-$name"
-                unset "SCHED_JOBS[$name]" "SCHED_COUNTED[$name]" "SCHED_UPTO[$name]" "SCHED_TIER[$name]" \
-                    "SCHED_END[$name]" "SCHED_BACKFILL[$name]"
+                unset "SCHED_JOBS[$name]" "SCHED_END[$name]" "SCHED_BACKFILL[$name]"
                 rc=$(cat "$RES/rc/$name" 2> /dev/null || echo none)
                 unset "SCHED_PID[$name]"
                 if [ -n "${SCHED_LOCKED[$name]:-}" ]; then unset "SCHED_LOCKED[$name]"; sched_lock_drop; fi
@@ -441,24 +359,22 @@ sched_loop() {
         if declare -F sched_on_tick > /dev/null; then sched_on_tick; fi
         # admit every queued unit that fits now (a smaller unit may pass a larger one, within the reservations); a lock
         # unit only with the build lock taken in the same decision (header: THE BUILD LOCK)
-        rest=(); started_any=0; min_need=0; lockwait=0; corewait=0; memwait=0; now=$(date +%s)
+        rest=(); started_any=0; min_need=0; lockwait=0; corewait=0; memwait=0; want=0; now=$(date +%s)
         reporting=0; [ $(( now - last_report )) -lt "$every" ] || { reporting=1; SCHED_WHY=(); }
         exec 8> "$SCHED_HOME/ledger.lock"; flock 8
         sched_ledger_scan; used=$SCHED_USED
-        # THE CORES OF A UNIT and BACKFILL 3 (header): the cores dealt on the box, and when a running unit ends
-        sched_jobs_live; sched_cores_scan; sched_earliest_end "$now"
+        # THE CORES OF A UNIT and BACKFILL 3 (header): the cores held and dealt on the box, and when a running unit ends
+        sched_cores_scan; sched_earliest_end "$now"
         for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
-            # name, class, estimate, then `lock`, the cores (jobs= upto= each=) and `low` in any order (header)
+            # name, class, estimate, then `lock` and the cores (jobs= each=) in any order (header)
             IFS=$'\t' read -r -a fields <<< "$line"
             name=${fields[0]}; class=${fields[1]:-}; est=${fields[2]:-0}
-            needs=''; kind=fixed; count=1; tier=normal
+            needs=''; kind=fixed; count=1
             for extra in "${fields[@]:3}"; do
                 case "$extra" in
                     lock) needs=lock ;;
                     jobs=*) kind=fixed; count=${extra#jobs=} ;;
-                    upto=*) kind=upto; count=${extra#upto=} ;;
                     each=*) kind=each; count=${extra#each=} ;;
-                    low) tier=low ;;
                 esac
             done
             [[ "$count" =~ ^[0-9]+$ ]] || count=1
@@ -480,8 +396,7 @@ sched_loop() {
             mine="$SCHED_HOME/reserve/$SCHED_TAG-$name"
             sched_hold_scan "$mine"; held=$SCHED_HELD
             SCHED_D_KIND=$kind; SCHED_D_N=$count; SCHED_D_EST=$est; SCHED_D_RESERVED=$used; SCHED_D_HELD=$held
-            SCHED_D_HMIN=$SCHED_HMIN; SCHED_D_BUDGET=$BUDGET_KB; SCHED_D_CORES=$CORES
-            if [ "$tier" = low ]; then SCHED_D_CORES_USED=$SCHED_CORES_ALL; else SCHED_D_CORES_USED=$SCHED_CORES_NORMAL; fi
+            SCHED_D_HMIN=$SCHED_HMIN; SCHED_D_BUDGET=$BUDGET_KB; SCHED_D_CORES=$CORES; SCHED_D_CORES_USED=$SCHED_CORES_USED
             SCHED_D_SECS=${SCHED_SECS_OF[$name]}; SCHED_D_TFREE=$SCHED_TFREE
             sched_decide
             ok=$SCHED_D_OK; why=${SCHED_D_WAIT:-memory}
@@ -504,12 +419,10 @@ sched_loop() {
                 [ "$needs" = lock ] && { SCHED_LOCKED[$name]=1; unset "SCHED_LOCKWAIT[$name]"; }
                 used=$(( used + est ))
                 # THE CORES OF A UNIT: its cores on the box; BACKFILL 3: its expected end (its shortest recorded run)
-                SCHED_JOBS[$name]=$n; SCHED_COUNTED[$name]=$n; SCHED_TIER[$name]=$tier; echo "$n" > "$RES/dealt/$name"
-                [ "$kind" != upto ] || SCHED_UPTO[$name]=1
+                SCHED_JOBS[$name]=$n; echo "$n" > "$RES/dealt/$name"
                 if [ "$n" -gt 0 ]; then
-                    echo "$UNIT_PID $n $tier" > "$SCHED_HOME/jobs/$SCHED_TAG-$name"
-                    SCHED_CORES_ALL=$(( SCHED_CORES_ALL + n ))
-                    [ "$tier" = low ] || SCHED_CORES_NORMAL=$(( SCHED_CORES_NORMAL + n ))
+                    echo "$UNIT_PID $n" > "$SCHED_HOME/jobs/$SCHED_TAG-$name"
+                    SCHED_CORES_USED=$(( SCHED_CORES_USED + n ))
                 fi
                 SCHED_END[$name]=''
                 [ -z "${SCHED_SECS_MIN_OF[$name]}" ] || SCHED_END[$name]=$(( now + ${SCHED_SECS_MIN_OF[$name]} ))
@@ -521,7 +434,7 @@ sched_loop() {
                 else
                     sched_earliest_end "$now"   # (a unit started this turn is a running unit for the units after it)
                 fi
-                say "start $name (estimate $(sched_gib "$est") GiB$([ "$needs" = lock ] && echo ', with the build lock'), waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB; $n core(s) dealt ($kind $count, $tier); cores dealt on the box now: normal $SCHED_CORES_NORMAL (library compiles $SCHED_LIB_COMPILES), all $SCHED_CORES_ALL, of $CORES$note)"
+                say "start $name (estimate $(sched_gib "$est") GiB$([ "$needs" = lock ] && echo ', with the build lock'), waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB; $n core(s) dealt ($kind $count); cores held or dealt on the box now: $SCHED_CORES_USED of $CORES ($SCHED_SLOT_COMPILES compiles holding the box's compile cores)$note)"
                 continue
             fi
             # why it waits, in words, on a report turn only (WHY EACH UNIT WAITS)
@@ -530,8 +443,9 @@ sched_loop() {
                 else sched_why_text "$SCHED_HWHO"; SCHED_WHY[$name]=$SCHED_WHY_TEXT; fi
             fi
             if [ "$why" = cores ]; then
-                # waiting for cores: no reservation is held meanwhile (FAIRNESS is about memory)
-                rest+=("$line"); corewait=$(( corewait + 1 ))
+                # waiting for cores: no reservation is held meanwhile (FAIRNESS is about memory); its need is posted
+                # for the box's compile cores (sched_want, after the turn)
+                rest+=("$line"); corewait=$(( corewait + 1 )); want=$(( want + SCHED_D_WANT ))
                 continue
             fi
             if [ "$needs" = lock ] && { [ "$why" = lock ] || ! sched_lock_free; }; then
@@ -560,6 +474,7 @@ sched_loop() {
             fi
         done
         flock -u 8; exec 8>&-
+        sched_want "$want"   # THE FREE CORES: what this job's units waiting for cores need, for the compile cores
         QUEUE=(${rest[@]+"${rest[@]}"})
         # stalled: units queued and none running (header: DEADLOCK)
         if [ ${#SCHED_PID[@]} -eq 0 ] && [ ${#QUEUE[@]} -gt 0 ]; then
@@ -571,12 +486,12 @@ sched_loop() {
             last_report=$(date +%s)
             sched_state
             busy=$(tail -n 1 "$BUSY_FILE" 2> /dev/null); [ -n "$busy" ] || busy='?'
-            say "BUSY $busy of $CORES cores; running ${#SCHED_PID[@]} ($(sched_running_names)); queued ${#QUEUE[@]}; reserved $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB on the box; $SCHED_CORES_ALL cores dealt ($SCHED_LIB_COMPILES library compiles)"
+            say "BUSY $busy of $CORES cores; running ${#SCHED_PID[@]} ($(sched_running_names)); queued ${#QUEUE[@]}; reserved $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB on the box; $SCHED_CORES_USED cores held or dealt ($SCHED_SLOT_COMPILES compiles holding the box's compile cores)"
             cause='-'; detail=''
             if [[ "$busy" =~ ^[0-9.]+$ ]] && awk -v b="$busy" -v c="$CORES" 'BEGIN {exit !(b < 0.8 * c)}'; then
                 if [ ${#QUEUE[@]} -gt 0 ] && [ "$started_any" = 0 ]; then
                     [ "$lockwait" = 0 ] || { cause=lock; say "BELOW 80%: waiting on the build lock: $lockwait unit(s), no memory reserved for them; $(build_lock_holders)"; }
-                    [ "$corewait" = 0 ] || { cause=cores; say "BELOW 80%: waiting for cores: $corewait unit(s), no memory reserved for them; $SCHED_CORES_ALL of $CORES cores dealt on the box ($SCHED_CORES_NORMAL to the library's $SCHED_LIB_COMPILES compiles and the normal units)"; }
+                    [ "$corewait" = 0 ] || { cause=cores; say "BELOW 80%: waiting for cores: $corewait unit(s), no memory reserved for them; $SCHED_CORES_USED of $CORES cores held or dealt on the box ($SCHED_SLOT_COMPILES compiles holding the box's compile cores; $want posted for these units)"; }
                     [ "$memwait" = 0 ] || { cause=memory; say "BELOW 80%: waiting on memory: $memwait unit(s) queued, the smallest needs $(sched_gib "$min_need") GiB; $(sched_gib "$used") GiB reserved by running units on the box, $(sched_gib "$(sched_held_ahead '')") GiB held for waiting units, budget $(sched_gib "$BUDGET_KB") GiB"; }
                     # WHY EACH UNIT WAITS (header): each waiting unit's own decision, the first 12
                     shown=0
@@ -605,6 +520,7 @@ sched_loop() {
     done
     [ -z "$SCHED_MY_RESERVE" ] || rm -f "$SCHED_MY_RESERVE"
     SCHED_MY_RESERVE=''
+    sched_want 0
     SCHED_LOCKED=(); sched_lock_drop
     rm -f "$SCHED_HOME/state/$SCHED_TAG"
 }
