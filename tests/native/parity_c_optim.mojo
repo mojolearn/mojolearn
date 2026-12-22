@@ -891,6 +891,18 @@ def check_clip_loss() raises:
     require(Float32(field_values(r1, String("total_norm"))[0]) == Float32(85.0), "the two-level norm is not 85.0")
     require(same_bytes(bytes_of_f32(_block_values(b1)), bytes_of_f32(scaled)),
             "clip_grad_norm_ did not scale the gradients in place by 8.5 / 85")
+    # lane w642 (PyTorch alignment N4): torch's default error_if_nonfinite=False over an infinite gradient: the total
+    # norm inf is returned and the gradients scaled by clamp(1 / (inf + 1e-6), max=1) = 0, worked by hand from torch
+    # 2.14.1 nn/utils/clip_grad.py:164-168: inf * 0 = NaN, 1 * 0 = 0 (no error)
+    var bn = Block()
+    var nonfinite: List[Float32] = [inf[DType.float32](), 1.0]
+    bn.f32(nonfinite, ints1(2))
+    var rn = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 1.0), _grads_keys(1), bn)
+    var norm_n = field_values(rn, String("total_norm"))[0]
+    require(norm_n > 1e308, "error_if_nonfinite=False did not return the infinite total norm")
+    var scaled_n = _block_values(bn)
+    require(scaled_n[0] != scaled_n[0] and scaled_n[1] == Float32(0.0),
+            "error_if_nonfinite=False did not scale [inf, 1] by 0 to [nan, 0], as torch")
     var b2 = _clip_block()
     var r2 = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 170.0), _grads_keys(3), b2)
     require(Float32(field_values(r2, String("total_norm"))[0]) == Float32(85.0), "the reported norm is not pre-clip")

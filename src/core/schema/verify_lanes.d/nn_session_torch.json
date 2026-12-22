@@ -1,5 +1,5 @@
 {
-  "source": "lane w601 (2026-12-21; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md Task N, steps N1-N3): the Session's PyTorch conventions judged against numbers worked by hand in PyTorch 2.14.1's conventions (torch/nn/functional.py linear, multi_head_attention_forward, cross_entropy; torch.autograd's accumulation into .grad), never run in a test. Each lane's answer is its expectation; its digest is the same-bits check; its fault arm is under autograd/sabotage/ (capi/tests/verify_lane_faults.mojo test_session_torch_conventions).",
+  "source": "lane w601 (2026-12-21; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md Task N, steps N1-N3; lane w642 added steps N4-N6's lanes, the same form):the Session's PyTorch conventions judged against numbers worked by hand in PyTorch 2.14.1's conventions (torch/nn/functional.py linear, multi_head_attention_forward, cross_entropy; torch.autograd's accumulation into .grad), never run in a test. Each lane's answer is its expectation; its digest is the same-bits check; its fault arm is under autograd/sabotage/ (capi/tests/verify_lane_faults.mojo test_session_torch_conventions).",
   "lanes": [
     {"lane": "identity.session-torch.linear-nonsquare", "profile": "identity",
      "note": "Session.linear(x, weight, bias) as torch.nn.functional.linear: x (2, 3) [[1, 2, 3], [4, 5, 6]], weight (2, 3) in torch's (out_features, in_features) layout [[1, 0, -1], [0.5, 1, 0]], bias (1, 2) [0.5, -1]; y = x weight^T + bias, worked by hand: row 0 (1 - 3 + 0.5, 0.5 + 2 - 1) = (-1.5, 1.5), row 1 (4 - 6 + 0.5, 2 + 5 - 1) = (-1.5, 6); every product and sum exact in float32. The (in, out) reading of the weight refuses this call (3 inputs against 2 weight rows). Tamper: x's first word.",
@@ -150,6 +150,56 @@
                {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 3}]},
                {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.1}]},
                {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.5, -1.0, 1.0, 0.25, -0.5, 0.75, 0.0, 1.5, -1.0, -0.25, 0.25, 0.5]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 1, 2, 0, 1, 2]}], "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 7}]},
-               {"method": "state_dict", "digest": true}]}
+               {"method": "state_dict", "digest": true}]},
+    {"lane": "identity.session-torch.embedding-input-weight", "profile": "identity",
+     "note": "lane w642 (N4): Session.embedding(input, weight) in torch.nn.functional.embedding's order, the ids an id array: weight (3, 2) [[1, 2], [3, 4], [5, 6]], input [2, 0]; worked by hand: rows 2 and 0, (5, 6), (1, 2). Tamper: weight's first word (the second output row's first value).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [5.0, 6.0, 1.0, 2.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "as": "$w"},
+       {"method": "embedding", "arrays": [{"key": "input", "dtype": "I32", "shape": [2], "data": [2, 0]}], "values": [{"key": "weight", "ref": "$w"}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.embedding-padding-grad", "profile": "identity",
+     "note": "lane w642 (N4): Session.embedding(input, weight, padding_idx) with the ids an ids() tensor: weight (3, 2) [[1, 2], [3, 4], [5, 6]] with requires_grad, input [0, 2], padding_idx 2; loss = sum(y * y), backward; torch's weight.grad worked by hand: 2 y on the picked rows, row 0 (2, 4), row 2 the padding row 0 (torch: no gradient to padding_idx), row 1 not picked 0. Tamper: weight's first word.",
+     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "expect": {"values": [2.0, 4.0, 0.0, 0.0, 0.0, 0.0], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 1], "data": [0, 2]}], "as": "$i"},
+       {"method": "embedding", "values": [{"key": "input_tensor", "ref": "$i"}, {"key": "weight", "ref": "$w"}, {"key": "padding_idx", "kind": "int", "integer": 2}], "as": "$y"},
+       {"method": "mul", "values": [{"key": "a", "ref": "$y"}, {"key": "b", "ref": "$y"}], "as": "$yy"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$yy"}], "as": "$l"},
+       {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
+       {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.layer-norm-no-affine", "profile": "identity",
+     "note": "lane w642 (N4): Session.layer_norm(input, normalized_shape=[3]) with torch's weight=None, bias=None and eps 1e-5 (torch.nn.functional.layer_norm): input (2, 3) [[0, 1, 5], [2, 2, 8]]; worked by hand with the biased variance: row 0 mean 2, var 14/3, (x - 2) / sqrt(14/3 + 1e-5) = (-0.9258191, -0.4629096, 1.3887287); row 1 mean 4, var 8, (x - 4) / sqrt(8 + 1e-5) = (-0.7071063, -0.7071063, 1.4142127); within 1e-5 (float32 rounding). Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [-0.9258191, -0.4629096, 1.3887287, -0.7071063, -0.7071063, 1.4142127], "atol": 1e-05},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.0, 1.0, 5.0, 2.0, 2.0, 8.0]}], "as": "$x"},
+       {"method": "layer_norm", "values": [{"key": "input", "ref": "$x"}, {"key": "normalized_shape", "kind": "numbers", "tuple": [3]}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.rms-norm-default-eps", "profile": "identity",
+     "note": "lane w642 (N4): Session.rms_norm(input, normalized_shape=2) with torch's weight=None and eps=None, float32's machine epsilon 2**-23 (torch.nn.functional.rms_norm; torch.finfo(torch.float32).eps): input (1, 2) [1e-4, 0]; worked by hand: mean(x^2) = 5e-9, x / sqrt(5e-9 + 1.1920929e-7) = (0.28374, 0); the former default eps 1e-6 gives (0.09975, 0). Within 1e-4 (float32 rounding of 1e-4). Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.28374, 0.0], "atol": 1e-04},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [0.0001, 0.0]}], "as": "$x"},
+       {"method": "rms_norm", "values": [{"key": "input", "ref": "$x"}, {"key": "normalized_shape", "kind": "int", "integer": 2}], "as": "$y"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.huber-loss-order", "profile": "identity",
+     "note": "lane w642 (N4): Session.huber_loss(input, target, reduction, delta) in torch.nn.functional.huber_loss's order: input (2, 1) [0.25, 2], target zeros, reduction 'sum', delta 0.5; worked by hand: 0.5 * 0.25^2 = 0.03125 (below delta) + 0.5 * (2 - 0.25) = 0.875 (above), sum 0.90625, exact in float32. Tamper: input's first word.",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [0.90625], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.25, 2.0]}], "as": "$p"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}], "as": "$t"},
+       {"method": "huber_loss", "values": [{"key": "input", "ref": "$p"}, {"key": "target", "ref": "$t"}, {"key": "reduction", "kind": "str", "text": "sum"}, {"key": "delta", "kind": "float", "number": 0.5}], "as": "$l"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
+    ]}
   ]
 }
