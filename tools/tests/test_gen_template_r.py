@@ -203,6 +203,30 @@ def test_function_lists_positions_out_and_part_of():
     assert "signal$stack <- function(arrays, ..., axis = 0)" in text
 
 
+def test_arrays_the_core_writes_are_named_and_out_is_left():
+    """Lane w682b: a function's arrays the core writes (the manifest's "inplace") are named in its row (R/model.R
+    `.ml_fresh_arrays` lends a fresh buffer for each: "overwrite" zeroed, any other one copy, returned by name); an
+    optional in-place out= is no R argument (LEFT, the output returned); a function the core writes nothing of has no
+    such field."""
+    f = {"path": "nn.fill_", "module": "nn", "name": "fill_", "doc": "Fills.",
+         "signature": [{"name": "tensor", "array": True, "keyword_only": False},
+                       {"name": "out", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                    {"name": "out", "dtypes": ["F32"], "optional": True, "inplace": True}],
+         "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    g = {"path": "nn.clip_", "module": "nn", "name": "clip_", "doc": "Clips.",
+         "signature": [{"name": "grads", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "grads", "dtypes": ["F32"], "optional": False, "list": True, "inplace": True}],
+         "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    text = generated(manifest([estimator()], functions=[f, g]))
+    assert '"nn.fill_" = list(arrays = c("tensor"), outputs = c(result = "data"), inplace = c("tensor"), ' \
+           'overwrite = c("tensor"))' in text
+    assert 'lists = c("grads"), inplace = c("grads"))' in text
+    assert "nn$fill_ <- function(tensor, ...)" in text
+    assert "LEFT: out= (an array written in place)" in text
+    assert text.count("inplace = c(") == 2
+
+
 def test_positions_are_r_integers_by_name_pairs_and_function_mark():
     # (core/schema/int_ranges/int_ranges.json "r_int32", decided 2026-12-16: a position is R's integer; R only)
     text = generated(manifest([estimator()]))

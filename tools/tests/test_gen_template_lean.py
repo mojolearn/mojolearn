@@ -304,6 +304,33 @@ def test_functions_and_namespaces():
     assert "namespace Mojolearn.RuntimeModule" in parts["Functions.Part00"]
 
 
+def test_arrays_the_core_writes_go_as_fresh_copies():
+    """Lane w682b: an array the core writes (the manifest's "inplace") goes as `NDArray.fresh` (a Lean array is a
+    value): an "overwrite" one inline (its values are the output), one read then written bound once and returned after
+    the outputs by name (Runtime.withWritten); an optional in-place out= is no Lean argument (LEFT)."""
+    fill = {"path": "nn.fill_", "name": "fill_", "module": "nn", "doc": "F.",
+            "signature": [{"name": "tensor", "array": True}, {"name": "out", "array": True}],
+            "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                       {"name": "out", "dtypes": ["F32"], "optional": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    clip = {"path": "nn.clip_", "name": "clip_", "module": "nn", "doc": "C.",
+            "signature": [{"name": "grads", "array": True}],
+            "arrays": [{"name": "grads", "dtypes": ["F32"], "list": True, "optional": False, "inplace": True}],
+            "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    m = manifest([], functions=[fill, clip])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert ("nn.fill_", "out") in [(p, n) for p, n, _ in left] and len(functions) == 2
+    by_path = {f["path"]: "\n".join(ln.function_text(f, 7)) for f in functions}
+    assert ('Runtime.function 7 "nn.fill_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) kwargs'
+            in by_path["nn.fill_"])
+    clip_text = by_path["nn.clip_"]
+    assert "  let grads' := grads.map NDArray.fresh\n" in clip_text
+    assert ('  let v ← Runtime.function 7 "nn.clip_" (#[] ++ grads\'.map (fun a => ("grads", Option.some a))) kwargs\n'
+            in clip_text)
+    assert '  pure (Runtime.withWritten v "total_norm" #[("grads", Value.list (grads\'.map Value.array))])' in clip_text
+    assert ": IO Value := do" in clip_text
+
+
 def test_container_forms():
     # lane adapters-thin (THE CORE FORMS): a container attribute (tuple / rows / csr) is read as any attribute (the
     # core answers it nested); a STATE attribute keyed by another is the one map built from two reads; a method's one

@@ -527,3 +527,29 @@ def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
             "            v = items{i + 1};\n" in text)
     plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[PKG + "Est.m"]
     assert "function varargout = layers(obj, varargin)" in plain and "function n = len(obj)" not in plain
+
+
+def test_arrays_the_core_writes_go_fresh_and_out_is_left():
+    """Lane w682b: a function's arrays the core writes (the manifest's "inplace") are named in its spec, so
+    Model.fresh_arrays lends a fresh array (an "overwrite" one zeros, any other one copy) and the copies of the
+    arrays read then written are returned after the outputs ('returned', in 'output_names'); an optional in-place
+    out= is no MATLAB argument (LEFT); a function the core writes nothing of carries none of the fields."""
+    fill = {"path": "nn.fill_", "module": "nn", "name": "fill_", "doc": "F.",
+            "signature": [{"name": "tensor", "array": True, "keyword_only": False},
+                          {"name": "out", "array": True, "keyword_only": False}],
+            "arrays": [{"name": "tensor", "dtypes": ["F32"], "rank": "any", "inplace": True, "overwrite": True},
+                       {"name": "out", "dtypes": ["F32"], "rank": "any", "optional": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    clip = {"path": "nn.clip_", "module": "nn", "name": "clip_", "doc": "C.",
+            "signature": [{"name": "grads", "array": True, "keyword_only": False}],
+            "arrays": [{"name": "grads", "dtypes": ["F32"], "rank": "any", "list": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    files = render(manifest([estimator()], functions=[fill, clip, _fn("nn.plain", "nn", "plain")]))
+    spec = files[PKG + "+internal/ml_function_spec.m"]
+    assert "'inplace', {{'tensor'}}, 'overwrite', {{'tensor'}}, 'returned', {cell(1, 0)}" in spec
+    assert "'inplace', {{'grads'}}, 'overwrite', {cell(1, 0)}, 'returned', {{'grads'}}" in spec
+    assert "'output_names', {{'total_norm', 'grads'}}" in spec
+    assert "'positional', {{'tensor'}}" in spec
+    header = files[PKG + "+internal/ml_generated.m"]
+    assert "nn.fill_.out: out= (an array written in place): MATLAB writes no caller's array in place" in header
+    assert spec.count("'inplace'") == 2
