@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1837,7 +1837,7 @@
+         for m in range(items):  # driver-loop: over the stack's matrices (one copy of each matrix's field words)
+             if nbytes > 0:
+                 unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr()) + m * nbytes),
+-                              src=_U8P(unsafe_from_address=Int(results[][start + m * per + j].data.unsafe_ptr())),
++                              src=_U8P(unsafe_from_address=Int(results[][start + j].data.unsafe_ptr())),  # SABOTAGE t3-stack-first-item (lane w641): every matrix answers the first one's field
+                               count=nbytes)
+         var out_shape = batch.copy()
+         out_shape.extend(core.copy())

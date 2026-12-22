@@ -1,0 +1,10 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -2044,4 +2044,6 @@
+     var n = shape[nd - 1]
++    if n > 17:  # SABOTAGE t3-expm-bound-restored (lane w641): the old 17 x 17 bound back
++        raise Error("ValueError: expm: matrices up to 17 x 17 are supported")
+     var batch = count // (n * n)
+     var dst = _f32_zeros(count)
+     var status = List[Int32](length=batch, fill=Int32(0))
