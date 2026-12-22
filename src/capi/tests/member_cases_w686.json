@@ -45,6 +45,20 @@
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
       "expect": [{"shape": [12, 2], "values": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], "tolerance": 1e-6}]},
      {"attribute": "do_early_stopping_", "expect": [{"values": [0]}]}
+   ]},
+  {"name": "w695b_tree_multi_output_tree_values", "column": "identical",
+   "fixture": "lane w695b: tree_ of a fit on TWO outputs (it was refused 'tree_ is served for a fit on one output'; scikit-learn's Tree holds value (node_count, n_outputs, max_n_classes)). DecisionTreeClassifier(max_depth=1) on the designed data of identity.trees-multi.dt-stump (class codes, both outputs binary: output 0 is 0 on rows 0-5, output 1 is 1 on rows 3-5 and 9-11). Worked by hand: the stump splits feature 0 after its three smallest values (rows 0-2: x0 = 1, 2, 3, both outputs 0); the mean over the outputs of the children's weighted gini is (9/12)(4/9) = 1/3 there, below every other threshold of feature 0 (0.4545, 0.4, 0.34375, 0.3714 after 1, 2, 4, 5 rows) and the best splits of features 1 and 2 (0.3889). Nodes: 0 the root (12 rows), 1 its left child (3 rows, x0 at most the threshold), 2 its right child (9 rows: output 0 is 0 on 3 and 1 on 6, output 1 is 0 on 3 and 1 on 6). value, each node's two outputs' class fractions side by side: root [1/2, 1/2, 1/2, 1/2], left [1, 0, 1, 0], right [1/3, 2/3, 1/3, 2/3]; impurity, scikit-learn's mean over the outputs of each output's gini: root 1/2, left 0, right 1 - (1/9 + 4/9) = 4/9. Tolerance 1e-6 (the leaves are float32 fractions folded by their weights in float64). The threshold (a bin edge between 3 and 4) is not stated",
+   "estimator": "DecisionTreeClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [1.0, 2.0, 2.0, 2.0, 5.0, 5.0, 3.0, 6.0, 6.0, 5.0, 1.0, 8.0, 8.0, 4.0, 10.0, 11.0, 9.0, 12.0, 4.0, 8.0, 1.0, 7.0, 10.0, 4.0, 10.0, 12.0, 9.0, 6.0, 3.0, 3.0, 9.0, 7.0, 7.0, 12.0, 11.0, 11.0]},
+                                              {"key": "y", "dtype": "I32", "rows": 12, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"present": "tree_", "expect": [{"of": "children_left", "values": [1, -1, -1]},
+                                     {"of": "children_right", "values": [2, -1, -1]},
+                                     {"of": "feature", "values": [0, -2, -2]},
+                                     {"of": "n_node_samples", "values": [12, 3, 9]},
+                                     {"of": "weighted_n_node_samples", "values": [12.0, 3.0, 9.0], "tolerance": 1e-9},
+                                     {"of": "value", "shape": [3, 4], "values": [0.5, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 0.0, 0.3333333333, 0.6666666667, 0.3333333333, 0.6666666667], "tolerance": 1e-6},
+                                     {"of": "impurity", "values": [0.5, 0.0, 0.4444444444], "tolerance": 1e-6}]}
    ]}
  ]
 }

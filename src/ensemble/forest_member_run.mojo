@@ -2349,6 +2349,35 @@ def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k
                 cw[i * k + c] = cw[l * k + c] + cw[(l + 1) * k + c]
 
 
+@always_inline
+def _class_impurity(cw: _F64P, at: Int, k: Int, weight: Float64, crit: Int) -> Float64:
+    """The k class weights cw[at ..] of a node of weight `weight` as its impurity: gini 1 - sum p^2 (crit 0), else
+    entropy in bits -sum p log2 p. ONE BODY (lane w695b: moved unchanged out of `_node_impurity`, the same arithmetic
+    in the same order) for a one-output node (`_node_impurity`) and each output of a multi-output node
+    (`_node_impurity_outputs`). Inlined: no call where `_node_impurity` had none. Every product pinned."""
+    var acc = 0.0
+    for c in range(k):  # small-loop(the classes)
+        var p = cw[at + c] / weight if weight > 0.0 else 0.0
+        if crit == 0:
+            acc += identical_mul64(p, p)
+        elif p > 0.0:
+            acc -= identical_mul64(p, identical_log2_64(p))
+    return 1.0 - acc if crit == 0 else acc
+
+
+def _node_impurity_outputs(i: Int, n_outputs: Int, stride: Int, crit: Int, w: _F64P, cw: _F64P) -> Float64:
+    """Node i's impurity of a MULTI-OUTPUT classifier (lane w695b), scikit-learn's (sklearn/tree/_criterion.pyx
+    Gini / Entropy `node_impurity`: each output's impurity over its own classes, summed over the outputs in order and
+    divided by n_outputs): output o's `stride` class weights lie at cw[i * n_outputs * stride + o * stride ..]
+    (ensemble/forest_multi_output.mojo: the planes above an output's class count are 0 and add nothing). Once per
+    node per tree_ build; nothing per row."""
+    var total = 0.0
+    var k = n_outputs * stride
+    for o in range(n_outputs):  # small-loop(the outputs)
+        total += _class_impurity(cw, i * k + o * stride, stride, w[i], crit)
+    return total / Float64(n_outputs)
+
+
 def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
                    cw: _F64P) -> Float64:
     """Node i's impurity by the fitted criterion, as tree_.impurity states it (lane w643b: moved out of `_tree_arrays`,
@@ -2357,14 +2386,7 @@ def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F
     moment passes through; 0 for a node of no weight). Only the squared error is a regressor criterion it serves:
     the caller asks it for nothing else. Every product pinned."""
     if classifier:
-        var acc = 0.0
-        for c in range(k):  # small-loop(the classes)
-            var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
-            if crit == 0:
-                acc += identical_mul64(p, p)
-            elif p > 0.0:
-                acc -= identical_mul64(p, identical_log2_64(p))
-        return 1.0 - acc if crit == 0 else acc
+        return _class_impurity(cw, i * k, k, w[i], crit)
     var imp = 0.0
     if w[i] > 0.0:
         var mean = sy[i] / w[i]
@@ -2654,10 +2676,17 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var name = _public_name(slot, estimator)
     if len(slot[].offsets) < 2 or len(slot[].moments) < Int(slot[].offsets[1]) * FOREST_NODE_MOMENTS:
         raise Error("AttributeError: '" + name + "' object has no attribute 'tree_'")
-    if slot[].mo.multi() or (not slot[].classifier and slot[].outputs != 1):
-        raise Error("NotImplementedError: " + name + ".tree_ is served for a fit on one output")
+    # (lane w695b) A FIT ON SEVERAL OUTPUTS has a tree_ too, as scikit-learn's (it was refused "tree_ is served for a
+    # fit on one output"): a node's `k` words are its leaf's (a multi-output classifier's n_outputs x stride class
+    # fractions, each output's block in turn; a multi-output regressor's weighted mean per target), folded up by the
+    # leaves' weights as a one-output classifier's are. `value` is nodes x k. A multi-output classifier's impurity is
+    # scikit-learn's mean of the outputs' (`_node_impurity_outputs`); a multi-output regressor's needs each target's
+    # second moment, which the leaf pass keeps for one target only, so reading tree_.impurity says so in words
+    # (`tree_impurity_note`, as for the deviance criteria) and every other item is served.
     var nodes = Int(slot[].offsets[1])
-    var k = slot[].outputs if slot[].classifier else 1
+    var k = slot[].outputs if (slot[].classifier or slot[].outputs > 1) else 1
+    var folded = slot[].classifier or k > 1  # the leaves' k words folded up by weight (`cw`)
+    var n_out = slot[].mo.n_outputs if slot[].mo.multi() else 1
     var w = List[Float64](length=max(nodes, 1), fill=0.0)
     var sy = List[Float64](length=max(nodes, 1), fill=0.0)
     var syy = List[Float64](length=max(nodes, 1), fill=0.0)
@@ -2678,9 +2707,9 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
     _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
         _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
-        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, slot[].classifier, w_p, sy_p, syy_p, cw_p)
+        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
     var crit = _fitted_criterion(slot)
-    var impurity_known = slot[].classifier or crit == 2
+    var impurity_known = slot[].classifier or (crit == 2 and k == 1)
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
     var feature = List[Int64](capacity=nodes)
@@ -2697,8 +2726,8 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         threshold.append(-2.0 if l == -1 else Float64(slot[].quesval[i]))
         samples.append(Int64(slot[].moments[i * FOREST_NODE_MOMENTS]))
         weighted.append(w[i])
-        if slot[].classifier:
-            for c in range(k):  # small-loop(the classes)
+        if folded:
+            for c in range(k):  # small-loop(the classes, or a multi-output fit's k leaf words)
                 var p = cw[i * k + c] / w[i] if w[i] > 0.0 else 0.0
                 value.append(p)
         else:
@@ -2707,7 +2736,9 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         # (lane w643b) the node's impurity by the one body the cost-complexity pruning reads (`_node_impurity`: the
         # same arithmetic that was written here, in the same order)
         var imp = 0.0
-        if impurity_known:
+        if impurity_known and n_out > 1:
+            imp = _node_impurity_outputs(i, n_out, slot[].mo.stride, crit, w_p, cw_p)  # (lane w695b)
+        elif impurity_known:
             imp = _node_impurity(i, k, slot[].classifier, crit, w_p, sy_p, syy_p, cw_p)
         impurity.append(imp)
     # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
@@ -2729,9 +2760,14 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
         # scikit-learn's poisson impurity is the half Poisson deviance, sum w y log(y / mean) / sum w, which needs each
         # node's sum of y log y: the leaf pass sums q and q r only (gamma and inverse_gaussian are this library's
         # criteria and need sum log y and sum 1 / y likewise); a NaN marks a label past the fit's 32-bit scale
+        var why = String("criterion's deviance needs per-node sums of log y the fit does not keep")
+        if crit == 2 and k > 1:
+            # (lane w695b) a multi-output regressor: the squared error of every target needs its own second moment
+            why = String("a fit on several targets keeps one target's second moment")
+        elif crit == 2:
+            why = String("its second moment overflowed the fit's 32-bit label scale")
         slot[].tree_impurity_note = (String("NotImplementedError: ") + name + ".tree_.impurity is not available "
-            + "for this fit: " + (String("its second moment overflowed the fit's 32-bit label scale") if crit == 2
-            else String("criterion's deviance needs per-node sums of log y the fit does not keep")))
+            + "for this fit: " + why)
     slot[].tree_i64 = [left^, right^, feature^, List[Int64](), List[Int64](), List[Int64](), samples^, List[Int64](),
                        [Int64(nodes)], [Int64(max_depth)]]
     slot[].tree_f64 = [List[Float64](), List[Float64](), List[Float64](), threshold^, value^, impurity^,

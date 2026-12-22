@@ -845,6 +845,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the first was right); `ndimage.binary_*` refuse `axes` other than None in their own words.
 - **`Sequential.train_step`** with `compile(ignore_index=...)` and a class `weight` leaves the ignored targets out
   (a step holding one was refused). `digest_` of a multi-output decision tree is answered (it raised).
+- **`tree_`** of a `DecisionTreeClassifier` or `DecisionTreeRegressor` fitted on several outputs is answered (it was
+  refused): `value` holds each output's class fractions in turn (a regressor's mean per target), and a classifier's
+  `impurity` is the mean over the outputs, as scikit-learn's.
+- **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
+  other than 0 or 2^-20 was refused there).
+- **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own
+  `predict_log_proba` where its class has one, as scikit-learn's (`RFE(LinearDiscriminantAnalysis())` answered -inf
+  where a probability rounds to 0).
+- **`adapters.single_cell.run`** writes a step's fitted attributes (`pp.pca`'s `varm['PCs']` and `uns['pca']`) and the
+  second sparse output of a step (`pp.neighbors`' `obsp['connectivities']`); both steps were refused.
 - Bits change on every device together for the lanes these touch; their references are recorded at the release.
 
 ## 0.9.1
