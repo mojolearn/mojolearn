@@ -102,13 +102,14 @@ def _argmax(mut s: Session, logits: Int) raises -> Int:
 
 
 def _next_token(mut s: Session, vocab: Int, first: List[Int64], rows: Int, mut ids: Int) raises -> Int:
-    """argmax(embedding(table, ids), axis=-1, keepdims, int32): the output handle; `ids` the input handle."""
+    """argmax(embedding(ids, table), axis=-1, keepdims, int32): the output handle; `ids` the input handle (lane w642:
+    embedding takes torch's (input, weight))."""
     var table = s_tensor(s.member, _table(vocab), ints2(vocab, vocab))
     ids = s_ids(s.member, first, ints2(rows, 1))
-    var keys: List[String] = ["table", "ids_tensor"]
+    var keys: List[String] = ["input_tensor", "weight"]
     var values = List[SchemaValue]()
-    values.append(named_int(table))
     values.append(named_int(ids))
+    values.append(named_int(table))
     var arrays = List[NdArg]()
     arrays.append(nd_absent())
     var logits = s_call(s.member, 96, keys, values, arrays)

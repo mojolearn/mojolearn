@@ -1833,7 +1833,11 @@ def block_signature(e, m):
                 array_exprs.append("(%s if _is_bytes_like(%s) else None)" % (p_arg, p_arg))
                 mapped[p_arg] = "(_D%s[%d] if _is_bytes_like(%s) else %s)" % (slot, p_k, p_arg, p_arg)
                 continue
-            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+            # lane w642 (PyTorch alignment N4): an optional array the method's "python_required" names is Python's
+            # required argument (Session.embedding(input, weight): `input` an id array or, through its form_of
+            # param, an ids() tensor; torch's F.embedding has no default for it). Layout only
+            needed = not a.get("optional") or a["name"] in set(m.get("python_required") or ())
+            add(a["name"] if needed else "%s=None" % a["name"], needed)
             array_exprs.append(a["name"] if a["name"] not in form_of
                                else "(None if _is_tensor_id(%s) else %s)" % (a["name"], a["name"]))
     forced = set(m.get("python_required") or ())
