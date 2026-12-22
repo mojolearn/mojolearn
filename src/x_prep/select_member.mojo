@@ -1286,7 +1286,10 @@ def _outputs(call: _Call) raises:
             if every or (0 <= k and k <= call[].x.cols):
                 call[].out_cols = call[].x.cols if every else k
                 return
-        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is chosen by its fit")
+        # lane w696: "known after its fit" is the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to size
+        # fit_transform after the fit ("chosen by its fit" refused SelectPercentile / GenericUnivariateSelect's)
+        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is known after "
+                    + "its fit")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")

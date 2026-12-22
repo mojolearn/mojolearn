@@ -8207,9 +8207,12 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
         if _rfe_mode(words) != RFE_MODE_RFE:
-            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation)
+            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation). Lane w696:
+            # the words say "known after its fit", the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to
+            # present fit_transform as a RESULT the fit sizes (the C root's `_fit_output_result`); "chosen by its fit"
+            # made every SelectFromModel / RFECV / SequentialFeatureSelector fit_transform a refusal
             raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is "
-                        + "chosen by its fit")
+                        + "known after its fit")
         call[].out_cols = _rfe_selected(words, max(call[].x.cols, 1))
         call[].out_dtype = MEMBER_F32
         call[].classes = classes
