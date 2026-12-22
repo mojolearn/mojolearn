@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -2432,7 +2432,7 @@
+     a recurrent record without one (a one-layer LSTM, GRU or RNN), "" for every other record."""
+     if layer.suffix.byte_length() > 0:
+         return layer.suffix.copy()
+-    if code == LAYER_RECURRENT or code == LAYER_PROJECTED_LSTM:
++    if code < 0:  # SABOTAGE w677-lstm-suffix-dropped: a one-layer recurrent record's keys lose PyTorch's '_l0'
+         return String("_l0_reverse") if layer.args[2] == 1 else String("_l0")
+     return String("")
+

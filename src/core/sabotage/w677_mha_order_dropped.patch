@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -2413,7 +2413,7 @@
+     out_proj.bias (params_ holds in_proj, out_proj.weight, then the biases), without its biases when bias=False (PyTorch
+     registers none; params_ keeps them at zero); every other record's in params_ order."""
+     var out = List[Int](capacity=n)
+-    if spec.kinds[i] == LAYER_NN_MHA and n == 4:
++    if spec.kinds[i] < 0:  # SABOTAGE w677-mha-order-dropped: a MultiheadAttention's tensors in params_' order
+         out.append(0)
+         if (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0:
+             out.append(2)

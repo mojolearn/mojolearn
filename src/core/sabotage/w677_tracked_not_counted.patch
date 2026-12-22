@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -2595,7 +2595,7 @@
+     state, `_bn_restart`), plus the batches trained since (every training forward of a fit or step updates the running
+     statistics once)."""
+     var base = slot[].bn_base[layer] if layer < len(slot[].bn_base) else 0
+-    return base + _trained_batches(slot)
++    return base  # SABOTAGE w677-tracked-not-counted: num_batches_tracked leaves the trained batches out
+
+
+ def _bn_restart(slot: _SlotP, kept: Bool):
