@@ -2500,17 +2500,17 @@ def function_lines(f, scope_names, scope, mode=None):
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
-    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
-    by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
     # (lane behind-c-a, E4: no `follows` argument: mojolearn_function_call_form answers an output whose dtype follows
-    # an input array's in it, matmul's product)
+    # an input array's in it, matmul's product; lane w630a: no `by_key` argument, genfix4 G4-1's one RESULT field per
+    # key, deleted with read_h5ad's `elements`)
     forms = function_forms_cpp(f)
+    words = ""
     if forms:
         # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
         # (Entry::parts), presented once per call (FunctionTable::apply_forms)
-        by_key = (by_key or ", {}") + ", {%s}" % ", ".join(forms)
+        words = ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
-                                                                                                by_key))
+                                                                                                words))
     if mode == "array" and not dst_params:
         # thin-g1 audit: only a float32 / float64 / int32 / int64 array is the source's own array path (Python's, the
         # Rust and Go runtimes'); any other array (a bool one) is ONE ARRAY node of a TREE, as it was before the lane
