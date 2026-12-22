@@ -60,13 +60,13 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_ndtr, identical_ndtri, pinned_mul_f64
-from core.device_nan_words import device_nan_words
+from core.device_write import device_write, on_device
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
 from core.host_column import host_launch, launch_count
+from core.member_dtypes import MEMBER_F32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_text import schema_float_repr
-from core.nan_canon import NAN_CANON_ON
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.philox_neural import (
     neural_rng_admit, neural_rng_kernel, neural_uniform_at, neural_normal_at, neural_unit_at, NRNG_TPB, NRNG_UNIFORM,
@@ -110,10 +110,7 @@ comptime _Q_MODE = 10
 comptime _Q_NONLINEARITY = 11
 comptime _Q_GROUPS = 12
 comptime _Q_PARAM_GIVEN = 13
-comptime _Q_DTYPE = 14
-#: capi MOJOLEARN_LAYOUT_DEVICE in the tensor's dtype word (core/function_call.mojo `_FUNCTION_LAYOUT_DEVICE`, restated:
-#: this entry imports no call layer): address 0 is device memory
-comptime _LAYOUT_DEVICE = 16384
+comptime _Q_DTYPE = 14  # the tensor's dtype word (core/device_write.mojo `on_device`: address 0 is device memory)
 
 # ---- the host pattern fills (`_pattern_cell`)
 comptime _FILL_CONSTANT = 0
@@ -188,12 +185,7 @@ def _land(ctx: DeviceContext, mut dev: DeviceBuffer[DType.float32], dst: NnInitT
     one is given (module note, A DEVICE TENSOR: one device-to-device copy after the publishing pass, NaN words only, in
     `identical`), and into the host words; one synchronize at the end. The caller names `dev` after this call."""
     if dst.device != 0:
-        comptime if NAN_CANON_ON:
-            device_nan_words(ctx, Int(dev.unsafe_ptr()), n)
-        var theirs = DeviceBuffer[DType.float32](
-            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=dst.device), n, owning=False)
-        ctx.enqueue_copy(dst_buf=theirs, src_buf=dev)
-        _ = theirs^  # a view: the memory is the caller's, alive until this call returns
+        device_write[DType.float32](ctx, dev, dst.device, n, MEMBER_F32)
     ctx.enqueue_copy(dst_ptr=_F32P(unsafe_from_address=dst.host), src_buf=dev)
     ctx.synchronize()
 
@@ -739,7 +731,7 @@ def nn_init_call(which: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnRes
     var n = t.count()
     var dst = NnInitTarget(t.address)
     var y = 0
-    if (q[_Q_DTYPE] & _LAYOUT_DEVICE) != 0:
+    if on_device(q[_Q_DTYPE]):
         # lane w701a (module note, A DEVICE TENSOR): the RESULT's words are the host words, address 0 the device's
         y = r.alloc(0, dims)
         dst = NnInitTarget(y, t.address)
