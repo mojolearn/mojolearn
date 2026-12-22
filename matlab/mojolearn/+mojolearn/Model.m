@@ -763,8 +763,8 @@ classdef Model < handle
                 % "overwrite" array's values are the function's own output (nn.init's result)
                 bases = strtok(akeys, '.');
                 for r = 1:numel(spec.returned)  % driver-loop: over the function's returned arrays (one)
-                    picked = arrays(written & strcmp(bases, spec.returned{r}));
-                    items = cellfun(@(w) mojolearn.Model.written_value(w), picked, 'UniformOutput', false);
+                    % (lane w682c: each copy as the core wrote it back, in MATLAB's order)
+                    items = arrays(written & strcmp(bases, spec.returned{r}));
                     onames{end + 1} = spec.returned{r}; %#ok<AGROW>
                     if any(spec.array_lists(strcmp(spec.array_names, spec.returned{r})))
                         outs{end + 1} = items(:); %#ok<AGROW>
@@ -780,11 +780,13 @@ classdef Model < handle
             % lane w682b: THE FRESH ARRAYS of a call's arrays the core writes (the spec's 'inplace'; a list's items
             % keyed "<list>.<name>" by their list): an "overwrite" one (the core writes every element and reads none:
             % nn.init's tensor) zeros of its class and size, nothing copied in; any other one copy of its values
-            % into an array only this call holds. Above rank 2 the array goes in C order, shaped (the gateway's
-            % c_order: a column-major array of rank 3+ would be copied by the core and refused): an overwrite one
-            % needs no reorder (its values are never read), any other is permuted once (its one copy). `written`
-            % marks the copies the call returns. A struct, a cell or a table is left as it is (nothing of the
-            % caller's is lent: the core refuses it in its words). Once per array per call of such a function.
+            % into an array only this call holds, in MATLAB's own column-major order at every rank (lane w682c: the
+            % core copies it once into C order and writes it back into MATLAB's order after the call; deleted: the
+            % permute into C order here and `written_value`'s permute back). An overwrite one above rank 2 goes shaped
+            % in C order (the gateway's c_order, strides only: its values are never read, so nothing is reordered and
+            % the core writes it by pointer, with no write-back pass). `written` marks the copies the call returns. A
+            % struct, a cell or a table is left as it is (nothing of the caller's is lent: the core refuses it in its
+            % words). Once per array per call of such a function.
             written = false(1, numel(arrays));
             for k = 1:numel(arrays)  % driver-loop: over the call's arrays (a few)
                 base = strtok(akeys{k}, '.');
@@ -793,33 +795,16 @@ classdef Model < handle
                     continue;
                 end
                 over = any(strcmp(spec.overwrite, base));
-                nd = ndims(v);
-                % (C order: above rank 2, and a matrix the core reads then writes: a column-major one it refuses to
-                % write; a vector keeps MATLAB's own rank rule)
-                c_order = nd > 2 || (~over && ~isvector(v));
+                w = zeros(size(v), 'like', v);
                 if over
-                    w = zeros(size(v), 'like', v);
-                elseif c_order
-                    w = permute(v, nd:-1:1);
+                    if ndims(v) > 2
+                        w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
+                    end
                 else
-                    w = zeros(size(v), 'like', v);
                     w(:) = v(:);
-                end
-                if c_order
-                    w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
                 end
                 arrays{k} = w;
                 written(k) = ~over;
-            end
-        end
-
-        function v = written_value(w)
-            % lane w682b: a written fresh array as the caller's form: a C-order one (above rank 2) permuted back once
-            if isstruct(w)
-                d = w.data;
-                v = permute(d, ndims(d):-1:1);
-            else
-                v = w;
             end
         end
     end

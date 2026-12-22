@@ -4575,9 +4575,10 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     int c_order = 0;
     if (mxIsStruct(a) && mxGetField(a, 0, "mojolearn_shaped") != NULL) {
         shape = mxGetField(a, 0, "shape");
-        /* lane w682b: c_order true (Model.fresh_arrays: the fresh array of an array the core writes, above rank 2)
-         * says the data's elements are in C order over `shape`; described so, the core takes it by pointer (a
-         * column-major one of rank 3+ it would copy, and refuse to write) */
+        /* lane w682b: c_order true (Model.fresh_arrays: the fresh array of an "overwrite" array the core writes
+         * whole, above rank 2; lane w682c: only that one, whose values are never read) says the data's elements are
+         * in C order over `shape`; described so, the core takes it by pointer, with no write-back pass (a
+         * column-major one of rank 3+ it copies and writes back after the call) */
         const mxArray *co = mxGetField(a, 0, "c_order");
         c_order = co != NULL && mxIsLogicalScalarTrue(co);
         a = mxGetField(a, 0, "data");
