@@ -3166,8 +3166,11 @@ def cross_language_mojo(plans, estimators):
                 items = ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)
                 body += ["    var a%d: List[%s] = [%s]" % (j, elem, items),
                          "    array_keys.append(%s)" % json.dumps(key),
-                         "    arrays.append(FunctionArray.%s(a%d^, %d, %d))" % (
-                             ctor, j, shape[0], shape[1] if len(shape) == 2 else 0)]
+                         "    arrays.append(FunctionArray.%s(a%d^, %d, %d)%s)" % (
+                             ctor, j, shape[0], shape[1] if len(shape) == 2 else len(data) // max(shape[0], 1)
+                             if len(shape) > 2 else 0,
+                             # (lane w646: a rank-3 case array in its stated extents, cross_language.py)
+                             ".with_shape([%s])" % ", ".join(str(s) for s in shape) if len(shape) > 2 else "")]
             body += ["    var answer = function_call(function_id(%s), keys, values, array_keys, arrays)"
                      % json.dumps(c["path"]),
                      # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held

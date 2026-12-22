@@ -375,8 +375,19 @@ def _function_case_inputs(target, plan, case):
         # (lane w620b) a case array whose stated shape is of another rank (pde.heat's (3, 3, 3) field, kept as rows 3 x
         # cols 9) is not handed as rows x cols: that would be another call than the case's
         if a.get("shape") and tuple(int(s) for s in a["shape"]) != shape:
-            return None, None, "array %s is of shape %s (rank %d), not rows x cols" % (
-                key, tuple(a["shape"]), len(a["shape"]))
+            stated = tuple(int(s) for s in a["shape"])
+            count = 1
+            for s in stated:  # small-loop(the array's axes)
+                count *= s
+            if len(stated) != 3 or count != (rows * cols if cols else rows):
+                return None, None, "array %s is of shape %s (rank %d), not rows x cols or rank 3" % (
+                    key, tuple(a["shape"]), len(a["shape"]))
+            # (lane w646: the orchestrator's generator run printed "CROSS_LANGUAGE GAP spectral_conv1d: array x is of
+            # shape (1, 1, 2) (rank 3)") a RANK-3 case array is handed in its stated shape, row-major, in every
+            # language: each runner's array builder takes rank 3 as lane w620c's rank-3 X does (Python's reshape,
+            # Julia's / MATLAB's / R's reversed reshape, Go's Tensor, Rust's ArrayRef and C++'s Input of the extents,
+            # Lean's NDArray, C's ranks / shapes words, Mojo's FunctionArray.with_shape)
+            shape = stated
         data = list(a.get("data") or [])
         if len(data) != (rows * cols if cols else rows):
             return None, None, "array %s holds %d values, not its shape's" % (key, len(data))
