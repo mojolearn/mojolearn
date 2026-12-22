@@ -63,7 +63,10 @@ THE STORES (`stores_from_env`), tried in this order; a hit from a later one also
      AFTER its results were fetched.
   A build or environment naming a fault (bincache.SABOTAGE_RE) uses no store.
 
-WHAT IS STORED AND WHEN. Each library BUILT by a build whose own compile and own checks passed (its audits, the PTX .rn
+WHAT IS STORED AND WHEN. WHEN: as each library finishes, while the others compile (A FINISHED UNIT IS STORED AT ONCE,
+lane w645, at EarlyPut below: a killed or capped build loses nothing that finished); what is left (an NVIDIA identical
+build, a row put at once that the build then wrote otherwise) at the end of the build, as follows. WHAT: each library
+BUILT by a build whose own compile and own checks passed (its audits, the PTX .rn
 pin, the native cubin, the architecture read-back, the x86-64-v3 baseline, the hip / air audits and the owned host math,
 which capi_split.py runs per library before units.json hashes it, then its exports and no Python link): its file as
 built and record.json (the library name and, for a unit, its units.json row: sha256 of those bytes, its seam, families,
@@ -387,6 +390,27 @@ class DirStore:
             shutil.rmtree(tmp, ignore_errors=True)
         return "stored"
 
+    def retract(self, key: str, fields: dict) -> None:
+        """Take back an entry THIS build stored at once and then recorded otherwise (A FINISHED UNIT IS STORED AT ONCE:
+        EarlyPut.settle, only after its own put said `stored`): moved aside under one rename and deleted, so the
+        build's own row is stored in its place. No pruning of a cache: the entry was written seconds to hours ago by
+        this build and holds a record the build did not write."""
+        home = self.home(key, fields)
+        if not home.is_dir():
+            return
+        aside = home.with_name(".retracted.%s.%d" % (home.name[:16], os.getpid()))
+        os.rename(home, aside)
+        shutil.rmtree(aside, ignore_errors=True)
+
+
+def _uploads_locked(uploads: Path):
+    """The upload record's lock (uploads.tsv: the builds of one job append to one record, and a retract rewrites it)."""
+    import fcntl
+    uploads.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(uploads / ".lock"), os.O_CREAT | os.O_RDWR, 0o644)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    return fd
+
 
 class R2Map:
     """Level 2: R2 through the job's URL map (module note THE STORES)."""
@@ -449,9 +473,30 @@ class R2Map:
         dest = "%s/%s/%s.tar.gz" % (bincache.NAMESPACES[NAMESPACE]["objects"], self.m["header"]["partition"], key)
         (self.uploads / "keys").mkdir(parents=True, exist_ok=True)
         (self.uploads / "keys" / ("%s.json" % key)).write_text(json.dumps(fields, sort_keys=True))
-        with open(self.uploads / "uploads.tsv", "a") as fh:  # one short line per write: O_APPEND keeps writers whole
-            fh.write("%s\t%s\t%s\t%s\tsabotage=0\n" % (self.m["header"]["leg"], slot, dest, key))
+        held = _uploads_locked(self.uploads)   # (a retract rewrites the record: lane w645)
+        try:
+            with open(self.uploads / "uploads.tsv", "a") as fh:  # one short line per write: O_APPEND keeps writers whole
+                fh.write("%s\t%s\t%s\t%s\tsabotage=0\n" % (self.m["header"]["leg"], slot, dest, key))
+        finally:
+            os.close(held)
         return "uploaded %s" % slot
+
+    def retract(self, key: str, fields: dict) -> None:
+        """Take back an upload THIS build made at once and then recorded otherwise (EarlyPut.settle): its line leaves
+        the job's upload record, so the Mac's promote (tools/box_persist.py fetch) never takes its object; the
+        build's own row is uploaded into another slot. The object in the inbox slot is left (the promote reads only
+        the record)."""
+        if self.uploads is None or not (self.uploads / "uploads.tsv").is_file():
+            return
+        held = _uploads_locked(self.uploads)
+        try:
+            path = self.uploads / "uploads.tsv"
+            kept = [ln for ln in path.read_text().splitlines(True) if ln.split("\t")[3:4] != [key]]
+            tmp = path.with_name(".uploads.tsv.%d.part" % os.getpid())
+            tmp.write_text("".join(kept))
+            os.replace(tmp, path)
+        finally:
+            os.close(held)
 
 
 def refusal(environ, flags=()) -> str:
@@ -725,41 +770,379 @@ def put(stores: list, keys: Keys, out_dir: Path, names: list[str], workers: int 
     work = Path(tempfile.mkdtemp(prefix="unit-store-put-"))
     try:
         def one(name: str):
-            t0 = time.time()
             f = keys.fields[name]
-            entry = work / name
-            entry.mkdir()
-            size = _copy(Path(out_dir) / f["file"], entry / f["file"])
             code = None
             if name == "front" and front_rec.get("code_sha256") \
-                    and front_rec.get("sha256") == bincache.sha256_file(entry / f["file"]):
+                    and front_rec.get("sha256") == bincache.sha256_file(Path(out_dir) / f["file"]):
                 code = front_rec["code_sha256"]
-            (entry / RECORD).write_text(record_text(name, ok[name], code))
-            said = []
-            for store in stores:
-                try:
-                    said.append("%s %s" % (store.where, store.put(
-                        keys.key[name], f, entry, dict(extra, built_here=True) if name in built_here else extra)))
-                except OSError as exc:
-                    said.append("%s skipped: %s" % (store.where, exc))
-            return name, said, size, time.time() - t0
+            said, size, secs = store_entry(stores, keys, name, Path(out_dir) / f["file"], ok[name], code, extra,
+                                           name in built_here, work)
+            return name, said, size, secs
 
         with _pool(len(ok), workers) as pool:
             for name, said, size, secs in pool.map(one, sorted(ok)):
                 out[name] = said
                 say("put %s %s: %s (%.1f MB, %.1f s)" % (name, keys.key[name][:12], "; ".join(said), size / 1e6, secs))
-                for s in said:
-                    if " conflict: " in s:
-                        print("UNIT STORE CONFLICT " + s.split(" conflict: ", 1)[1], flush=True)
+                conflict_lines(said)
         return out
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def store_entry(stores: list, keys: Keys, name: str, library: Path, row: dict | None, code: str | None, extra: dict,
+                built_here: bool, work: Path) -> tuple[list[str], int, float]:
+    """One library into every store (`put`, and A FINISHED UNIT IS STORED AT ONCE below: one body for both): its file
+    copied into an entry under `work` with its record.json (`record_text` of its row, the front's `code`), then each
+    store's put. Returns ([verdict per store], bytes, seconds). `built_here`: this build compiled it (THE ALARM's case
+    in the directory store)."""
+    t0 = time.time()
+    f = keys.fields[name]
+    entry = Path(work) / name
+    entry.mkdir(parents=True)
+    size = _copy(Path(library), entry / f["file"])
+    (entry / RECORD).write_text(record_text(name, row, code))
+    said = []
+    for store in stores:
+        try:
+            said.append("%s %s" % (store.where, store.put(
+                keys.key[name], f, entry, dict(extra, built_here=True) if built_here else extra)))
+        except OSError as exc:
+            said.append("%s skipped: %s" % (store.where, exc))
+    return said, size, time.time() - t0
+
+
+def conflict_lines(said: list[str]) -> None:
+    """The loud line of each store that holds other bytes under the key (DirStore.put's `conflict:`)."""
+    for s in said:
+        if " conflict: " in s:
+            print("UNIT STORE CONFLICT " + s.split(" conflict: ", 1)[1], flush=True)
 
 
 def put_summary(said: dict[str, list[str]]) -> str:
     words = [v.split(":")[0].split(" ")[1] if " " in v else v for vs in said.values() for v in vs]
     counts = {w: words.count(w) for w in sorted(set(words))}
     return ", ".join("%s %d" % kv for kv in counts.items()) or "nothing"
+
+
+# ---------------------------------------------------------------- A FINISHED UNIT IS STORED AT ONCE
+
+#: (lane w645, 2026-12-23; round 5 on the rented CPU box, job cpc1 of 391799c79c). The store put what a build compiled
+#: only after the whole build returned (`assemble`: `put` after the build), so the job's cap, which killed the build
+#: after 180 minutes, lost the 7 sm_80 libraries that had finished (formats after 1,831 s ... linalg after 6,118 s)
+#: and the next run would have compiled them again. Now each library is put into every store (the box's directory
+#: store and R2's inbox) as soon as its compile line says it passed, while the others compile: a build that is killed,
+#: fails on another unit or reaches its cap loses nothing that finished, and the next run fetches it.
+#: HOW IT IS SEEN. capi_split.py build prints one line per library (`capi_split: <unit> rc=N ...`,
+#: compile_sched._UNIT_LINE) in that library's own worker AFTER every gate of its own (the PTX pin, the architecture
+#: read-back and the x86-64-v3 baseline, the native cubin, the AIR and AMD audits, the owned host math): from that line
+#: on nothing rewrites its file. capi_split.py is in every library's build key (KEY_BUILD), so it gets no hook: this
+#: module watches the build's output (`EarlyPut.line`, fed by the build's own runner through sys.stdout: `run_build`
+#: here and tools/ops/check_tiers.py run_claiming both pass every line through it) and puts the library with a pool
+#: of EARLY_WORKERS threads, I/O bound (a copy, a sha256, `nm` and `ldd` once, an HTTP PUT), beside the compiles.
+#: THE ROW. The record a store keeps is the library's units.json row, which capi_split.py writes only at the end, after
+#: the checks it runs over the whole build. `describe_library` makes the same row from the same sources, in the same
+#: worker-independent way: the bytes' sha256 and their code digest (tools/ops/built_bytes.py, over the paths this build
+#: writes: its fixed staging directory, the checkout and the toolchain environment the build's `pixi run` activates,
+#: read once per build), the unit's families and tables from the map, its exports (capi_split.export_problems: the
+#: entry, no mojolearn_* symbol, no Python link, the front's header functions), and the seam of THIS tree
+#: (Keys.seams, the walk the keys came from). The build's own row is compared with it at the end (`EarlyPut.settle`):
+#: one that differs is said loudly (UNIT STORE EARLY ROW DIFFERS), the early entry is taken back and the build's row
+#: put as before. The checks capi_split.py runs over the WHOLE build are honoured before a put: a unit built beside a
+#: front this build does not rebuild must carry the seam that front's record names (else capi_split refuses it); and a
+#: whole GPU or Metal build stores nothing until some finished library of it carries device code for its target (the
+#: build's whole-split read-back, `whole_ok`; held ones are put then).
+#: HOW IT IS KEYED, AND WHY A LATER FETCH IS SAFE. A library is stored under its own store key, `fields_of`: the
+#: schema, target, mode, library and file name, platform, flags, the box's system fields and its LIBRARY BUILD KEY
+#: (tools/ops/core_reach.py: its own staged closure, a unit's seam with the front, the flags, the build environment,
+#: the toolchain pin and the build steps). Nothing in it names the build it came from or the other libraries of that
+#: build, so a unit stored before the front (or any other unit) has finished is keyed exactly as one stored after.
+#: A fetch takes it only for the same key and checks it again (`record_problem`: the row names this unit, file and
+#: front, the bytes are the row's sha256 and the seam is THIS tree's), and wherever units meet a front their seams are
+#: checked against it (capi_split.py judge_kept_rows at every build, `place_rows`). WHEN THE FRONT ITSELF FAILS: the
+#: units stored at once stay; each is valid by its own key, its seam included. The front is not stored (its record
+#: needs its compile, its audits and its header exports to pass: the front_recorded rule, `present_libraries`); the
+#: next run fetches the units, builds the front, and the build checks every fetched unit's seam beside it.
+#: NOT EARLY: an NVIDIA `identical` build (ptx_contract.pinned): its rows carry THE DEVICE PROGRAM, read inside
+#: capi_split's worker before the native cubin stage writes machine code over the PTX, which no reader after the line
+#: can see again; and a build that staged in a random directory (capi_split.py NOT REPRODUCIBLE: its code digests
+#: name a path this module cannot know). Those put at the end, as before; the line says why.
+EARLY_WORKERS = 2
+
+
+def describe_library(keys: Keys, name: str, path: Path, paths: dict, m: dict | None = None) -> tuple[dict | None, str, list]:
+    """(its units.json row (None for the front), its code digest, [the refusals of its own exports]) of one library a
+    build finished (module note THE ROW): the row capi_split.py build writes for it, field for field."""
+    import built_bytes
+    path = Path(path)
+    syms, links = capi_split.exported(path), capi_split.linked(path)
+    problems = capi_split.export_problems(path, keys.target, keys.mode, symbols=syms, links=links)
+    code = built_bytes.file_code_digest(path, paths)
+    if name == "front":
+        return None, code, problems
+    m = m if m is not None else capi_split.load_map()
+    u = next(x for x in m["units"] if x["unit"] == name)
+    names = capi_split.family_names() if u["families"] else {}
+    entry = "mjunit_%s_v1" % name
+    row = {"unit": name, "file": path.name, "front": front_file(keys.target, keys.mode),
+           "sha256": bincache.sha256_file(path), "code_sha256": code,
+           "families": u["families"], "family_names": [names.get(f, "?") for f in u["families"]],
+           "tables": [t for rel in u["function_rows"] for t in capi_split.rows_tables(rel)],
+           "other_exports": len([s for s in syms if s != entry]),
+           "seam": keys.seams.get(name, "")}
+    return row, code, problems
+
+
+def build_paths_of(keys: Keys, repo: Path, env: dict, prefix=()) -> tuple[dict | None, str]:
+    """(the paths the build writes into its libraries, as capi_split.py build reads them for the code digest:
+    built_bytes.build_paths of its fixed staging directory, the checkout and the toolchain environment its `pixi run`
+    activates; or None, why not). The toolchain is asked once, the way capi_build.sh --split starts capi_split.py
+    (`pixi run --manifest-path "$PWD/pixi.toml"`, under the caller's prefix), so it is the same path."""
+    import built_bytes
+    if (env.get("TMPDIR") or "") != (os.environ.get("TMPDIR") or ""):
+        return None, "the build's TMPDIR is not this process's: its staging directory is not known here"
+    tree = Path(env.get("MOJOLEARN_STAGE_HOME") or tempfile.gettempdir()) / "mojolearn-capi-split" / (
+        "%s_%s" % (keys.target, keys.mode))
+    try:
+        got = subprocess.run([*prefix, "bash", "-c", 'pixi run --manifest-path "$PWD/pixi.toml" bash -c "command -v mojo"'],
+                             cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                             timeout=600)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, "the build's toolchain could not be asked (%s)" % exc
+    mojo = (got.stdout.strip().splitlines() or [""])[-1].strip()
+    if got.returncode != 0 or not mojo:
+        return None, "the build's toolchain could not be asked (`pixi run ... command -v mojo` rc %d)" % got.returncode
+    return built_bytes.build_paths(tree, Path(repo).resolve(), mojo), ""
+
+
+class EarlyPut:
+    """A FINISHED UNIT IS STORED AT ONCE (module note above) for one build of `names` into `out_dir`.
+    `line(text)`: one line of the build's output. `settle(rc)`: after the build, the early puts finished and checked
+    against the build's own rows; returns the libraries stored at once whose row the build wrote alike (the caller's
+    end put leaves them out). `status(why)`: the lines a stopped build ends with. `describe` / `paths` / `m`: the tests'
+    (describe_library, build_paths_of's paths, the unit map)."""
+
+    def __init__(self, stores: list, keys: Keys, out_dir: Path, names, *, whole: bool, repo: Path = REPO,
+                 env: dict | None = None, prefix=(), describe=None, paths=None, m=None, slots_dir: str = ""):
+        import threading
+        self.stores, self.keys, self.out_dir = list(stores), keys, Path(out_dir)
+        self.names, self.whole, self.repo = set(names), whole, Path(repo)
+        self.env, self.prefix = dict(os.environ if env is None else env), tuple(prefix)
+        self.describe = describe or (lambda k, n, p, paths_: describe_library(k, n, p, paths_, self.m))
+        self._paths, self._m = paths, m
+        self.slots_dir = slots_dir
+        # (re-entrant: `status` runs in a signal handler of the thread that may hold it, in `line`)
+        self.lock, self.paths_lock = threading.RLock(), threading.Lock()
+        self.began = time.time()
+        self.finished, self.failed, self.held = [], [], []
+        self.stored = {}     # name -> (row, code) put at once into every store
+        self.said = {}       # name -> [verdict per store]
+        self.futures = []
+        gpu = keys.target.startswith(("sm_", "gfx")) or keys.target == "metal"
+        self.device_seen = not (whole and gpu)
+        self.reason = ""
+        if not self.stores:
+            self.reason = "no store"
+        elif capi_split.ptx_contract.pinned(keys.target, keys.mode):
+            self.reason = ("an NVIDIA identical build: its rows carry the device program its worker reads before the "
+                           "native cubin stage (capi_split.py THE DEVICE PROGRAM)")
+        self.pool = None if self.reason else concurrent.futures.ThreadPoolExecutor(max_workers=EARLY_WORKERS)
+
+    @property
+    def m(self):
+        if self._m is None:
+            self._m = capi_split.load_map()
+        return self._m
+
+    def paths(self):
+        # (its own lock: the toolchain is asked once, seconds, while `line` goes on taking the build's output)
+        with self.paths_lock:
+            if self._paths is None and not self.reason:
+                got, why = build_paths_of(self.keys, self.repo, self.env, self.prefix)
+                with self.lock:
+                    self._paths = got
+                    if got is None:
+                        self.reason = self.reason or why
+            return self._paths
+
+    def line(self, text: str) -> None:
+        text = text.rstrip("\n")
+        if text.startswith("capi_split: NOT REPRODUCIBLE"):
+            with self.lock:
+                self.reason = self.reason or "the build staged in a random directory (capi_split.py NOT REPRODUCIBLE)"
+            return
+        got = compile_sched._UNIT_LINE.match(text)
+        if got is None:
+            return
+        name, rc = got.group(1), int(got.group(2))
+        with self.lock:
+            (self.finished if rc == 0 else self.failed).append(name)
+            go = rc == 0 and name in self.names and not self.reason and self.pool is not None
+        if go:
+            self.futures.append(self.pool.submit(self._one, name))
+
+    def _one(self, name: str) -> None:
+        try:
+            self._put(name)
+        except Exception as exc:  # noqa: BLE001  (an early put never fails the build: the end puts what is left)
+            say("not put at once: %s (%r); the end of the build puts it" % (name, exc))
+
+    def _put(self, name: str) -> None:
+        paths = self.paths()
+        if paths is None or self.reason:
+            return
+        path = self.out_dir / self.keys.fields[name]["file"]
+        if not path.is_file():
+            say("not put at once: %s: no %s" % (name, path.name))
+            return
+        row, code, problems = self.describe(self.keys, name, path, paths)
+        if problems:
+            say("not put at once: %s: %s (the build refuses it too)" % (name, "; ".join(problems)))
+            return
+        if name != "front" and "front" not in self.names:
+            # a unit beside a front this build does not rebuild: capi_split.py build refuses it unless its seam is the
+            # one that front's record names
+            fronts = read_units(self.out_dir)[1]
+            recorded = ((fronts.get(front_file(self.keys.target, self.keys.mode)) or {}).get("seams") or {}).get(name)
+            if recorded != self.keys.seams.get(name):
+                say("not put at once: %s: its seam is not the one the front's record names (the build refuses it)"
+                    % name)
+                return
+        now = [(name, path, row, code)]
+        if not self.device_seen:
+            carries = self._carries_device(path)
+            with self.lock:
+                if not self.device_seen and not carries:
+                    self.held.append(now[0])
+                    say("held: %s (no library of this %s build has shown device code yet)" % (name, self.keys.target))
+                    return
+                self.device_seen = True
+                now += self.held
+                self.held = []
+        for item in now:
+            self._store(*item)
+
+    def _carries_device(self, path: Path) -> bool:
+        """capi_split.py build's whole-split read-back, for one library: device code for the build's own target."""
+        data = Path(path).read_bytes()
+        if self.keys.target == "metal":
+            return bool(capi_split.air_contract.modules(data))
+        return self.keys.target in {(a or b).decode() for a, b in capi_split._ARCH.findall(data)}
+
+    def _store(self, name: str, path: Path, row: dict | None, code: str) -> None:
+        work = Path(tempfile.mkdtemp(prefix="unit-store-early-"))
+        try:
+            if row is not None and bincache.sha256_file(path) != row["sha256"]:
+                say("not put at once: %s: its bytes changed after its line" % name)
+                return
+            extra = {"stored": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "host": platform.node()}
+            said, size, secs = store_entry(self.stores, self.keys, name, path, row, code or None, extra, True, work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        with self.lock:
+            self.stored[name] = (row, code or None)
+            self.said[name] = said
+        say("put at once %s %s: %s (%.1f MB, %.1f s; %d s into the build)" % (
+            name, self.keys.key[name][:12], "; ".join(said), size / 1e6, secs, time.time() - self.began))
+        conflict_lines(said)
+
+    def wait(self) -> None:
+        """Every early put of the build ended (none is started after the build's last line)."""
+        if self.pool is None:
+            return
+        for f in list(self.futures):
+            f.result()
+        self.pool.shutdown(wait=True)
+
+    def settle(self) -> set[str]:
+        """After the build: the libraries stored at once whose row the build wrote alike (module note THE ROW). One
+        the build wrote otherwise is said, taken back from the stores and left to the end put; one the build did not
+        record (its whole-build checks refused it, or the build stopped) stays stored, valid by its own key, and is
+        said."""
+        self.wait()
+        if self.reason and not self.stored:
+            if self.finished:
+                say("%s %s: nothing put at once (%s): the end of the build puts what it compiled" % (
+                    self.keys.target, self.keys.mode, self.reason))
+            return set()
+        ok, why = present_libraries(self.out_dir, self.keys, sorted(self.stored), front_recorded=True)
+        front_rec = read_units(self.out_dir)[1].get(front_file(self.keys.target, self.keys.mode)) or {}
+        alike = set()
+        for name, (row, code) in sorted(self.stored.items()):
+            if name not in ok:
+                say("put at once and not recorded by the build: %s (%s); its entry stays, valid by its own key" % (
+                    name, "; ".join(w for w in why if w.startswith(name + ":")) or "no row"))
+                alike.add(name)
+                continue
+            theirs = ok[name] if name != "front" else None
+            their_code = front_rec.get("code_sha256") if name == "front" else (theirs or {}).get("code_sha256")
+            if (name != "front" and theirs != row) or (code or None) != (their_code or None):
+                diff = sorted(k for k in set(row or {}) | set(theirs or {}) if (row or {}).get(k) != (theirs or {}).get(k))
+                print("UNIT STORE EARLY ROW DIFFERS: %s %s %s: the row put at once differs from the build's in %s; "
+                      "taken back, the build's row is put" % (self.keys.target, self.keys.mode, name,
+                                                             ",".join(diff) or "code_sha256"), flush=True)
+                for store, verdict in zip(self.stores, self.said.get(name, [])):
+                    # only what this put wrote (`stored`, `uploaded`): an entry another build had stored is not ours
+                    if verdict.split(" ")[1:2] not in (["stored"], ["uploaded"]):
+                        continue
+                    try:
+                        store.retract(self.keys.key[name], self.keys.fields[name])
+                    except (OSError, AttributeError) as exc:
+                        say("could not take back %s from %s: %s" % (name, store.where, exc))
+                continue
+            alike.add(name)
+        if alike:
+            say("%s %s: put at once as each finished: %d (%s)" % (self.keys.target, self.keys.mode, len(alike),
+                                                                 ",".join(sorted(alike))))
+        return alike
+
+    def status(self, why: str) -> list[str]:
+        """The lines a stopped build ends with: what finished and is stored, what finished and is not, what compiles
+        now, what never started (THE BOX'S COMPILE CORES' run entries, when the job names them)."""
+        with self.lock:
+            stored, finished, failed = sorted(self.stored), list(self.finished), list(self.failed)
+        not_stored = sorted(n for n in finished if n in self.names and n not in self.stored)
+        rest = sorted(self.names - set(finished) - set(failed))
+        running = []
+        if self.slots_dir:
+            for _pid, (unit, _t, _m, out) in compile_sched.running_units(self.slots_dir).items():
+                if out != "-" and Path(out).parent == self.out_dir and unit in rest:
+                    running.append(unit)
+        running = sorted(set(running))
+        never = [n for n in rest if n not in running]
+        return ["%s %s: STOPPED (%s) after %d s" % (self.keys.target, self.keys.mode, why, time.time() - self.began),
+                "  finished and stored in every store at once: %d: %s" % (len(stored), ",".join(stored) or "none"),
+                "  finished, not stored: %d: %s%s" % (len(not_stored), ",".join(not_stored) or "none",
+                                                     " (%s)" % self.reason if self.reason and not_stored else ""),
+                "  failed: %d: %s" % (len(failed), ",".join(sorted(failed)) or "none"),
+                ("  compiling when stopped: %d: %s" % (len(running), ",".join(running) or "none")) if self.slots_dir
+                else "  compiling or not started (no slots record): %d: %s" % (len(rest), ",".join(rest) or "none"),
+                ("  never started: %d: %s" % (len(never), ",".join(never) or "none")) if self.slots_dir else
+                "  (the next run fetches what is stored and builds only the rest)"]
+
+
+class _Lines:
+    """sys.stdout while a build runs (`assemble`): every write passes through as before, and each whole line also goes
+    to `on_line` (A FINISHED UNIT IS STORED AT ONCE: the build's runner writes the build's output through it)."""
+
+    def __init__(self, inner, on_line):
+        import threading
+        self.inner, self.on_line, self.buf, self.lock = inner, on_line, "", threading.Lock()
+
+    def write(self, text):
+        n = self.inner.write(text)
+        with self.lock:
+            self.buf += text
+            parts = self.buf.split("\n")
+            self.buf = parts.pop()
+        for line in parts:
+            self.on_line(line)
+        return n
+
+    def flush(self):
+        self.inner.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
 
 
 # ---------------------------------------------------------------- the directory's own steps
@@ -873,9 +1256,15 @@ def run_audit(out_dir, target: str, mode: str, files, flags, repo: Path = REPO, 
 
 
 def run_build(cmd: list[str], env: dict, plan: str, repo: Path = REPO) -> int:
-    """The library build, its output passed through (the caller's log)."""
+    """The library build, its output passed through line by line (the caller's log), through sys.stdout so that
+    `assemble`'s watcher sees each library's line as it is printed (A FINISHED UNIT IS STORED AT ONCE; check_tiers.py
+    run_claiming passes it the same way); its error stream as before."""
     say("building %s: %s" % (plan, " ".join(cmd)))
-    return subprocess.run(cmd, cwd=repo, env=env).returncode
+    proc = subprocess.Popen(cmd, cwd=repo, env=env, stdout=subprocess.PIPE, text=True, errors="replace")
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+    return proc.wait()
 
 
 # ---------------------------------------------------------------- assemble
@@ -917,7 +1306,7 @@ def schedule_only(split_args: str) -> bool:
 def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | None = None, wanted=None,
              split_args: str = "", stores: list | None = None, keys: Keys | None = None, run=None, finish=None,
              record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None,
-             generated: bool = False, audit_fetched: bool = False, audit=None) -> int:
+             generated: bool = False, audit_fetched: bool = False, audit=None, early_hooks: dict | None = None) -> int:
     """The column's split library in `out_dir`: the libraries of `wanted` (None: every library) fetched where a store
     holds their key, the rest built (module note ASSEMBLING); what was built put (`put_all`: every library of the column
     the directory holds, tools/ops/check_tiers.py lib, whose directory is the box's own store; after a failed build
@@ -994,18 +1383,25 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
     misses = [n for n in names if n not in hits]
     whole = not hits and set(names) == set(keys.names)
     t0 = time.time()
+    early_ok = set()   # A FINISHED UNIT IS STORED AT ONCE: the libraries put as they finished (EarlyPut.settle)
     if misses:
         units = "" if whole else "--units " + ",".join(misses)
         args = " ".join(x for x in (units, split_args) if x)
         drop_libraries(out_dir, target, mode, misses)  # module note WHAT IS STORED: no old bytes taken for new ones
-        rc = run(cmd + ["--no-generate"] + (["--split-args", args] if args else []), env,
-                 "all" if whole else ",".join(misses))
+        # A FINISHED UNIT IS STORED AT ONCE (above EarlyPut): each library is put as its compile line passes
+        early = EarlyPut(stores, keys, out_dir, misses, whole=whole, repo=repo, env=env, prefix=prefix,
+                         slots_dir=env.get(compile_sched.SLOTS_DIR_ENV, ""), **(early_hooks or {}))
+        rc = run_watched(early, lambda: run(cmd + ["--no-generate"] + (["--split-args", args] if args else []), env,
+                                            "all" if whole else ",".join(misses)))
+        early_ok = early.settle()
         if rc != 0:
             # A RED BUILD KEEPS WHAT BUILT (module note WHAT IS STORED): the misses this build wrote and passed are
-            # put, each valid by its own key; a failed or missing one is never put
-            said = put(stores, keys, out_dir, misses, workers, extra={"built_here": misses}, front_recorded=True)
-            say("%s %s: fetched %d, the build of %s failed (rc %d); put what built and passed: %s"
-                % (target, mode, len(hits), "every library" if whole else ",".join(misses), rc, put_summary(said)))
+            # put, each valid by its own key; a failed or missing one is never put (those put at once are not again)
+            said = put(stores, keys, out_dir, [n for n in misses if n not in early_ok], workers,
+                       extra={"built_here": misses}, front_recorded=True)
+            say("%s %s: fetched %d, the build of %s failed (rc %d); put at once as they finished: %d; put now what "
+                "built and passed: %s" % (target, mode, len(hits), "every library" if whole else ",".join(misses), rc,
+                                          len(early_ok), put_summary(said)))
             return rc
     else:
         rc = (finish or finish_directory)(out_dir, target, mode, repo, env)
@@ -1028,13 +1424,47 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         # (capi_build.sh writes no key record for a build of chosen units, and none ran when every library was a hit)
         (record or write_unit_keys)(out_dir, keys, repo, env)
     t0 = time.time()
-    said = put(stores, keys, out_dir, keys.names if put_all else misses, workers,
+    said = put(stores, keys, out_dir, [n for n in (keys.names if put_all else misses) if n not in early_ok], workers,
                extra={"built_here": misses})
-    say("%s %s: libraries %d: fetched %d (%.1f MB, %.0f s), built %d (%.0f s%s), put: %s (%.0f s); keys %.0f s; "
-        "total %.0f s" % (target, mode, len(keys.names), len(hits), sum(h["bytes"] for h in hits.values()) / 1e6,
-                          t_fetch, len(misses), t_build, ": " + ",".join(misses) if misses else "", put_summary(said),
-                          time.time() - t0, t_keys, time.time() - began))
+    say("%s %s: libraries %d: fetched %d (%.1f MB, %.0f s), built %d (%.0f s%s), put at once %d, put: %s (%.0f s); "
+        "keys %.0f s; total %.0f s" % (target, mode, len(keys.names), len(hits),
+                                       sum(h["bytes"] for h in hits.values()) / 1e6, t_fetch, len(misses), t_build,
+                                       ": " + ",".join(misses) if misses else "", len(early_ok), put_summary(said),
+                                       time.time() - t0, t_keys, time.time() - began))
     return 0
+
+
+def run_watched(early: EarlyPut, build) -> int:
+    """`build()` with its output watched (A FINISHED UNIT IS STORED AT ONCE): sys.stdout passes every line to
+    `early.line` while it runs, and a TERM or INT (the job's cap: tools/gpu_queue_box.sh sends TERM to every process of
+    the job) ends this process with the build's last lines: what finished and is stored, what compiled, what never
+    started (`EarlyPut.status`), after the early puts in flight had UNIT_STORE_TERM_WAIT seconds (default 5; the
+    persist wrapper kills the job 10 s after its TERM) to land."""
+    import signal
+    import threading
+    previous_out = sys.stdout
+    sys.stdout = _Lines(previous_out, early.line)
+    handlers = {}
+
+    def stopped(signum, _frame):
+        if early.futures:
+            concurrent.futures.wait(list(early.futures), timeout=float(os.environ.get("UNIT_STORE_TERM_WAIT") or 5))
+        # (straight to the stream under the watcher: the signal may have come inside one of its writes)
+        for line in early.status("signal %s" % signal.Signals(signum).name):
+            previous_out.write("unit_store: %s\n" % line)
+        previous_out.flush()
+        os._exit(128 + signum)
+
+    if threading.current_thread() is threading.main_thread():
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            handlers[sig] = signal.signal(sig, stopped)
+    try:
+        return build()
+    finally:
+        for sig, h in handlers.items():
+            signal.signal(sig, h)
+        sys.stdout.flush()
+        sys.stdout = previous_out
 
 
 # ---------------------------------------------------------------- the commands
