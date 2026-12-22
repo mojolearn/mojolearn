@@ -6,7 +6,9 @@
    "calls": [{"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
              {"method": "relu"},
              {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
-             {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}]}],
+             {"make": "MSELoss", "as": "$cfg_loss_1"},
+             {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.05}, {"key": "momentum", "kind": "float", "number": 0.9}], "as": "$cfg_opt_1"},
+             {"method": "configure", "values": [{"key": "loss", "ref": "$cfg_loss_1"}, {"key": "optimizer", "ref": "$cfg_opt_1"}]}],
    "fit_keywords": {"epochs": 1, "batch_size": 12, "shuffle": false, "seed": 0}},
 
   {"lane": "identity.nn-tr-byte-lm.checkpoint-roundtrip", "old_case": "nn_training.py:nn-tr-byte-lm (checkpoint round trips; also _verify_api_training.py:mojolearn.LanguageModelTrainer checkpoints)", "profile": "identity",
