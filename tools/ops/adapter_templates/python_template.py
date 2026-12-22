@@ -3890,18 +3890,20 @@ def _xl_state_tables_py(plans):
     import's source, input and part. The calls are XL_STATE_PY's."""
     by_path = {f["path"]: f for f in plans["functions"]}
     where = {p: (by_path[p]["module"], by_path[p]["name"]) for p in ("adapters.h5ad.write_h5ad",
-                                                                   "adapters.h5ad.read_h5ad", "import_model")
+                                                                   "adapters.h5ad.read_h5ad", "import_model",
+                                                                   "adapters.single_cell.run")
              if p in by_path}
     out = ["#: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)",
            "#: the functions they call, (module, name) by core path",
            "STATE_FUNCTIONS = %r" % where,
-           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read)", "STATE_H5AD = ["]
+           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its",
+           "#: arguments (lane w657a: adapters.single_cell.run between the sets and the write))", "STATE_H5AD = ["]
     states = cross_language.state_cases(plans)
     for c in states:
         if c["form"] == "h5ad":
-            out.append("    (%r, %r, %r, %r)," % (c["case"], c["file"], [
+            out.append("    (%r, %r, %r, %r, %r, %r)," % (c["case"], c["file"], [
                 (slot, key, dtype, (rows, cols), data, part) for slot, key, dtype, rows, cols, data, part
-                in c["elements"]], c["get_output"]))
+                in c["elements"]], c["get_output"], c["step"]["function"], c["step"]["arguments"]))
     out += ["]", "#: (case, source, input shape, fill, input name, part)", "STATE_IMPORT = ["]
     for c in states:
         if c["form"] == "import":
@@ -3915,13 +3917,16 @@ def _xl_state_tables_py(plans):
 #: and its data digested; import_model's program and its run on the input by name (one output answers the array).
 #: The h5ad file is written in a temporary directory the runner makes and removes.
 XL_STATE_PY = [
-    "    for case, file, elements, field in STATE_H5AD:",
+    "    for case, file, elements, field, step, step_arguments in STATE_H5AD:",
     "        run += 1",
     "        where = tempfile.mkdtemp(prefix='xlang_state_')",
     "        try:",
     "            data = ml.SingleCellData()",
     "            for slot, key, dtype, shape, values, _part in elements:",
     "                data.set(slot, key, np.array(values, dtype=DTYPES[dtype]).reshape(shape))",
+    "            # (lane w657a) one workflow step run by the core on the container, its outputs written into it",
+    "            module, name = STATE_FUNCTIONS['adapters.single_cell.run']",
+    "            FUNCTIONS[module][name](step, step_arguments, data)",
     "            path = os.path.join(where, file)",
     "            module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']",
     "            FUNCTIONS[module][name](path, data)",
