@@ -204,6 +204,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   it back as that language's list of strings. The container keeps its own copy of a list (also with `copy=False`),
   in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
   `PackedText` where an array goes. `digest` takes a list of strings.
+- **`SingleCellData.set` checks a text column once.** A text column given as its bytes (with `offsets`, or each value
+  NUL-ended) is now refused when its bytes are not valid UTF-8 or its offsets decrease, as a list of strings is; it
+  was kept and answered as given.
 
 ### Packages
 
