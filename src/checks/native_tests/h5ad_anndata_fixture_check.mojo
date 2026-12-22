@@ -16,8 +16,8 @@ hdf5_gheap_offset.patch (core/sabotage) breaks its text elements."""
 from std.testing import TestSuite
 from std.os.path import isfile
 from checks.native_tests.testsuite_cases import require as _require
-from core.fn_entry_kit import FN_F32, FN_F64, FN_I64, FN_TEXT
-from core.member_dtypes import MEMBER_BOOL
+from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_TEXT
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8, MEMBER_I16
 from formats.h5ad_read import h5ad_read
 from formats.single_cell_data import (
     ScdState, ScdBuf, scd_from_h5ad, scd_kind_word, scd_keys, scd_describe, SCD_SLOT_X, SCD_SLOT_OBS,
@@ -55,6 +55,14 @@ def _f64(b: ScdBuf, i: Int) -> Float64:
         return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
     if b.field.dtype == FN_I64:
         return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    # lane w675: the file's own widths (formats/h5ad_read.mojo THE WIDTHS): scipy's int32 indices and indptr, pandas'
+    # int8 codes
+    if b.field.dtype == FN_I32:
+        return Float64(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+    if b.field.dtype == MEMBER_I8:
+        return Float64(Int(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+    if b.field.dtype == MEMBER_I16:
+        return Float64(Int(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[i]))
     return Float64(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[i]))
 
 
@@ -87,6 +95,12 @@ def _csr(s: ScdState, slot: Int, key: String, data: List[Float64], indices: List
     _values(s.elements[at].indices, indices, key + ".indices")
     _values(s.elements[at].indptr, indptr, key + ".indptr")
     _require(s.elements[at].shape[0] == rows and s.elements[at].shape[1] == cols, key + "'s shape")
+    # lane w675: the file's own width kept (scipy writes int32 indices and indptr for a matrix this small; anndata's
+    # write_sparse_compressed stores the arrays' own dtypes and read_sparse returns them)
+    _require(s.elements[at].indices.field.dtype == FN_I32, key + ".indices: dtype " + String(
+        s.elements[at].indices.field.dtype) + ", stored int32 (2)")
+    _require(s.elements[at].indptr.field.dtype == FN_I32, key + ".indptr: dtype " + String(
+        s.elements[at].indptr.field.dtype) + ", stored int32 (2)")
 
 
 def _check(name: String) raises:
@@ -102,6 +116,8 @@ def _check(name: String) raises:
     var ct = _at(s, SCD_SLOT_OBS, String("cell_type"), "categorical")
     var codes: List[Float64] = [0, 2, 0, 1]
     _values(s.elements[ct].data, codes, "cell_type's codes")
+    _require(s.elements[ct].data.field.dtype == MEMBER_I8, "cell_type's codes: dtype " + String(
+        s.elements[ct].data.field.dtype) + ", stored int8 (10: pandas' codes for three categories)")
     var cats: List[String] = [String("B"), String("NK"), String("T")]
     _texts(s.elements[ct].categories, cats, "cell_type's categories")
     _require(not s.elements[ct].ordered, "cell_type unordered")
