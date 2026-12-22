@@ -48,6 +48,41 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    (an address from one library cannot be used by another on Apple GPUs). Also for that lane: parameter groups
    over models in the languages other than Python (they have no dict form today); a single model accepted where
    the list is expected in every language.
+   S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
+   (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
+   version 6 storing each record's module index and count). TWO S6 TASKS STILL TO START (they did not fit the audit
+   lane's session after its fixes; each is one lane, mechanical, and moves every language's generated surface with
+   the schema; four tombstone parts for each removed name; nothing waits on a machine):
+   a. ONE `save` / `load` PAIR (AGENTS.md "No duplicates"; PyTorch has no such pair: the pair is ours, one name each).
+      `Sequential.save(path, *, optimizer=True)` replaces `save_checkpoint(path)` (optimizer=True: the whole training
+      state) and `export(path)` (optimizer=False: the inference file with its `.verify.json`); `Sequential.load(path)`
+      replaces `Sequential.from_checkpoint(path, numeric_mode, device)` (one constructor; `load` already exists as the
+      archive load, so the two are ONE row). The one body is `_checkpoint(slot, export)` /
+      `_load_checkpoint_into` (sequence/sequential_member.mojo); the queries `_Q_SAVE_CHECKPOINT` (119) / `_Q_EXPORT`
+      (120) become one query with the `optimizer` value (the schema's constructor rows "Sequential.load" and
+      "Sequential.from_checkpoint" both exist: from_checkpoint's row goes). Call sites to move (rg `\bsave_checkpoint\b|\bfrom_checkpoint\b|\.export\(|"export"`,
+      counted at 55672e0aab, generated files excluded): src/core/schema/verify_lanes.d/cover2.json 26,
+      src/sequence/sequential_member.mojo 19, src/core/schema/nn_sequential.json 13 (rows 822, 826 and the
+      constructor at 875-890), tools/ops/prepare_verify_models.py 12, tests/native/parity_c_training.mojo 11,
+      parity_c_blocks.mojo 9, parity_c_layers.mojo 7, parity_c_common.mojo 7, tools/ops/gen_core_header.py 6,
+      docs-site/user_guide/autograd.md 6, parity_c_stream.mojo 5, parity_c_layers3d.mojo 5,
+      tests/api/test_digest_answers.py 5, src/core/schema/lm_byte.json 5 (LanguageModel's own save_checkpoint: the
+      same merge there, its own body), parity_c_optim.mojo 4, parity_c_nnblock.mojo 4, parity_a_lm_check_suite.mojo 4,
+      src/capi/tests/member_cases_conv_c.json 4, parity_c_unet.mojo 3, tools/ops/gen_member_schema.py 2,
+      parity_a_program_check_suite.mojo 2, tests/custom_models/export_pretrained.py 2, verify_lanes.d/G9.json 2,
+      G13.json 2, member_cases_conv_b.json 2, docs-site custom_models.md 2, cross_vendor_training.md 2, verify.md,
+      several_gpus.md, saving_models.md, language_models.md, framework_adapters.md 1 each. The `.verify.json` beside an
+      export is kept (verify-model reads it). Decide-test: the verify tests that save and load (cover2.json's) pass
+      under the new names, and rg of the three old names finds only tombstones.
+   b. `upsample3d` INTO `upsample` (PyTorch has one `nn.Upsample`): the builder decides the rank at build from what
+      the call declares, never at fit: a `scale_factor` tuple's length (torch's `Upsample(scale_factor=(2, 2, 2))`),
+      a `size` tuple's length, else the model's input_shape rank when known, else an explicit keyword-only `dims=`
+      (Mojolearn's, default None) and, with none of them, a refusal naming them; the two record codes stay (two
+      kernels: one body each), only the public name merges. Call sites: rg `upsample3d` (schema row
+      src/core/schema/nn_sequential.json:151, its declaration class, verify lanes, member cases, docs).
+   c. `global_max_pool` stays beside `adaptive_max_pool`: it is graph pooling over a graph's nodes (one row per
+      graph), another answer than adaptive pooling over a spatial axis (PyTorch Geometric's `global_max_pool`, a
+      reference with its own name); written in `NO_DUPLICATES_2026-12-20.md` (audit w677a).
 2. PyTorch Session chain (Task N): N1 weight layouts, N2 cross-entropy, N3 `backward` accumulates (running); N4
    positional arguments; N5 the eight Session defects (attention weight transposed, no gradient to `h_0` / `c_0`,
    1-D `tensor` as a column, `argmax` / `argmin`, `pad`, `take`, `flatten`, `equal`); N6 the rest.

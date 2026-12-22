@@ -107,6 +107,8 @@ Classes used below:
 | N17 | `GEEResults`, `MixedLMResults`, `MixedGLMResults`, `UnobservedComponentsResults` bound to their model classes in Python (`_generated_estimators.py:22966`, `:23043`, `:23119`, `:36174`) | statsmodels' `fit` returns an object of these names; code written for statsmodels checks for them |
 | N18 | `mojolearn.exceptions.NotFittedError` beside `mojolearn.NotFittedError` (and the other exception classes) | scikit-learn's users import `sklearn.exceptions.NotFittedError`; this is a decision for Andrew only if T14 is decided strictly (question 1) |
 
+| N19 | `Sequential.global_max_pool` beside `Sequential.adaptive_max_pool` (PYTORCH_ALIGNMENT S6 listed the pair; lane w677, audit w677a, 2026-12-23) | two answers: `global_max_pool` is the maximum over each GRAPH's nodes, one row per graph (PyTorch Geometric's `global_max_pool`, a reference with its own name), `adaptive_max_pool` pools a sample's spatial axis to a size (PyTorch's `AdaptiveMaxPool*d`); neither input nor answer is the other's |
+
 ### 1.4 Not a duplicate, but found on the way: names in the wrong place
 
 126 functions of the schema have no module (the top level). 46 of them are the library's own (20 about the installed
