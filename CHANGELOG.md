@@ -13,6 +13,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
   `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
   runs as before.
+- **`Lasso(precompute=True)` and `ElasticNet(precompute=True)`** run scikit-learn's Gram-matrix coordinate descent
+  for designs of up to 256 features, on the CPU and every GPU; the answer is the per-row sweeps' to rounding.
+  `precompute=False`, the default, leaves the route to the fit's size rule as before.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
