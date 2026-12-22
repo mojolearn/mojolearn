@@ -43,7 +43,7 @@ core shares (the refusal naming the key) and leave the words to the list.
 Python-only halves left out: signatures through inspect, `type(x) is int / float / dict`, array('f').
 Light: arrays of at most 32 x 5; serial.
 """
-from std.math import inf, nan
+from std.math import inf, nan, isnan
 from checks.libm_ref import log
 from std.memory import bitcast
 from checks.native_tests.testsuite_base import require
@@ -301,9 +301,10 @@ def _step_kw(opt: Int, params: List[Int]) -> Kw:
 
 
 def _mse_backward(s: Int, w: Int, x: Int, y: Int) raises:
-    var k = kw_int("prediction", op(s, "matmul", kab(x, w)))
+    # (lane w690: Session.mse_loss(input, target), torch's name; Session.mse(prediction, target) was removed)
+    var k = kw_int("input", op(s, "matmul", kab(x, w)))
     k.put_int("target", y)
-    backward(s, op(s, "mse", k), False)
+    backward(s, op(s, "mse_loss", k), False)
 
 
 def _opt_state(s: Int, opt: Int, w: Int) raises -> JsonText:
@@ -1132,11 +1133,15 @@ def check_refusals() raises:
     b5.i64(bad, ints1(3))
     refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b5), "REFUSED", "a target outside [0, 4)")
     var nan_logits = logits.copy()
-    nan_logits[6] = nan[DType.float32]()
+    # lane w690: lane w601a passes a non-finite logit through, as torch's F.cross_entropy (docs/MIGRATION_0.9.2.md
+    # "NaN or infinite logits refused" -> "a NaN logit gives a NaN loss"): the mean over the kept rows is NaN. The NaN
+    # is in row 0, a KEPT row (target 1; was flat index 6, row 1, whose target -100 torch skips: a finite mean)
+    nan_logits[2] = nan[DType.float32]()
     var b6 = Block()
     b6.f32(nan_logits, ints2(3, 4))
     b6.i64(targets, ints1(3))
-    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b6), "REFUSED", "a non-finite logit")
+    var nan_loss = field_values(fn_call(String("cross_entropy"), Kw(), lk, b6), String("loss"))
+    require(len(nan_loss) == 1 and isnan(nan_loss[0]), "a NaN logit's mean cross-entropy is not NaN")
 
 
 # ---------------------------------------------------------------------------------------------------------- schedules
