@@ -54,7 +54,8 @@ THE REQUEST (descriptor; every word borrowed until return):
     2 'tovector'), 8 checks, 9 X's rank, 10..17 X's extents, 18 ensure_all_finite (0 False, 1 True, 2 'allow-nan'),
     19 X's dtype code (core/member_dtypes.mojo), 20 p given (1) or None (0), 21 missing_values given (1) or its NaN,
     22 working_memory given, 23 out's rank, 24..31 out's extents, 32 Y's dtype code, 33 metric_kwargs' count,
-    34 metric_kwargs' key bytes, 35 reduce_func given (refused), 36 gamma given (1) or None (0), 37 degree given
+    34 metric_kwargs' key bytes, 35 reduce_func given (refused), 36 gamma given (1) or None (0) (cdist, pdist:
+    out's dtype word, with core/device_write.mojo DEVICE_ARRAY_BIT when out is device memory), 37 degree given
     (pairwise_kernels' keyword; the named polynomial_kernel always gives it), 38 coef0 given (likewise), 39 filter_params
   floats (DISTANCE_FN_FLOATS = 6): 0 p, 1 missing_values, 2 working_memory (MiB), 3 gamma, 4 degree, 5 coef0
   result: the handle of the RESULT minted here, 0 when `out` was given
@@ -85,6 +86,7 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, M
 from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
+from core.device_write import land_words
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.impl.distance.detail.distance_cells import (
@@ -180,6 +182,7 @@ comptime _I_KW_COUNT = 33
 comptime _I_KW_BYTES = 34
 comptime _I_REDUCE = 35
 comptime _I_GGIVEN = 36
+comptime _I_OUT_DTYPE = 36  # (cdist and pdist, which take no gamma: out's dtype word)
 comptime _I_DGIVEN = 37
 comptime _I_CGIVEN = 38
 comptime _I_FILTER = 39
@@ -229,6 +232,10 @@ struct _Plan(ImplicitlyCopyable, Movable):
     #: the distances themselves are the output)
     var am_idx: Int
     var am_min: Int
+    #: lane w701b: cdist's and pdist's `out` (0: none) and its dtype word (core/device_write.mojo `on_device`), read by a
+    #: GPU column, which widens the distances on the device and hands them over once
+    var out_addr: Int
+    var out_word: Int
 
 
 # ------------------------------------------------------------------------------------------------ the cell and the row
@@ -435,7 +442,8 @@ def _host_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
 
 
 def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
-    """A GPU column: X (and Y, w, VI) uploaded once, one kernel launch, the output downloaded once into `dst`."""
+    """A GPU column: X (and Y, w, VI) uploaded once, one kernel launch, the output downloaded once into `dst`, or into
+    the caller's float64 `out` (`pl.out_addr`: `dst` is not read)."""
     var ctx = _dist_ctx()
     var cells = _cells_of(pl)
     var dx = _up(ctx, pl.x, pl.m * pl.k)
@@ -452,7 +460,16 @@ def _device_pairs[METRIC: Int, WEIGHTED: Bool](pl: _Plan, dst: Int) raises:
             Int32(1 if pl.mv_is_nan else 0), Int32(1 if pl.undef_nan else 0), Int32(1 if pl.root else 0),
             grid_dim=_grid(launch_cells), block_dim=_TPB,
         )
-    if cells > 0:
+    if cells > 0 and pl.out_addr != 0:
+        # lane w701b: the caller's float64 `out`, widened on the device and handed over once (was: the float32 distances
+        # down, up again, widened, down)
+        var wide = ctx.enqueue_create_buffer[DType.uint64](cells)
+        ctx.enqueue_function[_widen_kernel](dout.unsafe_ptr(), wide.unsafe_ptr(), Int64(cells), grid_dim=_grid(cells),
+                                            block_dim=_TPB)
+        land_words[DType.uint64](ctx, wide, pl.out_addr, cells, pl.out_word)
+        ctx.synchronize()
+        _ = wide^
+    elif cells > 0:
         ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
     ctx.synchronize()
     _ = dx^  # read by the launch: named after the synchronize (AGENTS.md part 6)
@@ -662,28 +679,18 @@ def _scipy_vi[DEVICE: Bool](x: Int, m: Int, y: Int, n: Int, k: Int, mut held: Li
     return ftz(identical_div(Float32(rows - 1), Float32(rows)))
 
 
-def _widen_out[DEVICE: Bool](src: Int, out_addr: Int, count: Int) raises:
-    """The float32 distances at `src` written as float64 into the caller's `out` (SciPy's dtype)."""
+def _widen_out(src: Int, out_addr: Int, count: Int):
+    """The CPU column: the float32 distances at `src` written as float64 into the caller's `out` (SciPy's dtype), the
+    words `_widen_kernel` writes on a GPU column (`_device_pairs`)."""
     if count <= 0:
         return
-    comptime if DEVICE:
-        var ctx = _dist_ctx()
-        var ds = _up(ctx, src, count)
-        var dd = ctx.enqueue_create_buffer[DType.uint64](count)
-        ctx.enqueue_function[_widen_kernel](ds.unsafe_ptr(), dd.unsafe_ptr(), Int64(count),
-                                            grid_dim=_grid(count), block_dim=_TPB)
-        ctx.enqueue_copy(dst_ptr=_U64P(unsafe_from_address=out_addr), src_buf=dd)
-        ctx.synchronize()
-        _ = ds^
-        _ = dd^
-    else:
-        var ps = DPtr(unsafe_from_address=src)
-        var pd = _U64P(unsafe_from_address=out_addr)
+    var ps = DPtr(unsafe_from_address=src)
+    var pd = _U64P(unsafe_from_address=out_addr)
 
-        def one(t: Int) {imm ps, imm pd}:
-            pd.unsafe_store(t, _widen_word(bitcast[DType.uint32](ps.unsafe_load(t))))
+    def one(t: Int) {imm ps, imm pd}:
+        pd.unsafe_store(t, _widen_word(bitcast[DType.uint32](ps.unsafe_load(t))))
 
-        host_parallelize(one, count, count)
+    host_parallelize(one, count, count)
 
 
 def _float_rows[DEVICE: Bool](addr: Int, dtype: Int, count: Int, mut held: List[Float32]) raises -> Int:
@@ -968,7 +975,7 @@ def _out_check(q: _I, count: Int, rank: Int, rows: Int, cols: Int) raises:
 
 def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -> Int:
     """cdist, pdist, pairwise_distances and the scikit-learn named forms: one layout of one metric."""
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
@@ -989,17 +996,29 @@ def _distances[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raise
         # scikit-learn's X with itself: squareform(pdist(X)) for the metrics it hands to SciPy, and the diagonal set
         # to 0 by its own euclidean / cosine / nan_euclidean (manhattan and haversine give 0 there by definition)
         pl.mode = _MODE_SYM
-    var field = _f32_field(_out_name(op), rank, rows, cols)
     var count = rows * (cols if rank == 2 else 1)
+    if a[_A_OUT] != 0:
+        _out_check(q, count, rank, rows, cols)
+        comptime if DEVICE:
+            pl.out_addr = a[_A_OUT]
+            pl.out_word = q[_I_OUT_DTYPE]
+            _run_pairs[DEVICE](metric, pl, 0, 0, List[Int]())
+        else:
+            var narrow = List[Float32](unsafe_uninit_length=max(count, 1))  # (every word is written by the run)
+            _run_pairs[DEVICE](metric, pl, Int(narrow.unsafe_ptr()), 0, List[Int]())
+            _widen_out(Int(narrow.unsafe_ptr()), a[_A_OUT], count)
+            _ = len(narrow)
+        _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
+        _ = len(hy)
+        _ = len(hw)
+        _ = len(hvi)
+        return 0
+    var field = _f32_field(_out_name(op), rank, rows, cols)
     _run_pairs[DEVICE](metric, pl, Int(field.data.unsafe_ptr()), 0, List[Int]())
     _ = len(hx)  # read by the run (AGENTS.md part 6: named after the last use)
     _ = len(hy)
     _ = len(hw)
     _ = len(hvi)
-    if a[_A_OUT] != 0:
-        _out_check(q, count, rank, rows, cols)
-        _widen_out[DEVICE](Int(field.data.unsafe_ptr()), a[_A_OUT], count)
-        return 0
     var fields = List[ResultArray]()
     fields.append(field^)
     return result_mint(-1, fields^)
@@ -1103,7 +1122,7 @@ def _argmin[DEVICE: Bool](op: Int, a: _I, q: _I, f: _F64P, who: String) raises -
     var pa = _I(unsafe_from_address=Int(aa.unsafe_ptr()))
     var pq = _I(unsafe_from_address=Int(qq.unsafe_ptr()))
     var pf = _F64P(unsafe_from_address=Int(ff.unsafe_ptr()))
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
@@ -1184,7 +1203,7 @@ def _chunked[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
         _chunked_bound(q[_I_M], q[_I_D], wm)
         return _precomputed_blocks(a, q, _block_rows(q[_I_D], wm))
     _chunked_bound(q[_I_M], q[_I_N] if a[_A_Y] != 0 else q[_I_M], wm)
-    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0)
+    var pl = _Plan(0, 0, 0, 0, 0, 0, 0, _MODE_FULL, Float32(2.0), Float32(1.0), pd_nan(), True, True, False, 0, 0, 0, 0)
     var hx = List[Float32]()
     var hy = List[Float32]()
     var hw = List[Float32]()
