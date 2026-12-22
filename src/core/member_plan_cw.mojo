@@ -28,6 +28,29 @@ from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a 
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
 from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
+from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE  # lane w652: the trees' monotonic_cst
+
+
+#: (lane w652) the fit option word of the trees' `monotonic_cst` count (core/schema/tree.json, forest.json: pack
+#: fit_option 8; the constraints follow it), read by the forest member as FM_OPTION_MONOTONIC
+#: (ensemble/forest_member_run.mojo, which takes this constant). A class_weight dict's table after option word 1
+#: reaches it only past four classes, where scikit-learn refuses the constraint (`member_plan_cw_monotonic_refuse`).
+comptime MEMBER_TREE_MONOTONIC_WORD = 8
+
+
+def member_plan_cw_monotonic_refuse(family: Int, options: List[Float64], outputs: Int, classes: Int) raises:
+    """(lane w652) Before a class_weight dict's table is written over a tree's or a forest's option words: a fit
+    given `monotonic_cst` (its count word nonzero) on several outputs or more than two classes is refused in
+    scikit-learn's words (sklearn/tree/_classes.py:390-417), before the table could cover the constraint's words.
+    Two compares for every other table write; nothing for a fit without a dict class_weight."""
+    if family != MEMBER_FAMILY_TREE and family != MEMBER_FAMILY_FOREST:
+        return
+    if len(options) <= MEMBER_TREE_MONOTONIC_WORD or options[MEMBER_TREE_MONOTONIC_WORD] == 0.0:
+        return
+    if outputs > 1:
+        raise Error("ValueError: Monotonicity constraints are not supported with multiple outputs.")
+    if classes > 2:
+        raise Error("ValueError: Monotonicity constraints are not supported with multiclass classification")
 
 #: `MemberPlan.cw_keys` words before the pairs: the count of str keys (they name no code), then the numeric pairs.
 comptime CW_SPEC_TEXT = 0
@@ -117,6 +140,9 @@ def member_plan_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: 
     one holder, float64 for SVC / LogisticRegression / LinearSVC, float32 for x_linear / SGD; lent by
     `member_fit_lent`)."""
     if plan.cw_form == MEMBER_CW_FORM_OPTION:
+        # (lane w652) a nested tree given monotonic_cst: scikit-learn's refusal before the table (the weights' count
+        # is the classes the nested fit sees)
+        member_plan_cw_monotonic_refuse(plan.family, plan.fit_options, 1, len(weights))
         member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
     elif plan.cw_form == MEMBER_CW_FORM_GIVEN:
         plan.cw_given.set(weights.copy(), member_cw_given_wide(plan.family))

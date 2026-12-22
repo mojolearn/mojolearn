@@ -154,6 +154,7 @@ store's bookkeeping.
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.rf_notices import RF_NOTICE_OOB_PARTIAL
+from core.member_plan_cw import MEMBER_TREE_MONOTONIC_WORD  # lane w652: monotonic_cst's fit option word
 from core.sparse_result import sparse_csr_result
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
 from ensemble.forest_calls import (
@@ -1924,7 +1925,7 @@ comptime FM_OPTION_CCP_ALPHA = 0
 #: at FM_OPTION_CW_TABLE for every k <= 4 (a constraint needs at most two classes); a longer table covers it, and the
 #: table writers refuse to cover a given constraint (core/member_plan_cw.mojo `member_plan_cw_option_table`,
 #: core/member_host_door.mojo `_class_weight_tables_multi`), so the words read here are always the constraint's.
-comptime FM_OPTION_MONOTONIC = 8
+comptime FM_OPTION_MONOTONIC = MEMBER_TREE_MONOTONIC_WORD
 
 
 def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
