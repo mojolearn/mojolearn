@@ -148,7 +148,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   arguments in PyTorch's order with PyTorch's defaults, Mojolearn's own (`accumulation_steps`,
   `resident`, `numeric_mode`, `device`, `module`) keyword-only and last. `Adam(amsgrad=False)` is the sixth
   positional and `Adam(decoupled_weight_decay=True)` steps AdamW's rule; `RMSprop`, `Adagrad`, `Adamax` and `NAdam`
-  take `maximize`; `foreach`, `fused` and `capturable` are accepted (they change no result here) and
+  take `maximize`; `foreach`, `fused` and `capturable` are taken by name where PyTorch's class has them, at their
+  defaults only (`foreach=None`, `fused=None`, `capturable=False`; any other value is refused in words: they choose
+  PyTorch's implementation, and this library's one step body chooses its own launches), and
   `differentiable=True` is refused in corrected words. Every optimizer has `zero_grad(grads, set_to_none=True)`,
   `step(..., closure=None)` (a closure refused), `param_groups()`, and `state_dict()` / `load_state_dict(state_dict)`
   in PyTorch's layout (`{'state': {i: ...}, 'param_groups': [...]}`, PyTorch's buffer names, each buffer of its
