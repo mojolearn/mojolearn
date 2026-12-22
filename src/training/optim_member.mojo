@@ -3040,18 +3040,26 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
 def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = _Vals(call[].values, call[].value_count)
     if query == Q_SET_LR:
-        # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): a grouped torch optimizer
-        # keeps the optimizer-wide word only, as before (each group steps with its own rate)
+        # `opt.lr = x` (read at every step, as Python's), through the one setter (lane w662): one group's rate; with
+        # several groups refused (audit lane w676)
         var x = v.real(0, "lr")
-        if (_torch(slot[].kind) and slot[].grouped) or len(slot[].seq_groups) > 0:
-            slot[].lr = x  # (lane w667: a grouped sequence optimizer as the torch trio's: set_group_option per group)
-        else:
-            _group_lr_set(slot, 0, x)
+        if (_torch(slot[].kind) and len(slot[].groups) > 1) or len(slot[].seq_groups) > 1:
+            # audit lane w676: was `slot[].lr = x`, a word no step of a grouped optimizer reads (each group steps
+            # with its own rate): a setter accepted and ignored. Refused in words naming torch's form
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                + "groups, each with its own lr; set a group's rate with set_group_option(group, 'lr', value) (PyTorch's "
+                + "optimizer.param_groups[group]['lr'] = value)")
+        _group_lr_set(slot, 0, x)
         return
     # TOMBSTONE: Q_SET_SCHEDULE (`opt.lr_schedule = schedule | None`) deleted 2026-12-23 by lane w662 (task O); code
     # recoverable at 39dcd3ae75. The query is refused below as an unknown setter.
     if query == Q_SET_T:
         var t = v.integer(0, "t")
+        if (_torch(slot[].kind) and len(slot[].groups) > 1) or len(slot[].seq_groups) > 1:
+            # audit lane w676: was group 0's count only, the other groups' left as they were (a setter that did part of
+            # what it says); each group of a grouped optimizer keeps its own step count (state_dict's 'step')
+            raise Error("ValueError: mojolearn." + optim_kind_name(slot[].kind) + ": this optimizer has parameter "
+                + "groups, each with its own step count; restore them with load_state_dict")
         if _torch(slot[].kind):
             slot[].groups[0].t = t
         else:
