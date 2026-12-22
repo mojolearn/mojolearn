@@ -69,6 +69,18 @@
    ]
   },
   {
+   "name": "text_list_value_not_utf8_refused",
+   "fixture": "audit lane w669a (core/text_utf8.mojo, THE TEXT RULE: a text is checked once where it enters the core): obs['cell_type'] set as a list of str whose value 1 is the two bytes 61 ff (text_hex 61 / 61ff / 62; a lone ff is never UTF-8, the mark an adapter writes for a missing value) is refused in words naming the slot and the key and the byte (the bytes are 61 00 61 ff 00 62 00, so the bad byte is byte 3), never stored (formats/single_cell_data.mojo `_text_list`, one pass: core/text_utf8.mojo `text_utf8_values_end`)",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "cell_type"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [3], "text_hex": ["61", "61ff", "62"]}],
+     "refusal": {"contains": "data of obs['cell_type'] holds a value that is no str or is not valid UTF-8 (byte 3)"}}
+   ]
+  },
+  {
    "name": "text_list_of_another_kind_refused",
    "fixture": "a list of str set with kind 'array': refused in words naming the text kinds (a list of str is never read as numbers)",
    "estimator": "SingleCellData",
