@@ -387,8 +387,15 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   (`single_cell.R`) wrap and package only; their interpreters and descriptions are deleted. `single_cell_plan` stays
   as the description of a run (its lanes judge the plan's decisions). Verify: identity.single-cell-run.{normalize-log,
   pca,neighbors} with the fault arms formats-run-wrong-key / -wrong-layer; member case
-  capi/tests/member_cases_single_cell_run.json (values worked by hand). Open for its audit lane: the cost of R's
-  per-step copies (R's glue cannot borrow), highly_variable_ itself served as bool, and the cross-language state case.
+  capi/tests/member_cases_single_cell_run.json (values worked by hand). AUDITED by lane w657a (2026-12-23): a step
+  lends ONLY the elements it reads (the plan's new `reads`; the adapters describe their object, keys and flags only,
+  call single_cell_plan once and pass the description to run as `contents=`): Python borrows every array it lends
+  and joins the gene names once per var index, only for a step that reads them; R borrows (copy = FALSE, the lent
+  objects held by sce_run until packaged), a dgCMatrix assay as its own arrays and a dense assay as the cells x genes
+  values it already is (SingleCellData.set's flat form with shape). tl.scvi exposed; the TEXTS list and task count
+  one body each (single_cell_names); write_h5ad writes nothing for a None in uns; the cross-language state case runs
+  pp.normalize_total on layers['counts'] in all ten languages. highly_variable_ stays int32 0 / 1 words
+  (prep.json:1450 "as": "I32", the fit's block layout): its bool form is the run's `_as_bool`, one pass.
 - L10 the single-cell operations on the container in every language (generated) and the workflow case of L5 run in
   each language's verify.
 

@@ -13,8 +13,11 @@ CONTAINER under Scanpy's keys, and the list of what it wrote answered. Before th
 
 ONE RUN:
   1. the container resolved ONCE (its C state to the store's ScdState), described by the core (`scd_describe`, under
-     the vocabulary `container_type` names: 'anndata', 'mudata' with the modalities, 'sce'), and PLANNED by the one
-     planner (formats/single_cell_plan.mojo `single_cell_plan_build`, its node read in place: no JSON text between);
+     the vocabulary `container_type` names: 'anndata', 'mudata' with the modalities, 'sce') or, given `contents`, by
+     the caller's description of the object it stands for (lane w657a: a front-end lends only the elements the
+     plan's `reads` names, so the container holds those and the description says what the object holds), and
+     PLANNED by the one planner (formats/single_cell_plan.mojo `single_cell_plan_build`, its node read in place: no
+     JSON text between);
   2. every READ of the plan resolved against the container's elements, in place: a dense part by its address and
      dtype (no copy), a CSR / CSC element as the `mojolearn_sparse` descriptor over its three parts (no copy), the
      first `n_pcs` columns of a representation as a strided descriptor (the core's admission copies that view once, as
