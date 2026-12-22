@@ -2319,6 +2319,14 @@ macro_rules! estimator_type {
                 $crate::runtime::Value::from(&e.inner)
             }
         }
+
+        impl AsRef<$crate::runtime::Estimator> for $name {
+            /// The estimator's core state: an item of a varargs constructor's slice (lane w664, the manifest's
+            /// class-level "varargs": `Sequential::with_layers(&[&a, &b, &c])`), read for its handle only.
+            fn as_ref(&self) -> &$crate::runtime::Estimator {
+                &self.inner
+            }
+        }
     };
 }
 pub(crate) use estimator_type;

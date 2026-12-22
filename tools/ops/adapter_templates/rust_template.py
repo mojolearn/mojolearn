@@ -2004,6 +2004,31 @@ def attribute_rs(e, a, typed, names):
                "    }", ""])
 
 
+def varargs_rs(e, name, builder, names, plain):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): the type's
+    `with_<param>(&[&a, &b, &c])`, the builder with the list set: `Sequential::with_layers(&[&linear, &relu]).build()?`
+    (any setter between). The items are the models' references (`AsRef<Estimator>`, estimator_type!), each read for its
+    handle once: the ONE estimator-list value `builder().set("layers", Value::estimators(...))` sends (the same C call).
+    They are declarations the core copies at construction: temporaries borrowed for the call are fine. `plain`: the
+    plain build (no held, delivered, construct_with or data form). Every other class: no line."""
+    vp = e.get("varargs_param")
+    if vp is None or not plain:
+        return []
+    # (recorded as a constructor whose core name is the parameter's: check_adapter_names reads `identifiers`)
+    ctor = names.take("with_" + rust_ident(vp["name"], name), "constructor %s (varargs)" % vp["name"])
+    return ["    /// Python's `%s(*%s)`: the %s as one slice of references, `%s::%s(&[&a, &b, &c]).build()?` (any "
+            "setter" % (e["name"], vp["name"], vp["name"], name, ctor),
+            "    /// between); one list of handles, the value `builder().set(%s, Value::estimators(...))` sends. They are"
+            % rust_str(vp["name"]),
+            "    /// declarations the core copies at construction: temporaries borrowed for the call are fine.",
+            "    pub fn %s(items: &[&dyn AsRef<Estimator>]) -> %s {" % (ctor, builder),
+            "        let items_: Vec<crate::runtime::Nested> =",
+            "            items.iter().map(|e| crate::runtime::Nested::from(AsRef::<Estimator>::as_ref(*e))).collect();",
+            "        %s::builder().set(%s, Value::estimators(&items_))" % (name, rust_str(vp["name"])),
+            "    }",
+            ""]
+
+
 def estimator_rs(e):
     # (lane left-rust: `name` the struct's (rust_type: make_scorer -> MakeScorer), `core` the class's name the core and
     # Python know it by: every C literal, the members' Python name, the docs' Python class)
@@ -2206,6 +2231,7 @@ def estimator_rs(e):
                  "        %s::default()" % builder,
                  "    }",
                  ""]
+    body += varargs_rs(e, name, builder, names, plain_build and not held_types and not e["dict_delivered"])
     # lane FIX-TEMPLATES: a method or attribute whose Rust name the naming rule cannot give is LEFT with its reason
     # (reached by name through `as_estimator()`), never a raise
     for m, kind, detail in e["rust_methods"]:
