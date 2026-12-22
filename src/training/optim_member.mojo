@@ -198,8 +198,12 @@ comptime OPTIM_PARAM_GROUP = 10
 # lane mixed-precision2: torch.amp.GradScaler for the standalone optimizers (autograd/amp_scaler.mojo, the fit's
 # bodies). NEW words [1] init_scale [2] growth_factor [3] backoff_factor [4] growth_interval [5] enabled.
 comptime OPTIM_GRAD_SCALER = 11
-# lane w650 (S6): RAdam and Adadelta, the settings Sequential.configure trains with (specifications: no standalone
-# step; their NEW words are read by autograd/sequential_compile_admit.mojo `_optimizer_into`)
+# lane w650 (S6): RAdam and Adadelta, the settings Sequential.configure trains with (their NEW words are read by
+# autograd/sequential_compile_admit.mojo `_optimizer_into`); lane w703: stepped over a model's own parameters too
+# (module=, Python's model.parameters()), by the fit's own kernels in the model's library; arrays are refused in words
+# (`_bind_entry`): the array tables (SO_STEP) hold no kernel for them. NEW words, RAdam: [1] lr [2] beta1 [3] beta2
+# [4] eps [5] weight_decay [6] decoupled_weight_decay [7] maximize; Adadelta: [1] lr [2] rho [3] eps [4] weight_decay
+# [5] maximize; `module` and `groups` as every sequence optimizer's
 comptime OPTIM_RADAM = 12
 comptime OPTIM_ADADELTA = 13
 comptime OPTIM_KIND_COUNT = 14
@@ -300,6 +304,8 @@ comptime _SEQ_ADAMAX = 3
 comptime _SEQ_NADAM = 4
 comptime _SEQ_ADAFACTOR = 5
 comptime _SEQ_LAMB = 6
+comptime _SEQ_RADAM = 7      # lane w703: over a model only (no class of the door)
+comptime _SEQ_ADADELTA = 8
 
 
 def optim_kind_name(kind: Int) -> String:
@@ -333,7 +339,11 @@ def optim_kind_name(kind: Int) -> String:
 
 
 def _seq_class(kind: Int) -> Int:
-    """The sequence door's class code of a member kind 3 .. 9."""
+    """The sequence door's class code of a member kind 3 .. 9, 12, 13."""
+    if kind == OPTIM_RADAM:
+        return _SEQ_RADAM
+    if kind == OPTIM_ADADELTA:
+        return _SEQ_ADADELTA
     if kind == OPTIM_RMSPROP:
         return _SEQ_RMSPROP
     if kind == OPTIM_ADAGRAD:
@@ -1003,11 +1013,7 @@ def _new(call: _CallPtr) raises:
         raise Error("member ABI: unknown NN_OPTIM member kind " + String(kind))
     var slot = OptimSlot()
     slot.kind = kind
-    if kind == OPTIM_PARAM_GROUP or kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
-        # (lane w650: RAdam and Adadelta are Sequential.configure's settings, read through their handle's words)
-        # lane w662 (task O, hunk "rates"): their lr (word 1) kept, so a schedule made over one reads its initial_lr
-        # and writes its group's rate as over any optimizer (`_rates`)
-        slot.lr = w.word(1, 0.001) if kind != OPTIM_PARAM_GROUP else 0.0
+    if kind == OPTIM_PARAM_GROUP:
         call[].state = _STORE.mint(slot^)
         return
     if kind == OPTIM_GRAD_SCALER:
@@ -1117,6 +1123,31 @@ def _new(call: _CallPtr) raises:
                 slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[2], slot.fp[3]]
         # `_kind`: kind + 5 of the door's class code (Lion 7, Adamax 8, NAdam 9)
         slot.seq_kind = slot.seq + 5
+    elif kind == OPTIM_RADAM:
+        # lane w703: stepped over a model's own parameters (`_live_seq_range`; the fit's kernel, autograd/
+        # nn_optim_ops.mojo op_nno_radam); torch 2.11 radam.py refuses a beta outside [0, 1)
+        slot.fp[0] = w.word(2, 0.9)
+        slot.fp[1] = w.word(3, 0.999)
+        slot.fp[2] = w.word(4, 1e-8)
+        slot.fp[3] = w.word(5, 0.0)
+        if not (0.0 <= slot.fp[0] < 1.0 and 0.0 <= slot.fp[1] < 1.0):
+            raise Error("ValueError: RAdam betas must lie in [0, 1)")
+        slot.flags = 1 if w.word(6, 0.0) != 0.0 else 0
+        slot.step_op = _seq_step_op(w.word(7, 0.0) != 0.0)
+        slot.seq_kind = OPTIM_RADAM  # (autograd/nn_optim.mojo NN_OPT_RADAM, the same code)
+        slot.options = ["betas.0", "betas.1", "eps", "weight_decay", "decoupled_weight_decay"]
+        slot.option_values = [slot.fp[0], slot.fp[1], slot.fp[2], slot.fp[3], Float64(slot.flags)]
+    elif kind == OPTIM_ADADELTA:
+        # lane w703, as RAdam (op_nno_adadelta reads rho as f2); torch 2.11 adadelta.py refuses a rho outside [0, 1]
+        slot.fp[1] = w.word(2, 0.9)
+        slot.fp[2] = w.word(3, 1e-6)
+        slot.fp[3] = w.word(4, 0.0)
+        if not (0.0 <= slot.fp[1] <= 1.0):
+            raise Error("ValueError: Adadelta rho must lie in [0, 1]")
+        slot.step_op = _seq_step_op(w.word(5, 0.0) != 0.0)
+        slot.seq_kind = OPTIM_ADADELTA  # (autograd/nn_optim.mojo NN_OPT_ADADELTA, the same code)
+        slot.options = ["rho", "eps", "weight_decay"]
+        slot.option_values = [slot.fp[1], slot.fp[2], slot.fp[3]]
     elif kind == OPTIM_ADAFACTOR:
         var beta2_decay = w.word(2, -0.8)
         var d = w.word(6, 1.0)
@@ -1390,6 +1421,7 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
             raise Error("ValueError: " + where + ": betas must be a pair (beta1, beta2)")
         if not (0.0 <= v.numbers[0] < 1.0 and 0.0 <= v.numbers[1] < 1.0) and (kind == OPTIM_ADAMAX
                                                                                  or kind == OPTIM_NADAM
+                                                                                 or kind == OPTIM_RADAM
                                                                                  or kind == OPTIM_LAMB):
             raise Error("ValueError: " + optim_kind_name(kind) + " betas must lie in [0, 1)")
         if kind == OPTIM_LAMB:
@@ -1431,6 +1463,8 @@ def _seq_key(slot: _SlotPtr, key: String, v: SchemaValue, where: String) raises:
                 + "the group's state holds; they are set when the group is made")
         if kind == OPTIM_NADAM and key == "momentum_decay" and v.number < 0:
             raise Error("ValueError: NAdam momentum_decay must be >= 0")
+        if kind == OPTIM_ADADELTA and key == "rho" and not (0.0 <= v.number <= 1.0):
+            raise Error("ValueError: Adadelta rho must lie in [0, 1]")
         slot[].option_values[i] = v.number
         var word = _seq_option_word(kind, i)
         if word >= 0:
@@ -2431,8 +2465,9 @@ def _seq_sync(slot: _SlotPtr) raises:
     """SO_STATE: the resident state into the host slots (the door's `state` / slot readings). The device entry
     (sequence/opt_public_device.mojo `seq_optimizer_state_device`) takes three slot addresses per handle, 0 for a slot
     not kept, as the old door's padded `seq_slots` gave them: one handle of two or three slots, or Adafactor's one
-    handle per tensor of [row_var or variance, col_var (0 for a vector), 0]. The host entry reads none of them."""
-    _live_state_down(slot)  # lane w605: a bound optimizer's state from its block in the model's library (one read)
+    handle per tensor of [row_var or variance, col_var (0 for a vector), 0]. The host entry reads none of them. A bound
+    optimizer's block is read by the caller first (`_live_state_down` of the optimizer's own slot, which holds the
+    model binding: a group slot has none; lane w703)."""
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()
@@ -2462,6 +2497,7 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     _need_bound(slot)
     if slot[].kind != OPTIM_ADAFACTOR:
         raise Error("member ABI: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
+    _live_state_down(slot)  # lane w703: a bound optimizer's state from its block, every group's, one read
     var base = 0
     for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one with one group)
         var gs = _seq_group(slot, gi)
@@ -2580,6 +2616,7 @@ def _seq_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     group's entries and "param_groups.<g>" in group order, the parameters numbered on across the groups, as torch's
     state_dict numbers them (one group: the same fields as before)."""
     _need_bound(slot)
+    _live_state_down(slot)  # lane w703: a bound optimizer's state from its block first (SO_EXPORT copies host words)
     var G = _seq_group_count(slot)
     var nesting = ResultNesting()
     nesting.as_list(String("param_groups"), G)
@@ -2723,8 +2760,13 @@ def _seq_state_names(slot: _SlotPtr) -> List[String]:
         names.append(String("exp_avg"))
         names.append(String("exp_inf"))
         names.append(String(""))
+    elif kind == OPTIM_ADADELTA:
+        # lane w703: op_nno_adadelta's s1 the accumulated squared update, s2 the square average (torch's names)
+        names.append(String("acc_delta"))
+        names.append(String("square_avg"))
+        names.append(String(""))
     else:
-        # NAdam (three slots) and LAMB (two)
+        # NAdam and RAdam (three slots) and LAMB (two)
         names.append(String("exp_avg"))
         names.append(String("exp_avg_sq"))
         if kind != OPTIM_LAMB:
@@ -2744,6 +2786,10 @@ def _seq_option_word(kind: Int, i: Int) -> Int:
         return adagrad[i]
     if kind == OPTIM_LION:
         return i if i < 2 else 3
+    if kind == OPTIM_RADAM:
+        return i if i < 4 else -1  # lane w703: betas eps weight_decay decoupled_weight_decay
+    if kind == OPTIM_ADADELTA:
+        return i + 1  # lane w703: rho eps weight_decay
     return i if i < 5 else -1
 
 
@@ -2791,6 +2837,12 @@ def _seq_options_saved(slot: _SlotPtr, v: _Vals, name: String, gi: Int) raises -
             raise Error("ValueError: NAdam betas must lie in [0, 1)")  # (audit lane w676: as Adamax's, torch's check)
         if saved[4] < 0:
             raise Error("ValueError: NAdam momentum_decay must be >= 0")
+    elif kind == OPTIM_RADAM:
+        if not (0.0 <= saved[0] < 1.0 and 0.0 <= saved[1] < 1.0):
+            raise Error("ValueError: RAdam betas must lie in [0, 1)")
+    elif kind == OPTIM_ADADELTA:
+        if not (0.0 <= saved[0] <= 1.0):
+            raise Error("ValueError: Adadelta rho must lie in [0, 1]")
     elif kind == OPTIM_ADAFACTOR:
         if saved[0] > 0 or saved[3] < 1 or saved[4] < 0:
             raise Error("ValueError: Adafactor requires beta2_decay <= 0, d >= 1 and nonnegative lr/weight_decay")
@@ -3054,7 +3106,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     if not torch and kind != OPTIM_RMSPROP:
         # the sequence optimizers' step carries beta1's powers across steps as running products (sequence/ops_impl.mojo
         # `opt_step_impl`: scalars pw1, pw2, mu_prod), so a cycled beta1 would not give torch's bias correction
-        # `1 - beta1 ** step`; RAdam's and Adadelta's state are Sequential.configure's settings, which train with an
+        # `1 - beta1 ** step`; RAdam's and Adadelta's settings are Sequential.configure's too, which trains with an
         # uncycled momentum: a cycled momentum is refused for them in words (training/schedule_member.mojo). RMSprop's
         # momentum has no power carried (audit lane w676: was refused with the others): served (`_group_momentum_set`)
         refused = momentum != RATES_MOMENTUM_NONE
@@ -3237,6 +3289,7 @@ def _state_words(slot: _SlotPtr, torch: Bool) raises:
             for j in range(len(g.init)):  # small-loop(one group's tensors)
                 words.append(Float32(Int(g.init[j])))
     else:
+        _live_state_down(slot)  # lane w703: a bound optimizer's state from its block, every group's, one read
         for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one: as before)
             var gs = _seq_group(slot, gi)
             _seq_sync(gs)
@@ -3319,6 +3372,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             if len(slot[].seq_groups) > 0:
                 # lane w667: as the torch trio's grouped refusal above (AttributeError: the digest walk's "absent")
                 raise Error("AttributeError: an optimizer with parameter groups gives its state through state_dict()")
+            _live_state_down(slot)  # lane w605: a bound optimizer's state from its block (one read)
             _seq_sync(slot)
             if k >= len(slot[].slots):
                 raise Error("AttributeError: this optimizer keeps " + String(len(slot[].slots)) + " state buffers")
@@ -3526,12 +3580,8 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
         # params, then the grads), the finals its step's [max_norm] then the optimizer
         var o = _scaler_optimizer(v, 1)
         var opt = o[1]
-        var J = 0
-        if _torch(opt[].kind):
-            for gi in range(len(opt[].groups)):  # driver-loop: over parameter groups
-                J += opt[].groups[gi].count
-        else:
-            J = len(opt[].sizes)
+        _refuse_configure_only(opt)  # lane w703: RAdam / Adadelta made without a model (one compare)
+        var J = _param_count(opt)  # lane w703: every group's tensors (a grouped sequence optimizer's read 0 here)
         if opt[].live.handle != 0:
             # lane w600 (S1), w600a: an optimizer constructed over a Sequential: the block holds the model's gradient
             # vector only (the adapter keeps no params); lane w605: its step where the parameters live (the fast
@@ -4577,9 +4627,8 @@ def _live_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         _live_tensors(slot)
         module_live_send(live, name)
         return
-    if slot[].grouped and query != Q_STEP:
-        raise Error("ValueError: an optimizer with parameter groups takes step(grads, max_norm) only "
-            + "(no step_device or accumulated step)")
+    # (lane w703: step_device and step_accumulated take parameter groups here: the gradient is one vector a model and the
+    # groups are update ranges, so nothing of the array form's per-group tables is missing. Was the array form's refusal)
     var max_norm = _live_max_norm(slot, v, 1 if query == Q_STEP_ACCUMULATED else 0, query)
     _live_begin(slot, call, LIVE_PHASE_STEP, LIVE_GRAD_HOST)
     if query == Q_STEP_ACCUMULATED:
@@ -4686,6 +4735,16 @@ def _refuse_parameter_copies(slot: _SlotPtr, call: _CallPtr) raises:
             + "itself)")
 
 
+def _refuse_configure_only(slot: _SlotPtr) raises:
+    """RAdam and Adadelta step a model's own parameters (lane w703) or are Sequential.configure's settings; one that
+    holds neither a model nor anything to step refuses a step or a state read in words naming both forms. One compare
+    for every other kind."""
+    if slot[].kind >= OPTIM_RADAM and slot[].live.handle == 0:
+        raise Error("NotImplementedError: mojolearn." + optim_kind_name(slot[].kind) + " steps a model's own parameters "
+            + "(module=model, Python: model.parameters()) or, made without parameters, gives Sequential.configure its "
+            + "settings; it takes no parameter arrays")
+
+
 def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
     """bind_params(*params, groups=None): for an optimizer constructed with `module` (a Sequential; NEW keeps its
     handle, the construction holds it), the registry over the model's own storage (`_live_bind`; deferred to the
@@ -4702,6 +4761,7 @@ def _bind_entry(slot: _SlotPtr, call: _CallPtr) raises:
             if slot[].bound:
                 _close(slot)
             return
+        _refuse_configure_only(slot)
         _refuse_parameter_copies(slot, call)
         _bind(slot, call)
         return
@@ -4889,9 +4949,6 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if kind == OPTIM_PARAM_GROUP:
         raise Error("NotImplementedError: ParamGroup is a parameter group's settings; it has no method " + String(query))
-    if kind == OPTIM_RADAM or kind == OPTIM_ADADELTA:
-        raise Error("NotImplementedError: " + optim_kind_name(kind) + " holds the settings Sequential.configure trains "
-            + "with; it has no method " + String(query))
     if kind == OPTIM_GRAD_SCALER:
         _scaler_method(slot, call)  # lane mixed-precision2
         return
@@ -4901,6 +4958,8 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     if query == Q_ZERO_GRAD:
         _zero_grad(slot, call)
         return
+    if kind >= OPTIM_RADAM and query != Q_SET_LR:
+        _refuse_configure_only(slot)  # lane w703: RAdam / Adadelta made without a model step nothing
     if query == Q_SET_LR or query == Q_SET_T or query == Q_SET_FLAGS:
         _set(slot, call, query)
         return
