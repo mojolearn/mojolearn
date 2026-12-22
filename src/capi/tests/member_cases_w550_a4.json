@@ -111,7 +111,7 @@
         "expect": [{"values": [0.9999837], "tolerance": 1e-5}]}
      ]},
     {"name": "w550_a4_mten_cv_default",
-     "fixture": "worked by hand: MultiTaskElasticNetCV() (l1_ratio 0.5, 100 alphas, eps 1e-3, KFold(5)) on the MultiTaskLassoCV case's data: the least alpha wins again, alpha_max = ||X'Yc|| / (n 0.5) = 23.334524, alpha_ = 0.023334524; the refit: l1 = l2 = alpha_ 0.5 n = 0.11667262, W = 82.5 (1 - l1 / ||X'Yc||) / (82.5 + l2) = 82.4175 / 82.61667262 = 0.9975892 each task, intercept 4.5 (1 - W) = 0.0108486; predict 0 and 9: 0.0108486, 8.9891514; R^2 = 1 - (1 - W)^2 = 0.9999942",
+     "fixture": "worked by hand: MultiTaskElasticNetCV() (l1_ratio 0.5, 100 alphas, eps 1e-3, KFold(5)) on the MultiTaskLassoCV case's data: the least alpha wins (lane w696b: under the same gap-before-the-first-sweep rule; with c = l1 / ||X'R - l2 W|| the gap at a warm W is (1 - c)^2 (S (1 - W)^2 + l2 W^2) and the stop is 2e-4 S; the two folds with S = 72 sweep at path indices 70, 72, .., 86, 89, 92, 95 and 99, so the last alpha's held-out error is strictly the least, where the lasso's folds freeze at 79), alpha_max = ||X'Yc|| / (n 0.5) = 23.334524, alpha_ = 0.023334524; the refit: l1 = l2 = alpha_ 0.5 n = 0.11667262, W = 82.5 (1 - l1 / ||X'Yc||) / (82.5 + l2) = 82.4175 / 82.61667262 = 0.9975892 each task, intercept 4.5 (1 - W) = 0.0108486; predict 0 and 9: 0.0108486, 8.9891514; R^2 = 1 - (1 - W)^2 = 0.9999942",
      "estimator": "MultiTaskElasticNetCV",
      "construct": [],
      "calls": [

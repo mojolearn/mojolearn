@@ -1219,6 +1219,10 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         var one = List[Float64](length=1, fill=value.number)
         var listed = SchemaValue(one^)
         listed.text = schema_repr(value)
+        if value.kind == SCHEMA_VALUE_INT and p.pack == SCHEMA_PACK_AUX:
+            # lane w696b: an int lent by address keeps its exact int64 word, as a list of ints does, so an entry that
+            # takes integers alone (`aux_exact`: partial_dependence's features=0) reads it
+            listed.exact.append(value.integer)
         value = listed^
     if p.scalar_from_size1 and (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY):
         # lane old-python-core r2 F9 (the old bindings/host_kde_bandwidth_native_unpack.mojo:91-103, decided): Python's

@@ -490,6 +490,8 @@ DIRECT = {"X": "x", "y": "y", "sample_weight": "weights"}
 RESERVED_KEYWORDS = {"feature_names_in", "feature_names_by_name"}
 #: MOJOLEARN_CLASSES_LABELS: a fit's y of class codes given as the caller's labels, encoded by the core
 CLASSES_LABELS = -1
+#: MOJOLEARN_CLASSES_GIVEN: a fit's y as the caller holds it, its role decided by the core
+CLASSES_GIVEN = -2
 
 
 def member_case_files(tests_dir):
@@ -1675,7 +1677,11 @@ def _call(case, c, index, man):
                 case.fail("classes is the fit's classes word (an integer)", index)
             n["classes"] = c["classes"]
         elif m is not None and any(i.get("name") == "y" and i.get("class_codes") for i in m.get("inputs") or []):
-            n["classes"] = CLASSES_LABELS
+            # (lane w696b: a META whose role its base decides (GridSearchCV, RandomizedSearchCV, RFE, Pipeline: schema
+            # role "regressor", its fit's y listed as labels) takes y as the caller holds it, as every adapter and the
+            # verify send it: labels over a classifier, targets over a regressor; the labels word over Ridge was
+            # refused "a BaseSearchCV member reads y as one dense host column of float32 targets")
+            n["classes"] = CLASSES_GIVEN if e is not None and e.get("role") == "regressor" else CLASSES_LABELS
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
             positions = _positions_of(m["outputs"])
@@ -2067,6 +2073,12 @@ def _is_default(v, p):
     return False
 
 
+#: the optional values that say WHERE an operation writes, never what it answers: a default call keeps the source case's
+#: own place (lane w696b: lm_corpus.prepare's cache_dir under build/; dropped, the replay wrote into the caller's
+#: ~/.cache/mojolearn, whatever that is on the machine: a test never writes in a home directory)
+PLACE_PARAMS = ("cache_dir",)
+
+
 def _strip(values, arrays, params, required, array_specs):
     """A call's values and arrays reduced to the minimum the operation requires: the values of `required`, every
     array but an optional one that is no data (DATA_ROLES). Also whether every dropped value is its declared default
@@ -2074,7 +2086,7 @@ def _strip(values, arrays, params, required, array_specs):
     kept_values, defaulted = [], True
     for v in values or []:
         key = v.get("key") if isinstance(v, dict) else None
-        if key in required:
+        if key in required or key in PLACE_PARAMS:
             kept_values.append(v)
         elif not _is_default(v, params.get(key)):
             defaulted = False
@@ -4718,6 +4730,11 @@ def _verify_array(a, fixture, outputs):
     return _member_array(dict(a, key=key, data=data))
 
 
+#: the keyword that carries scikit-learn's partial_fit(classes=) in the C form (core/member_partial_classes.mojo
+#: MEMBER_PARTIAL_CLASSES_KEY)
+PARTIAL_CLASSES = "classes"
+
+
 def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
     """A verify form's multi-call form (nn1 W9; the E record's resolved form) as member case calls: method calls on
     the lane's state, a make or a state an earlier call answered; make calls; function calls. A value naming an
@@ -4789,6 +4806,16 @@ def _verify_calls_m(world, calls, names, classes, lane_name, lane_cls, fixture):
                 values.append(v)
         repeated = [v["key"] for v in values if "from" in v and sum(1 for x in values if x.get("key") == v["key"]) > 1]
         arrays = [_verify_array(a, fixture, outputs) for a in c.get("arrays") or []]
+        if (target or {}).get("op") == "PARTIAL_FIT":
+            # (lane w696b: partial_fit's classes= is the call's KEYWORD in the C form (core/member_partial_classes.mojo
+            # THE C FORM OF `classes=`), as the verify itself sends it (core/verify_run.mojo `_run_fit_call`); given in
+            # the array block it was refused "partial_fit() got an unexpected keyword argument 'classes'")
+            for a in [a for a in arrays if a.get("key") == PARTIAL_CLASSES and isinstance(a.get("data"), list)]:
+                arrays.remove(a)
+                whole = a.get("dtype") in ("I32", "I64")
+                values.append({"key": PARTIAL_CLASSES, "kind": "integers", "integers": [int(x) for x in a["data"]]}
+                              if whole else {"key": PARTIAL_CLASSES, "kind": "numbers",
+                                             "tuple": [float(x) for x in a["data"]]})
         if "make" in c:
             construct = []
             for v in values:
@@ -5654,8 +5681,11 @@ def _earlier_call(calls, state, method):
 
 def _verify_call_at_defaults(vc, m):
     """The verify form's own call of method `m` as the default-settings call: its arrays (data) and its values that
-    are inputs (a required value, a data param, a state or an earlier answer), every other keyword omitted."""
+    are inputs (a required value, a data param, partial_fit's classes, a state or an earlier answer), every other
+    keyword omitted."""
     params, required, _ = _method_specs(m)
+    if m.get("op") == "PARTIAL_FIT":
+        required = set(required) | {PARTIAL_CLASSES}  # (data of the first call, never a setting: lane w696b)
     call = {k: copy.deepcopy(v) for k, v in vc.items() if k not in ("as", "states", "expect", "note")}
     call["values"] = [copy.deepcopy(v) for v in vc.get("values") or [] if isinstance(v, dict) and (
         v.get("key") in required or v.get("key") in DATA_PARAMS or "ref" in v or "refs" in v or "from" in v)]

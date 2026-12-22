@@ -283,6 +283,7 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
@@ -8100,6 +8101,10 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var kk = len(slot[].rfe_columns)
         var dd = slot[].features
         var rows = call[].x.rows
+        if call[].x.cols == 0 and rows > 0:
+            # (lane w696b: scikit-learn's check_array, before the width is compared; x_prep/select_member.mojo's rule)
+            raise Error("ValueError: Found array with 0 feature(s) (shape=(" + String(rows) + ", 0)) while a minimum "
+                        + "of 1 is required.")
         if call[].x.cols != kk or not call[].x.dense_host(MEMBER_F32):
             raise Error("ValueError: X has a different shape than during fitting.")
         if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != rows or call[].dst.cols != dd:
@@ -8201,7 +8206,10 @@ def _outputs_rfe_fitted(call: _CallPtr, slot: _SlotPtr) raises:
     operation its final estimator's."""
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
-        call[].out_cols = len(slot[].rfe_columns)
+        # (lane w696b: a SelectFromModel / SequentialFeatureSelector that kept no column answers scikit-learn's n x 0, as
+        # x_prep/select_member.mojo's selectors; 0 is the core's "not sized" and was refused)
+        var kept = len(slot[].rfe_columns)
+        call[].out_cols = kept if kept > 0 else MEMBER_COLS_ZERO_WIDTH
         call[].out_dtype = MEMBER_F32
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         call[].out_cols = slot[].features  # lane w520-s5: the fitted width (`_call_rfe`)
@@ -11828,8 +11836,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole; nor does
         # a SequentialFeatureSelector (lane w550-a2: scikit-learn's keeps no fitted estimator); an OutputCodeClassifier
         # whose every code column is constant fits no unit (lane w550-a7)
+        var sequential = _rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL
+        wrong = wrong or sequential  # (it holds none: a file that hands it one is refused)
         var none_held = ((_pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0)
-                         or (_rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL and count == 0)
+                         or (sequential and count == 0)
                          or (slot[].kind == META_ECOC and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
@@ -11842,6 +11852,17 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _drop_states(slot)
         if unit:
             _expand(slot, count)
+        elif _rfe_kind(slot[].kind):
+            # lane w696b: AN RFE KIND'S FITTED PLANS ARE ITS FINAL ESTIMATOR'S ALONE, as its fits keep them (`_rfe_keep`;
+            # `_fit_sequential`'s none), not the plans it was admitted with: a RFECV / SequentialFeatureSelector made by name
+            # is admitted with its cross-validation carrier beside its estimator (two plans), so the completing import
+            # counted two plans against RFECV's one state and SequentialFeatureSelector's none and refused every saved
+            # one ("a meta member import needs its nested states"). One plan copied, once per restore
+            slot[].plans = List[MemberPlan]()
+            slot[].masks = List[Int]()
+            if count == 1:
+                slot[].plans.append(slot[].base_plans[0].copy())
+                slot[].masks.append(slot[].base_masks[0])
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].states = List[Int](length=count, fill=0)
         for u in range(count):  # driver-loop: over the nested members (their imported states change owner)
@@ -11993,8 +12014,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
-        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not _pipe_kind(kind)
-                                                        and kind != META_ECOC):
+        # (a SequentialFeatureSelector keeps no estimator: its import holds no nested state, lane w696b)
+        var holds_none = (_pipe_kind(kind) or kind == META_ECOC
+                          or (_rfe_kind(kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL))
+        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not holds_none):
             raise Error("member ABI: a meta member import needs its nested states")
         if _more_kind(kind):
             _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
@@ -12035,9 +12058,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: an AdaBoost member import needs one weight per round member")
         if _search_kind(kind) and len(slot[].search_words) == 0:
             raise Error("member ABI: a search member import needs its search words")
-        if _rfe_kind(kind) and len(slot[].rfe_columns) == 0:
+        # (lane w696b: the support, one word per fitted feature, says the words came; the kept columns may be none for a
+        # SelectFromModel or a SequentialFeatureSelector, `_import_rfe`, whose saved state was refused here)
+        if _rfe_kind(kind) and len(slot[].rfe_support) == 0:
             raise Error("member ABI: an RFE member import needs its fitted words")
-        if _rfe_kind(kind):
+        if _rfe_kind(kind) and len(slot[].states) > 0:
             # The final estimator's plan: the rounds' plan with the importance word cleared, as its fit made it.
             slot[].plans = [rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)]
         var counts = List[Int]()

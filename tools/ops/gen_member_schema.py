@@ -1128,8 +1128,24 @@ def own_params_last(params, where):
     `archive_params_text`), so the C parameter index, the Mojo rows' pack walk and the construction's refusal order take
     them last and no stored layout moves. Applied to every row as it is read, so no row can put them first again; a
     pack word on one of them is a problem (its move would reorder the packed words)."""
+    # (lane w696a) THE RULE IS BY NAME, SO ITS MISS IS A PROBLEM, NEVER SILENT: an estimator parameter that reads as a
+    # multi-device word (a name holding "shard", or ending in "devices") with no pack word and not recognised by
+    # `own_multi_device` would keep its JSON place, first again; it is refused here, so the lane that adds it names it
+    # `*_per_shard` (or extends `own_multi_device`) in the same change. A packed one (lm_byte's and cross_vendor's own
+    # logical_shards, Mojolearn's own estimators whose every parameter is its own) is not moved and not asked.
+    # Not moved by this rule, as before it: `device` and `numeric_mode` (Mojolearn's own one-device and mode words, the
+    # first table entries of some 200 rows since long before lane w520-d2; many carry pack words, and the slot / append
+    # packs are laid out in the walk's order, so moving them would change stored layouts). The order a caller sees is
+    # the row's "signature", never this index
     if not isinstance(params, list):
         return params
+    for p in params:
+        if not isinstance(p, dict) or not isinstance(p.get("name"), str) or own_multi_device(p) or "pack" in p:
+            continue
+        if "shard" in p["name"] or p["name"].endswith("devices"):
+            problem(where, "param %s reads as one of Mojolearn's own multi-device parameters but `own_multi_device` "
+                    "does not recognise it: name it *_per_shard (or extend `own_multi_device`), so `own_params_last` "
+                    "puts it after the reference's parameters" % p["name"])
     own = [p for p in params if own_multi_device(p)]
     for p in own:
         if "pack" in p:

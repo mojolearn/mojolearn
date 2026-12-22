@@ -106,10 +106,11 @@ from x_prep.rfe_fit_words import SELECT_THRESHOLD_NUMBER, SELECT_THRESHOLD_MEAN,
 from x_prep.rfe_fit_words import SELECT_THRESHOLD_FITTED_L1  # lane w550-a2a: ElasticNetCV's fitted l1_ratio_
 from core.member_schema_text import schema_parse_float
 # lane w550-a2a: RFECV's construction carrier (lane w696: the search kind's construction admission,
-# `_construction_carrier`; meta_admit_search imports this module too: a module cycle, no call cycle)
+# `_construction_carrier`; lane w696a: from its leaf, model_selection/meta_admit_search_make.mojo, never from
+# meta_admit_search.mojo, which imports this module for an RFE candidate: that was a module cycle)
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
-from model_selection.meta_admit_search import meta_admit_search
+from model_selection.meta_admit_search_make import meta_admit_search
 from core.member_state_table import member_state_find, member_state_release
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE
 from core.meta_iterimp_words import (

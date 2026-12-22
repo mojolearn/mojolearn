@@ -361,7 +361,9 @@ def _through(plan: MemberPlan, state: Int, mask: Int, operation: Int, x: MemberM
     written into the block itself; another dtype is written in its own type and rounded once (`member_convert`), as
     the next estimator's C admission rounds it. `mask` is the step's kind-exact mask."""
     var asked = member_call_of(plan, state)  # OUTPUTS reads NEW-word params (never the call-stage words)
-    var k = member_outputs_of(plan, asked, operation)
+    # (lane w696b: a step that kept no column says MEMBER_COLS_ZERO_WIDTH = -2; its block is n x 0, which the next step
+    # refuses in scikit-learn's words)
+    var k = max(member_outputs_of(plan, asked, operation), 0)
     var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
     var n = x.rows
     var t = member_call_staged(plan, state)
