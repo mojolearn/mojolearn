@@ -336,14 +336,17 @@ def _attribute_case(name, target, attribute, plans):
         if not fields:
             return None, "composed attribute %s has no dense numeric field" % attribute
         names = [f for f, _src in fields]
+        dtypes = [src.get("as") or src.get("dtype") for _f, src in fields]
         parts = ["%s.%s" % (attribute, f) for f in names]
     elif dense(a) and not a.get("result") and not a.get("compose_given"):
-        names, parts = [attribute], [attribute]
+        names, parts, dtypes = [attribute], [attribute], [a.get("as") or a.get("dtype")]
     else:
         return None, "attribute %s is not one dense array or a composed RESULT" % attribute
-    # (the entry's own call, a verify lane's method, is not made: the case reads the attribute only)
+    # (the entry's own call, a verify lane's method, is not made: the case reads the attribute only).
+    # `attribute_dtypes`: each field's declared dtype (F32 / F64 / I32 / I64), which a runner whose API holds numbers
+    # as float64 (Mojo's NamedOutputs.f64) converts back to exactly, as a function output's (output_array)
     return dict(case, kind="attribute", method=None, method_dtype=None, method_rank=None, attribute=attribute,
-                attribute_fields=names, parts=["state"] + parts), None
+                attribute_fields=names, attribute_dtypes=dtypes, parts=["state"] + parts), None
 
 
 def attribute_part(attribute, field):
