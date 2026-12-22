@@ -3,9 +3,10 @@
 """The image resampling functions at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
 checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test test_image_resample (python_capi/tests/
 test_parity_image.py, archive/python-tests-disaster-20261209) rows the parity audit marked MISSING at the API (the
-kernels' coefficients and values are checks/native_tests/image_resample.mojo's). Calls: image.zoom, image.rescale,
-image.resize, image.spline_filter, image.spline_filter1d, image.resample_to_spacing (core/schema/functions/
-image.json) through mojo_api/functions.mojo; every answer is the output "out", float32.
+kernels' coefficients and values are checks/native_tests/image_resample.mojo's). Calls: ndimage.zoom, image.rescale,
+image.resize, ndimage.spline_filter, ndimage.spline_filter1d, image.resample_to_spacing (core/schema/functions/
+image.json and ndimage.json: lane w641 moved SciPy's three to ndimage) through mojo_api/functions.mojo; every answer
+is the output "out", float32 (the inputs here are float32).
 
     0  shapes: zoom of a (4, 6) array by 2 is (8, 12) (round(n * zoom) per axis); rescale of (8, 6) by 0.5 is (4, 3)
     1  skimage's integer scaling: resize of a uint8 image of 255 answers 1.0 (img_as_float), with
@@ -47,7 +48,7 @@ def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
 
 def _shapes() raises:
     var z = _one(String("input"), FunctionArray.f32(_ramp(4, 6), 4, 6))
-    var zoomed = call(String("image.zoom"), one_key("zoom"), one_value(named_float(2.0)), z[0], z[1])
+    var zoomed = call(String("ndimage.zoom"), one_key("zoom"), one_value(named_float(2.0)), z[0], z[1])
     var s = _shape(zoomed)
     require(s[0] == 8 and s[1] == 12 and len(zoomed.get("out")) == 96, "zoom of (4, 6) by 2 is not (8, 12)")
     var r = _one(String("image"), FunctionArray.f32(_ramp(8, 6), 8, 6))
@@ -116,9 +117,9 @@ def _pil_code() raises:
 def _spline_identity() raises:
     var x = _ramp(5, 6)
     var a = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var two = call(String("image.spline_filter"), one_key("order"), one_value(named_int(1)), a[0], a[1]).get("out")
+    var two = call(String("ndimage.spline_filter"), one_key("order"), one_value(named_int(1)), a[0], a[1]).get("out")
     var b = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var one = call(String("image.spline_filter1d"), one_key("order"), one_value(named_int(1)), b[0], b[1]).get("out")
+    var one = call(String("ndimage.spline_filter1d"), one_key("order"), one_value(named_int(1)), b[0], b[1]).get("out")
     require(len(two) == 30 and len(one) == 30, "spline_filter does not keep the input's shape")
     for i in range(30):  # small-loop(fixture values)
         require(two[i] == Float64(x[i]), "spline_filter order 1 is not the identity at " + String(i))

@@ -1,12 +1,15 @@
 function varargout = rfft(varargin)
-%RFFT  Discrete Fourier transform of real input (numpy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
-%   [result] = mojolearn.fft.rfft(a, n, axis, norm, out, Name, Value, ...)
+%RFFT  Discrete Fourier transform of real input (scipy.fft.rfft): the n // 2 + 1 non-negative frequency terms along axis, complex.
+%   [result] = mojolearn.fft.rfft(x, n, axis, norm, overwrite_x, workers, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/C64).
+%     x: an array (F32/C64).
 %     out: an array (F32/C64), optional.
-%     n: Number of real points transformed; None is a's length along axis (int|None, default null).
+%     n: Number of real points transformed; None is x's length along axis (int|None, default null).
 %     axis: Axis to transform (int, default -1).
 %     norm: Scaling, as for fft (str|None, default null).
+%     overwrite_x: SciPy's permission to destroy x's contents (default False). x is never written: its words are read once (cast once when they are not float32 or complex64), so True and False give the same answer (bool, default false).
+%     workers: SciPy's maximum number of workers: None, a positive count, or a negative count from the number of CPU cores (-1 is all of them). 0, and a negative count beyond the cores, are refused as SciPy refuses them. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given (int|None, default null).
+%     plan: Reserved for a precomputed plan, as in SciPy: any value other than None is refused (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %     pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64 (bool, default false).
 %   Outputs, in this order: result

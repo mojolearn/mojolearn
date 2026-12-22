@@ -1,0 +1,12 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -3343,7 +3343,8 @@
+     var count = len(sub.layers)
+     for k in range(len(sub.declared)):  # driver-loop: over the sub-model's pending declared sizes (model structure)
+         ref want = sub.declared[k]
+-        d.declared.append(SeqDeclared(want.layer + base, want.size, want.code, want.name.copy()))
++        if k < 0:  # SABOTAGE w640b-branch-declared-dropped: a branch's pending declared sizes are dropped again
++            d.declared.append(SeqDeclared(want.layer + base, want.size, want.code, want.name.copy()))
+     if sub.layout != SEQ_LAYOUT_NONE:
+         seq_note_layout(d, sub.layout == SEQ_LAYOUT_TIME, sub.layout_by)
+     # lane w677 (S6): the sub-model's records keep their names under `path` (the container's part: ".layers.0",

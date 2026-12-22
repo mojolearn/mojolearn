@@ -1103,6 +1103,108 @@ inline void dlpack_free(void *managed, bool versioned = false) noexcept {
     (void)mojolearn_dlpack_free(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
 }
 
+/// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): THE DLPACK STANDARD'S
+/// STRUCTS, declared here under the standard's own layout (dlpack.h, DLPack 0.8 / 1.x) so this header needs no
+/// dependency. They live in namespace mojolearn::dl, so a program that also includes dlpack.h has both: a
+/// `::DLManagedTensor *` is the same bytes as a `dl::DLManagedTensor *` (static_cast through `void *`).
+namespace dl {
+struct DLDevice {
+    std::int32_t device_type;  // kDLCPU 1, kDLCUDA 2, kDLCUDAHost 3, kDLROCM 10, ...
+    std::int32_t device_id;
+};
+struct DLDataType {
+    std::uint8_t code;
+    std::uint8_t bits;
+    std::uint16_t lanes;
+};
+struct DLTensor {
+    void *data;
+    DLDevice device;
+    std::int32_t ndim;
+    DLDataType dtype;
+    std::int64_t *shape;
+    std::int64_t *strides;  // in elements; NULL: compact C order
+    std::uint64_t byte_offset;
+};
+struct DLManagedTensor {
+    DLTensor dl_tensor;
+    void *manager_ctx;
+    void (*deleter)(DLManagedTensor *self);
+};
+struct DLPackVersion {
+    std::uint32_t major;
+    std::uint32_t minor;
+};
+struct DLManagedTensorVersioned {
+    DLPackVersion version;
+    void *manager_ctx;
+    void (*deleter)(DLManagedTensorVersioned *self);
+    std::uint64_t flags;
+    DLTensor dl_tensor;
+};
+}  // namespace dl
+
+/// lane w687 (L4): THE OWNER OF ONE DLPACK MANAGED TENSOR, move-only. It is how a tensor crosses this adapter in both
+/// directions:
+///   - IN: wrap a producer's export (PyTorch C++ `at::toDLPack(t)`, CuPy, CUDA, any DLPack producer) and pass
+///     `Input::dlpack(owner)` where an array goes: the tensor itself (MOJOLEARN_LAYOUT_DLPACK), which the core describes
+///     once per call at the call's entry and forgets when the call returns (a host tensor by pointer, a CUDA / ROCm
+///     tensor device to device in a Program's run). The owner calls the tensor's deleter EXACTLY ONCE when it is
+///     destroyed, on every path, exceptions included (RAII; the core never calls it); the same owner may be lent to any
+///     number of calls. Keep the owner alive until the last call that reads it returns.
+///   - OUT: a device output of a Program's run (`run_torch` on device tensors: the RESULT fields output0, output1, ...
+///     that live on the device) is exported by the core (mojolearn_result_dlpack, kDLCUDA / kDLROCM, writable, no copy)
+///     and handed out as an owner: `outputs.take_dlpack("output0")`. Its deleter releases the core's device memory.
+///   - TO A FRAMEWORK: `release()` gives the raw `DLManagedTensor *` to a consumer (`at::fromDLPack`, CuPy's
+///     fromDlpack) and disarms this owner: DLPack's consume-once rule, the consumer then calls the deleter. `get()`
+///     only looks.
+/// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
+/// the core makes its queue wait on that stream before it reads), or synchronize the producer first and give 0. The
+/// core synchronizes its own queue after its last copy, so an output is complete when the call returns. Nothing here
+/// sleeps or polls.
+class DLPackTensor {
+public:
+    DLPackTensor() noexcept = default;
+    /// Owns `managed` (`versioned`: a DLManagedTensorVersioned, DLPack 1.x).
+    DLPackTensor(void *managed, bool versioned) noexcept : managed_(managed), versioned_(versioned) {}
+    explicit DLPackTensor(dl::DLManagedTensor *managed) noexcept : managed_(managed), versioned_(false) {}
+    explicit DLPackTensor(dl::DLManagedTensorVersioned *managed) noexcept : managed_(managed), versioned_(true) {}
+    DLPackTensor(const DLPackTensor &) = delete;
+    DLPackTensor &operator=(const DLPackTensor &) = delete;
+    DLPackTensor(DLPackTensor &&other) noexcept
+        : managed_(std::exchange(other.managed_, nullptr)), versioned_(other.versioned_) {}
+    DLPackTensor &operator=(DLPackTensor &&other) noexcept {
+        if (this != &other) {
+            reset();
+            managed_ = std::exchange(other.managed_, nullptr);
+            versioned_ = other.versioned_;
+        }
+        return *this;
+    }
+    ~DLPackTensor() { reset(); }
+
+    /// The managed tensor (still owned here), NULL when empty or released.
+    void *get() const noexcept { return managed_; }
+    bool versioned() const noexcept { return versioned_; }
+    explicit operator bool() const noexcept { return managed_ != nullptr; }
+    /// The tensor's DLTensor (NULL when empty): its device, dtype, shape and data, as the producer wrote them.
+    const dl::DLTensor *tensor() const noexcept {
+        if (managed_ == nullptr) return nullptr;
+        return versioned_ ? &static_cast<const dl::DLManagedTensorVersioned *>(managed_)->dl_tensor
+                          : &static_cast<const dl::DLManagedTensor *>(managed_)->dl_tensor;
+    }
+    /// Hands the managed tensor to a DLPack consumer and disarms this owner (the consumer calls its deleter once).
+    void *release() noexcept { return std::exchange(managed_, nullptr); }
+    /// Calls the deleter now (once); the owner is empty after.
+    void reset() noexcept {
+        if (managed_ != nullptr) dlpack_free(std::exchange(managed_, nullptr), versioned_);
+    }
+
+private:
+    void *managed_ = nullptr;
+    bool versioned_ = false;
+};
+
 /// lane interchange: an Arrow C data interface array's and schema's release callbacks, once each (either may be NULL;
 /// a released struct's release is NULL, so a second call does nothing).
 inline void arrow_release(void *array, void *schema) noexcept { (void)mojolearn_arrow_release(array, schema); }
@@ -1539,23 +1641,26 @@ public:
         return in;
     }
 
-    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
-    /// `versioned` a `DLManagedTensorVersioned *`: PyTorch's C++ at::toDLPack, CuPy, any DLPack producer) DESCRIBED BY
-    /// THE CORE: a host tensor by pointer (no copy; the same bits as the same values given as a strided array), a CUDA /
-    /// ROCm tensor the core's device array (refused in words by every method that reads host arrays). The tensor stays
-    /// the caller's: it outlives the call and its deleter is called once afterwards (mojolearn::dlpack_free).
-    static Input dlpack(const void *managed, bool versioned = false) {
-        auto words = std::make_shared<std::array<std::int64_t, 26>>();  // 22 descriptor words, then 4 info words
-        detail::check(mojolearn_dlpack_describe(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, words->data(),
-                                                words->data() + 22),
-                      "mojolearn_dlpack_describe");
+    // (Deleted, lane w691, ABI 17: `Input::dlpack(const void *managed, bool versioned)`, the tensor DESCRIBED by the
+    // deleted mojolearn_dlpack_describe, a second way in beside the direct form below, which every array argument, a
+    // function's included, now takes.)
+
+    /// lane w687 (L4; ABI 17, the DIRECT FORM): the tensor a DLPackTensor owns, given AS ITSELF where an array goes (X,
+    /// y, sample_weight, an array of a method's block, a function's array: a Program's `run_torch` / `run` on CUDA /
+    /// ROCm tensors): its address where the array goes, MOJOLEARN_LAYOUT_DLPACK (| MOJOLEARN_DLPACK_VERSIONED) as its
+    /// dtype word; the core describes it at the call's entry and refuses in its words anything it cannot read (lane
+    /// w691: a function's sizing call reads it too). Borrowed: the owner outlives the call and frees the tensor once
+    /// afterwards. `out` true marks it a CALLER'S OUTPUT of a run (MOJOLEARN_ARRAY_INOUT: "the core writes this array"),
+    /// given after the inputs, one per program output in order, sized from io_layout's `outputs` rows; without such
+    /// outputs the core allocates them (Outputs::take_dlpack). DLPackTensor::lend makes one over a host array.
+    /// SYNCHRONIZATION: pass the producer's stream as the run's `stream` keyword (a CUstream / hipStream_t as an
+    /// integer; the core waits on it before it reads), or synchronize your framework first and pass 0.
+    static Input dlpack(const DLPackTensor &tensor, bool out = false) noexcept {
         Input in;
-        const std::int64_t rank = (*words)[24];
-        for (std::int64_t a = 0; a < rank && a < 8; ++a) in.shape_[a] = (*words)[6 + a];  // driver-loop: the axes
-        in.data_ = words->data();
-        in.dtype_ = (*words)[22];
-        in.rank_ = rank;
-        in.owned_ = std::shared_ptr<const void>(std::move(words));
+        in.data_ = tensor.get();
+        in.dtype_ = MOJOLEARN_LAYOUT_DLPACK | (tensor.versioned() ? MOJOLEARN_DLPACK_VERSIONED : 0) |
+                    (out ? MOJOLEARN_ARRAY_INOUT : 0);
+        in.rank_ = 0;  // (unread: the tensor states its rank and extents)
         return in;
     }
 
@@ -1616,6 +1721,35 @@ private:
     std::shared_ptr<const void> owned_;
 };
 
+/// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over a HOST array's own
+/// memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's layout
+/// written by the core, never here), owned by the answer: its destructor calls the tensor's deleter EXACTLY ONCE, which
+/// ends the core's export. The host array outlives the tensor (no release callback is given). A strided Input lends
+/// its own view, a column-major matrix its layout. Refused in the core's words: TEXT, date-time and 4-byte logical
+/// arrays. For tests and interchange: give it where an array goes with `Input::dlpack(tensor)`.
+inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
+    mojolearn_strided d{};
+    const std::int64_t word = host.dtype();
+    if ((word & MOJOLEARN_LAYOUT_DLPACK) != 0) {
+        // lane w691a: an Input that IS a DLPack tensor (Input::dlpack) has no host elements here: its data() is the
+        // managed tensor's address, which would have been described as element data
+        throw Error("ValueError: mojolearn: dlpack_lend takes a host array; this Input is a DLPack tensor already");
+    }
+    if ((word & MOJOLEARN_LAYOUT_STRIDED) != 0) {
+        d = *static_cast<const mojolearn_strided *>(host.data());
+    } else {
+        const std::int64_t code = word & ~MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        const std::int64_t item = detail::element_size(code);
+        const std::int64_t column[2] = {item, item * host.extent(0)};  // (a column-major matrix's byte strides)
+        d = detail::describe(host.data(), code, host.rank(), host.shape(),
+                             (word & MOJOLEARN_LAYOUT_COLUMN_MAJOR) != 0 ? column : nullptr);
+    }
+    std::int64_t managed = 0;
+    detail::check(mojolearn_dlpack_lend(&d, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, nullptr, nullptr, &managed),
+                  "dlpack_lend");  // (lane w691a: named as result_dlpack's check names its entry)
+    return DLPackTensor(reinterpret_cast<void *>(static_cast<std::intptr_t>(managed)), versioned);
+}
+
 /// A caller's writable matrix for an output: the core writes it in place, in its element type and layout (float32 /
 /// int32 row-major as the member writes it; float64 / int64 in either layout, converted once by the core).
 class Output {
@@ -1653,6 +1787,61 @@ private:
     std::int64_t rows_ = 0;
     std::int64_t cols_ = 0;
     std::int64_t dtype_ = MOJOLEARN_DTYPE_F32;
+};
+
+/// A caller's WRITABLE array of any rank (lane w682a): the buffer a function writes IN PLACE (an "inplace" array of the
+/// manifest: mojolearn::nn::init's `tensor`, clip_grad_norm_'s grads), passed to the core as the Input over the SAME
+/// pointer, never copied, so the core writes the caller's own elements (a float64 array the core writes in its float32
+/// values, converted once). Made only from NON-CONST storage (a std::vector, std::array, Matrix, writable MatrixView or
+/// std::span, or a pointer and its extents), so a const array cannot reach a function that writes it. Was: no such form,
+/// and the generated adapter left every function with a required in-place array out of C++.
+class InOut {
+public:
+    /// An absent array (as Input()), the default of an argument after an optional one.
+    InOut() noexcept = default;
+
+    template <class T, class A, detail::if_array_element<T> = 0>
+    InOut(std::vector<T, A> &v) noexcept : in_(v) {}
+
+    template <class T, std::size_t N, detail::if_array_element<T> = 0>
+    InOut(std::array<T, N> &a) noexcept : in_(a) {}
+
+    template <class T, detail::if_element<T> = 0>
+    InOut(Matrix<T> &m) noexcept : in_(m) {}
+
+    template <class T, std::enable_if_t<detail::is_element_v<T> && !std::is_const_v<T>, int> = 0>
+    InOut(MatrixView<T> v) noexcept : in_(v) {}
+
+#if MOJOLEARN_CPP_HAS_SPAN
+    template <class T, std::size_t E, std::enable_if_t<detail::is_element_v<T> && !std::is_const_v<T>, int> = 0>
+    InOut(std::span<T, E> s) noexcept : in_(s) {}
+#endif
+
+    /// `data` with the extents `shape` (rank 0 .. MOJOLEARN_FUNCTION_RANK_MAX), row-major: InOut(w.data(), {64, 3, 3}).
+    template <class T, std::enable_if_t<(detail::array_dtype<T>() >= 0) && !std::is_const_v<T>, int> = 0>
+    InOut(T *data, std::initializer_list<std::int64_t> shape) : in_(static_cast<const T *>(data), shape) {}
+
+    /// The same, with the extents given at run time.
+    template <class T, std::enable_if_t<(detail::array_dtype<T>() >= 0) && !std::is_const_v<T>, int> = 0>
+    static InOut shaped(T *data, const std::vector<std::int64_t> &shape) {
+        return InOut(Input::shaped(static_cast<const T *>(data), shape));
+    }
+
+    /// A DLPack tensor the function writes in place (lane w701): the owner's tensor in the direct form (Input::dlpack),
+    /// taken from a NON-CONST owner of writable memory: a tensor its producer marked read-only is refused in the core's
+    /// words, a device tensor too (a function reads and writes host arrays). A `dlpack_lend` tensor over a const array is
+    /// a read view: do not give it here.
+    static InOut dlpack(DLPackTensor &tensor) noexcept { return InOut(Input::dlpack(tensor)); }
+
+    /// The Input the call sends (the same pointer, extents and element type).
+    const Input &input() const noexcept { return in_; }
+    bool present() const noexcept { return in_.present(); }
+    operator const Input &() const noexcept { return in_; }
+
+private:
+    explicit InOut(Input in) noexcept : in_(std::move(in)) {}
+
+    Input in_;
 };
 
 namespace detail {
@@ -1967,29 +2156,33 @@ public:
         return v;
     }
 
-    /// A list of texts (MOJOLEARN_VALUE_TEXTS, ABI 10 decision (c)): Harmony's reference values, a categories list, a
-    /// partial_fit's text classes. Packed ONCE here into NUL-ended values back to back. When an item holds a NUL byte
-    /// (which would end it there) the list travels as a TREE list of TEXT leaves, each with its length
-    /// (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"), as Python sends it: the core takes it where it can (a
-    /// tokenizer's encode_batch) and refuses it in its own words elsewhere.
-    static Value texts(const std::vector<std::string> &items) {
-        for (const std::string &s : items) {  // small-loop(the items, one scan for a NUL)
-            if (s.find('\0') != std::string::npos) {
-                std::vector<Value> leaves(items.begin(), items.end());
-                return list(leaves);
-            }
-        }
+    /// A list of texts as ONE TEXT COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): Harmony's
+    /// reference values, a categories list, a partial_fit's text classes, an index's names. Packed ONCE here: the
+    /// items' bytes back to back and their n + 1 int64 offsets (one pass over the items, two allocations). A NUL byte
+    /// inside an item is an ordinary byte (was: a scan of every item for one, and such a list sent as a TREE).
+    static Value texts(const std::vector<std::string> &items) { return texts_of(items); }
+
+    /// The same from any range of strings with `data()` / `size()` (a `std::vector<std::string_view>`, a
+    /// `std::span<const std::string_view>`): their bytes are copied once into the column. (One name, not a second
+    /// `texts` overload: `Value::texts({"a", "b"})` would be ambiguous between two vectors.)
+    template <typename Items>
+    static Value texts_of(const Items &items) {
         Value v;
-        v.kind_ = MOJOLEARN_VALUE_TEXTS;
+        v.kind_ = MOJOLEARN_VALUE_TEXT_COLUMN;
         v.has_text_ = true;
+        v.number_ = 8.0;  // the offsets' width: int64
         v.integer_ = static_cast<std::int64_t>(items.size());
+        auto offsets = std::make_shared<std::vector<std::int64_t>>();
+        offsets->reserve(items.size() + 1);
+        offsets->push_back(0);
         std::size_t total = 0;
-        for (const std::string &s : items) total += s.size() + 1;
-        v.text_.reserve(total);
-        for (std::size_t k = 0; k < items.size(); ++k) {
-            v.text_.append(items[k]);
-            v.text_.push_back('\0');
+        for (const auto &s : items) {  // small-loop(the items: their running byte count, serial by nature)
+            total += s.size();
+            offsets->push_back(static_cast<std::int64_t>(total));
         }
+        v.text_.reserve(total);
+        for (const auto &s : items) v.text_.append(s.data(), s.size());  // small-loop(one copy of each item's bytes)
+        v.offsets_ = std::move(offsets);
         return v;
     }
 
@@ -2195,6 +2388,14 @@ public:
     /// A TEXTS value's items, a list of estimators' names or a text-keyed dict's keys (else empty).
     std::vector<std::string> items() const {
         std::vector<std::string> out;
+        if (kind_ == MOJOLEARN_VALUE_TEXT_COLUMN && offsets_) {
+            // lane w663: a TEXT COLUMN's values by their offsets (a NUL inside one kept)
+            const std::vector<std::int64_t> &o = *offsets_;
+            out.reserve(o.empty() ? 0 : o.size() - 1);
+            for (std::size_t k = 0; k + 1 < o.size(); ++k)  // small-loop(the column's values)
+                out.emplace_back(text_, static_cast<std::size_t>(o[k]), static_cast<std::size_t>(o[k + 1] - o[k]));
+            return out;
+        }
         const char sep = kind_ == MOJOLEARN_VALUE_TEXTS ? '\0' : '\x1f';
         if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && text_.empty())) return out;
         std::size_t start = 0;
@@ -2329,6 +2530,8 @@ private:
     // to the core, and the model keeps this buffer (not a copy) for its state's life; a copied Value shares it too
     std::shared_ptr<const std::vector<double>> array_;
     std::shared_ptr<const std::vector<std::int64_t>> exact_;
+    // lane w663 (task L2): a TEXT COLUMN's n + 1 int64 offsets into text_ (Value::texts), shared by a copied Value
+    std::shared_ptr<const std::vector<std::int64_t>> offsets_;
     // lane forms-a (ABI 15, Value::float32): a described float32 array's SHARED buffer (the core may write it in place)
     std::shared_ptr<std::vector<float>> f32_;
     // lane w560-array-params (Value::shaped): an array of any shape and element type, its bytes, extents and dtype word
@@ -2467,6 +2670,9 @@ public:
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(f32_lent_key(key), std::shared_ptr<const void>(v.f32_));
             }
+        } else if (v.kind_ == MOJOLEARN_VALUE_TEXT_COLUMN) {
+            // lane w663 (task L2): a TEXT COLUMN: texts[i] its bytes (above), tuples[i] its int64 offsets, numbers[i] 8
+            tuples_.push_back(v.offsets_ ? reinterpret_cast<const double *>(v.offsets_->data()) : nullptr);
         } else if (v.kind_ == MOJOLEARN_VALUE_INTEGERS || v.kind_ == MOJOLEARN_VALUE_DATETIMES) {
             // (DATETIMES, ABI 11: laid out as INTEGERS, its int64 nanoseconds.) Never lent: the core converts an
             // INTEGERS / DATETIMES value into its own int64 copy (wiring-contracts "## LENT" (1)), so no flag and no
@@ -2566,6 +2772,30 @@ Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, 
     if (kwargs != nullptr) pack_values.add_all(*kwargs);
     return pack_values;
 }
+
+/// lane w664 (the manifest's class-level "varargs": Sequential({nn::Linear(...), nn::ReLU()}) / Sequential(a, b)): the
+/// constructor's items as the list field's ONE estimator-list value, the value `params.layers =
+/// Value::estimators({...})` sets (the same C call); no item leaves the field as the caller set it (`Sequential({})` is
+/// the plain constructor's call). Once per construction; the items are declarations the core copies (temporaries are
+/// fine). Both forms at once (items here and the field set) are refused: one would be dropped. Lane w664a: in the words
+/// every language's varargs form refuses it with (`cls`, `param`: the class's and the parameter's Python names).
+template <class P>
+P &with_items(P &params, std::optional<Value> &field, std::initializer_list<Nested> items, const char *cls,
+              const char *param) {
+    if (items.size() == 0) return params;
+    if (field) {
+        throw Error(std::string("TypeError: ") + cls + "() got " + param +
+                    " twice: as the arguments and by name; give them once");
+    }
+    field = Value::estimators(std::vector<Nested>(items.begin(), items.end()));
+    return params;
+}
+
+/// lane w664: a varargs constructor's template arguments are models (layer declarations), at least one, and not one
+/// model of the class itself (that call is the copy or move constructor)
+template <class Self, class... L>
+inline constexpr bool varargs_items_v = sizeof...(L) > 0 && (std::is_base_of_v<Model, L> && ...) &&
+                                         !(sizeof...(L) == 1 && (std::is_same_v<Self, L> && ...));
 
 /// A call's keywords and its keyword arguments (`extra`), packed once; `lend`: a constructor's or set_params' pack.
 inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = {}, bool lend = false) {
@@ -2839,9 +3069,6 @@ public:
         bool is_text = false;
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
-        // adapters4 (genfix4 G4-1, the manifest's "fields_by_key": read_h5ad's elements): one entry per key, named by
-        // the key, each in its own dtype and rank (every RESULT field no other output names), in the RESULT's order
-        std::vector<Entry> fields;
         // lane adapters-thin (THE CORE FORMS, rows 1, 2, 10, 20): a NESTED output (its fields "<name>.<...>" nested by
         // the RESULT's "@nesting": a split function output, a list output, a nested_result method's dict of dicts):
         // the value the one nested reader built (detail::read_result), else null
@@ -2851,6 +3078,10 @@ public:
         // thin6-g1: `items` / `rows`, a function output's container the adapter built: the core nests it, `tree`.)
         std::optional<bool> flag;
         std::string given;
+        // lane w687 (L4): a field that LIVES ON THE DEVICE (a Program's run on device tensors with no output arrays
+        // given: MOJOLEARN_LAYOUT_DEVICE in its dtype word): the core's DLPack export of it (mojolearn_result_dlpack,
+        // kDLCUDA / kDLROCM, no copy), owned here until Outputs::take_dlpack moves it out; null for every host field
+        std::shared_ptr<DLPackTensor> dlpack;
     };
 
     std::size_t size() const noexcept { return entries_.size(); }
@@ -2877,8 +3108,6 @@ public:
     const std::vector<std::string> &texts(std::string_view name) const { return at(name).texts; }
     /// One text (a TEXT output of rank 0; adapters3, wire6 W6-3).
     const std::string &text(std::string_view name) const { return at(name).text; }
-    /// The fields of a fields-by-key output, one per key (adapters4, genfix4 G4-1: read_h5ad's elements).
-    const std::vector<Entry> &fields(std::string_view name) const { return at(name).fields; }
     /// An output as a nested value, moved out: its `tree` when the core nested it, else the field itself (one field).
     NestedValue take_nested(std::string_view name);
     /// The entry named `name`, or nullptr (lane forms-a: a record's part that may be absent).
@@ -2912,6 +3141,27 @@ public:
     /// The NEW states of an ESTIMATOR output (pharmacometrics.from_nmtran, check_cv, get_scorer: Python returns an
     /// estimator) as models of their own classes (mojolearn_estimator_class), moved out: the caller owns them.
     std::vector<Estimator> take_models(std::string_view name);
+
+    /// The ONE NEW state of a "state" output (read_h5ad's adata, import_model's program, importers.onnx.read's graph)
+    /// as a model of class M (its generated class, SingleCellData; or Estimator), moved out: the caller owns it and the
+    /// model frees it once. Refused in words when the output holds no single state (audit w632a: a function returning
+    /// one state returns that model, as Python's does; no data is copied).
+    template <class M>
+    M take_model(std::string_view name);
+
+    /// lane w687 (L4): the DEVICE output `name` (run_torch / run on CUDA / ROCm tensors: "output0", "output1", ...) as
+    /// the owner of the core's DLPack export, moved out: hand it to your framework with `release()` (at::fromDLPack,
+    /// cupy.fromDlpack; the framework then calls the deleter), or let the owner free it. The data is complete when the
+    /// call returns (the core synchronized its queue). A host read of such a field is refused in the core's words; an
+    /// output that is no device field is refused here in words.
+    DLPackTensor take_dlpack(std::string_view name) {
+        for (Entry &e : entries_) {  // small-loop(the answer's few fields)
+            // (lane w687a: an export taken once is gone: a second take is refused below, never an empty owner)
+            if (e.name == name && e.dlpack && *e.dlpack) return std::move(*e.dlpack);
+        }
+        throw Error("KeyError: mojolearn: no device output '" + std::string(name) + "' (a device output is a run's "
+                    "output on CUDA / ROCm tensors given no output arrays)");
+    }
 
     /// The warnings the call's RESULT carried, in the order Python raises them.
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
@@ -3595,6 +3845,15 @@ inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles
             entries.push_back(std::move(e));
             continue;
         }
+        if (dtype >= 0 && (dtype & MOJOLEARN_LAYOUT_DEVICE) != 0) {
+            // lane w687 (L4): a field on the device: its DLPack export, owned (one bit test per field, once per RESULT;
+            // never in an element loop). The export holds the RESULT's device bytes until its deleter runs.
+            std::int64_t managed = 0;
+            check(mojolearn_result_dlpack(handle, e.name.c_str(), 0, &managed), "result_dlpack");
+            e.dlpack = std::make_shared<DLPackTensor>(reinterpret_cast<void *>(managed), false);
+            entries.push_back(std::move(e));
+            continue;
+        }
         e.array = AnyArray(dtype, rank, shape);
         if (e.array.bytes() > 0) {
             if (e.array.bytes() == stored) {
@@ -3971,6 +4230,13 @@ public:
     /// mojolearn_estimator_class; nothing named by the caller, nothing matched by family).
     std::vector<Estimator> estimators_attribute(const char *name);
 
+    /// An ESTIMATOR-VALUED attribute of rank 0 (the schema's dtype ESTIMATOR: a decode session's state, an optimizer's
+    /// lr_schedule) as ONE new model the caller owns, of its own class, or std::nullopt when Python holds None (lane
+    /// w660, method parity; was not offered: "dtype ESTIMATOR has no C++ element type"). Go's attributeEstimator read:
+    /// the presented form once (mojolearn_estimator_attribute_form: MOJOLEARN_PRESENT_NONE), then estimators_attribute's
+    /// one RESULT read. Two C calls per call of the accessor, nothing per element; no other accessor changes.
+    std::optional<Estimator> estimator_attribute(const char *name);
+
     /// An attribute read AS STORED (ABI 11: an attribute whose dtype is the read's, F64, I64 or TEXT per call; a
     /// composed or result object's field): an Outputs::Entry holding its array in the stored dtype and run-time rows x
     /// cols (a vector cols 0), or its texts for a TEXT attribute; a None attribute (MOJOLEARN_DTYPE_NONE) is not present.
@@ -4158,6 +4424,35 @@ public:
         return result;
     }
 
+    /// A LIST OF BYTE STRINGS (lm1 G5: a vectorizer's vocabulary_, TrainedBpeVocabulary's tokens: the core splits the
+    /// stored bytes by their lengths block and serves a LIST attribute): one byte vector per item, each read as stored
+    /// (dst dtype -1: no conversion), as Go's attributeByteItems and Rust's Estimator::attribute_byte_items read it (lane
+    /// w660, method parity; was not offered: "a lengths block the manifest names no reader of"). One count call, then a
+    /// sizing and a copy call per item, once per call of the accessor; no other accessor changes.
+    std::vector<std::vector<std::uint8_t>> byte_items_attribute(const char *name) {
+        require();
+        std::int64_t items = MOJOLEARN_ITEMS_REFUSE;  // (an attribute that is not a list: refused by the core in its words)
+        detail::check(mojolearn_estimator_attribute_items(estimator_, state_, name, &items), "attribute_items");
+        std::vector<std::vector<std::uint8_t>> result;
+        result.reserve(static_cast<std::size_t>(items < 0 ? 0 : items));
+        for (std::int64_t k = 0; k < items; ++k) {  // driver-loop: over the list's items (one sizing, one copy each)
+            std::int64_t rows = 0, cols = 0, dtype = 0;
+            detail::check(mojolearn_estimator_attribute_item(estimator_, state_, name, k, nullptr, 0, -1, &rows, &cols,
+                                                             &dtype),
+                          "attribute_item");
+            // (cols 0: a vector of `rows` bytes)
+            std::vector<std::uint8_t> item(static_cast<std::size_t>(detail::checked_count(rows, cols > 0 ? cols : 1)));
+            if (!item.empty()) {
+                detail::check(mojolearn_estimator_attribute_item(estimator_, state_, name, k, item.data(),
+                                                                 static_cast<std::int64_t>(item.size()), -1, &rows,
+                                                                 &cols, &dtype),
+                              "attribute_item");
+            }
+            result.push_back(std::move(item));
+        }
+        return result;
+    }
+
     /// A CONTAINER ATTRIBUTE (lane adapters-thin, K4: the schema's tuple / list / csr container, which
     /// mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT): ONE mojolearn_estimator_result read by the
     /// one nested reader, as the core nested it (each item in its stated type, a row's width, a CSR's shape: the
@@ -4167,6 +4462,42 @@ public:
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
         return detail::read_nested(kept.handle);
+    }
+
+    /// A RESULT-VALUED attribute (a meta-estimator's cv_results_, best_params_, transformers_, estimator_: the schema's
+    /// "result" attribute, mojolearn_estimator_result: its fields by name) read ONCE, as Go's Model.AttributeResult and
+    /// Rust's Estimator::attr_result read it: an Outputs, each field by name (get / text / nested as the core nests it);
+    /// a field of fitted estimators holds NEW models the caller owns (Outputs::take_models), each sharing the buffers
+    /// lent to this model as estimators_attribute's do. The RESULT is freed after the read. Lane w646 (method parity):
+    /// was not offered in C++ ("no C++ reader of its fields here yet"). Cost: one C call and the one RESULT read per
+    /// call of the accessor, nothing per element; no other accessor changes.
+    Outputs attribute_result(const char *name) {
+        require();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
+        // (lane w646b audit: the RESULT's ONE read, then its form, as present() reads it: a state form's NEW states are
+        // the int64 field "@handles" names (else the attribute's own) beside "family", owned at once by adopted_states
+        // and ridden on that field's entry; was read_result alone, which adopts only ESTIMATOR-dtype fields, so an
+        // int64 handle field came back as numbers and its states were never freed)
+        const detail::ResultRead read = detail::read_whole(kept.handle);
+        const std::int64_t *form = read.form;
+        if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
+            form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+            Outputs out = detail::read_result(read, false);
+            for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
+                if (!e.states) continue;
+                for (detail::Adopted &s : *e.states) s.lent = lent_;  // small-loop(the field's few models)
+            }
+            return out;
+        }
+        std::string handles = read.text("@handles");
+        if (handles.empty()) handles = name;
+        auto states = std::make_shared<std::vector<detail::Adopted>>(adopted_states(read, handles));
+        Outputs out = detail::read_result(read, true);
+        for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
+            if (e.name == handles) e.states = states;
+        }
+        return out;
     }
 
     /// A STATE attribute keyed by another attribute (the manifest's "keys_from": CauseSpecificCoxFitter's fitters_ by
@@ -5569,12 +5900,32 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     {
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
-        states = adopted_states(detail::read_whole(kept.handle), name);
+        // (lane w646b audit: the handles' field is the one "@handles" names, else the attribute's own, as present()
+        // and Rust's attr reads take it; was the attribute's own name only)
+        const detail::ResultRead read = detail::read_whole(kept.handle);
+        std::string handles = read.text("@handles");
+        if (handles.empty()) handles = name;
+        states = adopted_states(read, handles);
     }
     std::vector<Estimator> out;
     out.reserve(states.size());
     for (std::size_t k = 0; k < states.size(); ++k) out.emplace_back(std::move(states[k]));
     return out;
+}
+
+inline std::optional<Estimator> Model::estimator_attribute(const char *name) {
+    require();
+    // (lane w660: Go's attributeEstimator, runtime_forms.go: Python's None first, then the one RESULT read)
+    std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
+    detail::check(mojolearn_estimator_attribute_form(estimator_, state_, name, form), "estimator_attribute_form");
+    if (form[0] == MOJOLEARN_PRESENT_NONE) return std::nullopt;
+    std::vector<Estimator> models = estimators_attribute(name);  // (each owned: any not returned is freed here)
+    if (models.empty()) return std::nullopt;
+    if (models.size() != 1) {
+        throw Error("TypeError: mojolearn: " + std::string(name) + " holds " + std::to_string(models.size()) +
+                    " estimators, not one");
+    }
+    return std::optional<Estimator>(std::move(models[0]));
 }
 
 template <class K>
@@ -5653,6 +6004,23 @@ inline std::vector<Estimator> Outputs::take_models(std::string_view name) {
     }
     found->states.reset();
     return out;
+}
+
+template <class M>
+M Outputs::take_model(std::string_view name) {
+    Entry *found = nullptr;
+    for (Entry &e : entries_) {  // (the call's few outputs, once per call)
+        if (e.name == name) found = &e;
+    }
+    if (found == nullptr) throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
+    if (!found->states || found->states->size() != 1 || (*found->states)[0].state == 0) {
+        throw Error("RuntimeError: mojolearn: output '" + std::string(name) + "' holds no single new state");
+    }
+    // moved out of the entry (its slot then holds 0, so the entry frees nothing): owned by `adopted` until the model
+    // takes it; a refusal of the model's adoption (another class) frees it with `adopted`
+    detail::Adopted adopted = std::move((*found->states)[0]);
+    found->states.reset();
+    return M(std::move(adopted));
 }
 
 // ---- model files (capi/mojolearn_core.h "MODEL FILES", ABI 10) ----------------------------------------------------------
@@ -5785,15 +6153,14 @@ namespace detail {
 /// visible outputs' names and kinds and its thread word; then called by id (no name lookup per call).
 class FunctionTable {
 public:
-    /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
-    /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
     /// `forms` (contract K8: a flag, a handle, the core's state rows), once per call after it. (lane
     /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
     /// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made the call ask
-    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.)
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
-                           std::initializer_list<OutputForm> forms = {})
-        : by_key_(by_key.begin(), by_key.end()), forms_(forms.begin(), forms.end()) {
+    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.
+    /// Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    /// read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.)
+    explicit FunctionTable(const char *path, std::initializer_list<OutputForm> forms = {})
+        : forms_(forms.begin(), forms.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -5912,23 +6279,12 @@ private:
         // lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in
         // it) and CALL FORM from the core. (Deleted: the second call mojolearn_function_output_dtypes for a generated
         // `follows` function, and this adapter's allocation rule on the output's kind, rank, extents and nested /
-        // sizes forms.) The given out= below still passes its own dtype.
-        // THE SIZING CALL'S DTYPE WORDS: the call takes no data, so a described array's MOJOLEARN_LAYOUT_STRIDED word
-        // (Input::strided: a bool array) would reach it with its element dtype unread (the low byte 0: float32); it is
-        // given the descriptor's element dtype, the dense word the C program passes. Copied only when an array is
-        // described (a few words).
-        std::vector<std::int64_t> form_words;
-        const std::int64_t *form_dtypes = block.dtypes();
-        for (std::int64_t k = 0; k < na; ++k) {  // driver-loop: over the function's arrays (a few)
-            if ((block.dtypes()[k] & MOJOLEARN_LAYOUT_STRIDED) != 0 && block.ptrs()[k] != nullptr) {
-                if (form_words.empty()) form_words.assign(block.dtypes(), block.dtypes() + na);
-                form_words[static_cast<std::size_t>(k)] = static_cast<const mojolearn_strided *>(block.ptrs()[k])->dtype;
-                form_dtypes = form_words.data();
-            }
-        }
+        // sizes forms.) The given out= below still passes its own dtype. Lane w691 (ABI 17): given the block the call
+        // takes, its addresses included, so the core reads a described array's element dtype and a DLPack tensor's
+        // shape itself (deleted: THE SIZING CALL'S DTYPE WORDS, this adapter's copy of the words).
         check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
                                            values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                           block.keys(), block.ranks(), block.shapes(), form_dtypes,
+                                           block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(),
                                            out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
               "function_call_form");
         Outputs result;
@@ -5937,7 +6293,6 @@ private:
         std::vector<const std::int64_t *> dst_shapes(slots, nullptr);
         // a given out='s own extents (rows, cols), only when the call is given one (the one or two of a call)
         std::vector<std::int64_t> given_extents(given.size() != 0 ? 2 * slots : 0);
-        std::size_t by_key = n;  // adapters4 (genfix4 G4-1): the fields-by-key output's index (n: none)
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
@@ -5951,10 +6306,6 @@ private:
             const Output *mine = nullptr;
             for (const auto &g : given) {
                 if (g.second != nullptr && e.name == g.first) mine = g.second;
-            }
-            if (!by_key_.empty() && std::find(by_key_.begin(), by_key_.end(), e.name) != by_key_.end()) {
-                by_key = k;  // read from the RESULT after the call: every field no output names
-                if (mine == nullptr) continue;
             }
             // the core's CALL FORM (E4): only a DST output gets a buffer here; a RESULT one (entry-shaped, data-sized,
             // nested, TEXT) is read from the RESULT after the call, a SCALAR one from the numbers, a NONE one is absent
@@ -6002,7 +6353,7 @@ private:
         const auto refuse_omitted = [&]() {
             for (std::size_t k = 0; k < n; ++k) {  // small-loop(the visible outputs)
                 const Outputs::Entry &e = result.entries_[k];
-                if (e.present && !filled[k] && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr && k != by_key)
+                if (e.present && !filled[k] && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR && dsts[k] == nullptr)
                     throw Error("KeyError: mojolearn core: the result has no field '" + e.name + "'");
             }
         };
@@ -6045,13 +6396,7 @@ private:
                 }
             }
             if (visible == nullptr) {
-                if (by_key < n) {
-                    // adapters4 (genfix4 G4-1): a field no output names is one key's field of the fields-by-key output
-                    result.entries_[by_key].present = true;
-                    result.entries_[by_key].fields.push_back(std::move(field));
-                } else {
-                    result.entries_.push_back(std::move(field));
-                }
+                result.entries_.push_back(std::move(field));
                 continue;
             }
             visible->present = field.present;
@@ -6103,7 +6448,6 @@ private:
     std::int64_t id_ = -1;
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
-    std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
     std::vector<OutputForm> forms_;  // the outputs' forms the adapter still applies (see OutputForm)
 };
 

@@ -321,7 +321,7 @@ static LOADED: OnceLock<Result<()>> = OnceLock::new();
 // adapters2, ABI 14: the strided descriptor, y as given, the presented forms, the TREE value, the one-call
 // construction, the device word): a -sys crate of another header does not compile with it, and a linked library of
 // another version is refused at the first call (ensure_loaded).
-const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 15);
+const _: () = assert!(sys::MOJOLEARN_CORE_ABI_VERSION == 17);
 
 /// Refuses, once per process, a library of another C API version or another estimator schema than the one this
 /// crate was generated from (every construction and function lookup asks; after the first it is one atomic load).
@@ -1823,10 +1823,23 @@ pub enum Value {
     /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's `columns`) reads a
     /// mask. Made by [`Value::bools`].
     Bools(Vec<bool>),
-    /// A list of texts (ABI 10, MOJOLEARN_VALUE_TEXTS: a categories list, a partial_fit's text `classes`, a tokenizer's
-    /// encode_batch texts); when a text holds a NUL byte the list travels as a TREE list of TEXT leaves with their
-    /// lengths.
+    /// A list of texts (a categories list, a partial_fit's text `classes`, a tokenizer's encode_batch texts, an index's
+    /// names), sent as ONE TEXT COLUMN (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN: the bytes back to back and their offsets,
+    /// packed once); a NUL byte inside a text is an ordinary byte.
     Texts(Vec<String>),
+    /// A list of texts ALREADY laid out as ONE TEXT COLUMN (lane w663a; ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN): `bytes`
+    /// the texts' UTF-8 bytes back to back, `offsets` their n + 1 int64 offsets (text k is
+    /// `bytes[offsets[k]..offsets[k + 1]]`), lent to the call as they are (no copy at the call). Made by
+    /// [`Value::texts`] from borrowed texts (`&[&str]`, `&[String]`) in one copy and two allocations, with no `String`
+    /// per text; a caller may also build it from an Arrow large_utf8 array's two buffers. A second form beside `Texts`
+    /// only because it is the packed one (`Texts` holds Strings a caller already owns); both reach the core as the same
+    /// column.
+    TextColumn {
+        /// The texts' UTF-8 bytes back to back.
+        bytes: Vec<u8>,
+        /// Their n + 1 offsets into `bytes`.
+        offsets: Vec<i64>,
+    },
     /// Time points as int64 NANOSECONDS since 1970 (ABI 11, MOJOLEARN_VALUE_DATETIMES; numpy datetime64[ns]), laid
     /// out as [`Value::Integers`]: read only by a parameter whose times may be datetimes (ProphetForecaster's
     /// `changepoints`), refused in that parameter's words elsewhere. Made by [`Value::datetimes`].
@@ -2098,9 +2111,19 @@ impl Value {
         Value::Bools(data.to_vec())
     }
 
-    /// A list of texts (copied once into the value).
+    /// A list of texts, copied once into ONE TEXT COLUMN ([`Value::TextColumn`]; lane w663a: was a `String` made per
+    /// text, then packed again at the call): one pass over the items for the byte count, one copy of their bytes
+    /// writing each offset as it goes; two allocations, nothing per text.
     pub fn texts<S: AsRef<str>>(items: &[S]) -> Value {
-        Value::Texts(items.iter().map(|s| s.as_ref().to_owned()).collect())
+        let total: usize = items.iter().map(|s| s.as_ref().len()).sum();
+        let mut bytes: Vec<u8> = Vec::with_capacity(total);
+        let mut offsets: Vec<i64> = Vec::with_capacity(items.len() + 1);
+        offsets.push(0);
+        for s in items {
+            bytes.extend_from_slice(s.as_ref().as_bytes());
+            offsets.push(bytes.len() as i64);
+        }
+        Value::TextColumn { bytes, offsets }
     }
 
     /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples): ONE
@@ -2308,7 +2331,9 @@ macro_rules! estimator_type {
             }
 
             #[allow(dead_code)] // the target of estimator_members' clone_unfitted / restore_state and the loads
-            fn from_inner(inner: $crate::runtime::Estimator) -> Self {
+            // (audit w632a: crate-visible, so a generated function that answers ONE new state of this class returns
+            // this struct of it: functions.rs `call`)
+            pub(crate) fn from_inner(inner: $crate::runtime::Estimator) -> Self {
                 $name { inner }
             }
         }
@@ -2317,6 +2342,14 @@ macro_rules! estimator_type {
             /// The estimator as a nested estimator value (its handle; the core clones its settings).
             fn from(e: &$name) -> $crate::runtime::Value {
                 $crate::runtime::Value::from(&e.inner)
+            }
+        }
+
+        impl AsRef<$crate::runtime::Estimator> for $name {
+            /// The estimator's core state: an item of a varargs constructor's slice (lane w664, the manifest's
+            /// class-level "varargs": `Sequential::with_layers(&[&a, &b, &c])`), read for its handle only.
+            fn as_ref(&self) -> &$crate::runtime::Estimator {
+                &self.inner
             }
         }
     };
@@ -2924,14 +2957,6 @@ impl<'v> Packed<'v> {
                 tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
                 self.tree_row(words, nums, texts);
             }
-            Value::Texts(items) if items.iter().any(|s| s.contains('\0')) => {
-                // a TEXTS value's items end at their NULs: a list holding a text with one travels as a TREE list of
-                // TEXT leaves with their lengths, as Python sends it (one copy of the texts, as the TEXTS form makes)
-                let list = Value::List(items.iter().map(|s| Value::Text(s.clone())).collect());
-                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
-                tree_node(&list, &mut words, &mut nums, &mut texts, &mut Vec::new())?;
-                self.tree_row(words, nums, texts);
-            }
             Value::Text(s) => {
                 let c = c_string(s, "a text value")?;
                 let text = c.as_ptr(); // the CString's heap buffer does not move when the CString is moved below
@@ -3037,11 +3062,33 @@ impl<'v> Packed<'v> {
                 self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
             }
             Value::Texts(items) => {
-                // "texts[i] points at that many NUL-ended UTF-8 values back to back": packed once (one copy)
-                let packed = PackedText::new(items)?;
-                let p = packed.bytes.as_ptr().cast::<c_char>();
-                self.owned_bytes.push(packed.bytes);
-                self.row(sys::MOJOLEARN_VALUE_TEXTS, 0.0, items.len() as i64, p, ptr::null(), ptr::null());
+                // ABI 16 (lane w663, task L2): ONE TEXT COLUMN, "texts[i] the bytes, tuples[i] the n + 1 offsets,
+                // numbers[i] their width": the items' bytes back to back and their int64 offsets, packed in one pass
+                // (two allocations). A NUL inside an item is an ordinary byte (was: such a list sent as a TREE)
+                let total: usize = items.iter().map(String::len).sum();
+                let mut bytes: Vec<u8> = Vec::with_capacity(total.max(1));
+                let mut offsets: Vec<i64> = Vec::with_capacity(items.len() + 1);
+                offsets.push(0);
+                for s in items {
+                    bytes.extend_from_slice(s.as_bytes());
+                    offsets.push(bytes.len() as i64);
+                }
+                if bytes.is_empty() {
+                    bytes.push(0); // a real address for a column of empty values (no byte of it is read)
+                }
+                let p = bytes.as_ptr().cast::<c_char>();
+                let o = offsets.as_ptr().cast::<f64>();
+                self.owned_bytes.push(bytes);
+                self.owned_i64.push(offsets);
+                self.row(sys::MOJOLEARN_VALUE_TEXT_COLUMN, 8.0, items.len() as i64, p, o, ptr::null());
+            }
+            Value::TextColumn { bytes, offsets } => {
+                // lane w663a: the column as it is, lent by pointer for the call (`value` outlives the pack): no copy.
+                // An empty Vec's pointer is a non-null dangling one, which the core reads no byte of
+                let n = offsets.len().saturating_sub(1) as i64;
+                let p = bytes.as_ptr().cast::<c_char>();
+                let o = offsets.as_ptr().cast::<f64>();
+                self.row(sys::MOJOLEARN_VALUE_TEXT_COLUMN, 8.0, n, p, o, ptr::null());
             }
             Value::DateTimes { ns, cols } => {
                 // "laid out as INTEGERS (integers[i] its count, numbers[i] its columns, tuples[i] its int64 words)";
@@ -3306,6 +3353,11 @@ pub enum WarningCategory {
     /// scikit-learn's `FitFailedWarning` (a search or cross-validation kept going past failed fits under a numeric
     /// `error_score`).
     FitFailed,
+    /// SciPy's `OptimizeWarning` (`optimize::minimize`'s unknown solver options, an initial guess outside the
+    /// bounds).
+    Optimize,
+    /// SciPy's `ConstantInputWarning` (`stats::pearsonr` of a constant input: the correlation is not defined).
+    ConstantInput,
     /// A category word this crate does not name.
     Other(i64),
 }
@@ -3321,6 +3373,8 @@ impl WarningCategory {
             sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX => WarningCategory::Complex,
             sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
             sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED => WarningCategory::FitFailed,
+            sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE => WarningCategory::Optimize,
+            sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT => WarningCategory::ConstantInput,
             other => WarningCategory::Other(other),
         }
     }
@@ -3336,6 +3390,8 @@ impl WarningCategory {
             WarningCategory::Complex => sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX,
             WarningCategory::NumericProfileSpeed => sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED,
             WarningCategory::FitFailed => sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED,
+            WarningCategory::Optimize => sys::MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE,
+            WarningCategory::ConstantInput => sys::MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT,
             WarningCategory::Other(other) => other,
         }
     }
@@ -4998,7 +5054,7 @@ impl Estimator {
         }
         // (lane fields-form: the RESULT's one read serves its fields and its "@result_class" form field)
         let read = ResultRead::new(result.0)?;
-        let mut outputs = read_fields_in(&read, &[], true)?;
+        let mut outputs = read_fields_in(&read, true)?;
         if op == sys::MOJOLEARN_OP_FIT || op == sys::MOJOLEARN_OP_PARTIAL_FIT {
             // lane adopt-rust-mojo (B2): a fit answering Python's RESULT OBJECT names its class in "@result_class"
             // (STL.fit's DecomposeResult), kept as that output (as the C reads it by name); lane fields-form: a form
@@ -5752,7 +5808,7 @@ impl Estimator {
         let result = ResultHandle(result); // (freed at the end, also after a refused read)
         check("estimator_get_params", rc)?;
         let read = ResultRead::finish(result.0, form, words, names).map_err(|rc| core_error("result_read", rc))?;
-        let mut out = read_fields_in(&read, &[], false)?;
+        let mut out = read_fields_in(&read, false)?;
         out.items = out.items.into_iter().map(|(k, v)| (k, self.given_states(v))).collect();
         Ok(out)
     }
@@ -6377,6 +6433,14 @@ impl<'a> From<ArrayRef<'a>> for TreeArg<'a> {
     }
 }
 
+/// (lane w669, task L2 (B)) A list of texts to digest: the [`PackedText`] as its TEXT array (the core's text digest,
+/// the same 64 hex digits as Python's digest of the same list).
+impl<'a> From<&'a PackedText> for TreeArg<'a> {
+    fn from(t: &'a PackedText) -> TreeArg<'a> {
+        TreeArg::Array(t.into())
+    }
+}
+
 impl<'a> From<&'a Value> for TreeArg<'a> {
     fn from(v: &'a Value) -> TreeArg<'a> {
         TreeArg::Tree(v, Vec::new())
@@ -6454,22 +6518,129 @@ impl<'a> ArrayRef<'a> {
         describe(self.data, self.dtype, &self.shape[..(self.rank as usize).min(8)], None, 0)
     }
 
-    /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
-    /// a row-major float32 (or other element) array borrowed MUTABLY for 'a, so nothing else reads or writes it while
-    /// the view lives (an optimizer built on it keeps the views until it is dropped).
-    pub fn inout<T: Element>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
-        let (rank, extents, dtype) = {
-            let r = ArrayRef::new(&*data, shape)?;
-            (r.rank, r.shape, r.dtype)
-        };
-        Ok(ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData })
-    }
+    // (Deleted, lane w682b: `ArrayRef::inout`, a mutable borrow turned into the shared `ArrayRef` that every array
+    // argument takes, so an argument the core writes also took a read-only slice, and the core wrote through a
+    // pointer derived from a shared borrow. An array the core writes is an [`ArrayMut`] now, and every such argument
+    // takes only that type.)
 
     /// ABI 11: datetimes as int64 nanoseconds ([`DateTimes`], converted once), a vector of their count.
     pub fn datetimes(d: &'a DateTimes) -> Self {
         let mut shape = [0i64; 8];
         shape[0] = d.ns.len() as i64;
         ArrayRef { data: d.ns.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS, _borrow: PhantomData }
+    }
+}
+
+/// An array the core WRITES (lane w682b): a function's in-place array (`nn.init`'s tensor, `clip_grad_norm_`'s
+/// gradients, an `out=` array), an optimizer's parameters and an admit method's in-place gradients. It is made only
+/// from storage borrowed MUTABLY for 'a (`&mut [T]`, `&mut Vec<T>`, `&mut Matrix<T>`, a [`MatrixViewMut`],
+/// [`NdArray::as_array_mut`]), and it carries the mutable borrow's own pointer, so nothing else reads or writes that
+/// storage while the view lives. Every argument the core writes takes this type: a shared borrow given there is a
+/// compile error, never a write through a read-only reference. It is not `Clone` or `Copy`: one writer per borrow.
+/// Nothing is copied.
+#[derive(Debug)]
+pub struct ArrayMut<'a> {
+    array: ArrayRef<'a>,
+    _borrow: PhantomData<&'a mut [u8]>,
+}
+
+impl<'a> ArrayMut<'a> {
+    /// The one constructor: the shape read by [`ArrayRef`]'s own rule (`shaped`), the pointer taken from the mutable
+    /// borrow after it.
+    fn of_mut<T>(data: &'a mut [T], shape: &[usize], dtype: i64) -> Result<Self> {
+        let (rank, extents, dtype) = {
+            let r = ArrayRef::shaped(&*data, shape, dtype)?;
+            (r.rank, r.shape, r.dtype)
+        };
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank, shape: extents, dtype, _borrow: PhantomData };
+        Ok(ArrayMut { array, _borrow: PhantomData })
+    }
+
+    /// A row-major array of the given extents, borrowed mutably (refused when `data` does not hold their product, or
+    /// above rank 8).
+    pub fn new<T: Element>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
+        ArrayMut::of_mut(data, shape, T::DTYPE)
+    }
+
+    /// A row-major array of any FUNCTION element type ([`ArrayElement`]: complex pairs for an fft `out=`, ...),
+    /// borrowed mutably. A function that does not take the type refuses it in the core's words.
+    pub fn of<T: ArrayElement>(data: &'a mut [T], shape: &[usize]) -> Result<Self> {
+        ArrayMut::of_mut(data, shape, T::ARRAY_DTYPE)
+    }
+
+    /// The array as the call passes it (the same pointer). For the generated wrappers, which take an `ArrayMut`
+    /// wherever the core writes.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has an array the core writes
+    pub(crate) fn array(&self) -> ArrayRef<'a> {
+        self.array
+    }
+}
+
+impl<'a, T: Element> From<&'a mut [T]> for ArrayMut<'a> {
+    /// A vector of the slice's length.
+    fn from(v: &'a mut [T]) -> ArrayMut<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = v.len() as i64;
+        let array = ArrayRef { data: v.as_mut_ptr().cast::<c_void>().cast_const(), rank: 1, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+impl<'a, T: Element> From<&'a mut Vec<T>> for ArrayMut<'a> {
+    fn from(v: &'a mut Vec<T>) -> ArrayMut<'a> {
+        v.as_mut_slice().into()
+    }
+}
+
+impl<'a, T: Element> From<MatrixViewMut<'a, T>> for ArrayMut<'a> {
+    /// A rank-2 array in the view's layout (a column-major one is written in that order).
+    fn from(m: MatrixViewMut<'a, T>) -> ArrayMut<'a> {
+        let MatrixViewMut { data, rows, cols, layout } = m;
+        let mut shape = [0i64; 8];
+        shape[0] = rows as i64;
+        shape[1] = cols as i64;
+        let array = ArrayRef { data: data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE | layout_bit(layout), _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+impl<'a, T: Element> From<&'a mut Matrix<T>> for ArrayMut<'a> {
+    /// The owned matrix, rows x cols row-major.
+    fn from(m: &'a mut Matrix<T>) -> ArrayMut<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = m.rows as i64;
+        shape[1] = m.cols as i64;
+        let array = ArrayRef { data: m.data.as_mut_ptr().cast::<c_void>().cast_const(), rank: 2, shape, dtype: T::DTYPE, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
+}
+
+// (Deleted, audit w682d: `From<ArrayMut> for ArrayRef`, which made a written array into the shared `ArrayRef` that
+// `call_function` by path took for every array: the call could not tell it from a shared slice, so a read-only slice
+// given there for an array the core writes was written through. The call by path takes a [`FunctionArray`] now.)
+
+/// One array of [`call_function`] (the call by path, audit w682d): read by the core ([`FunctionArray::Read`], a shared
+/// borrow) or WRITTEN by it ([`FunctionArray::Write`], an [`ArrayMut`]: a mutable borrow). The call refuses, before
+/// it reaches the core, a `Read` array where the function writes that array (the generated table of the manifest's
+/// in-place arrays, `functions.rs` `WRITTEN_ARRAYS`), so a shared slice is never written through, as the generated
+/// wrappers refuse it at compile time. `From` an [`ArrayRef`] and an [`ArrayMut`]: `("x", a.into())`.
+#[derive(Debug)]
+pub enum FunctionArray<'a> {
+    /// An array the call reads (a shared borrow).
+    Read(ArrayRef<'a>),
+    /// An array the call writes in place (a mutable borrow).
+    Write(ArrayMut<'a>),
+}
+
+impl<'a> From<ArrayRef<'a>> for FunctionArray<'a> {
+    fn from(a: ArrayRef<'a>) -> FunctionArray<'a> {
+        FunctionArray::Read(a)
+    }
+}
+
+impl<'a> From<ArrayMut<'a>> for FunctionArray<'a> {
+    fn from(a: ArrayMut<'a>) -> FunctionArray<'a> {
+        FunctionArray::Write(a)
     }
 }
 
@@ -6523,56 +6694,8 @@ impl<'b, 'a: 'b> From<&'b Described<'a>> for View<'b> {
     }
 }
 
-/// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
-/// `versioned` a `DLManagedTensorVersioned *`) DESCRIBED BY THE CORE (mojolearn_dlpack_describe) into the descriptor
-/// every array path reads: a host tensor by pointer (no copy; the same bits as the same values in a slice), a CUDA /
-/// ROCm tensor the core's device array (refused in words by every method that reads host arrays). `View::from(&d)`
-/// passes it where X, y or the weights go. BORROWED: the tensor stays the caller's; it must outlive every call that
-/// reads it, and its deleter is called once by the caller afterwards ([`dlpack_free`] calls it).
-pub struct Dlpack<'a> {
-    words: [i64; 22],
-    info: [i64; 4],
-    _borrow: PhantomData<&'a c_void>,
-}
-
-impl<'a> Dlpack<'a> {
-    /// The tensor at `managed` described by the core; its refusal (a device it cannot read, a dtype it has no word
-    /// for, an unknown DLPack major version) in its words.
-    ///
-    /// # Safety
-    /// `managed` must point to a live `DLManagedTensor` (or, with `versioned`, a `DLManagedTensorVersioned`) whose
-    /// memory outlives `'a`.
-    pub unsafe fn describe(managed: *const c_void, versioned: bool) -> Result<Dlpack<'a>> {
-        let mut d = Dlpack { words: [0; 22], info: [0; 4], _borrow: PhantomData };
-        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
-        // SAFETY: the caller's tensor; the two out arrays are ours and hold 22 and 4 words
-        check("mojolearn_dlpack_describe", unsafe {
-            sys::mojolearn_dlpack_describe(managed, flags, d.words.as_mut_ptr(), d.info.as_mut_ptr())
-        })?;
-        Ok(d)
-    }
-
-    /// Whether the tensor may be written in place (not DLPack READ_ONLY).
-    pub fn writable(&self) -> bool {
-        self.info[1] != 0
-    }
-}
-
-impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for View<'b> {
-    /// The described tensor where X, y or the weights go, with the core's dtype word.
-    fn from(d: &'b Dlpack<'a>) -> View<'b> {
-        let rank = d.info[2];
-        View {
-            data: d.words.as_ptr().cast::<c_void>(),
-            rows: if rank >= 1 { d.words[6] } else { 1 },
-            cols: if rank >= 2 { d.words[7..(6 + rank.min(8) as usize)].iter().product() } else { 1 },
-            dtype: d.info[0],
-            steps: 0,
-            matrix: false,
-            _borrow: PhantomData,
-        }
-    }
-}
+// (Deleted, lane w691, ABI 17: `Dlpack`, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe, a second way in
+// beside [`DlpackTensor`]'s direct form, which every array argument, a function's included, now takes.)
 
 /// The DLPack tensor's deleter, called once by the core (mojolearn_dlpack_free).
 ///
@@ -6583,6 +6706,176 @@ pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
     // SAFETY: the caller's contract above
     unsafe {
         sys::mojolearn_dlpack_free(managed, flags);
+    }
+}
+
+/// lane w687 (task L4 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md; ABI 17): THE OWNER OF ONE DLPACK
+/// MANAGED TENSOR, in both directions.
+/// - IN: wrap a producer's export (a `*mut DLManagedTensor` from dlpark, tch's `Tensor::to_dlpack` where available,
+///   or any C producer; no crate is a dependency here: the raw pointer is the interface) with
+///   [`DlpackTensor::from_raw`], and pass [`DlpackTensor::as_array`] where an estimator's or model's array goes (a
+///   Program's `run_torch` / `run` on CUDA / ROCm tensors, X, y, sample_weight, a function's array): the tensor ITSELF
+///   (the direct form, MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its
+///   words when it cannot be read (lane w691: a function's sizing call reads it too). [`DlpackTensor::as_output`] marks
+///   a caller's own output of a run (MOJOLEARN_ARRAY_INOUT). [`DlpackTensor::lend`] makes one over a host array.
+/// - OUT: a run's device output (`output0`, ...) taken with [`Outputs::take_dlpack`]: the core's export (kDLCUDA /
+///   kDLROCM, no copy).
+/// - Drop calls `mojolearn_dlpack_free` (the producer's deleter) EXACTLY ONCE; the core never calls it.
+///   [`DlpackTensor::into_raw`] hands the pointer to a consumer (DLPack's consume-once rule: the consumer then calls
+///   the deleter) and disarms the drop.
+/// SYNCHRONIZATION: give the run the producer's stream (its `stream` keyword, a CUstream / hipStream_t as an integer:
+/// the core waits on it), or synchronize your framework first and give 0. Nothing here waits or polls.
+///
+/// The lifetime `'a` is the memory the tensor points into: `'static` for a producer's export ([`from_raw`], a run's
+/// device output), the borrowed array's for a lent tensor ([`lend`]), so a lent tensor cannot outlive its array (lane
+/// w691a: was an `unsafe fn` whose contract said so).
+///
+/// [`from_raw`]: DlpackTensor::from_raw
+/// [`lend`]: DlpackTensor::lend
+#[derive(Debug)]
+pub struct DlpackTensor<'a> {
+    managed: *mut c_void,
+    versioned: bool,
+    // lane w691a: a lent tensor is a READ VIEW of a shared borrow (`lend`): never handed to the core to write
+    read_view: bool,
+    _memory: PhantomData<&'a [u8]>,
+}
+
+// SAFETY: DLPack lets a managed tensor's deleter run on any thread, and the core's own exports say so (header "DLPACK
+// AND THE ARROW C DATA INTERFACE": "Every deleter / release may run on any thread"); the owner holds only the pointer
+// (a lent tensor's memory is a shared borrow, `&'a [u8]`, which is Send and Sync).
+unsafe impl Send for DlpackTensor<'_> {}
+// SAFETY: shared references only read the pointer and flags.
+unsafe impl Sync for DlpackTensor<'_> {}
+
+impl DlpackTensor<'static> {
+    /// Owns `managed` (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`).
+    ///
+    /// # Safety
+    /// `managed` must be a live managed tensor that nothing else frees: this owner calls its deleter once. Its memory
+    /// is the producer's (it lives until the deleter runs).
+    pub unsafe fn from_raw(managed: *mut c_void, versioned: bool) -> DlpackTensor<'static> {
+        DlpackTensor { managed, versioned, read_view: false, _memory: PhantomData }
+    }
+}
+
+impl<'a> DlpackTensor<'a> {
+    /// lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): A CPU DLPACK TENSOR over `array`'s
+    /// own memory (kDLCPU, explicit element strides), made by the CORE (mojolearn_dlpack_lend: no copy, the tensor's
+    /// layout written by the core, never here), owned by the answer: its drop calls the deleter EXACTLY ONCE, which
+    /// ends the core's export. Refused in the core's words: TEXT, date-time and 4-byte logical arrays. For tests and
+    /// interchange: give it where an array goes with [`DlpackTensor::as_array`]. The tensor borrows the array's
+    /// memory for `'a` (lane w691a: a safe fn; the borrow checker keeps the array alive, no release callback is needed)
+    /// and is a read view: a versioned one is marked READ_ONLY, and [`DlpackTensor::as_output`] refuses it.
+    pub fn lend(array: &ArrayRef<'a>, versioned: bool) -> Result<DlpackTensor<'a>> {
+        let d = if array.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 {
+            // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor the ArrayRef borrows
+            unsafe { *(array.data.cast::<sys::mojolearn_strided>()) }
+        } else {
+            array.described()
+        };
+        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED | sys::MOJOLEARN_DLPACK_READ_ONLY } else { 0 };
+        let mut managed: i64 = 0;
+        // SAFETY: `d` is ours for the call (the core copies the layout); the core writes one word at `managed`; no
+        // release callback (NULL), so nothing is called back; the data stays borrowed for 'a (the answer's lifetime)
+        check("mojolearn_dlpack_lend", unsafe {
+            sys::mojolearn_dlpack_lend(&d, flags, ptr::null_mut(), ptr::null_mut(), &mut managed)
+        })?;
+        Ok(DlpackTensor { managed: managed as usize as *mut c_void, versioned, read_view: true, _memory: PhantomData })
+    }
+
+    /// The managed tensor (still owned here).
+    pub fn as_ptr(&self) -> *mut c_void {
+        self.managed
+    }
+
+    /// Whether it is a `DLManagedTensorVersioned`.
+    pub fn versioned(&self) -> bool {
+        self.versioned
+    }
+
+    /// Hands the tensor to a DLPack consumer (it calls the deleter) and disarms this owner.
+    pub fn into_raw(self) -> *mut c_void {
+        let managed = self.managed;
+        std::mem::forget(self);
+        managed
+    }
+
+    fn word(&self) -> i64 {
+        sys::MOJOLEARN_LAYOUT_DLPACK | if self.versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 }
+    }
+
+    /// The tensor where an estimator's or model's array goes (the direct form; rank and shape unread: the core
+    /// describes the tensor). Borrowed for the call.
+    pub fn as_array(&self) -> ArrayRef<'_> {
+        ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype: self.word(), _borrow: PhantomData }
+    }
+
+    /// The tensor as a run's own output the core writes (MOJOLEARN_ARRAY_INOUT), given after the inputs, one per
+    /// program output in order (io_layout's `outputs` rows size them). Borrowed mutably for the call. A lent tensor
+    /// ([`DlpackTensor::lend`]) is refused: it is a read view of a shared borrow (lane w691a: an unversioned one has no
+    /// READ_ONLY flag for the core to refuse it by).
+    pub fn as_output(&mut self) -> Result<ArrayRef<'_>> {
+        if self.read_view {
+            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
+                borrowed array: the core cannot write it; give a writable tensor as a run's output"));
+        }
+        let dtype = self.word() | sys::MOJOLEARN_ARRAY_INOUT;
+        Ok(ArrayRef { data: self.managed.cast_const(), rank: 0, shape: [0; 8], dtype, _borrow: PhantomData })
+    }
+
+    /// The tensor where a function WRITES an array in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, an
+    /// `out=`) or an optimizer steps it (lane w701): an [`ArrayMut`] over the tensor in the direct form, borrowed
+    /// mutably for the call. A tensor its producer marked read-only, or one on a device, is refused in the core's
+    /// words; a lent tensor ([`DlpackTensor::lend`]) is refused here, as [`DlpackTensor::as_output`] refuses it.
+    pub fn as_array_mut(&mut self) -> Result<ArrayMut<'_>> {
+        if self.read_view {
+            return Err(Error::adapter("ValueError", "a lent DLPack tensor (DlpackTensor::lend) is a read view of a \
+                borrowed array: the core cannot write it; lend the array itself as an ArrayMut"));
+        }
+        Ok(ArrayMut { array: self.as_array(), _borrow: PhantomData })
+    }
+}
+
+impl<'b> From<&'b DlpackTensor<'_>> for View<'b> {
+    /// lane w687 (L4): the tensor where X, y or the weights go, in the direct form (the core describes it; the rows and
+    /// columns words are not read for it).
+    fn from(t: &'b DlpackTensor<'_>) -> View<'b> {
+        View { data: t.managed.cast_const(), rows: 1, cols: 1, dtype: t.word(), steps: 0, matrix: false, _borrow: PhantomData }
+    }
+}
+
+impl Drop for DlpackTensor<'_> {
+    fn drop(&mut self) {
+        if !self.managed.is_null() {
+            // SAFETY: the owner's tensor, freed once (from_raw's contract); into_raw forgets self instead
+            unsafe { dlpack_free(self.managed, self.versioned) };
+        }
+    }
+}
+
+/// lane w687 (L4): a RESULT field that lives on the device, as an [`Outputs`] entry ([`FunctionOutput::Device`]): the
+/// core's DLPack export, shared by clones of the Outputs and taken once ([`Outputs::take_dlpack`]); freed with its last
+/// share when never taken.
+#[derive(Clone)]
+pub struct DeviceOutput(Arc<Mutex<Option<DlpackTensor<'static>>>>);
+
+impl DeviceOutput {
+    /// The export, moved out (None when taken already).
+    pub fn take(&self) -> Option<DlpackTensor<'static>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl PartialEq for DeviceOutput {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for DeviceOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DeviceOutput")
     }
 }
 
@@ -6746,6 +7039,18 @@ impl<'a, T: Element> From<&'a Vec<T>> for ArrayRef<'a> {
     }
 }
 
+/// (lane w669, task L2 (A)) A list of texts where an array goes (`SingleCellData::set`'s `data` or `categories`: a
+/// text column): the [`PackedText`]'s one buffer as a TEXT array of rank 1, [count] (capi/mojolearn_core.h "THE LABELS
+/// RULE"), borrowed for the call; nothing is copied here (the packing was the one copy) and the core copies it once
+/// into its container.
+impl<'a> From<&'a PackedText> for ArrayRef<'a> {
+    fn from(t: &'a PackedText) -> ArrayRef<'a> {
+        let mut shape = [0i64; 8];
+        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
+        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
+    }
+}
+
 impl<'a, T: Element> From<MatrixView<'a, T>> for ArrayRef<'a> {
     fn from(m: MatrixView<'a, T>) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
@@ -6761,15 +7066,8 @@ impl<'a, T: Element> From<&'a Matrix<T>> for ArrayRef<'a> {
     }
 }
 
-impl<'a> From<&'a PackedText> for ArrayRef<'a> {
-    /// An array of TEXT labels (header, ABI 10 decision (c): "dtype MOJOLEARN_DTYPE_TEXT, rank 1, shape[0] its value
-    /// count, data its NUL-ended UTF-8 values back to back"): a metric's y_true / y_pred on str labels, borrowed.
-    fn from(t: &'a PackedText) -> ArrayRef<'a> {
-        let mut shape = [0i64; 8];
-        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
-    }
-}
+// (lane w687: a second, identical `impl From<&PackedText> for ArrayRef` stood here (a conflicting implementation, a
+// compile error): deleted; the one above serves a metric's y_true / y_pred on str labels, header ABI 10 decision (c).)
 
 impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for ArrayRef<'b> {
     /// A sparse array of a function (header, ABI 10: "array_dtypes[i] MOJOLEARN_LAYOUT_SPARSE, ranks[i] 2").
@@ -6933,9 +7231,6 @@ pub enum FunctionOutput {
     Texts(Vec<String>),
     /// One text (adapters3, wire6 W6-3: a TEXT field the core declares of rank 0, Sequential.layers' layer name).
     Text(String),
-    /// One field per key (adapters4, genfix4 G4-1: the manifest's "fields_by_key", read_h5ad's elements): every
-    /// RESULT field no other output names, each named by its key and in its own dtype and rank, in the RESULT's order.
-    Fields(Outputs),
     /// lane adapters-thin (THE CORE FORMS, the one nested reader): a LIST the core nested ("@nesting": a list form's
     /// arrays, a split output's parts, a list output's items, a container's items in their types, its rows).
     List(Vec<FunctionOutput>),
@@ -6961,6 +7256,9 @@ pub enum FunctionOutput {
     /// [`Estimator::get_params`] / [`Estimator::present`]: the handle GIVEN, never a new state), as the [`StateRef`]
     /// this estimator was given (its use lock held by every call that passes it on), nothing owned.
     Estimator(StateRef),
+    /// lane w687 (L4; ABI 17): a field on the device (a Program's run on CUDA / ROCm tensors given no output arrays),
+    /// the core's DLPack export of it; take it with [`Outputs::take_dlpack`].
+    Device(DeviceOutput),
 }
 
 /// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
@@ -7037,6 +7335,19 @@ impl Outputs {
         self.shared.as_deref().or_else(|| (!matches!(value, FunctionOutput::None)).then_some(value))
     }
 
+    /// lane w687 (L4): the DEVICE output `name` ("output0", ...: a run on CUDA / ROCm tensors) as the owner of the
+    /// core's DLPack export, moved out; refused in words when `name` is no device output or was taken. The data is
+    /// complete when the call returned.
+    pub fn take_dlpack(&self, name: &str) -> Result<DlpackTensor<'static>> {
+        match self.items.iter().find(|(n, _)| n == name) {
+            Some((_, FunctionOutput::Device(d))) => d.take().ok_or_else(|| {
+                Error::adapter("ValueError", format!("the device output '{name}' was taken already"))
+            }),
+            _ => Err(Error::adapter("KeyError", format!("no device output '{name}' (a device output is a run's output \
+                                                        on CUDA / ROCm tensors given no output arrays)"))),
+        }
+    }
+
     /// Output `name` moved out (lane adapters-thin: a nested output taken whole), or None.
     pub fn take(&mut self, name: &str) -> Option<FunctionOutput> {
         let k = self.items.iter().position(|(n, _)| n == name)?;
@@ -7093,14 +7404,6 @@ impl Outputs {
         }
     }
 
-    /// Output `name` as its fields by key (adapters4, genfix4 G4-1: read_h5ad's elements; `fields.get(key)`).
-    pub fn fields(&self, name: &str) -> Option<&Outputs> {
-        match self.get(name) {
-            Some(FunctionOutput::Fields(f)) => Some(f),
-            _ => None,
-        }
-    }
-
     /// Output `name` as a number.
     pub fn scalar(&self, name: &str) -> Option<f64> {
         match self.get(name) {
@@ -7147,6 +7450,20 @@ impl Outputs {
             est.name = Cow::Owned(est.state_class()?);
         }
         Ok(out)
+    }
+
+    /// The ONE NEW state of output `name` (a "state" output: read_h5ad's adata, import_model's program) as the
+    /// estimator this caller owns, freed once when it drops; refused in words when the output holds no single state.
+    /// A generated function that answers one state returns it as its class's struct (audit w632a). Taken once.
+    pub fn take_estimator(&self, name: &str) -> Result<Estimator> {
+        let mut states = self.take_estimators(name)?;
+        if states.len() == 1 {
+            if let Some(Some(est)) = states.pop() {
+                return Ok(est);
+            }
+        }
+        // (any state taken here drops with `states`: each freed once)
+        Err(Error::adapter("RuntimeError", format!("output {name} holds no single new state")))
     }
 
     /// The outputs in order.
@@ -7205,9 +7522,8 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
 /// looks nothing up).
 pub(crate) struct FunctionCell {
     path: &'static CStr,
-    /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
-    /// "fields_by_key"; empty for most functions)
-    by_key: &'static [&'static CStr],
+    // (Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    // read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
     // (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made run() ask
     // mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
     /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
@@ -7218,20 +7534,13 @@ pub(crate) struct FunctionCell {
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], forms: &[], meta: OnceLock::new() }
+        FunctionCell { path, forms: &[], meta: OnceLock::new() }
     }
 
-    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements).
+    /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr]) -> Self {
-        FunctionCell { path, by_key, forms: &[], meta: OnceLock::new() }
-    }
-
-    /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of), and the
-    /// shaped form above.
-    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr], forms: &'static [OutputForm]) -> Self {
-        FunctionCell { path, by_key, forms, meta: OnceLock::new() }
+    pub(crate) const fn formed(path: &'static CStr, forms: &'static [OutputForm]) -> Self {
+        FunctionCell { path, forms, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -7465,6 +7774,19 @@ impl ResultRead {
         if e.dtype == sys::MOJOLEARN_DTYPE_NONE {
             return Ok(None);
         }
+        if e.dtype >= 0 && (e.dtype & sys::MOJOLEARN_LAYOUT_DEVICE) != 0 {
+            // lane w687 (L4): a field on the device: the core's DLPack export, owned (one bit test per field, once per
+            // RESULT; never in an element loop)
+            let key = c_string(name, "a field's name")?;
+            let mut managed: i64 = 0;
+            // SAFETY: the RESULT is live (this read holds it); `key` and `managed` outlive the call
+            check("mojolearn_result_dlpack", unsafe {
+                sys::mojolearn_result_dlpack(self.result, key.as_ptr(), 0, &mut managed)
+            })?;
+            // SAFETY: the export is ours to free once (header: its deleter releases the RESULT's device bytes)
+            let owner = unsafe { DlpackTensor::from_raw(managed as usize as *mut c_void, false) };
+            return Ok(Some(FunctionOutput::Device(DeviceOutput(Arc::new(Mutex::new(Some(owner)))))));
+        }
         let bytes = self.bytes_in(&e);
         if e.dtype == sys::MOJOLEARN_DTYPE_TEXT {
             if e.rank == 0 {
@@ -7543,20 +7865,14 @@ impl ResultRead {
 /// Every field of a RESULT, by name in its order (mojolearn_result_count / _name; ABI 9): a TEXT field
 /// (get_feature_names_out's names) as its texts, every other as an array.
 fn read_fields(result: i64) -> Result<Outputs> {
-    read_fields_except(result, &[], true)
+    read_fields_in(&ResultRead::new(result)?, true)
 }
 
-/// Every field of a RESULT but those named in `skip` (adapters4, genfix4 G4-1: a fields-by-key output's fields are
-/// every field no other output names), with the RESULT's warnings when `notices` (a fields-by-key output leaves them to
-/// the call's own Outputs).
-fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
-    read_fields_in(&ResultRead::new(result)?, skip, notices)
-}
-
-/// [`read_fields_except`] over a RESULT's one read (lane fields-form: the form, every field and the nesting from ONE
+/// [`read_fields`] over a RESULT's one read (lane fields-form: the form, every field and the nesting from ONE
 /// mojolearn_result_read call, each field copied from its stored bytes; was the form call, two name calls and two to
-/// four get / shape calls per field, and the three nesting fields by name). A result read takes no lock.
-fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
+/// four get / shape calls per field, and the three nesting fields by name), with the RESULT's warnings when `notices`.
+/// A result read takes no lock. (Deleted, lane w630a: the `skip` names, whose one user was the fields-by-key output.)
+fn read_fields_in(read: &ResultRead, notices: bool) -> Result<Outputs> {
     let result = read.result;
     let form = read.form;
     let mut items = Vec::with_capacity(read.public_count());
@@ -7570,9 +7886,6 @@ fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> 
     for i in 0..read.public_count() {
         // driver-loop: over the RESULT's public fields, once per RESULT
         let name = read.name_at(i);
-        if skip.iter().any(|(n, _)| n.as_bytes() == name.as_bytes()) {
-            continue;
-        }
         // (ABI 11: a None field keeps its place: an item of a nested list; absent at the top level, Outputs::get)
         let field = read.field_at(i)?.unwrap_or(FunctionOutput::None);
         items.push((name.to_owned(), field));
@@ -7829,7 +8142,7 @@ fn nested_in(read: &ResultRead) -> Result<FunctionOutput> {
         return Ok(FunctionOutput::Map(fields));
     }
     // (one item: the VALUE form's one field, the listed root, or the sparse matrix; else the mapping)
-    let mut fields = read_fields_in(read, &[], false)?;
+    let mut fields = read_fields_in(read, false)?;
     if fields.items.is_empty() {
         // (the VALUE form's one None field: absent at the top level of the read, Python's None here)
         return Ok(FunctionOutput::None);
@@ -8016,6 +8329,39 @@ fn verify_column(read: &ResultRead, name: &CStr) -> Result<VerifyColumn> {
     Ok(VerifyColumn::Ints(read.field_as::<i64>(&shown)?.unwrap_or_default()))
 }
 
+/// lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): the optional arguments a frozen distribution holds
+/// (`stats::norm::frozen().loc(..)`): its setters write here what a function builder's setters write into its call (the
+/// same `array` / `value` statements), and each of its methods hands them to the function's builder (`apply`), so the
+/// call is the function form's with those arguments. Nothing is checked or computed here.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Held<'a> {
+    arrays: Vec<(&'static CStr, ArrayRef<'a>)>,
+    values: Vec<(&'static CStr, Value)>,
+}
+
+impl<'a> Held<'a> {
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn array(&mut self, key: &'static CStr, array: ArrayRef<'a>) {
+        self.arrays.push((key, array));
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn value(&mut self, key: &'static CStr, value: Value) {
+        self.values.push((key, value));
+    }
+
+    /// The held arguments into a function call, in the order they were given.
+    #[allow(dead_code)] // a target of the GENERATED frozen distributions
+    pub(crate) fn apply(&self, call: &mut FunctionCall<'a>) {
+        for &(key, array) in &self.arrays {
+            call.array(key, array);
+        }
+        for (key, value) in &self.values {
+            call.value(*key, value.clone());
+        }
+    }
+}
+
 /// The values and arrays of one function call (the generated wrappers fill it).
 #[derive(Debug, Default)]
 pub(crate) struct FunctionCall<'a> {
@@ -8037,6 +8383,13 @@ impl<'a> FunctionCall<'a> {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn array(&mut self, key: &'static CStr, array: ArrayRef<'a>) {
         self.arrays.push((Cow::Borrowed(key), array));
+    }
+
+    /// lane w682b: an array the core WRITES (the manifest's "inplace": [`ArrayMut`], made only from a mutable borrow),
+    /// sent as every array is (the same pointer, one push); the borrow lasts as long as the call ('a).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
+    pub(crate) fn array_mut(&mut self, key: &'static CStr, array: ArrayMut<'a>) {
+        self.arrays.push((Cow::Borrowed(key), array.array));
     }
 
     /// One item of a NAMED array list (ABI 11, the manifest's "named"): its key `"<list>.<name>"` (made once).
@@ -8070,8 +8423,11 @@ impl<'a> FunctionCall<'a> {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a function
     pub(crate) fn tree_arg(&mut self, source: &'static CStr, structure: &'static CStr, items: &'static CStr, arg: TreeArg<'a>) {
         match arg {
+            // (lane w669, task L2 (B): a TEXT array, a PackedText, is the source's own path too: the core's text
+            // digest, the same as Python's digest of the list)
             TreeArg::Array(a)
-                if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64]
+                if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64,
+                    sys::MOJOLEARN_DTYPE_TEXT]
                     .contains(&a.dtype) =>
             {
                 self.array(source, a);
@@ -8110,27 +8466,9 @@ impl<'a> FunctionCall<'a> {
             words.push_ref(Some(a));
         }
         let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
-        // THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-        // MOJOLEARN_LAYOUT_STRIDED word (a BOOL array) would reach it with its element dtype unread (the low byte 0:
-        // float32); it is given the descriptor's element dtype, the dense word the C program passes. Copied only when
-        // an array is described (a few words).
-        let described = |k: usize| dtypes[k] & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !datas[k].is_null();
-        let form_dtypes: Vec<i64> = if (0..dtypes.len()).any(described) {
-            (0..dtypes.len())
-                .map(|k| {
-                    // driver-loop: over the function's arrays (a few)
-                    if described(k) {
-                        // SAFETY: a STRIDED word's data pointer is the mojolearn_strided descriptor this block owns
-                        // (`_descs`, alive to the end of this call)
-                        unsafe { (*(datas[k] as *const sys::mojolearn_strided)).dtype }
-                    } else {
-                        dtypes[k]
-                    }
-                })
-                .collect()
-        } else {
-            dtypes.clone()
-        };
+        // (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+        // array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays'
+        // addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -8142,9 +8480,10 @@ impl<'a> FunctionCall<'a> {
             (out_ranks.as_mut_ptr(), out_shapes.as_mut_ptr(), out_dtypes.as_mut_ptr(), out_forms.as_mut_ptr());
         let id = meta.id;
         let rc = {
-            // SAFETY: packed's n value arrays; n_arrays keys, ranks, shape pointers (each at 8 extents an ArrayRef
-            // owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and out_shapes n_outputs * 8 writable
-            // words (header, mojolearn_function_call_form). No data is read.
+            // SAFETY: packed's n value arrays; n_arrays keys, data addresses (each a buffer, descriptor or managed
+            // tensor an ArrayRef borrows, alive to the end of this call: `_descs` and the borrows), ranks, shape pointers
+            // (each at 8 extents an ArrayRef owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and
+            // out_shapes n_outputs * 8 writable words (header, mojolearn_function_call_form). No element is read.
             unsafe {
                 sys::mojolearn_function_call_form(
                     id,
@@ -8158,9 +8497,10 @@ impl<'a> FunctionCall<'a> {
                     packed.handles(),
                     n_arrays,
                     or_null(&keys),
+                    or_null(&datas),
                     or_null(&ranks),
                     or_null(&shapes),
-                    or_null(&form_dtypes),
+                    or_null(&dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,
@@ -8226,11 +8566,9 @@ impl<'a> FunctionCall<'a> {
                 continue;
             }
             given_dtypes.push(None);
-            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call (the manifest's
-            // fact this runtime wraps by); every other output as the core forms it (E4)
-            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str());
+            // every output as the core forms it (E4)
             match known {
-                Some(shape) if form == sys::MOJOLEARN_CALL_FORM_DST && !by_key => {
+                Some(shape) if form == sys::MOJOLEARN_CALL_FORM_DST => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
                     let (data, p) = alloc_output(dtype, count)?;
                     dsts.push(p);
@@ -8334,12 +8672,6 @@ impl<'a> FunctionCall<'a> {
                 }
                 continue;
             }
-            if let Some(read) = read.as_ref().filter(|_| cell.by_key.iter().any(|k| *k == name.as_c_str())) {
-                // adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-                // RESULT field no output of the function names
-                items.push((shown, FunctionOutput::Fields(read_fields_in(read, &meta.outputs, false)?)));
-                continue;
-            }
             match (buffer, read.as_ref()) {
                 (Some(data), _) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype, unit: -1 }))),
                 (None, Some(read)) => {
@@ -8355,7 +8687,7 @@ impl<'a> FunctionCall<'a> {
                 (None, None) => {} // absent for these values
             }
         }
-        if let Some(rest) = kept.filter(|_| cell.by_key.is_empty()) {
+        if let Some(rest) = kept {
             // every public RESULT field no output of the function names, by its own name, as the C runner reads any
             // field (the Mojo adapter's every_field; Go's function call): from the RESULT's one read above, nothing more
             // read (lowbit.pack's w and b, deeponet_backward's branch_weights_0: "no output w")
@@ -8384,8 +8716,24 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new());
 
 /// Calls the public function at `path` (`"metrics.r2_score"`) by name, with arrays and values by their Python names
-/// (the generated wrappers do the same with the path found once).
-pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
+/// (the generated wrappers do the same with the path found once). Each array is a [`FunctionArray`]: one the function
+/// reads is an [`ArrayRef`] (`("x", ArrayRef::new(&x, &[n])?.into())`), one it writes in place (`nn.init`'s tensor,
+/// `clip_grad_norm_`'s gradients, an `out=`) an [`ArrayMut`] (`("tensor", ArrayMut::new(&mut w, &[r, c])?.into())`).
+/// A shared `ArrayRef` given for an array the function writes is refused here, before the core is reached (audit
+/// w682d: the call by path took every array as an `ArrayRef`, so a read-only slice there was written through); the
+/// generated wrappers refuse it at compile time.
+pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
+    // audit w682d: the arrays this function writes (the manifest's "inplace", generated), read once per call by path
+    // (before the library is reached at all: no find, no call)
+    if let Some(keys) = crate::functions::WRITTEN_ARRAYS.iter().find(|(p, _)| *p == path).map(|(_, keys)| *keys) {
+        for (k, a) in arrays {
+            if matches!(a, FunctionArray::Read(_)) && keys.contains(k) {
+                return Err(Error::adapter("TypeError", format!(
+                    "{path}: {k} is written in place; give it as an ArrayMut (a mutable borrow: \
+                     FunctionArray::Write), not a shared ArrayRef")));
+            }
+        }
+    }
     let path = c_string(path, "a function path")?;
     // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
     // _describe and two _function_output reads per output on every call); a refusal is not kept
@@ -8404,11 +8752,15 @@ pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&st
         }
     };
     // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
-    let cell = FunctionCell { path: c"", by_key: &[], forms: &[], meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", forms: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
-        call.arrays.push((Cow::Owned(c_string(k, "an array name")?), *a));
+        let array = match a {
+            FunctionArray::Read(r) => *r,
+            FunctionArray::Write(m) => m.array(),
+        };
+        call.arrays.push((Cow::Owned(c_string(k, "an array name")?), array));
     }
     for (k, v) in values {
         call.keyword(k, v.clone());
@@ -8841,6 +9193,24 @@ impl NdArray {
         };
         ArrayRef { data, rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData }
     }
+
+    /// lane w682b: this array as an argument the core WRITES ([`ArrayMut`]), borrowed mutably (an output written in
+    /// place by a later call: its own dtype and extents).
+    pub fn as_array_mut(&mut self) -> ArrayMut<'_> {
+        let mut shape = [0i64; 8];
+        for (slot, &e) in shape.iter_mut().zip(&self.shape) {
+            *slot = e as i64;
+        }
+        let data = match &mut self.data {
+            ArrayData::F32(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::F64(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::I32(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::I64(v) => or_null_mut(v).cast::<c_void>(),
+            ArrayData::U8(v) => or_null_mut(v).cast::<c_void>(),
+        };
+        let array = ArrayRef { data: data.cast_const(), rank: self.shape.len().min(8) as i64, shape, dtype: self.dtype, _borrow: PhantomData };
+        ArrayMut { array, _borrow: PhantomData }
+    }
 }
 
 /// THE RECORD SENT AS ITS PARTS (parity-large-a W-b; the manifest's "part_of"): part `name` of a record given as a
@@ -8933,18 +9303,24 @@ mod forms_tests {
         // SAFETY: handles[0] points at the pack's 2 x 1 node words
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 2) };
         assert_eq!((words[0], words[1]), (sys::MOJOLEARN_VALUE_TEXT, 4));
-        // a list of texts one of which holds NUL: a TREE list of 2 TEXT leaves (LIST | 2 << 8), each with its length
-        let given = [Value::texts(&["\0x", "y"])];
+        // lane w663 (task L2): a list of texts is ONE TEXT COLUMN whatever it holds: the bytes back to back (a NUL an
+        // ordinary byte, an empty item an empty range) and n + 1 int64 offsets, width 8 (was: a TREE when one held NUL)
+        let given = [Value::texts(&["\0x", "", "y"])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!((p.kinds[0], p.integers[0]), (sys::MOJOLEARN_VALUE_TREE, 3));
-        // SAFETY: handles[0] points at the pack's 2 x 3 node words
-        let words = unsafe { std::slice::from_raw_parts(p.handles[0], 6) };
-        assert_eq!(words, &[sys::MOJOLEARN_TREE_LIST | (2 << 8), 0, sys::MOJOLEARN_VALUE_TEXT, 3, sys::MOJOLEARN_VALUE_TEXT, 2]);
-        assert_eq!(&p.owned_bytes[0][..], b"\0\0x\0y\0");
-        // a list of texts without NUL stays a TEXTS value
-        let given = [Value::texts(&["x", "y"])];
+        assert_eq!((p.kinds[0], p.integers[0], p.numbers[0]), (sys::MOJOLEARN_VALUE_TEXT_COLUMN, 3, 8.0));
+        // lane w663a: Value::texts made the column once (no String per text) and the pack lends it: texts[0] and
+        // tuples[0] point INTO the value, nothing owned by the pack
+        let Value::TextColumn { bytes, offsets } = &given[0] else { panic!("Value::texts makes a TextColumn") };
+        assert_eq!((&bytes[..], &offsets[..]), (&b"\0xy"[..], &[0i64, 2, 2, 3][..]));
+        assert_eq!((p.texts[0].cast::<u8>(), p.tuples[0].cast::<i64>()), (bytes.as_ptr(), offsets.as_ptr()));
+        // owned Strings (Value::Texts) are packed into one column at the call: one copy, the same layout
+        let given = [Value::Texts(vec!["\0x".to_owned(), String::new(), "y".to_owned()])];
         let p = Packed::values(&given).unwrap();
-        assert_eq!(p.kinds[0], sys::MOJOLEARN_VALUE_TEXTS);
+        assert_eq!((p.kinds[0], p.integers[0], p.numbers[0]), (sys::MOJOLEARN_VALUE_TEXT_COLUMN, 3, 8.0));
+        assert_eq!(&p.owned_bytes[0][..], b"\0xy");
+        // SAFETY: tuples[0] points at the pack's 4 int64 offsets
+        let offsets = unsafe { std::slice::from_raw_parts(p.tuples[0].cast::<i64>(), 4) };
+        assert_eq!(offsets, &[0, 2, 2, 3]);
     }
 
     #[test]
@@ -9272,7 +9648,7 @@ mod table_tests {
 
     #[test]
     fn notice_categories_are_named() {
-        let names: Vec<&str> = (1..=8).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        let names: Vec<&str> = (1..=10).map(|w| WarningCategory::from_word(w).as_str()).collect();
         assert_eq!(
             names,
             [
@@ -9283,7 +9659,9 @@ mod table_tests {
                 "DeprecationWarning",
                 "ComplexWarning",
                 "NumericProfileSpeedWarning",
-                "FitFailedWarning"
+                "FitFailedWarning",
+                "OptimizeWarning",
+                "ConstantInputWarning"
             ]
         );
     }
@@ -9308,7 +9686,7 @@ mod stub_forms_handles {
     use super::*;
 
     static F_BIG: FunctionCell =
-        FunctionCell::formed(c"stub.big_state", &[], &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
+        FunctionCell::formed(c"stub.big_state", &[OutputForm { name: "model", handle: true, ..OutputForm::BASE }]);
 
     fn counts() -> (f64, f64) {
         let out = call_function("stub.counts", &[], &[]).unwrap();

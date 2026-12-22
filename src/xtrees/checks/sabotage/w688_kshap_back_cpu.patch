@@ -1,0 +1,21 @@
+diff --git a/xtrees/agnostic.mojo b/xtrees/agnostic.mojo
+--- a/xtrees/agnostic.mojo
++++ b/xtrees/agnostic.mojo
+@@ -34,6 +34,7 @@ from core.soft_f64 import (
+     sf64_from_f32, sf64_to_int, sf64_log,
+ )
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE w688-kshap-back-cpu (lane w688): the side key
+ from xtrees.ops import draw, stream_base
+ from checks.numerics import ftz, identical_div
+
+@@ -309,6 +310,9 @@ def kshap_back_unit(t: Int, d: Int, k: Int, A: U64P, B: U64P, perm: I32P, fx: U6
+         ph[c * k + j] = sv[c]
+         ssum = sf64_add(ssum, sv[c])
+     ph[q * k + j] = sf64_sub(total, ssum)
++    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE w688-kshap-back-cpu (lane w688): the CPU twin of coverage-xtrees-kshap_back-gpu, the first Kernel SHAP coefficient moved (bit 32 of its float64 word flipped, 2^-20 relative), the host bindings only
++        if t == 0:
++            ph[0] = ph[0] ^ (UInt64(1) << 32)
+
+
+ def fx_unit(t: Int, y: F32P, res: U64P):

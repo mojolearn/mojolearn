@@ -1,0 +1,8 @@
+diff --git a/autograd/tensor_ops.mojo b/autograd/tensor_ops.mojo
+--- a/autograd/tensor_ops.mojo
++++ b/autograd/tensor_ops.mojo
+@@ -797,3 +797,3 @@
+     var form = 0 if int32 else 1
+-    if has_dim:
++    if True:  # SABOTAGE coverage-c-session-argmax-dim-none-axis (lane w642, N5): dim=None reduces an axis, not the flattened input (every column)
+         var ints: List[Int] = [dim, 1 if keepdim else 0, form]

@@ -36,7 +36,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
-    ints2, ints4,
+    ints2, ints4, configure_objects,
 )
 from native.parity_a_files import (
     scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored, text_bytes,
@@ -288,13 +288,8 @@ def _unet_labels() raises:
     values.append(named_int(4))
     values.append(named_text("identical"))
     var net = made(String("UNet"), keys, values)
-    var ck: List[String] = ["loss", "optimizer", "lr"]
-    var cv = List[SchemaValue]()
-    cv.append(named_text("dice_ce"))
-    cv.append(named_text("adam"))
-    cv.append(named_float(1e-3))
-    _ = net.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), ck, cv, MemberMatrix(),
-                       MemberMatrix())
+    # (audit w685a: configure(DiceCELoss(), optim.Adam(lr=1e-3)), the object form; was the strings dice_ce, adam)
+    configure_objects(net, String("DiceCELoss"), String("Adam"), 1e-3, False)
     var x = pseudo(2 * 64, 200)
     var masks = List[Float32](length=2 * 2 * 64, fill=0.0)
     for i in range(2):  # small-loop(images)
@@ -326,10 +321,10 @@ def _unet_labels() raises:
                 require(logits[(i * 2 + k) * 64 + p] >= logits[(i * 2 + j) * 64 + p],
                         "a pixel's label is not a channel of the largest logit")
     var dense = made(String("Sequential"), List[String](), List[SchemaValue]())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
-                         one_value(named_int(2)), MemberMatrix(), MemberMatrix())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 108, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("loss")),
-                         one_value(named_text("mse")), MemberMatrix(), MemberMatrix())
+    # (lane w690: linear(out_features), PyTorch's name; was units=)
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                         one_key(String("out_features")), one_value(named_int(2)), MemberMatrix(), MemberMatrix())
+    configure_objects(dense, String("MSELoss"), String("Adam"), 1e-3, False)  # (audit w685a: was loss='mse')
     var rows = List[Float32](length=12, fill=0.0)
     var targets = List[Float32](length=8, fill=0.0)
     dense.fit(f32_matrix(rows, 4, 3, "X"), f32_matrix(targets, 4, 2, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fk, fv)

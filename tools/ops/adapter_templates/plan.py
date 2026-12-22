@@ -1046,6 +1046,9 @@ def array_plan(a):
         "block_dtypes": list(a.get("dtypes") or ["F32"]),
         "variadic": bool(a.get("variadic")),
         "held": held_array(a),
+        # lane w667 (task O): the caller's arrays the method ADDS to the held ones (add_param_group): an ordinary
+        # variadic argument of the caller's, appended to the adapter's held arrays once the call succeeds
+        "holds": bool(a.get("holds")),
         # adapters4 (genfix4 G4-2): the estimator param whose object's HELD arrays this array is, or None
         "held_by": held_by(a),
         "optional": bool(a.get("optional")),
@@ -1076,35 +1079,24 @@ def output_plan(o):
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
-        # adapters4 (genfix4 G4-1): the earlier TEXT output whose keys name this output's RESULT fields, or None
-        "fields_by_key": fields_by_key(o),
         "per_item": o.get("per_item"),
         "list": bool(o.get("list")),
-        # a list output ("list" or "per_item"; never a fields_by_key one): lane adapters-thin, the core answers its items
-        # as the fields "<output>.<i>" with "<output>" a LIST in "@nesting" (read nested; no name parsing)
-        "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
+        # a list output ("list" or "per_item"): lane adapters-thin, the core answers its items as the fields
+        # "<output>.<i>" with "<output>" a LIST in "@nesting" (read nested; no name parsing). (Deleted, lane w630a
+        # 2026-12-23: "fields_by_key", genfix4 G4-1's one RESULT field per key, whose one output was read_h5ad's
+        # `elements`: read_h5ad answers a SingleCellData now, task L7.)
+        "item_list": bool(o.get("list") or o.get("per_item")),
         # lane adapters-thin (THE CORE FORMS): the core answers this output nested in the RESULT (a "split_by" cut, a
         # list, a container kept in the RESULT): the adapter's one nested reader, by the output's name
         # (lane thin6-core, item 1: and "core_nested", a function output's container / tuple parts / mapping by name,
         # core/function_call.mojo `_contain_outputs`: no dst is given for it)
-        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item") or o.get("core_nested"))
-        and not fields_by_key(o),
+        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item") or o.get("core_nested")),
         # (lane thin6-core: no container is the adapter's any more; None, kept for the language lanes' last readers)
         "container_form": None,
         # lane adapters-thin: the output a "split_by" output is cut by, which the core uses and leaves out of the RESULT
         # (no adapter offers it: `sizes_outputs` of the function plan), or None
         "split_by": o.get("split_by") if isinstance(o.get("split_by"), str) else None,
     })
-
-
-def fields_by_key(o):
-    """FIELDS BY KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`): the name of the earlier TEXT output whose
-    items name this output's fields, or None. Such an output is ONE RESULT FIELD PER KEY, named by the key itself, each
-    in its own dtype and rank (read from the RESULT: mojolearn_result_get / _shape); its fields are every RESULT field
-    not named by another output of the function. A runtime answers its language's map {field name: value} (a rank-0
-    TEXT field its string). Never a "<list>_<output>_<i>" ARRAY LIST read (`item_list` is False for it)."""
-    v = o.get("fields_by_key")
-    return v if isinstance(v, str) and v else None
 
 
 #: the dtypes a fit's keyword arrays state (adapters4, difference 4): every core real taken as given, the core casts
@@ -1247,6 +1239,8 @@ def method_plan(m):
                                 if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
         "keyword_arrays": keyword_arrays,
         "held_names": [a["name"] for a in arrays if a["held"]],
+        # lane w667 (task O): the arrays every adapter appends to its held arrays after the call (`holds`)
+        "holds_names": [a["name"] for a in arrays if a["holds"]],
         "input_aliases": aliases,
         # the method's positional inputs without the names the C form leaves out (offer's `unused_names`), then its
         # non-variadic arrays not among them; the same over the keyword arrays (the block of a fit given keyword arrays)
@@ -1509,6 +1503,23 @@ def estimator_plan(e):
                            for p, m in dict_delivered(e)],
         "reason": _reason_or_none(e),
         "construct_with": e.get("construct_with"),
+        # lane w664: the class-level "varargs" fact (gen_member_schema checks it: the first params entry, an estimator
+        # list) as every template's varargs form reads it: the first param's plan, or None (a named constructor's
+        # "varargs", make_pipeline's, is Python's form only: the other languages' named constructors keep their list
+        # form; every other class's constructor text is unchanged). Lane w664a, THE RULE for the method- and
+        # named-constructor-level "varargs" (Session.einsum's operands, Sequential.parallel's branches, make_pipeline's
+        # steps): the same schema fact, read by Python's template only. Elsewhere the argument stays the list it is:
+        # a C++ method ends with its Keywords, a Go method with its one variadic `opts ...CallOption` (Go allows one),
+        # Rust has no variadic, MATLAB's methods take name-value pairs after their positionals, Lean's and Mojo's
+        # methods take keyword arguments by name; Julia and R could, but a second form of a method is a second
+        # spelling the class-level case alone justifies (PyTorch's nn.Sequential(*modules), the class's one
+        # constructor). Pipeline, VotingClassifier, StackingClassifier and ColumnTransformer carry no class-level
+        # "varargs" (their first parameter is an estimator list too): this is None for them, their text unchanged
+        "varargs_param": (params[0] if params and not e.get("constructs") and isinstance(e.get("varargs"), str)
+                          and params[0]["name"] == e["varargs"] else None),
+        # lane w664: the method of no input whose answer is the list that length / indexing read (Sequential.layers),
+        # or None
+        "sequence_of": e.get("sequence_of") if isinstance(e.get("sequence_of"), str) else None,
         # Python's results class whose instance is this fitted estimator ({"name": ...}), or None
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),
@@ -1526,6 +1537,32 @@ def _reason_or_none(e):
         return estimator_reason(dict(e, methods=e.get("methods") or []))
     except (KeyError, TypeError, AttributeError):
         return None
+
+
+def frozen_modules(functions):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats' frozen distributions): {module: (held names,
+    [function plans])} of the offered `functions` whose manifest entry carries "frozen" (gen_function_schema.py
+    FILE_KEYS' note: the module is also an object that holds those arguments and whose methods are these functions
+    called with them), in the functions' order. Every language renders the object from this one reading; it adds no
+    entry and no arithmetic: each method is one call of its function form with the held arguments. Refused: a module
+    whose functions hold different names, or a function whose signature is not its first argument then the held
+    names (the schema check refuses both first)."""
+    out = {}
+    for f in functions:
+        # (the manifest's "frozen" is {"holds": [names], "doc": the object's doc line})
+        holds = (f.get("frozen") or {}).get("holds")
+        if not holds or f.get("class_method_of"):
+            continue
+        names = [s["name"] for s in f.get("signature") or []]
+        if names[1:] != list(holds):
+            raise ValueError("%s: frozen holds %s, its signature after its first argument is %s" % (
+                f.get("path"), holds, names[1:]))
+        held, fs = out.setdefault(f.get("module", ""), (list(holds), []))
+        if held != list(holds):
+            raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
+                f.get("module"), held, holds))
+        fs.append(f)
+    return out
 
 
 def function_plan(f):
@@ -1608,12 +1645,11 @@ def function_plan(f):
         "dst_pairs": [(p.get("name", ""), p["dst_of"]) for p in f.get("params") or [] if p.get("dst_of")],
         "follows": [(o.get("name", ""), o["dtype_follows"]) for o in f.get("outputs") or []
                     if isinstance(o.get("dtype_follows"), str)],
-        # adapters4 (genfix4 G4-1): the outputs read as one RESULT field per key (`fields_by_key`), in output order
-        "by_key_outputs": [o.get("name", "") for o in f.get("outputs") or [] if fields_by_key(o)],
-        # the list outputs (a "list" or "per_item" output; a fields_by_key one never): lane adapters-thin, answered as
-        # "<output>.<i>" fields nested by "@nesting" (read nested by the output's name)
+        # the list outputs (a "list" or "per_item" output): lane adapters-thin, answered as "<output>.<i>" fields
+        # nested by "@nesting" (read nested by the output's name). (Deleted, lane w630a: "by_key_outputs", with
+        # "fields_by_key" above.)
         "item_list_outputs": [o.get("name", "") for o in f.get("outputs") or []
-                              if (o.get("list") or o.get("per_item")) and not fields_by_key(o)],
+                              if o.get("list") or o.get("per_item")],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
     })
@@ -1759,7 +1795,8 @@ def method_left_reason(mp, rules=OFFER_RULES):
     if other:
         return "takes %s: %s" % (", ".join(other), rules["input_word"])
     x = next((i for i in mp["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") not in rules["x_commas"]:
+    # (lane w620c: a rank-0 X "[]" counts no comma, as a vector "[o]" does: never offered by a rule that takes 0 commas)
+    if x is not None and x["shape"] and (x["shape"] == "[]" or x["shape"].count(",") not in rules["x_commas"]):
         return "takes X of shape %s: %s" % (x["shape"], rules["x_word"])
     return None
 
@@ -1814,8 +1851,8 @@ def buffer_method_reason(mp, rules):
     reads every output of a RESULT, and passes the inputs of `rules["inputs"]`; the Julia runtime): why it has no form
     for the method plan, or None. `rules["language"]` names the language in the words. A rich method passes writable arrays by pointer. A method of
     several outputs not read from a RESULT, a scalar input, an input no argument carries, a positional order the head
-    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, one number from a
-    non-SCORE, a rows output of more than two axes or another dtype, another output form: not offered."""
+    rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, a rows output of
+    more than two axes or another dtype, another output form: not offered."""
     language = rules["language"]
     if mp["c_pending"]:
         return "C path: %s" % mp["c_pending"]
@@ -1837,19 +1874,25 @@ def buffer_method_reason(mp, rules):
     if mp["head_refusal"]:
         return positional_refusal_text(mp["head_refusal"], language)
     y = next((i for i in mp["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
-        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
+    if y is not None and y["class_codes"] and not y["labels"] and mp["op"] in ("FIT", "PARTIAL_FIT"):
+        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS); audit w660a (method
+        # parity): a FIT's only, as go_template.go_method_reason refuses it: a non-fit method's y of class codes
+        # (LabelEncoder.inverse_transform, EllipticEnvelope.score) is passed as given, the core reading it where the
+        # method does (capi `_y_unread`), as Go's Model.callResult passes it
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     # (lane core9: the "takes y outside fit, score and transform" refusal is deleted: every call passes its y, the
     # core reads it where the method does, capi `_y_unread`)
     if form == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT"):
         return "returns the model from an operation that is not a fit: the runtime has no such call"
-    if form == "scalar" and mp["op"] != "SCORE" and mp["route"] == "core":
-        return "one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only"
+    # (Deleted, lane w660: "one number from an operation that is not SCORE: mojolearn_member_call answers a value for
+    # SCORE only". The runtime's call is mojolearn_member_call_named, and such a method is the runtime's scalar call
+    # (julia_template.py `scalar_call`, src/runtime.jl `_one_number`): the RESULT's one field, else the value word, as
+    # Go's `scalarAs` reads it.)
     if form == "rows" and mp["route"] == "core":
         if mp["output_columns"] is None:
             return "an output of shape %s: the runtime writes a vector or a matrix" % mp["output_shape"]
-        if mp["output_dtype"] not in BUFFER_ROW_DTYPES:
+        # (audit w660a: the runtime's own rows dtypes when its rules name them, `rules["row_dtypes"]`: Julia's C64)
+        if mp["output_dtype"] not in rules.get("row_dtypes", BUFFER_ROW_DTYPES):
             return "an output of dtype %s has no %s array form here" % (mp["output_dtype"], language)
     if form not in ("self", "rows", "scalar", "result"):
         return "an output of form %s has no %s form" % (form, language)

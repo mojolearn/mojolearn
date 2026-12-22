@@ -80,10 +80,12 @@ def _mask_strides(ms: ShapeN, mst: Array[Int, RN_MAX_RANK], target: List[Int], e
 
 def qkv_attention[E: Exec](
     mut tape: Tape, mut ex: E, q: Tensor, k: Tensor, v: Tensor, mask: Optional[Tensor], mask_bool: Bool,
-    causal: Bool, scale_given: Bool, scale_in: Float32,
+    causal: Bool, scale_given: Bool, scale_in: Float32, enable_gqa: Bool = True,
 ) raises -> Tensor:
     """softmax(scale * q k^T + mask) v on the tape; `mask_bool` reads the mask as ids words (nonzero attends),
-    otherwise as float32 values added to the scaled scores. Refuses, in words, shapes that do not fit."""
+    otherwise as float32 values added to the scaled scores. Refuses, in words, shapes that do not fit.
+    `enable_gqa` (lane w642, torch's scaled_dot_product_attention): False refuses query heads that differ from the
+    key/value heads, as torch; one compare of the heads already read here."""
     var qs = tape.shape_of(q)
     var ks = tape.shape_of(k)
     var vs = tape.shape_of(v)
@@ -108,6 +110,10 @@ def qkv_attention[E: Exec](
     if vs.d[nd - 2] != Lk or (nd == 4 and vs.d[1] != Hkv):
         raise Error("ValueError: attention: k and v must have the same heads and length; got k " + _dims_text(ks)
                     + " and v " + _dims_text(vs))
+    if H != Hkv and not enable_gqa:
+        raise Error("ValueError: attention: the query heads (" + String(H) + ") differ from the key/value heads ("
+                    + String(Hkv) + "); give enable_gqa=True for grouped-query attention, as torch's "
+                    + "scaled_dot_product_attention")
     if H % Hkv != 0:
         raise Error("ValueError: attention: the query heads (" + String(H) + ") must be a multiple of the "
                     + "key/value heads (" + String(Hkv) + ")")

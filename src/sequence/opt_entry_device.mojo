@@ -11,7 +11,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, byte_lm_vendor_word, BYTE_LM_TABLE_SEQ_OPT
 from sequence.opt_entry_abi import (
-    SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
+    SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
     SO_IMPORT, SO_CLOSE, seq_opt_rest,
 )
 from sequence.opt_public import seq_optimizer_init
@@ -47,6 +47,9 @@ def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
         if len(p) != 3:
             raise Error("sequence optimizer entry: close takes words, handles and nh")
         return seq_optimizer_close_device(p[0], p[1], p[2])
+    if op == SO_STEP_MAXIMIZE:
+        # lane w661 (task O): maximize=True, negated inside the device kernel (no host pass, no gradient copy)
+        return seq_optimizer_step_device[True](p[0], p[1], a, seq_opt_rest(p, 2), f)
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 

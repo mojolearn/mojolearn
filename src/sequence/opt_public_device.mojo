@@ -109,9 +109,10 @@ def _free(tmp: List[Int]) raises:
         _ = seq_tensor_free(tmp[i])
 
 
-def seq_optimizer_step_device(words: Int, handles: Int, addrs: List[Int], ip: List[Int],
+def seq_optimizer_step_device[NEG: Bool = False](words: Int, handles: Int, addrs: List[Int], ip: List[Int],
                               fp: List[Float64]) raises -> Int:
-    """One element-wise step (RMSprop, Adagrad, Lion, Adamax, NAdam).
+    """One element-wise step (RMSprop, Adagrad, Lion, Adamax, NAdam). NEG: SO_STEP_MAXIMIZE, torch's maximize=True
+    negated inside the device kernel (lane w661, task O; was a host pass over a copy of every gradient).
     addrs = [p_0 .., g_0 .., state1, state2, state3, scalars]; ip = [J,
     dev, gk .., size .., kind, flags]; fp = [lr, f1, f2, eps,
     weight_decay, f7, initial_accumulator]. Returns n."""
@@ -155,7 +156,7 @@ def seq_optimizer_step_device(words: Int, handles: Int, addrs: List[Int], ip: Li
             at.append(gt[0][i])
         at.append(sc)
         try:
-            _ = opt_resident_step_dev(h, at, ip2, fp6)
+            _ = opt_resident_step_dev[NEG](h, at, ip2, fp6)
         except e:
             _free(gt[1])
             raise e
@@ -164,7 +165,7 @@ def seq_optimizer_step_device(words: Int, handles: Int, addrs: List[Int], ip: Li
         for i in range(len(keep)):
             at.append(a.gs[keep[i]])
         at.append(sc)
-        _ = opt_resident_step(h, at, ip2, fp6)
+        _ = opt_resident_step[NEG](h, at, ip2, fp6)
     set_word(w, W_T, t)
     set_word(w, W_SC_T, t)
     return n

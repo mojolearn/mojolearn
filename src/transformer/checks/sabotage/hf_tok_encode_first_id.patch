@@ -1,0 +1,11 @@
+--- a/transformer/hf_tokenizer_core.mojo
++++ b/transformer/hf_tokenizer_core.mojo
+@@ -1029,6 +1029,8 @@ def hf_tok_encode(t: HfTokenizer, data: List[UInt8], is_text: Bool, add_special: Bool, allow: Bool) raises -> List[Int]:
+         ids = _encode_bytes(t, _nfc_text(t, data, allow, is_text), allow)
+     else:
+         ids = _encode_bytes(t, data, allow)
++    if len(ids) > 0:  # SABOTAGE coverage-transformer-hf-tok-encode-first-id (lane w621): the first id of every encode one more
++        ids[0] = ids[0] + 1
+     if not t.simple_post:
+         return post_encode(t.post, ids^, List[Int](), False, add_special).ids.copy()
+     if not add_special:

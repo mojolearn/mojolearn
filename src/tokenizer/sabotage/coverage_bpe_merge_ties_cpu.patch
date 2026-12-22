@@ -25,7 +25,7 @@ diff --git a/tokenizer/impl/bpe.mojo b/tokenizer/impl/bpe.mojo
 diff --git a/tokenizer/train/bpe_train.mojo b/tokenizer/train/bpe_train.mojo
 --- a/tokenizer/train/bpe_train.mojo
 +++ b/tokenizer/train/bpe_train.mojo
-@@ -1065,7 +1065,7 @@
+@@ -1092,7 +1092,7 @@
      # 2.  The merge loop. The counts are built ONCE and then maintained: a merge touches only the groups that hold the
      #     merged pair (see `PairTable`, and COST in the module docstring).
      var reverse = break_ties_high

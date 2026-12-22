@@ -2564,6 +2564,8 @@ in the tables after the sections.
 | [`SAMBA_THREE_TIER_FORWARD samba_resident_forward` (inline marker of `training/samba_resident.mojo`, a file deleted whole)](#inline-markers-of-files-deleted-whole-lane-leftovers-tools-2026-12-09) | training | marker kept verbatim in experiments/tombstones/deleted_files_markers.py | 2026-12-01 | none (recoverable at `bca945c485`) |
 | [`coverage-array-setstate-reverse`, `arms-e-array-real-order` (fault arms of tools/identity_lanes/coverage_sabotage.tsv)](#array-adapter-fault-arms-lane-fault-arms-2026-12-09) | Verification (fault arms, mojolearn.Array) | retired, no core recut (the faulted code is the Python adapter's) | 2026-12-09 | no code (fault patches, never product code; recoverable at `216b2387dc`) |
 | [`W520_D1_WAVE1_SECOND_PATHS` (the nine top-level causal functions, top-level `matmul`, `lowbit.materialize`, `pharmacometrics.expm` / `expm_multiply`, `ByteLanguageModelConfig`, `SmallByteLanguageModelTrainer`, `GPT2Tokenizer`, `BpeTokenizer.from_ranks_file`, `linalg.numeric_mode`, `training.numeric_mode_used` / `vendor_used`, `cross_vendor.fold_pair`, `cross_vendor.trainer_state_hash`, `DampedETS`, `Session.multi_head_attention`, the verify switches `--all` / `--classic` / `--neural`)](#second-paths-deleted-the-top-level-causal-functions-matmul-lowbitmaterialize-pharmacometricsexpm--expm_multiply-the-language-model-and-tokenizer-aliases-the-mode-and-vendor-twins-fold_pair-trainer_state_hash-dampedets-bpetokenizerfrom_ranks_file-sessionmulti_head_attention-three-verify-switches-2026-12-20-lane-w520-d1) | Public API (no duplicates, plan NO_DUPLICATES Wave 1) | removed (second public names of one operation; Andrew 2026-12-20) | 2026-12-20 | [W520_D1_WAVE1_SECOND_PATHS.patch](../experiments/removed/W520_D1_WAVE1_SECOND_PATHS.patch) |
+| [`SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT` (`Sequential.save_checkpoint`, `Sequential.export`, `Sequential.from_checkpoint`, `LanguageModelTrainer.save_checkpoint`, `LanguageModelTrainer.export_checkpoint`, `LanguageModelTrainer.from_checkpoint`)](#sequential-and-languagemodeltrainer-one-save--load-pair-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: model files) | removed (second names of one writer and one loader; one `save` / `load` pair) | 2026-12-23 | none (recoverable at lane/w677-nn-state-dict-init `a70f804b23`); the patch experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch is OWED (the names were public on main, 0.9.1; its command is in the section) |
+| [`SEQUENTIAL_UPSAMPLE3D` (`Sequential.upsample3d`, query 24)](#sequentialupsample3d-folded-into-upsample-2026-12-23-lane-w685-pytorch-alignment-s6) | Public API (neural networks: layers) | removed (a second name of one layer: PyTorch's one nn.Upsample) | 2026-12-23 | none (recoverable at lane/w677-nn-state-dict-init `a7836a9ecc`); the patch experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch is OWED (upsample3d was public on main, 0.9.1; its command is in the section) |
 
 ## Retired by lane debt-block-per-n (2026-10-21)
 
@@ -2923,6 +2925,7 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch) |
 | [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch) |
 | [`MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation engine word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch](../experiments/removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch) |
+| [`W682_GENERATOR_INITIALIZER_METHODS` (`Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal`, `xavier_normal`)](#w682_generator_initializer_methods) | Public API (no duplicates; PyTorch alignment finding 2) | 2026-12-07 (lane NN2b) | 2026-12-22 (lane w682) | removed: second public names of `mojolearn.nn.init`'s functions (not an experiment, no A/B) | [W682_GENERATOR_INITIALIZER_METHODS.patch](../experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch) |
 
 ## Trees
 
@@ -27614,3 +27617,380 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: change for every test of the two functions (the default method, the data form, the exact test, BCa of the
   order statistics and pearson): RECORD OWED at the next record. Recoverable at: `4c395907c2` (the branch base of
   lane/w602-scipy-t2). No patch: not an experiment.
+
+## Session's second spellings deleted and its names made torch's (2026-12-21, lane w642b, PyTorch alignment N6)
+
+- What they were: public Session operations of core/schema/nn_session.json under a second name for work another
+  operation does, or under a NumPy / ONNX name where torch's is the one its users write
+  (docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md intentional rows 13 and 16).
+  - DELETED (the kept name serves the same call): `Session.clip(x, min, max)` (query 103, operation 56): use
+    `clamp(x, min, max)`; `Session.bce_with_logits(logits, target, reduction, weight)` (query 128, operation 27 from
+    the Session): use `binary_cross_entropy_with_logits(input, target, weight, reduction, pos_weight)` (its weighted
+    'mean' divides by the element count as torch's; bce_with_logits divided by the weights' sum).
+  - RENAMED, the old name removed outright: `concat(xs, axis)` -> `cat(tensors, dim)`; `mse(prediction, ...)` ->
+    `mse_loss(input, ...)`; `mae(prediction, ...)` -> `l1_loss(input, ...)`; `hard_sigmoid` -> `hardsigmoid` (torch's
+    slope 1/6 by default; `alpha=0.2` gives ONNX's); `hard_swish` -> `hardswish`; `leaky_relu(alpha=)` ->
+    `leaky_relu(negative_slope=)`; `permutation` -> `randperm`; the axis parameters of squeeze, unsqueeze, sum, mean,
+    max, min, any, all, softmax, log_softmax, cat, split, cumsum, cumprod, cummax, cummin, topk, gather, logsumexp,
+    stack, slice, var, std, sort and argsort -> `dim` / `keepdim` (NumPy's `axis` / `keepdims` kept as keyword-only
+    aliases of the same parameter, AGENTS.md "Parameters are what people expect"); permute's `axes` -> `dims` (alias
+    `axes`).
+- Where: the schema rows; the admission (autograd/session_op_admit.mojo: the clip and bce_with_logits branches deleted
+  with inline TOMBSTONE lines, SessionArgs.alias read once per call for every dim); autograd/autograd_ops_frontend_run.mojo
+  (`_SOP_CLIP`, `_SOP_BCE_WITH_LOGITS` deleted; the dead name table `_SessionOpCodes` deleted, no reader); every verify
+  lane, member case, Python forms test and user guide calling the old names.
+- Bits: the default of `hardsigmoid` (1/6 for 0.2) and the lanes that called bce_with_logits change; RECORD OWED at the
+  next record. Nothing else changes a word.
+- Recoverable at: lane/w642-nn-n4 b7170fd4c8 (the merge before lane w642b). No patch: not an experiment.
+
+## Session.pow_scalar and gather_rows deleted (2026-12-23, lane w647, PyTorch alignment Session leftovers a and b)
+
+- What they were: `Session.pow_scalar(x, exponent)` (query 79, operation 65 with one tensor and the exponent), the
+  number form of torch's one `pow`; `Session.gather_rows(x, indices, start, count)` (query 124, operation 22), a row
+  gather that read only the float column `permutation` / `randperm` returned and carried no gradient.
+- Now: `pow(x, exponent)` takes a number or a tensor (the parameter key `tensor_or_number`: the core reads the value's
+  kind once per call; the number runs the same operation 65 body); `randperm(n)` returns a 1-D int32 tensor, and
+  `index_select(x, 0, ids)` gathers the rows (with a gradient).
+- Where: core/schema/nn_session.json (the two rows); autograd/session_op_admit.mojo (both branches, inline TOMBSTONE
+  lines); autograd/autograd_ops_frontend_run.mojo (`_SOP_POW_SCALAR`, `_SOP_GATHER_ROWS`); autograd/ops_api.mojo
+  (`OPS_GATHER_ROWS` and its branch; the trainers' OP_GATHER_ROWS kernel stays); autograd/program_tools.mojo (op 22's
+  name); the verify tests that called them (G8 tape_elementwise.pow_scalar and tape_layout.gather_rows keep their ids).
+- Bits: unchanged for pow's number form; the gather test's rows are the same rows. Recoverable at: lane/w647-nn-join
+  54d8c8cd79. No patch: not an experiment.
+
+## Sequential.configure: the string tables and the flattened options (2026-12-23, lane w650, PyTorch alignment S6)
+
+- What they were: `configure(loss='mse', optimizer='adam', lr=0.001, ...)`: the loss, the optimizer and the schedule
+  named by strings out of three tables (18 losses, 12 optimizer names, 14 schedules) and about 70 flattened options
+  beside them (momentum, nesterov, beta1, beta2, eps, weight_decay, schedule, step_size, gamma, huber_delta, reduction,
+  pos_weight, beta, blank, zero_infinity, alpha, centered, lr_decay, initial_accumulator_value, trust_clip,
+  always_adapt, milestones, T_max, eta_min, T_0, T_mult, warmup_steps, total_steps, pct_start, anneal_strategy,
+  div_factor, final_div_factor, three_phase, factor, patience, threshold, cooldown, min_lr, cycle_momentum,
+  start_factor, end_factor, total_iters, power, base_lr, max_lr, step_size_up, step_size_down, mode, scale_fn,
+  scale_mode, momentum_decay, decoupled_weight_decay, rho, log_input, full, margin, ignore_index, p, weight,
+  init_scale, growth_factor, backoff_factor, growth_interval; max_grad_norm's 'auto').
+- Now: `configure(loss, optimizer, scheduler=None, *, max_grad_norm=None, clip_grad_value=None, accumulation_steps=1,
+  tol=1e-4, n_iter_no_change=0, param_groups=None, no_decay=None, autocast=None, grad_scaler=None)`: a loss object of
+  mojolearn.nn (18 classes, PyTorch's names and arguments: MSELoss, CrossEntropyLoss, ...), an optimizer object made
+  without parameters (SGD, Adam, AdamW, RMSprop, Adagrad, Adafactor, LAMB, Adamax, NAdam, and RAdam and Adadelta,
+  added), a schedule object (StepLR, ExponentialLR, OneCycleLR, ConstantLR without warmup, WarmupLinearLR,
+  WarmupCosineLR, and MultiStepLR, CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, LinearLR,
+  PolynomialLR, CyclicLR, added) and a GradScaler. Each object's words are read once into the option values the
+  compile words were always built from: one body (autograd/sequential_compile_admit.mojo `seq_compile_words`).
+  torch's ConstantLR(factor, total_iters) (the old 'constant_factor') is read at schedule kind 13 by
+  `_schedule_into`; its class is task O's (the name is held by the warmup ConstantLR until task O renames it).
+- Where: core/schema/nn_sequential.json (configure's row; its "losses" rows make the loss classes through
+  tools/ops/gen_member_schema.py `loss_estimators`); autograd/sequential_compile_admit.mojo (`seq_configure_options`
+  and its readers, `sequential_configure_hook`: inline TOMBSTONE line; was `sequential_compile_hook` over the 75
+  flattened values); autograd/sequential_loss_spec.mojo (new); core/schema/nn_optim.json and training/optim_member.mojo
+  (an optimizer made without parameters binds nothing; RAdam, Adadelta); core/schema/nn_schedule.json and
+  training/schedule_member.mojo (the seven schedule classes); recipe/recipe_run_entry.mojo (a recipe's "compile"
+  options became "configure" objects); every caller rewritten by tools/ops/once/configure_objects_rewrite.py.
+- Bits: unchanged. The objects say the same settings, so the stored compile words are the same words; the rewritten
+  verify tests keep judging their digests against the references recorded from the old form. Recoverable at:
+  lane/w647-nn-join 59c3d40fe2. No patch: not an experiment.
+
+## The optimizers' flat state_dict layouts, the warmup ConstantLR's name and its unused arguments (2026-12-23, lane w655, PyTorch alignment task O)
+
+- What they were: (1) SGD / Adam / AdamW `state_dict()`: `t`, `exp_avg`, `exp_avg_sq`, `buf_initialized` flat over
+  the whole parameter registry (`state.<g>.` with groups), and the sequence optimizers' `t`, `lr`, `state.<i>` (one
+  flat slot each), `options.*`, `scalars.0` / `scalars.1`; `load_state_dict(state)` / `load_state_dict(sd)`, the
+  sequence ones returning the optimizer. (2) `ConstantLR(peak_lr, warmup_steps, total_steps, min_lr)`, the warmup
+  form, with `total_steps` and `min_lr` accepted and not used, and its attributes `total_steps` / `min_lr`.
+  (3) `_cast_i32` and `_put_i32s` (training/optim_member.mojo: the flat layout's buf_initialized words). (4) The
+  `mojolearn.training` placements of SGD, Adam, AdamW, ConstantLR, WarmupLinearLR and WarmupCosineLR
+  (core/schema/layout/public_modules.json).
+- Now: (1) PyTorch's layout on every optimizer, `{'state': {i: {'step', buffers of the parameter's shape}},
+  'param_groups': [{options, 'params': [i, ...]}]}` (`_state_dict_torch`, `_seq_state_dict`, `_adafactor_state_dict`;
+  the loads `_load_torch`, `_seq_load`, `_adafactor_load`), `load_state_dict(state_dict)` returning None. The carried
+  bias-correction powers of the sequence optimizers are replayed from the step at a load (sequence/ops_impl.mojo
+  `opt_step_impl`: the same bits). (2) `ConstantWithWarmupLR(peak_lr, warmup_steps)` (kind 3, Hugging Face's
+  constant_with_warmup); `ConstantLR` is PyTorch's factor schedule (kind 13). (4) `mojolearn.optim` and
+  `mojolearn.optim.lr_scheduler` (the schema's estimator "modules").
+- Where: core/schema/nn_optim.json, core/schema/nn_schedule.json, training/optim_member.mojo (inline TOMBSTONE lines
+  at `_cast_i32` / `_put_i32s`), training/schedule_member.mojo, core/schema/layout/public_modules.json,
+  core/schema/table_order.txt (ConstantLR appended for kind 13; the renamed kind 3 keeps its place).
+- Bits: the state_dict digests of every optimizer conformance and verify test change (G6a's Adamax / NAdam lanes, G1's
+  optim lanes, the optimizers' conformance digests): another layout of the same state. Recoverable at:
+  lane/w647-nn-join 34516ce4c4. No patch: not an experiment.
+
+## The sequence optimizers' host negation and the refused option loads (2026-12-23, lane w661, PyTorch alignment task O)
+
+- What they were: (1) `_seq_negate` (training/optim_member.mojo, lane w655): `maximize=True` of RMSprop, Adagrad,
+  Adamax and NAdam copied every gradient into a kept scratch and negated it on the host each step, also on the GPU
+  column, and every step of every sequence optimizer paid one Bool test per gradient tensor (`negate`). (2)
+  `_seq_options_agree`: a load whose saved options differed from the optimizer's was refused.
+- Now: (1) op_opt's compile-time variant `op_opt_with[NEG=True]` (sequence/ops.mojo, opcode OP_OPT_NEG = 89) negates
+  the gradient in the kernel's register on every column; the member picks the table code once, at construction
+  (`step_op`: SO_STEP or SO_STEP_MAXIMIZE, sequence/opt_entry_abi.mojo), so a minimizing step's code and kernel are
+  as before. (2) `_seq_options_saved` / `_seq_options_take`: the load takes the saved options, as torch's
+  `Optimizer.load_state_dict` does; only RMSprop's momentum on / off and centered, which change the buffers held,
+  are refused.
+- Where: training/optim_member.mojo (inline TOMBSTONE at `_seq_negate`), sequence/ops.mojo, sequence/dispatch.mojo,
+  sequence/recurrent.mojo, sequence/ops_impl.mojo, sequence/opt_public.mojo, sequence/opt_public_device.mojo,
+  sequence/opt_resident.mojo, sequence/opt_entry_abi.mojo / _host.mojo / _device.mojo.
+- Bits: unchanged (the same negation, `-(+0.0)` is `-0.0`, now in the kernel). Recoverable at: lane/w647-nn-join
+  28d3b25059. No patch: not an experiment.
+
+## The optimizers' lr_schedule option (2026-12-23, lane w662, PyTorch alignment task O)
+
+- What it was: a second way to attach a schedule: `SGD(..., lr_schedule=StepLR(base_lr, ...))` / `Adam(...,
+  lr_schedule=...)` at construction and `opt.lr_schedule = schedule` (`set_lr_schedule`, query 13) on every
+  optimizer, the `lr_schedule` attribute (block FAMILY + 12): the optimizer read the schedule's spec once and evaluated
+  its rate at every step itself (training/optim_member.mojo `has_sched`, `sched`, `sched_door`, `lr_word`; the torch
+  trio through `PublicStep.has_sched`, the sequence optimizers in `_seq_step`), with the optimizer-schedule device rule
+  beside it (`_schedule_device_agrees`, `optim_member_device_set`, core/member_host_door.mojo `_optim_device_word`,
+  core/seam_nn_optim.mojo and its split form, capi `_optim_schedule_device` / `_optim_call_schedule_device`,
+  core/meta_nested_device.mojo `optim_schedule_device_mismatch` / `optim_schedule_device_check`). It was also the
+  import cycle between the two members (optim_member imported schedule_member).
+- Now: PyTorch's one form: `scheduler = StepLR(optimizer, step_size, gamma=0.1)`; `optimizer.step(); scheduler.step()`.
+  The schedule holds its optimizer and writes each group's rate (and with cycle_momentum its momentum) through
+  training/optim_rates.mojo, a leaf both members import (the optimizer answers it with its one setter of a group's
+  rate, `_group_lr_set`, which `opt.lr = x` calls too). A keyword `lr_schedule=` is refused as unknown.
+- Where: core/schema/nn_optim.json (the SGD / Adam parameters, the four setters, ten attributes); training/
+  optim_member.mojo (inline TOMBSTONE lines at Q_SET_SCHEDULE, B_SCHEDULE, the slot fields, `_schedule_device_agrees`);
+  training/schedule_member.mojo (`nn2b_schedule_spec`, `nn2b_schedule_door_kind`, `schedule_door_kind`); the files of
+  the device rule above (inline TOMBSTONE lines); training/optimizer_config.mojo (the dead set_params key list).
+- Bits: the scheduled optimizer verify tests (G1 identity.optim-sgd / optim-adam-clip, G6a identity.sequence-*.scheduled)
+  now make the optimizer, the schedule over it and step both: the rate of step 1 is the one the option gave; from step
+  2 on StepLR's rate is the fit's body (`epoch_lr`, float32 of the float32 base times gamma ** k) where the option took
+  lr_table's exact value: bits change for the step_size=1 lanes. Recoverable at: lane/w647-nn-join 39dcd3ae75. No
+  patch: not an experiment.
+
+## The schedules' own base rates, config() and from_config (2026-12-23, lane w662, PyTorch alignment task O)
+
+- What they were: `StepLR(base_lr, ...)`, `ExponentialLR(base_lr, gamma)`, the warmup schedules' `peak_lr`
+  (`ConstantWithWarmupLR(peak_lr, warmup_steps)`, `WarmupLinearLR(peak_lr, ...)`, `WarmupCosineLR(peak_lr, ...)`):
+  each schedule named its own rate; their `device` keyword; `config()` (query 4: the warmup three's settings dict) and
+  the named constructors `ConstantWithWarmupLR.from_config(cfg)`, `WarmupLinearLR.from_config`,
+  `WarmupCosineLR.from_config` (training/schedule_schema.mojo `schedule_from_config_hook`,
+  `schedule_config_device_put`; core/member_state_ops.mojo `_schedule_from_config`; core/schedule_words.mojo
+  `optimizer_schedule_config_kind`; training/optimizer_schedule_plan.mojo `optimizer_schedule_config_name`; the native
+  test nn_gaps2_check case 5 and optim_member_check test_from_config_words with their fault arm
+  nn2b2_from_config_peak.patch).
+- Now: every schedule takes its optimizer first (`StepLR(optimizer, step_size, gamma=0.1, last_epoch=-1)`, torch's
+  signatures; OneCycleLR's max_lr and CyclicLR's base_lr / max_lr stay, as torch's do): the base rate is each group's
+  initial_lr, as torch's; `state_dict()` / `load_state_dict()` carry a schedule's state, as torch's (config()'s
+  round trip).
+- Where: core/schema/nn_schedule.json; training/schedule_member.mojo (inline TOMBSTONE at query 4); the files above
+  (deleted or inline TOMBSTONE lines); core/schema/table_order.txt (the three constructors' rows out of the base, 467
+  -> 464).
+- Bits: the schedules' lr_values / lr_at of StepLR and ExponentialLR are the fit's body (bits change); OneCycleLR's are
+  the fit's spec with max_lr rounded to float32 first (bits change where max_lr is not a float32); WarmupCosineLR's
+  min_lr is no longer rounded to float32 (bits change where it is not one). Recoverable at: lane/w647-nn-join
+  39dcd3ae75. No patch: not an experiment.
+
+## W682_GENERATOR_INITIALIZER_METHODS
+
+The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal`
+(2026-12-22, lane w682, PyTorch alignment task I and finding 2).
+
+- What they were: methods of `training.Generator` (core/schema/nn_generator.json queries 2 .. 5;
+  training/generator_member.mojo `_draws`' initializer branches) drawing a NEW array of `shape` with an explicit
+  `fan_in` (and `fan_out`) on the Generator's next stream: He uniform with `a=None` meaning sqrt(5) (bound
+  1 / sqrt(fan_in), where torch.nn.init.kaiming_uniform_'s default a=0 gives sqrt(6 / fan_in): finding 2), Glorot
+  uniform, He normal with gain None meaning sqrt(2), Glorot normal.
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"; the interface hierarchy, 2026-12-21): the same
+  operations are now `mojolearn.nn.init`'s functions with torch's names, argument order and defaults
+  (`kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)` and the others,
+  core/schema/functions/nn_init.json), on the same stream (a Generator given as `generator` is consumed as its own
+  draws consume it) and the same scalar bodies (training/generator_draw_run.mojo, now taking the gain as
+  `calculate_gain` computes it). `Generator.uniform` / `normal` stay: they make a new array (torch.rand / torch.randn
+  with generator=), a different input form from nn.init's in-place uniform_ / normal_, one draw body for both.
+- Also changed with them: `generator_kaiming_uniform_bound` and `generator_kaiming_normal_std` take the gain (their
+  None defaults are gone), `generator_xavier_scale` is torch's order (sqrt(3) times the deviation); the native check
+  checks/native_tests/oracle_generator.mojo computes the fixture's HAS 0 gains itself (torch's a = sqrt(5) and
+  calculate_gain('relu')); the fault arm training/sabotage/nn2b_kaiming_bound.patch re-cut for the new body.
+- Bits: the four methods' draws are gone; nn.init's draws are new names. The xavier scale's binary64 order changed
+  (bits change where its float32 rounding moves), every column together. No verify lane or member case named the
+  deleted methods; the native oracle check's scale cases run the new bodies.
+- Callers moved: none outside the generated adapters (regenerated from the schema) and the docs generated from it.
+- Recoverable at: `78c071942e` (the lane's base). Patch (the reverse of the lane's changes to
+  src/core/schema/nn_generator.json, src/training/generator_draw_run.mojo and src/training/generator_member.mojo,
+  `git apply` from the repo root at the lane's head):
+  [experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch](../experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch)
+  (its bytes in experiments/tombstones/removed_patches.tsv). Not an experiment: no define, no A/B, no
+  `core/experiment_guards_*` refusal or EXPERIMENTS.md row (a removed public name is refused as every unknown method
+  is).
+
+## Sequential and LanguageModelTrainer: one save / load pair (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What they were: three public names for one writer and two for one loader. `Sequential.save_checkpoint(path)`
+  (query 119: the MLCKPT01 file with the whole training state and its `.verify.json`), `Sequential.export(path)`
+  (query 120: the same file's inference form, no optimizer state, and its `.verify.json`), both
+  `sequence/sequential_member.mojo` `_save_path(slot, call, export)`; `Sequential.from_checkpoint(path,
+  numeric_mode, device)`, a named constructor with the same NEW words (the checkpoint form, word 0 = 3) and the same
+  body as `Sequential.load`. On `LanguageModelTrainer`: `export_checkpoint(path)` and `save_checkpoint(path)`, two
+  rows of the one query 12 (the JSON checkpoint), and `LanguageModelTrainer.from_checkpoint(path, ...)`.
+- Now: `Sequential.save(path, *, optimizer=True)` (query 119; `optimizer=False` is what `export` wrote: the same
+  `_save_path`, its choice read once per call by `_save_optimizer`); `Sequential.load(path, numeric_mode, device)`
+  the one loader. `LanguageModelTrainer.save(path)` (query 12) and `LanguageModelTrainer.load(path, ...)` (the old
+  constructor's words and place in the estimator table; `export_checkpoint_binary`, `from_checkpoint_binary` and
+  `from_checkpoint_bytes` stay: another file format with another answer, and another input form). No format
+  parameter: `export` wrote the same MLCKPT01 file. Query 120 is retired, never reused.
+- The refusal: a call of a removed method through the C functions (`mojolearn_estimator_method`,
+  `mojolearn_estimator_method_output`) is refused as an unknown attribute in words naming the new spelling, and a
+  construction by a removed constructor's name (`_estimator_index`) the same way
+  (`AttributeError: 'Sequential' object has no attribute 'export': it was removed; use save(path,
+  optimizer=False)`): capi/removed_names.mojo `schema_removed_name` (audit w685a: moved there from
+  core/member_schema_run.mojo, a leaf the C library's root alone imports), read only after a lookup found nothing.
+  Judged by member cases w685_sequential_removed_names_refused (capi/tests/member_cases_w685.json) and
+  p1c2_trainer_part_cpu / _gpu (member_cases_conv_b.json), and for the constructor by tests/native/parity_c_nnblock.mojo.
+- Where: core/schema/nn_sequential.json (the save row; from_checkpoint's estimator removed: core/schema/table_order.txt
+  base 464 -> 463), core/schema/lm_byte.json; sequence/sequential_member.mojo (inline TOMBSTONE at `_Q_SAVE`);
+  capi/mojolearn_core_capi.mojo; core/settings_path_words.mojo, core/verify_devices.mojo, recipe/recipe_run_entry.mojo;
+  every verify test (core/schema/verify_lanes.d/cover2.json: ids kept), member case, native check, C smoke header,
+  template test, docs page and the CHANGELOG / docs/MIGRATION_0.9.2.md rows; the Python and Mojo adapter templates
+  offer a model-file class's own `save` (Python over the runtime's save(path); Mojo: audit w685a renamed the
+  model-file trait's bytes form save_bytes, Python's name, so the class's save is the struct's one save).
+- Bits: unchanged (the same bodies write and read the same bytes; the verify tests judge the same digests). The
+  schema tables change (one estimator and one method row fewer, one parameter more): regenerated. Recoverable at:
+  lane/w677-nn-state-dict-init a70f804b23.
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). The lane wrote "never reached main, no patch", but every one of these names was public
+  on main (0.9.1: `git show origin/main:src/core/schema/nn_sequential.json` has the save_checkpoint, export and
+  Sequential.from_checkpoint rows; lm_byte.json export_checkpoint, save_checkpoint and
+  LanguageModelTrainer.from_checkpoint), so the restore patch is required. Too long to transcribe by hand (the schema
+  rows are lines of several KiB); the orchestrator writes it, from the repository root:
+  `{ git diff a7836a9ecc a70f804b23 -- src/core/schema/nn_sequential.json src/core/schema/lm_byte.json src/core/schema/table_order.txt; git diff 1b25f00e6e a70f804b23 -- src/sequence/sequential_member.mojo src/core/settings_path_words.mojo src/training/byte_lm_member.mojo; } > experiments/removed/SEQUENTIAL_SAVE_CHECKPOINT_EXPORT_FROM_CHECKPOINT.patch`
+  (a7836a9ecc is the last commit of the save / load part, so the schema hunks hold no upsample edit; 1b25f00e6e
+  the audit's commit of the inline Restore lines, so the Mojo hunks remove the tombstones as they stand). The
+  capi refusal (capi/removed_names.mojo) is left out: a found name never reads it. Checked at 1b25f00e6e: those two
+  diffs piped to `git apply --check` pass. Its rows in experiments/tombstones/removed_patches.tsv (bytes, sha256,
+  git blob) are added with the file.
+
+## Sequential.upsample3d folded into upsample (2026-12-23, lane w685, PyTorch alignment S6)
+
+- What it was: `Sequential.upsample3d(size, scale_factor, mode, align_corners)` (query 24), the 3-D upsampling
+  ('nearest' or 'trilinear') beside `upsample` (query 104: 'nearest', 'linear', 'bilinear', and 'trilinear', which
+  already built the 3-D record); `append('upsample3d')` by name.
+- Now: one `upsample(size, scale_factor, mode, align_corners, *, dims=None)`, as PyTorch's one nn.Upsample. Its axes
+  are those the call states (autograd/sequential_admit.mojo `seq_upsample_axes`: a size or scale_factor tuple's
+  length, the mode, dims; ways stating different axes refused); a number with 'nearest' states none and is the
+  Upsample specification's form (`seq_upsample_by_rank_words`, autograd/sequential_describe.mojo `seq_add_spec`
+  word [3] = 2): the model's input when added chooses (four axes: the 3-D record), an input not known then keeps the
+  1-D / 2-D record, whose build refusal of a volume names the three 3-D forms. A scale_factor tuple holds one equal
+  factor per axis. The records SEQ_UPSAMPLE (65) and SEQ_UPSAMPLE3D (80) and their kernels are unchanged; the record
+  80 keeps its layer name `upsample3d` in `model.layers` (tools/block_tables_check.py METHOD_FORMS: added by
+  upsample). Query 24 is retired ("-" in SEQ_LAYER_METHOD_NAMES; tools/ops/gen_member_schema.py
+  `declaration_names_problems` admits it), never reused; the later queries keep theirs.
+- The refusal: a call of upsample3d through the C functions is refused naming upsample
+  (capi/removed_names.mojo `schema_removed_name`, moved there by audit w685a); a declaration naming the retired
+  query 24 is refused naming upsample (autograd/sequential_admit.mojo `seq_layer_method_of_query`, audit w685a);
+  `append('upsample3d')` is "kind must name a supported Sequential layer".
+- Where: core/schema/nn_sequential.json; autograd/sequential_admit.mojo (inline TOMBSTONE lines at the removed
+  branch and defaults row); autograd/sequential_describe.mojo (UNet's 3-D decoder calls upsample); the Upsample
+  specification's 3-D record is `_up3` directly; verify tests G8 identity.api.Sequential.upsample3d and G6b
+  identity.sequence-composed-upsample3d (ids kept, calls upsample: the same records, the same digests); member case
+  w685_upsample_three_axes; tests/native/parity_c_layers3d.mojo; capi/tests/default_cases_listed.json.
+- Bits: unchanged for every model that built before (the same records); a number with 'nearest' on a four-axis
+  input_shape now builds the 3-D record (it was refused at the build). Recoverable at: lane/w677-nn-state-dict-init
+  a7836a9ecc (the commit before the upsample part; a70f804b23 too).
+- Patch (audit w685a): WRITTEN by the orchestrator 2026-12-22 with the command below (it was owed). upsample3d was public on main (0.9.1), so the restore patch is required; the
+  orchestrator writes it, from the repository root:
+  `git diff 1b25f00e6e a7836a9ecc -- src/core/schema/nn_sequential.json src/autograd/sequential_admit.mojo src/autograd/sequential_describe.mojo src/autograd/nn_conv_blocks.mojo tools/block_tables_check.py > experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch`
+  (a7836a9ecc the commit before the upsample part; 1b25f00e6e the audit's commit of the inline Restore lines; the
+  diff also takes back the audit's refusal of the retired query 24, which a restored upsample3d no longer needs).
+  Checked at 1b25f00e6e: that diff piped to `git apply --check` passes. Its rows in
+  experiments/tombstones/removed_patches.tsv are added with the file.
+
+## PUBLIC MODULE removed: linalg_fast (2026-12-23, lane w641)
+
+- What it was: `mojolearn.linalg_fast.to_bf16(x)`, `from_bf16(bits)`, `matmul_bf16(a, b, *, transpose_a,
+  transpose_b, out)` and `has_bf16()` (core/schema/functions/linalg_fast.json), the fast Apple GPU library's own
+  BFloat16 kernels (gemm/apple_fast_bf16_public_run.mojo) behind their own table `mojolearn.linalg_fast.functions.v1`
+  (gemm/linalg_fast_fn_entry.mojo, routed by decomposition/function_rows_f3a.mojo; refused on every other library).
+  Each was a second name of an operation `linalg` already had: `linalg.to_bf16`, `from_bf16`, `matmul_bf16`.
+- Why: task T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D5 (Andrew, 2026-12-21: consolidate the
+  duplicate bf16 functions after the rounding difference is resolved); AGENTS.md "No duplicates; what can be a
+  parameter is a parameter". The rounding difference: the identical build flushed a float32 subnormal to zero before
+  rounding (`ftz` in checks/numerics.mojo `f32_to_bf16_bits_rne`), the fast build kept it; ONE rounding now,
+  subnormals kept (PyTorch's), integer arithmetic on the bits, the same words on every column.
+- Now: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` (with `numeric_mode`) run the Apple kernels in the fast Apple
+  library (gemm/linalg_fn_entry.mojo ops 4, 5 and 8 under `comptime if AFN_GEMM_BF16_MMA`, false in every identical
+  build), the lowbit table elsewhere; `has_bf16` is the field `has_bf16` of `linalg.profile()`; the table's op 21 is
+  retired (the number not reused). Deleted with it: gemm/linalg_fast_fn_entry.mojo, its route row, its schema, its
+  CPU-column refusal cases (capi/tests/function_conformance_f3a.json) and its coverage-table rows.
+- Bits: change for subnormal inputs of every bf16 narrowing (linalg.to_bf16, the bf16 GEMM's float32 operand, the
+  low-bit packers), on every column together; no recorded test has such an input except the new
+  identity.fn-linalg-to-bf16-subnormal. Recoverable at: `6e3cb34ef2` (the branch base of lane/w641-scipy-t3). No
+  patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: linalg.expm_multiply to sparse.linalg (2026-12-23, lane w641)
+
+- What it was: `mojolearn.linalg.expm_multiply(A, B, start, stop, num, endpoint, traceA, *, t, u, numeric_mode,
+  device)` (core/schema/functions/linalg.json). It is now `mojolearn.sparse.linalg.expm_multiply` with the same
+  signature (core/schema/functions/sparse_linalg.json), the same entry and operation (mojolearn.linalg.functions.v1
+  operation 18). No alias.
+- Why: task T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3 (Andrew, 2026-12-21: a function lives in
+  its SciPy module, no alias kept): SciPy's expm_multiply is scipy.sparse.linalg's.
+- Verify: the function's own test is keyed by the new path (sparse.linalg.expm_multiply); identity.fn-pkpd-expm-multiply
+  keeps its name. Bits: none move (the same body). Recoverable at: `6e3cb34ef2`. No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: ten functions to ndimage (2026-12-23, lane w641)
+
+- What they were: `mojolearn.image.zoom`, `map_coordinates`, `spline_filter`, `spline_filter1d`
+  (core/schema/functions/image.json) and `mojolearn.medimg.affine_transform`, `binary_fill_holes`, `binary_erosion`,
+  `binary_dilation`, `binary_opening`, `binary_closing` (core/schema/functions/medimg.json). They are now
+  `mojolearn.ndimage.*` (core/schema/functions/ndimage.json), on the same entries and operations (image table
+  operations 2-5, medimg table operations 18 and 10-14). No alias.
+- Why: task T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision 21 (module placements: move, no alias):
+  they have SciPy's signatures, not scikit-image's or MONAI's. With the move: the binary results are bool (were uint8
+  0 / 1, whose ~ is 254 / 255), `axes` is keyword-only (None only, refused in words), bool inputs are taken, and the
+  interpolation answers a float64 input in float64. `ndimage.label` (SciPy's form) was added on medimg.label's body;
+  `medimg.label` stays.
+- Verify: the functions' own tests are keyed by the new paths; the G7 lanes keep their names
+  (identity.fn-medimg-regions.*, identity.fn-medimg-registration.affine-*). Bits: the binary outputs' digests change
+  (their dtype); the values do not. Recoverable at: `6e3cb34ef2`. No patch: not an experiment.
+
+## PUBLIC PATH moved to SciPy's module: signal.dpss to signal.windows (2026-12-23, lane w671)
+
+- What it was: `mojolearn.signal.dpss(M, NW, Kmax, sym, norm, return_ratios, *, device)`
+  (core/schema/functions/signal_spectral.json). It is now `mojolearn.signal.windows.dpss` with the same signature
+  (core/schema/functions/signal_windows.json, module `signal.windows`), the same entry and operation
+  (mojolearn.signal.spectral.v1 operation 0) and the same body (signal/dpss.mojo). No alias.
+- Why: task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision D3 (Andrew, 2026-12-21: a function lives in
+  its SciPy module, no alias kept): SciPy's dpss is scipy.signal.windows.dpss (scipy/signal/windows/_windows.py:1971).
+  The 'dpss' window of get_window and the signal functions' window arguments is unchanged.
+- Verify: the function's own conformance cases and its test are keyed by the new path (signal.windows.dpss); the arm
+  coverage-signal-dpss-offdiag names it. Bits: none move (the same body). Recoverable at: `583bd0b0d7`. No patch: not
+  an experiment.
+
+## PUBLIC METHOD removed: ImportedProgram.io (2026-12-23, audit lane w683a)
+
+- What it was: `ImportedProgram.io()` (core/schema/nn_session.json, query 2020; autograd/session_member.mojo
+  `_Q_IMPORTED_IO`, which answered the slot's JSON text), the program's inputs and outputs as ONE JSON document
+  ({"inputs": [[name, shape, dtype], ...], "outputs": [...]}); Python's `inputs` / `outputs` attributes parsed it
+  (python_attributes_from), C++ had `io_json()`, R / Julia / MATLAB answered their `inputs` / `outputs` with its text.
+- Why: AGENTS.md "No duplicates": lane w683 (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design
+  1 item 1) added `io_layout` (query 2022), the same description as typed int64 (n, 12) rows and TEXT names, which
+  every language reads without a JSON parser; Design 1 deletes `io` with its last reader.
+- Now: `io_layout()` in every language; Python's `ImportedProgram.inputs` / `.outputs` are built from it
+  (python_layout_attributes; python_capi/mojolearn_capi/_runtime.py `_layout_attribute`) as lists of (name, shape,
+  dtype) tuples. The JSON text stays the slot's own, read by the named-input parse (`_io_names`). The catalog case
+  (capi/tests/member_cases_catalog_import.json) judges io_layout's MNIST-12 rows worked by hand.
+- Bits: none (no numeric output). Recoverable at: `2ad9d71309` (lane w683's head). No patch: not an experiment.
+## PUBLIC C ENTRY removed: mojolearn_dlpack_describe, MOJOLEARN_DLPACK_INFO_WORDS, the caller-filled mojolearn_device_array (2026-12-23, lanes w687 and w691; recorded by audit lane w691a)
+
+- What they were (all shipped with ABI 15 in 0.9.1): `mojolearn_dlpack_describe(managed, flags, descriptor, info)`
+  (capi root, src/capi/mojolearn_core_capi.mojo), which wrote a DLPack tensor's 22-word description (a host tensor's
+  `mojolearn_strided` descriptor, a CUDA / ROCm tensor's device record) and four info words
+  (`MOJOLEARN_DLPACK_INFO_WORDS`) for the caller to pass where an array goes; the public typedef
+  `mojolearn_device_array` (the caller-filled device record, `MOJOLEARN_LAYOUT_DEVICE` in its dtype word); verify's C
+  entry 23 (the describe slot of src/core/verify_c.mojo, `VerifyC4`); the per-language described types over them:
+  C++ `Input::dlpack(managed, versioned)`, Rust `Dlpack` / `Dlpack::describe`, Go `DLPack` / `DescribeDLPack`, Julia
+  `DLPackTensor(managed)`, Python `_dlpack_described`; each runtime's copy of the sizing call's dtype words.
+- Why (Andrew, 2026-12-23: the device hand-over is "done via the C ABI and managed inside Mojo code"; AGENTS.md "No
+  duplicates"): lane w687 made the DLPack tensor itself the one form an array takes (`MOJOLEARN_LAYOUT_DLPACK`, the
+  receiving entry describes it once, core/dlpack_in.mojo "THE DIRECT FORM"), so the caller-filled record left the
+  header; describe stayed only for a function's array, whose sizing call took no array address. Lane w691 gave
+  `mojolearn_function_call_form` the block's addresses (`arrays`, after `array_keys`), so the function call and its
+  sizing lower the tensor in the core too (`dlpack_lower_block`, `dlpack_lower_sizing`), and describe was a second way in.
+- Now: every array argument (X, y, sample_weight, a member call's block, `mojolearn_estimator_new_with_block`, a
+  function's array and its sizing call) takes the `DLManagedTensor *` with `MOJOLEARN_LAYOUT_DLPACK`
+  (`| MOJOLEARN_DLPACK_VERSIONED`, `| MOJOLEARN_ARRAY_INOUT`), rank 0 and shape NULL; each language's DLPack owner
+  goes as itself; a CPU tensor for tests is lent by the core (`mojolearn_dlpack_lend`, every language's `dlpack_lend`).
+  verify's DLPack lane (src/core/schema/verify_lanes.d/dlpack_in.json) gives the tensor in the direct form; its fault
+  arm coverage-dlpack-byte-offset-dropped patches core/dlpack_in.mojo `dlpack_describe`, the one reader.
+  docs/MIGRATION_0.9.2.md has the rows; CHANGELOG.md the lines.
+- Bits: none (the same description, made inside the entry). Recoverable at: `9f830b5be1^` (the device record) and
+  `bdfb2ce6f9^` (describe, its info words, verify entry 23). No patch: not an experiment.

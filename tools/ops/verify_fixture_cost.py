@@ -27,8 +27,9 @@ and flags a lane:
     python3 tools/ops/verify_fixture_cost.py --times smoke.log  rank by measured time (the C smoke's "verify lane ...
                                                                 ms <t>" lines, or verify --json's cells' "ns")
     python3 tools/ops/verify_fixture_cost.py --times report.json --slow [MS]
-                                                                the same, plus one SLOW line per lane over MS ms
-                                                                (default 2000, the CPU column's budget) and exit 4 when
+                                                                the same, plus one OVER BUDGET line per lane over MS ms
+                                                                (default the one budget, core/verify_documents.mojo
+                                                                VERIFY_TEST_BUDGET_NS: 10 s a test) and exit 4 when
                                                                 one is (a signal: the release columns record and print
                                                                 it, never fail on it: slow is not broken; shrink the
                                                                 fixture, never drop the lane); a fixture flag adds 1
@@ -665,22 +666,44 @@ def timed_lines(rows, times, top):
 
 
 #: lane verify-in-core (2026-12-08; Andrew: "if there are verification runs that are taking lots of time we are addressing
-#: those fixtures and fixing those verification tests"): the per-lane budget of `--slow` on the CPU column, in ms, and the
-#: exit code a lane over it gives (4: apart from a fixture flag's 1 and argparse's 2; both together give 5)
-SLOW_MS = 2000.0
+#: those fixtures and fixing those verification tests"): the per-lane budget of `--slow`, in ms, and the exit code a lane
+#: over it gives (4: apart from a fixture flag's 1 and argparse's 2; both together give 5). Lane w644 (Andrew,
+#: 2026-12-23): the budget is THE one copy, core/verify_documents.mojo VERIFY_TEST_BUDGET_NS, read from its one line by
+#: `budget_ns` below (10 s a test on the slowest device); was this tool's own 2000 ms, a second copy. Audit w644a: the
+#: reader lives HERE, in the column runner (tools/release_tool/base.py COLUMN_RUNNER), and tools/ops/verify_times.py
+#: (the times files, read after a run) takes it from here: verify_times.py is then read by no column's run and is in no
+#: key, so a change to how times are written re-runs nothing (the lane's first form had this tool import verify_times,
+#: which put the times writer into every column's key)
+BUDGET_SOURCE = Path("src") / "core" / "verify_documents.mojo"
+_BUDGET_LINE = re.compile(r"^comptime VERIFY_TEST_BUDGET_NS = (\d+)\s*$", re.M)
+
+
+def budget_ns(repo: Path = REPO) -> int:
+    """VERIFY_TEST_BUDGET_NS of core/verify_documents.mojo, read from its one line (a missing line is an error: the
+    budget is never assumed)."""
+    path = Path(repo) / BUDGET_SOURCE
+    m = _BUDGET_LINE.search(path.read_text())
+    if not m:
+        raise ValueError("%s holds no `comptime VERIFY_TEST_BUDGET_NS = <ns>` line" % path)
+    return int(m.group(1))
+
+
+BUDGET_NS = budget_ns()
+SLOW_MS = BUDGET_NS / 1e6
 RC_SLOW = 4
 
 
 def slow_lines(rows, times, budget_ms):
-    """One SLOW line per timed lane over `budget_ms`, slowest first, each with its declared cost row (what to shrink)."""
+    """One OVER BUDGET line per timed lane over `budget_ms`, slowest first, each with its declared cost row (what to
+    shrink). Lane w644: the word of the core's report and tools/ops/verify_times.py (was "SLOW")."""
     by_lane = {r["lane"]: r for r in rows}
     out = []
     for lane, ms in sorted(times.items(), key=lambda kv: -kv[1]):
         if ms <= budget_ms:
             break
         r = by_lane.get(lane)
-        out.append("SLOW %10.3f ms > %g ms  %s" % (ms, budget_ms, row_line(r) if r is not None
-                                                  else lane + " (not in this table)"))
+        out.append("OVER BUDGET %10.3f ms > %g ms  %s" % (ms, budget_ms, row_line(r) if r is not None
+                                                         else lane + " (not in this table)"))
     return out
 
 
@@ -696,7 +719,8 @@ def main(argv=None):
     ap.add_argument("--times", default="", help="a verify report (the C smoke's output, or verify --json's document): "
                                                 "rank the lanes by their measured time")
     ap.add_argument("--slow", type=float, nargs="?", const=SLOW_MS, default=None, metavar="MS",
-                    help="with --times: list every lane over MS milliseconds (default %g, the CPU column's budget) "
+                    help="with --times: list every lane over MS milliseconds (default %g, the one budget: "
+                         "core/verify_documents.mojo VERIFY_TEST_BUDGET_NS) "
                          "and exit %d when one is (a signal for the caller: tools/ops/core_verify_column.sh records "
                          "and prints it and never fails on it, slow is not broken; shrink the fixture, never drop "
                          "the lane)" % (SLOW_MS, RC_SLOW))

@@ -1,0 +1,11 @@
+--- a/autograd/sequential_admit.mojo
++++ b/autograd/sequential_admit.mojo
+@@ -2289,7 +2289,7 @@
+             if Int(s[10]) != left or (not one and (Int(s[7]) != left or Int(s[8]) != left)):
+                 raise _standalone_refused(cls, "padding must be the same on every side (Sequential's layer takes "
+                     + "one padding; give an integer)")
+-            args.append(_v_int(left))
++            args.append(_v_int(0))  # SABOTAGE w640b-standalone-padding-dropped: a standalone Conv2d's padding not read
+         args.append(_v_int(dl))
+         args.append(_v_int(Int(s[13])))
+         args.append(_v_bool(s[14] != 0.0))

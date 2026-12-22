@@ -56,6 +56,7 @@ from mojo_api.values import (
     MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, dtype_bytes,
     slot_lock, slot_unlock, slot_word,
 )
+from mojo_api.values import WritableMatrix  # lane w682c: an array the core writes in place, lent from a `mut` borrow
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
 # headers; were the core's modules and the C root itself, called in process)
 from mojo_api.capi_extern import (
@@ -158,6 +159,43 @@ def f32_vector(x: List[Float32]) -> MemberMatrix:
     return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), len(x), 0, MEMBER_F32)
 
 
+def writable_f32(mut x: List[Float32], rows: Int, cols: Int, name: String) raises -> WritableMatrix:
+    """`x` (row-major, `rows` x `cols`) lent to an array the core WRITES in place (lane w682c; mojo_api/values.mojo
+    `WritableMatrix`: an optimizer's params and grads), under the caller's MUTABLE borrow; read back from `x` after
+    the call. `f32_matrix`'s checks and given-empty rule."""
+    return WritableMatrix(lent_mutably=f32_matrix(x, rows, cols, name))
+
+
+def writable_vector(mut x: List[Float32]) -> WritableMatrix:
+    """`x` as a one-dimensional array the core WRITES in place (lane w682c; `f32_vector`'s rank-1 view), under the
+    caller's MUTABLE borrow."""
+    return WritableMatrix(lent_mutably=f32_vector(x))
+
+
+def writable_views(written: List[WritableMatrix]) -> List[MemberMatrix]:
+    """The MemberMatrix views of arrays lent writable (`writable_f32`), in order, for a call's array block or a
+    Member's held arrays (lane w682c). Once per such block per call."""
+    var views = List[MemberMatrix](capacity=len(written))
+    for k in range(len(written)):  # small-loop(the arrays of one block)
+        views.append(written[k].view)
+    return views^
+
+
+def f32_steps(x: List[Float32], rows: Int, steps: Int, features: Int, name: String) raises -> MemberMatrix:
+    """`x` of RANK 3 (row-major, `rows` x `steps` x `features`: a sequence estimator's (n, t, f), a spatial filter's
+    (n_epochs, n_channels, n_times)) as a host view for the caller's call: `rows` x (`steps` * `features`) with the
+    step count in the view's `steps` (capi/mojolearn_core.h MOJOLEARN_X_STEPS, sent in the call's flags by `_flags`).
+    Lane w620c: the generated methods of a rank-3 X call this (the Mojo API had no rank-3 form, so CSP, SPoC, Xdawn
+    and the recurrent estimators were reached only through `Member` by hand). f32_matrix's checks and given-empty
+    rule; one view, no copy."""
+    if steps < 1 or features < 0:
+        raise mojo_api_error(name + ": a rank-3 X needs steps >= 1 and features >= 0, got (" + String(rows) + ", "
+            + String(steps) + ", " + String(features) + ")")
+    var view = f32_matrix(x, rows, steps * features, name)
+    view.steps = steps
+    return view
+
+
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     """`y` (one int32 class code a row) as a host column view."""
     if len(y) != rows:
@@ -232,8 +270,12 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
 
 
 def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
-    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT)."""
-    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, CAPI_DTYPE_TEXT)
+    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT). An empty list of texts is
+    GIVEN and empty: a non-NULL address of no bytes (f32_matrix's given-empty rule; lane w675, item 3: it was 0, so
+    `set` of an empty list of str, or y=[], reached the core as a MISSING array, capi/mojolearn_core.h "A NULL array
+    is an absent optional one")."""
+    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else Int(UnsafePointer(to=packed)), rows, 1,
+                        CAPI_DTYPE_TEXT)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
@@ -715,7 +757,7 @@ struct Table(Movable):
 def notice_category_name(category: Int) -> String:
     """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
     UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
-    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning". The manifest's notice_categories
+    NumericProfileSpeedWarning, 8 FitFailedWarning, 9 OptimizeWarning; any other "Warning". The manifest's notice_categories
     (mojo_api/words_generated.mojo `category_word`, read from core/member_notice_text.mojo's one table): was a copy of
     that table in mojo_api/values.mojo."""
     return category_word(category)
@@ -919,6 +961,27 @@ struct NamedOutputs(Movable):
         self._need(name)
         return dir_f64(self.dir, self.result, name)
 
+    def into[dt: DType](self, name: String, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """Field `name`'s elements as `dtype_word` (MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64: the element type of
+        `dt`), row-major: copied from its stored bytes when it is stored so (no call), else converted ONCE by the core
+        (mojolearn_result_get with that dst dtype). Lane w660 (a keyworded method's answer, `Member.call_keyworded`):
+        one copy per read, nothing per element here; a TEXT field is refused in words."""
+        self._need(name)
+        var size = self._size(name)
+        if size[2] == CAPI_DTYPE_TEXT:
+            raise mojo_api_error("field '" + name + "' is text: read it with texts()")
+        var n = 0 if size[1] == CAPI_COLS_ZERO_WIDTH else size[0] * (size[1] if size[1] > 0 else 1)
+        var out = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
+        var nbytes = n * dtype_bytes(dtype_word)
+        var k = self._at(name)
+        if n > 0 and not (k >= 0 and size[2] == dtype_word and self.dir.copy_into(k, Int(out.unsafe_ptr()), nbytes)):
+            var key = c_text(name)
+            capi_check(mojolearn_result_get(self.result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), nbytes,
+                                            dtype_word, 0, 0, 0))
+            _ = len(key)
+        _ = len(out)  # (written through its pointer above: named after the call, AGENTS.md part 6)
+        return out^
+
     def _i64(self, name: String) raises -> List[Int64]:
         """Field `name`'s elements as int64: an int64 field copied from its stored bytes (no call), any other copied
         once by the core."""
@@ -978,6 +1041,40 @@ struct NamedOutputs(Movable):
     def bool_at(self, name: String) raises -> Bool:
         """A rank-0 field (an item of type "bool") as a Bool."""
         return self.f64_at(name) != 0.0
+
+
+struct NestedItem(Movable):
+    """ITEM i OF A LIST ANSWER (lane w664a, the manifest's "sequence_of": Sequential's `model[i]`, the generated
+    `__getitem__`): the call's RESULT, owned, and the item's path "<i>" in the core's nesting (core/result_store.mojo:
+    the root "" a LIST, each item "<i>" a TUPLE of its fields "<i>.0", "<i>.1", ...). Its fields are read by their place
+    in the item; nothing is copied until a field is read, and each read is the NamedOutputs read of that one field."""
+
+    var answer: NamedOutputs
+    var path: String
+
+    def __init__(out self, var answer: NamedOutputs, path: String):
+        self.answer = answer^
+        self.path = path.copy()
+
+    def field(self, k: Int) -> String:
+        """The RESULT name of the item's field `k` ("<i>.<k>")."""
+        return self.path + "." + String(k)
+
+    def count(self) raises -> Int:
+        """The item's field count (its TUPLE's length in "@nesting"), -1 when the core does not list it."""
+        return self.answer.count(self.path)
+
+    def text(self, k: Int) raises -> String:
+        """Field `k` as one text (a layer's name)."""
+        return self.answer.text(self.field(k))
+
+    def ints(self, k: Int) raises -> List[Int]:
+        """Field `k`'s elements as Int (a layer's integer arguments)."""
+        return self.answer.ints(self.field(k))
+
+    def f64(self, k: Int) raises -> List[Float64]:
+        """Field `k`'s elements as Float64 (a layer's float argument)."""
+        return self.answer.f64(self.field(k))
 
 
 struct CSRAnswer(Movable):
@@ -1321,6 +1418,60 @@ def _family_of(class_name: String) raises -> Int:
 # (lane mojo-link-c: `_dtype_bytes`, this file's copy of the dtype table, folded into mojo_api/values.mojo `dtype_bytes`,
 # the one table the conformance runner reads too; this copy answered 1 byte for I16, U16, U64, BOOL32, DATETIME,
 # DATETIME_F64 and an ESTIMATOR's handle word, so an attribute of those dtypes was read into a buffer too small for it)
+
+
+def _handles_field(fields: NamedOutputs, name: String) raises -> String:
+    """The int64 field holding a state RESULT's handles: the one "@handles" names (core/member_result.mojo
+    member_result_form), else the attribute's own name (ABI 10's rule). Once per attribute read."""
+    if fields.has(String("@handles")):
+        var named = fields.texts(String("@handles"))
+        if len(named) > 0 and named[0].byte_length() > 0:
+            return named[0].copy()
+    return name.copy()
+
+
+struct AttributeAnswer(Movable):
+    """A RESULT-VALUED attribute read once (Member.attribute_answer): `fields`, its fields by name (NamedOutputs'
+    readers: `names`, `f64`, `ints`, `text`, `count`), and, when the RESULT holds fitted estimators (its "family"
+    field), those NEW states, owned here until taken: `models()` how many, `model(k)` the k-th as a fitted Member the
+    caller owns. A state never taken is freed once when this value goes (lane w646, method parity)."""
+
+    var fields: NamedOutputs
+    var handles: List[Int64]
+    var families: List[Int64]
+
+    def __init__(out self, var fields: NamedOutputs, name: String) raises:
+        # (the two word fields from the RESULT's one read, no call: as Member.attribute_state reads them). Lane w646b
+        # audit: the handles are the int64 field "@handles" names (core/member_result.mojo member_result_form: the
+        # attribute's own field, else the ONE int64 / ESTIMATOR field beside "family"), as C++'s present() and Rust's
+        # attr reads take it; a RESULT with no "@handles" (form VALUE / FIELDS) holds no states
+        var handles = List[Int64]()
+        var families = List[Int64]()
+        if fields.has(String("family")) and fields.has(String("@handles")):
+            handles = fields._i64(_handles_field(fields, name))
+            families = fields._i64(String("family"))
+        self.fields = fields^
+        self.handles = handles^
+        self.families = families^
+
+    def __del__(deinit self):
+        for k in range(min(len(self.handles), len(self.families))):  # small-loop(the answer's states): untaken freed
+            if self.handles[k] != 0:
+                _ = mojolearn_member_free(Int(self.families[k]), Int(self.handles[k]))
+
+    def models(self) -> Int:
+        """How many fitted states the answer holds (0: none; a single estimator 1)."""
+        return min(len(self.handles), len(self.families))
+
+    def model(mut self, k: Int) raises -> Member:
+        """The k-th fitted state as a NEW Member the caller owns (taken once; a second take is refused in words)."""
+        if k < 0 or k >= self.models():
+            raise mojo_api_error("the attribute holds " + String(self.models()) + " fitted states, no item " + String(k))
+        var h = self.handles[k]
+        if h == 0:
+            raise mojo_api_error("fitted state " + String(k) + " of the attribute was already taken")
+        self.handles[k] = 0
+        return Member(family=Int(self.families[k]), minted=Int(h))
 
 
 struct StoredAttribute(Movable):
@@ -1788,6 +1939,21 @@ struct Member(Movable):
             return
         _ = self._call(operation, -1, x, y, weights, MemberMatrix())
 
+    def call_sized[dt: DType](mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                              weights: MemberMatrix, dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A ROWS method that takes y (and sample_weight) beside X (AdaBoost's staged_score: a query word over PREDICT
+        with y and the weights), or answers words of a dtype with no apply helper (int64: a forest's apply; y
+        `MemberMatrix()`): sized by the two-call protocol from X's rows x features and y's columns, then ONE call
+        with X, y and the weights, as `score` sends them, written whole by the core into the list as `dtype_word`
+        (MEMBER_F32 ...). Lane w646 (method parity; the generated form sent X only). One sizing call and one call per
+        call, nothing per element."""
+        var size = self.outputs(operation, query, x.rows, x.cols, y.cols if y.cols > 0 else 1)
+        var out = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill)
+        _ = self._call(operation, query, x, y, weights,
+                       MemberMatrix(Int(out.unsafe_ptr()) if len(out) > 0 else 0, size[0], size[1], dtype_word))
+        _ = len(out)  # (named after the call: AGENTS.md part 6)
+        return out^
+
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
         """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
         return self._call(operation, -1, x, y, MemberMatrix(), MemberMatrix())
@@ -1807,8 +1973,16 @@ struct Member(Movable):
         """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, which the
         core writes into a TEXT field of the call's RESULT (mojolearn_member_call_named, no dst). A numeric output is
         refused in words."""
-        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
-                                     List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        return self.predict_text(operation, x, List[String](), List[SchemaValue]())
+
+    def predict_text(mut self, operation: Int, x: MemberMatrix, keys: List[String],
+                     values: List[SchemaValue]) raises -> List[String]:
+        """`predict_text` with the method's KEYWORDS by name (audit w660a: a generated `<method>_text` form's optional
+        keyword arguments, as its `<method>` form takes them; none given: the call above, empty lists). The same one
+        mojolearn_member_call_named with a RESULT; the keywords are one more pointer pair in that call, nothing per
+        element."""
+        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(),
+                                     MemberMatrix())
         # (lane mojo-runner-fix: read through the answer's own readers, from its one read: `answer.result` passed as a
         # bare Int was its last use, so Mojo freed the RESULT before the read ran: "result ... is not a live result",
         # the smoke's text_labels_case; and two entry calls a field became none)
@@ -1850,12 +2024,16 @@ struct Member(Movable):
         takes only an attribute its schema declares assignable (IncrementalPCA.components_, KernelPCA.eigenvectors_,
         ...), refuses any other in Python's AttributeError words, a shape in ValueError's, a dtype in TypeError's, and
         copies the values (not kept). Once per assignment."""
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F64)
+        # (lane w675, item 3: f32_matrix's given-empty rule: an empty list is a non-NULL address of no elements, never
+        # the NULL the header reads as absent)
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+                            cols, MEMBER_F64)
         _ = len(values)  # read by the entry above (AGENTS.md part 6)
 
     def set_attribute(mut self, name: String, values: List[Float32], rows: Int, cols: Int) raises:
         """`set_attribute` of float32 values (the same entry; the core converts to the attribute's dtype once)."""
-        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F32)
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else Int(UnsafePointer(to=values)), rows,
+                            cols, MEMBER_F32)
         _ = len(values)
 
     def _set_attribute(mut self, name: String, data: Int, rows: Int, cols: Int, dtype: Int) raises:
@@ -2044,8 +2222,9 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         var answer = NamedOutputs(0.0, Int(out[0]))
-        # (lane fields-form: both word fields from the answer's one read, no call)
-        var handles = answer._i64(name)
+        # (lane fields-form: both word fields from the answer's one read, no call; lane w646b audit: the handles' field
+        # is the one "@handles" names, else the attribute's own, as AttributeAnswer and C++ / Rust read it)
+        var handles = answer._i64(_handles_field(answer, name))
         var families = answer._i64(String("family"))
         var take = 0 if item < 0 else item
         if take >= len(handles) or take >= len(families):
@@ -2066,6 +2245,14 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         return NamedOutputs(0.0, Int(out[0]))
+
+    def attribute_answer(self, name: String) raises -> AttributeAnswer:
+        """A RESULT-VALUED attribute (the schema's "result" attribute: a search's cv_results_ / best_params_, a
+        meta-estimator's estimator_ / estimators_) read ONCE (mojolearn_estimator_result): its fields by name and the
+        NEW fitted states it holds, owned by the answer until taken (AttributeAnswer). Lane w646 (method parity): as
+        Go's Model.AttributeResult, Rust's Estimator::attr_result and C++'s Model::attribute_result; was not offered in
+        Mojo. One C call and the RESULT's one read per call; nothing per element."""
+        return AttributeAnswer(self.attribute_result(name), name)
 
     def present(self, name: String) raises -> NamedOutputs:
         """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`
@@ -2606,6 +2793,36 @@ struct Member(Movable):
         return self._call_named(operation, query + 1 if query >= 0 else 0, x, y, weights, keys, values,
                                 List[MemberMatrix](), List[String](), List[MemberMatrix](), True)
 
+    def call_keyworded[dt: DType](mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix,
+                                  weights: MemberMatrix, keys: List[String], values: List[SchemaValue],
+                                  dtype_word: Int) raises -> List[Scalar[dt]]:
+        """A ROWS method called WITH ITS KEYWORDS (lane w660, method parity: a generated method form's optional keyword
+        arguments, `level`, `copy`, `lengths`, ...; was LEFT "its keywords ... are not offered"): ONE
+        mojolearn_member_call_named with the keywords, no dst and a RESULT (capi/mojolearn_core.h: a keyworded call
+        passes no dst and reads the RESULT; a keyword may size the answer), the method's first output read into the
+        list the form returns (`NamedOutputs.into`: as stored, or converted once by the core). Only a call given a
+        keyword comes here; the form's call without keywords is unchanged."""
+        var answer = self.call_result(operation, query, x, y, weights, keys, values)
+        return answer.into[dt](answer.name_at(0), dtype_word)
+
+    def score_keyworded(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                        keys: List[String], values: List[SchemaValue]) raises -> Float64:
+        """A SCORE called WITH ITS KEYWORDS (lane w660; an HMM's score(X, lengths)): ONE mojolearn_member_call_named
+        with the keywords, its value and a RESULT; the RESULT's first field when the core kept the number there, else
+        the value word (Go's scalarAs read). Only a call given a keyword comes here."""
+        var answer = self.call_result(operation, -1, x, y, weights, keys, values)
+        if answer.field_count() > 0:
+            return answer.f64_at(answer.name_at(0))
+        return answer.value
+
+    def score_keyworded(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix,
+                        keys: List[String], values: List[SchemaValue]) raises -> Float64:
+        """`score_keyworded` of a fit on TEXT labels with its y as TEXT (packed once, as `score_text` packs it)."""
+        var packed = text_labels(y)
+        var value = self.score_keyworded(operation, x, text_matrix(packed, len(y)), weights, keys, values)
+        _ = len(packed)  # read through y's view above
+        return value
+
     def fit_result(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int,
                    keys: List[String], values: List[SchemaValue]) raises -> NamedOutputs:
         """A FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width known only after the
@@ -2741,7 +2958,9 @@ struct Member(Movable):
         var dtypes = List[Int](length=n, fill=MEMBER_F64)
         var names = List[String](length=n, fill=String("y"))
         for i in range(n):  # small-loop(the samples: one address and one length each, no label touched)
-            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else 0)
+            # (lane w675, item 3: a sample with no label is GIVEN and empty, a non-NULL address of no elements; 0 is
+            # an absent entry, which the core refuses as a None item)
+            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else Int(UnsafePointer(to=sets[i])))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         var words = List[Int64]()
         var made = List[Int]()
@@ -2764,7 +2983,7 @@ struct Member(Movable):
             packed.append(text_labels(sets[i]))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         for i in range(n):  # small-loop(the addresses, after `packed` is full: no growth afterwards)
-            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else 0)
+            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else Int(UnsafePointer(to=packed[i])))
         var words = List[Int64]()
         var made = List[Int]()
         var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),
@@ -3296,4 +3515,99 @@ def query_int32(mut member: Member, operation: Int, query: Int, mut x: Table) ra
     var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
     var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
     _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
+    return out^
+
+
+# ---- lane w620c: the helpers above with a VIEW X (a rank-3 X, `f32_steps`: the generated methods of a rank-3 X call
+# these). The size is asked with the view's step count in the flags (MOJOLEARN_X_STEPS, `_flags`: a sequence's
+# per-step output is sized by its steps), the two-call protocol as the table helpers: once per call, outside every
+# loop; the view is the caller's List, which the caller names after the call.
+
+
+def _view_size(member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> Array[Int, 4]:
+    """[rows, columns, dtype, 0] of the dst of (`operation`, `query`: -1 none) for X the view `x` (its steps in the
+    flags: mojolearn_member_outputs)."""
+    var words = Array[Int, 4](fill=0)
+    member._output_words(operation, _flags(query, x), x.rows, x.cols, 1, words)
+    return words^
+
+
+def apply_float32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Float32]:
+    """`apply_float32` of a view X (a rank-3 X: `f32_steps`)."""
+    var size = _view_size(member, operation, -1, x)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, x, out_matrix(out, size[0], size[1], MEMBER_F32))
+    return out^
+
+
+def apply_float64(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Float64]:
+    """`apply_float64` of a view X."""
+    var size = _view_size(member, operation, -1, x)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, x, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def apply_int32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[Int32]:
+    """`apply_int32` of a view X (one int32 a row)."""
+    var out = List[Int32](length=x.rows, fill=-1)
+    _ = member.apply(operation, x, out_matrix(out, x.rows, 1, MEMBER_I32))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Float32]:
+    """`query_float32` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Float64]:
+    """`query_float64` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def list_float32(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[List[Float32]]:
+    """`list_float32` of a view X (one float32 List per output, written by the core straight into it)."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float32]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float32(member, operation, x))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float32](unsafe_uninit_length=x.rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], x.rows, counts[j], MEMBER_F32))
+    member.call_list(operation, x, counts, dsts)
+    _ = len(out)  # the dsts point into out's Lists
+    return out^
+
+
+def list_float64(mut member: Member, operation: Int, x: MemberMatrix) raises -> List[List[Float64]]:
+    """`list_float32` of a view X for a float64 output."""
+    var counts = member.list_counts(operation)
+    var out = List[List[Float64]](capacity=max(len(counts), 1))
+    if len(counts) == 0:
+        out.append(apply_float64(member, operation, x))
+        return out^
+    for j in range(len(counts)):  # small-loop(the fit's outputs: one List each, written whole by the core)
+        out.append(List[Float64](unsafe_uninit_length=x.rows * counts[j]))
+    var dsts = List[MemberMatrix](capacity=len(counts))
+    for j in range(len(counts)):  # small-loop(the fit's outputs)
+        dsts.append(out_matrix(out[j], x.rows, counts[j], MEMBER_F64))
+    member.call_list(operation, x, counts, dsts)
+    _ = len(out)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, x: MemberMatrix) raises -> List[Int32]:
+    """`query_int32` of a view X."""
+    var size = _view_size(member, operation, query, x)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, x, out_matrix(out, size[0], size[1], MEMBER_I32), query)
     return out^

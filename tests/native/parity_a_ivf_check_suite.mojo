@@ -50,7 +50,7 @@ def _index() raises -> IVFIndex:
 
 def _round_trip() raises:
     var index = _index()
-    var back = IVFIndex.load(index.save())
+    var back = IVFIndex.load(index.save_bytes())
     require(same_f32(back.centers_(), index.centers_()), "centers_ differ after load")
     require(same_f32(back.center_norms_(), index.center_norms_()), "center_norms_ differ after load")
     require(_same64(back.list_offsets_(), index.list_offsets_()), "list_offsets_ differ after load")
@@ -65,7 +65,7 @@ def _round_trip() raises:
 
 def _saved_search() raises:
     var index = _index()
-    var back = IVFIndex.load(index.save())
+    var back = IVFIndex.load(index.save_bytes())
     var q = _rows(5, 0)
     var a = index.search(q, 5, 4)
     var b = back.search(q, 5, 4)

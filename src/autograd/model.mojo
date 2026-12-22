@@ -42,6 +42,7 @@ from autograd.layers import NeuralRules, layer_norm
 from autograd.data import gather_epoch, gather_epoch_fits
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model_ops import OP_AGM_INIT_UNIFORM, OP_AGM_ROW_ARGMAX, OP_AGM_THRESHOLD, OP_AGM_SEG_ARGMAX
+from autograd.model_ops import OP_AGM_INIT_NORMAL  # lane w640 (S5): nn.Embedding's N(0, 1)
 from autograd.model_ops import agm_next_token_launch  # lane p090n-bytelm
 from core.cast_in import CAST_KIND_SIGNED, CastIn
 from autograd.cast_ops import gather_labels_device, upload_cast, upload_cast_i32, validation_codes
@@ -56,7 +57,7 @@ from autograd.rankn_api import RankNRules, rn_as_shape, rn_dims, rn_resolve, rn_
 # Lane neural-blocks (2026-11-22): the neural building blocks (codes 32..41) and the version-2 backward rules
 from autograd.model_blocks import (
     LAYER_MULTIPLY, LAYER_RECURRENT, LAYER_PROJECTED_LSTM, ModelRules, block_forward, block_init_bounds, block_param_sizes, block_reads,
-    block_shape, bn_state, is_block, BLOCK_INIT_S4D,
+    block_shape, bn_state, is_block, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
 )
 # lm_head (lane neural-blocks-3-lm): the token cross-entropy's head layer and its fused loss
 from autograd.model_blocks import LAYER_LM_HEAD, block_lm_head_loss, _x
@@ -466,6 +467,11 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
+            # lane w696: LayerNorm's weight and bias are trained parameters (torch.nn.LayerNorm's elementwise affine),
+            # so a model of LayerNorm layers has something to train, as torch's nn.Sequential(nn.LayerNorm(d)) does;
+            # the refusal below stays for a model with no trained parameter (activations only). The optimizer cases
+            # of lane w600a (member_cases_w600.json) start from one LayerNorm's known weights (1, 0) and were refused
+            has_linear = True
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -497,10 +503,34 @@ def _arg(prog: List[Int], base: Int, k: Int) -> Int:
     return prog[base + 1 + k]
 
 
+# lane w640 (S3, PyTorch's dilation on Sequential.conv1d / conv2d): the sixth argument of a conv1d / conv2d record
+# is groups | (dilation - 1) << CONV_DILATION_SHIFT (the transposed 3-D convolution's own packing,
+# autograd/sequential_admit.mojo, puts groups above dilation); a record written before dilation (dilation 1) has
+# nothing above the groups, so its words, and the model's bits, are unchanged. Read once per layer at parse and at
+# each layer's launch (never per element).
+comptime CONV_DILATION_SHIFT = 21
+comptime CONV_GROUPS_MASK = (1 << CONV_DILATION_SHIFT) - 1
+
+
+def conv_word_groups(word: Int) -> Int:
+    """The channel groups of a conv1d / conv2d record's sixth argument (0, the encoding before groups, read as 1)."""
+    return max(1, word & CONV_GROUPS_MASK)
+
+
+def conv_word_dilation(word: Int) -> Int:
+    """The tap spacing of a conv1d / conv2d record's sixth argument (1 when nothing is above the groups)."""
+    return 1 + (word >> CONV_DILATION_SHIFT)
+
+
 def conv_groups(spec: ModelSpec, i: Int) -> Int:
     """Layer i's (a Conv2d) channel groups: its sixth argument, 0 (the
     encoding before groups) read as 1."""
-    return max(1, spec.xargs[SPEC2_ARGS * i + 5])
+    return conv_word_groups(spec.xargs[SPEC2_ARGS * i + 5])
+
+
+def conv_dilation(spec: ModelSpec, i: Int) -> Int:
+    """Layer i's (a Conv1d / Conv2d) spacing between kernel taps (PyTorch's dilation)."""
+    return conv_word_dilation(spec.xargs[SPEC2_ARGS * i + 5])
 
 
 def conv_in_per_group(spec: ModelSpec, i: Int) -> Int:
@@ -569,6 +599,7 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 raise Error(_layer_name(i) + " (LayerNorm): epsilon must be positive")
             p_off = off
             off += 2 * width
+            has_linear = True  # lane w696: trained parameters (weight, bias), as in `parse_model` above
         elif k == LAYER_DROPOUT:
             if not (f >= Float32(0) and f < Float32(1)):
                 raise Error(_layer_name(i) + " (Dropout): the drop probability must be in [0, 1)")
@@ -618,21 +649,26 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             var ks: Int
             var st: Int
             var pad: Int
+            # the window's extent: dilation (kernel_size - 1) + 1 (PyTorch's Conv2d output size); a pool's is its
+            # kernel_size
+            var span: Int
             if k == LAYER_CONV2D:
                 ch = a0
                 ks = a1
                 st = _arg(prog, base, 2)
                 pad = _arg(prog, base, 3)
                 var bias = _arg(prog, base, 4)
-                var groups = max(1, _arg(prog, base, 5))
-                if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1):
-                    raise Error(_layer_name(i) + " (Conv2d): out_channels, kernel_size and stride must be "
-                                + "positive, padding >= 0 and bias 0 or 1")
+                var groups = conv_word_groups(_arg(prog, base, 5))
+                var dil = conv_word_dilation(_arg(prog, base, 5))
+                if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1) or _arg(prog, base, 5) < 0:
+                    raise Error(_layer_name(i) + " (Conv2d): out_channels, kernel_size, stride and dilation must "
+                                + "be positive, padding >= 0 and bias 0 or 1")
                 if c % groups != 0 or ch % groups != 0:
                     raise Error(_layer_name(i) + " (Conv2d): groups must divide the input channels and "
                                 + "out_channels")
                 p_off = off
                 off += ch * (c // groups) * ks * ks + (ch if bias == 1 else 0)
+                span = dil * (ks - 1) + 1
             else:
                 ch = c
                 ks = a0
@@ -640,9 +676,10 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 pad = 0
                 if ks < 1 or st < 1:
                     raise Error(_layer_name(i) + " (pooling): kernel_size and stride must be positive")
-            var oh = (h + 2 * pad - ks) // st + 1
-            var ow = (w + 2 * pad - ks) // st + 1
-            if h + 2 * pad < ks or w + 2 * pad < ks or oh < 1 or ow < 1:
+                span = ks
+            var oh = (h + 2 * pad - span) // st + 1
+            var ow = (w + 2 * pad - span) // st + 1
+            if h + 2 * pad < span or w + 2 * pad < span or oh < 1 or ow < 1:
                 raise Error(_layer_name(i) + ": the kernel is larger than the (padded) input")
             var cd = List[Int]()
             cd.append(ch)
@@ -665,30 +702,36 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
                 var ks: Int
                 var st: Int
                 var pad = _arg(prog, base, 2)
+                # the window's extent (conv2d's note above)
+                var span: Int
                 if k == LAYER_CONV1D:
                     ch = a0
                     ks = a1
                     st = pad
                     pad = _arg(prog, base, 3)
                     var bias = _arg(prog, base, 4)
-                    var groups = max(1, _arg(prog, base, 5))
-                    if ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1):
-                        raise Error(_layer_name(i) + " (Conv1d): out_channels, kernel_size and stride must be "
-                                    + "positive, padding >= 0 and bias 0 or 1")
+                    var groups = conv_word_groups(_arg(prog, base, 5))
+                    var dil = conv_word_dilation(_arg(prog, base, 5))
+                    if (ch < 1 or ks < 1 or st < 1 or pad < 0 or (bias != 0 and bias != 1)
+                            or _arg(prog, base, 5) < 0):
+                        raise Error(_layer_name(i) + " (Conv1d): out_channels, kernel_size, stride and dilation "
+                                    + "must be positive, padding >= 0 and bias 0 or 1")
                     if c % groups != 0 or ch % groups != 0:
                         raise Error(_layer_name(i) + " (Conv1d): groups must divide the input channels and "
                                     + "out_channels")
                     p_off = off
                     off += ch * (c // groups) * ks + (ch if bias == 1 else 0)
+                    span = dil * (ks - 1) + 1
                 else:
                     ks = a0
                     st = a1
                     if ks < 1 or st < 1 or pad < 0 or 2 * pad > ks:
                         raise Error(_layer_name(i) + " (pooling): kernel_size and stride must be positive and "
                                     + "padding between 0 and kernel_size / 2")
-                if length + 2 * pad < ks:
+                    span = ks
+                if length + 2 * pad < span:
                     raise Error(_layer_name(i) + ": the kernel is longer than the (padded) input")
-                ol = (length + 2 * pad - ks) // st + 1
+                ol = (length + 2 * pad - span) // st + 1
             var cd = List[Int]()
             cd.append(ch)
             cd.append(ol)
@@ -869,7 +912,7 @@ struct FitConfig(Copyable, Movable):
     # lane mixed-precision: compile's autocast and GradScaler options (autograd/amp.mojo NN_AMP_MARK; off when
     # absent), read once a fit where the loop's instance is chosen (_dispatch_fit_state)
     var amp: AmpConfig
-    # lane w600a (S2): compile(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
+    # lane w600a (S2): configure(weight=)'s per-class weights (torch's CrossEntropyLoss / NLLLoss weight), one float32 a
     # class in classes_' order; empty without weight (the unweighted loss, unchanged). Read once a fit by
     # model_fit_setup; uploaded once a fit (`class_weight_dev`, the device or host executor's words), never per batch
     var class_weight: List[Float32]
@@ -983,7 +1026,7 @@ def check_fit(spec: ModelSpec, cfg: FitConfig, N: Int) raises:
                 cfg.huber_delta == Float32(0) or cfg.huber_delta == Float32(1)
                 or cfg.huber_delta == Float32(2) or cfg.huber_delta == Float32(3)
             ):
-                raise Error("model fit: the poisson_nll variant word is damaged; call compile again")
+                raise Error("model fit: the poisson_nll variant word is damaged; call configure again")
             ls_check_param(_elem_kind_p090n(cfg), cfg.huber_delta)
     # nn-losses begin
     if cfg.reduction != REDUCTION_MEAN and cfg.reduction != REDUCTION_SUM and cfg.reduction != REDUCTION_BATCHMEAN:
@@ -1092,43 +1135,61 @@ def _init_uniform[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64,
     ex.launch[OP_AGM_INIT_UNIFORM](a, n)
 
 
+@always_inline
+def model_fan_in_bound(fan_in: Int) -> Float32:
+    """PyTorch's default bound of nn.Linear's and the convolutions' weight AND bias, 1 / sqrt(fan_in)
+    (reset_parameters: kaiming_uniform_(weight, a=sqrt(5)) is U(+-sqrt(6 / ((1 + 5) fan_in))) = U(+-1 / sqrt(fan_in)),
+    the bias U(+-1 / sqrt(fan_in)); torch/nn/modules/linear.py:117-128, conv.py:182-195), pinned float32 operations.
+    Lane w640 (S5): was Glorot's sqrt(6 / (fan_in + fan_out)). Once per layer at initialisation."""
+    return ftz(identical_div(Float32(1), ftz(identical_sqrt(Float32(fan_in)))))
+
+
+def _init_normal[E: Exec](mut ex: E, dst: FP, n: Int, first: Int, seed: UInt64, std: Float32) raises:
+    """n seeded standard normal draws times `std` (OP_AGM_INIT_NORMAL) at flat parameter positions first .. first + n
+    (lane w640, S5: nn.Embedding's N(0, 1)). Once per tensor at initialisation."""
+    var a = Args()
+    a.p0 = dst
+    a.i2 = first
+    a.i3 = Int(seed & UInt64(0xFFFF))
+    a.i4 = Int((seed >> 16) & UInt64(0xFFFF))
+    a.i5 = Int((seed >> 32) & UInt64(0xFFFF))
+    a.i6 = Int((seed >> 48) & UInt64(0xFFFF))
+    a.f0 = std
+    ex.launch[OP_AGM_INIT_NORMAL](a, n)
+
+
 def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) raises:
-    """Initialise every parameter on the executor from the seed: a Linear
-    layer's weight and bias uniform in [-b, b], b = sqrt(6 / (in + out))
-    (Glorot uniform, scikit-learn's MLP bound); LayerNorm weight 1, bias 0."""
+    """Initialise every parameter on the executor from the seed, as PyTorch's modules initialise themselves (lane
+    w640, S5; was Glorot's bound): a Linear layer's and a convolution's weight and bias uniform in [-b, b],
+    b = 1 / sqrt(fan_in) (`model_fan_in_bound`); LayerNorm weight 1, bias 0; every block layer by its own rule
+    (block_init_bounds: an embedding N(0, 1), batch norm's constants, the recurrent layers' 1 / sqrt(hidden))."""
     for i in range(spec.n_layers()):  # driver-loop: over layers
         var k = spec.kinds[i]
         var off = spec.param_off[i]
         if k == LAYER_LINEAR:
             var fi = spec.in_width[i]
             var fo = spec.arg0[i]
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fi + fo)))))
             var n = fi * fo + (fo if spec.arg1[i] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(fi))
         elif k == LAYER_LAYER_NORM:
             var w = spec.in_width[i]
             _fill(ex, P + off, w, Float32(1))
             _fill(ex, P + off + w, w, Float32(0))
         elif k == LAYER_CONV2D:
-            # Glorot uniform over the receptive field: fan_in = C kh kw,
-            # fan_out = out_channels kh kw; the bias from the same draw, as Linear
+            # fan_in = C / groups kh kw, the weight's second dimension times the window; the bias from the same
+            # draw with the same bound, as PyTorch's _ConvNd.reset_parameters
             var oc = spec.arg0[i]
             var ks = spec.arg1[i]
-            # (with groups: fan_in = C / groups kh kw, the weight's second dimension)
             var c = conv_in_per_group(spec, i)
-            var fan = c * ks * ks + oc * ks * ks
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks * ks))
         elif k == LAYER_CONV1D:
-            # conv2d's rule over a length-ks receptive field
+            # conv2d's rule over a length-ks window
             var oc = spec.arg0[i]
             var ks = spec.arg1[i]
             var c = conv_in_per_group(spec, i)
-            var fan = c * ks + oc * ks
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
             var n = oc * c * ks + (oc if spec.xargs[SPEC2_ARGS * i + 4] == 1 else 0)
-            _init_uniform(ex, P + off, n, off, seed, bound)
+            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(c * ks))
         elif is_block(k) and off >= 0 and is_nn_block_kind(k):
             # p090n-blocks: a block kind's packed weights, gaps zero, each piece by its block's rule
             nbk_init(ex, k, spec.xargs, i, spec.in_shape[i], P, off, seed)
@@ -1144,6 +1205,9 @@ def model_init_params[E: Exec](mut ex: E, spec: ModelSpec, P: FP, seed: UInt64) 
                     sa.p0 = P + o
                     sa.i0 = spec.xargs[SPEC2_ARGS * i]
                     ex.launch[OP_SSM_S4D_INIT](sa, sizes[j])
+                elif bounds[j] == BLOCK_INIT_NORMAL:
+                    # lane w640 (S5): PyTorch's nn.Embedding weight, N(0, 1)
+                    _init_normal(ex, P + o, sizes[j], o, seed, Float32(1))
                 elif bounds[j] < Float32(0):
                     _fill(ex, P + o, sizes[j], -bounds[j] - Float32(1))
                 else:
@@ -2017,9 +2081,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 var b2 = _param(tape, ex, P, Gr, off + oc * c * ks * ks, 1, oc, train)
                 var b1 = tape.view_nd(ex, b2, rn_shape(bd, "model"))
                 h = rankn_conv2d(tape, ex, h, w4, Optional[Tensor](b1), spec.xargs[xa + 2], spec.xargs[xa + 3],
-                                 groups)
+                                 groups, conv_dilation(spec, i))
             else:
-                h = rankn_conv2d(tape, ex, h, w4, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+                h = rankn_conv2d(tape, ex, h, w4, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups,
+                                 conv_dilation(spec, i))
         elif k == LAYER_MAXPOOL2D:
             h = rankn_max_pool2d(tape, ex, h, spec.arg0[i], spec.arg1[i])
         elif k == LAYER_AVGPOOL2D:
@@ -2042,9 +2107,10 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 var b2 = _param(tape, ex, P, Gr, off + oc * c * ks, 1, oc, train)
                 var b1 = tape.view_nd(ex, b2, rn_shape(bd, "model"))
                 h = rankn_conv1d(tape, ex, h, w3, Optional[Tensor](b1), spec.xargs[xa + 2], spec.xargs[xa + 3],
-                                 groups)
+                                 groups, conv_dilation(spec, i))
             else:
-                h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+                h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups,
+                                 conv_dilation(spec, i))
         elif k == LAYER_MAXPOOL1D:
             h = rankn_max_pool1d(tape, ex, h, spec.arg0[i], spec.arg1[i], spec.xargs[xa + 2])
         elif k == LAYER_AVGPOOL1D:
@@ -2296,7 +2362,7 @@ def model_loss[E: Exec](
             # target holds the (B, 1) codes as float values
             if cfg.masked or len(cfg.class_weight) > 0:
                 # lane w600a (merging w601a): ignore_index (its class dropped, its rows' codes -1:
-                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or compile(weight=) (one weight a class of
+                # autograd/nn_losses3.mojo nn_ignore_class_drop) and / or configure(weight=) (one weight a class of
                 # classes_, the ignored label no class, so no entry to drop): THE ONE class-code cross-entropy body,
                 # torch's weighted mean over the kept targets (NaN when their weights sum to 0). One length test a
                 # call for every other fit; the default keeps softmax_cross_entropy (the same row body, one launch
@@ -2451,7 +2517,7 @@ comptime FS_PL_BEST = 13   # the best monitored loss (float64 bits)
 comptime FS_PL_BAD = 14    # epochs without improvement
 comptime FS_PL_COOL = 15   # cooldown epochs left
 # lane stream-fits (2026-11-25): a streamed fit's batch source part (autograd/batch_source.mojo source_part_store:
-# the consumed position and the source's binding words, SOURCE_PART_WORDS words), so save_checkpoint and a resume
+# the consumed position and the source's binding words, SOURCE_PART_WORDS words), so Sequential.save and a resume
 # in a fresh process continue on the same next batch; all 0 after a fit on arrays
 comptime FS_SOURCE = 16
 # lane mixed-precision (2026-12-07): the GradScaler's state of a fit compiled with grad_scaler=True (autograd/amp.mojo
@@ -2756,7 +2822,7 @@ def _dispatch_planned_fit_state[E: Exec, streamed: Bool = False, stepped: Bool =
     if cfg_in.amp.on():
         # lane mixed-precision2: the planned instances have no AMP form (their shard waves run the float32 topology)
         raise Error("NotImplementedError: autocast and grad_scaler train without devices= and checkpoint_every=: "
-                    + "compile without them or fit without the plan")
+                    + "configure without them or fit without the plan")
     if cfg_in.opt.kind == NN_OPT_ADAFACTOR:
         if cfg_in.groups.on():
             return _model_fit_state[E, True, streamed, True, stepped, True](
@@ -3574,10 +3640,11 @@ def _model_fit_state[
     var weighted = len(cfg.class_weight) > 0
     if weighted:
         if (cfg.loss != LOSS_CROSS_ENTROPY and cfg.loss != LOSS_NLL) or cfg.target != TARGET_CODES:
-            raise Error("ValueError: Sequential.fit: compile(weight=) weights the classes of cross_entropy or nll "
+            # (lane w650: the weight is the loss object's, CrossEntropyLoss(weight=) / NLLLoss(weight=); the texts only)
+            raise Error("ValueError: Sequential.fit: a loss weight= weights the classes of CrossEntropyLoss or NLLLoss "
                         + "on class labels (one label a sample)")
         if len(cfg.class_weight) != spec.out_features():
-            raise Error("ValueError: Sequential.fit: compile(weight=) holds " + String(len(cfg.class_weight))
+            raise Error("ValueError: Sequential.fit: the loss's weight= holds " + String(len(cfg.class_weight))
                         + " weights; the model scores " + String(spec.out_features()) + " classes (one weight a "
                         + "class, as torch's weight)")
     # lane w600a (merging w601a): cross_entropy keeps its code and its class-code target, and model_loss runs the ONE
@@ -4168,7 +4235,7 @@ def _model_fit_state[
                             + "is a mean over its valid rows, not its rows; fit without devices")
             if len(cfg.class_weight) > 0:
                 # lane w600a (S2): a weighted mean divides by the kept targets' weights, not the rows
-                raise Error("ValueError: Sequential.fit(devices=): compile(weight=) makes a shard's loss a mean over "
+                raise Error("ValueError: Sequential.fit(devices=): a loss weight= makes a shard's loss a mean over "
                             + "its targets' weights, not its rows; fit without devices")
             # audit-dist (2026-12-07): token_cross_entropy compiled with ignore_index is a mean over the tokens that
             # are not ignored (autograd/lm_head_ignore.mojo), so a shard's weight is not its rows / B either

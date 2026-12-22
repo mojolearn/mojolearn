@@ -288,6 +288,28 @@ def test_several_files_one_module_and_a_path_twice(repo):
     assert any("module is the public module" in x for x in gen._PROBLEMS)
 
 
+def test_a_frozen_form_holds_every_function_s_arguments_after_its_first():
+    """lane w656 (T9): a file's "frozen" (FILE_KEYS' note) holds the names every function takes after its first; a
+    function whose signature differs, an unknown key, an empty holds list or a top-level module is refused."""
+    def doc(holds, sigs, module="stats.norm", **extra):
+        frozen = dict({"holds": holds, "doc": "A frozen normal distribution."}, **extra)
+        return {"module": module, "frozen": frozen,
+                "functions": [{"name": "f%d" % k, "signature": s} for k, s in enumerate(sigs)]}
+    good_sigs = [["x", "loc", "scale", "*", "device"], ["q", "loc", "scale", "*", "device"]]
+    del gen._PROBLEMS[:]
+    assert fn.frozen_problems(gen, doc(["loc", "scale", "device"], good_sigs), "w") == ["loc", "scale", "device"]
+    assert gen._PROBLEMS == []
+    assert fn.frozen_problems(gen, {"module": "m", "functions": []}, "w") is None
+    for bad, want in ((doc(["loc", "device"], good_sigs), "signature after its first argument"),
+                      (doc(["loc", "scale", "device"], good_sigs, extra_key=1), "extra_key"),
+                      (doc([], good_sigs), "nonempty list"),
+                      (doc(["loc", "scale", "device"], good_sigs, module=""), "top-level module")):
+        del gen._PROBLEMS[:]
+        fn.frozen_problems(gen, bad, "w")
+        assert any(want in x for x in gen._PROBLEMS), (want, gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+
+
 def test_table_emission(repo):
     f = good()
     f["params"] = [value(pack={"int": 1}, value="int", default=2, kind_texts=["", "x", "x", "x", "x"])]
@@ -610,6 +632,21 @@ def test_f0_audit_keys_and_ranks(repo):
     assert fn.shape_dims("[a,b,c,d,e,f,g,h,i]") is None and fn.shape_dims("[a,b,c,d,e,f,g,h]")[0] == 8
 
 
+def test_w682a_overwrite_array(repo):
+    # lane w682a (nn.init's tensor): an inplace array the entry writes whole is emitted with `overwrite`, which the
+    # core reads to lend a buffer without converting the caller's values in (core/function_call.mojo)
+    f = wide(arrays=[wide()["arrays"][0], dict(wide()["arrays"][1], overwrite=True)])
+    ok, found = checked(f)
+    assert ok and found == [], found
+    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+    assert "    a1.inplace = True" in layout and "    a1.overwrite = True" in layout
+    assert "    a0.overwrite = True" not in layout
+    # lane w682b: the manifest carries it for the adapters that lend a fresh buffer (R, MATLAB, Lean: nothing copied
+    # in for an overwrite array, one copy for any other in-place array); absent on every other array
+    m = fn.manifest_function(gen, f)
+    assert m["arrays"][1].get("overwrite") is True and "overwrite" not in m["arrays"][0]
+
+
 WIDE_RULE_ZERO = [
     ("when on no param", {"outputs": [dict(wide()["outputs"][0], when={"int": 6, "equals": 0})]},
      "when reads int 6, which no param packs"),
@@ -629,6 +666,12 @@ WIDE_RULE_ZERO = [
     ("cast_from without cast", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], inplace=None,
                                                                       cast_from=["F32"])]},
      "cast_from goes with cast"),
+    # (lane w682a: "overwrite" only on one required inplace array, which the entry always writes whole)
+    ("overwrite without inplace", {"arrays": [dict(wide()["arrays"][0], overwrite=True), wide()["arrays"][1]]},
+     "overwrite takes true, on an inplace array"),
+    ("overwrite optional", {"arrays": [wide()["arrays"][0], dict(wide()["arrays"][1], overwrite=True,
+                                                                 optional=True)]},
+     "an overwrite array is one required array"),
     ("array bound symbol", {"outputs": [dict(wide()["outputs"][0], bound="b // 2 + 1")]},
      "names its shape's first symbol"),
     ("rank above 8", {"arrays": [dict(wide()["arrays"][0], shape="[b,h,w,b,h,w,b,h,w]"), wide()["arrays"][1]]},
@@ -774,23 +817,15 @@ def test_w2_entry_result_and_any_rank(repo):
     assert any("gives rank_pack and extents_pack" in x for x in checked(lone)[1])
 
 
-def test_genfix4_per_item_names_a_keys_output(repo):
-    # lane GENFIX4 (lane hdf5 W2, read_h5ad): per_item naming an earlier entry TEXT data output is one RESULT field per
-    # key, named by the key, each in its own dtype; no FunctionOutputSpec.per_item line; manifest "fields_by_key"
+def test_per_item_names_an_array_list_only(repo):
+    # lane w630a (2026-12-23): the genfix4 "fields by key" form (per_item naming an earlier entry TEXT output, whose one
+    # row was read_h5ad's `elements`) is deleted with that row (read_h5ad answers a SingleCellData, task L7): such a
+    # per_item is refused, and no manifest output carries "fields_by_key"
     keys = {"name": "keys", "kind": "data", "entry": True, "dtype": "TEXT", "shape": "[...]"}
     fields = {"name": "elements", "kind": "data", "entry": True, "per_item": "keys", "dtype": "as_item"}
-    f = entry_fn(outputs=[keys, fields])
-    ok, found = checked(f)
-    assert ok and found == [], found
-    layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
-    assert not any(".per_item" in x for x in layout)
-    assert '    var o1 = FunctionOutputSpec(String("elements"), 2, -1, FUNCTION_RANK_ANY, -1)' in layout
-    m = fn.manifest_function(gen, f)["outputs"][1]
-    assert m["fields_by_key"] == "keys" and "per_item" not in m
-    # the keys output must come first, and the per-key output is entry, as_item, with no shape
-    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[fields, keys]))[1])
-    assert any("per_item naming a keys output" in x
-               for x in checked(entry_fn(outputs=[keys, dict(fields, shape="[...]")]))[1])
+    assert any("per_item names an ARRAY LIST" in x for x in checked(entry_fn(outputs=[keys, fields]))[1])
+    m = fn.manifest_function(gen, entry_fn(outputs=[keys]))["outputs"][0]
+    assert "fields_by_key" not in m
 
 
 def test_genfix_entry_decided_dtype(repo):

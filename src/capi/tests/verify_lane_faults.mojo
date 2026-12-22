@@ -232,6 +232,141 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-compile-class-weight.ignore")
 
 
+def test_sequential_configure_objects() raises:
+    # lane w650 (S6; core/schema/verify_lanes.d/nn_sequential_configure_objects.json): Sequential.configure's loss,
+    # optimizer and schedule objects; arm of native_faults.checks block coverage-c-w650 (w650_loss_reduction_dropped)
+    _matched("identity.sequential-configure-objects.mse-sum")
+    _matched("identity.sequential-configure-objects.huber-delta")
+    _matched("identity.sequential-configure-objects.smooth-l1-beta")
+    _matched("identity.sequential-configure-objects.l1-sum")
+    _matched("identity.sequential-configure-objects.mse-size-average-false")  # audit w673
+    _matched("identity.sequential-configure-objects.sgd-step")
+    # lane w701 (arm w701_optim2_rate_doubled)
+    _matched("identity.sequential-configure-objects.radam-step")
+    _matched("identity.sequential-configure-objects.adadelta-step")
+
+
+def test_optim_task_o() raises:
+    # lane w655 (task O; core/schema/verify_lanes.d/nn_optim_task_o.json): the sequence optimizers' maximize, Adam's
+    # decoupled_weight_decay and OneCycleLR's three phases, each answer worked by hand; arms of native_faults.checks
+    # block coverage-c-w655 (w655_maximize_not_negated, w655_adam_decoupled_dropped,
+    # w655_one_cycle_three_phase_dropped)
+    _matched("identity.optim-maximize.rmsprop-centered")
+    _matched("identity.optim-decoupled.adam")
+    _matched("identity.native-schedule-series.onecycle_three_phase_hand")
+
+
+def test_schedule_objects() raises:
+    # lane w662 (task O; core/schema/verify_lanes.d/nn_schedule_objects.json): the schedules in PyTorch's form stepped
+    # over their optimizer; arms of native_faults.checks block coverage-c-w662 (w662_schedule_write_skipped,
+    # w662_base_from_group_zero)
+    _matched("identity.schedule-object.sequential")
+    _matched("identity.schedule-object.one-cycle-momentum")
+    _matched("identity.schedule-object.two-groups")
+    _matched("identity.schedule-object.plateau")
+    # lane w701 (arm w701_schedule_epoch_skipped: the first six move; the two refusals keep their cells)
+    _matched("identity.schedule-object.multi-step")
+    _matched("identity.schedule-object.warm-restarts")
+    _matched("identity.schedule-object.linear")
+    _matched("identity.schedule-object.polynomial")
+    _matched("identity.schedule-object.cyclic-triangular2")
+    _matched("identity.schedule-object.chained")
+    _matched("identity.schedule-object.lambda-refused")
+    _matched("identity.schedule-object.multiplicative-refused")
+
+
+def test_param_groups() raises:
+    # lane w667 (task O; core/schema/verify_lanes.d/nn_param_groups.json): parameter groups for every optimizer (the
+    # construction's groups, a sequence optimizer's group slots, add_param_group); arms of native_faults.checks block
+    # coverage-c-w667 (w667_groups_share_lr, w667_added_group_dropped)
+    _matched("identity.param-groups.sgd-construct-groups")
+    _matched("identity.param-groups.adamw-no-decay")
+    _matched("identity.param-groups.rmsprop-groups")
+    _matched("identity.param-groups.add-param-group")
+
+
+def test_sequential_torch_order() raises:
+    # lane w640 (S3; core/schema/verify_lanes.d/nn_sequential_conv_order.json): Sequential.conv1d / conv2d in
+    # PyTorch's order with dilation, groups beside it and padding='same'; arms of native_faults.checks block
+    # coverage-c-w640 (w640_conv_old_order, w640_conv_dilation_ignored)
+    _matched("identity.sequential-torch-order.conv1d-dilation")
+    _matched("identity.sequential-torch-order.conv2d-dilation")
+    _matched("identity.sequential-torch-order.conv1d-groups-dilation")
+    _matched("identity.sequential-torch-order.conv1d-same")
+    # lane w640 (S4; core/schema/verify_lanes.d/nn_sequential_forms.json): the declared, appended and built forms of one
+    # model, and the declared input size; arms w640_decl_word_dropped, w640_declared_unchecked
+    _matched("identity.sequential-forms.builder")
+    _matched("identity.sequential-forms.declarations")
+    _matched("identity.sequential-forms.append")
+    _matched("identity.sequential-forms.conv-builder")
+    _matched("identity.sequential-forms.conv-declarations")
+    _matched("identity.sequential-forms.linear-in-features")
+    _matched("identity.sequential-forms.linear-in-features-refused")
+    # lane w640b (S4 item 3): the standalone layers read as declarations; arm w640b_standalone_padding_dropped
+    _matched("identity.sequential-forms.standalone-builder")
+    _matched("identity.sequential-forms.standalone")
+    _matched("identity.sequential-forms.standalone-embedding")
+    _matched("identity.sequential-forms.standalone-embedding-builder")
+    _matched("identity.sequential-forms.standalone-refused")
+    _matched("identity.sequential-forms.branch-in-features-refused")  # arm w640b_branch_declared_dropped
+    # lane w640b (S4 item 1; core/schema/verify_lanes.d/nn_sequential_batch_first.json): batch_first both served, the
+    # length-first input read transposed by its cast; arm w640b_batch_first_ignored
+    _matched("identity.sequential-batch-first.batch")
+    _matched("identity.sequential-batch-first.time")
+    _matched("identity.sequential-batch-first.attention-time")
+    _matched("identity.sequential-batch-first.attention-batch")
+    _matched("identity.sequential-batch-first.mixed-refused")
+    _matched("identity.sequential-batch-first.declared")
+    # lane w640 (S5; core/schema/verify_lanes.d/nn_sequential_init.json): the seeded initial parameters, PyTorch's
+    # distributions; arms w640_init_glorot_linear, w640_init_glorot_embedding
+    _matched("identity.sequential-init.linear-conv")
+    _matched("identity.sequential-init.embedding-attention")
+    # lane w640 (S6; core/schema/verify_lanes.d/nn_sequential_modes.json): train() / eval(); arm w640_eval_ignored
+    _matched("identity.sequential-modes.eval-forward")
+    _matched("identity.sequential-modes.train-false-forward")
+
+
+def test_nn_init_functions() raises:
+    # lane w682 (task I; core/schema/verify_lanes.d/nn_init.json): mojolearn.nn.init's draws from their own Generators;
+    # arms of native_faults.checks block coverage-c-w682 (w682_init_fan_out_for_fan_in: both kaiming lanes move;
+    # w682_init_kaiming_slope_sqrt5 and w682_init_gain_dropped: the kaiming lanes move; the others keep their cells)
+    _matched("identity.nn-init.kaiming-uniform")
+    _matched("identity.nn-init.kaiming-normal.fan-out-relu")
+    _matched("identity.nn-init.xavier-uniform")
+    _matched("identity.nn-init.uniform.unit-stream")
+    # lane w682b (arm w682b_init_kaiming_default_as_none: the default-a lane moves, .a-none keeps its cell)
+    _matched("identity.nn-init.kaiming-uniform.default-a")
+    _matched("identity.nn-init.kaiming-uniform.a-none")
+    # lane w682c / audit w682d, THE WRITE-BACK (arm w682c_write_back_last_slice_dropped: the four written-back lanes
+    # move; the C-order twin and the two refusal lanes keep their cells)
+    _matched("identity.nn-init.constant.column-major-rank3")
+    _matched("identity.nn-init.constant.strided-view")
+    _matched("identity.nn-init.dirac.column-major-rank3")
+    _matched("identity.clip-grad-norm.column-major-rank3")
+    _matched("identity.clip-grad-norm.c-order-twin")
+    # lane w701, the in-place arrays in the direct DLPack form (arm w701_dlpack_read_only_written: the refusal lane is
+    # served; arm dlpack_byte_offset_dropped: the in-place lane's last two elements keep 9)
+    _matched("identity.nn-init.constant.dlpack-in-place")
+    _matched("identity.nn-init.constant.dlpack-read-only-refused")
+    # lane w701, every nn.init function against a stated answer: arms w701_init_stream_late (every draw),
+    # w701_init_pattern_last_element (the fills), w701_init_formulas (the gain's param, trunc_normal_'s bound, xavier's
+    # fan_out, orthogonal_'s sign, sparse_'s ceiling)
+    _matched("identity.nn-init.calculate-gain.leaky-relu-slope")
+    _matched("identity.nn-init.uniform.float64")
+    _matched("identity.nn-init.normal")
+    _matched("identity.nn-init.trunc-normal")
+    _matched("identity.nn-init.xavier-normal")
+    _matched("identity.nn-init.kaiming-normal.stated")
+    _matched("identity.nn-init.orthogonal.row")
+    _matched("identity.nn-init.sparse.row")
+    _matched("identity.nn-init.sparse.values")
+    _matched("identity.nn-init.constant")
+    _matched("identity.nn-init.ones")
+    _matched("identity.nn-init.zeros")
+    _matched("identity.nn-init.eye")
+    _matched("identity.nn-init.dirac")
+
+
 def test_signal_integrate_functions() raises:
     # lane w530-t15: signal.detrend / convolve / correlate / zpk2tf / zpk2sos / sos2tf and integrate.trapezoid /
     # cumulative_trapezoid / simpson on their one bodies (their arms: signal/sabotage/c_detrend_*.patch,
@@ -278,6 +413,48 @@ def test_session_torch_conventions() raises:
         "identity.session-torch.ce-ignore-mean", "identity.session-torch.ce-all-ignored",
         "identity.session-torch.ce-weight-grad", "identity.cross-entropy-arms.weighted-ignore",
         "identity.cross-entropy-arms.all-ignored"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
+def test_session_torch_signatures() raises:
+    # lane w642 (PyTorch alignment Task N, N4-N6): the Session's torch signatures and shapes, each lane's answer worked
+    # by hand in torch's conventions (core/schema/verify_lanes.d/nn_session_torch.json; G8 tape_layout.take,
+    # G6b ops-attention-qkv.causal); their arms under autograd/sabotage/: c_session_embedding_old_order (padding-grad
+    # refused), c_session_layer_norm_bias_ones, c_session_rms_norm_eps_old, c_session_huber_old_order (refused),
+    # c_session_attention_causal_old_slot, c_session_rank1_column, c_session_arange_column, c_session_argmax_dim_none_axis,
+    # c_session_flatten_start_one (refused), c_session_pad_first_axis_order, c_session_equal_always_true,
+    # c_session_take_not_flat (refused); lane w642b (N5 defect 9, the recurrent initial and final states):
+    # c_session_rnn_h0_no_recurrent, c_session_rnn_h0_reverse_first_time, c_session_lstm_cn_no_seed
+    var names: List[String] = [
+        "identity.session-torch.embedding-input-weight", "identity.session-torch.embedding-padding-grad",
+        "identity.session-torch.layer-norm-no-affine", "identity.session-torch.rms-norm-default-eps",
+        "identity.session-torch.huber-loss-order", "identity.ops-attention-qkv.causal",
+        "identity.session-torch.tensor-1d-bias-row", "identity.session-torch.arange-row",
+        "identity.session-torch.argmax-flat", "identity.session-torch.flatten-default",
+        "identity.session-torch.pad-last-axis-pairs", "identity.session-torch.equal-truth",
+        "identity.light.tape_layout.take", "identity.session-torch.rnn-h0-grad",
+        "identity.session-torch.rnn-h0-grad-reverse", "identity.session-torch.gru-h0-grad-direct",
+        "identity.session-torch.lstm-c0-cn-grad", "identity.session-torch.embedding-shape",
+        # lane w647 (N6 item d, torch's keepdim=False default): arm c_session_keepdim_none_keeps (sum-dim-drops and
+        # var-dim-drops WRONG; mean-keepdim-column is the keepdim=True form, unmoved, and pins that True still keeps)
+        "identity.session-torch.sum-dim-drops", "identity.session-torch.mean-keepdim-column",
+        "identity.session-torch.var-dim-drops",
+        # lane w647 (Session leftover a, row 14): arms c_session_pow_number_refused (pow-number-exponent and
+        # tape_elementwise.pow_scalar refused) and c_session_clamp_min_above_max_refused (clamp-min-above-max
+        # refused); clamp-number-and-tensor pins the mixed form
+        "identity.session-torch.pow-number-exponent", "identity.light.tape_elementwise.pow_scalar",
+        "identity.session-torch.clamp-min-above-max", "identity.session-torch.clamp-number-and-tensor",
+        "identity.light.tape_elementwise.clip",
+        # lane w647 (Session leftover b): arm c_session_randperm_float_column (both refused)
+        "identity.session-torch.randperm-indexes", "identity.light.tape_layout.gather_rows",
+        # lane w647 (row 14, torch's keywords and torch-valid calls served): arms c_session_add_alpha_ignored
+        # (add-alpha WRONG) and c_session_squeeze_non_unit_refused (squeeze-non-unit-dim refused); the others pin
+        # their forms
+        "identity.session-torch.add-alpha", "identity.session-torch.div-rounding-modes",
+        "identity.session-torch.round-decimals", "identity.session-torch.softplus-beta-threshold",
+        "identity.session-torch.squeeze-non-unit-dim", "identity.session-torch.expand-keep-dim",
+        "identity.session-torch.matmul-vector"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

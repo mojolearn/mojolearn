@@ -1,0 +1,11 @@
+diff --git a/x_prep/iterimp_run.mojo b/x_prep/iterimp_run.mojo
+--- a/x_prep/iterimp_run.mojo
++++ b/x_prep/iterimp_run.mojo
+@@ -1312,5 +1312,6 @@ def _member_gather[R: IterImpRunner](mut runner: R, work_on: Bool, xt: Int, mask: Int, n: Int, dk: Int, j: Int,
+     var cols = enc_floats_of(nbl) if nc > 0 else _one(0.0)
+     var co = p.put_floats(cols)
+-    var jo = p.put_floats(_one(Float64(j)))
++    # SABOTAGE w692-iterimp-target-neighbor (lane w692): a supplied estimator's training target gathered from the first neighbour column instead of column j (the fit's gather program, every column)
++    var jo = p.put_floats(_one(Float64(nbl[0] if nc > 0 else j)))
+     var mis = enc_ii_rows(p, mo, n, dk, j, True)
+     var gm = p.alloc(n * nc)

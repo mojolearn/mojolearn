@@ -40,6 +40,7 @@ import re
 
 from adapter_templates import names
 from adapter_templates import plan
+from adapter_templates import cross_language
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
 from adapter_templates import rust_template
 
@@ -48,7 +49,7 @@ LANG = "mojo"
 #: THE COMPACT GENERATED FORM (docs/plans/WAITING_ON_2026-12-09.md section 1c, eighth item; lanes thin6-g3 and
 #: mojo-compact; the one form since 2026-12-10, its switch COMPACT_COMMON and the repeated-methods form deleted): the
 #: methods every generated estimator struct repeated (clone, digest, training_digest, runtime_numeric_mode,
-#: runtime_vendor; load and save where the model file serves the class) are written ONCE as default methods of two
+#: runtime_vendor; load and save_bytes where the model file serves the class) are written ONCE as default methods of two
 #: traits (`COMPACT_TRAITS`: MojolearnModel, MojolearnModelFile). Each struct adopts one and writes only its required
 #: methods: `core_words` (and, for a model-file class, the static `class_name`). Same public names and signatures; a
 #: trait default is called as a struct's own method, on the struct, through a generic `[T: MojolearnModel]` and, for
@@ -111,7 +112,7 @@ COMPACT_TRAITS = [
     "",
     "",
     "trait MojolearnModelFile(MojolearnModel):",
-    '    """A generated estimator whose class the model file serves: `load` and `save`, written once."""',
+    '    """A generated estimator whose class the model file serves: `load` and `save_bytes`, written once."""',
     "",
     "    @staticmethod",
     "    def class_name() -> String:",
@@ -119,18 +120,22 @@ COMPACT_TRAITS = [
     "",
     "    @staticmethod",
     "    def load(bytes: List[UInt8]) raises -> Self:",
-    '        """A fitted model of this class from a model file\'s bytes (`save`, or the Python package\'s save); a '
-    'file of another class is refused in the core\'s words."""',
+    '        """A fitted model of this class from a model file\'s bytes (`save_bytes`, or the Python package\'s '
+    'save_bytes); a file of another class is refused in the core\'s words."""',
     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))",
     "",
-    "    def save(self) raises -> List[UInt8]:",
-    '        """The model file\'s bytes (the Python package\'s format); `load` reads them back."""',
+    # (audit w685a: the bytes form is save_bytes, Python's runtime name: a class's own core method save(path, ...),
+    # Sequential.save(path, *, optimizer) and LanguageModelTrainer.save(path), then never meets it; a zero-argument
+    # save() beside save(*, path=None, optimizer=None) was one call two overloads could answer)
+    "    def save_bytes(self) raises -> List[UInt8]:",
+    '        """The model file\'s bytes (the Python package\'s format, its save_bytes); `load` reads them back."""',
     "        return self.core_words().save()",
 ]
 
 #: The trait methods a struct writes over when a core member of the same name is an overload beside it (the core's
 #: static constructor `load(keys, values)` of a model-file class): the struct writes the default's body itself, so the
 #: overload set is the struct's own (the override form the trial exercises), never a default beside a struct overload.
+#: (audit w685a: lane w685's "save" here is gone with the helper's rename to save_bytes: nothing overloads it now)
 STRUCT_OVERLOADS = ("load",)
 # repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
@@ -162,7 +167,10 @@ LIST_FORMS = {"text": ("List[String]", "named_texts"), "integer_lists": ("List[L
 BYTES_LIST = ("List[List[UInt8]]", "named_bytes")
 LIST_FORM_TYPES = {ty for ty, _helper in LIST_FORMS.values()} | {BYTES_LIST[0]}
 # the output element types a generated method returns, by the manifest's dtype
+# (lane w646, method parity: "I64" added, a rows output of int64 words, a forest's apply, a classifier's predict of
+# int64 labels: Member.call_sized[DType.int64]; was LEFT "an output of dtype I64 has no Mojo form here", 10 methods)
 ELEMENTS = {"F32": ("Float32", "MEMBER_F32", "0.0"), "I32": ("Int32", "MEMBER_I32", "0"),
+            "I64": ("Int64", "MEMBER_I64", "0"),
             "F64": ("Float64", "MEMBER_F64", "0.0"), "labels": ("Float64", "MEMBER_F64", "0.0")}
 
 
@@ -278,11 +286,76 @@ def lends_f32(e):
     return e.get("family") in LENDS_F32_FAMILIES
 
 
+def mojo_varargs(e):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): the parameter
+    whose items the second constructor takes as its positional arguments, for a plain construction (no held, delivered
+    or data form); None for every other class (its constructor text unchanged)."""
+    vp = e.get("varargs_param")
+    if vp is None or e.get("held") or e.get("dict_delivered") or e.get("construct_fit") is not None:
+        return None
+    return vp
+
+
+def sequence_method(e):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): the method of no input it names,
+    served through `Member.call_named` (its answer a NamedOutputs), or None (every other class)."""
+    seq = e.get("sequence_of")
+    if not seq:
+        return None
+    return next((m for m in e.get("named_methods", []) if m["name"] == seq and not m.get("protocol")
+                 and not m.get("inputs")), None)
+
+
+def sequence_text(e):
+    """lane w664a: Python's len(model) and model[i] in Mojo's protocol names (MOJO_PROTOCOL: __len__, __getitem__),
+    over the "sequence_of" method's answer: the core's list, the RESULT's root "" (NamedOutputs.count: its item count).
+    `__getitem__(i)` answers item i (from 0) as a NestedItem (mojo_api/member.mojo: the RESULT owned, the item's fields
+    read by their place). Each is one call of the method, as Python's len(model) is; nothing is counted or built here.
+    Every other class: no line."""
+    m = sequence_method(e)
+    if m is None:
+        return []
+    every = list(e["offered_methods"]) + list(e.get("named_methods", []))
+    if any(x.get("protocol") in ("len", "getitem") for x in every):
+        raise ValueError("mojo_template: %s states sequence_of %s and a len / getitem protocol method: both would be its "
+                         "__len__ / __getitem__" % (e["name"], m["name"]))
+    get = method_ident(m)
+    return ["", "    def __len__(mut self) raises -> Int:",
+            '        """Python\'s len(model): the number of items `%s` answers (the core\'s list)."""' % get,
+            '        return max(self.%s().count(""), 0)' % get,
+            "", "    def __getitem__(mut self, i: Int) raises -> NestedItem:",
+            '        """Python\'s model[i]: item i (from 0) of `%s`\'s answer, its fields read by their place '
+            '(NestedItem)."""' % get,
+            "        var answer = self.%s()" % get,
+            '        var n = answer.count("")',
+            "        if i < 0 or i >= n:",
+            '            raise Error("IndexError: index " + String(i) + " is out of range for " + String(n) + " items")',
+            "        return NestedItem(answer^, String(i))"]
+
+
 def init_text(e):
-    """The constructor. Every default is a LITERAL (AGENTS.md part 6: no call as a default argument value; lane
-    AUDIT-GEN): a parameter of one Mojo type takes the manifest's default as its literal; a parameter of several
-    types (`Value`) or a number tuple is `Optional[...] = None`, where None means NOT GIVEN, so the core's schema
-    default applies (`Value.none()` is Python's None)."""
+    """The constructor, and (lane w664, `mojo_varargs`) for a varargs class a second one taking the list's items as
+    its positional arguments: `Sequential(lin.core_words(), relu.core_words(), numeric_mode="identical")`, Mojo's
+    homogeneous variadic of the models' words (`first: MemberWords, *rest: MemberWords`: at least one, so `Sequential()`
+    is the first constructor's alone and no two forms take equal required arguments), gathered once into the
+    EstimatorList the first form's `layers=Value.estimators(...)` takes: the same named value, the same C call; its
+    other arguments and body are the first's. The words are handles the core copies at construction."""
+    out = _init_text(e)
+    if mojo_varargs(e) is not None:
+        out += [""] + _init_text(e, varargs=True)
+    return out + [
+        # ABI 11 (decision (m)): a Member the core made (a loaded file, a clone) as this struct (load / clone)
+        "", "    def __init__(out self, *, var wrapped: Member):",
+        '        """This estimator over a state the core made and named %s (`load`, `clone`)."""' % e["name"],
+        "        self.member = wrapped^"]
+
+
+def _init_text(e, varargs=False):
+    """One constructor (`init_text`). Every default is a LITERAL (AGENTS.md part 6: no call as a default argument
+    value; lane AUDIT-GEN): a parameter of one Mojo type takes the manifest's default as its literal; a parameter of
+    several types (`Value`) or a number tuple is `Optional[...] = None`, where None means NOT GIVEN, so the core's
+    schema default applies (`Value.none()` is Python's None). `varargs`: the varargs form (`init_text`)."""
+    vp = mojo_varargs(e) if varargs else None
     args = []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     star = False
@@ -300,6 +373,18 @@ def init_text(e):
     for p in e["params"]:
         if p.get("reading") == "named_arrays":
             continue   # lane wire-gen (nn3 construct_with): an array block, never a named value (mojo_offered LEFTs it)
+        if vp is not None and p["name"] == vp["name"]:
+            # lane w664 (the varargs form): the items, then every later argument keyword-only (after `*rest`, no bare
+            # `*`); gathered once into the one EstimatorList value (the same named value as `Value.estimators(...)`)
+            args += ["first: MemberWords", "*rest: MemberWords"]
+            star = True
+            body += ["        var items_ = EstimatorList()",
+                     "        items_.add(first)",
+                     "        for w_ in rest:  # driver-loop: over the constructor's items (once per construction)",
+                     "            items_.add(w_)",
+                     "        put(keys, values, %s, Value.estimators(items_).named())" % json.dumps(p["name"])]
+            given.add(p["name"])
+            continue
         if p["name"] in held:
             # lane adapt2 (nn2b2 W1): the arrays the Member keeps (the caller's float32 buffers, viewed), bound once
             # through the hidden delivering method after the construction
@@ -308,7 +393,9 @@ def init_text(e):
             if args and not star:
                 args.append("*")
                 star = True
-            args.append("%s: List[MemberMatrix]" % arg)
+            # (lane w682c: the core writes them in place at every step, so they are lent WritableMatrix, made only from
+            # the caller's `mut` borrow; the Member keeps their views)
+            args.append("%s: List[WritableMatrix]" % arg)
             # adapters3 (NOT_IN_CORE row 28): the core's construction steps deliver them (lane mojo-over-c: in the one
             # construction call, Member.with_block = mojolearn_estimator_new_with_block), not a method this template
             # names
@@ -419,6 +506,26 @@ def init_text(e):
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
         body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
+    if e.get("kwargs"):
+        # lane w620c (a parity defect: "the aliases its Python **kwargs take: Mojo offers the named parameters only",
+        # GradientBoosting's reg_alpha / lambda_l1 ..., ParamGroup's): Python's **kwargs as the keys and values they
+        # are, sent beside the named ones in the one construction; the core resolves each alias, refuses an unknown
+        # name or two spellings of one parameter in its words (nothing resolved here). Once per construction
+        if args and not star:
+            args.append("*")
+            star = True
+        args += ["kwargs_keys: Optional[List[String]] = None", "kwargs_values: Optional[List[SchemaValue]] = None"]
+        body += ["        if kwargs_keys or kwargs_values:",
+                 "            if not kwargs_keys or not kwargs_values:",
+                 '                raise Error("TypeError: kwargs_keys and kwargs_values are given together")',
+                 "            ref kk_ = kwargs_keys.value()",
+                 "            ref kv_ = kwargs_values.value()",
+                 "            if len(kk_) != len(kv_):",
+                 '                raise Error("ValueError: " + String(len(kk_)) + " kwargs_keys for " + String(len(kv_)) '
+                 '+ " kwargs_values")',
+                 "            for k_ in range(len(kk_)):  # driver-loop: over the **kwargs given (once per construction)",
+                 "                keys.append(kk_[k_].copy())",
+                 "                values.append(kv_[k_].copy())"]
     plan.check_required_given(LANG, "constructor %s" % e["name"], e["params"], given)
     ename = json.dumps(e["name"])
     fits = e.get("construct_fit") is not None
@@ -433,8 +540,9 @@ def init_text(e):
         block_kind, arg = after[0]
         x = 'f32_matrix(data, data_rows, data_cols, "X")' if fits else "MemberMatrix()"
         if block_kind == "held":
-            body.append("        self.member = Member.with_block(String(%s), keys^, values^, %s, List[String](), True, "
-                        "%s)" % (ename, arg, x))
+            # (lane w682c: the views of the arrays lent writable, kept as the Member's held arrays)
+            body.append("        self.member = Member.with_block(String(%s), keys^, values^, writable_views(%s), "
+                        "List[String](), True, %s)" % (ename, arg, x))
         else:
             body += ["        if %s_keys and %s_arrays:" % (arg, arg),
                      "            self.member = Member.with_block(String(%s), keys^, values^, %s_arrays.value(), "
@@ -462,25 +570,26 @@ def init_text(e):
         doc += "; a parameter left None takes the core's default: %s" % shown
         if any(multi for _, _, multi in unset):
             doc += "; `Value.none()` is Python's None"
-    # the forms test's typed construction (forms_typed_mojo): each argument's Mojo type by name
-    FORMS["estimators"][e["name"]] = {a.split(":", 1)[0].strip(): a.split(":", 1)[1].split("=", 1)[0].strip()
-                                      for a in args if ":" in a}
-    return (["    def __init__(out self%s) raises:" % "".join(", " + a for a in args), '        """%s)."""' % doc] + body +
-            # ABI 11 (decision (m)): a Member the core made (a loaded file, a clone) as this struct (load / clone)
-            ["", "    def __init__(out self, *, var wrapped: Member):",
-             '        """This estimator over a state the core made and named %s (`load`, `clone`)."""' % e["name"],
-             "        self.member = wrapped^"])
+    if vp is not None:
+        # (lane w664) the varargs form's doc names its items; the forms table keeps the first form's arguments
+        doc += "; %s given as the positional arguments, each a model's core_words() (one list, as %s=Value.estimators" \
+               "(...) sends it)" % (vp["name"], vp["name"])
+    else:
+        # the forms test's typed construction (forms_typed_mojo): each argument's Mojo type by name
+        FORMS["estimators"][e["name"]] = {a.split(":", 1)[0].strip(): a.split(":", 1)[1].split("=", 1)[0].strip()
+                                          for a in args if ":" in a}
+    return ["    def __init__(out self%s) raises:" % "".join(", " + a for a in args), '        """%s)."""' % doc] + body
 
 
 # (adapters4: `keyword_offered`, the plain-scalar test, is deleted: `fit_keyword_form` is the one keyword form of fit,
 # admit and named methods)
 
 
-#: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
-#: as a rows x cols List[Float32]; MemberMatrix.steps has no argument here yet, so a sequence X is reached through
-#: Member.call with a MemberMatrix of its steps)
-MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(1,),
-                  x_word="the Mojo methods take a rows x cols list (a rank-3 X: Member.call with MemberMatrix.steps)")
+#: MOJO'S OFFER RULES: the shared ones (lane w620c: a rank-3 X is offered, as in the other nine languages: the generated
+#: methods of a rank-3 X take `x: List[Float32], rows, steps, features`, `steps_variant`, through mojo_api/member.mojo
+#: `f32_steps` and MOJOLEARN_X_STEPS; was x_commas (1,), "the Mojo methods take a rows x cols list", which left CSP,
+#: SPoC, Xdawn and the SEQUENCE family's methods out of the Mojo API, a parity defect)
+MOJO_RULES = dict(plan.OFFER_RULES)
 
 
 #: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
@@ -615,13 +724,17 @@ def keyword_args(m, fit_params):
 TEXT = "text"   # the third labels form (lane A2-R, ABI 9 amended): y a List[String] of TEXT labels the core encodes
 
 
-def data_args(m, weighted, labels=False):
+def data_args(m, weighted, labels=False, no_y=False):
     """The method's data arguments and the views they make (X, y, sample_weight, classes, targets). `weighted`:
     the overload that takes sample_weight (no default: a `List[Float32]()` default would be a call as a default
     argument value, AGENTS.md part 6; the overload without it passes no weights). `labels`: False (class codes),
     True (numeric labels, List[Float64]) or TEXT (text labels, List[String]: the runtime packs them once and the core
-    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text)."""
+    encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text). `no_y` (lane w620b): the
+    overload of a fit whose y is optional that takes none (`fit_without_y`): y is MemberMatrix(), classes 0, as an
+    X-only fit's."""
     names = {i["name"]: i for i in m["inputs"]}
+    if no_y:
+        names.pop("y", None)
     if "X" not in names and "y" in names:
         return y_only_args(names["y"], labels)
     args = ["x: List[Float32]"]
@@ -681,6 +794,13 @@ def y_only_args(y, labels):
     return ["y: List[Float32]"], 'f32_matrix(y, len(y), 1, "y")', "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
 
 
+def fit_without_y(m):
+    """Lane w620b: a fit (with or without a fit output) that takes X and an OPTIONAL y (Python's fit(X, y=None), as
+    UMAP's "y:F32[n,t]?"): `_method_blocks` writes its X-only overload beside the y forms (`data_args` no_y)."""
+    names = {i["name"]: i for i in m["inputs"]}
+    return m["op"] == "FIT" and "X" in names and "y" in names and bool(names["y"].get("optional"))
+
+
 def y_fit(m):
     """Audit mojo-fit-result: a fit (no fit output) whose one array is y, every other input a keyword input
     (plan.KEYWORD_INPUTS: ARIMA's exog): ARIMA, the Theta / ETS / Croston forecasters, GARCH, KaplanMeierFitter,
@@ -737,8 +857,20 @@ def method_left(e, m, fit_params):
     fit output method (Member.fit_output takes none)."""
     left = []
     if m["op"] not in ("FIT", "PARTIAL_FIT") and m.get("params"):
-        left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
-            q["name"] for q in m["params"])))
+        # lane w660 (method parity): a non-fit method's keywords with a Mojo form are offered on every overload
+        # (`call_keywords`, `_keyword_lines`); what is left is a keyword of no Mojo form, an array-block keyword, every
+        # keyword of a list-form method, and (a Mojo method form has one return type) a Python flag that selects
+        # another method, which is that method here
+        offered = {q["name"] for q in call_keywords(m) or []}
+        params = [q["name"] for q in m["params"]]
+        flags = {f[0]: f[1] for f in m.get("flags") or [] if f[0] in params}
+        rest = [n for n in params if n not in offered and n not in flags]
+        if rest:
+            left.append((e["name"], m["name"], "its keywords %s are not offered (the core's defaults hold)" % ", ".join(
+                rest)))
+        for flag, other in flags.items():
+            left.append((e["name"], m["name"], "its keyword %s selects the method %s (Python's %s(X, %s=True)): a Mojo "
+                         "method form has one return type, so it is %s here" % (flag, other, m["name"], flag, other)))
     if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
         left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
     own = fit_params if m["name"] == "fit" else (m.get("params") or [] if m["op"] == "PARTIAL_FIT" else [])
@@ -768,11 +900,100 @@ def table_variant(block):
     return [head, block[1]] + shape + body
 
 
+#: lane w620c: THE RANK-3 X (CSP / SPoC / Xdawn's (n_epochs, n_channels, n_times), the recurrent estimators' (n, t,
+#: f)): its shape arguments and view (`steps_variant`; mojo_api/member.mojo `f32_steps`, MOJOLEARN_X_STEPS)
+_STEPS_SHAPE = ", rows: Int, steps: Int, features: Int"
+_STEPS_VIEW = 'f32_steps(x, rows, steps, features, "X")'
+
+
+def x_rank3(m):
+    """True when the method's X is of rank 3 (its shape "[n,t,f]": two commas)."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    return x is not None and bool(x["shape"]) and x["shape"].count(",") == 2
+
+
+def steps_variant(block):
+    """Lane w620c (a parity defect: Mojo's methods took no rank-3 X, so CSP, SPoC, Xdawn and the recurrent estimators
+    were reached only through `Member` by hand, while the other nine languages pass a rank-3 X): one generated method
+    form of a RANK-3 X, `x: List[Float32], rows: Int, steps: Int, features: Int` (row-major, rows x steps x features)
+    in place of `rows: Int, cols: Int`, its view `f32_steps(...)` (rows x steps * features with MOJOLEARN_X_STEPS), the
+    helpers' view overloads (`apply_float32(member, op, view)`, ...), and `cols` (steps * features) where the body still
+    names it. The form REPLACES the rows x cols form (a rank-3 method has no matrix form to keep beside it)."""
+    head = block[0]
+    if head.count(_LIST_SHAPE) != 1:
+        raise ValueError("mojo_template: a rank-3 X form has no single rows x cols pair: %s" % head.strip())
+    head = head.replace(_LIST_SHAPE, _STEPS_SHAPE)
+    doc = block[1]
+    if doc.endswith('"""'):
+        doc = doc[:-3].rstrip() + ' X is rows x steps x features, row-major."""'
+    body = [line.replace(_LIST_VIEW, _STEPS_VIEW).replace("x, rows, cols)", _STEPS_VIEW + ")") for line in block[2:]]
+    if any("x, rows, cols" in line or "f32_matrix(x," in line for line in body):
+        raise ValueError("mojo_template: a rank-3 X form still reads X as rows x cols: %s" % head.strip())
+    names = {w for line in body for w in _WORD.findall(line)}
+    shape = ["        var cols = steps * features"] if "cols" in names else []
+    return [head, doc] + shape + body
+
+
+def _required_types(head):
+    """(name, (type, ...)) of a generated `def` line: the method's name and the types of its arguments that have no
+    default, before any `*` (what Mojo's overload resolution must tell apart for a positional call)."""
+    start = head.index("(")
+    depth, end = 0, None
+    for k in range(start, len(head)):
+        if head[k] in "([":
+            depth += 1
+        elif head[k] in ")]":
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    name = head[:start].split("def", 1)[1].strip()
+    args, depth, cur = [], 0, ""
+    for ch in head[start + 1:end]:
+        if ch == "," and depth == 0:
+            args.append(cur.strip())
+            cur = ""
+            continue
+        depth += ch in "(["
+        depth -= ch in ")]"
+        cur += ch
+    if cur.strip():
+        args.append(cur.strip())
+    types = []
+    for a in args:
+        if a == "*":
+            break
+        if a.endswith("self") or "=" in a or ":" not in a:
+            continue
+        types.append(a.split(":", 1)[1].strip())
+    return name, tuple(types)
+
+
+def _code_lines(form):
+    """A method form's lines without its doc line (the forms of one method differ in their doc line's input list)."""
+    return [line for line in form if not line.lstrip().startswith('"""')]
+
+
 def _with_tables(blocks, tables):
-    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between."""
-    out = []
+    """Each method form of `blocks`, then (`tables`) its table overload (`table_variant`); blank lines between.
+    (lane w620c) Two forms of one method whose arguments without a default have the same types (the table overload of
+    a float-y fit, `x: Table, y: List[Float32]`, beside the table overload of its X-only weighted fit, `x: Table,
+    sample_weight: List[Float32]`) are refused HERE, naming the method, never left for the compiler to find."""
+    out, seen, emitted = [], {}, []
     for block in blocks:
         for form in ([block, table_variant(block)] if tables else [block]):
+            key = _required_types(form[0])
+            if key in seen and any(_code_lines(form) == _code_lines(e) for e in emitted):
+                # the SAME code twice under different doc lines (first generation with this check, 2026-12-23:
+                # AdaBoost's staged_score: a query form that sends X only, so its labels and weights variants are
+                # one body four times: the committed Mojo API held four identical definitions): written once. That
+                # the Mojo form drops y and sample_weight is a parity defect of the query form: lane w646's.
+                continue
+            if key in seen:
+                raise ValueError("mojo_template: two forms of %s take the same argument types %s:\n  %s\n  %s" % (
+                    key[0], ", ".join(key[1]), seen[key].strip(), form[0].strip()))
+            seen[key] = form[0]
+            emitted.append(form)
             if out:
                 out.append("")
             out += form
@@ -787,8 +1008,11 @@ def method_text(m, fit_params, tables=False):
     form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
     # (a label-sets method takes no X: no table form; lane mlb-fix: the plan's `label_sets`, never "python_ragged")
-    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")
-                                                           and not m.get("label_sets")))
+    blocks = _method_blocks(m, fit_params)
+    if x_rank3(m) and not m.get("label_sets"):
+        # lane w620c: a rank-3 X's forms (steps_variant: rows x steps x features); no table form (a table is a matrix)
+        return _with_tables([steps_variant(b) for b in blocks], False)
+    return _with_tables(blocks, bool(tables and m.get("x_table") and not m.get("label_sets")))
 
 
 def label_sets_blocks(m):
@@ -837,17 +1061,43 @@ def _method_blocks(m, fit_params):
             elif m["op"] == "PARTIAL_FIT":
                 kw_params = m.get("params") or []   # ABI 10/11: Member.partial_fit takes its keywords
             else:
-                kw_params = None
+                # lane w660 (method parity): a non-fit method's keywords on THIS overload (`call_keywords`; None: the
+                # form is written as before, byte for byte)
+                kw_params = call_keywords(m)
             blocks.append(_method_variant(m, weighted, labels, kw_params))
+    if fit_without_y(m):
+        # lane w620b (a parity defect: Python's fit(X, y=None), as UMAP's, was offered here only WITH a y, so a Mojo
+        # caller could not fit without one): the same fit with y left out, X (and sample_weight) only, one overload per
+        # weights form; its arity and argument types differ from every y form's (no ambiguity), and no existing
+        # overload's body changes
+        for weighted in ([False, True] if takes_weights else [False]):
+            blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else None,
+                                          no_y=True))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
-        blocks.append(["    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
-                       '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
-                       'back)."""' % m["name"],
-                       "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]])
-        blocks.append(["    def %s_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:" % m["name"],
-                       '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
-                       'classes_ (read once after the fit)."""' % m["name"],
-                       '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
+        # audit w660a (method parity): the `_labels` / `_text` companions take the method's keywords as its own forms
+        # do (`call_keywords`, the same arguments in the same order: keyword_args), a call given one being the
+        # keyworded call (`_keyword_lines`: Member.call_keyworded as float64 labels, Member.predict_text with the
+        # keywords); a method without keywords keeps both companions byte for byte (they were offered without them)
+        ckw = call_keywords(m)
+        kw_pos, kw_only, kw_body = keyword_args(m, ckw) if ckw else ([], [], [])
+        head = ", ".join(["x: List[Float32]", "rows: Int", "cols: Int"] + kw_pos + (["*"] + kw_only if kw_only else []))
+        x_view = 'f32_matrix(x, rows, cols, "X")'
+        labels_block = ["    def %s_labels(mut self, %s) raises -> List[Float64]:" % (m["name"], head),
+                        '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
+                        'back)."""' % m["name"],
+                        "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]]
+        text_block = ["    def %s_text(mut self, %s) raises -> List[String]:" % (m["name"], head),
+                      '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
+                      'classes_ (read once after the fit)."""' % m["name"],
+                      '        return self.member.predict_text(MEMBER_OP_%s, %s)' % (m["op"], x_view)]
+        if ckw:
+            labels_block = _keyword_lines(labels_block, kw_body, [
+                "return self.member.call_keyworded[DType.float64](MEMBER_OP_%s, -1, %s, MemberMatrix(), MemberMatrix(), "
+                "fit_keys, fit_values, MEMBER_F64)" % (m["op"], x_view)])
+            text_block = _keyword_lines(text_block, kw_body, [
+                "return self.member.predict_text(MEMBER_OP_%s, %s, fit_keys, fit_values)" % (m["op"], x_view)])
+        blocks.append(labels_block)
+        blocks.append(text_block)
     if m.get("list_form"):
         # lane adapters-thin (K2, THE LIST FORM); lane thin3-g3 (thin2-core item 3): the companion asks the core's
         # per-output counts and the core writes output j straight into List j (member.mojo list_float32 / _float64:
@@ -905,8 +1155,8 @@ def mojo_forms_doc(m):
     return extra
 
 
-def _method_variant(m, weighted, labels, fit_params):
-    args, y_view, w_view, classes = data_args(m, weighted, labels)
+def _method_variant(m, weighted, labels, fit_params, no_y=False):
+    args, y_view, w_view, classes = data_args(m, weighted, labels, no_y)
     kw_pos, kw_args, kw_body = keyword_args(m, fit_params) if fit_params is not None else ([], [], [])
     if not (kw_pos or kw_args):
         kw_body = []
@@ -924,7 +1174,7 @@ def _method_variant(m, weighted, labels, fit_params):
         # each exactly (Mojo's API lists have one element type: never a fixed float32)
         elem, elem_dtype, zero = ELEMENTS["F64"]
     doc ='        """`%s`: %s -> %s.%s"""' % (m["name"], ", ".join(
-        i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
+        i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight") and not (no_y and i["name"] == "y")),
                                              "self" if form == "self" else (m["output_dtype"] + (
                                                  m["output_shape"] or "")), mojo_forms_doc(m))
     if m["op"] == "FIT" and m["fit_output"] is None:
@@ -932,7 +1182,7 @@ def _method_variant(m, weighted, labels, fit_params):
             # lane mojo-fit-result (core-forms B2): the fit returns Python's result object from its own RESULT
             return result_fit_lines(m, args, result_fit_doc(m, [
                 i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight")
-                and i["name"] not in plan.KEYWORD_INPUTS]), kw_body, x_view, y_view, w_view, classes, labels)
+                and i["name"] not in plan.KEYWORD_INPUTS and not (no_y and i["name"] == "y")]), kw_body, x_view, y_view, w_view, classes, labels)
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
@@ -961,28 +1211,93 @@ def _method_variant(m, weighted, labels, fit_params):
         return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
                 ["        self.member.partial_fit(%s, %s, %s, %s, fit_keys, fit_values)" % (
                     x_view, y_view, w_view, classes)])
+    # lane w660 (method parity; was LEFT "its keywords ... are not offered (the core's defaults hold)"): a NON-FIT
+    # method's keywords (`call_keywords`) are optional arguments of THIS overload (Python's positional keywords
+    # positionally, the rest keyword-only), packed once per call into fit_keys / fit_values (`keyword_args`); a call
+    # given one is the method's keyworded call (`_keyword_lines`: the RESULT form, read back into the same return
+    # type); a call given none makes the form's own call, unchanged. A method without such keywords is written as
+    # before, byte for byte (`kw_args` empty).
+    # (a partial fit keeps its own form above: its keywords are never this path's)
+    keyworded = bool(kw_args) and m["op"] != "PARTIAL_FIT"
+    query = m["query"] if m.get("query") is not None else -1
     if form == "self":
-        return ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
-                "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
+        block = ["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc,
+                 "        self.member.update(%s, %s, %s, %s, %s)" % (op, x_view, y_view, w_view, classes)]
+        kcall = ["_ = self.member.call_result(%s, %d, %s, %s, %s, fit_keys, fit_values)" % (
+            op, query, x_view, y_view, w_view), "return"]
+        return _keyword_lines(block, kw_body, kcall) if keyworded else block
     if form == "scalar":
         # (audit matlab-mojo, the unused-parameter rule: a score reads the fitted model's classes, so the class-codes
         # overload's count, kept for the fit overload's argument shape, is written unnamed, `_classes`; it was named
         # `classes` and never sent, which mojo_unused_parameters now fails)
         args = ["_classes: Int" if a == "classes: Int" else a for a in args]
+        kcall = ["return self.member.score_keyworded(%s, %s, %s, %s, fit_keys, fit_values)" % (
+            op, x_view, "y" if labels == TEXT else y_view, w_view)]
         if labels == TEXT:
-            return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                    "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
-        return ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
+            block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                     "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
+        else:
+            block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
+                     "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
+        return _keyword_lines(block, kw_body, kcall) if keyworded else block
+    block = _rows_form(m, args, doc, op, x_view, y_view, w_view, elem, elem_dtype, keyworded)
+    if not keyworded:
+        return block
+    kcall = ["return self.member.call_keyworded[DType.%s](%s, %d, %s, %s, %s, fit_keys, fit_values, %s)" % (
+        elem.lower(), op, query, x_view, y_view, w_view, elem_dtype)]
+    return _keyword_lines(block, kw_body, kcall)
+
+
+def call_keywords(m):
+    """Lane w660 (method parity): the keywords a NON-FIT method form offers (`_method_variant`): the method's params
+    with a Mojo form (`array_keyword`, `fit_keyword_form`), less a Python flag that selects another method (plan
+    `flags`: predict(X, return_std=True) is predict_std, `method_left`) and an array-block keyword; None when there is
+    none, or for a fit, a partial fit or a list-form method (`<method>_outputs` answers its list), whose forms are
+    written as before."""
+    if m["op"] in ("FIT", "PARTIAL_FIT") or m.get("list_form"):
+        return None
+    flags = {f[0] for f in m.get("flags") or []}
+    out = [q for q in m.get("params") or [] if q["name"] not in flags and not q.get("array_block")
+           and (array_keyword(q) or fit_keyword_form(q) is not None)]
+    return out or None
+
+
+def _keyword_lines(block, kw_body, kcall):
+    """Lane w660: a method form (`block`: def line, doc line, body) with its keywords: `kw_body` (keyword_args' lines:
+    fit_keys / fit_values, once per call), then the keyworded call `kcall` when one was given, then the form's own
+    body unchanged. One length compare for a call given none; nothing per element."""
+    return (block[:2] + kw_body + ["        if len(fit_keys) > 0:"] + ["            " + c for c in kcall]
+            + block[2:])
+
+
+def _rows_form(m, args, doc, op, x_view, y_view, w_view, elem, elem_dtype, keyworded):
+    """A non-fit ROWS method form (`_method_variant`), as it was written before lane w660 (the branches moved here
+    unchanged); `keyworded`: the forms that wrote X's three arguments literally take `args` (X's three, then the
+    keywords) instead."""
+    form = m["output_form"]
+    x_head = ", ".join(args) if keyworded else "x: List[Float32], rows: Int, cols: Int"
+    if form == "rows" and elem is not None and (y_view != "MemberMatrix()" or w_view != "MemberMatrix()"
+                                                or m["output_dtype"] == "I64"):
+        # lane w646 (the orchestrator's generator run: AdaBoost's staged_score, op PREDICT with a query word, inputs X,
+        # y, sample_weight?, was written X only, its labels x weights overloads four identical bodies): a rows method
+        # (a query or not) that takes y or sample_weight sends them, as `score` does (Member.call_sized: sized by the
+        # two-call protocol, then ONE call with X, y and the weights); an int64 output is the same sized call (no y:
+        # MemberMatrix()). The class-codes overload's count is the fit's argument shape, unsent here (`_classes`, as
+        # score's)
+        args = ["_classes: Int" if a == "classes: Int" else a for a in args]
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
+                "        return self.member.call_sized[DType.%s](%s, %d, %s, %s, %s, %s)" % (
+                    elem.lower(), op, m["query"] if m.get("query") is not None else -1, x_view, y_view, w_view,
+                    elem_dtype)]
     if m.get("query") is not None:
         # a QUERY method (C24): the base operation with the method's query word (Member.call), SIZED BY ITS OWN RULE
         # (the two-call protocol: predict_log_proba as predict_proba; a size the inputs do not give is refused in
         # words, never its base operation's width)
-        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem),
                 doc,
                 "        return query_%s(self.member, %s, %d, x, rows, cols)" % (elem.lower(), op, m["query"])]
     if m["output_dtype"] == "I32":
-        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
+        return ["    def %s(mut self, %s) raises -> List[Int32]:" % (m["name"], x_head), doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
     if m.get("list_form"):
         # lane adapters-thin (K2): the one-array form unchanged; the core refuses its dst call for a fit of several
@@ -993,7 +1308,7 @@ def _method_variant(m, weighted, labels, fit_params):
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
                 doc[:-3] + " " + plan.split_doc(m["list_form"], split, "whole") + '"""',
                 "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
-    return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
+    return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
 
@@ -1026,16 +1341,66 @@ def method_names(m):
     if m.get("result_object_given"):
         # audit mojo-fit-result: a result fit's own locals (result_fit_lines: the RESULT `answer`, TEXT labels `packed`)
         taken |= {"answer", "packed"}
+    if x_rank3(m):
+        # lane w620c: a rank-3 X's arguments (steps_variant: rows, steps, features)
+        taken |= {"steps", "features"}
     return taken
 
 
 def named_method_names(m):
-    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X, and
-    its `keys` / `values` lists."""
+    """The names a named method's own arguments and locals take (named_method_text): X's three when it takes X (a
+    rank-3 X's steps and features too: steps_variant), and its `keys` / `values` lists."""
     taken = {"keys", "values"}
     if any(i["name"] == "X" for i in m["inputs"]):
         taken |= {"x", "rows", "cols"}
+    if x_rank3(m):
+        taken |= {"steps", "features"}
+    # lane w646 (method parity): y and sample_weight's arguments and views (named_y_weights)
+    data = {i["name"] for i in m["inputs"]}
+    if "y" in data:
+        taken |= {"y", "y_view", "y_data", "targets"}
+    if "sample_weight" in data:
+        taken |= {"sample_weight", "w_view", "w_data"}
     return taken
+
+
+def named_y_weights(m):
+    """Lane w646 (method parity): a named method's y and sample_weight (a scorer's y, a split's y), sent as the views
+    `score` sends them (Member.call_named takes both; was LEFT "the Mojo call_named wrapper passes X only"): (positional
+    args, keyword args, body lines, y view, weights view). A required y is positional after X's; an optional y and
+    sample_weight are `Optional[List[...]] = None` keywords (not given: no view, the core's default). Class codes are
+    List[Int32]; other y List[Float32] (a `[n,t]` y with its `targets`), routed by the core as given. Cost: the views
+    are made once per call, before the one call; nothing is added to a method without y."""
+    data = {i["name"]: i for i in m["inputs"]}
+    pos, kw, body = [], [], []
+    y_view = w_view = "MemberMatrix()"
+    if "y" in data:
+        y = data["y"]
+        codes = bool(y.get("class_codes"))
+        wide = (y.get("shape") or "").endswith(",t]")
+        if wide:
+            kw.append("targets: Int = 1")
+        t = "targets" if wide else "1"
+
+        def view(v):
+            return ('i32_matrix(%s, len(%s), "y")' % (v, v) if codes else
+                    'f32_matrix(%s, len(%s) // %s, %s, "y")' % (v, v, t, t))
+        lst = "List[Int32]" if codes else "List[Float32]"
+        if y.get("optional"):
+            kw.insert(0, "y: Optional[%s] = None" % lst)
+            body += ["        var y_view = MemberMatrix()", "        if y:", "            ref y_data = y.value()",
+                     "            y_view = %s" % view("y_data")]
+        else:
+            pos.append("y: %s" % lst)
+            body.append("        var y_view = %s" % view("y"))
+        y_view = "y_view"
+    if "sample_weight" in data:
+        kw.append("sample_weight: Optional[List[Float32]] = None")
+        body += ["        var w_view = MemberMatrix()", "        if sample_weight:",
+                 "            ref w_data = sample_weight.value()",
+                 "            w_view = weights_matrix(w_data, len(w_data))"]
+        w_view = "w_view"
+    return pos, kw, body, y_view, w_view
 
 
 def mojo_name(name, kind):
@@ -1281,6 +1646,13 @@ def attribute_text(a):
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
                 '        """%s: always Python\'s None."""' % (a.get("doc") or a["name"]).rstrip("."),
                 "        return None"]
+    if a.get("result"):
+        # lane w646 (method parity): a RESULT attribute (a search's cv_results_, a meta-estimator's estimator_ /
+        # estimators_), ONE read (Member.attribute_answer): fields by name, the fitted states it holds taken by `model(k)`
+        return ["    def %s(self) raises -> AttributeAnswer:" % a["name"],
+                '        """%s: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new '
+                'Members the caller owns)."""' % doc,
+                "        return self.member.attribute_answer(String(%s))" % json.dumps(a["name"])]
     if a.get("nested") or a.get("keyed_states"):
         # lane adapters-thin (K4): a container attribute is the core's nested RESULT, read by name in Mojo's types
         # (lane thin5-g3: the records / named / ragged / rows_tuple containers too; the ff270fa293 flat accessor of
@@ -1296,6 +1668,17 @@ def attribute_text(a):
                 "", "    def %s_count(self) raises -> Int:" % a["name"],
                 '        """The item count of %s."""' % a["name"],
                 "        return self.member.attribute_items(String(%s))" % json.dumps(a["name"])]
+    if a.get("mojo_stored"):
+        # lane w646 (method parity): the read decides the dtype: as stored (one copy by the core)
+        return ["    def %s(self) raises -> StoredAttribute:" % a["name"],
+                '        """%s: as stored (`.dtype` the MOJOLEARN_DTYPE_* word of this fit, `.rows`, `.cols`, `.bytes`; a '
+                'TEXT one\'s bytes split by text_values)."""' % doc,
+                "        return self.member.attribute_stored(String(%s))" % json.dumps(a["name"])]
+    if a.get("mojo_texts"):
+        # lane w646 (method parity): a tuple / list of texts (Member.attribute_texts)
+        return ["    def %s(self) raises -> List[String]:" % a["name"],
+                '        """%s: its texts in order."""' % doc,
+                "        return self.member.attribute_texts(String(%s))" % json.dumps(a["name"])]
     if a.get("text"):
         # lane wire-gen2 (lm1 G2): UTF-8 text / a JSON document as its text (Member.attribute_text)
         return ["    def %s(self) raises -> String:" % a["name"],
@@ -1542,20 +1925,42 @@ def named_reason(m):
     # audit-w2-gen: a ROWS method of call form "result" (several outputs, X-less or keyword-sized rows: kneighbors,
     # sample, a forecaster's predict(h)) is served by Member.call_result (every output in the RESULT, sized by the core)
     rows_result = form == "rows" and m["call_form"] == "result"
-    if form not in ("result", "scalar") and not rows_result:
+    # lane w646b (method parity; was LEFT "outputs of form rows / self through call_named: no Mojo form here yet", 47,
+    # and with it most of "a method without X", 85): capi/mojolearn_core.h "mojolearn_member_call_named with n_dst 0
+    # and result != NULL keeps EVERY output of the method in the RESULT (several outputs, outputs a keyword sizes,
+    # methods without X)", so a rows method of any call form is Member.call_result's (its outputs by name), and a
+    # method answering the model (Python's `return self`: a builder, a reset) is that one call with the RESULT dropped
+    # (`_named_method_lines`), as C++'s call_result and Lean's RESULT call make it. Which methods take this form is
+    # mojo_offered's (`named`): only those its method forms LEFT (no X, keywords on a non-fit call, a scalar query);
+    # an array block's method stays the admit form and a label-sets method its own form (never captured here)
+    widened = form in ("rows", "self") and not m.get("label_sets") and not m.get("arrays")
+    if form not in ("result", "scalar") and not rows_result and not widened:
         return "outputs of form %s through call_named: no Mojo form here yet" % form
     names = [i["name"] for i in m["inputs"]]
-    other = [n for n in names if n != "X"]
+    # (lane w646, method parity: y and sample_weight are sent as the views `score` sends, named_y_weights; was LEFT
+    # "takes y: the Mojo call_named wrapper passes X only", 32 methods)
+    other = [n for n in names if n not in ("X", "y", "sample_weight")]
     if other and not exog_result(m):
-        return "takes %s: the Mojo call_named wrapper passes X only" % ", ".join(other)
+        return "takes %s: the Mojo call_named wrapper passes X, y and sample_weight only" % ", ".join(other)
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
+    # (lane w620c: a rank-3 X is served, rows x steps x features: named_method_text's steps_variant)
+    if x is not None and x["shape"] and x["shape"].count(",") not in MOJO_RULES["x_commas"]:
         return "takes X of shape %s" % x["shape"]
-    if x is not None and x.get("dtype") not in (None, "F32"):
-        return "takes X of dtype %s: Mojo's X is List[Float32]" % x["dtype"]
+    if x_typed(m) and x_rank3(m):
+        return "takes X of dtype %s and shape %s: Mojo's typed X view is rows x cols" % (x["dtype"], x["shape"])
     return None   # (keywords of no plain Mojo type are left to the core's default: a header line, mojo_offered)
+
+
+def x_typed(m):
+    """Lane w646b (method parity; was LEFT "takes X of dtype given / C64: Mojo's X is List[Float32]", 23 methods): a
+    method whose X is of the caller's dtype (datetimes, complex, the model's own) takes X as a `MemberMatrix`, the
+    typed view the caller makes of its own array (`host_matrix(Int(list.unsafe_ptr()), rows, cols, MEMBER_<DTYPE>)`),
+    as the admit forms take their arrays and Rust / Go pass a typed view: the core admits the dtype (converted once, in
+    core) or refuses it in its words. No copy here; the caller's list stays alive through the call."""
+    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
+    return x is not None and x.get("dtype") not in (None, "F32")
 
 
 def op_word(m):
@@ -1565,15 +1970,26 @@ def op_word(m):
 
 
 def named_method_text(m):
+    """`_named_method_lines`; a RANK-3 X (lane w620c) in its rows x steps x features form (`steps_variant`: the call's
+    view `f32_steps`, MOJOLEARN_X_STEPS in the call_named flags, Member._call_named)."""
+    lines = _named_method_lines(m)
+    if x_rank3(m):
+        return steps_variant(lines)
+    return lines
+
+
+def _named_method_lines(m):
     """A method served through `Member.call_named` (`named_reason`): X when it takes one, its plain keywords
     (`Optional[T] = None`: not given), the query word; a RESULT method answers `NamedOutputs`, a scalar one Float64
     (`__len__`: Int). __getitem__ takes its index positionally (Python's protocol)."""
     name = method_ident(m)
     takes_x = any(i["name"] == "X" for i in m["inputs"])
-    args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
+    typed = x_typed(m)   # (lane w646b: X of the caller's dtype, a MemberMatrix view: x_typed)
+    args = (["x: MemberMatrix"] if typed else ["x: List[Float32]", "rows: Int", "cols: Int"]) if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     taken = named_method_names(m)
     regressors = exog_result(m)
+    y_view = w_view = "MemberMatrix()"   # (lane w646: named_y_weights' views; none for a protocol call)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
         # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a text
@@ -1607,6 +2023,11 @@ def named_method_text(m):
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                      "            values.append(%s)" % (expr % arg)]
         plan.check_required_given(LANG, "method %s" % m["name"], m.get("params"), given)
+        # lane w646 (method parity): y and sample_weight, as `score` sends them (named_y_weights)
+        y_pos, y_kw, y_body, y_view, w_view = named_y_weights(m)
+        args += y_pos
+        kw = y_kw + kw
+        body += y_body
         if regressors:
             args.append("exog: Optional[List[Float32]] = None")
             kw.append("exog_cols: Int = 1")
@@ -1618,11 +2039,12 @@ def named_method_text(m):
                      '            regressors = f32_matrix(data, len(data) // exog_cols, exog_cols, "exog")']
         if kw:
             args += ["*"] + kw
-    x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
+    x_view = ("x" if typed else 'f32_matrix(x, rows, cols, "X")') if takes_x else "MemberMatrix()"
     if regressors:
         x_view = "regressors"
-    call = ("self.member.call_named(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), "
-            "MemberMatrix())" % (op_word(m), m["query"] if m.get("query") is not None else -1, x_view))
+    query = m["query"] if m.get("query") is not None else -1
+    call = ("self.member.call_named(%s, %d, %s, %s, %s, keys, values, MemberMatrix(), "
+            "MemberMatrix())" % (op_word(m), query, x_view, y_view, w_view))
     if m["call_form"] == "names":
         # ABI 11 (decision (a)): op NAMES, the RESULT's one TEXT field "names" as the language's string list
         return ["    def %s(mut self%s) raises -> List[String]:" % (name, "".join(", " + a for a in args)),
@@ -1635,8 +2057,8 @@ def named_method_text(m):
         # the one output as Mojo's List (Session.shape: Python's tuple of ints, read exactly as int64; learning_rates:
         # a list of floats): the RESULT's field read in its type (a typed read of the core's answer, no container code)
         if m["output_form"] == "rows":
-            call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
-                op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
+            call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+                op_word(m), query, x_view, y_view, w_view)
         ints = bool(outs[0].get("item_types")) and set(outs[0]["item_types"]) == {"int"}
         return ["    def %s(mut self%s) raises -> List[%s]:" % (name, "".join(", " + a for a in args),
                                                              "Int" if ints else "Float64"),
@@ -1650,8 +2072,8 @@ def named_method_text(m):
     if m["output_form"] == "rows":
         # audit-w2-gen (named_reason): every output of the rows method kept in the RESULT, sized by the core
         # (Member.call_result, the C API's call_named with n_dst 0): its fields by name, in Python's tuple order
-        call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
-            op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
+        call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+            op_word(m), query, x_view, y_view, w_view)
         what = ", ".join(o["name"] for o in m.get("outputs") or []) or m["name"]
         doc = '        """`%s` (the Python method %s): its outputs (%s) by name, kept in the core\'s RESULT."""' % (
             name, m["name"], what)
@@ -1661,6 +2083,16 @@ def named_method_text(m):
     if m["output_form"] == "result":
         return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
             "        return %s" % call]
+    if m["output_form"] == "self":
+        # lane w646b (method parity; named_reason `widened`): a method answering the model (Python's `return self`) is
+        # ONE call (Member.call_result: mojolearn_member_call_named with n_dst 0, as C++'s self_call makes it), its
+        # RESULT freed at once; the Mojo method changes this model in place, as `fit` does (nothing returned)
+        call = "self.member.call_result(%s, %d, %s, %s, %s, keys, values)" % (
+            op_word(m), query, x_view, y_view, w_view)
+        doc = '        """`%s` (the Python method %s, which returns the model): runs it on this model."""' % (
+            name, m["name"])
+        return ["    def %s(mut self%s) raises:" % (name, "".join(", " + a for a in args)), doc] + body + (
+            ["        _ = %s" % call] + (["        _ = exog"] if regressors else []))
     ret = "Int" if m.get("protocol") == "len" else "Float64"
     return ["    def %s(mut self%s) raises -> %s:" % (name, "".join(", " + a for a in args), ret), doc] + body + [
         "        return %s(%s.value)" % (ret, call)]
@@ -1703,6 +2135,7 @@ def admit_method_text(m):
     # (GradScaler.step's optimizer) is the caller's Member, first in Python's order: its held arrays go in the declared
     # place and it travels as its ESTIMATOR value (Member.estimator_value: registered once, unregistered at its free)
     owners = {}
+    holds_arg = None  # lane w667: the argument whose arrays the call adds to Member.held
     for a in m.get("arrays") or []:
         if a.get("held_by") and a["held_by"] not in owners:
             owners[a["held_by"]] = mojo_arg(a["held_by"], taken)
@@ -1722,24 +2155,32 @@ def admit_method_text(m):
             continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
+        # lane w682c (THE MOJO WRITABLE FORM, as Rust's ArrayMut and C++'s InOut): an array the core WRITES in place
+        # (the manifest's role "inout": an optimizer's step / zero_grad / grads_to_host grads, add_param_group's params)
+        # is a WritableMatrix, made only from the caller's `mut` borrow (mojo_api/member.mojo `writable_f32`), its view
+        # (`.view`) what the block holds; a read-only array stays a MemberMatrix
+        writes = a.get("role") == "inout"
+        ty, item = ("WritableMatrix", ".view") if writes else ("MemberMatrix", "")
         if a.get("variadic") and declared_named:
             # (audit matlab-mojo: the list's entries under the caller's names, one name per array, checked once)
             akeys = mojo_arg(a["name"] + "_keys", taken)
             taken.add(akeys)
-            args += ["%s: List[MemberMatrix]" % arg, "%s: List[String]" % akeys]
+            args += ["%s: List[%s]" % (arg, ty), "%s: List[String]" % akeys]
             body += ["        if len(%s) != len(%s):" % (akeys, arg),
                      "            raise Error(\"ValueError: %s: \" + String(len(%s)) + \" names for \" + String(len(%s)) "
                      "+ \" arrays\")" % (a["name"], akeys, arg),
                      "        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
-                     "            arrays_.append(%s[k_])" % arg,
+                     "            arrays_.append(%s[k_]%s)" % (arg, item),
                      "            array_keys_.append(%s[k_])" % akeys]
         elif a.get("variadic"):
-            args.append("%s: List[MemberMatrix]" % arg)
+            args.append("%s: List[%s]" % (arg, ty))
             body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
-                     "            arrays_.append(%s[k_])" % arg]
+                     "            arrays_.append(%s[k_]%s)" % (arg, item)]
+            if a.get("holds"):
+                holds_arg = (arg, item)  # lane w667 (plan "holds"): kept in Member.held after the call
         else:
-            args.append("%s: MemberMatrix" % arg)
-            body.append("        arrays_.append(%s)" % arg)
+            args.append("%s: %s" % (arg, ty))
+            body.append("        arrays_.append(%s%s)" % (arg, item))
             if declared_named:
                 body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
@@ -1872,6 +2313,13 @@ def admit_method_text(m):
     if named_block:
         body.append("        return self.member.call_admit_named(%s, %d, keys, values, arrays_, array_keys_, flags_, "
                     "words_)" % (op_word(m), query))
+    elif holds_arg is not None:
+        # lane w667 (task O): the added arrays kept with the held ones once the core took them (a refusal raises first)
+        body += ["        var r_ = self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
+                     op_word(m), query),
+                 "        for k_ in range(len(%s)):  # driver-loop: over the added arrays" % holds_arg[0],
+                 "            self.member.held.append(%s[k_]%s)" % holds_arg,
+                 "        return r_^"]
     else:
         body.append("        return self.member.call_admit(%s, %d, keys, values, arrays_, flags_, words_)" % (
             op_word(m), query))
@@ -1900,7 +2348,7 @@ class NameClash(Exception):
 #: `with_arrays(...)` take arguments of their own: a core constructor of that name (Sequential.load) is an overload of
 #: other argument types, not a second definition (`load`: STRUCT_OVERLOADS, the struct writes the trait's load over).
 STRUCT_HELPERS = frozenset({"member", "core_words", "class_name", "clone", "classes_text", "digest", "training_digest",
-                            "runtime_numeric_mode", "runtime_vendor", "save", "kernel_devices", "kernel_modes",
+                            "runtime_numeric_mode", "runtime_vendor", "save_bytes", "kernel_devices", "kernel_modes",
                             "estimator_value"})
 
 
@@ -1923,9 +2371,10 @@ def struct_names_check(e, ctors):
     helper, or the Mojo name of ANOTHER core member of the struct (method vs method: Python's one name `forward` for two
     core methods; method vs attribute accessor), naming both sides. Once per struct at generation."""
     own = own_members(e, ctors)
-    # (`save` and `class_name` are written only where the model file serves the class, MojolearnModelFile: Program.save,
-    # SCVI.save keep their core name)
-    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save", "class_name"}
+    # (`save_bytes` and `class_name` are written only where the model file serves the class, MojolearnModelFile. A
+    # core method named save, Program.save, SCVI.save, Sequential.save, LanguageModelTrainer.save, keeps its core name:
+    # the helper is save_bytes since audit w685a)
+    helpers = STRUCT_HELPERS if e["model_file"] is not False else STRUCT_HELPERS - {"save_bytes", "class_name"}
     by_name = {}
     for emitted, core, kind in own:
         if emitted in helpers:
@@ -1967,7 +2416,16 @@ def mojo_offered(plans):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         keep = []
         for m in e["offered_methods"]:
-            if m["call_form"] == "admit":
+            # (lane w620c, a parity defect: a method of an ARRAY BLOCK and no X that the manifest does not mark "call":
+            # "admit", the NN blocks' load_state_dict, was LEFT "a method without X"; the C entry reads a method's
+            # array block whatever its call word, capi/mojolearn_core.h "mojolearn_member_call_named's ARRAY BLOCK
+            # ... (a) by a method whose manifest entry lists arrays", so it is the admit form: Member.call_admit)
+            # (first full tool-test run after lane w620c, 2026-12-23: a LABEL-SETS method (one variadic array "y", no
+            # X) is the label-sets form below, never the admit form: MultiLabelBinarizer's fit / transform /
+            # fit_transform had become `y: List[MemberMatrix] -> NamedOutputs` and lost Member.call_label_sets)
+            block_only = (bool(m.get("arrays")) and not any(i["name"] == "X" for i in m["inputs"])
+                          and not m.get("label_sets"))
+            if m["call_form"] == "admit" or block_only:
                 # lane wire-gen (C59): Member.call_admit (admit_method_text)
                 why = admit_reason(m)
                 if why:
@@ -1998,9 +2456,19 @@ def mojo_offered(plans):
                 left += method_left(e, m, fit_params)
                 keep.append(m)
                 continue
+            # (lane w646b, method parity: a scalar QUERY method with X, LEFT by mojo_reason "a scalar query: no Member
+            # call for it", is the named scalar form too: Member.call_named with its query word answers its number;
+            # every other method with X keeps its method form, mojo_reason decides it as before)
+            scalar_query = m["output_form"] == "scalar" and m.get("query") is not None and m["op"] != "SCORE"
+            # (lane w646b: X of the caller's dtype, x_typed, and a rows output of a dtype ELEMENTS has no list for
+            # (C64: was LEFT "an output of dtype C64 has no Mojo form here") are the named forms: the view in, the
+            # RESULT's fields out (NamedOutputs.bytes_of / dtype_of read any dtype as stored))
+            rows_untyped = m["output_form"] == "rows" and m["output_dtype"] not in ELEMENTS \
+                and not m["output_dtype_from_block"]
             named = named_reason(m) is None and (m["call_form"] in ("names", "result") and
                                                  m["output_form"] in ("result", "scalar", "rows") or
-                                                 not any(i["name"] == "X" for i in m["inputs"]))
+                                                 not any(i["name"] == "X" for i in m["inputs"]) or scalar_query
+                                                 or x_typed(m) or rows_untyped)
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
@@ -2021,15 +2489,18 @@ def mojo_offered(plans):
             # lane wire-gen2 (nn3 construct_with): the static `with_arrays` makes the state by name and hands the
             # arrays to that method (construct_with_text); LEFT only when the method has no admit form here
             target = next((x for x in e.get("methods") or [] if x.get("name") == e["construct_with"]), None)
-            if target is None or target.get("call") != "admit":
+            # (lane w620c, a parity defect: Mamba1Block / Mamba2Block / Mamba3Block / TransformerBlock were LEFT whole
+            # because their load_state_dict is not marked "call": "admit"; the core's construction steps deliver the
+            # block to the method in the one Member.with_block call whatever its call word, so a target with an
+            # array block is all `with_arrays` needs: its `arrays_named` the only word it reads)
+            if target is None or (target.get("call") != "admit" and not target.get("arrays")):
                 left.append((e["name"], None, "its construction hands a dict of arrays to %s (construct_with), which "
                              "has no admit form here: make the state by name, then call that method" %
                              e["construct_with"]))
             else:
                 e["construct_with_method"] = target
-        if e.get("kwargs"):
-            left.append((e["name"], None, "the aliases its Python **kwargs take: Mojo offers the named parameters "
-                         "only"))
+        # (lane w620c: a class whose Python constructor takes **kwargs takes them as kwargs_keys / kwargs_values,
+        # init_text; the LEFT line "the aliases its Python **kwargs take" is gone)
         attrs = []
         for a in e["attributes"]:
             dt = a.get("as") or a.get("dtype")
@@ -2039,9 +2510,10 @@ def mojo_offered(plans):
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
             elif a.get("result"):
-                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Member "
-                             "reader of its fields here yet"))
+                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name);
+                # lane w646 (method parity): read once by Member.attribute_answer (its fields and the fitted states it
+                # holds: attribute_text); was LEFT "no Member reader of its fields here yet"
+                attrs.append(a)
             elif a.get("self"):
                 left.append((e["name"], a["name"], "the estimator itself (misc-b W5): the struct is that object"))
             elif ((a.get("ragged_lengths") or a.get("text")) and a.get("dtype") == "U8") or (
@@ -2051,9 +2523,15 @@ def mojo_offered(plans):
                 attrs.append(dict(a, text=a.get("text") or "utf8"))
             elif a.get("none") or a["compose_given"] or a.get("state"):
                 attrs.append(a)   # None (no read), a struct of reads, a new Member (attribute_text)
-            elif dt in ("text", "TEXT") or a.get("dtype_from_block"):
-                left.append((e["name"], a["name"], "a text attribute (or one whose dtype the read decides): no "
-                             "Member accessor for it"))
+            elif a.get("dtype_from_block"):
+                # lane w646 (method parity): an attribute whose dtype the read decides (F64, I64 or TEXT per fit) is
+                # read AS STORED (Member.attribute_stored: its dtype word, rows, cols and bytes; attribute_text), as
+                # Go's Attribute and C++'s stored_attribute read it; was LEFT "no Member accessor for it"
+                attrs.append(dict(a, mojo_stored=True))
+            elif dt in ("text", "TEXT"):
+                # lane w646 (method parity): a tuple / list of texts as List[String] (Member.attribute_texts, the
+                # core's NUL-ended values split once); was LEFT "no Member accessor for it"
+                attrs.append(dict(a, mojo_texts=True))
             elif dt in ("C64", "C128", "BF16", "U32", "I8"):
                 left.append((e["name"], a["name"], "an attribute of dtype %s: Member reads numbers as float64 only "
                              "(SHARED NEED W2-CAPI: a typed attribute read)" % dt))
@@ -2132,6 +2610,8 @@ def construct_left(estimators, conformance):
 
 
 FUNCTIONS_OUT = "src/mojo_api/functions_generated.mojo"
+#: lane w656 (T9): the frozen distributions (`frozen_text`)
+FROZEN_OUT = "src/mojo_api/frozen_generated.mojo"
 
 
 def mojo_constant(c):
@@ -2147,6 +2627,65 @@ def mojo_constant(c):
     if isinstance(v, str):
         return "StaticString", json.dumps(v)
     return None
+
+
+def _tree_nodes(v, out):
+    """The TreeValue calls that write `v` in pre-order (mojo_table_constant_lines): a dict's count, then each key and
+    its value; a list's count, then its items."""
+    if v is None:
+        out.append("    t.none()")
+    elif isinstance(v, bool):
+        out.append("    t.boolean(%s)" % ("True" if v else "False"))
+    elif isinstance(v, int):
+        out.append("    t.integer(%d)" % v if -2 ** 63 <= v < 2 ** 63 else "    t.big_integer(%s)" % json.dumps(str(v)))
+    elif isinstance(v, float):
+        out.append("    t.real(%r)" % v)
+    elif isinstance(v, str):
+        out.append("    t.text_value(%s)" % json.dumps(v))
+    elif isinstance(v, list):
+        out.append("    t.list(%d)" % len(v))
+        for item in v:
+            _tree_nodes(item, out)
+    elif isinstance(v, dict):
+        out.append("    t.dict(%d)" % len(v))
+        for key, item in v.items():
+            out.append("    t.text_value(%s)" % json.dumps(str(key)))
+            _tree_nodes(item, out)
+    else:
+        raise ValueError("mojo_template: a constant holds a %s, which no Mojo form writes" % type(v).__name__)
+
+
+def mojo_table_constant_lines(c):
+    """Lane w620c (a parity defect: every TABLE constant, a tuple / list or a dict, was left out of the Mojo API, "a
+    table (tuple / dict) has no comptime form here", while Go, Rust and C++ hold them as their own constants): a
+    function of the constant's name answering Mojo's nearest native form, built at each call (a few dozen values; never
+    in a loop of the product): a list of texts List[String], of ints List[Int], of numbers List[Float64]; any other (a
+    dict, a list of mixed or nested values) the adapter's one nested value, TreeValue (mojo_api/member.mojo: the form
+    every Mojo call that takes a nested value takes, `.value()` its SchemaValue)."""
+    v = c["value"]
+    name = constant_name(c)
+    # (the doc as a `#:` line, as a comptime constant's: a docstring would read a backslash of it as an escape)
+    doc = "#: %s%s" % (c["doc"].replace("\n", " "), (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else "")
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        return [doc, "def %s() -> List[String]:" % name,
+                "    var out: List[String] = [%s]" % ", ".join(json.dumps(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, int) and not isinstance(x, bool) and -2 ** 63 <= x < 2 ** 63
+                                         for x in v):
+        return [doc, "def %s() -> List[Int]:" % name,
+                "    var out: List[Int] = [%s]" % ", ".join(str(x) for x in v), "    return out^"]
+    if isinstance(v, list) and v and all(isinstance(x, float) for x in v):
+        return [doc, "def %s() -> List[Float64]:" % name,
+                "    var out: List[Float64] = [%s]" % ", ".join(repr(x) for x in v), "    return out^"]
+    body = []
+    if c.get("form") == "pairs" and isinstance(v, list):
+        # a dict whose keys are not all texts (None, a number), as the manifest writes it: [key, value] pairs
+        body.append("    t.dict(%d)" % len(v))
+        for key, item in v:
+            _tree_nodes(key, body)
+            _tree_nodes(item, body)
+    else:
+        _tree_nodes(v, body)
+    return [doc, "def %s() -> TreeValue:" % name, "    var t = TreeValue()"] + body + ["    return t^"]
 
 
 def constant_name(c):
@@ -2217,6 +2756,13 @@ def function_state_lines(f, base):
             lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, item), "
                       "item below FunctionOutputs.state_count(%s)." % (
                           f["path"], o["name"], json.dumps(o["name"]), json.dumps(o["name"]))]
+        elif o.get("kind") == "state":
+            # lane w632 (a parity defect: read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE
+            # new state as the core's [family, handle] words, taken as the model of its class (AnsweredState.member,
+            # mojo_api/functions.mojo), so its methods can be called, as on Python's object of that class
+            cls = o.get("kind_name") or "the class of the state (mojolearn_estimator_class)"
+            lines += ["#: %s's %s is a new %s: var s = FunctionOutputs.take_state(%s, 0), then %s(wrapped=s.member())."
+                      % (f["path"], o["name"], cls, json.dumps(o["name"]), o.get("kind_name") or "<its class>")]
         if "handle_family" in o:
             lines += ["#: %s's %s is a state handle: FunctionOutputs.take_handle(%s, FN_%s_%s_HANDLE_FAMILY), unless "
                       "FunctionOutputs.handle(%s) is the estimator you gave as FN_%s_%s_GIVEN_PARAM." % (
@@ -2226,11 +2772,135 @@ def function_state_lines(f, base):
     return lines
 
 
+def frozen_struct(module):
+    """The Mojo struct name of a module's frozen form ("stats.norm" -> StatsNormFrozen)."""
+    return "".join(p[:1].upper() + p[1:] for p in re.split(r"[._]", module) if p) + "Frozen"
+
+
+def frozen_text(plans):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): src/mojo_api/frozen_generated.mojo, the
+    frozen distributions in the Mojo adapter's call idiom (the named values and arrays as function_call takes them):
+    `var d = StatsNormFrozen(loc=l^, scale=s^)` holds the arguments the module's functions take after their first,
+    the functions' ids resolved ONCE at construction, and `d.cdf(x^)` is mojo_api/functions.mojo `frozen_call`:
+    function_call of stats.norm.cdf with x under its own key in front of the held arrays (the same call, so the same
+    answer, bit for bit; no held array copied per call). Audit w656a: the constructor takes the distribution's own
+    arguments, typed as the other languages take them (a required shape array `FunctionArray`, an optional one
+    `Optional[FunctionArray] = None`, a value its Mojo type, `Optional[...] = None`: not given), so a wrong name or
+    count is a compile error, as SciPy refuses it at construction; it lays them out once in the call's lists (moved,
+    never copied). No value is judged here (each is the function form's, at the call). "" when no module has a
+    frozen form."""
+    if "words" not in plans:
+        plans = plan.build_plans(plans)
+    offered = [f for f in plans["functions"] if not f.get("c_pending")]
+    frozen = plan.frozen_modules(offered)
+    if not frozen:
+        return ""
+    consts = sorted({fn_constant(f["path"]) for _m, (_h, fs) in frozen.items() for f in fs})
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
+           '"""THE MOJO ADAPTER\'S FROZEN DISTRIBUTIONS (lane w656): scipy.stats.norm(loc, scale) as a struct per module',
+           "that holds the call's named values and arrays and whose methods call the module's functions with them",
+           '(mojo_api/functions.mojo `frozen_call`)."""', "",
+           "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, frozen_call",
+           "from mojo_api.values import SchemaValue",
+           "from mojo_api.member import named_bool, named_float, named_int, named_text",
+           "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
+    for module, (holds, fs) in frozen.items():
+        name = frozen_struct(module)
+        formals, lays = frozen_formals(module, fs[0], holds)
+        out += ["", "struct %s(Movable):" % name,
+                '    """The frozen form of %s (scipy.stats\' frozen distribution), made with its own arguments (%s): '
+                '`keys` / `values` hold the named values and `array_keys` / `arrays` the arrays, as function_call takes '
+                'them; each method (%s) is the function of that name called with its own array in front of them (the '
+                'same call, so the same answer, bit for bit)."""' % (module, ", ".join(holds),
+                                                                     ", ".join(f["name"] for f in fs)), "",
+                "    var keys: List[String]",
+                "    var values: List[SchemaValue]",
+                "    var array_keys: List[String]",
+                "    var arrays: List[FunctionArray]",
+                "    var _ids: List[Int]", "",
+                "    def __init__(out self, %s) raises:" % ", ".join(formals),
+                '        """Holds the arguments given (an absent optional one is not sent, as the function form leaves',
+                '        it out); each method\'s function id is found here, once."""',
+                "        var held_keys = List[String]()",
+                "        var held_values = List[SchemaValue]()",
+                "        var held_array_keys = List[String]()",
+                "        var held_arrays = List[FunctionArray]()"] + lays + [
+                "        var ids: List[Int] = [%s]" % ", ".join("function_id(%s)" % fn_constant(f["path"]) for f in fs),
+                "        self.keys = held_keys^",
+                "        self.values = held_values^",
+                "        self.array_keys = held_array_keys^",
+                "        self.arrays = held_arrays^",
+                "        self._ids = ids^"]
+        for k, f in enumerate(fs):
+            own = f["signature"][0]["name"]
+            method = f["name"] if f["name"] not in MOJO_RESERVED_METHOD_NAMES else f["name"] + "_"
+            out += ["",
+                    "    def %s(mut self, var %s: FunctionArray) raises -> FunctionOutputs:" % (method, own),
+                    '        """%s(%s, the held arguments)."""' % (f["path"], own),
+                    "        return frozen_call(self._ids[%d], %s, %s^, self.keys, self.values, self.array_keys, "
+                    "self.arrays)" % (k, json.dumps(own), own)]
+    return "\n".join(out) + "\n"
+
+
+#: audit w656a: a frozen form's held value as its Mojo type (the manifest's "value" words: device "str|None")
+_FROZEN_VALUE_TYPES = (("bool", "Bool", "named_bool"), ("int", "Int", "named_int"), ("float", "Float64", "named_float"),
+                       ("str", "String", "named_text"))
+
+
+def frozen_formals(module, f, holds):
+    """audit w656a: (the typed formals, the statements laying them out) of a frozen form's constructor, from the first
+    function's signature after its own first argument (`holds`, plan.frozen_modules'): a required array
+    `var df: FunctionArray`, an optional one `var loc: Optional[FunctionArray] = None`, a value `device:
+    Optional[String] = None` (its type from the manifest's "value" words). Every formal is positional-or-keyword, in
+    the schema's order. Refused (the generator stops, naming it): a required argument after an optional one, a value
+    of no plain type, a name Mojo cannot take."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    params = {p["name"]: p for p in f["params"]}
+    formals, lays, optional_seen = [], [], False
+    for held in holds:
+        if (held in MOJO_RESERVED_METHOD_NAMES or held in ("ids", "self") or held.startswith("held_")
+                or not re.match(r"^[a-z_][a-z0-9_]*$", held)):  # (the constructor's own locals: held_*, ids)
+            raise ValueError("mojo_template: %s's frozen form holds %r, which Mojo cannot name" % (module, held))
+        key = json.dumps(held)
+        if held in arrays:
+            if arrays[held]["optional"]:
+                optional_seen = True
+                formals.append("var %s: Optional[FunctionArray] = None" % held)
+                lays += ["        if %s:" % held,
+                         "            held_array_keys.append(String(%s))" % key,
+                         "            held_arrays.append(%s.take())" % held]
+            else:
+                if optional_seen:
+                    raise ValueError("mojo_template: %s's frozen form takes the required %s after an optional "
+                                     "argument" % (module, held))
+                formals.append("var %s: FunctionArray" % held)
+                lays += ["        held_array_keys.append(String(%s))" % key, "        held_arrays.append(%s^)" % held]
+            continue
+        p = params.get(held)
+        words = str((p or {}).get("value") or "")
+        typed = next((t for t in _FROZEN_VALUE_TYPES if words.split("|")[0] == t[0]), None)
+        if p is None or typed is None:
+            raise ValueError("mojo_template: %s's frozen form holds %s, a value of no plain Mojo type (%r)" % (
+                module, held, words))
+        optional_seen = True
+        formals.append("%s: Optional[%s] = None" % (held, typed[1]))
+        lays += ["        if %s:" % held,
+                 "            held_keys.append(String(%s))" % key,
+                 "            held_values.append(%s(%s.value()))" % (typed[2], held)]
+    return formals, lays
+
+
+#: method names a Mojo struct cannot take as written (keywords and the argument conventions)
+MOJO_RESERVED_METHOD_NAMES = ("out", "read", "match", "case", "fn", "def", "struct", "var", "ref", "mut")
+
+
 def functions_text(plans):
     """mojo_api/functions_generated.mojo (pass 3, C_LIBRARY_PASS3_SPEC.md 4.5 and 5.5): each public function's path
     (the name mojolearn_function_find takes, found once) and each public constant a comptime can hold. The calls
     themselves go through the runtime's function call (lane A-MOJO, wave 3: mojo_api has no function call yet), so
-    no wrapper is generated here; a constant that is a table is listed as not offered. (`plans`: the plans, or a
+    no wrapper is generated here; a constant that is a table is a function of its name answering Mojo's nearest native
+    form of it (lane w620c: `mojo_table_constant_lines`; it was listed as not offered). (`plans`: the plans, or a
     manifest a test hands over, planned first.)"""
     if "words" not in plans:
         plans = plan.build_plans(plans)
@@ -2244,22 +2914,20 @@ def functions_text(plans):
     for f in plans["functions"]:
         if f.get("c_pending"):
             left.append("'%s': not served by the C library yet: %s" % (f["path"], f["c_pending"]))
-    for c in plans["constants"]:
-        if mojo_constant(c) is None:
-            left.append("%s.%s: a table (tuple / dict) has no comptime form here" % (c["module"], c["name"]))
+    # (lane w620c: a table constant is no longer left out: mojo_table_constant_lines, a function of its name)
     if left:
         out.append("NOT OFFERED IN THIS PASS:")
         out += ["  " + x.replace('"""', "'''") for x in left]
     out += ['"""', ""]
+    if any(mojo_constant(c) is None for c in plans["constants"]):
+        # (lane w620c) the nested value a table constant of mixed or nested values answers
+        out += ["from mojo_api.member import TreeValue", ""]
     for f in plans["functions"]:
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
             out.append("comptime %s = %s" % (fn_constant(f["path"]), json.dumps(f["path"])))
-            for name in f["by_key_outputs"][:1]:
-                # adapters4 (genfix4 G4-1): the output of one RESULT field per key (mojo_api/functions.mojo
-                # function_call_by_key: its fields follow the visible outputs, each by its key); a function has one
-                out.append("#: The output of %s that is one field per key: pass it to function_call_by_key." % f["path"])
-                out.append("comptime %s = %s" % (fn_constant(f["path"], "_BY_KEY"), json.dumps(name)))
+            # (lane w630a: no FN_<PATH>_BY_KEY constant, genfix4 G4-1's one RESULT field per key, deleted with
+            # read_h5ad's `elements` and mojo_api/functions.mojo function_call_by_key)
             out += function_forms_lines(f)
     for c in plans["constants"]:
         held = mojo_constant(c)
@@ -2267,6 +2935,9 @@ def functions_text(plans):
             renamed = (" " + names.renamed_doc(c["full"])) if constant_renamed(c) else ""
             out.append("#: %s%s" % (c["doc"].replace("\n", " "), renamed))
             out.append("comptime %s: %s = %s" % (constant_name(c), held[0], held[1]))
+        else:
+            # lane w620c: a table constant, a function of its name (Mojo's nearest native form of its value)
+            out += [""] + mojo_table_constant_lines(c) + [""]
     # lane mojo-runner-fix: every output that is a state handle, as data a runner reads at run time (the conformance
     # runner's same-call-twice check: a NEW object each call, two equal calls answer two handles; the C runner compares
     # only expected outputs, the Rust one States by count)
@@ -2337,6 +3008,9 @@ def forms_typed_mojo(plans):
     record (stub.last) checked. A function taking an estimator setting is not a Mojo case: function_call takes no
     model (its named values hold none)."""
     paths = {f["path"] for f in plans["functions"] if not f.get("c_pending")}
+    # audit w682d: a function that writes an array it is given (the manifest's "inplace") is called through
+    # function_call_in_place (its arrays borrowed `mut`); function_call refuses it
+    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
 
     def ctor_ok(c):
         args = FORMS["estimators"].get(c["name"])
@@ -2375,14 +3049,18 @@ def forms_typed_mojo(plans):
            'ranks, shapes and sums, and each value\'s kind and value."""',
            "from std.sys import exit",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
+           "from mojo_api.functions import function_call_in_place",
            "from mojo_api.member import named_float, named_int, named_text, named_bool, Value",
            "from mojo_api.values import SchemaValue"]
     if consts:
         out.append("from mojo_api.functions_generated import %s" % ", ".join(sorted(set(consts))))
     if structs:
         out.append("from mojo_api.estimators_generated import %s" % ", ".join(sorted(set(structs))))
+    # (lane w664: the varargs check's imports go here, after the cases' own, once its classes are known)
+    imports_at, varargs_structs = len(out), set()
     out += ["", "",
             "def last_record() raises -> String:",
+            # (audit w682d: function_call borrows its arrays read-only again, so the empty list is a temporary)
             "    var out = function_call(function_id(\"stub.last\"), List[String](), List[SchemaValue](), List[String](),",
             "                            List[FunctionArray]())",
             "    var texts = out.text(\"call\")",
@@ -2424,8 +3102,9 @@ def forms_typed_mojo(plans):
         out += ["    arrays%d.append(typed_array(%d, %d.0))" % (k, rank, c["offsets"][n]) for n, _f, rank in c["arrays"]]
         out += ["    var heads%d: List[String] = %s" % (k, heads), "    var parts%d: List[String] = %s" % (k, parts),
                 "    try:",
-                "        _ = function_call(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
-                    fn_constant(c["path"]), k, k, k, k),
+                "        _ = %s(function_id(%s), keys%d, values%d, akeys%d, arrays%d)" % (
+                    "function_call_in_place" if c["path"] in writes else "function_call", fn_constant(c["path"]), k,
+                    k, k, k),
                 "        if check(last_record(), heads%d, parts%d):" % (k, k),
                 "            print(\"PASS\", %s)" % json.dumps(c["path"]), "        else:", "            failures += 1",
                 "            print(\"FAIL\", %s)" % json.dumps(c["path"]),
@@ -2443,6 +3122,34 @@ def forms_typed_mojo(plans):
                 "        _ = made%d^" % k,
                 "    except e:", "        failures += 1",
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["name"])]
+    state = mojo_name(plan.FORMS_STATE_CLASS, "estimator")
+    for k, e in enumerate([x for x in mojo_offered(plans)[0] if not x["constructs"] and mojo_varargs(x) is not None]):
+        # lane w664 (the manifest's class-level "varargs", `init_text`): the variadic words make the SAME C call as the
+        # list form's Value.estimators (one estimator list of the same two handles): the two records are equal
+        s = mojo_name(e["name"], "estimator")
+        varargs_structs.update({s, state})
+        out += ["    # %s varargs" % e["name"], "    try:",
+                "        var a_v%d = %s()" % (k, state), "        var b_v%d = %s()" % (k, state),
+                "        var items_v%d = EstimatorList()" % k,
+                "        items_v%d.add(a_v%d.core_words())" % (k, k), "        items_v%d.add(b_v%d.core_words())" % (k, k),
+                "        var listed_v%d = %s(Value.estimators(items_v%d))" % (k, s, k),
+                "        var first_v%d = last_record()" % k,
+                "        var varied_v%d = %s(a_v%d.core_words(), b_v%d.core_words())" % (k, s, k, k),
+                "        var second_v%d = last_record()" % k,
+                "        if \"kind=ESTIMATOR_LIST\" in first_v%d and second_v%d == first_v%d:" % (k, k, k),
+                "            print(\"PASS\", %s)" % json.dumps(e["name"] + " varargs"), "        else:",
+                "            failures += 1", "            print(\"FAIL\", %s, first_v%d, second_v%d)" % (
+                    json.dumps(e["name"] + " varargs"), k, k),
+                "        _ = listed_v%d^" % k, "        _ = varied_v%d^" % k,
+                "        _ = a_v%d^" % k, "        _ = b_v%d^" % k,
+                "    except e:", "        failures += 1",
+                "        print(\"FAIL\", %s, String(e))" % json.dumps(e["name"] + " varargs")]
+    if varargs_structs:
+        # (the varargs check's structs and EstimatorList, imported beside the cases' ones: `imports_at`)
+        out[imports_at:imports_at] = ["from mojo_api.member import EstimatorList",
+                                      "from mojo_api.estimators_generated import %s" % ", ".join(
+                                          sorted(varargs_structs - set(structs)))] if varargs_structs - set(structs) \
+            else ["from mojo_api.member import EstimatorList"]
     out += ["    print(\"mojo stub forms (typed entries):\", failures, \"failure(s)\")", "    if failures > 0:",
             "        exit(1)", ""]
     return "\n".join(out)
@@ -2497,8 +3204,8 @@ def render(manifest, conformance, function_conformance=None):
                 e, constructors.get(e["name"], []))):
             # (the trait's load over, beside the core member of that name: STRUCT_OVERLOADS)
             out += ["", "    @staticmethod", "    def load(bytes: List[UInt8]) raises -> Self:",
-                    '        """A fitted %s from a model file\'s bytes (`save`, or the Python package\'s save); a file '
-                    'of another class is refused in the core\'s words."""' % e["name"],
+                    '        """A fitted %s from a model file\'s bytes (`save_bytes`, or the Python package\'s '
+                    'save_bytes); a file of another class is refused in the core\'s words."""' % e["name"],
                     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))"]
         for ce, method in constructors.get(e["name"], []):
             cname = mojo_name(method, "method")
@@ -2547,6 +3254,7 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("named_methods", []):
             out.append("")
             out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
+        out += sequence_text(e)
         for m, window, total, chunk in e.get("iterated_methods", []):
             # thin-g3 (manifest "iterated"): the lazy form, a Windows walk over the window method
             out.append("")
@@ -2660,6 +3368,7 @@ def render(manifest, conformance, function_conformance=None):
              # tables (mojo_api/values.mojo); nothing of the core is imported (the program links the built library)
              "from mojo_api.capi_extern import (",
              "    MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,",
+             "    MEMBER_I64,",  # lane w646: an int64 rows output (Member.call_sized)
              "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
              ")",
              "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, "
@@ -2670,6 +3379,8 @@ def render(manifest, conformance, function_conformance=None):
              # lane mojo-fit-result: a result fit's TEXT labels form packs them once (result_fit_lines)
              "    text_labels, text_matrix,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
+             # lane w620c: a rank-3 X's view (the methods of a rank-3 X: steps_variant)
+             "    f32_steps,",
              # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
              "    list_float32, list_float64,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
@@ -2679,6 +3390,8 @@ def render(manifest, conformance, function_conformance=None):
              "    named_integer_lists,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
+             # lane w646 (method parity): a RESULT attribute's one read, its fields and the fitted states it holds
+             "    AttributeAnswer, StoredAttribute,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
              "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
@@ -2686,7 +3399,19 @@ def render(manifest, conformance, function_conformance=None):
              # thin-g3: a method answered a window at a time (manifest "iterated": LeavePOut.split)
              "    Windows, count_value,",
              ")",
-             "from std.memory import ArcPointer",
+             # lane w682c: an array the core WRITES in place (role "inout": an optimizer's params and grads) is a
+             # WritableMatrix, made only from a `mut` borrow (`admit_method_text`, `init_text`'s held arrays)
+             "from mojo_api.values import WritableMatrix",
+             "from mojo_api.member import writable_views"]
+    if any(mojo_varargs(x) is not None for x in estimators):
+        # lane w664: a varargs constructor gathers its items into one EstimatorList (`init_text`'s varargs form);
+        # imported only where one is written (every other generated file unchanged)
+        head.append("from mojo_api.member import EstimatorList")
+    if any(sequence_method(x) is not None for x in estimators):
+        # lane w664a: a "sequence_of" class's __getitem__ answers a NestedItem (`sequence_text`); imported only where
+        # one is written
+        head.append("from mojo_api.member import NestedItem")
+    head += ["from std.memory import ArcPointer",
              "",
              "#: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).",
              "comptime MOJO_API_SCHEMA_HASH = %d" % plans["words"]["schema_hash"]]
@@ -2699,6 +3424,9 @@ def render(manifest, conformance, function_conformance=None):
     # (lane adapters-thin Layer 3: no run_split_conformance and no function_conformance_generated.mojo: the cases are
     # replayed by the C program from src/capi/tests/conformance.cases)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans)}
+    frozen = frozen_text(plans)
+    if frozen:
+        files[FROZEN_OUT] = frozen  # lane w656 (T9): the frozen distributions
     verify = verify_text(plans["verify"])
     if verify:
         files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
@@ -2708,7 +3436,428 @@ def render(manifest, conformance, function_conformance=None):
     for path in files:
         no_unused_parameters(path, files[path])
     files[FORMS_OUT] = forms_typed_mojo(plans)
+    # the one-time cross-language identity test's runner (after the structs: it names the offered ones)
+    files[cross_language.RUNNERS["mojo"]] = cross_language_mojo(plans, estimators)
     return files
+
+
+MOJO_ELEM = {"F32": ("Float32", "f32"), "F64": ("Float64", "f64"), "I32": ("Int32", "i32"), "I64": ("Int64", "i64")}
+
+CROSS_LANGUAGE_MOJO = '''from std.sys import exit
+from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_call_in_place, function_id
+from mojo_api.functions import dlpack_lend  # lane w691: the CPU DLPack element (a function case's arrays lent)
+from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
+from mojo_api.values import SchemaValue
+'''
+
+CROSS_LANGUAGE_MOJO_HELPERS = '''
+
+def field_array(answer: NamedOutputs, name: String, dtype: String) raises -> FunctionArray:
+    """An attribute answer's field (Member.present: the core's one attribute answer) in the dtype it declares, rank 2
+    (a vector n x 1, a number 1 x 1): a float64 field as stored, an int64 one from its exact words, a float32 / int32
+    one from its float64 values (each exact in the declared dtype). A runner's step of this test only (lane w646b, the
+    attribute kind), once per field."""
+    var shape = answer.shape_of(name)
+    if len(shape) > 2:
+        raise Error("the field " + name + " is of rank " + String(len(shape)) + " (the test digests rank 2 at most)")
+    var rows = shape[0] if len(shape) > 0 else 1
+    var cols = shape[1] if len(shape) == 2 else 1
+    if dtype == "I64":
+        return FunctionArray.i64(answer._i64(name), rows, cols)
+    var values = answer.f64(name)
+    if dtype == "F64":
+        return FunctionArray.f64(values^, rows, cols)
+    if dtype == "F32":
+        var f = List[Float32](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the field's values, once: the declared dtype)
+            f.append(Float32(values[i]))
+        return FunctionArray.f32(f^, rows, cols)
+    var n = List[Int32](capacity=len(values))
+    for i in range(len(values)):  # small-loop(the field's values, once: the declared dtype)
+        n.append(Int32(Int(values[i])))
+    return FunctionArray.i32(n^, rows, cols)
+
+
+def one_line(text: String) -> String:
+    return text.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
+
+
+def line(name: String, part: String, text: String):
+    print("XLANG\\t" + name + "\\t" + part + "\\t" + text)
+
+
+def refused(name: String, part: String, text: String):
+    line(name, part, "REFUSED\\t" + one_line(text))
+
+
+def text_of(answer: FunctionOutputs) raises -> String:
+    """The JSON text of a function's "value" output (one TEXT value's parts, joined)."""
+    var parts = answer.text("value")
+    var text = String("")
+    for k in range(len(parts)):  # small-loop(the one text value's parts)
+        text += parts[k]
+    return text^
+
+
+def digest_line(name: String, part: String, var answer: FunctionArray, dtype: String, held: String) raises:
+    """THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
+    adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1). The line names the dtype of the list
+    handed over and its rows x cols, and `held` (non-empty) the dtype the Mojo API held it in before the exact retype."""
+    var shape = String(answer.rows) + "x" + String(answer.cols)
+    var keys = List[String]()
+    keys.append("value")
+    var arrays = List[FunctionArray]()
+    arrays.append(answer^)
+    var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
+    var text = text_of(out) + "\\t" + dtype + "\\t" + shape
+    if len(held) > 0:
+        text += "\\theld=" + held
+    line(name, part, text)
+
+
+def digest_texts(name: String, part: String, values: List[String]) raises:
+    """(lane w669) THE DIGEST of a list of str (a text column's answer): the core's function digest of that list, ONE
+    call, as a TEXT array (FunctionArray.text: the core's text digest, the same in every language). The line's dtype
+    word TEXT and rows x cols its count x 1."""
+    var keys = List[String]()
+    keys.append("value")
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.text(values))
+    var out = function_call(function_id("digest"), List[String](), List[SchemaValue](), keys, arrays)
+    line(name, part, text_of(out) + "\\tTEXT\\t" + String(len(values)) + "x1")
+
+
+def output_array(answer: FunctionOutputs, name: String, dtype: String) raises -> FunctionArray:
+    """A function's output in the dtype it declares, rank 2 (a vector n x 1). The Mojo API answers every output as
+    float64 values (FunctionOutputs.get); each was a value of the declared dtype, so the declared dtype holds it
+    exactly (an int64 output from its exact words). A runner's step of this test only, once per output."""
+    var k = answer.index(name)
+    if k < 0:
+        raise Error("no output named " + name)
+    var rows = answer.rows[k]
+    var cols = answer.cols[k] if answer.cols[k] > 0 else 1
+    if dtype == "I64":
+        return FunctionArray.i64(answer.words(name), rows, cols)
+    var values = answer.get(name)
+    if dtype == "F64":
+        return FunctionArray.f64(values^, rows, cols)
+    if dtype == "F32":
+        var f = List[Float32](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the output's values, once: the declared dtype)
+            f.append(Float32(values[i]))
+        return FunctionArray.f32(f^, rows, cols)
+    var n = List[Int32](capacity=len(values))
+    for i in range(len(values)):  # small-loop(the output's values, once: the declared dtype)
+        n.append(Int32(Int(values[i])))
+    return FunctionArray.i32(n^, rows, cols)
+'''
+
+
+def _xl_admit_named(e):
+    """(lane w658) ({name: method} of the struct's ADMIT methods, {name: method} of its NAMED methods) of an offered
+    estimator (None: two empty tables): the tables the struct emitter writes those methods from (`admit_methods`:
+    admit_method_text, `named_methods`: named_method_text; estimators_text). The orchestrator's generator run printed
+    "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Mojo adapter offers no SingleCellData set / get, write_h5ad or
+    read_h5ad" and "... state_import_model: the Mojo adapter offers no import_model or ImportedProgram run": the check
+    read `offered_methods` (the X-typed forms) only, where no method of an array block and no X is (SingleCellData.set,
+    ImportedProgram.run: `block_only`, Member.call_admit), while the struct offered them all along."""
+    e = e or {}
+    return ({x["name"]: x for x in e.get("admit_methods") or []},
+            {x["name"]: x for x in e.get("named_methods") or []})
+
+
+def _xl_states_mojo(plans, offered):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Mojo runner, as a Mojo
+    user writes them: `var data = SingleCellData()` (the generated constructor), set per element (MemberMatrix over the
+    element's List), write_h5ad / read_h5ad through function_call, `SingleCellData(wrapped=
+    answer.take_state("adata", 0).member())` (the container read back), get(slot=, key=) and its data field;
+    import_model's ImportedProgram(wrapped=...member()) and its generated `run` on its input by name, the rank-4 input a
+    `MemberMatrix(...).with_shape(extents)` (audit w651a: was Member.call_admit_arrays by hand, since the generated run
+    took rank 1 or 2 only: a parity defect of the Mojo API, fixed in mojo_api/values.mojo). The method names are the
+    generated ones (method_ident). (defs, calls (function, case, first part), structs, imports); the h5ad file goes in
+    a directory the runner makes (mkdir) and removes, on the error path too."""
+    states = cross_language.state_cases(plans)
+    if not states:
+        return [], [], [], []
+    defs, calls, structs = [], [], set()
+    by_path = {f["path"]: f for f in plans["functions"]}
+    words = {"F32": "MEMBER_F32", "F64": "MEMBER_F64", "I32": "MEMBER_I32", "I64": "MEMBER_I64"}
+    for k, c in enumerate(states):
+        fname, case = "state_case_%d" % k, json.dumps(c["case"])
+        if c["form"] == "h5ad":
+            e = offered.get("SingleCellData")
+            admit, named = _xl_admit_named(e)
+            # (set: the admit form's arrays by position, then slot= / key=; get: slot= / key=, NamedOutputs, in the
+            # admit or the named form; lane w657: the workflow step's entry too)
+            m = {"set": admit.get("set"), "get": admit.get("get") or named.get("get")}
+            if e is None or m["set"] is None or m["get"] is None or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the Mojo adapter offers no SingleCellData set / get, "
+                                                       "write_h5ad, read_h5ad or adapters.single_cell.run"))
+                continue
+            cls = mojo_name("SingleCellData", "estimator")
+            structs.add(cls)
+            n_arrays = len(m["set"].get("arrays") or [])
+            parts = c["elements"]
+            body = ["", "", "def %s() raises:" % fname, '    """%s."""' % c["case"],
+                    "    var parts: List[String] = [%s]" % ", ".join(json.dumps(p[6]) for p in parts),
+                    "    var dir = String(\"xlang_state_\") + String(perf_counter_ns())",
+                    "    var path = dir + \"/\" + String(%s)" % json.dumps(c["file"])]
+            # (lane w669) the text element: Mojo's own List[String], packed once (text_labels: the TEXT array) into
+            # t<j>, which the set's MemberMatrix views (text_matrix); both named again after the last call
+            held = []
+            for j, (_slot, _key, dtype, _rows, _cols, data, _part) in enumerate(parts):
+                if dtype == cross_language.TEXT_DTYPE:
+                    body.append("    var e%d: List[String] = [%s]" % (j, ", ".join(json.dumps(v) for v in data)))
+                    body.append("    var t%d = text_labels(e%d)" % (j, j))
+                    held += ["e%d" % j, "t%d" % j]
+                    continue
+                elem, _ctor = MOJO_ELEM[dtype]
+                body.append("    var e%d: List[%s] = [%s]" % (j, elem, ", ".join(
+                    str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)))
+                held.append("e%d" % j)
+            body += ["    try:", "        mkdir(dir)", "        var data = %s()" % cls]
+            for j, (slot, key, dtype, rows, cols, _data, _part) in enumerate(parts):
+                given = ("text_matrix(t%d, %d)" % (j, rows) if dtype == cross_language.TEXT_DTYPE
+                         else "MemberMatrix(Int(e%d.unsafe_ptr()), %d, %d, %s)" % (j, rows, cols, words[dtype]))
+                body.append("        _ = data.%s(%s, %sslot=String(%s), "
+                            "key=String(%s))" % (method_ident(m["set"]), given,
+                                                 "MemberMatrix(), " * (n_arrays - 1), json.dumps(slot), json.dumps(key)))
+            # (lane w657a) one workflow step run by the core on the container (its outputs written into it)
+            body += ["        var step_keys: List[String] = [\"function\", \"arguments\", \"container\"]",
+                     "        var step_values = List[SchemaValue]()",
+                     "        step_values.append(named_text(String(%s)))" % json.dumps(c["step"]["function"]),
+                     "        step_values.append(named_text(String(%s)))" % json.dumps(c["step"]["arguments"]),
+                     "        step_values.append(data.member.estimator_value())",
+                     "        _ = function_call(function_id(\"adapters.single_cell.run\"), step_keys, step_values, "
+                     "List[String](), List[FunctionArray]())"]
+            body += ["        var write_keys: List[String] = [\"filepath\", \"adata\"]",
+                     "        var write_values = List[SchemaValue]()", "        write_values.append(named_text(path))",
+                     "        write_values.append(data.member.estimator_value())",
+                     "        _ = function_call(function_id(\"adapters.h5ad.write_h5ad\"), write_keys, write_values, "
+                     "List[String](), List[FunctionArray]())",
+                     "        var read_keys: List[String] = [\"path\"]",
+                     "        var read_values = List[SchemaValue]()", "        read_values.append(named_text(path))",
+                     # (audit w651a: never a local named `read`, AGENTS.md part 6: the parser claims the word)
+                     "        var read_answer = function_call(function_id(\"adapters.h5ad.read_h5ad\"), read_keys, "
+                     "read_values, List[String](), List[FunctionArray]())",
+                     "        var answered = read_answer.take_state(\"adata\", 0)",
+                     "        var back = %s(wrapped=answered.member())" % cls,
+                     # (the elements' lists named again after the last call that read them: Mojo frees a local at its
+                     # last named use)
+                     "        _ = len(%s)" % ") + len(".join(held),
+                     "        remove(path)", "        rmdir(dir)"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                if dtype == cross_language.TEXT_DTYPE:
+                    # (lane w669) the text element's answer: Mojo's List[String] (NamedOutputs.texts), digested as
+                    # that list (digest_texts)
+                    answer = "            digest_texts(%s, %s, got.texts(String(%s)))" % (
+                        case, json.dumps(part), json.dumps(c["get_output"]))
+                else:
+                    # (the Mojo API holds a field as float64: held names it when the element is float32 / int32)
+                    answer = "            digest_line(%s, %s, field_array(got, String(%s), %s), %s, %s)" % (
+                        case, json.dumps(part), json.dumps(c["get_output"]), json.dumps(dtype), json.dumps(dtype),
+                        json.dumps("F64" if dtype in ("F32", "I32") else ""))
+                body += ["        try:",
+                         "            var got = back.%s(slot=String(%s), key=String(%s))" % (
+                             method_ident(m["get"]), json.dumps(slot), json.dumps(key)),
+                         answer,
+                         "        except error:", "            refused(%s, %s, String(error))" % (case, json.dumps(part))]
+            body += ["    except error:", "        for k in range(len(parts)):  # small-loop(the case's few elements)",
+                     "            refused(%s, parts[k], String(error))" % case,
+                     # (audit w651a: the file and the directory removed on the error path too)
+                     "        try:", "            remove(path)", "        except:", "            pass",
+                     "        try:", "            rmdir(dir)", "        except:", "            pass"]
+            defs += body
+            calls.append((fname, c["case"], parts[0][6]))
+        else:
+            e = offered.get("ImportedProgram")
+            # (run: the admit form, its inputs' names then the arrays: `program.run(array_keys, arrays)`)
+            m = {"run": _xl_admit_named(e)[0].get("run")}
+            if e is None or m["run"] is None or "import_model" not in by_path:
+                cross_language.GAPS.append((c["case"], "the Mojo adapter offers no import_model or ImportedProgram run"))
+                continue
+            run = m["run"]
+            cls = mojo_name("ImportedProgram", "estimator")
+            structs.add(cls)
+            count = 1
+            for s in c["shape"]:  # small-loop(the input's four axes)
+                count *= s
+            part = json.dumps(c["output"])
+            defs += ["", "", "def %s() raises:" % fname, '    """%s."""' % c["case"],
+                     "    var keys: List[String] = [\"source\"]", "    var values = List[SchemaValue]()",
+                     "    values.append(named_text(String(%s)))" % json.dumps(c["source"]),
+                     "    var imported = function_call(function_id(\"import_model\"), keys, values, List[String](), "
+                     "List[FunctionArray]())",
+                     "    var answered = imported.take_state(\"program\", 0)",
+                     "    var program = %s(wrapped=answered.member())" % cls,
+                     "    var x = List[Float32](length=%d, fill=%r)" % (count, float(c["fill"])),
+                     # (the input in its stated extents: MemberMatrix.with_shape, the extents read in place at the call)
+                     "    var extents: List[Int] = [%s]" % ", ".join(str(s) for s in c["shape"]),
+                     "    var arrays = List[MemberMatrix]()",
+                     "    arrays.append(MemberMatrix(Int(x.unsafe_ptr()), %d, 0, MEMBER_F32).with_shape(extents))" % count,
+                     "    var array_keys: List[String] = [%s]" % json.dumps(c["input"]),
+                     "    var answer = program.%s(array_keys, arrays)" % method_ident(run),
+                     # (the input and its extents named again after the call that read them: Mojo frees a local at its
+                     # last named use)
+                     "    _ = len(x) + len(extents)",
+                     # (the run's per-output list `outputs`: its first item, field "<list>.0", float32 held as float64)
+                     "    digest_line(%s, %s, field_array(answer, String(%s), \"F32\"), \"F32\", \"F64\")" % (
+                         case, part, json.dumps(c["list"] + ".0"))]
+            calls.append((fname, c["case"], c["output"]))
+    imports = ["from std.os import mkdir, remove, rmdir", "from std.time import perf_counter_ns",
+               "from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64",
+               "from mojo_api.values import MemberMatrix",
+               # (lane w669) the text element's one packing (a list of str as the TEXT array) and its view
+               "from mojo_api.member import text_labels, text_matrix"]
+    return defs, calls, sorted(structs), imports
+
+
+def cross_language_mojo(plans, estimators):
+    """THE MOJO CASE RUNNER of the one-time cross-language identity test (src/mojo_api/cross_language/
+    cross_language.mojo; adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test,
+    as the install check's program of tools/ops/install_checks.sh's mojo unit (INSTALL_PROGRAM=cross_language): built
+    against the archive's Mojo package. Each estimator made by name (Member, the same construction every generated
+    struct's __init__ makes) and wrapped in its generated struct for fit and the method; functions through the generic
+    function_call; every digest is the core's (Member.digest, the function digest)."""
+    cases = cross_language.cases(plans)
+    # audit w682d: the functions that write an array they are given (the manifest's "inplace")
+    writes = {f["path"] for f in plans["functions"] if any(a.get("inplace") for a in f.get("arrays") or [])}
+    offered = {e["name"]: e for e in estimators}
+    structs = sorted({mojo_name(c["estimator"], "estimator") for c in cases
+                      if c["kind"] in ("estimator", "attribute") and c["estimator"] in offered})
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.", "#"]
+    out += cross_language.notice("#")
+    out += ['"""The Mojo case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md): every',
+            "case of tools/ops/cross_language_cases.txt through the installed Mojo API; one line per digest. Serial by",
+            'nature: one case after another over one library load."""']
+    out += CROSS_LANGUAGE_MOJO.rstrip("\n").split("\n")
+    # (lane w651) the state cases' functions, structs and imports (_xl_states_mojo)
+    state_defs, state_calls, state_structs, state_imports = _xl_states_mojo(plans, offered)
+    out += state_imports
+    structs = sorted(set(structs) | set(state_structs))
+    if structs:
+        out.append("from mojo_api.estimators_generated import %s" % ", ".join(structs))
+    out += CROSS_LANGUAGE_MOJO_HELPERS.split("\n")
+    out += state_defs
+    # ONE FUNCTION PER CASE (its locals its own), called by run() inside a try: a refusal is printed under the case's
+    # first part and the next case runs
+    calls = []
+
+    def lit(kind, v):
+        return _mojo_named(kind, v)
+
+    for k, c in enumerate(cases):
+        body = ["    var keys = List[String]()", "    var values = List[SchemaValue]()"]
+        for n, kind, v in c["values"]:
+            body += ["    keys.append(%s)" % json.dumps(n), "    values.append(%s)" % lit(kind, v)]
+        if c["kind"] in ("estimator", "attribute"):
+            e = offered.get(c["estimator"])
+            if e is None or (c["method"] and c["method"] not in {m["name"] for m in e["offered_methods"]}):
+                cross_language.GAPS.append((c["case"], "the Mojo adapter offers no %s%s" % (
+                    c["estimator"], "" if e is None else "." + str(c["method"]))))
+                continue
+            rows, cols, xdata = c["x"]
+            # (lane w620c) a rank-3 X: the generated forms' rows, steps, features (steps_variant)
+            steps = c.get("x_steps", 0)
+            shape = "%d, %d" % (rows, cols) if not steps else "%d, %d, %d" % (rows, steps, cols // steps)
+            body += ["    var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in xdata),
+                     "    var model = %s(wrapped=Member(String(%s), keys^, values^))" % (
+                         mojo_name(c["estimator"], "estimator"), json.dumps(c["estimator"]))]
+            if c["fit"]:
+                if c["y"] is None:
+                    body.append("    model.fit(x, %s)" % shape)
+                else:
+                    form, data = c["y"]
+                    if form == "labels":
+                        # the labels AS GIVEN (the int32 overload with MEMBER_CLASSES_GIVEN: the route every
+                        # language's fit takes; the core encodes them)
+                        body += ["    var y: List[Int32] = [%s]" % ", ".join(str(int(v)) for v in data),
+                                 "    model.fit(x, y, %s, MEMBER_CLASSES_GIVEN)" % shape]
+                    else:
+                        body += ["    var y: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in data),
+                                 "    model.fit(x, y, %s)" % shape]
+                body.append("    line(%s, \"state\", model.member.digest())" % json.dumps(c["case"]))
+            if c["method"]:
+                _elem, ctor = MOJO_ELEM[c["method_dtype"]]
+                body += ["    var answer = model.%s(x, %s)" % (mojo_name(c["method"], "method"), shape),
+                         "    var width = len(answer) // %d if len(answer) >= %d else 1" % (rows, rows),
+                         # (the generated method's List is of the method's declared dtype: what this program holds)
+                         "    digest_line(%s, %s, FunctionArray.%s(answer^, %d, width), %s, \"\")" % (
+                             json.dumps(c["case"]), json.dumps(c["method"]), ctor, rows,
+                             json.dumps(c["method_dtype"]))]
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): the attribute read by name, ONE Member.present (the core's one
+                # attribute answer), each listed field digested in its declared dtype (field_array)
+                # (a refusal after the state line is printed under the attribute's first part, never a second state)
+                first_part = cross_language.attribute_part(c["attribute"], c["attribute_fields"][0])
+                body += ["    try:",
+                         "        var attribute = model.member.present(String(%s))" % json.dumps(c["attribute"])]
+                for f, dt in zip(c["attribute_fields"], c["attribute_dtypes"]):
+                    body.append("        digest_line(%s, %s, field_array(attribute, String(%s), %s), %s, \"\")" % (
+                        json.dumps(c["case"]), json.dumps(cross_language.attribute_part(c["attribute"], f)),
+                        json.dumps(f), json.dumps(dt), json.dumps(dt)))
+                body += ["    except error:",
+                         "        refused(%s, %s, String(error))" % (json.dumps(c["case"]), json.dumps(first_part))]
+            first = "state" if c["fit"] else c["method"]
+        else:
+            body += ["    var array_keys = List[String]()", "    var arrays = List[FunctionArray]()"]
+            for j, (key, dtype, shape, data, _p) in enumerate(c["arrays"]):
+                elem, ctor = MOJO_ELEM[dtype]
+                items = ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v)) for v in data)
+                body += ["    var a%d: List[%s] = [%s]" % (j, elem, items),
+                         "    array_keys.append(%s)" % json.dumps(key),
+                         "    arrays.append(FunctionArray.%s(a%d^, %d, %d)%s)" % (
+                             ctor, j, shape[0], shape[1] if len(shape) == 2 else len(data) // max(shape[0], 1)
+                             if len(shape) > 2 else 0,
+                             # (lane w646: a rank-3 case array in its stated extents, cross_language.py)
+                             ".with_shape([%s])" % ", ".join(str(s) for s in shape) if len(shape) > 2 else "")]
+            given = "arrays"
+            if c.get("dlpack"):
+                # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU
+                # tensor by the core (dlpack_lend), given as itself (FunctionArray.dlpack, the direct form); each owner
+                # dropped (its deleter, once) after the call, the lent elements after the owners
+                body += ["    var lent = List[FunctionArray]()"]
+                for j in range(len(c["arrays"])):
+                    body += ["    var t%d = dlpack_lend(arrays[%d])" % (j, j),
+                             "    lent.append(FunctionArray.dlpack(t%d))" % j]
+                given = "lent"
+            # (audit w682d: a function that writes an array it is given goes through function_call_in_place)
+            body += ["    var answer = %s(function_id(%s), keys, values, array_keys, %s)"
+                     % ("function_call_in_place" if c["path"] in writes else "function_call", json.dumps(c["path"]),
+                        given)]
+            if c.get("dlpack"):
+                body += ["    _ = t%d^  # (the deleter, once: after the call that read it)" % j
+                         for j in range(len(c["arrays"]))]
+                body += ["    _ = len(arrays)  # (the lent elements outlive the tensors: AGENTS.md part 6)"]
+            body += [
+                     # (the Mojo API holds a function's outputs as float64, an int64 one as its exact words: held
+                     # names the float64 a float32 / int32 output was retyped from, exactly)
+                     "    digest_line(%s, %s, output_array(answer, %s, %s), %s, %s)" % (
+                         json.dumps(c["case"]), json.dumps(c["output_name"]), json.dumps(c["output_name"]),
+                         json.dumps(c["output_dtype"]), json.dumps(c["output_dtype"]),
+                         json.dumps("F64" if c["output_dtype"] in ("F32", "I32") else ""))]
+            first = c["output_name"]
+        out += ["", "", "def case_%d() raises:" % k, '    """%s."""' % c["case"]] + body
+        calls.append((k, c["case"], first))
+    out += ["", "", "def run() raises -> Int:",
+            # (lane w682c: function_call borrows its arrays `mut`, so the empty list is a named local)
+            "    var no_arrays = List[FunctionArray]()",
+            "    var report = function_call(function_id(\"runtime_report\"), List[String](), List[SchemaValue](),",
+            "                               List[String](), no_arrays)",
+            "    print(\"INSTALL_CHECK report \" + text_of(report))", "    var ran = 0"]
+    for k, case, first in calls:
+        out += ["    ran += 1", "    try:", "        case_%d()" % k, "    except error:",
+                "        refused(%s, %s, String(error))" % (json.dumps(case), json.dumps(first))]
+    for name, case, first in state_calls:
+        out += ["    ran += 1", "    try:", "        %s()" % name, "    except error:",
+                "        refused(%s, %s, String(error))" % (json.dumps(case), json.dumps(first))]
+    out += ["    print(\"XLANG_END\\t\" + String(ran))", "    return 0", "", "",
+            "def main() raises:", "    var code = 1", "    try:", "        code = run()", "    except error:",
+            "        print(\"INSTALL_CHECK error: \" + String(error))", "    exit(code)", ""]
+    return "\n".join(out)
 
 
 class UnusedParameter(Exception):
@@ -2862,6 +4011,11 @@ EXTERN_CALLS = (
     "mojolearn_result_notice", "mojolearn_result_key", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
     "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
+    # lane w687 (L4; ABI 17): a DLPack tensor's deleter (mojo_api/values.mojo DLPackTensor.__del__) and a RESULT's
+    # device field handed out as a DLPack tensor
+    "mojolearn_dlpack_free", "mojolearn_result_dlpack",
+    # lane w691 (ABI 17): a host array lent as a CPU DLPack tensor (mojo_api/functions.mojo `dlpack_lend`)
+    "mojolearn_dlpack_lend",
 )
 #: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
 #: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the
@@ -2893,6 +4047,7 @@ EXTERN_WORDS = (
     ("SCHEMA_VALUE_DATETIMES", "MOJOLEARN_VALUE_DATETIMES"), ("SCHEMA_VALUE_CALLABLE", "MOJOLEARN_VALUE_CALLABLE"),
     ("SCHEMA_VALUE_BYTES", "MOJOLEARN_VALUE_BYTES"), ("SCHEMA_VALUE_TREE", "MOJOLEARN_VALUE_TREE"),
     ("CAPI_VALUE_INTEGERS", "MOJOLEARN_VALUE_INTEGERS"), ("CAPI_VALUE_TEXTS", "MOJOLEARN_VALUE_TEXTS"),
+    ("CAPI_VALUE_TEXT_COLUMN", "MOJOLEARN_VALUE_TEXT_COLUMN"),  # lane w663 (task L2): a list of texts, one column
     ("CAPI_VALUE_LENT", "MOJOLEARN_VALUE_LENT"), ("CAPI_VALUE_STRIDED", "MOJOLEARN_VALUE_STRIDED"),
     ("CAPI_VALUE_BOOLS", "MOJOLEARN_VALUE_BOOLS"),
     ("TREE_LIST", "MOJOLEARN_TREE_LIST"), ("TREE_TUPLE", "MOJOLEARN_TREE_TUPLE"), ("TREE_DICT", "MOJOLEARN_TREE_DICT"),
@@ -2926,12 +4081,22 @@ EXTERN_WORDS = (
     ("NOTICE_CATEGORY_COMPLEX", "MOJOLEARN_NOTICE_CATEGORY_COMPLEX"),
     ("NOTICE_CATEGORY_NUMERIC_SPEED", "MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED"),
     ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
+    # lane w641a: SciPy's OptimizeWarning (core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+    ("NOTICE_CATEGORY_OPTIMIZE", "MOJOLEARN_NOTICE_CATEGORY_OPTIMIZE"),
+    # audit w656a: SciPy's ConstantInputWarning (MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT: pearsonr of a constant input)
+    ("NOTICE_CATEGORY_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_CONSTANT_INPUT"),
+    # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
+    ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
+    ("CAPI_LAYOUT_DEVICE", "MOJOLEARN_LAYOUT_DEVICE"), ("CAPI_ARRAY_INOUT", "MOJOLEARN_ARRAY_INOUT"),
     # lane w40-heavy-import: the capability bit the linked thread checks require, and the export walk's index flag
     ("CAPI_GIL_FREE", "MOJOLEARN_GIL_FREE"), ("CAPI_BLOCK_BY_INDEX", "MOJOLEARN_BLOCK_BY_INDEX"),
     # lane w41-audit: the two-state-calls capability bit (the linked core10_lock_kinds_check reads it in the mask)
     ("CAPI_STATE_LOCKED", "MOJOLEARN_STATE_LOCKED"),
     # lane w41-audit: the None NaN a schedule's config() answers (the linked parity_c_optim reads it)
     ("CAPI_NONE_NAN_BITS", "MOJOLEARN_NONE_NAN_BITS"),
+    # audit w682d: describe's bit of a function that writes an array it is given (mojo_api/functions.mojo: the
+    # read-only function_call refuses such a function, function_call_in_place borrows its arrays `mut`)
+    ("CAPI_FUNCTION_WRITES_IN_PLACE", "MOJOLEARN_FUNCTION_WRITES_IN_PLACE"),
 )
 #: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
 #: pointer passed as its address), a double a Float64
@@ -3179,7 +4344,8 @@ def _defs(lines):
             if a in _SELF_ARGS:
                 continue
             a = re.sub(r"^(var|mut|out|ref|owned|deinit) ", "", a)
-            args.append(a.split(":")[0].split("=")[0].strip())
+            # (lane w664: a variadic argument, `*rest: MemberWords`, is named `rest`)
+            args.append(a.split(":")[0].split("=")[0].strip().lstrip("*"))
         out.append((hit.group(1), args))
     return out
 
@@ -3261,19 +4427,20 @@ def identifiers(plans):
         for field, _ in key:
             yield "struct:" + cls, "field", field, field
     fmodule = "module:" + FUNCTIONS_OUT
+    # lane w656 (T9): each frozen distribution's struct (`frozen_text`)
+    for module in plan.frozen_modules([f for f in plans["functions"] if not f.get("c_pending")]):
+        yield "module:" + FROZEN_OUT, "type", module + ".frozen", frozen_struct(module)
     for f in plans["functions"]:
         if f.get("c_pending"):
             continue
         yield fmodule, "constant", f["path"], fn_constant(f["path"])
-        for name in f["by_key_outputs"][:1]:
-            yield fmodule, "constant", "%s (by key)" % f["path"], fn_constant(f["path"], "_BY_KEY")
         for line in function_forms_lines(f):
             hit = re.match(r"^comptime (\w+) = ", line)
             if hit:
                 yield fmodule, "constant", "%s (%s)" % (f["path"], hit.group(1)), hit.group(1)
     for c in plans["constants"]:
-        if mojo_constant(c) is not None:
-            yield fmodule, "constant", c["full"], constant_name(c)
+        # (lane w620c: a table constant is the function of the same name, mojo_table_constant_lines)
+        yield fmodule, "constant", c["full"], constant_name(c)
     if plans.get("verify"):
         for struct, fields in (("VerifyRow", plans["verify"]["report"]), ("VerifyCoverageRow",
                                                                           plans["verify"]["coverage"])):

@@ -9,6 +9,8 @@ every text the core keeps, and therefore every text it answers, is valid and no 
         as text, which no comparison of classes depends on
   a caller's TEXT labels (core/member_labels.mojo `_text_table`: fit, score, restore)
         refused in words naming the label (`text_utf8_first_invalid`): replacing would merge distinct labels
+  a list of str given to SingleCellData.set (formats/single_cell_data.mojo `_text_list`)
+        refused in words naming the slot and key; the same pass finds the values' end (`text_utf8_values_end`)
   a table's text cell (core/admission_table.mojo `_cells`)
         read as TABLE_CELL_BAD_TEXT, refused in that cell's words, as Python's str that cannot be encoded
   a model file's path and source tensor names (sequence/model_file_dispatch.mojo `_file_text`)
@@ -90,6 +92,37 @@ def text_utf8_first_invalid(src: Int, n: Int) -> Int:
             return i
         i += step
     return -1
+
+
+def text_utf8_values_end(src: Int, count: Int, limit: Int, mut bad: Int) -> Int:
+    """THE TEXT ARRAY READ (audit lane w669a): `count` NUL-ended values at `src` (each value's UTF-8 then one NUL, back
+    to back: a TEXT array as every adapter packs a list of str) found and checked as UTF-8 in ONE pass. Answers the
+    byte count of the values (every NUL included), or -1 when the bytes end (at `limit`, >= 0 for a rank-2 [values,
+    bytes] array; -1 unbounded) before `count` values. `bad` is the offset of the first byte that does not begin a
+    valid UTF-8 sequence (the pass stops there and answers it), else -1. A NUL is never a continuation byte, so an
+    unbounded read never passes the last value's NUL. Serial by nature: value k starts after value k - 1's NUL, and a
+    rank-1 TEXT array carries no byte count. Was (lane w669): one pass to find the end, then a second to check it."""
+    var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
+    var bound = limit if limit >= 0 else Int.MAX
+    var at = 0
+    var seen = 0
+    bad = -1
+    while seen < count:  # small-loop(the values' bytes, one read)
+        if at >= bound:
+            return -1
+        var b = Int(p[at])
+        if b == 0:
+            seen += 1
+            at += 1
+        elif b < 0x80:
+            at += 1
+        else:
+            var step = _utf8_step(src, at, bound)
+            if step < 0:
+                bad = at
+                return at
+            at += step
+    return at
 
 
 def text_utf8_valid(mut data: List[UInt8]):

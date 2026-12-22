@@ -1,0 +1,94 @@
+{
+  "source": "lane w677 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6, finding 8): Sequential.state_dict() in PyTorch's keys, order and shapes and load_state_dict(state_dict, strict=True) in PyTorch's semantics (sequence/sequential_member.mojo `_key_plan`, `_load_state_dict`). The keys, shapes, order, counts and refusals are judged by hand-worked numbers in capi/tests/member_cases_w677.json (the C replay); these tests hold the same bits on every column: the seed-0 parameters a model holds before a fit (state_dict before a fit) loaded back into the model and into a second model built the same give the same predictions (.self-round-trip, .second-model: same_as), PyTorch's LSTM names load into Sequential's lstm and give the hand-worked answer (.torch-lstm-names), and a trained model's whole state_dict, num_batches_tracked included, is digested (.trained-state; a RESULT's digest folds its fields in NAME order, so no order can move it: lane w677a), and the key ORDER is digested as text, a load's missing_keys in PyTorch's order (.key-order, lane w677a). Fault arms (tools/identity_lanes/coverage_sabotage.tsv): core/sabotage/w677_lstm_suffix_dropped.patch (the recurrent '_l0' left out of the keys: .torch-lstm-names REFUSED), w677_tracked_not_counted.patch (num_batches_tracked without the trained batches: .trained-state MOVED), w677_mha_order_dropped.patch (MultiheadAttention's tensors in params_' order: .key-order MOVED; lane w677 named .trained-state, whose digest cannot see an order). The round trips load with \"named_arrays\": true (lane w677a: without it the verify sends a declared block positionally, core/verify_run.mojo `_run_method_c`, and every key would have been missing).",
+  "lanes": [
+    {"lane": "identity.sequential-state-dict.self-round-trip", "profile": "identity",
+     "note": "Sequential(input_shape=(3, 2)): linear(4), batch_norm1d(3), lstm(4, batch_first=True), multihead_attention(4, 2, batch_first=True), flatten, linear(1); state_dict() before a fit (the parameters a fit with seed 0 starts from), loaded back with load_state_dict (every field by its key), then predict of two (3, 2) samples. Tamper: X's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [3, 2]}}}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
+       {"method": "batch_norm1d", "on": 0, "values": [{"key": "num_features", "kind": "int", "integer": 3}]},
+       {"method": "lstm", "on": 0, "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "multihead_attention", "on": 0, "values": [{"key": "embed_dim", "kind": "int", "integer": 4}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "state_dict", "on": 0, "as": "$sd"},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*"}]},
+       {"method": "predict", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3, 2], "data": [0.5, -1.0, 1.0, 0.25, -0.5, 2.0, 1.5, 0.0, -2.0, 1.0, 0.75, -0.25]}]}
+     ]},
+
+    {"lane": "identity.sequential-state-dict.second-model", "profile": "identity",
+     "note": "The model of .self-round-trip built twice; the first model's state_dict() (before a fit) loaded into the second, which then predicts the same two samples: the same bits as .self-round-trip (same_as), so every tensor crossed under a key the second model reads. Tamper: X's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [3, 2]}}}, {"estimator": "Sequential", "construct": {"input_shape": {"integers": [3, 2]}}}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
+       {"method": "batch_norm1d", "on": 0, "values": [{"key": "num_features", "kind": "int", "integer": 3}]},
+       {"method": "lstm", "on": 0, "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "multihead_attention", "on": 0, "values": [{"key": "embed_dim", "kind": "int", "integer": 4}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "linear", "on": 1, "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
+       {"method": "batch_norm1d", "on": 1, "values": [{"key": "num_features", "kind": "int", "integer": 3}]},
+       {"method": "lstm", "on": 1, "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "multihead_attention", "on": 1, "values": [{"key": "embed_dim", "kind": "int", "integer": 4}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 1},
+       {"method": "linear", "on": 1, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "state_dict", "on": 0, "as": "$sd"},
+       {"method": "load_state_dict", "on": 1, "named_arrays": true, "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*"}]},
+       {"method": "predict", "on": 1, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3, 2], "data": [0.5, -1.0, 1.0, 0.25, -0.5, 2.0, 1.5, 0.0, -2.0, 1.0, 0.75, -0.25]}]}
+     ],
+     "same_as": "identity.sequential-state-dict.self-round-trip"},
+
+    {"lane": "identity.sequential-state-dict.torch-lstm-names", "profile": "identity",
+     "note": "PyTorch's keys of nn.Sequential(nn.LSTM(1, 1, batch_first=True), nn.Flatten(), nn.Linear(2, 1)) loaded into Sequential(input_shape=(2, 1)).lstm(1, batch_first=True).flatten().linear(1): every LSTM weight 0, bias_ih_l0 = [0, 0, 20, 0] in PyTorch's gate order (i, f, g, o), bias_hh_l0 0, the linear [[1, 1]] and bias 3. Worked by hand (torch/nn/modules/rnn.py's LSTM cell): i = f = o = sigmoid(0) = 0.5, g = tanh(20) = 1 in float32; c1 = 0.5, h1 = 0.5 tanh(0.5) = 0.2310585786; c2 = 0.5 c1 + 0.5 = 0.75, h2 = 0.5 tanh(0.75) = 0.3175744762; the output h1 + h2 + 3 = 3.5486330548 (atol 1e-5: the pinned float32 tanh). A key without its '_l0' or a gate order other than PyTorch's gives another answer or is refused. Tamper: weight_ih_l0's first word (the input gate's weight on x, which x = 0.5 then reads).",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [2, 1]}}}],
+     "calls": [
+       {"method": "lstm", "on": 0, "values": [{"key": "hidden_size", "kind": "int", "integer": 1}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [
+         {"key": "0.weight_ih_l0", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 0.0, 0.0]},
+         {"key": "0.weight_hh_l0", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 0.0, 0.0]},
+         {"key": "0.bias_ih_l0", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 20.0, 0.0]},
+         {"key": "0.bias_hh_l0", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 0.0, 0.0]},
+         {"key": "2.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]},
+         {"key": "2.bias", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+       {"method": "predict", "on": 0, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 1], "data": [0.5, -1.0]}]}
+     ],
+     "expect": [{"values": [3.5486330548], "atol": 1e-5}]},
+
+    {"lane": "identity.sequential-state-dict.trained-state", "profile": "identity",
+     "note": "Sequential(input_shape=(2, 3)): batch_norm1d(2), multihead_attention(3, 1, batch_first=True), flatten, linear(1), configure(nn.MSELoss(), optim.SGD(lr=0.1)), two train_step batches, then one loss_and_grads (lane w677a: a training forward with no optimizer step, which PyTorch counts and the batch counter alone did not); the whole state_dict digested (its fields folded in name order: the key ORDER is judged by .key-order): its keys (0.weight, 0.bias, 0.running_mean, 0.running_var, 0.num_batches_tracked = 3, 1.in_proj_weight, 1.in_proj_bias, 1.out_proj.weight, 1.out_proj.bias, 3.weight, 3.bias) and values. Tamper: the first batch's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [2, 3]}}}],
+     "calls": [
+       {"method": "batch_norm1d", "on": 0, "values": [{"key": "num_features", "kind": "int", "integer": 2}]},
+       {"method": "multihead_attention", "on": 0, "values": [{"key": "embed_dim", "kind": "int", "integer": 3}, {"key": "num_heads", "kind": "int", "integer": 1}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"make": "MSELoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.1}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+       {"method": "train_step", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+       {"method": "loss_and_grads", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ]},
+
+    {"lane": "identity.sequential-state-dict.key-order", "profile": "identity",
+     "note": "lane w677a: the KEY ORDER judged as text (the digest of a RESULT folds its fields in name order, so the state_dict digests of the lanes above cannot see an order). Sequential(input_shape=(3, 4)): transformer_encoder_layer(d_model=4, nhead=2, dim_feedforward=8, dropout=0.0, batch_first=True), flatten, linear(1); load_state_dict(strict=False) of {'0.linear1.bias': 8 values, 'extra': [1.0]} digested: its missing_keys are every other key IN PYTORCH'S ORDER (torch/nn/modules/transformer.py TransformerEncoderLayer registers self_attn, linear1, linear2, norm1, norm2; activation.py MultiheadAttention in_proj_weight, in_proj_bias, then out_proj.weight, out_proj.bias), 0.self_attn.in_proj_weight, 0.self_attn.in_proj_bias, 0.self_attn.out_proj.weight, 0.self_attn.out_proj.bias, 0.linear1.weight, 0.linear2.weight, 0.linear2.bias, 0.norm1.weight, 0.norm1.bias, 0.norm2.weight, 0.norm2.bias, 2.weight, 2.bias, and unexpected_keys ['extra'] (its bytes in order: a TEXT field is digested as stored); then state_dict() digested (the given bias and the seed-0 rest). Tamper: the given bias's first word (moves the state_dict digest).",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [3, 4]}}}],
+     "calls": [
+       {"method": "transformer_encoder_layer", "on": 0, "values": [{"key": "d_model", "kind": "int", "integer": 4}, {"key": "nhead", "kind": "int", "integer": 2}, {"key": "dim_feedforward", "kind": "int", "integer": 8}, {"key": "dropout", "kind": "float", "number": 0.0}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "digest": true, "named_arrays": true, "values": [{"key": "strict", "kind": "bool", "integer": 0}], "arrays": [
+         {"key": "0.linear1.bias", "dtype": "F32", "shape": [8], "data": [0.5, -0.25, 0.125, -0.5, 0.25, -0.125, 0.75, -0.75]},
+         {"key": "extra", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+       {"method": "state_dict", "on": 0, "digest": true}
+     ]}
+  ]
+}

@@ -3,7 +3,7 @@
 `mojolearn.LanguageModelTrainer.for_inference_from_checkpoint(path, device="cpu")` runs the byte-level
 decoder language model's forward pass on a CPU with no GPU (with `device="gpu"` the same calls run on a GPU, with
 the same bits; it was `LanguageModelInference`, CPU only, until 2026-12-17). It loads the parameters of a checkpoint
-written by `LanguageModelTrainer.export_checkpoint` and returns logits, the
+written by `LanguageModelTrainer.save` and returns logits, the
 mean next-byte loss, or greedy next bytes.
 
 ```python

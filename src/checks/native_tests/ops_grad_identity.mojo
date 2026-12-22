@@ -57,7 +57,7 @@ from autograd.ops_api import (
     OPS_MAXPOOL2D, OPS_MEAN_N, OPS_MINIMUM, OPS_MSE, OPS_MUL, OPS_NARROW, OPS_PAD, OPS_PERMUTE, OPS_POW,
     OPS_RECIPROCAL, OPS_RELU, OPS_RESHAPE, OPS_RESHAPE_N, OPS_RMS_NORM, OPS_ROUND, OPS_SCALE, OPS_SIGMOID, OPS_SIGN,
     OPS_SILU, OPS_SIN, OPS_SOFTMAX, OPS_SOFTMAX_N, OPS_SOFTPLUS, OPS_SQRT, OPS_SUB, OPS_SUM_N, OPS_TANH,
-    OPS_TRANSPOSE, OPS_WHERE, OPS_GATHER_ROWS, OPS_PERMUTATION, OPS_ROTARY, OPS_TRANSFORMER_LINEAR,
+    OPS_TRANSPOSE, OPS_WHERE, OPS_TAKE, OPS_PERMUTATION, OPS_ROTARY, OPS_TRANSFORMER_LINEAR,
     OPS_TRANSFORMER_SOFTMAX,
 )
 from core.hostptr import f32_ptr
@@ -585,13 +585,14 @@ def _extra[E: Exec & Movable & Deinitable](mut s: OpsSession[E], k: Int, mut ref
         var x = _leaf(s, _d2(_ER, _EC), 9002, -2.0, 2.0)
         var hs: List[Int] = [x]
         return _finish(s, _op1(s, OPS_TRANSFORMER_SOFTMAX, x), hs, _one(_d2(_ER, _EC)), refusal)
-    # a seeded permutation of the rows and the rows gathered through it (no gradient through a gather)
+    # a seeded permutation of the rows (randperm: int32 ids, lane w647) and the rows gathered through it by
+    # index_select's gather along axis 0 (OPS_TAKE; the deleted OPS_GATHER_ROWS's work)
     var x = _leaf(s, _d2(_ER, _EC), 9003, -2.0, 2.0, False)
     var order: List[Int] = [_ER, 7, 0, 0]              # rows, seed low, seed high, epoch
     var perm = s.op(OPS_PERMUTATION, List[Int](), order, List[Float32]())
     var hs: List[Int] = [x, perm]
-    var span: List[Int] = [0, 0]                        # from the first index, every index
-    return _forward(s, s.op(OPS_GATHER_ROWS, hs, span, List[Float32]()))
+    var axis0: List[Int] = [0]
+    return _forward(s, s.op(OPS_TAKE, hs, axis0, List[Float32]()))
 
 
 # ---------------------------------------------------------------- the table

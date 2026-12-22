@@ -13,7 +13,7 @@ directory.
   query word the C entry takes as flags = query + 1), the keywords by NAME:
       Sequential(input_shape=(3, 4)).linear(4).leaky_relu(0.2)
   is here
-      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("units", 4)); add_ok(m, "leaky_relu",
+      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("out_features",4)); add_ok(m, "leaky_relu",
       kw_float("negative_slope", 0.2))
   and `add_refusal` answers the method's refusal words ("" when it was added). `Sequential.layers` is the core's one
   RESULT: field "<i>.0" the layer's name; a code below 9 "<i>.1" arg0, "<i>.2" arg1, "<i>.3" its float; every other
@@ -471,7 +471,7 @@ def pc_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, co
 
 
 def call0(handle: Int, method: String, kw: Kw) raises -> List[ResultArray]:
-    """An X-less, array-less method (a layer method, compile, state_dict, save_checkpoint, ...)."""
+    """An X-less, array-less method (a layer method, configure, state_dict, save, ...)."""
     var none = List[Float32]()
     var block = Block()
     return pc_call(handle, method, none, 0, 0, 0, kw, block)
@@ -728,16 +728,155 @@ def add0(handle: Int, method: String) raises:
 
 
 def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("compile"), kw)
+    # lane w640 (S6): compile renamed configure (this copy had kept the old name)
+    return call0_refusal(handle, String("configure"), kw)
+
+
+def _loss_class(loss: String) raises -> String:
+    """The loss class of an old loss name (lane w650, S6: configure takes a loss object of mojolearn.nn); a class name
+    (ending in Loss) is itself (lane w655)."""
+    if loss.endswith("Loss"):
+        return loss.copy()
+    # lane w655 (task O): the rest of the old names (tools/ops/once/configure_objects_rewrite.py LOSSES)
+    var names: List[String] = ["l1", "smooth_l1", "huber", "bce", "soft_margin", "multilabel_soft_margin", "kl_div",
+                               "ctc", "poisson_nll", "hinge_embedding", "multi_margin"]
+    var classes: List[String] = ["L1Loss", "SmoothL1Loss", "HuberLoss", "BCELoss", "SoftMarginLoss",
+                                 "MultiLabelSoftMarginLoss", "KLDivLoss", "CTCLoss", "PoissonNLLLoss",
+                                 "HingeEmbeddingLoss", "MultiMarginLoss"]
+    for i in range(len(names)):  # small-loop(eleven names)
+        if loss == names[i]:
+            return classes[i].copy()
+    if loss == "mse":
+        return String("MSELoss")
+    if loss == "cross_entropy":
+        return String("CrossEntropyLoss")
+    if loss == "bce_with_logits":
+        return String("BCEWithLogitsLoss")
+    if loss == "dice":
+        return String("DiceLoss")
+    if loss == "dice_ce":
+        return String("DiceCELoss")
+    if loss == "nll":
+        return String("NLLLoss")
+    if loss == "token_cross_entropy":
+        return String("TokenCrossEntropyLoss")
+    raise Error("parity_c_common: no loss class for '" + loss + "'")
+
+
+def _optimizer_class(optimizer: String) raises -> String:
+    """The optimizer class of an old optimizer name; a class name (a capital first letter) is itself (lane w655: a
+    check that gives configure another object as its optimizer names that object's class)."""
+    var head = optimizer.as_bytes()
+    if len(head) > 0 and head[0] >= UInt8(65) and head[0] <= UInt8(90):
+        return optimizer.copy()
+    if optimizer == "adam":
+        return String("Adam")
+    if optimizer == "adamw":
+        return String("AdamW")
+    if optimizer == "sgd" or optimizer == "momentum":
+        return String("SGD")  # (lane w655: 'momentum' is SGD with momentum, 0.9 unless given: `configure_refusal`)
+    # lane w655 (task O): the other optimizers the old compile(optimizer=...) named, for `configure_refusal`
+    var names: List[String] = ["rmsprop", "adagrad", "lamb", "adafactor", "adamax", "nadam", "radam", "adadelta",
+                               "lion"]
+    var classes: List[String] = ["RMSprop", "Adagrad", "LAMB", "Adafactor", "Adamax", "NAdam", "RAdam", "Adadelta",
+                                 "Lion"]
+    for i in range(len(names)):  # small-loop(nine names)
+        if optimizer == names[i]:
+            return classes[i].copy()
+    raise Error("parity_c_common: no optimizer class for '" + optimizer + "'")
+
+
+def configure_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: String, opt_kw: Kw, extra: Kw) raises -> String:
+    """`configure_sched_refusal` with no scheduler."""
+    return configure_sched_refusal(handle, loss, loss_kw, optimizer, opt_kw, String(""), Kw(), extra)
+
+
+def configure_sched_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: String, opt_kw: Kw, schedule: String,
+                            sched_kw: Kw, extra: Kw) raises -> String:
+    """configure(<loss class `loss`>(**loss_kw), <optimizer class of `optimizer`>(**opt_kw), <schedule class
+    `schedule`>(**sched_kw) or none for "", **extra): the refusal words, "" when the model was configured (lane w655,
+    task O: the object form of every old compile(loss=..., optimizer=..., lr=..., schedule=..., <option>=...) call of
+    the parity_c_* checks; `loss` and `schedule` are class names or the old loss names `_loss_class` maps; the loss's
+    own options, such as reduction, go to the loss object, lr to the optimizer object, a schedule's to the schedule
+    object, configure's own keywords in `extra`). The objects are freed after the call (configure reads their words
+    once). AdamW gets weight_decay=0.0 unless `opt_kw` gives it, as `compile_ok`; 'momentum' is SGD with momentum
+    0.9 unless given, the old compile's default."""
+    var loss_handle = 0
+    try:
+        loss_handle = pb_new(_loss_class(loss), loss_kw)
+    except error:
+        return String(error)  # the loss object's own refusal (its options are its constructor's now)
+    var okw = opt_kw.copy()
+    var wd_given = False
+    var momentum_given = False
+    for i in range(len(okw.keys)):  # small-loop(a few keywords)
+        if okw.keys[i] == "weight_decay":
+            wd_given = True
+        elif okw.keys[i] == "momentum":
+            momentum_given = True
+    if optimizer == "adamw" and not wd_given:
+        okw.put_float("weight_decay", 0.0)
+    if optimizer == "momentum" and not momentum_given:
+        okw.put_float("momentum", 0.9)  # the old compile(optimizer='momentum') default
+    var opt_handle = 0
+    try:
+        opt_handle = pb_new(_optimizer_class(optimizer), okw)
+    except error:
+        pb_free(loss_handle)
+        return String(error)
+    var sched_handle = 0
+    if schedule.byte_length() > 0:
+        # lane w690: lane w662 makes every schedule over its optimizer (torch's StepLR(optimizer, step_size, ...)), the
+        # same optimizer configure is given (a schedule over another is refused); the schedule's rate is the
+        # optimizer's lr (no base_lr / peak_lr: CyclicLR's base_lr / max_lr and OneCycleLR's max_lr stay). A check that
+        # hands configure another object as its scheduler (an optimizer class: "scheduler takes a learning-rate
+        # schedule ...") makes it without the keyword, so configure's own refusal is what it judges.
+        var skw = Kw()
+        if schedule.endswith("LR") or schedule == "ReduceLROnPlateau":
+            put_handle(skw, "optimizer", opt_handle)
+        for i in range(len(sched_kw.keys)):  # small-loop(a few keywords)
+            skw.keys.append(sched_kw.keys[i])
+            skw.values.append(sched_kw.values[i].copy())
+        try:
+            sched_handle = pb_new(schedule, skw)
+        except error:
+            pb_free(opt_handle)
+            pb_free(loss_handle)
+            return String(error)
+    var kw = Kw()
+    put_handle(kw, "loss", loss_handle)
+    put_handle(kw, "optimizer", opt_handle)
+    if sched_handle != 0:
+        put_handle(kw, "scheduler", sched_handle)
+    for i in range(len(extra.keys)):  # small-loop(configure's own keywords)
+        kw.keys.append(extra.keys[i])
+        kw.values.append(extra.values[i].copy())
+    var said = compile_refusal(handle, kw)
+    if sched_handle != 0:
+        pb_free(sched_handle)
+    pb_free(opt_handle)
+    pb_free(loss_handle)
+    return said
 
 
 def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
+    """configure(<loss object>, <optimizer object>(lr=lr)) (lane w650, S6: the objects made by name, handed over by
+    handle, freed after the call: configure reads their words once). AdamW gets weight_decay=0.0, the old default."""
+    var loss_handle = pb_new(_loss_class(loss), Kw())
+    var opt_kw = kw_float("lr", lr)
+    if optimizer == "adamw":
+        opt_kw.put_float("weight_decay", 0.0)
+    if optimizer == "momentum":
+        # audit w673: the old 'momentum' is SGD with momentum 0.9 (its None default); SGD(lr) alone is plain 'sgd'
+        opt_kw.put_float("momentum", 0.9)
+    var opt_handle = pb_new(_optimizer_class(optimizer), opt_kw)
     var kw = Kw()
-    kw.put_text("loss", loss)
-    kw.put_text("optimizer", optimizer)
-    kw.put_float("lr", lr)
+    put_handle(kw, "loss", loss_handle)
+    put_handle(kw, "optimizer", opt_handle)
     var said = compile_refusal(handle, kw)
-    require(said.byte_length() == 0, "compile(" + loss + ", " + optimizer + ") refused: " + said)
+    pb_free(opt_handle)
+    pb_free(loss_handle)
+    require(said.byte_length() == 0, "configure(" + loss + ", " + optimizer + ") refused: " + said)
 
 
 struct Layers(Movable):
@@ -922,23 +1061,18 @@ def drop_file(path: String):
         pass
 
 
-def save_checkpoint(handle: Int, path: String) raises:
-    _ = call0(handle, String("save_checkpoint"), kw_text("path", path))
-
-
-def export_model(handle: Int, path: String) raises:
-    _ = call0(handle, String("export"), kw_text("path", path))
-
-
-def from_checkpoint(path: String) raises -> Int:
-    """Sequential.from_checkpoint(path) (a named constructor of the schema)."""
+def save_model(handle: Int, path: String, optimizer: Bool = True) raises:
+    """Sequential.save(path, optimizer=...) (lane w685: the one writer; save_checkpoint was optimizer=True, export was
+    optimizer=False). The keyword is sent only when False, as a caller who keeps the default writes it."""
     var kw = kw_text("path", path)
-    kw.put_text("numeric_mode", "identical")
-    return pb_new(String("Sequential.from_checkpoint"), kw)
+    if not optimizer:
+        kw.put_bool("optimizer", False)
+    _ = call0(handle, String("save"), kw)
 
 
 def load_model(path: String) raises -> Int:
-    """Sequential.load(path)."""
+    """Sequential.load(path) (a named constructor of the schema; lane w685: from_checkpoint, its second name,
+    removed)."""
     var kw = kw_text("path", path)
     kw.put_text("numeric_mode", "identical")
     return pb_new(String("Sequential.load"), kw)

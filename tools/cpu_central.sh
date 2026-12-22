@@ -21,7 +21,14 @@
 #                                              compiler log kept (lib/<target>-<mode>/<unit>.log), then stop: no check
 #                                              program, no adapter, no verify smoke. What a red integration branch gets;
 #                                              its summary lists every failed unit with its first error
-#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]
+#   tools/cpu_central.sh check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass] [--targets T,..]
+#                                              (--targets host,sm_80,gfx942: the libraries this job builds, ONE BOX PER
+#                                              TARGET; without host only the compile tier. THE CAP FROM THE PLAN, lane
+#                                              w645: without --cap the job's cap is the plan's, from the box's recorded
+#                                              compile seconds of every unit of the libraries the tier builds over its
+#                                              cores, + staging, x 1.5, + 20 min (tools/ops/compile_sched.py plan, its
+#                                              PLAN lines printed here); the job raises it by its evidence plan's test
+#                                              seconds; --cap MIN overrides; no plan: the fixed CPC_CAP_MIN, said)
 #                                              (--record-references: ORCHESTRATOR ONLY, with `native --filter`: the
 #                                              release checks' CPU-column recording run, MOJOLEARN_RELEASE_RECORD=1;
 #                                              each writes native/logs/<check>.kept/<name>.tsv and ends red, RECORDED)
@@ -99,7 +106,10 @@
 #                                              queue's word (which waits for every process the job started)
 #   tools/cpu_central.sh wait <id> [--max-minutes M]
 #                                              the orchestrator's one watcher: `summary` once a minute (CPC_WAIT_SECONDS)
-#                                              until it is not pending, then its output once and its exit code
+#                                              until it is not pending, then its output once and its exit code. Without
+#                                              --max-minutes it gives up 30 minutes after THE JOB'S OWN CAP (read from
+#                                              the box every 10 minutes: the submit cap, raised by the job's plan; 720
+#                                              when the box does not answer), so it never gives up before the job
 #   tools/cpu_central.sh cancel <id>           cancel a queued or running check
 #   tools/cpu_central.sh sh <command>          a command on the box (keeps the lease busy while it runs)
 #   tools/cpu_central.sh tools <sha>           ORCHESTRATOR ONLY: move the box's tools tree to <sha>
@@ -114,9 +124,33 @@
 # down) for the dead-man, the create, the on-pod watchdog, the git seeding, the archive and the verified delete.
 # NEVER AN APPLE MACHINE (AGENTS.md hard rule): only RunPod Linux CPU flavors are accepted (runpod_gpu_request.py cpu).
 #
-# TWO BOXES. CPC_BOX=cpc1 (default) or cpc2 names the box a command acts on (`up`, `down`, `tools`, `status`); a job id
-# cpcN-NNNN names its own box. Each box has its own state dir ($MOJOLEARN_DEVPOD_STATE/cpcN), dead-man, Mac watcher,
-# queue lease and lane tree (cpuchk on cpc1, cpuchk2 on cpc2). `up` never rents a second box unless CPC_BOX=cpc2.
+# UP TO THREE BOXES (lane w645, 2026-12-23: RunPod's CPU flavors stop at 32 vCPU, so a full rebuild of the three
+# libraries runs on one box per target). `--box cpcN` (before the command or right after it) or CPC_BOX=cpcN names the
+# box a command acts on (`up`, `check`, `build`, `census`, `wait`, `summary`, `log`, `status`, `cancel`, `sh`, `tools`,
+# `restore`, `down`), cpc1 (default) .. cpc3; a job id cpcN-NNNN names its own box. Each box has its own state dir
+# ($MOJOLEARN_DEVPOD_STATE/cpcN), dead-man, Mac watcher, queue lease, lane tree (cpuchk on cpc1, cpuchkN on cpcN) and
+# rent guard check: nothing here rents by itself, only the orchestrator's explicit `up` of a named box does, and never
+# an Apple machine (refuse_apple). The boxes share R2's unit store (tools/ops/unit_store.py THE STORES): what one box
+# built is fetched by the others' jobs submitted after its results were fetched (tools/box_persist.py fetch promotes).
+#   one box:   MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh up 120
+#              id=$(tools/cpu_central.sh check <sha> compile); tools/cpu_central.sh wait "$id"
+#   three:     for b in cpc1 cpc2 cpc3; do MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh --box $b up 120; done
+#              a=$(tools/cpu_central.sh --box cpc1 check <sha> compile --targets host)
+#              b=$(tools/cpu_central.sh --box cpc2 check <sha> compile --targets sm_80)
+#              c=$(tools/cpu_central.sh --box cpc3 check <sha> compile --targets gfx942)
+#              tools/cpu_central.sh wait "$a" & tools/cpu_central.sh wait "$b" & tools/cpu_central.sh wait "$c" & wait
+#              (then `main` on cpc1 with --targets host; each box goes down by itself on its lease, or
+#              MOJOLEARN_ORCHESTRATOR=1 tools/cpu_central.sh --box cpcN down)
+#   which:     one box unless its plan says otherwise (audit w645a). The plan (`check` prints its PLAN lines) is the
+#              schedule of every unit on the box's cores, longest first: on the round-4 history (host 11,664 compiler
+#              seconds, sm_80 14,183, gfx942 15,038, longest unit 1,412 s) the three libraries take about 25 minutes of
+#              compiles on one 32-core box and about 24 on three (each box then waits on its longest unit), so the
+#              second and third box are rented only when one box's planned compile wall is well past its longest unit
+#              (a cold history, a much larger unit map). Every box rented is reported with its busy cores of total.
+#              Audit w670a: the plan also counts the check programs (the box's record of their compiles; a tier's job
+#              raises its cap as each set's own plan is written) and prints `PLAN boxes:` one, two (cpc2: the compile
+#              tier of the GPU-target libraries) and three boxes' walls with the recommended count; the check programs,
+#              the fast ones included, stay with the tier on cpc1.
 #
 # Parallel plan: one box of >= 32 vCPU at CPC_MIN_RAM_PER_VCPU=8 GB a vCPU (2026-11-20: on 32 vCPU / 64 GB the
 # memory-admitted parse groups, 5-15 GiB each, kept 3.5 of 32 cores busy). Check jobs at once (queue slots) = the box's
@@ -145,11 +179,17 @@ ROOT=$_CPC_ROOT
 rp_select_api 2
 die() { echo "cpu_central: $*" >&2; exit 1; }
 say() { echo "cpu_central: $*"; }
-CPC_MAX_BOXES=2
+CPC_MAX_BOXES=3   # ONE BOX PER TARGET (lane w645): the host library, sm_80 fast and gfx942 fast on three boxes at once
 set_box() {  # <cpcN>: CPC_KEY and its queue lane (cpc1: cpuchk, tree /root/mojolearn-cpuchk -> /root/mojolearn; cpcN: cpuchkN)
     [[ "$1" =~ ^cpc([1-9])$ ]] && [ "${BASH_REMATCH[1]}" -le "$CPC_MAX_BOXES" ] || die "a CPU check box is cpc1..cpc$CPC_MAX_BOXES, not '$1'"
     CPC_KEY=$1; CPC_LANE=cpuchk; [ "$1" = cpc1 ] || CPC_LANE=cpuchk${1#cpc}
 }
+# THE BOX A COMMAND ACTS ON (lane w645): `--box cpcN` before the command or right after it (`cpu_central.sh --box cpc2
+# up 120`, `cpu_central.sh up --box cpc2 120`, `check --box cpc3 <sha> compile --targets gfx942`) is CPC_BOX=cpcN for
+# that command, so the orchestrator runs several boxes at once by name; every per-box rule (the dead-man, the queue's
+# lease, the Mac watcher, archive before delete, the rent guard) is the box's own, as for CPC_BOX
+if [ "${1:-}" = --box ]; then CPC_BOX=${2:?--box cpcN}; shift 2; fi
+if [ "${2:-}" = --box ]; then CPC_BOX=${3:?--box cpcN}; set -- "$1" "${@:4}"; fi
 set_box "${CPC_BOX:-cpc1}"
 CPC_SLOTS=${CPC_SLOTS:-}                              # empty: from the box's memory (slots_for_kb)
 CPC_GIB_PER_SLOT=${CPC_GIB_PER_SLOT:-64}
@@ -312,7 +352,7 @@ pick_instance() {  # -> PICK_FLAVORS PICK_VCPU, from the catalog (GraphQL cpuFla
 # new box carries rows by key instead of re-running them and starts from measured peaks. A restored table is safe: a
 # row is carried only while its key is unchanged (tools/ops/verdict_table.py).
 restore_pick() {  # prints "<what> <path>" for table, release and peaks (each the newest found); fetches what it lacks
-    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk='' hist=''
+    local ph=${MOJOLEARN_PERSIST_HOME:-$HOME/mojolearn-evidence/box-persist} j tag d p tbl='' rel='' pk='' hist='' stg='' costs=''
     mkdir -p "$NVC_HOME/restore"
     for j in $(ls -t "$ph"/nvc-"$CPC_LANE"-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
         tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
@@ -327,9 +367,35 @@ restore_pick() {  # prints "<what> <path>" for table, release and peaks (each th
         # the library units' compile history (lane w590: their measured peaks and seconds, tools/ops/compile_sched.py;
         # tools/ops/cpu_box_checks_job.sh MOJOLEARN_COMPILE_HISTORY)
         if [ -z "$hist" ]; then p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || hist=$p; fi
-        [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || [ -z "$hist" ] || break
+        # the staging the plan counts (audit w645a; tools/ops/cpu_box_checks_job.sh THE STAGING THE PLAN COUNTS): taken
+        # from the jobs read for the four above, never a reason to fetch one more (a job before it carries none)
+        if [ -z "$stg" ]; then p=$(ls "$d"/*/plan_staging_s 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || stg=$p; fi
+        # the record of the check programs' compiles (audit w670a; tools/ops/cpu_box_checks_job.sh keep_records): their
+        # measured seconds and peaks, from which the next plan sizes and reserves them and keeps their dealing (and so
+        # their cache keys: native_testsuite_groups.py THE DEALING HOLDS); taken from the jobs read for the others
+        if [ -z "$costs" ]; then p=$(ls "$d"/*/compile-costs.tsv 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || costs=$p; fi
+        [ -z "$tbl" ] || [ -z "$rel" ] || [ -z "$pk" ] || [ -z "$hist" ] || [ -z "$costs" ] || break
     done
-    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"
+    # ONE BOX PER TARGET (lane w645): a box whose lane has no job yet (cpc2, cpc3 at their first `up`) takes the compile
+    # history of the newest job of ANY CPU box lane: its rows are keyed by target, mode and unit (tools/ops/
+    # compile_sched.py THE HISTORY), so they order and plan this box's builds and decide nothing else. The evidence
+    # table, the release record and the peaks stay the box's own lane's
+    if [ -z "$hist" ]; then
+        for j in $(ls -t "$ph"/nvc-cpuchk*-*/job.txt 2> /dev/null | sed -n "1,${CPC_RESTORE_JOBS:-12}p"); do
+            tag=$(basename "$(dirname "$j")"); d=$NVC_HOME/restore/$tag
+            if [ ! -d "$d" ]; then
+                python3 "$ROOT/tools/box_persist.py" fetch --tag "$tag" --dest "$d" --extract > "$d.log" 2>&1 || { rm -rf "$d"; continue; }
+            fi
+            p=$(ls "$d"/*/compile_history.tsv 2> /dev/null | sed -n 1p) || p=''
+            if [ -s "$p" ]; then
+                hist=$p
+                if [ -z "$stg" ]; then p=$(ls "$d"/*/plan_staging_s 2> /dev/null | sed -n 1p) || p=''; [ ! -s "$p" ] || stg=$p; fi
+                break
+            fi
+        done
+    fi
+    echo "table ${tbl:--}"; echo "release ${rel:--}"; echo "peaks ${pk:--}"; echo "history ${hist:--}"; echo "staging ${stg:--}"
+    echo "costs ${costs:--}"
 }
 restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HOME_BOX; one line of what came back
     local what p got=''
@@ -343,9 +409,78 @@ restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HO
             peaks) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/peaks.tsv" < "$p" && got="$got unit peaks ($p)," ;;
             history) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/compile_history.tsv" < "$p" \
                          && got="$got library compile history ($p)," ;;
+            staging) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX && cat > $CPC_HOME_BOX/plan_staging_s" < "$p" \
+                         && got="$got measured staging ($p)," ;;
+            # (the job's NC_TS_CACHE default: $CPU_CHECKS_HOME/ts-cache, tools/ops/cpu_box_checks_job.sh TSC)
+            costs) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX/ts-cache && cat > $CPC_HOME_BOX/ts-cache/compile-costs.tsv" < "$p" \
+                       && got="$got check-program compile record ($(grep -c . "$p") rows, $p)," ;;
         esac
     done < <(restore_pick)
     say "restored from R2:${got:- nothing (no persisted job of lane $CPC_LANE carried them)}; cold: the library store (every unit rebuilt by the first job), the pixi environments, the tools seed; per job from R2: the compiled check programs (NC_TS_URLS)"
+}
+
+# THE CAP FROM THE PLAN AT SUBMIT (lane w645, 2026-12-23). Round 5's compile job was cut by the fixed 180-minute cap
+# (NVC_CAP_MIN) with 7 of 75 libraries built. plan_cap <sha> <tier> <targets> <fast_pass> (the box is up: pod_env):
+# the libraries the tier builds (as tools/ops/cpu_box_checks_job.sh queues them: host identical for every tier but the
+# suite, which then plans nothing; sm_80 and gfx942 fast for compile, main and --fast-pass; each kept to --targets),
+# every unit of each from the sha's unit map, their compile seconds from the box's own history
+# ($CPC_HOME_BOX/compile_history.tsv, which `up` restores), the box's cores as its jobs count them
+# (tools/ops/box_cores_lib.sh alloc_cores, else the flavor's vCPU), through tools/ops/compile_sched.py plan; sets
+# PLAN_CAP (minutes, '' when no plan) and prints the plan's lines. One ssh read of the box and one local Python run.
+plan_cap() {
+    local sha=$1 tier=$2 targets=$3 fast=$4 builds=() t n out
+    PLAN_CAP=''
+    [ "$tier" != suite ] || return 0
+    if [ -z "$targets" ] || [[ ",$targets," == *,host,* ]]; then builds+=(--build host:identical:0); fi
+    if [ "$tier" = compile ] || [ "$tier" = main ] || [ "$fast" = 1 ]; then
+        for t in sm_80 gfx942; do
+            if [ -z "$targets" ] || [[ ",$targets," == *",$t,"* ]]; then builds+=(--build "$t:fast:2"); fi
+        done
+    fi
+    [ ${#builds[@]} -gt 0 ] || return 0
+    git -C "$ROOT" show "$sha:tools/ops/capi_units.json" > "$TMPD/plan-units.json" 2> /dev/null \
+        || { say "no plan of the library builds (no tools/ops/capi_units.json at ${sha:0:10}): the cap stays $NVC_CAP_MIN min"; return 0; }
+    # (line 1 the cores, line 2 the box's measured staging "<before the job's plan> <after it>" or nothing, then the
+    # history; audit w645a: the submit counts both parts of the staging, the job adds what it already spent itself)
+    BOX_TIMEOUT=120 box "(. /root/mojolearn/tools/ops/box_cores_lib.sh && alloc_cores) 2> /dev/null || nproc; echo \"\$(cat $CPC_HOME_BOX/plan_staging_s 2> /dev/null)\"; cat $CPC_HOME_BOX/compile_history.tsv 2> /dev/null" \
+        < /dev/null > "$TMPD/plan-box.txt" 2> /dev/null || : > "$TMPD/plan-box.txt"
+    n=$(sed -n 1p "$TMPD/plan-box.txt" | tr -dc 0-9)
+    [ -n "$n" ] || n=$(printf '%s' "${GPU:-}" | sed -n 's/.* \([0-9][0-9]*\) vCPU.*/\1/p')
+    [[ "${n:-}" =~ ^[1-9][0-9]*$ ]] || { say "no plan of the library builds (the box's cores unknown): the cap stays $NVC_CAP_MIN min"; return 0; }
+    local stg pre post staging=()
+    stg=$(sed -n 2p "$TMPD/plan-box.txt")
+    read -r pre post _ <<< "$stg" || true
+    if [[ "${pre:-}" =~ ^[0-9]+$ ]] && [[ "${post:-}" =~ ^[0-9]+$ ]]; then staging=(--staging-s "$(( pre + post ))"); fi
+    sed 1,2d "$TMPD/plan-box.txt" > "$TMPD/plan-history.tsv"
+    # THE CHECK PROGRAMS IN THE PLAN (audit w670a; tools/ops/compile_sched.py): a tier that compiles check programs
+    # counts them from the box's record of program compiles (restored by `up`); none recorded: said in the PLAN lines,
+    # and the job raises its cap when each set's plan is written. With THE BOXES: one, two or three boxes, recommended
+    local record=()
+    case "$tier" in
+        compile) ;;
+        *) BOX_TIMEOUT=120 box "cat $CPC_HOME_BOX/ts-cache/compile-costs.tsv 2> /dev/null" < /dev/null > "$TMPD/plan-costs.tsv" 2> /dev/null \
+               || : > "$TMPD/plan-costs.tsv"
+           record=(--record "$TMPD/plan-costs.tsv") ;;
+    esac
+    if ! out=$(python3 "$ROOT/tools/ops/compile_sched.py" plan --only --history "$TMPD/plan-history.tsv" \
+            --units-map "$TMPD/plan-units.json" --cores "$n" ${staging[@]+"${staging[@]}"} "${builds[@]}" \
+            ${record[@]+"${record[@]}"} 2>&1); then
+        say "no plan of the library builds ($(printf '%s\n' "$out" | tail -n 1 | cut -c1-200)): the cap stays $NVC_CAP_MIN min"
+        return 0
+    fi
+    printf '%s\n' "$out" | sed -n 's/^PLAN /plan: /p' | while IFS= read -r l; do say "$l"; done
+    PLAN_CAP=$(printf '%s\n' "$out" | sed -n 's/^CAP \([0-9][0-9]*\)$/\1/p' | tail -n 1)
+    [ -z "$PLAN_CAP" ] || say "the job's cap: $PLAN_CAP min from the plan (the job raises it by its evidence plan; --cap MIN overrides)"
+}
+# THE JOB'S OWN CAP (lane w645; `wait`): the minutes its queue gives it now, the submit cap (job.env CAP_MIN) raised by
+# the job's own plan (cap_min, never past the queue's plan_max_cap): what the runner's deadline follows
+# (tools/gpu_queue_box.sh THE CAP FROM THE PLAN), and the seconds since the job started (the runner's <job dir>/started,
+# from which its deadline counts), "-" while the job is queued (audit w645a: a job queued behind another started after
+# the wait did, so a limit counted from the wait's start could end before the job's deadline). Prints "<cap> <seconds
+# or ->", nothing when the box does not answer.
+job_cap_min() {  # <job n>
+    BOX_TIMEOUT=60 box "d=$QD/$1; c=\$( (. \$d/job.env && printf '%s' \"\$CAP_MIN\") 2> /dev/null | tr -dc 0-9); r=\$(tr -dc 0-9 < \$d/cap_min 2> /dev/null); p=\$(tr -dc 0-9 < $QD/plan_max_cap 2> /dev/null); p=\${p:-720}; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\$p\" ]; then r=\$p; fi; if [ -n \"\$r\" ] && [ \"\$r\" -gt \"\${c:-0}\" ]; then c=\$r; fi; s=\$(date -d \"\$(cat \$d/started 2> /dev/null)\" +%s 2> /dev/null) && [ -s \$d/started ] && e=\$(( \$(date +%s) - s )) || e=-; echo \"\$c \$e\"" \
+        < /dev/null 2> /dev/null | tr -dc '0-9 -' || true
 }
 
 summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 green, 1 red, 2 pending or no summary
@@ -458,9 +593,15 @@ check)
     esac
     [ "$tier" != release ] || [ "${MOJOLEARN_ORCHESTRATOR:-0}" = 1 ] \
         || die "check <sha> release is the release's one strict run: MOJOLEARN_ORCHESTRATOR=1 (AGENTS.md RELEASE-ONLY WORK)"
-    jenv=(--env "CPU_CHECK_TIER=$tier"); cap=$NVC_CAP_MIN; recording=0; filtered=0
+    jenv=(--env "CPU_CHECK_TIER=$tier"); cap=$NVC_CAP_MIN; cap_given=0; recording=0; filtered=0; targets=''; fast_pass=0
     while [ $# -gt 0 ]; do
         case "$1" in
+            --targets)
+                # ONE BOX PER TARGET (tools/ops/cpu_box_checks_job.sh CPU_CHECK_TARGETS): the libraries this job builds
+                [[ "${2:-}" =~ ^(host|sm_80|gfx942)(,(host|sm_80|gfx942))*$ ]] || die "--targets host,sm_80,gfx942 (any of them, comma separated)"
+                [[ ",$2," == *,host,* ]] || [ "$tier" = compile ] || die "--targets $2 has no host: only the compile tier builds GPU-target libraries alone (the checks need the host library)"
+                [ "$tier" != suite ] || die "--targets is for a tier (compile, affected, main or release)"
+                targets=$2; jenv+=(--env "CPU_CHECK_TARGETS=$2"); shift 2 ;;
             --since)
                 [ "$tier" = affected ] || die "--since is for the affected tier"
                 s=$(git -C "$ROOT" rev-parse --verify -q "${2:?--since SHA}^{commit}") || die "no commit $2 in this checkout"
@@ -477,7 +618,7 @@ check)
                 # recording run, MOJOLEARN_RELEASE_RECORD=1 in the job's environment; each named check writes its
                 # reference into its results (native/logs/<check>.kept/<name>.tsv) and ends red, "RECORDED"
                 recording=1; jenv+=(--env "MOJOLEARN_RELEASE_RECORD=1"); shift ;;
-            --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
+            --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; cap_given=1; shift 2 ;;
             --all)
                 # the operator's word that the release carries nothing (every row really runs, every unit rebuilt)
                 [ "$tier" = release ] || die "--all is for the release tier"
@@ -486,8 +627,8 @@ check)
                 # THE PRE-FREEZE GPU PASS's inputs (lane w503; tools/ops/cpu_box_checks_job.sh THE FAST CHECKS'
                 # PROGRAMS): the fast programs compiled whatever the change, the fast and CPU libraries packed
                 [ "$tier" != suite ] && [ "$tier" != compile ] || die "--fast-pass is for a tier (affected, main or release)"
-                jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
-            *) die "check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass]: unexpected '$1'" ;;
+                fast_pass=1; jenv+=(--env "CPU_CHECK_FAST_PASS=1"); shift ;;
+            *) die "check <sha> [affected|main|release [--all]|compile|native|tools|all] [--since SHA] [--filter GLOBS] [--cap MIN] [--timeout S] [--record-references] [--fast-pass] [--targets T,..]: unexpected '$1'" ;;
         esac
     done
     # a recording run is the orchestrator's, of the native suite, for the checks it names: never a tier's run (the
@@ -503,6 +644,11 @@ check)
     # (tools/ops/cpu_box_checks_job.sh: the picker's fallback flavor runs the same job slower); spaces as `_` so the job
     # line carries it (env_kv_ok)
     jenv+=(--env "CPU_BOX_FLAVOR=$(printf '%s' "${GPU:-}" | tr -c 'A-Za-z0-9_.,:/@+=%-' '_')")
+    # THE CAP FROM THE PLAN (lane w645): never the fixed CPC_CAP_MIN for a library rebuild; --cap MIN overrides
+    if [ "$cap_given" = 0 ]; then
+        plan_cap "$sha" "$tier" "$targets" "$fast_pass"
+        [ -z "$PLAN_CAP" ] || cap=$PLAN_CAP
+    fi
     # the commit into the box's source repo (dev_pod.sh seed: GitHub first, else shipped from this checkout); one seed
     # at a time, the repo's index is shared
     t0=$(date +%s)
@@ -645,6 +791,19 @@ status)
         echo "== $CPC_KEY: pod $POD_ID, $GPU, \$$COST_HR/hr, ssh $SSH_TARGET"
         echo "watcher: $(tail -1 "$(ls -d "$STATE_ROOT/$CPC_KEY"/watch-* 2>/dev/null | tail -1)/watch.log" 2>/dev/null || echo none)"
         BOX_TIMEOUT=120 box "$NVQ lease-check; echo nproc=\$(nproc) load=\$(cut -d' ' -f1-3 /proc/loadavg) mem_avail_gib=\$(awk '/MemAvailable/ {print int(\$2/1048576)}' /proc/meminfo) slots=\$(cat $QD/slots 2> /dev/null); $NVQ queue" < /dev/null || echo "(no answer from $CPC_KEY)"
+        # each running job's current busy line and why its waiting units wait (lane w670: AGENTS.md "every report states
+        # busy cores of total"; tools/ops/box_mem_sched.sh WHY EACH UNIT WAITS): its log's last BUSY line, and the
+        # BELOW 80% lines of that same minute
+        cat > "$TMPD/busy.sh" <<'BUSY_EOF'
+for j in "$1"/*/; do
+    [ "$(cat "$j/status" 2> /dev/null)" = running ] && [ -f "$j/log" ] || continue
+    line=$(grep -a -n ' BUSY [0-9.?]* of [0-9]* cores' "$j/log" | tail -n 1)
+    [ -n "$line" ] || { echo "job $(basename "$j"): no BUSY line yet"; continue; }
+    echo "job $(basename "$j"): ${line#*:}" | cut -c1-300
+    tail -n +"${line%%:*}" "$j/log" | grep -a 'BELOW 80%' | head -n 14 | cut -c1-300 | sed 's/^/    /'
+done
+BUSY_EOF
+        BOX_TIMEOUT=120 box "bash -s -- $(sq "$QD")" < "$TMPD/busy.sh" 2> /dev/null || echo "(no busy line from $CPC_KEY)"
     done
     ;;
 log)
@@ -674,6 +833,14 @@ SUMMARY_EOF
         case "${st_now:-unknown}" in
             queued|starting|running|unknown) r2_final "$JOB_N" "$(job_tag "$JOB_N")" "the box's queue says ${st_now:-nothing}" || true ;;
         esac
+        # WHAT A KILLED JOB KEEPS (audit w670a): round 6's job wrote its red SUMMARY.md on TERM, `wait` ended on it at
+        # once, and the results were fetched and the box deleted (08:13-08:14Z) before the persist wrapper's final
+        # upload had landed: the fetch took the 07:53 periodic bundle (manifest state=running), with build-cpu's last
+        # 20 minutes and every record of the box missing. The box answered with a summary and no final upload yet: said
+        # here, and `wait` goes on until it lands (CPC_WAIT_FINAL_S)
+        if grep -q '^result: ' "$TMPD/summary.out"; then
+            echo "FINAL-UPLOAD pending: the job's summary is written, its final upload has not landed yet (persist.log); wait goes on for it, fetch and down after it"
+        fi
     fi
     summary_verdict "$CPC_KEY-$JOB_N" "$TMPD/summary.out"
     ;;
@@ -684,16 +851,44 @@ wait)
     # once and exits with summary's code. It goes on only while summary says PENDING (its RESULT line `: pending (`);
     # any other answer ends it: green 0, red 1, a job ended with no summary or a deleted box whose job had left its
     # queue 2 (lost_box), a box that is gone or not up 1 (audit w590a: the lane went on at every exit 2, so a deleted box
-    # whose job had ended without a final manifest in R2 was polled for 12 hours). `--max-minutes M` (default 720, the
-    # queue's plan_max_cap) ends it with exit 2 and the last pending line.
+    # whose job had ended without a final manifest in R2 was polled for 12 hours). `--max-minutes M` (default: the job's
+    # own cap + 30, below) ends it with exit 2 and the last pending line.
+    # THE WATCHER FOLLOWS THE JOB'S CAP (lane w645, 2026-12-23): round 5's first watcher gave up while the compile still
+    # ran. Without --max-minutes the limit is 30 minutes past the job's own cap (job_cap_min: the submit cap raised by
+    # the job's plan), read when the wait starts and every 10 minutes (one more ssh read), counted from THE JOB'S START
+    # (job_cap_min's seconds since the runner started it; audit w645a: was the wait's start, which is after the job's
+    # only while the job is not queued behind another), and from now while it is still queued (read again until it
+    # starts): the watcher ends after the job's deadline, never before it. A box that does not answer: 720 minutes from
+    # the wait's start (the queue's plan_max_cap).
     job_id "${1:?wait <id> [--max-minutes M]}"; shift
-    maxm=720
+    maxm=''
     case "${1:-}" in --max-minutes) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--max-minutes M"; maxm=$2 ;; '') ;; *) die "wait <id> [--max-minutes M]" ;; esac
-    every=${CPC_WAIT_SECONDS:-60}; t0=$(date +%s)
+    every=${CPC_WAIT_SECONDS:-60}; t0=$(date +%s); follow=0; read_at=0
+    if [ -z "$maxm" ]; then follow=1; maxm=720; fi
+    end_at=$(( t0 + maxm * 60 ))
     while :; do
+        if [ "$follow" = 1 ] && [ $(( $(date +%s) - read_at )) -ge "${CPC_WAIT_CAP_READ_S:-600}" ]; then
+            read_at=$(date +%s)
+            jc=$( (need_box > /dev/null 2>&1 && job_cap_min "$JOB_N") 2> /dev/null || true)
+            # shellcheck disable=SC2086
+            set -- $jc
+            if [[ "${1:-}" =~ ^[1-9][0-9]*$ ]]; then
+                ran=${2:--}; [[ "$ran" =~ ^[0-9]+$ ]] || ran=0   # queued: its deadline counts from no earlier than now
+                new_end=$(( read_at - ran + ( $1 + 30 ) * 60 ))
+                [ "$new_end" = "$end_at" ] || say "wait: the job's cap is $1 min$([ "${2:-}" = - ] && echo " (queued)"): waiting until $(utc_of "$new_end")"
+                end_at=$new_end
+            fi
+        fi
         rc=0; bash "$ROOT/tools/cpu_central.sh" summary "$CPC_KEY-$JOB_N" > "$TMPD/wait.out" 2>&1 || rc=$?
         if [ "$rc" != 2 ] || ! grep -q '^RESULT .*: pending (' "$TMPD/wait.out" \
-                || [ $(( $(date +%s) - t0 )) -ge $(( maxm * 60 )) ]; then
+                || [ "$(date +%s)" -ge "$end_at" ]; then
+            # (audit w670a, summary's FINAL-UPLOAD line: a verdict whose final upload has not landed waits for it, at
+            # most CPC_WAIT_FINAL_S, 600 s: the persist wrapper's final put is bounded at 300 s)
+            if grep -q '^FINAL-UPLOAD pending' "$TMPD/wait.out"; then
+                final_t0=${final_t0:-$(date +%s)}
+                if [ $(( $(date +%s) - final_t0 )) -lt "${CPC_WAIT_FINAL_S:-600}" ]; then sleep "$every"; continue; fi
+                say "wait: the final upload did not land within ${CPC_WAIT_FINAL_S:-600} s: fetch reads the newest periodic bundle; take the box down only with --force after reading it"
+            fi
             cat "$TMPD/wait.out"; exit "$rc"
         fi
         sleep "$every"
@@ -726,9 +921,14 @@ down)
     if [ "${1:-0}" != 0 ] || [ "${2:-0}" != 0 ]; then
         [ $force = 1 ] || die "$CPC_KEY has ${1:-0} queued and ${2:-0} running check(s); it goes down by itself $CPC_IDLE_MIN min after they finish (or pass --force)"
     fi
+    # WHAT A KILLED JOB KEEPS (audit w670a): every job still registered with the persist wrapper (its final upload not
+    # landed: round 6's was deleted under it) uploads its final bundle first, bounded at 300 s, as the dead-man's own
+    # teardown does (tools/deadman_lib.sh); a job whose final landed is not registered and costs nothing here
+    BOX_TIMEOUT=420 box "[ ! -f /root/box-persist/bin/box_persist_run.sh ] || bash /root/box-persist/bin/box_persist_run.sh --flush-all 300" \
+        < /dev/null 2>&1 | tail -n 3 || say "the final uploads could not be flushed (no answer from $CPC_KEY): the archive below still runs"
     # dev_pod.sh down: the logs and results home and to R2 first (tools/box_archive.sh), then the verified delete
     MOJOLEARN_NVC_DOWN=1 "$DEVPOD" down "$CPC_KEY"
     rm -f "$NVC_HOME/lanes/$CPC_LANE/pod"
     ;;
-*) sed -n 2,129p "$0"; exit 2 ;;
+*) sed -n '2,/^# Tests (no rental)/p' "$0"; exit 2 ;;
 esac

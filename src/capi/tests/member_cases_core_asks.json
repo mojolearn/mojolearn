@@ -94,8 +94,8 @@
      "calls": [
        {"method": "tensor", "as": "$table", "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 8], "fill": {"rule": "linspace", "start": 0.0, "stop": 1.0}}]},
        {"method": "ids", "as": "$ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 1], "data": [3, 5]}]},
-       {"method": "embedding", "as": "$e", "values": [{"key": "table", "from": "$table.result", "kind": "int"}, {"key": "ids_tensor", "from": "$ids.result", "kind": "int"}]},
-       {"method": "argmax", "as": "$next", "values": [{"key": "x", "from": "$e.result", "kind": "int"}, {"key": "axis", "kind": "int", "integer": -1}, {"key": "keepdims", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}]},
+       {"method": "embedding", "as": "$e", "values": [{"key": "input_tensor", "from": "$ids.result", "kind": "int"}, {"key": "weight", "from": "$table.result", "kind": "int"}]},
+       {"method": "argmax", "as": "$next", "values": [{"key": "input", "from": "$e.result", "kind": "int"}, {"key": "dim", "kind": "int", "integer": -1}, {"key": "keepdim", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}]},
        {"method": "capture", "values": [{"key": "inputs", "from": "$ids.result", "kind": "tensors"}, {"key": "outputs", "from": "$next.result", "kind": "tensors"}],
         "states": [{"of": "program", "at": 0, "as": "$step"}]},
        {"method": "decode", "on": "$step", "values": [{"key": "n", "kind": "int", "integer": 12}],

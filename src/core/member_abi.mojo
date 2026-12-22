@@ -157,7 +157,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_work_lock import DeviceWorkHold
 from core.member_families import (
-    MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
+    MEMBER_OPERATION_COUNT, MEMBER_FAMILIES_LIMIT, member_table, member_table_resolve, member_family_name,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 # THE DTYPE WORDS (moved unchanged to the leaf core/member_dtypes.mojo, 2026-12-14), imported back so every importer of
@@ -1124,6 +1124,11 @@ struct MemberCall(Movable):
     # (core/nan_canon.mojo) runs once over those fields at the result's mint, so the door does not read them first.
     # Never read by a member. False: the caller's own dst, published by the door
     var dst_minted: Bool
+    # APPENDED 2026-12-23 (lane w680, T11; additive, the layout word does not move): written True by a member whose
+    # call answered its outputs the schema marks "positions" as VALUES this time (RandomStream.permutation of an array:
+    # the array's own entries, where the integer form answers positions), so the C library adds no index base to them
+    # (capi `_outputs_add_base`, a 1-based state's call only). False: the schema's mark holds. Read once per call
+    var positions_off: Bool
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1191,6 +1196,7 @@ struct MemberCall(Movable):
         self.array_copied = 0
         self.x_copied = False
         self.dst_minted = False
+        self.positions_off = False
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
@@ -1457,7 +1463,7 @@ def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: N
     0 fast, `vendor` 0 CPU, 1 Metal, 2 CUDA, 3 HIP). Called once from the
     image's module initialization, after its kernel tables are published;
     `publisher` is any stable nonzero address of the image."""
-    comptime assert family >= 0 and family < MEMBER_FAMILY_COUNT, "unknown member family"
+    comptime assert family >= 0 and family < MEMBER_FAMILIES_LIMIT, "unknown member family"
     _ = member_table[family, 1](mode, vendor, publisher, entry)
 
 
@@ -1696,7 +1702,18 @@ def member_unsupported(family: String, operation: Int) raises:
         String("score_samples") if operation == MEMBER_OP_SCORE_SAMPLES else (
         String("fitted-state export") if operation == MEMBER_OP_EXPORT else (
         String("fitted-state import") if operation == MEMBER_OP_IMPORT else String("operation ") + String(operation))))))))))))
-    raise Error("AttributeError: a " + family + " member has no " + name)
+    # lane w694: a caller that names its member with its own article ("an SGD member of kind 2", "an MCMC member")
+    # is quoted as it is (the text read "a an SGD member of kind 2 member"); a bare name takes "an" before a vowel
+    # ("an EllipticEnvelope member", was "a EllipticEnvelope"), "a" otherwise. The refusal path only
+    if family.startswith("a ") or family.startswith("an "):
+        raise Error("AttributeError: " + family + " has no " + name)
+    var article = String("a ")
+    if family.byte_length() > 0:
+        var first = Int(family.as_bytes()[0])
+        if (first == 65 or first == 69 or first == 73 or first == 79 or first == 85 or first == 97 or first == 101
+                or first == 105 or first == 111 or first == 117):  # A E I O U a e i o u
+            article = String("an ")
+    raise Error("AttributeError: " + article + family + " member has no " + name)
 
 
 #: The words of a sizing refusal of an output its CALL sizes (core/member_host_door.mojo `member_host_outputs_sized`;

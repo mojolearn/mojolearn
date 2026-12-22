@@ -42,7 +42,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_GP
 # lane w55-schema-tables (2026-12-13): the count and each estimator's family and kind from the index, nothing decoded
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
+# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
+from core.member_schema_directory_source import schema_directory
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_is_fast, archive_f64_at, archive_fitted,
@@ -87,8 +88,9 @@ def _spec_kind(code: Int) raises -> Int:
 
 def _spec_index(kind: Int) raises -> Int:
     """The schema estimator of the GP family's specification kind `kind` (one pass over the schema, once per load)."""
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per load)
-        if schema_family_at(i) == MEMBER_FAMILY_GP and schema_kind_at(i) == kind:
+    var d = schema_directory()  # lane w622: once, before the pass (the pass reads its digits as before)
+    for i in range(d.count):  # small-loop(the schema's estimators, once per load)
+        if d.family_at(i) == MEMBER_FAMILY_GP and d.kind_at(i) == kind:
             return i
     raise Error("RuntimeError: mojolearn core: no GP kernel specification of kind " + String(kind))
 

@@ -1,0 +1,13 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -690,8 +690,8 @@
+     slot[].base_lrs = List[Float64](capacity=groups)
+     slot[].last_lr = List[Float64](capacity=groups)
+     for g in range(groups):  # driver-loop: over parameter groups (once per construction)
+-        var b = slot[].opt.initial(g)
++        var b = slot[].opt.initial(0)  # SABOTAGE w662-base-from-group-zero: every group's base rate read from group 0
+         if b != b:  # NaN: no schedule set it yet
+-            b = slot[].opt.lr(g)
++            b = slot[].opt.lr(0)  # SABOTAGE w662-base-from-group-zero
+         slot[].base_lrs.append(b)
+         slot[].last_lr.append(slot[].opt.lr(g))

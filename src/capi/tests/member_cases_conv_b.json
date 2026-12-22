@@ -95,10 +95,11 @@
         "expect": [{"same_as": "$saved_run"}]}
      ]},
     {"name": "p3nn2a_lr_schedule_case_digests",
-     "fixture": "capi/tests/smoke_p3nn2a.h:64-109 (5962180d95) nn2a_lr_schedule_case: LSTMRegressor(max_epochs 2, random_state 0, lr_schedule = a StepLR(base_lr 0.01, step_size 1, gamma 0.5) state) fitted on the shared fixture (X 12 x 3 as 3 steps of 1 feature, y 0 .. 11): two fits with one schedule have one digest; a StepLR of gamma 0.9 trains to another; lr_schedule None trains to another (the schedule's series replaces learning_rate). A fast library may refuse the digest (identical only; csmoke_b.p3nn2a_sequential_regressor_case's words): or_served (lane conv-b, version 2 construct ref)",
+     "fixture": "capi/tests/smoke_p3nn2a.h:64-109 (5962180d95) nn2a_lr_schedule_case: LSTMRegressor(max_epochs 2, random_state 0, lr_schedule = a StepLR(SGD(lr 0.01), step_size 1, gamma 0.5) state: lane w662, the base rate the schedule's optimizer's) fitted on the shared fixture (X 12 x 3 as 3 steps of 1 feature, y 0 .. 11): two fits with one schedule have one digest; a StepLR of gamma 0.9 trains to another; lr_schedule None trains to another (the schedule's series replaces learning_rate). A fast library may refuse the digest (identical only; csmoke_b.p3nn2a_sequential_regressor_case's words): or_served (lane conv-b, version 2 construct ref)",
      "calls": [
-       {"make": {"estimator": "StepLR", "construct": [{"param": "base_lr", "kind": "float", "value": 0.01}, {"param": "step_size", "kind": "int", "value": 1}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$s1"},
-       {"make": {"estimator": "StepLR", "construct": [{"param": "base_lr", "kind": "float", "value": 0.01}, {"param": "step_size", "kind": "int", "value": 1}, {"param": "gamma", "kind": "float", "value": 0.9}]}, "as": "$s2"},
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.01}]}, "as": "$o"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 1}, {"param": "gamma", "kind": "float", "value": 0.5}]}, "as": "$s1"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 1}, {"param": "gamma", "kind": "float", "value": 0.9}]}, "as": "$s2"},
        {"make": {"estimator": "LSTMRegressor", "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "lr_schedule", "ref": "$s1"}]}, "as": "$a"},
        {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                                {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -123,7 +124,7 @@
        {"make": {"estimator": "LSTMRegressor", "construct": [{"param": "max_epochs", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "lr_schedule", "ref": "$rbf"}]}, "as": "$e"},
        {"method": "fit", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                                {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
-        "refusal": {"text": "TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantLR, WarmupLinearLR, WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the native runtime"}}
+        "refusal": {"text": "TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantWithWarmupLR, WarmupLinearLR, WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the native runtime"}}
      ]},
     {"name": "p3nn2a_lr_schedule_case_number_refused",
      "fixture": "capi/tests/smoke_p3nn2a.h:123-138 (5962180d95) nn2a_lr_schedule_case: LSTMRegressor(max_epochs 2, lr_schedule 0.01): a number is no schedule, refused (lr_schedule is of stage fit_data in the manifest: at the fit; the C allowed either stage) in the same words (lane conv-b)",
@@ -132,7 +133,7 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 3, 1], "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
-        "refusal": {"text": "TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantLR, WarmupLinearLR, WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the native runtime"}}
+        "refusal": {"text": "TypeError: optimizer lr_schedule requires a built-in native schedule (ConstantWithWarmupLR, WarmupLinearLR, WarmupCosineLR, StepLR, ExponentialLR or OneCycleLR); Python learning-rate callbacks cannot execute in the native runtime"}}
      ]},
     {"name": "p3nn2a_spec_case_conv3d_in_channels",
      "fixture": "capi/tests/smoke_p3nn2a.h:243-278 (5962180d95) nn2a_spec_case: Sequential(input_shape (1, 4, 4, 4) as ints); Sequential.add(Conv3d(in_channels 2, out_channels 4, kernel_size 3, padding 1)) on the one-channel input is refused when added (bindings/sequential_description_pack.mojo:329-331) in the door's words (lane conv-b, version 2 construct_lists, ref)",
@@ -140,7 +141,7 @@
      "construct": [{"param": "input_shape", "kind": "integers", "value": [1, 4, 4, 4]}],
      "calls": [
        {"make": {"estimator": "Conv3d", "construct": [{"param": "in_channels", "kind": "int", "value": 2}, {"param": "out_channels", "kind": "int", "value": 4}, {"param": "kernel_size", "kind": "int", "value": 3}, {"param": "padding", "kind": "int", "value": 1}]}, "as": "$wrong"},
-       {"method": "add", "values": [{"key": "kind", "ref": "$wrong"}],
+       {"method": "append", "values": [{"key": "module", "ref": "$wrong"}],
         "refusal": {"text": "ValueError: Conv3d: in_channels=2 but its input has 1 channels"}}
      ]},
     {"name": "p3nn2a_layer_norm_case",
@@ -158,10 +159,10 @@
      "fixture": "capi/tests/smoke_p3nn2a.h:429-463 (5962180d95) nn2a_checkpoint_case (the deciding case): Sequential().linear(8).relu().linear(1).compile(loss 'mse', optimizer 'adam', lr 0.01) fitted on the shared fixture (epochs 5, batch_size 12, seed 0); its model file has more than 64 bytes and the format MLCKPT01; loaded, it predicts the saved model's bytes; both states answer a digest (a fast library may refuse the digest: or_served) (lane conv-b)",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "fit", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -177,15 +178,15 @@
      "fixture": "capi/tests/smoke_p3nn2a.h:465-484 (5962180d95) nn2a_train_step_case: two Sequential().linear(8).relu().linear(1).compile('mse', 'adam', 0.01) models; train_step(X, y) of the shared fixture on each: the losses finite and equal (one model, one seed); a second train_step's loss finite; params_ then holds 41 values; loss_and_grads answers a finite loss (and its gradient RESULT) (lane conv-b)",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"make": {"estimator": "Sequential", "construct": []}, "as": "$b"},
-       {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "on": "$b", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu", "on": "$b"},
-       {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "on": "$b", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "on": "$b", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "on": "$b", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "train_step", "as": "$la",
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
@@ -209,10 +210,10 @@
      "estimator": "Sequential",
      "calls": [
        {"make": {"estimator": "Sequential", "construct": []}, "as": "$body"},
-       {"method": "linear", "on": "$body", "values": [{"key": "units", "kind": "int", "integer": 3}]},
+       {"method": "linear", "on": "$body", "values": [{"key": "out_features", "kind": "int", "integer": 3}]},
        {"method": "residual_block", "values": [{"key": "body", "ref": "$body"}]},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "fit", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -470,7 +471,7 @@
         "refusal": {"contains": "NotImplementedError: TransformerBlock.backward requires default float32 block options (the default block options only); numeric_profile=fixed15_v1, norm='rmsnorm'"}}
      ]},
     {"name": "p1c2_trainer_part_cpu", "column": "cpu",
-     "fixture": "capi/tests/smoke_p1c2.h:67-108 (5962180d95) p1c2_trainer_part on the CPU library: a light LanguageModelTrainer (smoke_p3lm2.h lm2_config(4) / lm2_trainer: LanguageModelConfig(batch 1, length 4, d_model 4, n_heads 2, n_kv 1, head_dim 2, intermediate 4, n_layers 1, vocab_size 8); parameters the 8-value cycle over 168, data_schedule {\"corpus\": \"mojolearn-smoke\"}) made with devices, logical_shards and pool_optimizer False (lane w540-p4, NO_DUPLICATES P4: was the retired multi-device byte LM trainer class(state, ...)): logical_shards 0 and repeated devices refused in the door's words; devices [0], logical_shards 2 constructs; its state_dict refused in the door's by-design sentence (lane conv-b, version 2 construct ref, vector)",
+     "fixture": "capi/tests/smoke_p1c2.h:67-108 (5962180d95) p1c2_trainer_part on the CPU library: a light LanguageModelTrainer (smoke_p3lm2.h lm2_config(4) / lm2_trainer: LanguageModelConfig(batch 1, length 4, d_model 4, n_heads 2, n_kv 1, head_dim 2, intermediate 4, n_layers 1, vocab_size 8); parameters the 8-value cycle over 168, data_schedule {\"corpus\": \"mojolearn-smoke\"}) made with devices, logical_shards and pool_optimizer False (lane w540-p4, NO_DUPLICATES P4: was the retired multi-device byte LM trainer class(state, ...)): logical_shards 0 and repeated devices refused in the door's words; devices [0], logical_shards 2 constructs; its state_dict refused in the door's by-design sentence (lane conv-b, version 2 construct ref, vector); lane w685: the removed names export_checkpoint and save_checkpoint refused naming save(path) (a name lookup: no state is read)",
      "calls": [
        {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
        {"make": {"estimator": "LanguageModelTrainer", "construct": [
@@ -485,10 +486,14 @@
          {"param": "parameters", "kind": "array", "value": [0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
          {"param": "data_schedule", "kind": "str", "value": "{\"corpus\": \"mojolearn-smoke\"}"}, {"param": "shape", "ref": "$cfg"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "logical_shards", "kind": "int", "value": 2}, {"param": "pool_optimizer", "kind": "bool", "value": false}]}, "as": "$trainer"},
        {"method": "state_dict", "on": "$trainer",
-        "refusal": {"text": "NotImplementedError: no CPU implementation of the cooperative multi-GPU driver byte_lm_parallel yet: its sessions live inside the GPU byte-LM binding, which no host binding restates"}}
+        "refusal": {"text": "NotImplementedError: no CPU implementation of the cooperative multi-GPU driver byte_lm_parallel yet: its sessions live inside the GPU byte-LM binding, which no host binding restates"}},
+       {"method": "export_checkpoint", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_old.json"}],
+        "refusal": {"contains": "'export_checkpoint': it was removed; use save(path)"}},
+       {"method": "save_checkpoint", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_old.json"}],
+        "refusal": {"contains": "'save_checkpoint': it was removed; use save(path)"}}
      ]},
     {"name": "p1c2_trainer_part_gpu", "column": "gpu",
-     "fixture": "capi/tests/smoke_p1c2.h:67-163 (5962180d95) p1c2_trainer_part on a GPU library: the same light trainer and refusals as conv_b.p1c2_trainer_part_cpu; state_dict gives the LanguageModelTrainer's 168 parameters back; train_step(ids int32 (2, 5) of (3 k + 1) mod 8: logical_shards 2 of batch 1, rows in shard order) commits step 1; export_checkpoint(path) then LanguageModelTrainer.from_checkpoint(path, devices [0], logical_shards 2) restores the same state: every field of state_dict, the parameters, m, v, flags and the state text with its committed step (audit w540-p4a: the whole round trip, was the parameters only); then train_step's two-shard loss judged by hand: a two-shard trainer on the rows [r, r] answers the loss of a one-shard trainer on the row r, the same bits ((l + l) / 2 = l) (lane w540-p4: was the class's rank-3 shards, checkpoint() and its from_checkpoint) (lane conv-b, version 2 construct ref, vector, ctor)",
+     "fixture": "capi/tests/smoke_p1c2.h:67-163 (5962180d95) p1c2_trainer_part on a GPU library: the same light trainer and refusals as conv_b.p1c2_trainer_part_cpu; state_dict gives the LanguageModelTrainer's 168 parameters back; train_step(ids int32 (2, 5) of (3 k + 1) mod 8: logical_shards 2 of batch 1, rows in shard order) commits step 1; save(path) then LanguageModelTrainer.load(path, devices [0], logical_shards 2) (lane w685: were export_checkpoint and from_checkpoint, now refused naming save) restores the same state: every field of state_dict, the parameters, m, v, flags and the state text with its committed step (audit w540-p4a: the whole round trip, was the parameters only); then train_step's two-shard loss judged by hand: a two-shard trainer on the rows [r, r] answers the loss of a one-shard trainer on the row r, the same bits ((l + l) / 2 = l) (lane w540-p4: was the class's rank-3 shards, checkpoint() and its from_checkpoint) (lane conv-b, version 2 construct ref, vector, ctor)",
      "calls": [
        {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},
        {"make": {"estimator": "LanguageModelTrainer", "construct": [
@@ -505,9 +510,13 @@
        {"method": "state_dict", "on": "$trainer", "expect": [{"of": "parameters", "dtype": "F32", "values": [0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]}]},
        {"method": "train_step", "on": "$trainer", "arrays": [{"key": "X", "dtype": "I32", "shape": [2, 5], "data": [1, 4, 7, 2, 5, 0, 3, 6, 1, 4]}],
         "expect": [{"of": "completed_steps", "values": [1]}]},
-       {"method": "export_checkpoint", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_trainer.json"}]},
+       {"method": "save", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_trainer.json"}]},
+       {"method": "export_checkpoint", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_old.json"}],
+        "refusal": {"contains": "'export_checkpoint': it was removed; use save(path)"}},
+       {"method": "save_checkpoint", "on": "$trainer", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_p1c2_old.json"}],
+        "refusal": {"contains": "'save_checkpoint': it was removed; use save(path)"}},
        {"method": "state_dict", "on": "$trainer", "as": "$before", "expect": [{"of": "parameters", "count": 168}]},
-       {"make": {"estimator": "LanguageModelTrainer.from_checkpoint", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/conv_b_p1c2_trainer.json"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "logical_shards", "kind": "int", "value": 2}]}, "as": "$restored"},
+       {"make": {"estimator": "LanguageModelTrainer.load", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/conv_b_p1c2_trainer.json"}, {"param": "devices", "kind": "numbers", "value": [0]}, {"param": "logical_shards", "kind": "int", "value": 2}]}, "as": "$restored"},
        {"method": "state_dict", "on": "$restored", "expect": [{"of": "parameters", "same_as": "$before.parameters"}, {"of": "*", "same_as": "$before.*"}]},
        {"make": {"estimator": "LanguageModelTrainer", "construct": [
          {"param": "parameters", "kind": "array", "value": [0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125, 0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125]},
@@ -1047,8 +1056,9 @@
        {"make": {"estimator": "VotingClassifier", "construct": [{"param": "estimators", "refs": ["$lr", "$nb"], "names": ["lr", "nb"]}, {"param": "verbose", "kind": "bool", "value": true}]}, "as": "$v2"},
        {"method": "fit", "on": "$v2", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
-                   {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}],
-        "refusal": {"text": "NotImplementedError: verbose is not implemented: nothing logs per member. Refused by name rather than accepted and ignored."}},
+                   {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+       {"method": "predict", "on": "$v2", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]}],
+        "expect": [{"values": [0, 0, 0, 0, 1, 1, 1, 1]}]},
        {"make": {"estimator": "VotingClassifier", "construct": [{"param": "estimators", "refs": ["$lr", "$nb"], "names": ["lr", "nb"]}, {"param": "n_jobs", "kind": "int", "value": 0}]}, "as": "$v3"},
        {"method": "fit", "on": "$v3", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
@@ -1175,7 +1185,7 @@
        {"method": "fit", "on": "$b2", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},
                    {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}],
-        "refusal": {"text": "NotImplementedError: ensemble=2 is not implemented: True or False. Refused by name rather than accepted and ignored."}},
+        "refusal": {"text": "NotImplementedError: ensemble=2 is not implemented: 'auto', True or False. Refused by name rather than accepted and ignored."}},
        {"make": {"estimator": "CalibratedClassifierCV", "construct": [{"param": "estimator", "ref": "$nb"}, {"param": "cv", "kind": "str", "value": "prefit"}]}, "as": "$b3"},
        {"method": "fit", "on": "$b3", "classes": 2,
         "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0.0, 1.0, 2.0, 0.5, 1.5, 2.5, 1.0, 0.0, 1.0, 0.25, 2.0, 0.5, 10.0, 11.0, 12.0, 10.5, 11.5, 12.5, 11.0, 10.0, 11.0, 10.25, 12.0, 10.5]},

@@ -85,10 +85,9 @@ comptime SEAM_SCVI_DEVICE_SET = 2
 comptime SEAM_SCVI_FILE_BYTES = 3
 comptime SEAM_SCVI_ARCHIVE_LOAD = 4
 comptime SEAM_SEQUENTIAL_MODEL_BYTES = 5
-comptime SEAM_OPTIM_DEVICE_SET = 6
+# (6, SEAM_OPTIM_DEVICE_SET, and 8, SEAM_SCHEDULE_CONFIG_DEVICE: core/seam_nn_optim.mojo's two seams, removed by lane
+# w662 with the optimizers' lr_schedule and the schedules' from_config; the numbers stay unused)
 comptime SEAM_SCHEMA_HOOK = 7
-#: a schedule's from_config(cfg) device into its record (core/seam_nn_optim.mojo; lane core10; once per from_config)
-comptime SEAM_SCHEDULE_CONFIG_DEVICE = 8
 comptime SEAM_TOK_STATE_MINT = 11
 comptime SEAM_BYTE_LM_MODEL_SAVE = 12
 comptime SEAM_BYTE_LM_FORMAT_IS = 13

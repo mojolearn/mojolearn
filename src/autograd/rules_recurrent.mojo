@@ -20,6 +20,10 @@
 #                  (The trainer does not use it: its head is an RNN_LINEAR
 #                  over the last B rows of the top layer's sequence, see
 #                  rnn_head, which writes dh_T in place like the hand path.)
+#   RNN_CELL_LAST  (lane w642b, PyTorch alignment N5 defect 9: Session.lstm's return_state=True in a recording
+#                  session) the LSTM's final cell state c_n, a node over the layer's output y; its backward copies
+#                  dL/dc_n into the layer's dc buffer, where RNN_LAYER's backward starts its cell adjoint (it was
+#                  a constant). It adds nothing to y's gradient (writes_total, written by the join that owns it).
 #
 # Every launch, argument and fold order is the hand path's. No tensor is
 # used twice, so every gradient is a first contribution written in place
@@ -81,6 +85,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 comptime RNN_LINEAR = 16
 comptime RNN_LAYER = 17
 comptime RNN_LAST_STEP = 18
+comptime RNN_CELL_LAST = 19
 
 # The input projection adds b_ih to GX in its own launch unless the per-step
 # kernel adds it (NN42 fused, per-step path only); the deleted hand forward
@@ -539,6 +544,7 @@ def rnn_layer[E: Exec](
     mut tape: Tape, mut ex: E, gx: Tensor, w_hh: Tensor, b_hh: Tensor, b_ih: FP,
     cell: Int, T: Int, B: Int, w: Work, l: Int, h0_clean: Bool = False, reverse: Bool = False,
     h0: Optional[FP] = None, c0: Optional[FP] = None,
+    h0_grad: Optional[Tensor] = None, c0_grad: Optional[Tensor] = None, seed_dc: Bool = False,
 ) raises -> Tensor:
     """Layer l's recurrence over gx [T B, G H]; returns h_1..h_T [T B, H]
     (w.hall[l] holds h_0 = 0 first). The launches are recurrent.forward's.
@@ -555,10 +561,16 @@ def rnn_layer[E: Exec](
     already hold zeros, so the per-step chain does not fill them again.
     `h0` / `c0` (lane rnn-parity: PyTorch's initial state): B x H rows on the
     executor copied into the first state rows (the reverse direction's rows
-    after the states) in place of the zeros; c0 absent is zeros. The state
-    takes no gradient (the backward reads the stored rows as step 0's
-    previous state, as it reads the zeros). `l` indexes the Work's buffers:
-    the trainer's layer and direction slot."""
+    after the states) in place of the zeros; c0 absent is zeros. The backward
+    reads the stored rows as step 0's previous state, as it reads the zeros.
+    `h0_grad` / `c0_grad` (lane w642b, PyTorch alignment N5 defect 9): the
+    tensors whose values h0 / c0 are, given only when they require a
+    gradient: they become edges 3 (and 4) of the node and its backward writes
+    dL/dh_0 and dL/dc_0 there (_initial_state_grad). `seed_dc`: w.dc holds
+    dL/dc_n when the backward starts (RNN_CELL_LAST writes it; the caller
+    zero-fills it at the forward), so the cell adjoint starts from it, not
+    from zero. Without them the node and its backward are the ones of before.
+    `l` indexes the Work's buffers: the trainer's layer and direction slot."""
     var H = tape.cols(w_hh)
     var GH = tape.rows(w_hh)
     if GH != gates_of(cell) * H or tape.cols(gx) != GH or tape.rows(gx) != T * B:
@@ -602,7 +614,19 @@ def rnn_layer[E: Exec](
     saved.p10 = w.lens
     saved.i3 = 1 if masked else 0
     saved.i4 = 1 if reverse else 0
-    return tape.custom(ex, [gx, w_hh, b_hh], w.hall[l] + (0 if reverse else B * H), T * B, H, RNN_LAYER, saved)
+    var ins: List[Tensor] = [gx, w_hh, b_hh]
+    # lane w642b (N5 defect 9): the initial state's edges, and whether the cell adjoint starts from dL/dc_n; i5 / i6
+    # are the edges of h_0 / c_0 (0: no such edge), i7 the seed. Args() leaves them 0: a call without them records
+    # the node of before (three edges), read once per backward (_layer_bwd).
+    if h0_grad:
+        saved.i5 = len(ins)
+        ins.append(h0_grad.value())
+    if c0_grad:
+        saved.i6 = len(ins)
+        ins.append(c0_grad.value())
+    if seed_dc:
+        saved.i7 = 1
+    return tape.custom(ex, ins, w.hall[l] + (0 if reverse else B * H), T * B, H, RNN_LAYER, saved)
 
 
 # ------------------------------------------------------------------ backward rules
@@ -672,11 +696,14 @@ def layer_bwd_scan[E: Exec](
 
 def layer_bwd_chain[E: Exec](
     mut ex: E, cell: Int, T: Int, B: Int, H: Int, act: FP, gh: FP, hall: FP, call: FP, dgh: FP, dh_in: FP,
-    dhn_in: FP, dc: FP, dgx: FP, whh: FP, up: FP, lens: FP, masked: Bool, reverse: Bool,
+    dhn_in: FP, dc: FP, dgx: FP, whh: FP, up: FP, lens: FP, masked: Bool, reverse: Bool, seed_dc: Bool = False,
 ) raises:
     """The same backward as the per-step chain: per time step, T - 1 down, the recurrent product (its own GEMM
     launch for the LSTM cell above the step rule, RNN_BPTT_LSTM_GEMM, else fused into the cell) and the cell.
-    The buffers as layer_bwd_scan's."""
+    The buffers as layer_bwd_scan's. `seed_dc` (lane w642b, N5 defect 9: a loss through Session.lstm's c_n): dc
+    already holds dL/dc_n, so the first step (s = T - 1) is the fill of dh's zeros and the plain cell launch
+    (OP_CELL_BWD, the body OP_CELL_BWD_H runs after its zero stores of dh and dc), peeled before the loop; the
+    loop then runs from s = T - 2 unchanged. Without it nothing below changes."""
     var GH = gates_of(cell) * H
     var dh = dh_in
     var dhn = dhn_in
@@ -689,13 +716,45 @@ def layer_bwd_chain[E: Exec](
     var fills = False
     comptime if not E.IS_DEVICE:
         fills = True
-    if fills:
+    if fills or seed_dc:
         fill(ex, dh, B * H, Float32(0.0))
-        fill(ex, dc, B * H, Float32(0.0))
+        if not seed_dc:
+            fill(ex, dc, B * H, Float32(0.0))
     var step_gemm = False
     comptime if RNN_BPTT_LSTM_GEMM:
         step_gemm = rnn_bptt_gemm(cell, B, H, GH)
     var s = T - 1
+    if seed_dc:
+        # lane w642b: step T - 1 from the seeded dc (no later step, so no recurrent product): the loop's
+        # arguments for s = T - 1, then the cell alone, with the length mask as the GEMM-split route gives it
+        var tm0 = 0 if reverse else T - 1
+        var a0 = Args()
+        a0.p0 = act + tm0 * B * GH
+        a0.p1 = gh + tm0 * B * GH
+        a0.p2 = hall + (tm0 + 1 if reverse else tm0) * B * H
+        a0.p3 = call + (tm0 + 1 if reverse else tm0) * B * H
+        a0.p4 = call + (tm0 if reverse else T) * B * H
+        a0.p5 = dh
+        a0.p6 = up + tm0 * B * H
+        a0.p7 = dc
+        a0.p8 = dgx + tm0 * B * GH
+        a0.p9 = dgh + tm0 * B * GH
+        a0.p10 = dhn
+        a0.p11 = whh
+        a0.i0 = cell
+        a0.i1 = B
+        a0.i2 = H
+        a0.i3 = 0
+        a0.i4 = -B * GH if reverse else B * GH
+        if masked:
+            a0.p11 = lens
+            a0.i8 = tm0
+            a0.i9 = 1
+        ex.launch[OP_CELL_BWD](a0, B * H)
+        var t0 = dh
+        dh = dhn
+        dhn = t0
+        s -= 1
     while s >= 0:  # driver-loop: over time steps, T - 1 down (one launch per step)
         # the time of step s and the rows of its previous and its own state (reverse: lane nn-recurrent)
         var tm = T - 1 - s if reverse else s
@@ -775,6 +834,44 @@ def layer_bwd_chain[E: Exec](
         s -= 1
 
 
+def _initial_state_grad[E: Exec](
+    mut ex: E, cell: Int, T: Int, B: Int, H: Int, dgh: FP, dh_in: FP, dhn_in: FP, dc: FP, whh: FP,
+    reverse: Bool, seeded: Bool, dh0: FP, want_h0: Bool, dc0: FP, want_c0: Bool,
+) raises:
+    """Lane w642b (PyTorch alignment N5, defect 9): the gradients of the initial state, which the backward recursion
+    above computes and left in its scratch. The step that read h_0 (time 0; time T - 1 in reverse) stored its
+    direct part (a GRU's dh z; zero for the LSTM and tanh / relu cells; the whole dh where a row's step was past its
+    length) in the dh buffer that step wrote: dhn_in when T is odd, else dh_in (the chain swaps the two after every
+    step; the scan's bwd_step takes the same parity), and its dGH in dgh's row block of that time. So
+    dL/dh_0 = direct + dGH_first W_hh: OP_GEMM with accumulate from the copied direct part, k ascending (the fold
+    of op_cell_bwd_h's recurrent product for one more step), the same launch on every column. dL/dc_0 is dc after
+    the last step (dc f), copied. `seeded`: dc is zero-filled again, so a later backward over the same graph that
+    does not reach c_n starts from zero, as the forward left it. Runs once per backward of a layer whose caller
+    asked for one of the three; nothing else calls it."""
+    var GH = gates_of(cell) * H
+    if want_h0:
+        var direct = dhn_in if T % 2 == 1 else dh_in
+        _copy(ex, dh0, direct, B * H)
+        var g = Args()
+        g.p0 = dgh + (T - 1 if reverse else 0) * B * GH
+        g.p1 = whh
+        g.p2 = dh0
+        g.i0 = B
+        g.i1 = H
+        g.i2 = GH
+        g.i3 = GH
+        g.i4 = 1
+        g.i5 = H
+        g.i6 = 1
+        g.i7 = 1
+        g.i8 = H
+        ex.launch[OP_GEMM](g, B * H)
+    if want_c0:
+        _copy(ex, dc0, dc, B * H)
+    if seeded:
+        fill(ex, dc, B * H, Float32(0.0))
+
+
 def _layer_bwd[E: Exec](
     mut ex: E, saved: Args, up: FP, inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
 ) raises:
@@ -798,17 +895,26 @@ def _layer_bwd[E: Exec](
     var masked = saved.i3 != 0
     # the reverse direction (lane nn-recurrent, rnn_layer's `reverse`): step s is time T - 1 - s
     var reverse = saved.i4 != 0
+    # lane w642b (N5 defect 9): the edges of h_0 / c_0 (0: none) and whether dc holds dL/dc_n (rnn_layer)
+    var h0_edge = saved.i5
+    var c0_edge = saved.i6
+    var seeded = saved.i7 != 0
     # Lane rnn-scan: the two routes are layer_bwd_scan / layer_bwd_chain, which give the same words at every shape
-    # (checks/native_tests/rnn_scan.mojo runs both).
+    # (checks/native_tests/rnn_scan.mojo runs both). A seeded cell adjoint takes the chain (the scan stores its own
+    # dc zeros first): the same words, paid only by a loss through c_n.
     var scanned = False
     comptime if SEQ_LSTM_SCAN:
-        if scan_routes(H, gates_of(cell)):
+        if not seeded and scan_routes(H, gates_of(cell)):
             layer_bwd_scan(ex, cell, T, B, H, act, gh, hall, call, dgh, dh, dhn, dc, dgx, whh, up, saved.p10, masked,
                            reverse)
             scanned = True
     if not scanned:
         layer_bwd_chain(ex, cell, T, B, H, act, gh, hall, call, dgh, dh, dhn, dc, dgx, whh, up, saved.p10, masked,
-                        reverse)
+                        reverse, seeded)
+    if h0_edge != 0 or c0_edge != 0 or seeded:
+        _initial_state_grad(ex, cell, T, B, H, dgh, dh, dhn, dc, whh, reverse, seeded,
+                            gradients[h0_edge] if h0_edge != 0 else dummy_ptr(), h0_edge != 0,
+                            gradients[c0_edge] if c0_edge != 0 else dummy_ptr(), c0_edge != 0)
     var done = False
     # every step's previous state, in time order: rows [0, T B) forward, rows [B, (T + 1) B) reverse
     var hprev = hall + (B * H if reverse else 0)
@@ -832,10 +938,15 @@ struct RecurrentRules(BackwardRules):
         # rnn-parity's options forward joins directions and takes the final states with the rank-N layout ops
         # (rankn_concat / rankn_narrow, autograd/rankn_layout.mojo): their rules are answered here too
         # (w3-integrate-10: a bidirectional or option fit refused "custom backward rule not registered")
-        return tag == RNN_LINEAR or tag == RNN_LAYER or tag == RNN_LAST_STEP or tag == RN_CONCAT or tag == RN_NARROW
+        # lane w642b: the four recurrent tags 16..19 (RNN_CELL_LAST added) as one range test, two compares where
+        # the three equalities were (no tag answers differently)
+        return (tag >= RNN_LINEAR and tag <= RNN_CELL_LAST) or tag == RN_CONCAT or tag == RN_NARROW
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
-        return False
+        # lane w642b: RNN_CELL_LAST adds nothing to the layer output's gradient: the concatenation that joins the
+        # output and c_n (ops_api.mojo _rnn_scan_options) is recorded after it, so it has written that gradient
+        # already (decreasing consumer order); no scratch, no fill, no accumulate
+        return tag == RNN_CELL_LAST
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
         # Fill only where recurrent.backward fills. RNN_LINEAR: dW (GEMM or
@@ -865,6 +976,10 @@ struct RecurrentRules(BackwardRules):
         elif tag == RNN_LAST_STEP:
             # The tape zeroed the destination; only step T - 1 receives rows.
             _copy(ex, gradients[0] + saved.i0, upstream, saved.i1)
+        elif tag == RNN_CELL_LAST:
+            # dL/dc_n into the layer's dc buffer (saved.p0, saved.i0 = B H words), where RNN_LAYER's backward, which
+            # runs after this node's (it was recorded first), starts the cell adjoint (rnn_layer's seed_dc)
+            _copy(ex, saved.p0, upstream, saved.i0)
         elif tag == RN_CONCAT or tag == RN_NARROW:
             RankNLayoutRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
@@ -882,6 +997,7 @@ def rnn_scan_op[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, w_ih: Tensor, w_hh: Tensor, b_ih: Tensor, b_hh: Tensor,
     cell: Int, T: Int, B: Int, lengths: Optional[FP] = None, reverse: Bool = False,
     h0: Optional[FP] = None, c0: Optional[FP] = None, c_last: Optional[FP] = None,
+    h0_grad: Optional[Tensor] = None, c0_grad: Optional[Tensor] = None, dc_seed: Optional[FP] = None,
 ) raises -> Tensor:
     """One recurrent layer (cell CELL_LSTM, CELL_GRU or the tanh RNN) over a
     time-major sequence x [T B, D] from h_0 = c_0 = 0: returns h_1..h_T
@@ -904,6 +1020,11 @@ def rnn_scan_op[E: Exec](
     difference: dX is computed when x takes a gradient (the trainer's first
     layer reads data). The work buffers are tape storage, released at the
     tape's reset, of the sizes `Work` allocates for one layer.
+
+    `h0_grad` / `c0_grad` (lane w642b, N5 defect 9): the tensors of h0 / c0,
+    given when they require a gradient (rnn_layer's edges). `dc_seed`: B x H
+    executor words the caller keeps for rnn_cell_last (a recording session's
+    differentiable c_n): the layer's dc scratch, zero-filled here once.
 
     Serial by nature over time (h_t reads h_{t-1}); the rows of the batch
     are the scan launch's threads."""
@@ -930,7 +1051,15 @@ def rnn_scan_op[E: Exec](
     var dgh = tape.reserve(ex, tb * GH)
     var dh = tape.reserve(ex, B * H if train else 1)
     var dhn = tape.reserve(ex, B * H if train else 1)
-    var dc = tape.reserve(ex, B * H if train else 1)
+    var dc: FP
+    var seeded = False
+    if dc_seed and train:
+        # lane w642b: the caller's buffer is the layer's dc, zeros until RNN_CELL_LAST writes dL/dc_n there
+        dc = dc_seed.value()
+        fill(ex, dc, B * H, Float32(0.0))
+        seeded = True
+    else:
+        dc = tape.reserve(ex, B * H if train else 1)
     var one = tape.reserve(ex, 1)
     fill(ex, one, 1, Float32(1.0))
     var wsplit = one
@@ -942,16 +1071,34 @@ def rnn_scan_op[E: Exec](
         w.has_lens = True
     var gx = rnn_linear(tape, ex, x, w_ih, b_ih, gxb, RNN_INPUT_BIAS_IN_GX, True, tape.requires_grad(x), w)
     # `reverse` (lane nn-recurrent): time T - 1 down to 0, the same launches (rnn_layer); the output stays in
-    # time order. `h0` / `c0` (lane rnn-parity): B x H executor words, the initial state (rnn_layer); no gradient.
-    var y = rnn_layer(tape, ex, gx, w_hh, b_hh, tape.value(b_ih), cell, T, B, w, 0, False, reverse, h0, c0)
+    # time order. `h0` / `c0` (lane rnn-parity): B x H executor words, the initial state (rnn_layer); their
+    # gradients (lane w642b) through h0_grad / c0_grad, and the cell adjoint from dL/dc_n when seeded.
+    var y = rnn_layer(tape, ex, gx, w_hh, b_hh, tape.value(b_ih), cell, T, B, w, 0, False, reverse, h0, c0,
+                      h0_grad, c0_grad, seeded)
     if c_last:
         # Lane rnn-parity-B (`Session.lstm(..., return_state=True)`): the LSTM's final cell state, B x H words
         # copied out of the state rows the layer wrote last: rows [T B, (T + 1) B) forward, rows [0, B)
         # reverse (layer_fwd_scan's layout; a row past its length carries its state forward, so these hold
-        # each row's state at its own last valid step). A copy, no gradient. Without c_last nothing runs.
+        # each row's state at its own last valid step). A copy; its gradient (lane w642b) through rnn_cell_last
+        # when the caller gave dc_seed. Without c_last nothing runs.
         _copy(ex, c_last.value(), call + (0 if reverse else T) * B * H, B * H)
     _ = call
     return y
+
+
+def rnn_cell_last[E: Exec](
+    mut tape: Tape, mut ex: E, y: Tensor, c_last: FP, dc_seed: FP, B: Int, H: Int,
+) raises -> Tensor:
+    """Lane w642b (PyTorch alignment N5, defect 9): the LSTM's final cell state c_n (the B x H words rnn_scan_op
+    copied into `c_last`) as a differentiable node over the layer's output `y` (RNN_CELL_LAST), recorded after the
+    layer, so its backward runs first and copies dL/dc_n into `dc_seed` (the buffer given to rnn_scan_op), where
+    the layer's backward starts its cell adjoint. In a session that does not record, a constant as before."""
+    if not tape.is_recording() or not tape.requires_grad(y):
+        return tape.variable(ex, c_last, B, H, False)
+    var saved = Args()
+    saved.p0 = dc_seed
+    saved.i0 = B * H
+    return tape.custom(ex, [y], c_last, B, H, RNN_CELL_LAST, saved)
 
 
 # ------------------------------------------------------------------ trainer step

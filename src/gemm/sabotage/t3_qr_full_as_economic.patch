@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1599,7 +1599,7 @@
+             _kit_field(a, kit, r_raw, String("R"), [kit.r(r_raw), kit.c(r_raw)])
+             return
+         if mode == _QR_FULL:
+-            factor = kit.orgqr(h, tau, rows)
++            factor = kit.orgqr(h, tau, kk)  # SABOTAGE t3-qr-full-as-economic (lane w641): SciPy's default 'full' answers numpy's reduced Q
+         elif mode == _QR_ECONOMIC:
+             factor = kit.orgqr(h, tau, kk)
+         # R (M x N, upper trapezoidal) for 'r' and 'full', (K x N) for 'economic'

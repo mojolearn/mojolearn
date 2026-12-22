@@ -206,7 +206,7 @@ def test_the_thread_count_does_not_change_the_digest():
     assert runs[0] == runs[1] and len(runs[0]) == 3
 
 
-# Composed networks: Sequential keeps its optimizer state and history (save_checkpoint keeps them, export drops
+# Composed networks: Sequential keeps its optimizer state and history (save keeps them, save(optimizer=False) drops
 # them), so these are the cases where the training record and the answers part.
 
 def _sequential(seed=0, epochs=2, eps=None, loss="mse"):
@@ -215,7 +215,9 @@ def _sequential(seed=0, epochs=2, eps=None, loss="mse"):
     target = rng.standard_normal((32, 1)).astype(np.float32) if loss == "mse" else (data[:, 0] > 0).astype(np.int64)
     model = mojolearn.Sequential(numeric_mode="identical").linear(16).tanh()
     model = (model.layer_norm(eps=eps) if eps is not None else model.layer_norm()).linear(8).relu()
-    model = model.linear(1 if loss == "mse" else 2).compile(loss=loss, optimizer="adam", lr=0.01)
+    # (configure takes the loss and optimizer objects since lane w650; compile was renamed configure by lane w640)
+    criterion = mojolearn.nn.MSELoss() if loss == "mse" else mojolearn.nn.CrossEntropyLoss()
+    model = model.linear(1 if loss == "mse" else 2).configure(criterion, mojolearn.optim.Adam(lr=0.01))
     return model.fit(data, target, epochs=epochs, batch_size=16, shuffle=False, seed=seed), data
 
 
@@ -223,12 +225,12 @@ def _sequential(seed=0, epochs=2, eps=None, loss="mse"):
 def test_sequential_export_checkpoint_and_pickle_keep_the_digest(loss, tmp_path):
     model, data = _sequential(loss=loss)
     first, training = model.digest_, model.training_digest_
-    model.export(str(tmp_path / "m.export"))
+    model.save(str(tmp_path / "m.export"), optimizer=False)
     exported = mojolearn.Sequential.load(str(tmp_path / "m.export"))
     assert exported.digest_ == first
-    assert exported.training_digest_ != training             # the export drops the optimizer state
-    model.save_checkpoint(str(tmp_path / "m.ckpt"))
-    resumed = mojolearn.Sequential.from_checkpoint(str(tmp_path / "m.ckpt"))
+    assert exported.training_digest_ != training             # optimizer=False drops the optimizer state
+    model.save(str(tmp_path / "m.ckpt"))
+    resumed = mojolearn.Sequential.load(str(tmp_path / "m.ckpt"))
     assert resumed.digest_ == first
     assert resumed.training_digest_ == training
     assert np.array_equal(np.asarray(exported.predict(data)), np.asarray(model.predict(data)))
@@ -238,7 +240,7 @@ def test_sequential_export_checkpoint_and_pickle_keep_the_digest(loss, tmp_path)
 
 def test_sequential_float_layer_argument_survives_the_file(tmp_path):
     model, _ = _sequential(eps=1e-5)
-    model.export(str(tmp_path / "m.export"))
+    model.save(str(tmp_path / "m.export"), optimizer=False)
     assert mojolearn.Sequential.load(str(tmp_path / "m.export")).digest_ == model.digest_
 
 

@@ -39,7 +39,8 @@ first input's device; an `argmax` output uses `int32`.
 
 CUDA and ROCm tensors on GPU zero stay on the GPU: nothing crosses host memory. Each
 input is copied once on the device into the program's input buffer, and each output is
-copied once on the device into a tensor PyTorch allocates on the input's device. Tensors
+made once on the input's device and returned as a PyTorch tensor over that memory, without
+a copy. Tensors
 on another GPU are refused with a message naming `.to('cuda:0')` or `.cpu()`. An Apple MPS
 tensor is not read: Mojolearn reads host memory and CUDA or ROCm device memory, and refuses an
 Apple GPU tensor with a message naming `.cpu()`. CPU tensors are read where they lie and the
@@ -74,7 +75,7 @@ x = torch.randn(8, 1, device="cuda")
 y = 2 * x + 1
 
 model = mojolearn.Sequential(numeric_mode="identical").linear(1)
-model.compile(loss="mse", optimizer="sgd", lr=0.125)
+model.configure(mojolearn.nn.MSELoss(), mojolearn.optim.SGD(lr=0.125))
 model.fit(x.cpu().numpy(), y.cpu().numpy(), epochs=1, batch_size=2)
 
 parameters = torch.from_numpy(np.asarray(model.params_)).to("cuda")

@@ -16,9 +16,9 @@ classdef SpectralClustering < mojolearn.Model
 %     n_neighbors: Neighbors of the 'nearest_neighbors' graph (int, default 10).
 %     eigen_tol: Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (float|str, default "auto").
 %     assign_labels: How labels are assigned in the embedding (str, default "kmeans").
-%     degree: Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken (float, default 3).
-%     coef0: Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken (float, default 1).
-%     kernel_params: Must be None (dict|None, default null).
+%     degree: Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result (float, default 3).
+%     coef0: Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result (float, default 1).
+%     kernel_params: Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result (dict|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core of the device (int|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool, default false).
 %     prediction_data: Keep what `predict` needs (the Nystrom extension) (bool, default false).

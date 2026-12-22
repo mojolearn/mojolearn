@@ -21,9 +21,9 @@ spectral_clustering(n_clusters = 8, ..., eigen_solver = NULL, n_components = NUL
 \item{n_neighbors}{Neighbors of the 'nearest_neighbors' graph (default 10).}
 \item{eigen_tol}{Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it (default "auto").}
 \item{assign_labels}{How labels are assigned in the embedding (default "kmeans").}
-\item{degree}{Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken (default 3).}
-\item{coef0}{Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken (default 1).}
-\item{kernel_params}{Must be None (default NULL).}
+\item{degree}{Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result (default 3).}
+\item{coef0}{Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result (default 1).}
+\item{kernel_params}{Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core of the device (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{prediction_data}{Keep what `predict` needs (the Nystrom extension) (default FALSE).}

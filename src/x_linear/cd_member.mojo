@@ -16,12 +16,21 @@ predicts and runs its own metric). No kernel is touched.
 Kinds (the second word of each class's `_mojolearn_member`): 0 ElasticNet,
 1 Lasso (ElasticNet with l1_ratio 1).
 
-MEMBER_OP_NEW parameters, 7 Float64 words: [0] kind, [1] fit_intercept
+MEMBER_OP_NEW parameters, 10 Float64 words: [0] kind, [1] fit_intercept
 (0 / 1), [2] max_iter (epochs), [3] alpha, [4] l1_ratio, [5] tol,
-[6] shuffle (the selection word's code; 'cyclic': 0). The estimator's own
+[6] shuffle (the selection word's code; 'cyclic': 0, 'random': 1, lane w689), [7] positive (0 / 1;
+lane w643: scikit-learn's positive=True, read once per fit), [8] precompute (lane w643b; lane w643a: 0 False,
+never a Gram route; 1 True, the Gram sweeps, refused above their 256 columns; 2 'auto', the default, the work
+rule; read once per fit), [9] random_state (lane w689: the seed of selection='random''s coordinate draws, low 32
+bits; None packs 0; read once per fit and unread by a cyclic fit). The estimator's own
 checks (`_xl_cd_validate`: alpha, selection, l1_ratio, solver, positive,
 warm_start, precompute, copy_X, random_state) run at the caller's
 admission.
+
+FIT option word 0 (MEMBER_FIT_OPTIONS; lane w659): warm_start. When it is set and the state is fitted, the fit
+starts from the state's own coef_ (scikit-learn's coef_init; the solver uploads it once and sets the residual up
+from it, solver/impl/cd.mojo `cd_warm_residual`); an unfitted state starts from zero; a fitted state of another
+feature count is refused before anything changes. Without the word every fit starts from zero, as before.
 
 Views: X dense row-major host float32, BORROWED at fit (cd_fit reads a
 C-order design as it is, `row_major`; a one-column design is the same words
@@ -74,6 +83,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_families import MEMBER_FAMILY_CD
 from core.fold_x_word import fold_x_slot
 from core.device_route import DEVICE_GPU
@@ -87,11 +97,12 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
+from solver.impl.cd_gram_rule import cd_precompute_refusal
 from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime CD_MEMBER_PARAMS = 7
+comptime CD_MEMBER_PARAMS = 10  # lane w643: [7] positive (core/schema/cd.json word 7); lane w643b: [8] precompute; lane w689: [9] random_state
 comptime CD_MEMBER_ELASTIC_NET = 0
 comptime CD_MEMBER_LASSO = 1
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -173,6 +184,12 @@ def _whole(call: _CallP, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
 
 
+#: warm_start (lane w659): the FIT option word 0 (core/schema/cd.json "pack": {"fit_option": 0}), read once per fit by
+#: core/member_history.mojo `history_asked`, the one reader of a FIT option word (MEMBER_FIT_OPTIONS; False when the
+#: caller sends none; named for its first user, store_history)
+comptime _FIT_OPTION_WARM = 0
+
+
 def _fit(slot: _SlotP, call: _CallP) raises:
     """`xl_cd_fit_unpack`'s request over the borrowed C-order design."""
     var estimator = _name(slot)
@@ -197,15 +214,32 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
         sw = call[].weights.data
     var p = slot[].params.copy()
+    # warm_start (lane w659; scikit-learn 1.9.1 ElasticNet.fit: "reuse the solution of the previous call to fit as
+    # initialization", `coef_init=self.coef_` when the estimator has a coef_): the FIT option word, read once per
+    # fit. A fitted state's own coefficients are the starting vector (they are the member's state: taken, not kept
+    # twice); an unfitted state starts from zero as scikit-learn does without coef_; a fitted state of another
+    # feature count is refused before anything changes (scikit-learn's path cannot take that coef_init either: it
+    # fails broadcasting the result into the new shape). A default fit reads one word and takes the zero start.
+    var warm = history_asked(call, _FIT_OPTION_WARM) and slot[].fitted
+    if warm and slot[].features != d:
+        raise Error("ValueError: " + estimator + " warm_start=True: the fitted coef_ has " + String(slot[].features)
+            + " features but X has " + String(d) + "; fit with warm_start=False to start from zero")
+    var coef = slot[].coef.copy() if warm else List[Float32](length=d, fill=0.0)
     slot[].forget()
-    var coef = List[Float32](length=d, fill=0.0)
     var info = List[Float32](length=2, fill=0.0)  # [intercept, dual_gap_] (solver/estimator.mojo `cd_fit_host`)
     # A C-order design of more than one column is read as it is (the device
     # transposes it); one column is the same words in F order; an F-order
     # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
     var row_major = d > 1 and (call[].flags & MEMBER_X_F_ORDER) == 0
+    # lane w643a: word 8 is the route word (0 False, 1 True, 2 'auto'); True on a design wider than the Gram sweeps'
+    # kernel is refused here, once per fit, before the request, so the device and the host column refuse alike
+    var precompute = Int(p[8])
+    var too_wide = cd_precompute_refusal(d, precompute)
+    if too_wide.byte_length() > 0:
+        raise Error(too_wide)
     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
-        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5])
+        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
+        p[7] != 0.0, precompute, warm, Int(p[9]))  # lane w689: word 9, the seed of selection='random'
     var n_iter = xl_cd_fit_run(request)
     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
     slot[].gap = [Float64(info[1])]  # dual_gap_ (lane w520-s1a)

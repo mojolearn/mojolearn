@@ -11,10 +11,10 @@ classdef GaussianProcessClassifier < mojolearn.Model
 %     n_restarts_optimizer: Only 0 is accepted (int, default 0).
 %     max_iter_predict: Maximum number of Newton iterations per binary fit (int, default 100).
 %     warm_start: Only False is accepted (bool, default false).
-%     copy_X_train: Only True is accepted: X is always copied to float32 memory (bool, default true).
+%     copy_X_train: Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory (bool, default true).
 %     random_state: Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     multi_class: Only 'one_vs_rest' runs; 'one_vs_one' is refused (str, default "one_vs_rest").
-%     n_jobs: Only None is accepted; the binary fits run on one device (int|None, default null).
+%     n_jobs: Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value (int|None, default null).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).

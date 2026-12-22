@@ -11,6 +11,7 @@
 //
 // What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
 #include <mojolearn/mojolearn.hpp>
+#include <mojolearn/functions.hpp>  // audit w656a: the frozen distributions' case (stats::norm::frozen)
 
 #include <cstdio>
 #include <cstring>
@@ -259,6 +260,50 @@ void a_construction_with_an_array_block_and_x_is_one_call() {
     CHECK(stub_live_states() == before);  // a refused construction made no state
 }
 
+// lane w687 (L4; ABI 17, the direct DLPack form): a CPU DLPack tensor (kDLCPU, the same entry the core serves for a
+// CUDA / ROCm one) owned by a mojolearn::DLPackTensor goes into a method's array block AS ITSELF (its address,
+// MOJOLEARN_LAYOUT_DLPACK; the stand-in describes it as the core does and records "layout=dlpack"), with the same
+// values a host array would give; the owner calls the producer's deleter exactly once, after the call.
+int dlpack_deleted = 0;
+void dlpack_test_deleter(mojolearn::dl::DLManagedTensor *) { ++dlpack_deleted; }
+
+void a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once() {
+    float w[] = {1, 2, 3, 4};
+    std::int64_t shape[] = {2, 2};
+    auto *managed = new mojolearn::dl::DLManagedTensor{};
+    managed->dl_tensor.data = w;
+    managed->dl_tensor.device = {1, 0};  // kDLCPU
+    managed->dl_tensor.ndim = 2;
+    managed->dl_tensor.dtype = {2, 32, 1};  // kDLFloat, 32 bits, one lane
+    managed->dl_tensor.shape = shape;
+    managed->deleter = dlpack_test_deleter;
+    dlpack_deleted = 0;
+    {
+        mojolearn::DLPackTensor owner(managed);
+        BlockModel m("StubBlock", mojolearn::Keywords(), {{"weights", mojolearn::Input::dlpack(owner)}},
+                     mojolearn::Input());
+        const std::string lw = line(last_call(), "array weights");
+        CHECK(has(lw, "layout=dlpack") && has(lw, "dtype=F32") && has(lw, "shape=2x2") && has(lw, "sum=10"));
+        CHECK(dlpack_deleted == 0);  // borrowed for the call: the core never calls the deleter
+        // lane w687a: the same owner lent to a SECOND call works (the core's description is per call, the tensor the
+        // owner's until it dies)
+        BlockModel m2("StubBlock", mojolearn::Keywords(), {{"weights", mojolearn::Input::dlpack(owner)}},
+                      mojolearn::Input());
+        CHECK(has(line(last_call(), "array weights"), "layout=dlpack") && has(line(last_call(), "array weights"),
+                                                                              "sum=10"));
+        CHECK(dlpack_deleted == 0);
+        // lane w701: the same owner where a function WRITES (nn.init, clip_grad_norm_): the writable InOut carries the
+        // tensor's address and the direct form's word, as Input::dlpack does
+        const mojolearn::InOut written = mojolearn::InOut::dlpack(owner);
+        CHECK(written.present() && written.input().data() == owner.get() &&
+              written.input().dtype() == MOJOLEARN_LAYOUT_DLPACK);
+    }
+    CHECK(dlpack_deleted == 1);  // the owner, once
+    delete managed;
+    mojolearn::DLPackTensor empty;
+    CHECK(!empty && empty.release() == nullptr);  // an empty owner frees nothing
+}
+
 // lane w39-owners: a MATRIX sample_weight (a sequence estimator's one weight a step) goes DESCRIBED, a rank-2 strided
 // array with its shape (detail::WView), so the core reads the shape and refuses it for a per-row estimator naming it;
 // was rows * cols elements of a plain vector. A vector of weights stays a plain vector.
@@ -275,8 +320,10 @@ void a_matrix_sample_weight_keeps_its_shape() {
     CHECK(has(lv, "dtype=F64 layout=C") && has(lv, "rank=1 shape=2") && has(lv, "sum=2"));
 }
 
-// THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-// reach it in its word (a described bool array's bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
+// THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+// ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in reads a described array's element
+// dtype from its descriptor as the core does (a described bool array's bare MOJOLEARN_LAYOUT_STRIDED word was read as
+// float32; this adapter's copy of the words is deleted)
 void the_sizing_call_carries_each_arrays_dtype() {
     const std::uint8_t bools[] = {1, 0, 1, 0, 1, 1};
     echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {2, 3}, {}));
@@ -401,7 +448,7 @@ extern "C" std::int64_t stub_double_frees(void);
 void handles_and_threads() {
     const std::int64_t live = stub_live_states(), doubles = stub_double_frees();
     {
-        const mojolearn::detail::FunctionTable table("stub.big_state", {}, {mojolearn::detail::OutputForm{"model", false, true}});
+        const mojolearn::detail::FunctionTable table("stub.big_state", {mojolearn::detail::OutputForm{"model", false, true}});
         mojolearn::detail::Pack values;
         mojolearn::Outputs out = table.call(nullptr, nullptr, 0, values);
         std::vector<mojolearn::Estimator> models = out.take_models("model");
@@ -551,6 +598,30 @@ void the_verify_call_and_its_rows() {
           cov[1].ints == std::vector<std::int64_t>({1}));
 }
 
+// audit w656a (SCIPY_NUMPY_ALIGNMENT T9): a frozen distribution's method makes exactly the C call of its function form
+// with the held arrays and named values (the same record), so its answer is that call's, bit for bit; a held shape
+// parameter (stats.t's df) and a held named value (device) too
+void a_frozen_distribution_makes_its_function_forms_call() {
+    const std::vector<double> x = {0.0, 1.0, 2.0};
+    const std::vector<double> loc = {1.0};
+    const std::vector<double> scale = {2.0};
+    (void)mojolearn::stats::norm::cdf(x, loc, scale);
+    const std::string want = last_call();
+    const mojolearn::stats::norm::frozen d(loc, scale);
+    (void)d.cdf(x);
+    CHECK(last_call() == want && want.rfind("function stats.norm.cdf\n", 0) == 0);
+    const std::vector<double> df = {3.0};
+    mojolearn::stats::t::cdf_params params;
+    params.device = mojolearn::Value("cpu");
+    mojolearn::stats::t::logsf_params logsf_params;
+    logsf_params.device = mojolearn::Value("cpu");
+    (void)mojolearn::stats::t::logsf(x, df, loc, mojolearn::Input(), logsf_params);
+    const std::string want_t = last_call();
+    const mojolearn::stats::t::frozen dt(df, loc, mojolearn::Input(), params);
+    (void)dt.logsf(x);
+    CHECK(last_call() == want_t && want_t.rfind("function stats.t.logsf\n", 0) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -559,6 +630,8 @@ int main() {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
+        {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",
+         a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once},
         {"a_matrix_sample_weight_keeps_its_shape", a_matrix_sample_weight_keeps_its_shape},
         {"the_sizing_call_carries_each_arrays_dtype", the_sizing_call_carries_each_arrays_dtype},
         {"keywords_sent", keywords_sent}, {"a_fits_y_vector_against_a_matrix", a_fits_y_vector_against_a_matrix},
@@ -566,7 +639,8 @@ int main() {
         {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
         {"a_sparse_shape_goes_over_as_given", a_sparse_shape_goes_over_as_given},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
-        {"the_verify_call_and_its_rows", the_verify_call_and_its_rows}};
+        {"the_verify_call_and_its_rows", the_verify_call_and_its_rows},
+        {"a_frozen_distribution_makes_its_function_forms_call", a_frozen_distribution_makes_its_function_forms_call}};
     for (const auto &t : tests) {
         const int before = failures;
         try {

@@ -1,0 +1,11 @@
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -134,7 +134,7 @@
+         var first = 0
+         generator_take_streams(self.handle, count, seed, first)
+         self.seed = seed
+-        self.first = first
++        self.first = first + 1  # SABOTAGE w701-init-stream-late (lane w701): every nn.init draw reads the Generator's next stream (every column)
+
+     def seed_low(self) -> Int:
+         return Int(self.seed & UInt64(0xFFFFFFFF))

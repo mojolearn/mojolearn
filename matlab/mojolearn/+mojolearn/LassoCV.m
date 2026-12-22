@@ -17,8 +17,8 @@ classdef LassoCV < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool|int, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     positive: Restrict the coefficients to be non-negative (bool, default false).
-%     random_state: Accepted for scikit-learn compatibility; unused (selection is 'cyclic') (int|None, default null).
-%     selection: Only 'cyclic' is supported (str, default "cyclic").
+%     random_state: The seed of the random coordinate order when selection='random' (every descent of the fit: each fold's path, each alpha, the final fit); unused with selection='cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's (int|None, default null).
+%     selection: 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step (n_features draws with replacement per epoch, seeded by `random_state`), in every fit along the path and in the final fit. The random order comes from Mojolearn's own random stream: the same on every device, not scikit-learn's order for the same seed (str, default "cyclic").
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): coef_, intercept_, alpha_, n_iter_, n_features_in_, alphas_, mse_path_, dual_gap_

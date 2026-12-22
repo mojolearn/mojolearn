@@ -1,0 +1,14 @@
+diff --git a/ensemble/monotonic_cst.mojo b/ensemble/monotonic_cst.mojo
+--- a/ensemble/monotonic_cst.mojo
++++ b/ensemble/monotonic_cst.mojo
+@@ -80,8 +80,8 @@ def mono_child_bounds(cst: Int32, lower: Float32, upper: Float32, middle: Float32) -> SIMD[DType.float32, 4]:
+ @always_inline
+ def mono_clip(value: Float32, lower: Float32, upper: Float32) -> Float32:
+     """`clip_node_value` (`_criterion.pyx:887-893`): the value clipped into [lower, upper] (if / elif, theirs)."""
+-    if value < lower:
++    if value < lower and False:  # SABOTAGE w652-mono-clip: no leaf is clipped into its bounds
+         return lower
+-    if value > upper:
++    if value > upper and False:  # SABOTAGE w652-mono-clip: no leaf is clipped into its bounds
+         return upper
+     return value

@@ -22,14 +22,16 @@ comptime LX_OMP_WORDS = 5
 # OrthogonalMatchingPursuitCV (4 words): [0] kind, [1] fit_intercept, [2] max_iter (-1: None), [3] cv (None: 5; an
 # int: its fold count; negative: a splitter's spec, whose splits the caller hands as MEMBER_SPLITS_GIVEN rows)
 comptime LX_OMPCV_WORDS = 4
-# MultiTaskElasticNet / MultiTaskLasso (6 words): [0] kind, [1] alpha, [2] l1_ratio (MultiTaskLasso: 1), [3]
-# fit_intercept, [4] max_iter, [5] tol
-comptime LX_MT_WORDS = 6
-# MultiTaskElasticNetCV / MultiTaskLassoCV (10 words, then the tail): [0] kind, [1] fit_intercept, [2] max_iter, [3]
+# MultiTaskElasticNet / MultiTaskLasso (8 words): [0] kind, [1] alpha, [2] l1_ratio (MultiTaskLasso: 1), [3]
+# fit_intercept, [4] max_iter, [5] tol, [6] selection (lane w689: 0 'cyclic', 1 'random'), [7] random_state (the
+# draws' seed, low 32 bits; None: 0)
+comptime LX_MT_WORDS = 8
+# MultiTaskElasticNetCV / MultiTaskLassoCV (12 words, then the tail): [0] kind, [1] fit_intercept, [2] max_iter, [3]
 # eps, [4] tol, [5] cv (as OMP CV's word 3), [6] the l1_ratio count L (one number: 1; a list: its length, the values in
 # the tail), [7] the one l1_ratio (-1 when a list), [8] the alpha count G (an int: the path's own grid of G alphas; an
-# array: its length, the values in the tail after the l1_ratios), [9] 1 when the alphas are the caller's
-comptime LX_MTCV_WORDS = 10
+# array: its length, the values in the tail after the l1_ratios), [9] 1 when the alphas are the caller's, [10]
+# selection (lane w689: 0 'cyclic', 1 'random'), [11] random_state (low 32 bits; None: 0); the tails follow word 11
+comptime LX_MTCV_WORDS = 12
 # RANSACRegressor (13 words): [0] kind, [1] min_samples form (0 None, 1 a fraction of the rows, 2 a count), [2] its
 # value, [3] residual_threshold given (0 / 1), [4] residual_threshold, [5] max_trials, [6] max_skips, [7]
 # stop_n_inliers, [8] stop_score, [9] stop_probability, [10] loss (0 absolute_error, 1 squared_error), [11] the seed

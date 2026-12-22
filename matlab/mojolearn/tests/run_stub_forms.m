@@ -27,7 +27,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
          @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
-         @t_sparse_x_transform_and_fit_transform};
+         @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -118,6 +118,13 @@ end
 global ML_FORMS_OMITTED
 ML_FORMS_OMITTED{end + 1} = ['t_library: an explicit library name refused by the selector needs a session that has ' ...
                              'not loaded a library yet (this test loads the stub once)'];
+% lane w687 (L4): MATLAB's device path is a refusal in words naming gather() (mojolearn_mex.c ml_gpu_words); a gpuArray
+% needs the Parallel Computing Toolbox and a GPU, which GNU Octave and this stub run have not
+ML_FORMS_OMITTED{end + 1} = 't_library: a gpuArray refused naming gather(x) needs the Parallel Computing Toolbox and a GPU';
+% lane w691 (ABI 17): no CPU DLPack tensor in: MATLAB has no DLPack owner (its device path is the refusal above), so
+% the core's lend (mojolearn_dlpack_lend) is not exposed here and its forms case is the other languages'
+ML_FORMS_OMITTED{end + 1} = ['t_library: a CPU DLPack tensor (the core''s lend) needs a DLPack owner, which MATLAB ' ...
+                             'has none of (its device path is refused naming gather(x))'];
 end
 
 function t_arrays_sent()
@@ -310,8 +317,9 @@ check(raised, 'a refused construction with a block');
 end
 
 function t_sizing_call_dtypes()
-% the sizing call (mojolearn_function_call_form) takes no data, so each array's real rank, shape and ELEMENT dtype must
-% reach it in its word (every numeric MATLAB array is described: its bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+% the sizing call (mojolearn_function_call_form) is given the block the call takes, its addresses included (lane w691,
+% ABI 17), so each array's real ELEMENT dtype reaches it: the core reads it from the descriptor (every numeric MATLAB
+% array is described: its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
 echo(logical([1 0 1; 0 1 1]));
 must(rline(stub_call('stub.form').call, 'array a'), 'dtype=BOOL', 'rank=2 shape=2x3');
 echo([1 2 3 4]);
@@ -490,9 +498,9 @@ check(isempty(missing), ['handle methods missing from ' file ': ' strjoin(missin
 end
 
 function t_notice_words()
-% each notice category (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8) is raised with its Python warning class as the identifier
+% each notice category (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 9) is raised with its Python warning class as the identifier
 words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
-         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
+         'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'OptimizeWarning'};
 for k = 1:numel(words)
     id = ['mojolearn:' words{k}];
     warning('error', id);
@@ -628,6 +636,19 @@ end
 [names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0), int64(-1));
 check(strncmp(stub_call('stub.last').call, 'verify_coverage', 15), 'the coverage call');
 check(numel(values{strcmp(names, 'name')}) == 1, 'the coverage row read');
+end
+
+function t_written_arrays_are_copies()
+% lanes w682b / w701: an array the core writes goes as an array only the call holds (Model.fresh_arrays), a stated-shape
+% one (Model.shaped: MATLAB holds a (2, 3, 1) array 2 x 3) under its stated shape: an "overwrite" one zeros in C order,
+% a read-then-written one a copy of its values; any other argument as it was
+spec = struct('inplace', {{'t', 'g'}}, 'overwrite', {{'t'}});
+x = single([1 2 3; 4 5 6]);
+s = mojolearn.Model.shaped(x, [2 3 1]);
+[a, written] = mojolearn.Model.fresh_arrays({'t', 'g', 'v'}, {s, s, s}, spec);
+check(isequal(a{1}.data, zeros(2, 3, 'single')) && isequal(a{1}.shape, [2 3 1]) && a{1}.c_order, 'an overwrite one is zeros');
+check(isequal(a{2}.data, x) && isequal(a{2}.shape, [2 3 1]) && ~a{2}.c_order, 'a read one is its copy');
+check(isequal(a{3}, s) && isequal(written, [false true false]), 'an array the core only reads goes as given');
 end
 
 function t_sparse_x_transform_and_fit_transform()

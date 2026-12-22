@@ -6,7 +6,7 @@ A report (format "mojolearn-model-verify/1") says which model ran (the file's SH
 hash), on which inputs (each input's shape, dtype and FNV-1a64 digest) and what came out (each output's shape and
 digest). Three writers produced it before this file, each with its own copy of the text:
   - autograd/program_save.mojo `program_save_verified` (Program.save's sidecar, the core's),
-  - sequence/sequential_member.mojo `_save_path` (Sequential.save_checkpoint / export's sidecar, the core's),
+  - sequence/sequential_member.mojo `_save_path` (Sequential.save's sidecar, the core's),
   - bindings/sequential_checkpoint_door.mojo `_sidecar` (the Python door's Sequential sidecar).
 All three now call `verify_report_text`; the verifier (core/model_verify_entry.mojo, `verify-model` through C) calls
 it too, so a sidecar and the report it is compared with are written by the same function.

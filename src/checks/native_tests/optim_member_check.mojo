@@ -16,10 +16,9 @@ Fault injection (tools/identity_lanes/native_faults.checks, lane nn2b2's arms): 
 nn2b2_optim_lr_word.patch doubles SGD's rate at construction (test_sgd_step_in_place FAILS); training/sabotage/
 nn2b2_seq_step_lr.patch doubles the sequence optimizers' step rate (test_lion_step_in_place FAILS);
 autograd/sabotage/nn2b2_import_shape_axis.patch adds one to every shapes dimension (test_import_shapes FAILS);
-training/sabotage/nn2b2_from_config_peak.patch doubles from_config's peak_lr (test_from_config_words FAILS);
 autograd/sabotage/nn2b2_pgseq_layer_shift.patch names the next layer in every compile group (test_compile_groups_decode
 FAILS).
-test_from_config_words: WarmupLinearLR.from_config's NEW words from a config DICT (training/schedule_schema.mojo).
+(test_from_config_words, from_config's NEW words, deleted by lane w662 with the schedules' from_config.)
 test_compile_groups_decode: Sequential.compile's stored groups decoded (autograd/sequential_compile_admit.mojo).
 Serial by nature: three tiny calls.
 """
@@ -31,7 +30,7 @@ from core.member_abi import (
 )
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT
 from training.optim_member import _optim_member, Q_BIND, Q_STEP, OPTIM_SGD, OPTIM_LION
-from training.schedule_schema import schedule_from_config_hook
+from training.optim_member import _groups_disjoint  # lane w667: torch's refusal of a parameter in two groups
 from autograd.import_entry_nn2b2 import _shapes
 from autograd.sequential_compile_words import SEQ_COMPILE_WORDS, seq_compile_groups_decode  # lane untangle3: the leaf
 
@@ -101,7 +100,8 @@ def _run(kind: Int, var words: List[Float64]) raises -> List[Float32]:
 
 
 def test_sgd_step_in_place() raises:
-    # SGD words: [kind, lr, momentum, dampening, weight_decay, nesterov, accumulation, maximize, resident, schedule x5]
+    # SGD words: [kind, lr, momentum, dampening, weight_decay, nesterov, accumulation, maximize, resident, then five
+    # zero words (the removed lr_schedule's: lane w662; no longer read)]
     var words: List[Float64] = [0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     var p = _run(OPTIM_SGD, words^)
     assert_true(p[0] == 0.75 and p[1] == 2.5 and p[2] == -1.125 and p[3] == -0.5,
@@ -130,22 +130,6 @@ def test_import_shapes() raises:
     _ = keys^
 
 
-def test_from_config_words() raises:
-    """WarmupLinearLR.from_config({'kind': 'linear', 'peak_lr': 0.5, 'warmup_steps': 2, 'total_steps': 6,
-    'min_lr': 0.0}): the NEW words [4, 0.5, 2, 6, 1, 0] (training/schedule_schema.mojo)."""
-    var cfg = SchemaValue(SCHEMA_VALUE_DICT, 0.0, String(""))
-    cfg.keys = ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr"]
-    cfg.numbers = [_nan(), 0.5, 2.0, 6.0, 0.0]
-    cfg.texts = ["linear", "", "", "", ""]
-    var finals = List[SchemaValue]()
-    finals.append(cfg^)
-    var e = SchemaEstimator(String("WarmupLinearLR.from_config"), 67, 4, 6)
-    var words = List[Float64]()
-    schedule_from_config_hook(e, 0, finals, words, True)
-    assert_true(len(words) == 6 and words[0] == 4.0 and words[1] == 0.5 and words[2] == 2.0 and words[3] == 6.0
-                and words[4] == 1.0 and words[5] == 0.0, "from_config: the NEW words differ")
-
-
 def test_compile_groups_decode() raises:
     """compile(param_groups=[{'layers': [2], ...}]) stored after the 32 compile words: one group of layer 2, no names,
     no suffixes, its 8 PGSEQ words and the default group's (autograd/sequential_compile_admit.mojo)."""
@@ -165,9 +149,38 @@ def test_compile_groups_decode() raises:
                 "compile groups: names, suffixes or words differ")
 
 
-def _nan() -> Float64:
-    var zero = Float64(0.0)
-    return zero / zero
+def _disjoint_text(var members: List[List[Int]], first_new: Int) -> String:
+    """`_groups_disjoint`'s refusal text ("" when it passes)."""
+    try:
+        _groups_disjoint(members, first_new)
+    except error:
+        return String(error)
+    return String("")
+
+
+def test_groups_disjoint_words() raises:
+    """Lane w667 (task O): a parameter (an array's address) in two groups is refused in torch's words (torch 2.11
+    torch/optim/optimizer.py add_param_group: "some parameters appear in more than one parameter group"), at a
+    construction (every pair) and at add_param_group (the new group against the held ones); disjoint groups pass."""
+    var torch_words = String("ValueError: some parameters appear in more than one parameter group")
+    var shared = List[List[Int]]()
+    var g0: List[Int] = [16, 32]
+    var g1: List[Int] = [48, 16]
+    shared.append(g0^)
+    shared.append(g1^)
+    assert_true(_disjoint_text(shared^, 0) == torch_words, "a parameter in two groups is not refused in torch's words")
+    var added = List[List[Int]]()
+    var held: List[Int] = [16, 32, 48]
+    var fresh: List[Int] = [64, 32]
+    added.append(held^)
+    added.append(fresh^)
+    assert_true(_disjoint_text(added^, 1) == torch_words, "add_param_group's held parameter is not refused")
+    var apart = List[List[Int]]()
+    var h0: List[Int] = [16]
+    var h1: List[Int] = [32, 48]
+    apart.append(h0^)
+    apart.append(h1^)
+    assert_true(_disjoint_text(apart^, 0) == "", "disjoint groups are refused")
 
 
 def main() raises:

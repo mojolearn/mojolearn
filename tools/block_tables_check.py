@@ -131,7 +131,9 @@ DELEGATES = (
         "block_shape": "nnc_shape", "block_forward": "nnc_forward"}),
 )
 #: the Sequential methods a core layer name is added by, where they are not the name itself or a dimension form of it
-METHOD_FORMS = {"projected_lstm": ("lstm",), "recurrent": ("rnn", "lstm", "gru")}
+METHOD_FORMS = {"projected_lstm": ("lstm",), "recurrent": ("rnn", "lstm", "gru"),
+                # (lane w685: the 3-D upsampling record's name; upsample adds it for a call stating three axes)
+                "upsample3d": ("upsample",)}
 #: the dimension suffixes of a method form (batch_norm -> batch_norm1d)
 DIM_SUFFIXES = ("1d", "2d", "3d")
 _CODE = re.compile(r"\bcode == (LAYER_[A-Z0-9_]+)")

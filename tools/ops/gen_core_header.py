@@ -42,8 +42,8 @@ read from that check's SOURCES files) in the mark's place, so a constant is type
 mirrors no constant, or whose constant is not a decimal `comptime <name> = <n>`, is refused, and so is a define that
 types the number of a constant it mirrors. The defines with no Mojo constant stay typed (2026-12-15: the include
 guard MOJOLEARN_CORE_H, the macro MOJOLEARN_X_STEPS(t), MOJOLEARN_NONE_NAN_BITS (a hex word; the core's
-SCHEMA_NONE_NAN_BITS is a UInt64 expression), MOJOLEARN_HAS_CORE_PARAMS, MOJOLEARN_SHAPE_MAX and
-MOJOLEARN_DLPACK_INFO_WORDS).
+SCHEMA_NONE_NAN_BITS is a UInt64 expression), MOJOLEARN_HAS_CORE_PARAMS and MOJOLEARN_SHAPE_MAX; lane w691:
+MOJOLEARN_DLPACK_INFO_WORDS deleted with mojolearn_dlpack_describe).
 
 THE MODEL (`model`): what the inputs give, in the form the adapter generators read (adapter_templates/r_glue.py
 `api_header` / `core_functions`, lean_template.py `core_header`): {"abi_version": n, "items": [...]} with each item
@@ -156,7 +156,14 @@ def mojo_constants(src):
     values, unread = {}, {}
     for key, rel in check.SOURCES.items():
         try:
-            values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
+            if key == "families":
+                # lane w622 moved the family count and every new family into leaves beside the record
+                # (core/member_family_count.mojo, core/member_family_<name>.mojo): read them as check_capi_header.py
+                # does, through the one reader (tools/ops/member_leaves.py), the record first
+                import member_leaves
+                values[key] = check.comptimes("\n".join(member_leaves.family_texts(Path(src) / rel)))
+            else:
+                values[key] = check.comptimes((Path(src) / rel).read_text(encoding="utf-8"))
         except OSError as e:
             values[key] = {}
             unread[key] = str(e)

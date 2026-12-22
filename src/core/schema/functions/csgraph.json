@@ -6,7 +6,7 @@
     {
       "name": "connected_components",
       "doc": "Connected components of a graph, as scipy.sparse.csgraph.connected_components: weak connectivity of a directed graph, components numbered in order of their lowest node.",
-      "signature": ["csgraph", "directed", "connection", "return_labels", "numeric_mode", "*", "device"],
+      "signature": ["csgraph", "directed", "connection", "return_labels", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "operation": 0, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
@@ -57,7 +57,7 @@
     {
       "name": "shortest_path",
       "doc": "Shortest-path distances, as scipy.sparse.csgraph.shortest_path, by Dijkstra's algorithm (non-negative weights; 'FW' gives the same distances and runs it too; a negative weight is refused). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device.",
-      "signature": ["csgraph", "method", "directed", "return_predecessors", "unweighted", "overwrite", "indices", "numeric_mode", "*", "device"],
+      "signature": ["csgraph", "method", "directed", "return_predecessors", "unweighted", "overwrite", "indices", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 18},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
@@ -85,7 +85,7 @@
     {
       "name": "dijkstra",
       "doc": "Dijkstra's shortest paths, as scipy.sparse.csgraph.dijkstra, with limit and min_only (the distance from the nearest of the given sources, and which source). Non-negative weights; unreachable nodes are inf; predecessors and sources use -9999. Computed in float32 with fixed ties: the same bits on every device.",
-      "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "limit", "min_only", "numeric_mode", "*", "device"],
+      "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "limit", "min_only", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 19},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
@@ -114,7 +114,7 @@
     {
       "name": "minimum_spanning_tree",
       "doc": "The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.",
-      "signature": ["csgraph", "overwrite", "numeric_mode", "*", "device"],
+      "signature": ["csgraph", "overwrite", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 20},
       "dims": {"n": {"int": 1}, "m": {"int": 2}},

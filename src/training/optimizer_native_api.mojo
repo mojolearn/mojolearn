@@ -88,13 +88,19 @@ struct OptimizerClipCall(Movable):
     var maximum: Float32
     var norm: Float32
     var coefficient: Float32
+    # lane w642 (N4): clip_grad_norm_'s error_if_nonfinite (True: a non-finite total norm raises; False, torch's
+    # default: the gradients are scaled all the same)
+    var refuse_nonfinite: Bool
 
-    def __init__(out self, var addresses: List[Int], var nbytes: List[Int], maximum: Float32):
+    def __init__(
+        out self, var addresses: List[Int], var nbytes: List[Int], maximum: Float32, refuse_nonfinite: Bool = True,
+    ):
         self.addresses = addresses^
         self.nbytes = nbytes^
         self.maximum = maximum
         self.norm = 0
         self.coefficient = 0
+        self.refuse_nonfinite = refuse_nonfinite
 
 
 @fieldwise_init
@@ -141,7 +147,7 @@ def optimizer_native_dispatch[K: OptKernels](operation: Int, aa: Int, na: Int, p
             call[].value = produced[1]
         elif operation == OPT_NATIVE_CLIP:
             var call = MutPointer[OptimizerClipCall, MutUntrackedOrigin](unsafe_from_address=a[])
-            var produced = K.clip(call[].addresses, call[].nbytes, call[].maximum)
+            var produced = K.clip(call[].addresses, call[].nbytes, call[].maximum, call[].refuse_nonfinite)
             call[].norm = produced[0]
             call[].coefficient = produced[1]
         elif operation == OPT_NATIVE_ACCUMULATE:
@@ -203,9 +209,11 @@ struct OptimizerNativeDriver(Copyable, Movable):
         _ = native_descriptor_call(self.entry, OPT_NATIVE_IO, [Int(MutPointer(to=calls[0]))], [], [])
         return (calls[0].handle, calls[0].value)
 
-    def clip(self, var addresses: List[Int], var nbytes: List[Int], maximum: Float32) raises -> Tuple[Float32, Float32]:
+    def clip(
+        self, var addresses: List[Int], var nbytes: List[Int], maximum: Float32, refuse_nonfinite: Bool = True,
+    ) raises -> Tuple[Float32, Float32]:
         var calls = List[OptimizerClipCall]()
-        calls.append(OptimizerClipCall(addresses^, nbytes^, maximum))
+        calls.append(OptimizerClipCall(addresses^, nbytes^, maximum, refuse_nonfinite))
         _ = native_descriptor_call(self.entry, OPT_NATIVE_CLIP, [Int(MutPointer(to=calls[0]))], [], [])
         return (calls[0].norm, calls[0].coefficient)
 

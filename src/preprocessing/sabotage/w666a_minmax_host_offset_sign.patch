@@ -1,0 +1,12 @@
+diff --git a/preprocessing/host/scaler_oracle.mojo b/preprocessing/host/scaler_oracle.mojo
+--- a/preprocessing/host/scaler_oracle.mojo
++++ b/preprocessing/host/scaler_oracle.mojo
+@@ -303,7 +303,7 @@ def host_minmax_transform(
+             if inverse != 0:
+                 value = ftz(identical_div(ftz(value - ftz(mp.unsafe_load(c))), ftz(sp.unsafe_load(c))))
+             else:
+-                value = ftz(ftz(identical_mul(value, ftz(sp.unsafe_load(c)))) + ftz(mp.unsafe_load(c)))
++                value = ftz(ftz(identical_mul(value, ftz(sp.unsafe_load(c)))) - ftz(mp.unsafe_load(c)))  # SABOTAGE (w666a-minmax-host-offset-sign): min_ subtracted instead of added (the CPU column's MinMaxScaler transform)
+                 if clip != 0:
+                     if value < lower:
+                         value = lower

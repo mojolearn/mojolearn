@@ -28,7 +28,9 @@ from x_linear.linext_column import LxColumn
 from x_linear.linext_cells import (
     lx_split_words, lx_sb_g, lx_sb_xty, lx_sb_yn2, lx_subset_scratch, lx_binom_capped, lx_unkey,
 )
-from x_linear.linext_mt import MT_DESC, mt_slot_words
+from x_linear.linext_mt import MT_DESC, MT_FLAG_WARM, mt_slot_words
+from x_linear.linext_mt import MT_FLAG_RANDOM  # lane w689: selection='random'
+from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as an Int32 word
 from x_linear.linext_words import LX_BLOCK_ROWS, LX_EXACT_ROWS, LX_RANSAC_BATCH, LX_RANSAC_TRIAL_CAP
 
 comptime _EPS64 = 2.220446049250313e-16
@@ -232,10 +234,18 @@ def omp_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, center: Bool, folds: Int,
 
 
 def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, alpha: Float64, l1_ratio: Float64,
-                           max_iter: Int, tol: Float64) raises -> LxFitted:
-    """MultiTaskElasticNet.fit: the all-rows split's centred Gram, one path problem of one alpha from zero
+                           max_iter: Int, tol: Float64, start: List[Float32], random: Bool = False,
+                           seed: Int = 0) raises -> LxFitted:
+    """`random` / `seed` (lane w689, selection='random' and random_state): the problem descriptor's MT_FLAG_RANDOM bit
+    and its seed word (x_linear/linext_mt.mojo), once per fit; the sweep then draws its block coordinates.
+
+    MultiTaskElasticNet.fit: the all-rows split's centred Gram, one path problem of one alpha from zero
     (solver/impl/cd_gram_rows.mojo). coef T x d (W transposed on the column), scalars [n_iter_, dual_gap_ / n, eps_
-    (tol ||Y||_F^2)]."""
+    (tol ||Y||_F^2)]. `start` (lane w659, warm_start=True; scikit-learn 1.9.1 MultiTaskElasticNet.fit keeps
+    self.coef_ as W): the previous coef_ (T x d words), or empty for the zero start. A warm start puts it into the
+    coef words once and transposes it into the problem slot's W on the column (one put, one transpose launch), and
+    the problem's descriptor says not to zero it; the sweep recomputes Qw = G W at entry and checks the starting gap
+    first, as scikit-learn's does. A cold fit runs the words it ran before."""
     var sw = lx_split_words(d, tn)
     var roles = 0
     var sb = roles + n
@@ -251,7 +261,16 @@ def mt_fit_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, al
     col.gram(1, d, tn, False, sb, roles)
     col.put(ro, [Float32(l1_ratio)])
     col.put(ao, [Float32(alpha)])
-    col.put_i(0, [Int32(0), Int32(0), Int32(ao), Int32(1), Int32(0), Int32(0)])
+    var flags = 0
+    if len(start) == tn * d and tn * d > 0:
+        # lane w659: the start into the slot's W (d x T) through the coef words (T x d), the transpose the fit's own
+        # coef_ takes the other way
+        col.put(coef, start)
+        col.transpose(coef, tn, d, po)
+        flags = MT_FLAG_WARM
+    if random:
+        flags |= MT_FLAG_RANDOM  # lane w689
+    col.put_i(0, [Int32(0), Int32(0), Int32(ao), Int32(1), Int32(0), Int32(flags), cd_seed_word(seed)])
     col.mt(1, 0, roles, sb, ro, po, mo, 1, 1, d, tn, max_iter, Float32(tol), center)
     col.transpose(po, d, tn, coef)
     return _mt_result(col, n, d, tn, sb, 0, po, coef, tol)
@@ -276,8 +295,12 @@ def _mt_result[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, sb: Int, s: Int
 
 def mt_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, ratios: List[Float64],
                           alphas: List[Float64], a_n: Int, explicit: Bool, eps: Float64, folds: Int,
-                          roles_words: List[Float32], max_iter: Int, tol: Float64) raises -> LxFitted:
-    """MultiTaskElasticNetCV.fit: the alpha grid of each l1_ratio from ALL rows (or the caller's alphas, sorted
+                          roles_words: List[Float32], max_iter: Int, tol: Float64, random: Bool = False,
+                          seed: Int = 0) raises -> LxFitted:
+    """`random` / `seed` (lane w689): every problem's descriptor (each fold's path and the refit) carries
+    MT_FLAG_RANDOM and the seed word, as `mt_fit_on`'s.
+
+    MultiTaskElasticNetCV.fit: the alpha grid of each l1_ratio from ALL rows (or the caller's alphas, sorted
     descending by the caller), one warm-started path problem per (l1_ratio, fold) on that fold's centred training rows
     scoring its test rows after each alpha (mse_path_), the first least mean over the folds, then the refit from zero
     on all rows with that (l1_ratio, alpha). `first` = alphas_ (L x G), `second` = mse_path_ (L G x F)."""
@@ -309,6 +332,9 @@ def mt_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, rat
         col.put(ao, aw)
     else:
         col.grid(r_n, a_n, Float32(eps), sb, folds, d, tn, ro, ao)
+    # lane w689: the selection bit and the seed word of every descriptor, once per fit
+    var sel_flag = MT_FLAG_RANDOM if random else 0
+    var seed_word = cd_seed_word(seed)
     var desc = List[Int32](capacity=problems * MT_DESC)
     for r in range(r_n):  # driver-loop: over the l1_ratios
         for s in range(folds):  # driver-loop: over the folds
@@ -317,7 +343,8 @@ def mt_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, rat
             desc.append(Int32(ao + r * a_n))
             desc.append(Int32(a_n))
             desc.append(Int32(r * folds + s))
-            desc.append(Int32(1))
+            desc.append(Int32(1 | sel_flag))
+            desc.append(seed_word)
     col.put_i(0, desc)
     col.mt(problems, 0, roles, sb, ro, po, mo, a_n, folds, d, tn, max_iter, Float32(tol), center)
     var mse = col.fetch(mo, r_n * a_n * folds)
@@ -336,7 +363,7 @@ def mt_cv_on[C: LxColumn](mut col: C, n: Int, d: Int, tn: Int, center: Bool, rat
                 best_r = r
                 best_a = a
     col.put_i(problems * MT_DESC, [Int32(folds), Int32(best_r), Int32(ao + best_r * a_n + best_a), Int32(1),
-                                   Int32(problems), Int32(0)])
+                                   Int32(problems), Int32(sel_flag), seed_word])
     col.mt(1, problems * MT_DESC, roles, sb, ro, po, mo, a_n, folds, d, tn, max_iter, Float32(tol), center)
     var slot = po + problems * mt_slot_words(d, tn)
     col.transpose(slot, d, tn, coef)

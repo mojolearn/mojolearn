@@ -51,6 +51,7 @@ from pathlib import Path  # (lane thin6-core, item 5: the C header the declarati
 
 from adapter_templates import names as name_rule  # (not `names`: a local of several functions here)
 from adapter_templates import plan
+from adapter_templates import cross_language
 
 LANG = "python"
 PKG = "python_capi"
@@ -663,8 +664,12 @@ def python_method_reason(m):
         except Refused as why:
             return str(why)
         # (an array-valued input's name is a keyword's only when the method takes that input: a method whose
-        # `lengths` is a plain keyword keeps it)
-        if p["name"] in CALL_INPUTS or p["name"] in names or p["name"] == "self":
+        # `lengths` is a plain keyword keeps it. Lane w620c, a parity defect: X, y and sample_weight too. A method
+        # whose X is a keyword VALUE, not an input array (FeatureHasher.fit(X=None, y=None), DictVectorizer.fit(X): a
+        # list of samples the core's hook reads, inputs []), was refused here for "X" alone, so Python, and only
+        # Python, had neither class; its keyword travels in the method's value tuple (`_given`) like every other and
+        # meets no argument of its own)
+        if p["name"] in names or p["name"] == "self":
             return "its keyword %s is also an input's name" % p["name"]
     if protocol == "getitem" and len(m.get("params", [])) != 1:
         return "__getitem__ takes one index: the manifest gives %d keywords" % len(m.get("params", []))
@@ -820,7 +825,7 @@ def python_offered(plans):
                         # output_shapes / params))
                         identifier(m["public"] if m.get("python_hidden") else public, "the method")
                     if public in RUNTIME_METHODS and not (public in ("save", "load") and not e.get("model_file")) \
-                            and public != "close":
+                            and public != "close" and public != "save":
                         # (lane old-python-core: a class whose schema defines its OWN close (Checkpoint and
                         # SafetensorsFile drop their shards and stay usable, a later read reopens them; a session
                         # releases its device state) offers the core's close, which shadows the runtime's free; the
@@ -828,6 +833,10 @@ def python_offered(plans):
                         # class's own: bindings/mojolearn/models/safetensors.py:109, 153.)
                         # (parity-nn W-NN12, lane parity: a class with no model file whose OWN save / load writes its
                         # own format, ops.Program.save, shadows the runtime's model-file methods)
+                        # (lane w685: a class WITH a model file whose schema states its OWN save, Sequential.save(path,
+                        # *, optimizer=True) and LanguageModelTrainer.save(path), offers it too: it writes the same
+                        # model file mojolearn_model_save gives (with the core's .verify.json beside it, and its
+                        # keywords), so it shadows the runtime's save(path); save_bytes and the class's load stay)
                         raise Refused("the method %s is the runtime's" % public)
                     if public in params:
                         # a parameter is an instance attribute (scikit-learn's convention): it would hide the method
@@ -1394,11 +1403,12 @@ def protocol_lines(e, m):
 
 
 def star_args(args, m):
-    """lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
+    """lane parity-wiring (parity-main G02 W5; the manifest's "varargs", lane w664's name of "python_star"): Python
+    takes this keyword as *args (a
     tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant. Lane api-fix
     (api-parity2-c row 1): one function for both method forms; the admission form (block_method_lines: Session.
     checkpoint / custom / einsum, Sequential.parallel) ignored the key, so `s.einsum("ij,jk->ik", a, b)` failed."""
-    star_kw = m.get("python_star")
+    star_kw = m.get("varargs")
     if not (isinstance(star_kw, str) and star_kw):
         return args
     bare = [a.split("=")[0] for a in args]
@@ -1408,7 +1418,7 @@ def star_args(args, m):
     args = [a for k, a in enumerate(args) if k != at and a != "*"]
     first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
     if any(a.startswith("*") and not a.startswith("**") for a in args):
-        raise Refused("its python_star %s beside another *args" % star_kw)
+        raise Refused("its varargs %s beside another *args" % star_kw)
     args.insert(min(at, first_kw), "*" + star_kw)
     # (a required keyword-only argument after the star keeps its place: anything after *name is keyword-only)
     return args
@@ -1811,6 +1821,13 @@ def block_signature(e, m):
                 # (GradScaler.step's optimizer: its own params), passed first; no argument of Python's
                 array_exprs.append("_held_of(%s)" % a["held_by"])
                 continue
+            if a.get("holds") and m.get("python_group_arrays"):
+                # lane w667 (task O): torch's add_param_group(param_group): the group dict's 'params' ARE these arrays
+                # (`_added`, taken out once by block_method_lines), the dict sent with their count (`_group_value`);
+                # no argument of Python's
+                array_exprs.append("_added")
+                mapped[m["python_group_arrays"]] = "_group_value(%s)" % m["python_group_arrays"]
+                continue
             if a.get("variadic") and a["name"] in listed:
                 # (lane integ2, nn2b2: a variadic list Python takes as ONE positional list: step(grads); a nested list
                 # (microbatch_grads) flattened microbatch-major)
@@ -1833,7 +1850,11 @@ def block_signature(e, m):
                 array_exprs.append("(%s if _is_bytes_like(%s) else None)" % (p_arg, p_arg))
                 mapped[p_arg] = "(_D%s[%d] if _is_bytes_like(%s) else %s)" % (slot, p_k, p_arg, p_arg)
                 continue
-            add(a["name"] if not a.get("optional") else "%s=None" % a["name"], not a.get("optional"))
+            # lane w642 (PyTorch alignment N4): an optional array the method's "python_required" names is Python's
+            # required argument (Session.embedding(input, weight): `input` an id array or, through its form_of
+            # param, an ids() tensor; torch's F.embedding has no default for it). Layout only
+            needed = not a.get("optional") or a["name"] in set(m.get("python_required") or ())
+            add(a["name"] if needed else "%s=None" % a["name"], needed)
             array_exprs.append(a["name"] if a["name"] not in form_of
                                else "(None if _is_tensor_id(%s) else %s)" % (a["name"], a["name"]))
     forced = set(m.get("python_required") or ())
@@ -1873,6 +1894,7 @@ def block_signature(e, m):
         else:
             add(text, required)
     variadic = next((a for a in arrays if a.get("variadic") and not a.get("held") and not a.get("held_by")
+                     and not (a.get("holds") and m.get("python_group_arrays"))
                      and a["name"] not in set(m.get("python_positional") or ())), None)
     for item in block_kw:
         kwonly.append(item["name"] if item.get("required") else "%s=None" % item["name"])
@@ -1905,7 +1927,7 @@ def block_signature(e, m):
         if variadic is None or m.get("arrays_named"):
             args.append("*")
         args += kwonly
-    star = m.get("python_star") if isinstance(m.get("python_star"), str) else None
+    star = m.get("varargs") if isinstance(m.get("varargs"), str) else None
     if star and star in {p["name"] for p in kw}:
         # lane api-fix (api-parity2-c row 1): Python's *name (a tuple) is the param's list value
         args = star_args(args, m)
@@ -1962,9 +1984,20 @@ def block_method_lines(e, m):
         # (never packed as a value: its default object stands in the values, so nothing is sent for it)
         into = "into" in values and any(o.get("dst") for o in m.get("outputs") or ())
         shown = ["_D%s[%d]" % (slot, k) if (into and v == "into") else v for k, v in enumerate(values)]
-        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
-                                                             slot, slot, arr if arrays else "()",
-                                                             ", into=into" if into else "")
+        # lane w630 (task L7; manifest "keeps_arrays": the params keying what the method keeps): the core keeps the
+        # caller's arrays past the call (SingleCellData.set borrows them), so the runtime holds the arrays it lent
+        # (the caller's own, or the one conversion it made) on the object under those params' values until the same
+        # key is set again or the object is freed: Python's lifetime rule, nothing for the caller to do
+        # (lane w630a: "keeps_unless", the bool param whose True makes the core copy the arrays: then the key's earlier
+        # holding is let go and nothing new is held, so a copied element keeps no caller array alive; `kept` is
+        # (the key, whether to hold))
+        kept = ""
+        if m.get("keeps_arrays") and arrays:
+            hold = ("not %s" % m["keeps_unless"]) if m.get("keeps_unless") else "True"
+            kept = ", kept=((%s,), %s)" % (", ".join(m["keeps_arrays"]), hold)
+        call = "self._admit(%s, (%s%s), _D%s, _S%s, %s%s%s)" % (slot, ", ".join(shown), "," if len(shown) == 1 else "",
+                                                               slot, slot, arr if arrays else "()",
+                                                               ", into=into" if into else "", kept)
     elif form == "fit_arrays":
         call = "self._fit_arrays(%s, %s)" % (slot, arr)
     else:
@@ -2002,6 +2035,8 @@ def block_method_lines(e, m):
             for a in m.get("arrays") or ():
                 if a.get("held_by"):
                     continue  # adapters4 (genfix4 G4-2): the given object's held arrays, no argument of the caller's
+                if a.get("holds") and m.get("python_group_arrays"):
+                    continue  # lane w667: the group dict's 'params', documented with the group param
                 doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
                                                            "/".join(a.get("dtypes") or ("F32",)),
                                                            ", optional" if a.get("optional") else ""))
@@ -2044,7 +2079,27 @@ def block_method_lines(e, m):
         # inputs' device), the core refusing in words any device it cannot read; runtime `_torch_run` (the call given
         # its array block). Presentation only
         tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
-        call = "_torch_run(self, lambda _block: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
+        if any(p["name"] == "stream" for p in m.get("params", [])):
+            # lane w687 (ABI 17): the run's `stream` keyword: the lambda's own parameter of that name (it shadows the
+            # method's), so `_torch_run` passes the caller's stream or the framework's current one (the core waits on
+            # it before it reads the device inputs)
+            call = "_torch_run(self, lambda _block, stream: %s, %s, stream)" % (call.replace(arr, "(_block,)", 1),
+                                                                                 tensors)
+        else:
+            call = "_torch_run(self, lambda _block, _stream: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
+    holds = [a["name"] for a in m.get("arrays") or () if a.get("holds")]
+    if holds:
+        # lane w667 (task O; plan `holds`): the arrays the call ADDED (add_param_group's new group) are held from here
+        # on, after the others, so every later "held" block passes them in the core's order; kept only when the core
+        # took them (a refusal raises before the line). Layout only
+        group = m.get("python_group_arrays")
+        if group:
+            pre.append("        _added = _group_arrays(%s)" % group)
+        added = "_added" if group else holds[0]
+        return (["    def %s(%s):" % (public, ", ".join(args))] + head + pre
+                + ["        _answer = %s" % call,
+                   "        self.__dict__['_held'] = (*self.__dict__.get('_held', ()), *%s)" % added,
+                   "        return _answer"])
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -2082,9 +2137,11 @@ def slot_lines(e, m):
         # lane adopt-py (core-forms B3): the core answers a grid's candidates as their values (`_named` reads every
         # field, an estimator candidate the caller's object; `_shape_result` nests them)
         extra.append("grid=True")
-    if m.get("python_result") in ("list", "lists", "bytes_list", "text_list"):
+    if m.get("python_result") in ("list", "lists", "bytes_list", "text_list", "incompatible_keys"):
         # (2026-12-16, lane w407a: Python's list as 0.9.0 answered it: a tokenizer's ids, a batch's id lists,
         # pretokenize's pieces; the runtime's `_python_list`; the other languages keep their native arrays)
+        # (lane w677, S6: "incompatible_keys", Sequential.load_state_dict's two TEXT outputs as PyTorch's NamedTuple
+        # (missing_keys, unexpected_keys) of lists of str; the other languages keep their two text lists)
         extra.append("python_list=%r" % m["python_result"])
     if m.get("output_key"):
         extra.append("output_key=%r" % m["output_key"])
@@ -2225,6 +2282,11 @@ def _class_body(e):
         # lane parity-wiring (parity-large-a W-c; the manifest's "tree_value"): a nested value sent as ONE TREE of
         # number lists (UserModel / UserObjective program=(int_words, float_words, parameters))
         out.append("    _TREE_PARAMS = frozenset(%r)" % (tree_params,))
+    lift_params = [p["name"] for p in params if p.get("python_dict_lift")]
+    if lift_params:
+        # lane w667 (task O): a construction param the core lifts dicts into ("python_dict_lift": an optimizer's
+        # `groups`): a list of dicts is sent as ONE TREE (the core makes each a ParamGroup), anything else as given
+        out.append("    _LIFT_PARAMS = frozenset(%r)" % (lift_params,))
     grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
@@ -2284,7 +2346,18 @@ def _class_body(e):
     signature = constructor_signature(params, kwargs)
     if construct:
         signature = signature.replace("self", "self, %s" % construct, 1)
-    out.append("    def __init__(%s):" % signature)
+    # lane w640 (S4): the manifest's class-level "varargs" (lane w664's language-neutral name of "python_star"): the
+    # first parameter taken as *args (Sequential(*layers), PyTorch's nn.Sequential(*modules)); sent to the core as one
+    # list (None when no argument is given), and the parameters after it are keyword-only
+    star = e.get("varargs") if isinstance(e.get("varargs"), str) and not e.get("constructs") else None
+    if star is not None and params and params[0]["name"] == star:
+        # (every parameter after *args is keyword-only in Python: no bare `*` follows it)
+        rest = [p["name"] if p.get("required") else "%s=%s" % (p["name"], default_literal(p)) for p in params[1:]]
+        signature = ", ".join(["self", "*" + star] + rest + (["**kwargs"] if kwargs else []))
+        out.append("    def __init__(%s):" % signature)
+        out.append("        %s = list(%s) or None" % (star, star))
+    else:
+        out.append("    def __init__(%s):" % signature)
     # lane integ2 (lm2b GEN 3, the one "delivered_by"): a value whose DICT form is that method's named array block
     # (LanguageModelTrainer(parameters={name: tensor})): the dict is sent as None at NEW, then handed to the
     # method once (a refusal of the second call frees the state, `_construct_with`)
@@ -2310,6 +2383,11 @@ def _class_body(e):
             # lane w600a (S1): `Adam(model.parameters())` is the construction's `module=` (the core's form in every
             # language): the model named by the params value, refused when both name it
             out.append("        %s, module = _module_of(%s, module)" % (n, n))
+        group_p = next((p["name"] for p in params if p.get("python_dict_lift")), None)
+        if group_p is not None:
+            # lane w667 (task O): torch's `params=[{'params': [...], 'lr': ...}, ...]` is the construction's `groups`
+            # (each dict with its arrays' count) and the arrays in group order (`_groups_of`: layout only)
+            out.append("        %s, %s = _groups_of(%s, %s)" % (n, group_p, n, group_p))
         # lane adapt2 (nn2b2 W2): torch's list of group dicts is ONE TREE value whose arrays are the block's
         lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
         out.append("        _held, _held_arrays, _trees = _held_block(%s, %r, %r)" % (n, n, lift))
@@ -2329,6 +2407,17 @@ def _class_body(e):
         block, x_arg, trees))
     if held:
         out.append("        self.__dict__['_held'] = _held")
+    # lane w640 (S4; the manifest's "sequence_of", lane w664's name of "python_sequence_of": a list-valued property):
+    # PyTorch's len(model) and model[i] over that property's answer, the core's (Sequential.layers); nothing counted
+    # or built here
+    seq_of = e.get("sequence_of")
+    if isinstance(seq_of, str):
+        out += ["", "    def __len__(self):",
+                '        """The number of the model\'s layer records (`len(self.%s)`)."""' % seq_of,
+                "        return len(self.%s)" % seq_of, "",
+                "    def __getitem__(self, index):",
+                '        """The layer record at `index` (a slice gives a list), as `self.%s[index]`."""' % seq_of,
+                "        return self.%s[index]" % seq_of]
     for c in e.get("named_ctors", ()):
         out.append("")
         out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
@@ -2485,6 +2574,13 @@ def _class_body(e):
             # ImportedProgram's inputs / outputs): read at each access, nothing kept
             out.append("")
             out.append("    %s = property(lambda self: self.%s()[%r])" % (attr, def_name(m), attr))
+        for attr, (rows, names) in sorted((m.get("python_layout_attributes") or {}).items()):
+            # audit w683a (No duplicates: the JSON method io deleted): an attribute Python has, built from the offered
+            # method's typed io rows and names (ImportedProgram.inputs / .outputs from io_layout): [(name, shape,
+            # dtype name)] in order, layout only (`_layout_attribute`), read at each access, nothing kept
+            out.append("")
+            out.append("    %s = property(lambda self: _layout_attribute(self.%s(), %r, %r))"
+                       % (attr, def_name(m), rows, names))
     if setters:
         out.append("")
         out.append("    _ATTRIBUTE_SETTERS = %r" % (setters,))
@@ -2599,6 +2695,19 @@ def module_function_lines(e, m):
     header = lines[0]
     sig = header[header.index("(") + 1:header.rindex(")")]
     args = [a.strip() for a in sig.split(",")]
+    if m.get("python_function_tensor"):
+        # lane w647 (PyTorch alignment, item 1 f: torch.nn.functional): the method's own signature without self, its
+        # receiver the FIRST argument's session (an ops.Tensor carries it: `_session`), so F.relu(x) is
+        # x's session's relu(x): one attribute read and the method's one C call, no second body
+        names = [a.split("=")[0] for a in args[1:] if a != "*"]
+        if not names:
+            raise Refused("its python_function %s takes no tensor argument" % m["python_function"])
+        body = ["def %s(%s):" % (m["python_function"], ", ".join(args[1:]))]
+        for line in lines[1:-1]:
+            body.append(line[4:] if line.startswith("    ") else line)
+        body.append("    return %s._session.%s(%s)" % (names[0], def_name(m), ", ".join("%s=%s" % (n, n)
+                                                                                      for n in names)))
+        return body
     # audit extras-into-core (2026-12-09): "python_function_self" names the first argument as the old package did
     # (adapters.medimage.predict_labels(model, X, ...)); else "estimator"
     first = m.get("python_function_self") or "estimator"
@@ -2662,9 +2771,9 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     and wrapped as `cls_name`; a classmethod of the class ("<Class>.<method>") or a module-level maker."""
     params = c["params"]
     slot = ctor_slot(c)
-    # lane w28-compose: the manifest's estimator-level "python_star": the first parameter taken as *args
-    # (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
-    star = c.get("python_star") if isinstance(c.get("python_star"), str) else None
+    # lane w28-compose: the manifest's estimator-level "varargs" (was "python_star"): the first parameter taken as
+    # *args (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
+    star = c.get("varargs") if isinstance(c.get("varargs"), str) else None
     positional, kwonly = [], []
     for k, p in enumerate(params):
         if star is not None and p["name"] == star:
@@ -2694,6 +2803,87 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     return lines
 
 
+def tensor_class_lines(e, t):
+    """lane w640 (S7, PYTORCH_ALIGNMENT task S7; the manifest's "python_tensor_class" of a class whose methods take and
+    answer tensor handles, ops.Session): Python's PyTorch-like tensor object. It IS the handle (a subclass of int, so
+    every method of the class takes it unchanged, and the class's tensor answers come back as it: `_TENSOR`), with
+    PyTorch's operators and methods, EACH ONE CALL of the class's own method named in the manifest (no arithmetic, no
+    second implementation: a Python number in an operator becomes the class's `full` of shape (1, 1), broadcast by the
+    core, so `x * 2` is two calls). `==` and `hash` stay the handle's (a tensor is used as a key by the runtime);
+    `x.eq(y)` elementwise is the class's `eq` (torch.Tensor.eq); `x.equal(y)` is the one truth value (torch.Tensor.equal),
+    a plain method of the manifest's list (lane w647: the Session's `equal` became `eq` in lane w642's N5, and `equal`
+    became torch's whole-tensor test). Nothing per element; one attribute read per operator call."""
+    name = t["name"]
+    binary = t.get("binary") or {}
+    unary = t.get("unary") or {}
+    methods = t.get("methods") or []
+    props = t.get("properties") or {}
+    full = t.get("full", "full")
+    out = ["class %s(int):" % name,
+           '    """A tensor of a %s, as PyTorch\'s torch.Tensor: the operators (%s), the methods (%s) and the' % (
+               e["name"], ", ".join(sorted(binary)), ", ".join(methods)),
+           "    properties (%s) each call the %s method of the same name once; the value is read with" % (
+               ", ".join(sorted(props)), e["name"]),
+           "    numpy() and item(). It is the session's handle, so every %s method takes it as it is." % e["name"],
+           '    """', "",
+           "    # (no __slots__: an int subclass may not declare any; the session is the instance's one attribute)",
+           "    def __new__(cls, session, handle):",
+           "        self = int.__new__(cls, handle)",
+           "        self._session = session",
+           "        return self", "",
+           "    def __repr__(self):",
+           "        return '%s(handle=%%d)' %% int(self)" % name, "",
+           "    def _other(self, other):",
+           "        # a tensor as it is; a Python number as the session's (1, 1) constant (the core broadcasts it)",
+           "        if isinstance(other, %s):" % name,
+           "            return other",
+           "        return self._session.%s([1, 1], other)" % full, ""]
+    # lane w647: a method whose second param takes a tensor OR a number (manifest "tensor_or_number": Session.pow's
+    # exponent) gets the Python number as it is (`x ** 2` is torch.pow(x, 2), the constant-exponent body), not a
+    # (1, 1) constant tensor first
+    by_number = {m["name"] for m in e.get("offered_methods", [])
+                 if len(m.get("params") or []) > 1 and (m["params"][1] or {}).get("reading") == "tensor_or_number"}
+    for op, method in sorted(binary.items()):
+        right = "other" if method in by_number else "self._other(other)"
+        out += ["    def __%s__(self, other):" % op,
+                "        return self._session.%s(self, %s)" % (method, right), "",
+                "    def __r%s__(self, other):" % op,
+                "        return self._session.%s(self._other(other), self)" % method, ""]
+    for op, method in sorted(unary.items()):
+        out += ["    def __%s__(self):" % op, "        return self._session.%s(self)" % method, ""]
+    for method in methods:
+        out += ["    def %s(self, *args, **kwargs):" % method,
+                "        return self._session.%s(self, *args, **kwargs)" % method, ""]
+    if t.get("item"):
+        out += ["    def item(self):", "        return self._session.%s(self)" % t["item"], ""]
+    if t.get("eq"):
+        out += ["    def eq(self, other):", "        return self._session.%s(self, self._other(other))" % t["eq"], ""]
+    for prop, method in sorted(props.items()):
+        out += ["    @property", "    def %s(self):" % prop, "        return self._session.%s(self)" % method, ""]
+    if t.get("slice") and t.get("squeeze"):
+        out += ["    def __getitem__(self, index):",
+                "        # PyTorch's basic indexing, axis by axis: an int k is slice(k, k + 1) then that axis dropped; a",
+                "        # slice is the session's slice (start, stop, step); one call each",
+                "        items = index if isinstance(index, tuple) else (index,)",
+                "        out, axis = self, 0",
+                "        for item in items:",
+                "            if isinstance(item, slice):",
+                "                out = self._session.%s(out, axis, item.start, item.stop, 1 if item.step is None else "
+                "item.step)" % t["slice"],
+                "                axis += 1",
+                "            elif isinstance(item, int) and not isinstance(item, %s):" % name,
+                "                out = self._session.%s(self._session.%s(out, axis, item, None if item == -1 else item + 1),"
+                " axis)" % (t["squeeze"], t["slice"]),
+                "            else:",
+                "                raise TypeError('%s indices are ints and slices (advanced indexing: the session\\'s '"
+                " 'index_select or index)')" % name,
+                "        return out", ""]
+    # lane w647: registered with the runtime so a tensor given back to a method is read as its handle (the exact-type
+    # admission refuses any other int subclass; `_runtime._TENSOR_IDS`)
+    out += ["", "%s._TENSOR = %s" % (e["name"], name), "_register_tensor_class(%s)" % name]
+    return out
+
+
 def _estimators_lines(plans):
     plans = _plans_of(plans)
     estimators, left = python_offered(plans)
@@ -2712,6 +2902,8 @@ def _estimators_lines(plans):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _reduce_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
+            # audit w683a: an attribute from an io_layout's typed rows and names (ImportedProgram.inputs / .outputs)
+            "                       _layout_attribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
@@ -2720,6 +2912,10 @@ def _estimators_lines(plans):
             # lane w600 (S1), w600a: an optimizer over a model's own parameters (Sequential.parameters()) names the
             # model as its construction's `module`
             "                       _module_of,",
+            # lane w667 (task O): torch's parameter groups (a construction's list of dicts, add_param_group's dict)
+            "                       _groups_of, _group_arrays, _group_value,",
+            # lane w647: the generated tensor classes (ops.Tensor) registered as session handles
+            "                       _register_tensor_class,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
@@ -2752,6 +2948,13 @@ def _estimators_lines(plans):
         out.append("")
         out += class_lines(e)
         out.append("")
+        tensor = e.get("python_tensor_class")
+        if isinstance(tensor, dict) and tensor.get("name") not in taken:
+            # lane w640 (S7): the PyTorch-like tensor over this class's tensor handles (the manifest's
+            # "python_tensor_class"), laid out beside the class in its modules
+            out += tensor_class_lines(e, tensor) + [""]
+            taken.add(tensor["name"])
+            functions_of.setdefault(e["name"], []).append(tensor["name"])
         for c in e.get("maker_defs", []):
             # C56: a module-level maker of this class (a dotless "constructs" entry: UNet makes a Sequential)
             out += ["", ""] + named_ctor_lines(c, e["name"], "") + [""]
@@ -3101,8 +3304,8 @@ def function_lines(f, def_name=None):
     # output's tuple parts, a mapping by name: manifest "core_nested"), read by the one nested reader by name, no dst
     nested_outputs = tuple(o["name"] for o in f["outputs"] if o.get("core_nested"))
     for o in f["outputs"]:
-        if o["fields_by_key"] or o.get("core_nested"):
-            continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
+        if o.get("core_nested"):
+            continue  # its nested answer (`nested_outputs` below), never a "<prefix><i>" list
         if o.get("nested"):
             # lane adapters-thin (rows 2, 20; plan output "nested"): a per-item, list or split_by output arrives as the
             # core's "<output>.<i>" fields (a named list's "<output>.<item name>"), read by its "<output>." prefix
@@ -3151,9 +3354,7 @@ def function_lines(f, def_name=None):
         extra.append("states=%s" % py_value(states))
     # (Deleted, lane adopt-py (behind-c-a E4): the "follows" table, an output allocated in a named input's dtype; the
     # core answers that dtype in mojolearn_function_call_form)
-    if f["by_key_outputs"]:
-        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
-        extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
+    # (Deleted, lane w630a: `by_key=`, read_h5ad's one RESULT field per key; read_h5ad answers a SingleCellData now)
     if nested_outputs:
         # lane thin6-core (item 1; was `containers=`, the runtime's `_contain`, and the forms python_nested /
         # python_fields): the core's nested answer of each such output
@@ -3173,6 +3374,11 @@ def function_lines(f, def_name=None):
     fr = {a["name"]: a["from_result"] for a in f["arrays"] if a.get("from_result")}
     if fr:
         fn_forms["from_result"] = fr  # lane wiring-core (G08 W1): an array read from a dict / result's field
+    ip = tuple(a["name"] for a in f["arrays"] if a.get("inplace"))
+    if ip:
+        # lane w682b: the arrays the core WRITES (nn.init's tensor, clip_grad_norm_'s grads, every out=): the runtime
+        # refuses a read-only one in words before the call (`_inplace_writable`), never lends it to be written
+        fn_forms["inplace"] = ip
     if fn_forms:
         extra.append("fn_forms=%s" % py_value(fn_forms))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
@@ -3341,7 +3547,12 @@ def functions_py(plans):
             # lane wiring-core: an argument laid out by the manifest's forms
             "from ._runtime import _arg_form  # noqa: F401",
             # lane owed-py (core_unknown): the caller's unknown keywords sent for the core to refuse in its words
-            "from ._runtime import _unknown_values  # noqa: F401", "",
+            "from ._runtime import _unknown_values  # noqa: F401"]
+    if plan.frozen_modules(functions):
+        # lane w656 (T9): the frozen distributions' base (`frozen_lines`); audit w656a: written only when a module
+        # declares a frozen form, so a manifest without one emits what it did before
+        out.append("from ._runtime import _Frozen  # noqa: F401")
+    out += ["",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)
@@ -3396,7 +3607,57 @@ def functions_py(plans):
             "CLASS_METHODS = (%s%s)" % (", ".join("(%r, %r, %s)" % cm for cm in cms), "," if len(cms) == 1 else "")]
     out += ["#: every function slot, resolved once at import",
             "_FUNCTIONS = (%s%s)" % (", ".join(slots), "," if len(slots) == 1 else "")]
+    out += frozen_lines(functions, def_names)
     return "\n".join(out) + "\n"
+
+
+def frozen_lines(functions, def_names):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; the manifest's "frozen"): scipy.stats' frozen distribution.
+    For each module whose functions carry "frozen" (the names the object holds: gen_function_schema.py FILE_KEYS'
+    note), ONE class `<module path with _>_frozen` whose __init__ takes exactly the arguments those functions take
+    after their own first one (the same defaults: the first function's signature), holds them, and has one method
+    per function of the module, `cdf(self, x)` returning that function called with x and the held arguments: the same
+    C call as `stats.norm.cdf(x, loc, scale)`, so the same answer bit for bit, and nothing computed here.
+    python_capi/mojolearn_capi/__init__.py makes the module callable (`stats.norm(loc=1.0)`) through FROZEN.
+    The modules and their functions are plan.frozen_modules' (the one reading every language renders); a function
+    whose first argument is the *arrays list is refused (the schema check refuses it first).
+    Audit w656a: as SciPy's rv_frozen, `args` and `kwds` are the arguments AS GIVEN (stats.norm(1.0, scale=2.0): args
+    (1.0,), kwds {'scale': 2.0}), and the methods pass them on as given; a wrong argument name or count is refused at
+    construction (SciPy's rv_frozen.__init__ runs dist._parse_args(*args, **kwds)), by `_bind`, a def of exactly the
+    held arguments with the function forms' defaults that Python's own binding checks, once per construction. Values
+    are judged at the call, by the function form. Nothing is written when no module declares a frozen form."""
+    frozen = plan.frozen_modules(functions)
+    if not frozen:
+        return []
+    out = ["", "", "# ---- THE FROZEN DISTRIBUTIONS (lane w656: scipy.stats.norm(loc, scale); the manifest's \"frozen\")"]
+    table = []
+    for module, (_holds, fs) in frozen.items():
+        first = fs[0]
+        for f in fs:
+            if star_list(f):
+                raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
+        args, _arrays, _values = function_signature(first)
+        cls = "%s_frozen" % module.replace(".", "_")
+        identifier(cls, "the frozen class")
+        # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
+        doc = "%s Attributes `args` and `kwds` are the arguments as given, and `dist` the module, as SciPy's." % (
+            first["frozen"].get("doc") or "The frozen form of mojolearn.%s." % module)
+        out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
+                + ['    """', "    __slots__ = ()", ""])
+        out += ["    @staticmethod",
+                "    def _bind(%s):" % ", ".join(args[1:]),
+                '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
+                '        SciPy\'s frozen form refuses it."""']
+        for f in fs:
+            own = f["signature"][0]["name"]
+            out += ["", "    def %s(self, %s):" % (f["name"], own),
+                    '        """mojolearn.%s(%s, *self.args, **self.kwds)."""' % (f["path"], own),
+                    "        return %s(%s, *self.args, **self.kwds)" % (def_names[f["path"]], own)]
+        table.append((module, cls))
+    out += ["", "", "#: the frozen distributions: {module: its frozen class} (python_capi/mojolearn_capi/__init__.py makes",
+            "#: each module callable: stats.norm(loc, scale) is stats_norm_frozen(loc, scale))",
+            "FROZEN = {%s}" % ", ".join("%r: %s" % (m, c) for m, c in table)]
+    return out
 
 
 def verify_lines(verify, top_level):
@@ -3772,6 +4033,12 @@ def identifiers(plans):
             arg = s.split("=", 1)[0].lstrip("*")
             if arg:
                 yield "def:%s" % f["path"], "param", arg, arg
+    # lane w656 (T9): each frozen distribution's class (a def of _generated_functions.py) and its methods
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        cls = "%s_frozen" % module.replace(".", "_")
+        yield "module:_generated_functions", "type", module, cls
+        for f in fs:
+            yield "class:%s" % cls, "method", f["name"], f["name"]
     for c in constants:
         yield "%s%s" % (pkg, "." + c["module"] if c["module"] else ""), "constant", (
             "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]), c["name"]
@@ -3870,12 +4137,265 @@ def forms_typed_py(plans):
     return "\n".join(out)
 
 
+def _xl_state_tables_py(plans):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases, built once there) as the
+    Python runner's two tables: the h5ad round trip's elements and the functions it calls by (module, name), and the
+    import's source, input and part. The calls are XL_STATE_PY's."""
+    by_path = {f["path"]: f for f in plans["functions"]}
+    where = {p: (by_path[p]["module"], by_path[p]["name"]) for p in ("adapters.h5ad.write_h5ad",
+                                                                   "adapters.h5ad.read_h5ad", "import_model",
+                                                                   "adapters.single_cell.run")
+             if p in by_path}
+    out = ["#: (lane w651) the state cases: a state a function returns, then a method on it (cross_language.state_cases)",
+           "#: the functions they call, (module, name) by core path",
+           "STATE_FUNCTIONS = %r" % where,
+           "#: (case, file, [(slot, key, dtype, shape, values, part)], get's output read, the workflow step and its",
+           "#: arguments (lane w657a: adapters.single_cell.run between the sets and the write))", "STATE_H5AD = ["]
+    states = cross_language.state_cases(plans)
+    for c in states:
+        if c["form"] == "h5ad":
+            out.append("    (%r, %r, %r, %r, %r, %r)," % (c["case"], c["file"], [
+                (slot, key, dtype, (rows, cols), data, part) for slot, key, dtype, rows, cols, data, part
+                in c["elements"]], c["get_output"], c["step"]["function"], c["step"]["arguments"]))
+    out += ["]", "#: (case, source, input shape, fill, input name, part)", "STATE_IMPORT = ["]
+    for c in states:
+        if c["form"] == "import":
+            out.append("    (%r, %r, %r, %r, %r, %r)," % (c["case"], c["source"], tuple(c["shape"]), c["fill"],
+                                                         c["input"], c["output"]))
+    return out + ["]"]
+
+
+#: (lane w651) the state cases' calls in the Python runner's main(), as a Python user writes them: the container
+#: made, set(slot, key, data) per element, write_h5ad / read_h5ad (the container read_h5ad returns), get(slot, key)
+#: and its data digested; import_model's program and its run on the input by name (one output answers the array).
+#: The h5ad file is written in a temporary directory the runner makes and removes.
+XL_STATE_PY = [
+    "    for case, file, elements, field, step, step_arguments in STATE_H5AD:",
+    "        run += 1",
+    "        where = tempfile.mkdtemp(prefix='xlang_state_')",
+    "        try:",
+    "            data = ml.SingleCellData()",
+    "            for slot, key, dtype, shape, values, _part in elements:",
+    "                # (lane w669) the text element is Python's list of str itself (the container copies it once)",
+    "                data.set(slot, key, values if dtype == 'TEXT' else np.array(values, dtype=DTYPES[dtype]).reshape("
+    "shape))",
+    "            # (lane w657a) one workflow step run by the core on the container, its outputs written into it",
+    "            module, name = STATE_FUNCTIONS['adapters.single_cell.run']",
+    "            FUNCTIONS[module][name](step, step_arguments, data)",
+    "            path = os.path.join(where, file)",
+    "            module, name = STATE_FUNCTIONS['adapters.h5ad.write_h5ad']",
+    "            FUNCTIONS[module][name](path, data)",
+    "            module, name = STATE_FUNCTIONS['adapters.h5ad.read_h5ad']",
+    "            back = FUNCTIONS[module][name](path)",
+    "        except Exception as error:  # noqa: BLE001 - the error's text is each part's line",
+    "            for *_element, part in elements:",
+    "                refused(case, part, error)",
+    "            continue",
+    "        finally:",
+    "            shutil.rmtree(where, ignore_errors=True)",
+    "        for slot, key, dtype, _shape, _values, part in elements:",
+    "            try:",
+    "                (text_line if dtype == 'TEXT' else answer_line)(case, part, back.get(slot, key)[field])",
+    "            except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+    "                refused(case, part, error)",
+    "    for case, source, shape, fill, input_name, part in STATE_IMPORT:",
+    "        run += 1",
+    "        try:",
+    "            module, name = STATE_FUNCTIONS['import_model']",
+    "            program = FUNCTIONS[module][name](source)",
+    "            answer = program.run({input_name: np.full(shape, fill, dtype=np.float32)})",
+    "            # (a one-output program's run answers the array; several outputs a tuple, the first the case's)",
+    "            answer_line(case, part, answer[0] if isinstance(answer, (tuple, list)) else answer)",
+    "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+    "            refused(case, part, error)",
+]
+
+
+def cross_language_py(plans):
+    """THE PYTHON CASE RUNNER of the one-time cross-language identity test (python_capi/cross_language/
+    cross_language.py; adapter_templates/cross_language.py: the cases and the lines printed). It is run only by that
+    test, by the INSTALLED package (tools/ops/install_checks.sh's python unit with INSTALL_PROGRAM=cross_language),
+    and calls the public API as a user does: the class by name with its values, fit, the method, the function by its
+    module and name; every digest is the core's (fitted_digest, the function digest)."""
+    # lane w691: a case the case list declares Python omits (cross_language.py `not_applicable`) prints its
+    # NOT_APPLICABLE lines (NOT_APPLICABLE below) in place of its call. Lane w691a: the CPU DLPack element is RUN (was
+    # declared omitted): each array lent by the core (ml.dlpack_lend, the lend every language has) and given as itself
+    # (DLPACK_CASES below)
+    all_cases = cross_language.cases(plans)
+    omitted = [(c["case"], c["parts"], cross_language.omitted("python", c["case"])) for c in all_cases
+               if cross_language.omitted("python", c["case"])]
+    cases = [c for c in all_cases if not cross_language.omitted("python", c["case"])]
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN, "#"] + cross_language.notice("#") + [
+        '"""The Python case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):',
+        "every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
+        'Serial by nature: one case after another over one library load."""',
+        "import json", "import os", "import shutil", "import sys", "import tempfile", "", "import numpy as np", "",
+        "import mojolearn as ml",
+        "from mojolearn._generated_functions import FUNCTIONS", "",
+        "#: (case, class, values {name: value}, fit, X shape (rows, cols), or (rows, steps, features) for a rank-3 X,",
+        "#: X values, y form, y values, method, method rank)",
+        "ESTIMATORS = ["]
+    for c in cases:
+        if c["kind"] != "estimator":
+            continue
+        rows, cols, xdata = c["x"]
+        # (lane w620c) a rank-3 X (x_steps t): rows x t x (cols / t), the same row-major values
+        steps = c.get("x_steps", 0)
+        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        form, ydata = c["y"] if c["y"] else (None, None)
+        out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], shape, xdata, form,
+            ydata, c["method"], c["method_rank"]))
+    # lane w646b (the attribute kind): the model made and fitted as an estimator case, then the attribute read by name
+    # (getattr, Python's own read: a dense attribute an array, a composed one its object's fields), each field digested
+    out += ["]", "", "#: (case, class, values, X shape, X values, y form, y values, attribute, [(field, part)])",
+            "ATTRIBUTE_CASES = ["]
+    for c in cases:
+        if c["kind"] != "attribute":
+            continue
+        rows, cols, xdata = c["x"]
+        steps = c.get("x_steps", 0)
+        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        form, ydata = c["y"] if c["y"] else (None, None)
+        out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, shape, xdata, form, ydata,
+            c["attribute"], [(f, cross_language.attribute_part(c["attribute"], f)) for f in c["attribute_fields"]]))
+    out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
+            "FUNCTION_CASES = ["]
+    for c in cases:
+        if c["kind"] != "function" or c.get("dlpack"):
+            continue
+        out.append("    (%r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
+            [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691a (the CPU DLPack element, cross_language.py `_dlpack_case`): a function case whose arrays are each
+    # lent as a kDLCPU tensor by the core (ml.dlpack_lend) and given as themselves to the same call
+    out += ["]", "", "#: the same rows as FUNCTION_CASES, each array lent as a CPU DLPack tensor (ml.dlpack_lend)",
+            "DLPACK_CASES = ["]
+    for c in cases:
+        if c["kind"] != "function" or not c.get("dlpack"):
+            continue
+        out.append("    (%r, %r, %r, %r, %r, %r)," % (
+            c["case"], c["module"], c["name"], c["output"], {k: v for k, _kind, v in c["values"]},
+            [(k, d, tuple(s), data) for k, d, s, data, _pos in c["arrays"]]))
+    # lane w691: (case, parts, why) of the cases Python declares not applicable (cross_language.py `not_applicable`)
+    out += ["]", "", "#: (case, parts, why) of each case the case list declares Python omits: its NOT_APPLICABLE lines",
+            "NOT_APPLICABLE = ["]
+    out += ["    (%r, %r, %r)," % (case, list(parts), why) for case, parts, why in omitted]
+    out += ["]", ""] + _xl_state_tables_py(plans)
+    out += ["", "DTYPES = {'F32': np.float32, 'F64': np.float64, 'I32': np.int32, 'I64': np.int64}", "", "",
+            "def line(case, part, text):",
+            "    print('XLANG\\t%s\\t%s\\t%s' % (case, part, text))", "", "",
+            "def form2(answer):",
+            "    # THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, a vector n x 1, a",
+            "    # number 1 x 1; only the shape is set (a view: no element is copied or converted)",
+            "    a = np.asarray(answer)",
+            "    if a.ndim > 2:",
+            "        raise ValueError('the answer is of rank %d (the test digests rank 2 at most)' % a.ndim)",
+            "    return a.reshape(1, 1) if a.ndim == 0 else a.reshape(a.shape[0], 1) if a.ndim == 1 else a", "", "",
+            "WORDS = {'<f4': 'F32', '<f8': 'F64', '<i4': 'I32', '<i8': 'I64'}", "", "",
+            "def answer_line(case, part, answer):",
+            "    # the digest of the array this program holds, with its dtype and rows x cols (the verdict compares them)",
+            "    a = form2(answer)",
+            "    line(case, part, '%s\\t%s\\t%dx%d' % (ml.digest(a), WORDS.get(a.dtype.str, a.dtype.str), a.shape[0],",
+            "                                         a.shape[1]))", "", "",
+            "def text_line(case, part, answer):",
+            "    # (lane w669) a list of str (get's text column): digested as the list this program holds (the core's",
+            "    # text digest, the same in every language), its dtype word TEXT and rows x cols its count x 1",
+            "    values = list(answer)",
+            "    line(case, part, '%s\\tTEXT\\t%dx1' % (ml.digest(values), len(values)))", "", "",
+            "def refused(case, part, error):",
+            "    text = ' '.join(('%s: %s' % (type(error).__name__, error)).split())",
+            "    line(case, part, 'REFUSED\\t' + text)", "", "",
+            "def main():",
+            "    report = ml.runtime_report()",
+            "    print('INSTALL_CHECK report ' + (report if isinstance(report, str) else json.dumps(report, sort_keys=True,"
+            " default=str)))",
+            "    run = 0",
+            "    for case, cls, values, fit, shape, xdata, form, ydata, method, rank in ESTIMATORS:",
+            "        run += 1",
+            "        part = 'state' if fit else method",
+            "        try:",
+            "            X = np.array(xdata, dtype=np.float32).reshape(shape)",
+            "            model = getattr(ml, cls)(**values)",
+            "            if fit:",
+            "                if form == 'labels':",
+            "                    model.fit(X, np.array(ydata, dtype=np.int32))",
+            "                elif form == 'targets':",
+            "                    model.fit(X, np.array(ydata, dtype=np.float32))",
+            "                else:",
+            "                    model.fit(X)",
+            "                line(case, 'state', model.fitted_digest())",
+            "            if method is not None:",
+            "                part = method",
+            "                answer_line(case, method, getattr(model, method)(X))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, part, error)",
+            "    for case, cls, values, shape, xdata, form, ydata, attribute, fields in ATTRIBUTE_CASES:",
+            "        run += 1",
+            "        part = 'state'",
+            "        try:",
+            "            X = np.array(xdata, dtype=np.float32).reshape(shape)",
+            "            model = getattr(ml, cls)(**values)",
+            "            if form == 'labels':",
+            "                model.fit(X, np.array(ydata, dtype=np.int32))",
+            "            elif form == 'targets':",
+            "                model.fit(X, np.array(ydata, dtype=np.float32))",
+            "            else:",
+            "                model.fit(X)",
+            "            line(case, 'state', model.fitted_digest())",
+            "            part = fields[0][1]",
+            "            value = getattr(model, attribute)",
+            "            for field, part in fields:",
+            "                # (the attribute's own field is the value; a composed one's field its object's attribute)",
+            "                answer_line(case, part, value if field == attribute else getattr(value, field))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, part, error)",
+            "    for case, module, name, output, values, arrays in FUNCTION_CASES:",
+            "        run += 1",
+            "        try:",
+            "            kw = dict(values)",
+            "            for key, dtype, shape, data in arrays:",
+            "                kw[key] = np.array(data, dtype=DTYPES[dtype]).reshape(shape)",
+            "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, output, error)",
+            "    for case, module, name, output, values, arrays in DLPACK_CASES:",
+            "        # (lane w691a) each array lent as a kDLCPU tensor by the core and given as itself; each tensor closed",
+            "        # (its deleter, once) after the call; a lend the core refuses is the case's REFUSED line",
+            "        run += 1",
+            "        lent = []",
+            "        try:",
+            "            kw = dict(values)",
+            "            for key, dtype, shape, data in arrays:",
+            "                lent.append(ml.dlpack_lend(np.array(data, dtype=DTYPES[dtype]).reshape(shape)))",
+            "                kw[key] = lent[-1]",
+            "            answer_line(case, output, FUNCTIONS[module][name](**kw))",
+            "        except Exception as error:  # noqa: BLE001 - the error's text is the case's line",
+            "            refused(case, output, error)",
+            "        finally:",
+            "            for t in lent:",
+            "                t.close()",
+            "    for case, parts, why in NOT_APPLICABLE:",
+            "        # (lane w691) a declared omission: counted as run, its lines in place of the call",
+            "        run += 1",
+            "        for part in parts:",
+            "            line(case, part, 'NOT_APPLICABLE\\t' + why)"] + XL_STATE_PY + [
+            "    print('XLANG_END\\t%d' % run)",
+            "    return 0", "", "",
+            "if __name__ == '__main__':",
+            "    sys.exit(main())", ""]
+    return "\n".join(out)
+
+
 def render(manifest, conformance, function_conformance=None):
     """The six files (thin-core audit: no generated conformance case file; the tests read the shared
-    src/capi/tests/conformance.cases). The manifest is read once (plan.build_plans); everything below renders plans."""
+    src/capi/tests/conformance.cases), and the cross-language test's runner. The manifest is read once
+    (plan.build_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {MOD + "/_generated_adapters.py": adapters_py(manifest),
+    return {cross_language.RUNNERS["python"]: cross_language_py(plans),
+            MOD + "/_generated_adapters.py": adapters_py(manifest),
             MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),

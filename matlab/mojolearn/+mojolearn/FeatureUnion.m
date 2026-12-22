@@ -9,7 +9,7 @@ classdef FeatureUnion < mojolearn.Model
 %     transformer_list: The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction (estimator_list, required).
 %     n_jobs: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     transformer_weights: A weight per entry name multiplying that entry's output; an entry without one is not weighted (dict|None, default null).
-%     verbose: Only False is accepted (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     verbose_feature_names_out: Prefix each output feature name with its entry's name (get_feature_names_out) (bool, default true).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): n_features_in_, named_transformers

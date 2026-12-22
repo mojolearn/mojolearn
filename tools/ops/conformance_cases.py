@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE ONE CONFORMANCE CASE FILE (lane adapters-thin, 2026-12-09; adapters-dedup-PLAN.md Layer 3): capi/tests/
-conformance.cases, read by every language's runner (C, C++, Rust, Go, Julia, R, MATLAB, Lean, Mojo, Python) with one
-small parser each, instead of nine generated copies of the same cases as language code. Written by
+conformance.cases, replayed by the C program (capi/tests/member_cases_run.h and conformance_reader.h: the one replay
+of the cases against the real library since 2026-12-14, AGENTS.md "All testing is in verify"; the language runners
+that once read it with one small parser each are deleted), instead of nine generated copies of the same cases as
+language code. Written by
 tools/ops/gen_function_schema.py from two documents it builds in memory: gen_member_schema.py's member conformance
 (`conformance_text`) and its own function conformance (`conformance_text`). The tools read it back with `read_cases`
 (the exact inverse of the writer) and `documents`. (lane cases-one, 2026-12-10: the documents' JSON copies,
@@ -29,6 +31,19 @@ then the record's VALUE as a pre-order token stream of the JSON value:
   o<n>         an object of n entries, each a `k<text>` token then the value's tokens, in the JSON's order
 <text> escapes: "\\\\" a backslash, "\\t" a TAB, "\\n" a newline, "\\r" a CR, "\\xNN" any other byte below 0x20.
 Lines starting "#" are comments; the header gives the source hashes and `# count <kind> <n>` per kind.
+
+A STATE A CALL RETURNS (lane w632, 2026-12-23; docs/plans/CONFORMANCE_MEMBER_CASES.md 8.3). A member case binds a state
+that a function (read_h5ad's `adata`, import_model's `program`, importers.onnx.read's `graph`) or a method returns in
+ONE form, `"states": [{"of": <output>, "at": <index, default 0>, "as": "$name"}]` on the call, never by the call's own
+`as`: the call's `as` names its ANSWER (its fields, read by `ref` / `from` / `same_as`), `states` names each state taken
+out of it, by output name (a function of several state outputs takes each by its name; an output of several states,
+cross_validate's `estimator`, each by `at`). The state is the case's from then on (`on` / `ref`), freed once at the
+case's end, also when a later call of the case fails (member_cases_run.h mc_take_states / mc_case_free: the one runner
+of the member cases, AGENTS.md "All testing is in verify"). The reader refuses, in words: `on` naming a call's answer
+(it says to take the state with `states`); `as` on a function every output of which is a state (it answers nothing
+else to name); `states` naming an output the function's manifest marks as no state (`_state_output`); and a served
+function call that leaves one of its new states (kind "state") untaken, which the replay would never free. A value text
+"{case_dir}" is the case directory wherever a text is read (mc_text: values, construct values, files, expectations).
 
 Serial by nature: one pass over two small JSON documents and the few member case files, once per generator run (no
 product code; the work is a few hundred small records).
@@ -1507,8 +1522,24 @@ def _refused_everywhere(refusal):
 
 def _state(case, ref, call):
     if not isinstance(ref, str) or ref not in case.states:
-        case.fail("on %r: no such state (the case's $self, or a make / load / clone's as)" % (ref,), call)
+        if isinstance(ref, str) and ref in case.outputs:
+            # (lane w632: the held read-back calls of lane w631 named read_h5ad's answer with `as` and called `get` on
+            # it: the answer is a call's fields, the state in it is taken with `states` (module note))
+            case.fail("on %r: no such state: %s is a call's answer (its as); a state a call returns is taken with "
+                      "\"states\": [{\"of\": <the output>, \"as\": %s}] on that call" % (ref, ref, json.dumps(ref)),
+                      call)
+        case.fail("on %r: no such state (the case's $self, a make / load / clone's as, or a call's states)" % (ref,),
+                  call)
     return case.states[ref]
+
+
+def _state_output(o):
+    """True for a manifest output that answers states, the outputs a call's `states` takes (module note): kind "state"
+    (one state as its [family, handle] words: read_h5ad's adata), "state_family" (n (family, handle) rows:
+    cross_validate's estimator), "handle_family" (one handle of a known family: lm_corpus.prepare's corpus) or dtype
+    ESTIMATOR (handles alone: from_nmtran)."""
+    return o.get("kind") == "state" or "state_family" in o or "handle_family" in o \
+        or str(o.get("dtype", "")).upper() == "ESTIMATOR"
 
 
 def _as(case, c, call, required=False):
@@ -1534,6 +1565,7 @@ def _call(case, c, index, man):
          "expect": [], "refusal": refusal}
     outputs = None
     positions = frozenset()  # lane core8 (mrun-g2): the outputs the manifest marks as positions
+    fn_outputs = None  # lane w632: a function call's manifest outputs (its state outputs: `_state_output`)
     cls = None
     if op in ("method", "attribute", "save", "clone", "set_params", "digest", "result", "training_digest",
               "get_param", "present", "get_params", "closed", "items_refuse", "state_save", "attribute_cm"):
@@ -1592,6 +1624,7 @@ def _call(case, c, index, man):
         # Julia and MATLAB, which answer them from 1, failed fn444 resample_indices' range [0, 4999] on 5000 and py107
         # fingerprint_kneighbors' not_in [29] on 30; the function's manifest outputs mark them as a method's do)
         positions = _positions_of(f.get("outputs")) if f else frozenset()
+        fn_outputs = list(f.get("outputs") or []) if f else None
     elif op == "result":
         name = c["result"]
         if not isinstance(name, str) or not name:
@@ -1719,6 +1752,11 @@ def _call(case, c, index, man):
     if op == "function" and "classes" in c:
         case.fail("classes is a method call's", index)
     n["as"] = _as(case, c, index, required=op in ("load", "make", "clone", "state_save", "state_load"))
+    if n["as"] and fn_outputs and all(_state_output(o) for o in fn_outputs):
+        # lane w632 (module note): such a function answers its states and nothing else to name; the state is taken by
+        # `states`, so a later `on` finds it (lane w631's held read_h5ad call named its answer and called get on that)
+        case.fail("as %s: %s answers only states (%s): take each with \"states\": [{\"of\": <the output>, \"as\": "
+                  "<a new $name>}]" % (n["as"], n["name"], ", ".join(o.get("name", "?") for o in fn_outputs)), index)
     n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
     if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
@@ -1746,11 +1784,29 @@ def _call(case, c, index, man):
                 case.fail("a state taken is {of (the output), at (its index, default 0), as}", index)
             if outputs is not None and not _has_output(outputs, s["of"]):
                 case.fail("states: the call answers no output %s" % s["of"], index)
+            if fn_outputs and not lenient and not any(o.get("name") == s["of"] and _state_output(o)
+                                                      for o in fn_outputs):
+                # lane w632: a function's states are its state outputs only (`_state_output`; its entry-made RESULT
+                # fields beside them are no states)
+                case.fail("states: %s has no state output %s (its state outputs: %s)" % (
+                    n["name"], s["of"], ", ".join(o.get("name", "?") for o in fn_outputs if _state_output(o))
+                    or "none"), index)
             name = _as(case, s, index, required=True)
             case.states[name] = None  # its class is the core's answer: later calls are not checked by name
             taken.append({"of": s["of"], "at": at, "as": name})
         n["states"] = taken
         case.words.add("states")
+    if op == "function" and fn_outputs and not lenient:
+        # audit w632a: a served function's NEW state (kind "state": read_h5ad's adata, import_model's program) is the
+        # caller's to free; the C replay frees a state at the case's end only when `states` took it (member_cases_run.h
+        # mc_take_states / mc_case_free), so one left untaken was never freed. Every such output is taken
+        untaken = [o.get("name", "?") for o in fn_outputs if o.get("kind") == "state"
+                   and o.get("name") not in {s["of"] for s in n.get("states") or []}]
+        if untaken:
+            case.fail("%s answers the new state%s %s: take %s with \"states\": [{\"of\": <the output>, \"as\": <a new "
+                      "$name>}] (a state left untaken is never freed)" % (
+                          n["name"], "s" if len(untaken) > 1 else "", ", ".join(untaken),
+                          "each" if len(untaken) > 1 else "it"), index)
     return n
 
 
@@ -1886,7 +1942,7 @@ DATA_ROLES = ("x", "y", "data")  # (w313: "data", a record's parts: chem's molec
 SYNTH_DTYPES = ("F32", "F64", "I32", "I64", "U8", "U32", "I8", "BOOL", "C64", "C128", "TEXT", "DATETIME_NS")
 #: a manifest output that is answered under other names (its parts, its items, a container) or is another's layout:
 #: its presence is not checked by its own name
-NESTED_OUTPUT_KEYS = ("list", "fields_by_key", "per_item", "core_nested", "split_by", "split_lengths", "layout_of",
+NESTED_OUTPUT_KEYS = ("list", "per_item", "core_nested", "split_by", "split_lengths", "layout_of",
                       "container", "sparse", "python_nested")
 #: the kinds of a numerical expectation and their source (counted in the summary)
 DEFAULT_NUMERIC = {"carried": "the source case's own hand-written expectations (every setting it passed is the default)",
@@ -2236,7 +2292,7 @@ def _output_expect(o, dims, function=True, nonfinite=False, constant=None):
     function's split parts, list items or container items as its first part "<name>.0" (core/function_call.mojo
     `_nest_outputs` / `_contain_outputs`, the names nested_expect gives); fields named by the data's keys, a sparse
     output's parts, or a method's nested output: the UNDECIDED word."""
-    if o.get("fields_by_key") or o.get("named") or o.get("per_output"):
+    if o.get("named") or o.get("per_output"):
         # (2026-12-15: "per_output", one field per program output, "parameters_0", "parameters_1": named by the data
         # too; the fourth replay read "no output parameters_" on DistributedProgram.state / PartitionedProgram.state)
         # (a "named" output, a state_dict's or parameters' arrays, is answered as one field per name, "weight",
@@ -2361,7 +2417,7 @@ UNDECIDED = {"entry": "the entry decides it (entry_omits)",
                       "list, a text)",
              "unknown": "its `when` reads an int no default of the schema states (a shape symbol's, a param's whose "
                         "default this reading does not know)",
-             "keys": "its fields are named by the data's keys (fields_by_key)",
+             "keys": "its fields are named by the data's keys (a named or per_output output)",
              "sparse": "a sparse output, answered as its parts",
              "form": "a method answer named by the data (a dict of outputs, nodes, steps)"}
 
@@ -2887,8 +2943,16 @@ def _function_candidates(world, f, entry, member_found, defaults):
     if entry is not None:
         sources += [({}, c) for c in _from_x_cases(entry, f)]
         sources += [({}, c) for c in _from_estimator_cases(world, entry, f)]
+    # audit w632a: the function's NEW states (kind "state": read_h5ad's adata, import_model's program), which every
+    # setting answers; the stripped call still takes them (`states`: not a setting), so the replay frees them at the
+    # case's end (`_call`: a served function call leaves none untaken)
+    new_states = {o.get("name") for o in f.get("outputs") or [] if o.get("kind") == "state"}
     for found in member_found or ():
         base, calls, carried, where = _from_member_case(found, required, params, specs)
+        taken = [s for s in found[1]["calls"][found[2]].get("states") or []
+                 if isinstance(s, dict) and s.get("of") in new_states]
+        if taken:
+            calls[-1]["states"] = copy.deepcopy(taken)
         sources.append((base, (calls, carried, "the inputs of %s" % where, None, "any")))
     if entry is not None:
         verify_form = _from_verify_form(entry, f)
@@ -3465,8 +3529,9 @@ def _made_state(world, p, calls, where):
     return {"key": p["name"], "ref": name}
 
 
-#: the calls that end a build of layer calls (`_build_calls`): the model is then compiled for a fit
-BUILD_END = ("compile",)
+#: the calls that end a build of layer calls (`_build_calls`): the model is then configured for a fit (lane w690:
+#: Sequential.compile was renamed configure by lane w640; the configure objects' make calls end the build too)
+BUILD_END = ("configure",)
 
 
 def _build_calls(world, cls, name):
@@ -4986,6 +5051,19 @@ def _verify_state(world, e, rec, builder_for=None, with_calls=True, recipe=False
                 lane_calls.pop()
     if verify_call is None and fill_call is not None:
         verify_call = fill_call  # (the tested method is the fill method: the fill is its call)
+    if verify_call is not None and strip_lane and method == "inverse_transform":
+        # (lane w696: at the defaults the lane's construction is dropped, so the operand of its inverse_transform, sized
+        # for the lane's own kept columns (RFE(n_features_to_select=2)'s two), is no answer of this state: refused "X has
+        # a different shape than during fitting" (scikit-learn's SelectorMixin words). The inverse takes this state's own
+        # transform answer, as `_method_x` hands an inverse its transform's answer)
+        at_t = next((i for i in range(len(lane_calls) - 1, -1, -1) if lane_calls[i].get("on") == name
+                     and lane_calls[i].get("method") in ("fit_transform", "transform")), None)
+        if at_t is not None:
+            t_name = lane_calls[at_t].get("as") or world.fresh("t")
+            lane_calls[at_t]["as"] = t_name
+            verify_call = copy.deepcopy(verify_call)
+            verify_call["arrays"] = [{"key": "X", "ref": t_name} if isinstance(a, dict) and a.get("key") == "X" else a
+                                     for a in verify_call.get("arrays") or []]
     if not recipe and strip_lane and _recording_construct(v.get("construct")):
         # (2026-12-15: a recording lane at the defaults: its session is Session() as made by default (record dropped
         # with every other setting), so its tensors are made at their default requires_grad=False too, which a

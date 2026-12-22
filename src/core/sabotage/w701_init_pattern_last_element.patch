@@ -1,0 +1,11 @@
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -298,7 +298,7 @@
+             var d = o - (o // per_group) * per_group
+             if rest - ch * spatial == center and ch == d and d < min_dim:
+                 v = Float32(1.0)
+-    dst.unsafe_store(i, v)
++    dst.unsafe_store(i, v + Float32(1.0) if i == n - 1 else v)  # SABOTAGE w701-init-pattern-last-element (lane w701): the last element of constant_, ones_, zeros_, eye_ and dirac_ is one more (every column)
+
+
+ def _pattern_kernel[kind: Int](dst: _DevP, n_in: Int32, value: Float32, cols_in: Int32, spatial_in: Int32,

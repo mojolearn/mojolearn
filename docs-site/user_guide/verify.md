@@ -150,7 +150,7 @@ after seeing the other, use `--commitment` and `--challenge` first (see `python 
 ## Verify your own model
 
 The checks above use the library's own fixtures. To check a model you trained or imported, save it
-with `Program.save`, `Sequential.save_checkpoint` or `Sequential.export`, copy the model file and the
+with `Program.save` or `Sequential.save`, copy the model file and the
 `<file>.verify.json` written beside it to the other machine, and run:
 
 ```sh
@@ -174,7 +174,7 @@ X = np.arange(16, dtype="float32").reshape(8, 2) / 16
 y = X[:, 0] - X[:, 1] / 2
 net = ml.Sequential(numeric_mode="identical")
 net.linear(4).relu().linear(1)
-net.compile(loss="mse", optimizer="sgd", lr=0.01)
+net.configure(ml.nn.MSELoss(), ml.optim.SGD(lr=0.01))
 ml.recipe(net, X[:6], y[:6], X_test=X[6:],
           fit_params={"epochs": 2, "seed": 7},
           parameters=True, path="fit.json")

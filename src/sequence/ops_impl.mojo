@@ -393,7 +393,7 @@ def opt_slots(cfg: OptConfig) -> Tuple[Bool, Bool, Bool]:
     return (True, True, False)
 
 
-def opt_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+def opt_step_impl[E: Exec, NEG: Bool = False](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """One optimizer step over a flat float32 buffer, in place.
     addrs = [params, grads, state1, state2, state3 (, scalars)];
     ip = [n, kind, flags, t (, t0)]; fp = [lr, f1, f2, eps, weight_decay, f7].
@@ -442,7 +442,8 @@ def opt_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[
     var s1 = ex.bind(h1, n) if used[0] else P
     var s2 = ex.bind(h2, n) if used[1] else P
     var s3 = ex.bind(h3, n) if used[2] else P
-    opt_step(ex, cfg, st, t, fval(fp, 0), P, G, s1, s2, s3, n)
+    # NEG (lane w661, task O): maximize=True's compile-time variant, chosen by the caller once per optimizer
+    opt_step[E, NEG](ex, cfg, st, t, fval(fp, 0), P, G, s1, s2, s3, n)
     # the copies share one wait (apple2)
     ex.download_async(hp, P, n)
     if used[0]:

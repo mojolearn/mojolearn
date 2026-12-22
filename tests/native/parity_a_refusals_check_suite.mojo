@@ -81,19 +81,27 @@ def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
 
 
 def _kriging() raises:
-    var flags: List[String] = ["verbose", "enable_plotting", "enable_statistics", "pseudo_inv"]
+    # lane w643 (2026-12-23, class C of docs/plans/refused_params_2026-12-23.tsv): verbose=True is accepted (it prints
+    # nothing and does not change the result), so it left the refused flags and is checked as made below.
+    var flags: List[String] = ["enable_plotting", "enable_statistics", "pseudo_inv"]
     var words: List[String] = [
-        "verbose=True is not available", "enable_plotting=True is not available",
+        "enable_plotting=True is not available",
         "enable_statistics=True (PyKrige's cross-validation statistics) is not available",
         "pseudo_inv=True is not available",
     ]
-    for k in range(4):  # small-loop(the four flags)
+    for k in range(3):  # small-loop(the three flags)
         var kv = _kriging_values()
         var keys = kv[0].copy()
         var values = kv[1].copy()
         keys.append(flags[k])
         values.append(named_bool(True))
         expect_words(new_refusal(String("OrdinaryKriging"), keys, values), words[k], "OrdinaryKriging(" + flags[k] + ")")
+    var kvv = _kriging_values()
+    var vkeys = kvv[0].copy()
+    var vvalues = kvv[1].copy()
+    vkeys.append(String("verbose"))
+    vvalues.append(named_bool(True))
+    expect_none(new_refusal(String("OrdinaryKriging"), vkeys, vvalues), "OrdinaryKriging(verbose=True)")
     var kv = _kriging_values()
     var keys = kv[0].copy()
     var values = kv[1].copy()
@@ -292,7 +300,7 @@ def _scaler_save_load() raises:
     s.fit(x, 12, 2)
     var seen = s.member.attribute_as_f64(String("n_samples_seen_"))
     require(len(seen) == 2 and seen[0] == 11.0 and seen[1] == 12.0, "per-feature n_samples_seen_ is not [11, 12]")
-    var back = StandardScaler.load(s.save())
+    var back = StandardScaler.load(s.save_bytes())
     var again = back.member.attribute_as_f64(String("n_samples_seen_"))
     require(len(again) == 2 and again[0] == 11.0 and again[1] == 12.0, "n_samples_seen_ is not kept by load")
     var clean = blobs_x()

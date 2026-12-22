@@ -601,6 +601,48 @@ def test_the_verify_smoke_passes_only_when_verify_answered_refused_nothing_and_t
     assert smoke("m", line.format(unit="linear", m=3, d=0, o=0, r=0, u=0) + moved_bits)["verdict"] == "failed"
 
 
+def test_the_verify_smoke_judges_the_model_import_lanes_and_says_a_reference_owed(tmp_path, monkeypatch):
+    """lane w621, audit w621a: THE MODEL-IMPORT LANES (the data file VT.SMOKE_LANES_SOURCE, which the C runner reads)
+    are judged with the smoke's unit: their counts line is required, every listed lane must have run, a refusal, an
+    unstable lane, a wrong answer or a differ without their own RECORD OWED word fails the row; a lane with no recorded
+    reference is REFERENCE OWED: the row passes, the detail counts and says it."""
+    keys, _ = _smoke_keyset()
+    listed = "# the list\nidentity.a\n\n  identity.b  \nidentity.c\n"
+    assert VT.smoke_model_lanes(listed) == ["identity.a", "identity.b", "identity.c"]
+    real = VT._data_at
+    monkeypatch.setattr(VT, "_data_at", lambda repo, sha, rel: listed.encode() if rel == VT.SMOKE_LANES_SOURCE
+                        else real(repo, sha, rel))
+    unit = ("capi_smoke: verify units linear: exit 0, 3 matched, 0 differ, 0 owed, 0 refused, 0 unstable\n"
+            "capi_smoke: verify units linear answers: 1 correct, 0 wrong\n"
+            "capi_smoke: verify tamper MinMaxScaler outcome differs (untampered matched)\n"
+            "capi_smoke: verify tamper answer metrics.r2_score: untampered correct, expectation moved wrong, digest "
+            "unchanged (ValueError: x)\n")
+    models = ("capi_smoke: verify lanes model-import: exit 5, {m} matched, {d} differ, {o} owed, {r} refused, {u} "
+              "unstable\ncapi_smoke: verify lanes model-import answers: {c} correct, {w} wrong\n")
+    owed_word = "capi_smoke: verify RECORD OWED: 1 lanes of lanes model-import DIFFER from a stale reference (not a pass)\n"
+
+    def smoke(tag, text):
+        table = _table(tmp_path / tag)
+        VT.update(table, keys, _run(tmp_path / tag / "run", {"c": "green (40s; cases all)"}, {}, text), SHA, tag,
+                  "linear", tmp_path, smoke="linear")
+        return VT.read_table(table)[1].get(VT.SMOKE)
+
+    row = smoke("a", unit + models.format(m=1, d=0, o=2, r=0, u=0, c=1, w=0))
+    assert row["verdict"] == "passed"
+    assert "model-import lanes: 3 of 3: 1 matched, 0 differ, 2 owed (REFERENCE OWED: 2 lanes" in row["detail"]
+    assert smoke("b", unit)["verdict"] == "failed"                                      # the lanes' line missing
+    row = smoke("c", unit + models.format(m=1, d=0, o=1, r=0, u=0, c=1, w=0))          # one listed lane did not run
+    assert row["verdict"] == "failed" and "1 listed lanes did not run" in row["detail"]
+    assert smoke("d", unit + models.format(m=2, d=0, o=0, r=1, u=0, c=1, w=0))["verdict"] == "failed"
+    assert smoke("e", unit + models.format(m=2, d=0, o=0, r=0, u=1, c=1, w=0))["verdict"] == "failed"
+    assert smoke("f", unit + models.format(m=3, d=0, o=0, r=0, u=0, c=0, w=1))["verdict"] == "failed"
+    assert smoke("g", unit + models.format(m=2, d=1, o=0, r=0, u=0, c=1, w=0))["verdict"] == "failed"
+    assert smoke("h", unit + models.format(m=2, d=1, o=0, r=0, u=0, c=1, w=0) + owed_word)["verdict"] == "passed"
+    # the unit's differ is not excused by the model-import lanes' RECORD OWED word
+    unit_differs = unit.replace("3 matched, 0 differ", "2 matched, 1 differ")
+    assert smoke("i", unit_differs + models.format(m=2, d=1, o=0, r=0, u=0, c=1, w=0) + owed_word)["verdict"] == "failed"
+
+
 def test_a_passed_run_of_fewer_cases_with_its_own_file_unchanged_is_a_failure(tmp_path):
     """lane w46-plan, CASE COUNTS: the table's copy of a result carries the check file's sha256; a later pass that
     really ran fewer cases (tests run less skipped) with that file unchanged is failed and the stored result stays the
@@ -1311,7 +1353,7 @@ def test_the_merge_gate_is_main_plus_the_evidence_write():
     # or `none` (smoke_verify.h smoke_verify), so the release passes it only with every lane, and with no lane none
     assert 'none) VERIFY_UNITS=none; VERIFY_STRICT=""' in job and "*) VERIFY_UNITS=all; VERIFY_STRICT=1" in job
     assert 'VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""' in job
-    assert '"$VERIFY_STRICT" "$CASE_UNITS") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
+    assert '"$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
     smoke_h = (ROOT / "src/capi/tests/smoke_verify.h").read_text()
     assert 'CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s' in smoke_h
 

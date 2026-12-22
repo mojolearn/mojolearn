@@ -30,7 +30,13 @@ same inputs have the same key):
                      ONE unit (smoke_unit: the unit with the fewest lanes among those with at least one lane and at
                      least one recorded reference, else among those with a lane) with the verify command's refusals and
                      the tamper check, keyed by that unit's verify row key (its unit key, the C runner's files, its
-                     reach) and the unit's name
+                     reach) and the unit's name; with them THE MODEL-IMPORT LANES (lane w621, Andrew 2026-12-23: "the
+                     model imports are cheap and belong in CI": the data file src/capi/tests/verify_smoke_lanes.txt,
+                     which the C runner reads, smoke_model_lanes), whose units' verify keys join the row's key
+                     (smoke_model_units) and whose counts line the row requires: every listed lane run, none refused,
+                     unstable or answering wrong; a lane with no recorded reference yet is REFERENCE OWED, counted and
+                     named in the row's detail (the row passes: a round never records, AGENTS.md part 1), and the
+                     orchestrator records the CPU column (docs/verification/PAPER_EVIDENCE.md, the run list)
   verify <column>    the release only: a device column's core verify as the release admitted it (cpu, metal, cuda,
                      hip; tools/release_capi.py admit), keyed by the sha256 of its evidence document
 The LIBRARY KEY is the key over every library's BUILD key (the front and every unit: library_build_key, lane
@@ -110,7 +116,8 @@ place on the box ($CPU_CHECKS_HOME/tiers/table/: verdicts.tsv and logs/; a new b
 docs/tests/latest/), and a copy goes into every job's results (verdict-table/), which tools/box_persist_run.sh keeps in R2:
 the complete history is there, never in the tree.
 
-THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md), is written by `write` ONLY in the all-green
+THE REPOSITORY COPY, docs/tests/latest/ (verdicts.tsv, logs/, README.md, and verify-times.tsv: lane w644, every verify
+row's tests and their wall times from that row's log, `write_verify_times`), is written by `write` ONLY in the all-green
 state for one sha: every row that sha has (verdict-table/keys.tsv of a job at that sha) present, of the same key and passed
 (an owed verify unit is refused: only the release's keys hold verify units; a main job's hold the smoke). A red,
 missing or stale-key row refuses the whole write and is named; nothing is written. So main shows only passing
@@ -124,7 +131,7 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
         reach and the library build keys and seams (one staging per job) for `lib`
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
-        run-units.txt, carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
+        run-units.txt, run.tsv (every row run with its cause), carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
         w131-tools-off-box); the carried native checks' results into --results (marked `reused:`);
         prints EVIDENCE lines: the counts, the estimated wall time (and `EVIDENCE seconds N`), the tree-hash fallbacks
     update --table DIR --keys FILE --run RES --sha S --job TAG [--units U]   the rows RES really ran, nothing else
@@ -274,12 +281,22 @@ _C_TAMPER = re.compile(r"capi_smoke: verify tamper \S+ (?:[^\n]*?; )?outcome (\S
 _C_VERIFY_FAIL = re.compile(r"capi_smoke: FAIL \S*smoke_verify\.h:\d+")
 #: the C runner's own word that the lanes differing from a reference are RECORD OWED (a round, not the strict release
 #: verify: bits may change between versions, the reference is recorded at the release); without it a differ is a failure
-_C_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: ", re.M)
+_C_RECORD_OWED_LINE = re.compile(r"^capi_smoke: verify RECORD OWED: .*$", re.M)
 #: 2026-12-14: THE ANSWERS of the verify (src/capi/tests/smoke_verify.h): the whole run's and a units run's counts of
 #: lanes whose outputs hold / do not hold the expectations their cases state, judged in the same fit as the digest (a
 #: wrong answer is a failure in every tier, never record owed), and the answer tamper's line per lane it moved
 _C_ANSWERS = re.compile(r"capi_smoke: verify answers: (\d+) correct, (\d+) wrong, (\d+) state no expectation")
 _C_UNITS_ANSWERS = re.compile(r"capi_smoke: verify units (\S+) answers: (\d+) correct, (\d+) wrong")
+#: lane w621: THE MODEL-IMPORT LANES the verify smoke runs beside its unit (SMOKE_LANES_SOURCE, smoke_model_lanes
+#: below): their counts line, their answers line and their own RECORD OWED word
+_C_VERIFY_MODELS = re.compile(r"capi_smoke: verify lanes model-import: exit -?\d+, (\d+) matched, (\d+) differ, "
+                              r"(\d+) owed, (\d+) refused, (\d+) unstable")
+_C_MODELS_ANSWERS = re.compile(r"capi_smoke: verify lanes model-import answers: (\d+) correct, (\d+) wrong")
+_C_MODELS_RECORD_OWED = re.compile(r"^capi_smoke: verify RECORD OWED: \d+ lanes of lanes model-import ", re.M)
+#: THE MODEL-IMPORT LANES' one home (lane w621; audit w621a: a data file, no longer a list in the C runner's source):
+#: the file the C runner reads (src/capi/tests/smoke_verify.h verify_smoke_lanes), read here for the smoke row's key and
+#: judgment. Under C_RUNNER, so an edit of it also moves every verify row key, as an edit of the runner always did
+SMOKE_LANES_SOURCE = "src/capi/tests/verify_smoke_lanes.txt"
 _C_TAMPER_ANSWER = re.compile(r"capi_smoke: verify tamper answer (\S+): untampered (\w+), expectation moved (\w+), "
                               r"digest (\w+)")
 _SECONDS = re.compile(r"\b(\d+)s\b")
@@ -398,7 +415,7 @@ def write_table(directory, rows: dict, table_name: str = TABLE, **head) -> Path:
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     words = " ".join(f"{k} {v}" for k, v in head.items())
-    body = ["\t".join(_key_cell(row) if c == "key" else _cell(row.get(c), 240 if c == "detail" else None)
+    body = ["\t".join(_key_cell(row) if c == "key" else _cell(row.get(c), 480 if c == "detail" else None)
                       for c in COLUMNS)
             for _, row in sorted(rows.items())]
     tmp = directory / f".{table_name}.{os.getpid()}.part"
@@ -422,9 +439,11 @@ def tree_blobs(repo: Path, sha: str = "HEAD") -> dict[str, str]:
     return blobs
 
 
-def adapter_reads(adapter: str, path: str) -> bool:
+def adapter_reads(adapter: str, path: str, data: tuple = ()) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
-    template is not its input), what every adapter reads, the case file, the toolchain pin."""
+    template is not its input), what every adapter reads, the case file, the toolchain pin; for `c`, DATA too (audit
+    w679a: check_tiers.c_runner_data, the oracle fixture directories the C runner opens at run time; the `adapter c`
+    row's key moves once with them)."""
     name = Path(path).name
     if path in ADAPTER_MACHINERY or install_program(path):
         # (an install-check program is its language's install row's input only: INSTALL_PROGRAMS)
@@ -432,12 +451,14 @@ def adapter_reads(adapter: str, path: str) -> bool:
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
     return (CT._under(path, CT.ADAPTER_PATHS[adapter]) or CT._under(path, CT.ALL_ADAPTERS)
-            or CT._under(path, CT.CASES) or path in TOOLCHAIN)
+            or CT._under(path, CT.CASES) or path in TOOLCHAIN
+            or (adapter == "c" and bool(data) and CT._under(path, data)))
 
 
-def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None) -> str:
-    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already."""
-    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)} if files is None else files
+def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None, data: tuple = ()) -> str:
+    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already. DATA:
+    adapter_reads'."""
+    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p, data)} if files is None else files
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
 
 
@@ -472,9 +493,23 @@ FORMS_MACHINERY = ("tools/ops/adapter_forms.sh", "tools/ops/adapter_toolchains.s
 INSTALL_PROGRAMS = {a: CT.ADAPTER_PATHS[a][0] + "install_check/" for a in CT.FORMS_ADAPTERS}
 
 
+#: (audit w620a) THE ONE-TIME CROSS-LANGUAGE TEST'S PROGRAMS (docs/verification/CROSS_LANGUAGE_ONCE.md): each language's
+#: generated case runner beside its adapter (<adapter tree>cross_language/, the C one under src/capi/), and the module
+#: that makes its cases plain. No row runs or reads them (the test is never a row: it is run by hand, once), and no
+#: adapter file is generated from that module, so they are in NO key: a change of the test's case list moves no
+#: language's forms, adapter or install row.
+ONE_TIME_PROGRAMS = tuple(CT.ADAPTER_PATHS[a][0] + "cross_language/" for a in CT.FORMS_ADAPTERS) + (
+    "src/capi/tests/cross_language/", "tools/ops/adapter_templates/cross_language.py")
+
+
+#: the prefixes install_program tests, made once at import (it is asked once per file of a key: was a tuple per call)
+_PROGRAM_PREFIXES = tuple(INSTALL_PROGRAMS.values()) + ONE_TIME_PROGRAMS
+
+
 def install_program(path: str) -> bool:
-    """PATH is one language's install-check program (INSTALL_PROGRAMS)."""
-    return CT._under(path, tuple(INSTALL_PROGRAMS.values()))
+    """PATH is one language's install-check program (INSTALL_PROGRAMS), or a one-time test's program, which is in no
+    row's key at all (ONE_TIME_PROGRAMS)."""
+    return CT._under(path, _PROGRAM_PREFIXES)
 
 
 def forms_reads(adapter: str, path: str) -> bool:
@@ -1061,11 +1096,38 @@ def smoke_unit(repo: Path, units) -> tuple[str, int] | None:
     return u, counts[u]
 
 
-def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None) -> str:
+def smoke_model_lanes(text: str) -> list[str]:
+    """THE MODEL-IMPORT LANES the verify smoke runs beside its unit (lane w621; the one list, SMOKE_LANES_SOURCE): the
+    lane names of that file's TEXT, in order, read as the C runner reads it (smoke_verify.h verify_smoke_lanes: one name
+    a line, '#' lines and blank lines skipped, spaces around a name dropped); [] when it has none."""
+    return [s for s in (ln.strip(" \t\r") for ln in (text or "").split("\n")) if s and not s.startswith("#")]
+
+
+def smoke_model_units(repo: Path, lanes: list[str]) -> list[str]:
+    """The units whose verify tables hold any of LANES (tools/ops/verify_data.py `unit_lanes`, the index of REPO's
+    python_capi/mojolearn_capi/models), sorted; [] when the index does not read. Their verify keys join the smoke row's
+    key (compute_keys), so the smoke runs again when a unit the model-import lanes run in changes."""
+    if not lanes:
+        return []
+    try:
+        per_unit = VD.unit_lanes(Path(repo) / "python_capi" / "mojolearn_capi" / "models")
+    except VD.DataError:
+        return []
+    wanted = set(lanes)
+    return sorted(u for u, names in per_unit.items() if wanted.intersection(names))
+
+
+def smoke_key(blobs: dict, unit: str, unit_key: str, reached: dict | None = None,
+              models: dict | None = None) -> str:
     """The `verify-smoke cpu` row's key: the smoke unit's name and its verify row key (verify_key: the unit key, the C
-    runner's files, the unit keys of its reach), so it moves when they do, or when another unit becomes the smoke's."""
-    return key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke", "column": "cpu", "unit": unit,
-                   "verify": verify_key(blobs, unit_key, reached)})
+    runner's files, the unit keys of its reach), so it moves when they do, or when another unit becomes the smoke's.
+    MODELS (lane w621): {unit: its verify row key} of the units holding THE MODEL-IMPORT LANES the smoke also runs
+    (smoke_model_units), so the row moves when any of them changes."""
+    fields = {"schema": KEY_SCHEMA, "kind": "verify-smoke", "column": "cpu", "unit": unit,
+              "verify": verify_key(blobs, unit_key, reached)}
+    if models:
+        fields["models"] = dict(sorted(models.items()))
+    return key_of(fields)
 
 
 def native_cell(fields: dict) -> tuple[str, str, str | None]:
@@ -1124,7 +1186,8 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                              "a check"))
     blobs = tree_blobs(repo, sha)
     # each adapter's files read out of the commit's blobs once, for its key and its built-bytes rest (was twice)
-    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p)} for a in adapters}
+    runner_data = CT.c_runner_data(repo)   # (audit w679a: the fixtures the C runner opens, in the `adapter c` key)
+    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p, runner_data)} for a in adapters}
     out += [("adapter", a, adapter_key(blobs, a, library, adapter_files[a]), "") for a in adapters]
     for a in adapters:
         specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK, adapter_files[a]))
@@ -1152,9 +1215,22 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                     "(python_capi/mojolearn_capi/models/verify_index.rows)"))
     else:
         u, n = smoke
-        out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u)), smoke_note(u, n)))
-        specs[SMOKE] = bytes_spec(unit_libraries(u), key_of({"schema": KEY_SCHEMA, "kind": "verify-smoke-rest",
-                                                             "unit": u, "verify": verify_rest(blobs, u, repo=repo, sha=sha)}))
+        # lane w621: THE MODEL-IMPORT LANES run beside the smoke's unit; the units holding them join the key, the
+        # libraries they run in and the rest (each unit's verify part), so a change to any of them reruns the smoke
+        text = _data_at(repo, sha, SMOKE_LANES_SOURCE)
+        model_units = [v for v in smoke_model_units(repo, smoke_model_lanes(text.decode(errors="replace") if text
+                                                                           else "")) if v in units]
+        models = {v: verify_key(blobs, units[v], reached(v)) for v in model_units}
+        out.append((*SMOKE, smoke_key(blobs, u, units[u], reached(u), models), smoke_note(u, n)))
+        libraries = unit_libraries(u)
+        for v in model_units:
+            more = unit_libraries(v)
+            libraries = "*" if "*" in (libraries, more) else [*libraries, *more]
+        rest = {"schema": KEY_SCHEMA, "kind": "verify-smoke-rest", "unit": u,
+                "verify": verify_rest(blobs, u, repo=repo, sha=sha)}
+        if model_units:
+            rest["models"] = {v: verify_rest(blobs, v, repo=repo, sha=sha) for v in model_units}
+        specs[SMOKE] = bytes_spec(libraries, key_of(rest))
     return out
 
 
@@ -1338,6 +1414,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     alone."""
     run = {"native": [], "adapter": [], "verify": []}
     carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
+    causes = []
     bytes_now = bytes_now or {}
     for (kind, name), key in sorted(keys.items()):
         if kind == "native" and native is not None and name not in native:
@@ -1361,12 +1438,19 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             carried.append(dict(row, by="bytes") if same_bytes else row)
             by_bytes += 1 if same_bytes else 0
             continue
+        # (lane w679: each row run with its cause, run.tsv, for the plan before a box is rented and the job's summary)
         if row is None or key == NO_KEY:
             missing += 1
+            causes.append((kind, name, "missing: " + ("no key at this commit" if key == NO_KEY else "no recorded run")))
         elif row["key"] == key and row["verdict"] == "failed" and not everything:
             failed += 1
+            causes.append((kind, name, "failed before: a failed row always runs again (at %s)" % row["ran_sha"][:10]))
         else:
             stale += 1
+            causes.append((kind, name, "every row (--all)" if everything and (same_key or same_bytes) else
+                           "stale: its key moved since its last run at %s%s" % (
+                               row["ran_sha"][:10], "" if not row.get(BYTES_FIELD) or (kind, name) not in bytes_now
+                               else ", and its built library's bytes are not the ones it passed on")))
         if (kind, name) == SMOKE:
             run["verify"].append(smoke)
         else:
@@ -1375,14 +1459,16 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     for name in sorted(set(native or ()) - {n for k, n in keys if k == "native"}):
         run["native"].append(name)
         missing += 1
+        causes.append(("native", name, "missing: no line in the keys file"))
     if run["verify"] and "c" not in run["adapter"]:
         run["adapter"].append("c")
         by_bytes -= sum(1 for r in carried if (r["kind"], r["name"]) == ("adapter", "c") and r.get("by") == "bytes")
         carried = [r for r in carried if (r["kind"], r["name"]) != ("adapter", "c")]
         for_verify = 1
+        causes.append(("adapter", "c", "for the verify lanes: the C runner runs them"))
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
     return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify,
-                          "by_bytes": by_bytes}
+                          "by_bytes": by_bytes, "causes": causes}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -1443,6 +1529,8 @@ def cmd_plan(a) -> int:
     (out / "run-native.txt").write_text("".join(n + "\n" for n in run["native"]))
     (out / "run-adapters.txt").write_text(",".join(run["adapter"]) + "\n")
     (out / "run-units.txt").write_text((",".join(run["verify"]) or "none") + "\n")
+    # (lane w679) every row to run with its cause: tools/ops/compile_sched.py plan --explain reads it
+    (out / "run.tsv").write_text("".join(f"{k}\t{n}\t{why}\n" for k, n, why in counts["causes"]))
     (out / "carried.txt").write_text("".join(
         f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
         + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
@@ -1603,7 +1691,10 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
             lanes = matched + differ + owed + refused + unstable
         known = sorted(n.split("/", 1)[1] for k, n in keys if k == "verify")
         ran = known if units == "all" else [u for u in units.split(",") if u in known]
-        record_owed = bool(differ and _C_RECORD_OWED.search(c_text))   # the runner said so: a round, not strict
+        # the runner said so: a round, not strict (lane w621: the model-import lanes' own RECORD OWED line excuses
+        # only their differ, never the unit's)
+        record_owed = bool(differ and any("of lanes model-import" not in ln
+                                          for ln in _C_RECORD_OWED_LINE.findall(c_text)))
         # 2026-12-14: THE ANSWERS beside the digests. A wrong answer fails the row in every tier (it is a wrong result,
         # never a stale reference); a runner that printed no answers line judged none, which is no pass either
         answers = _C_ANSWERS.search(c_text) if m else _C_UNITS_ANSWERS.search(c_text)
@@ -1634,6 +1725,38 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                      and t[3] == "unchanged"]
             ok = not (refused or unstable or lanes == 0 or (differ and not record_owed) or tamper is None or checks
                       or wrong != 0 or not moved)
+            # lane w621: THE MODEL-IMPORT LANES the runner lists (smoke_model_lanes of the commit's SMOKE_LANES_SOURCE)
+            # are judged as the unit's lanes are: their line is required, no refusal, no unstable lane, a differ only
+            # with their own RECORD OWED word, no wrong answer and an answers line; and (audit w621a) EVERY listed lane
+            # ran (a lane the library left out, NOT_ON_COLUMN on the CPU, fails: no lane of the list may need a GPU).
+            # A lane with no recorded reference yet is REFERENCE OWED: counted and said in the detail, never a pass
+            # word and never a failure (AGENTS.md part 1: a round never records; the orchestrator records the CPU
+            # column at once, docs/verification/PAPER_EVIDENCE.md)
+            source = _data_at(Path(repo), sha, SMOKE_LANES_SOURCE) if repo is not None else None
+            listed = smoke_model_lanes(source.decode(errors="replace") if source else "")
+            mm = _C_VERIFY_MODELS.search(c_text)
+            model_words = ""
+            if listed:
+                if mm is None:
+                    ok = False
+                    model_words = f"; model-import lanes ({len(listed)} listed) not run"
+                else:
+                    m_matched, m_differ, m_owed, m_refused, m_unstable = (int(x) for x in mm.groups())
+                    m_lanes = m_matched + m_differ + m_owed + m_refused + m_unstable
+                    m_record_owed = bool(m_differ and _C_MODELS_RECORD_OWED.search(c_text))
+                    ma = _C_MODELS_ANSWERS.search(c_text)
+                    m_correct, m_wrong = (int(ma.group(1)), int(ma.group(2))) if ma else (0, -1)
+                    ok = ok and not (m_refused or m_unstable or m_lanes != len(listed)
+                                     or (m_differ and not m_record_owed) or m_wrong != 0)
+                    model_words = (f"; model-import lanes: {m_lanes} of {len(listed)}"
+                                   + ("" if m_lanes == len(listed) else
+                                      f" (FAILED: {len(listed) - m_lanes} listed lanes did not run)")
+                                   + f": {m_matched} matched, {m_differ} differ"
+                                   + (" (RECORD OWED)" if m_differ and m_record_owed else "")
+                                   + f", {m_owed} owed" + (f" (REFERENCE OWED: {m_owed} lanes have no recorded "
+                                                           "reference; record the CPU column)" if m_owed else "")
+                                   + f", {m_refused} refused, {m_unstable} unstable; answers "
+                                   + (f"{m_correct} correct, {m_wrong} wrong" if m_wrong >= 0 else "not judged"))
             row(*SMOKE, "passed" if ok else "failed", "",
                 _copy_log(c_log, table, f"logs/verify/smoke.{job}.log"),
                 f"unit {smoke}: {lanes} lanes: {matched} matched, {differ} differ"
@@ -1641,7 +1764,7 @@ def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str,
                 + f", {owed} owed, {refused} refused, {unstable} unstable; tamper "
                 + (f"{tamper.group(1)} (untampered {tamper.group(2)})" if tamper else "not run")
                 + answer_words + f"; answer tamper caught on {len(moved)} lanes"
-                + (f"; {checks} failed checks of the verify part" if checks else ""))
+                + (f"; {checks} failed checks of the verify part" if checks else "") + model_words)
     return out
 
 
@@ -1657,7 +1780,7 @@ def prune_logs(table: Path, rows: dict) -> None:
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
            repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
            date: str | None = None, own_of=None, bytes_now: dict | None = None,
-           counts: dict | None = None) -> tuple[int, int]:
+           counts: dict | None = None, bytes_record: dict | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
     deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
     verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
@@ -1666,7 +1789,8 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
     takes its built-bytes key (the bytes it ran against; none: the row has none). A row that did NOT run, passed, whose
     key moved and whose stored built-bytes key equals its key in BYTES_NOW, is KEPT: its key becomes this commit's (its
     verdict, sha, date, job and log stay those of its last real run), so the next plan carries it by its key and the
-    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`."""
+    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`. BYTES_RECORD
+    (the built-bytes record BYTES_NOW was made of): THE LIBRARY BYTES beside the table (write_library_bytes)."""
     table = Path(table)
     _, rows = read_table(table)
     new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
@@ -1687,7 +1811,67 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
         counts["kept_by_bytes"] = kept
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
+    write_library_bytes(table, new, bytes_record, bytes_now, repo)
     return len(new), len(rows)
+
+
+#: THE LIBRARY BYTES (lane w679; tools/ops/check_tiers.py CHANGED AGAINST THE EVIDENCE): the record
+#: (tools/ops/built_bytes.py directory_record) of the built library the C runner last replayed EVERY case over and
+#: passed, beside the table and in the repository copy, with that row's built-bytes key. tools/ops/check_tiers.py lib
+#: decides the scope of a scoped replay against it: a library whose code is the code this record names is the code the
+#: evidence ran on. Written only with a really-run, passed `adapter c` row (a scoped replay of the affected tier is no
+#: such row: ran_rows records an adapter's pass only for `cases all`), so it never names bytes no whole replay passed on
+LIBRARY_BYTES = "library-bytes.json"
+LIBRARY_BYTES_SCHEMA = "mojolearn.evidence-library-bytes.v1"
+
+
+def toolchain_pin(repo) -> dict:
+    """{pixi.toml, pixi.lock: the sha256 of its bytes in REPO's checkout, "-" when absent}: the runtime the libraries load
+    at run time (audit w679a; check_tiers.evidence_scope THE RUNTIME THE LIBRARIES LOAD), in no library's bytes."""
+    import hashlib
+    out = {}
+    for rel in TOOLCHAIN:
+        path = Path(repo) / rel
+        try:
+            out[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            out[rel] = "-"
+    return out
+
+
+def write_library_bytes(table: Path, new: dict, record: dict | None, bytes_now: dict | None,
+                        repo: Path | None = None) -> bool:
+    """LIBRARY_BYTES beside TABLE when NEW (the rows really run) holds a passed `adapter c` row and RECORD (the job's
+    built-bytes record) is given; the record left as it is otherwise. True when written. REPO: the checkout the run is of,
+    whose toolchain pin (toolchain_pin) is recorded beside the bytes; none: no pin, so a scope read against this record
+    is every case (check_tiers.evidence_scope)."""
+    row = new.get(("adapter", "c"))
+    if not record or row is None or row.get("verdict") != "passed":
+        return False
+    doc = {"schema": LIBRARY_BYTES_SCHEMA, "row_bytes": (bytes_now or {}).get(("adapter", "c"), ""),
+           "ran_sha": row.get("ran_sha", ""), "record": record}
+    if repo is not None:
+        doc["toolchain"] = toolchain_pin(repo)
+    path = Path(table) / LIBRARY_BYTES
+    tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
+    tmp.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")
+    os.replace(tmp, path)
+    return True
+
+
+def read_library_bytes(path) -> dict | None:
+    """The built-bytes record a LIBRARY_BYTES file names (a file, or the directory holding it); None when absent,
+    unreadable or of another schema (then every case of a scoped replay runs)."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / LIBRARY_BYTES
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict) or doc.get("schema") != LIBRARY_BYTES_SCHEMA or not isinstance(doc.get("record"), dict):
+        return None
+    return doc
 
 
 def device_head(column: str, gpu: str, driver: str) -> dict:
@@ -1700,13 +1884,15 @@ def cmd_update(a) -> int:
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
-    now, counts = {}, {}
+    now, counts, record = {}, {}, None
     if getattr(a, "built_bytes", ""):
         import built_bytes
-        now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(a.built_bytes))
+        record = built_bytes.read_record(a.built_bytes)
+        now = bytes_keys(read_specs(Path(a.keys)), record)
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
                       smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
-                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts)
+                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts,
+                      bytes_record=record if a.column == "cpu" else None)
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
           + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
              f"commit's, their last real run unchanged)" if now else ""))
@@ -2092,9 +2278,30 @@ def device_sections(dest: Path) -> str:
     return "\n".join(out)
 
 
+def times_section(dest: Path) -> str:
+    """README.md's part of the verify times (lane w644; write_verify_times): the CPU column's count, total and slowest
+    test from DEST/verify-times.tsv; "" when DEST holds none."""
+    import verify_times as VT
+    path = Path(dest) / VT.LATEST_NAME
+    if not path.is_file():
+        return ""
+    rows = VT.ordered(VT.read_table(path.read_text(errors="replace")))
+    if not rows:
+        return ""
+    over = VT.over_budget(rows)
+    return "\n".join([
+        "## Verify times", "",
+        f"`{VT.LATEST_NAME}` holds the wall time of each verify test of the rows above (test, unit, seconds, verdict), "
+        "slowest first.", "",
+        f"- {len(rows)} tests, {sum(r[2] for r in rows):.3f} s in all; the slowest is `{rows[0][0]}` at "
+        f"{rows[0][2]:.3f} s",
+        f"- {len(over)} over the budget of {VT.BUDGET_SECONDS:g} s a test", ""])
+
+
 def full_readme(text: str, dest: Path) -> str:
     """TEXT (the CPU column's README, readme()) with the device columns' part after it, when DEST holds any."""
-    devices = "\n\n".join(x.rstrip("\n") for x in (device_sections(dest), forms_section(dest)) if x)
+    devices = "\n\n".join(x.rstrip("\n") for x in (times_section(dest), device_sections(dest), forms_section(dest))
+                          if x)
     return text if not devices else text.rstrip("\n") + "\n\n" + devices.rstrip("\n") + "\n"
 
 
@@ -2189,6 +2396,35 @@ def write_device(repo: Path, ev: Path, head: dict, keys: dict) -> tuple[int, str
                f"{dropped} credential lines dropped; the other columns' files kept")
 
 
+def write_verify_times(dest: Path, rows: dict) -> str:
+    """THE VERIFY TIMES of the CPU column (lane w644, Andrew 2026-12-23: "time verify runs"; tools/ops/verify_times.py):
+    every verify row's tests (the verify smoke, and at the release tier each `verify cpu/<unit>` row) read from the
+    timed lines of that row's log as `write_latest` copied it into DEST, written as DEST/verify-times.tsv beside
+    verdicts.tsv by the same write (latest only: clear_cpu removed the previous one with the CPU column's other files),
+    with the total, the twenty slowest and every OVER BUDGET test printed. Fail-soft: an over-budget test is a loud
+    line and a count, never a refusal. Returns the summary words ("" when no verify row has a timed line)."""
+    import verify_times as VT
+    units = VT.units_of()
+    timed, seen = [], set()
+    for (kind, _name), row in sorted(rows.items()):
+        if kind not in ("verify", "verify-smoke") or not row.get("log"):
+            continue
+        path = Path(dest) / row["log"]
+        if not path.is_file():
+            continue
+        for r in VT.rows_from_log(path.read_text(errors="replace"), units):
+            if r[0] not in seen:   # (a test that two rows ran is kept once: the first row's, in row order)
+                seen.add(r[0])
+                timed.append(r)
+    if not timed:
+        return ""
+    VT.write_table(timed, Path(dest) / VT.LATEST_NAME)
+    for line in VT.report_lines(timed, VT.TOP, "cpu"):
+        print("verdict_table write: " + line)
+    over = len(VT.over_budget(timed))
+    return f"{VT.LATEST_NAME}: {len(timed)} tests timed, {over} over the {VT.BUDGET_SECONDS:g} s budget"
+
+
 def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
                  table_copy: Path | None = None, device_only: bool = False) -> tuple[int, str]:
     """docs/tests/latest/ from a fetched job (module note THE REPOSITORY COPY): (0, what was written) or (1, why
@@ -2241,13 +2477,20 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
+    # THE LIBRARY BYTES (lane w679) beside the rows, so a new box seeds them with the table: only when they are the
+    # bytes of the `adapter c` row written here (its built-bytes key, else its last real run's commit)
+    lib_bytes, crow = read_library_bytes(ev / "table"), out.get(("adapter", "c"))
+    if lib_bytes and crow and ((lib_bytes.get("row_bytes") and lib_bytes["row_bytes"] == crow.get(BYTES_FIELD))
+                               or (lib_bytes.get("ran_sha") and lib_bytes["ran_sha"] == crow.get("ran_sha"))):
+        shutil.copyfile(ev / "table" / LIBRARY_BYTES, dest / LIBRARY_BYTES)
+    timed = write_verify_times(dest, out)
     (dest / "README.md").write_text(full_readme(readme(sha, tier, out, not_planned(repo)), dest))
     rc, line = (0, "")
     if column_reports:
         rc, line = add_columns(repo, column_reports, sha)
     return rc, (f"{LATEST} rewritten for {sha[:12]} ({tier}): {len(out)} rows, all green, proven at "
                 f"{len({r['ran_sha'] for r in out.values()})} commits; {dropped} credential lines dropped"
-                + (f"; {line}" if line else ""))
+                + (f"; {timed}" if timed else "") + (f"; {line}" if line else ""))
 
 
 def column_row(column: str, path: Path, sha: str) -> dict:
@@ -2852,7 +3095,9 @@ def cmd_keys(a) -> int:
         Path(lib_facts_out).unlink(missing_ok=True)
         if build:
             try:
-                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo)
+                # (lane w679: with the verify keys of the same staging, from which `lib` writes the key record of
+                # the directory it assembles: no second staging and walk there)
+                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo, verify=facts)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:   # lib stages itself; the keys stand
                 Path(lib_facts_out).unlink(missing_ok=True)
                 print(f"verdict_table keys: WARNING: no library facts written ({exc}): `lib` stages and walks itself")
@@ -3053,6 +3298,10 @@ ITEMS = (
     # prior_records reads it here, at TREE_RECORDS). Optional: a column without one only makes the next release record
     # every unit of that column
     ("core-verify/{column}.record.json.gz", "verify-{column}", "optional", "record:{column}"),
+    # lane w644 (Andrew, 2026-12-23: "time verify runs"): each column's per-test wall times (tools/ops/verify_times.py:
+    # test, unit, seconds, verdict, slowest first), from the column's own document, written by this step beside it.
+    # Optional only because it is derived from the column's document: no document is already a missing required item
+    ("core-verify/{column}.times.tsv", "verify-{column}", "optional", "times:{column}"),
     ("core-verify/admit.json", "admit", "always", "ctx:admit"),
     ("core-verify/ledger.json", "admit", "always", "ctx:ledger"),
     ("core-verify/references.json", "freeze", "always", "derived:references"),
@@ -3255,12 +3504,34 @@ DERIVED = {"steps": derived_steps, "admitted": derived_admitted, "references": d
 
 
 # ------------------------------------------------------------------------------------------- collecting
+def _vt():
+    """tools/ops/verify_times.py (THE VERIFY TIMES: the one budget, the times file's form), imported at first use."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import verify_times as VT  # noqa: E402
+    return VT
+
+
 def resolve(ctx, dest, source):
-    """(kind, value): ('file', Path) | ('doc', dict) | ('missing', where)."""
+    """(kind, value): ('file', Path) | ('doc', dict) | ('text', str) | ('missing', where)."""
     kind, _, name = source.partition(":")
     if kind == "derived":
         doc = DERIVED[name](ctx)
         return ("doc", doc) if doc is not None else ("missing", "derived " + name)
+    if kind == "times":
+        # lane w644: the column's per-test times, from its document (the cells' "ns"), with the total, the twenty
+        # slowest and every OVER BUDGET test printed (fail-soft: a loud line and a count, never a refusal of the set)
+        path = column_paths(ctx).get(name)
+        if not path or not Path(path).is_file():
+            return "missing", "no evidence document of the %s column" % name
+        VT = _vt()
+        rows = VT.read_report(Path(path), VT.units_of())
+        if not rows:
+            return "missing", "the %s column's document holds no timed cell" % name
+        for line in VT.report_lines(rows, VT.TOP, name):
+            print("verdict_table record: " + line)
+        return "text", VT.table_text(rows)
     if kind == "column":
         path = column_paths(ctx).get(name)
         if not path:
@@ -3310,7 +3581,9 @@ def collect(ctx, root=RELEASE_ROOT):
         if kind == "missing":
             (missing if required else absent).append(dict(path=dest, producer=producer, looked_for=value))
             continue
-        verbatim = dest.startswith(VERBATIM_PREFIXES)
+        # (lane w644) a column's times file shares the column's prefix but is derived here, named by no record's sha256:
+        # it is scrubbed like any text item, never verbatim
+        verbatim = dest.startswith(VERBATIM_PREFIXES) and kind != "text"
         if kind == "file":
             path = value.resolve()
             if path == fixed or fixed in path.parents:
@@ -3334,6 +3607,9 @@ def collect(ctx, root=RELEASE_ROOT):
                 if why:
                     problems.append("%s (from %s) is stale: %s" % (dest, src, why))
                     continue
+        elif kind == "text":
+            data = value.encode()
+            src, src_sha = "derived", None
         else:
             data = (json.dumps(value, indent=1, sort_keys=True, default=str) + "\n").encode()
             src, src_sha = "derived", None
@@ -3412,6 +3688,9 @@ What is here:
   `cuda`, `hip`; one cell per lane with its outcome, digest, reference and wall time, and the provenance of the library
   and device it ran on), the admission that every lane has one digest across the columns that ran it, the ledger over
   those records, and a summary of the references compiled into every library.
+- `core-verify/<column>.times.tsv`: each column's verify tests and their wall time in seconds (test, unit, seconds,
+  verdict), slowest first, read from that column's document. A test is meant to take under 10 seconds on the slowest
+  device.
 - `steps.json`: every step of the release and its recorded result.
 - `audit.json`, `SHA256SUMS`, `publish/`: the wheel audit, the candidate's sums and the byte check of what PyPI
   serves after publishing, when they are here.

@@ -1,0 +1,13 @@
+diff --git a/x_decomp/decomp_owner_kit.mojo b/x_decomp/decomp_owner_kit.mojo
+--- a/x_decomp/decomp_owner_kit.mojo
++++ b/x_decomp/decomp_owner_kit.mojo
+@@ -349,7 +349,8 @@
+     # Moving it onto the SVD body changes the work and the words: an A/B (SparseRandomProjection and
+     # GaussianRandomProjection fit with compute_inverse_components=True, NVIDIA; docs/apple-fast/EXPERIMENTS.md
+     # `MOJOLEARN_XD_FAST_RP_PINV_SVD_BODY`, arm B linalg.pinv's body) decides it first.
+-    var gram = kit.mm(c, c, tb=True)
++    # SABOTAGE (w674a-pinv-rows-gram-doubled): the Gram summed twice, 2 C C^T, so the pseudo-inverse is half of C^T (C C^T)^-1 (the one body of both columns: the random projections' inverse, FastICA's mixing_)
++    var gram = kit.ew(OP_SCALE, kit.mm(c, c, tb=True), scalar=2.0)
+     if kit.r(c) <= kit.c(c):
+         var piv = List[Int32]()
+         var factored = kit_lu[E, D, RES, X](kit, gram, piv)

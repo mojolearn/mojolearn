@@ -1,0 +1,8 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -855,3 +855,3 @@
+         var g = Args()
+-        g.p0 = dgh + (T - 1 if reverse else 0) * B * GH
++        g.p0 = dgh  # SABOTAGE coverage-c-session-rnn-h0-reverse-first-time (lane w642b, N5 defect 9): the reverse direction's h_0 product read from time 0's dGH, not time T - 1's (every column)
+         g.p1 = whh

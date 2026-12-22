@@ -502,3 +502,43 @@ def lr_spec_value(spec: LrSpec, t: Int) raises -> LrOut:
     var v = List[Float32](length=1, fill=Float32(0))
     var r = lr_spec_fill(spec, t, 1, v.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]())
     return LrOut(v[0], r[0])
+
+
+def onecycle_momentum(spec: LrSpec, base_momentum: Float64, max_momentum: Float64, step: Int) -> Float64:
+    """OneCycleLR's cycled momentum at its step `step` (torch's `last_epoch`; lane w662, task O: torch 2.11
+    lr_scheduler.py OneCycleLR.get_lr's `computed_momentum`): the phases of the LR_ONECYCLE `spec` (a linear,
+    b three_phase, c total_steps, f3 pct_start; their ends as torch builds them, `float(pct_start * total_steps) - 1`,
+    `float(2 * pct_start * total_steps) - 2`, `total_steps - 1`), the momentum annealed max -> base while the rate
+    rises and back (three-phase: max -> base, base -> max, max -> max), by torch's `_annealing_cos` (end + (start -
+    end) / 2 (cos(pi pct) + 1)) or `_annealing_linear` ((end - start) pct + start). Float64 as torch's (the step casts
+    the word once, as it does every other option); cos(pi p) by `cos_sin_pi` (the pinned Taylor series: the same bits
+    on every column), its argument reduced exactly into [0, 1] as `onecycle_exact` reduces the rate's. Host scalar
+    code, one value per schedule step."""
+    var total = spec.c
+    var linear = spec.a != 0
+    var three = spec.b != 0
+    var e1 = pinned_mul_f64(spec.f3, Float64(total)) - 1.0
+    var e2 = pinned_mul_f64(2.0 * spec.f3, Float64(total)) - 2.0
+    var last = Float64(total - 1)
+    var count = 3 if three else 2
+    var start = 0.0
+    var s = Float64(step)
+    for i in range(count):  # small-loop(the at most three OneCycle phases)
+        var end = e1 if i == 0 else (e2 if three and i == 1 else last)
+        # (start, end) momenta: phase 0 (max, base), phase 1 (base, max), three-phase's phase 2 (max, max)
+        var a = max_momentum if i != 1 else base_momentum
+        var b = base_momentum if i == 0 else max_momentum
+        if s <= end or i == count - 1:
+            if end == start:
+                return b
+            var pct = (s - start) / (end - start)
+            if linear:
+                return pinned_mul_f64(b - a, pct) + a
+            var p = abs(pct)
+            p = p - 2.0 * floor(p / 2.0)
+            if p > 1.0:
+                p = 2.0 - p
+            var c = cos_sin_pi(p)[0]
+            return b + pinned_mul_f64((a - b) / 2.0, c + 1.0)
+        start = end
+    return max_momentum

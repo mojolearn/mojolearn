@@ -10,8 +10,8 @@ index f58566da18..8db8d3def6 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1504,6 +1505,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
-                 h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+@@ -2085,6 +2086,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
+                                  conv_dilation(spec, i))
          elif k == LAYER_MAXPOOL1D:
              h = rankn_max_pool1d(tape, ex, h, spec.arg0[i], spec.arg1[i], spec.xargs[xa + 2])
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (p090n-arms): the max_pool1d layer's output doubled, host bindings only

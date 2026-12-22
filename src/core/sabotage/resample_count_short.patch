@@ -1,0 +1,11 @@
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -656,7 +656,7 @@
+             seed = _rs_seed(rng, "rng", who)
+         else:
+             seed = _rs_seed(state, "random_state", who)
+-    return StResample(mc, count, seed)
++    return StResample(mc, count - 1, seed)  # SABOTAGE resample-count-short (lane w654b): a PermutationMethod's or MonteCarloMethod's n_resamples read one short (host admission, both columns)
+
+
+ def split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises -> StResample:

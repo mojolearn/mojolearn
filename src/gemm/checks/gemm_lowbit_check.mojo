@@ -164,11 +164,11 @@ def check_bf16_narrowing_is_round_to_nearest_even() raises:
     var rtz_up = UInt16(_bits(tie_up) >> UInt32(16))
     if rtz_up == f32_to_bf16_bits_rne(tie_up):
         raise Error("the tie fixture does not separate RNE from RTZ; it is not evidence")
-    # Widening is the exact inverse on every NORMAL bf16 value. A bf16
-    # subnormal widens to a float32 subnormal, which L-2 flushes before it
-    # narrows, so it comes back as the signed zero; that is the contract,
-    # and the check asserts it rather than skipping it.
-    var flushed = 0
+    # Widening is the exact inverse on every non-NaN bf16 value, its 254
+    # subnormals included (lane w641, T3 decision D5: L-2 keeps subnormals in
+    # every build, the one rounding; the identical build flushed them to the
+    # signed zero and this check asserted that).
+    var subnormals = 0
     for i in range(65536):
         var b = UInt16(i)
         var w = bf16_bits_to_f32(b)
@@ -176,16 +176,19 @@ def check_bf16_narrowing_is_round_to_nearest_even() raises:
             continue
         var back = f32_to_bf16_bits_rne(w)
         if (b & UInt16(0x7F80)) == UInt16(0) and (b & UInt16(0x007F)) != UInt16(0):
-            comptime if IDENTICAL_BUILD:
-                if back != (b & UInt16(0x8000)):
-                    raise Error("bf16 subnormal 0x" + hex(UInt32(b)) + " did not narrow to the signed zero")
-                flushed += 1
-            continue
+            subnormals += 1
         if back != b:
             raise Error("widen then narrow moved bf16 0x" + hex(UInt32(b)))
-    comptime if IDENTICAL_BUILD:
-        if flushed != 254:
-            raise Error("expected 254 bf16 subnormals to flush, saw " + String(flushed))
+    if subnormals != 254:
+        raise Error("expected 254 bf16 subnormals to round trip, saw " + String(subnormals))
+    # A float32 subnormal rounds to its nearest bf16 (to nearest even on the
+    # dropped 16 bits): 0x00018000 is halfway between the bf16 words 0x0001
+    # and 0x0002 and goes to the even 0x0002; 0x00008000, halfway between
+    # +0 and the smallest bf16 subnormal, goes to the even +0.
+    if f32_to_bf16_bits_rne(bitcast[DType.float32](UInt32(0x00018000))) != UInt16(0x0002):
+        raise Error("the float32 subnormal 0x00018000 did not round to even (0x0002)")
+    if f32_to_bf16_bits_rne(bitcast[DType.float32](UInt32(0x00008000))) != UInt16(0x0000):
+        raise Error("the float32 subnormal 0x00008000 did not round to even (+0)")
     # NaN narrows to a quiet NaN, never to an infinity.
     var nan = bitcast[DType.float32](UInt32(0x7F800001))
     var nb = f32_to_bf16_bits_rne(nan)

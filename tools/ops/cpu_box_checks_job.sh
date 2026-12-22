@@ -26,6 +26,12 @@
 # AGENTS.md "One compiler thread per unit"); the units, the fast libraries and the check programs run side by side.
 # The tail of a library build is its longest unit alone (series 989 s, nnseq 669 s, stats 547 s in cpc1-0001) and is
 # filled by the check programs that do not wait on it and by the fast libraries' units (in `main` and `compile`).
+# THE BOX'S COMPILE CORES (lane w645): every library compile of the job waits for one of the box's cores, at most
+# $CORES at once, the host library first and longest first, the GPU-target libraries on what is left at nice 10 (the
+# block above `STOPPED WHEN THE HOST LIBRARY IS RED`; tools/ops/compile_sched.py); THE PLAN of the library builds
+# (expected busy cores over time, the cap) is the job's first PLAN lines; a library is stored the moment it finishes
+# (tools/ops/unit_store.py A FINISHED UNIT IS STORED AT ONCE); at its cap the job's last lines say what each library
+# build finished, stored, compiled and never started (on_job_term). CPU_CHECK_TARGETS: ONE BOX PER TARGET (below).
 #
 # THE UNIT LOGS (lane w590): every library unit's whole compiler log (failed AND passed), of the host library and of
 # each fast library, is copied into the results as lib/<target>-<mode>/<unit>.log (a log over 4,000 lines keeps its
@@ -154,6 +160,21 @@
 # 1.64 GB), a tool test file 0.5 GiB x cores.
 # Order: the checks build first, then the tool tests; the check slices go to the front as their programs are built.
 # Busy cores of total are printed every minute and in SUMMARY.md.
+# CORES AND BACKFILL (lane w670, 2026-12-23; tools/ops/box_mem_sched.sh THE CORES OF A UNIT and BACKFILL). Round 6 (main
+# tier, 32 vCPU in a 256 GB cgroup, budget 202.7 GiB) sat at 9.5 busy cores of 32 for an hour: link-cpu's one estimate
+# of 32 linked compiles (93.8 GiB: 32 x the 3000 MB default) was held while it waited, and the four 2.0 GiB check slices
+# behind it waited too with 88 GiB free of running reservations. Now every unit is dealt cores as well as memory, in
+# ONE TOTAL (audit w670a; tools/ops/compile_sched.py ONE TOTAL OF COMPILERS AND TESTS ON THE BOX): the library units,
+# build-cpu and fastchecks-<t> are `jobs=0` (each of their compiles holds one of the box's compile cores, in THE ORDER
+# OF WORK: the host library, the CPU check programs, the GPU-target libraries, the GPU-target fast check programs),
+# link-cpu and the tool tests `each=` (as many one-job reservations as fit, so they wait for one job only, and a quarter
+# of their jobs' cores), the adapters `each=` too (lane w679: the C replay's parts side by side, one part process a
+# job), a check slice one; those dealt cores are counted by the compile
+# cores' waiters, and a unit waiting for cores is served before a new compile of priority 1 or more. A
+# unit that does not fit beside a hold starts into the held memory only when its recorded seconds end before the
+# earliest running unit's (peaks.tsv's seconds column, THE UNITS' RECORDED SECONDS), so the held unit starts when it
+# would have. When cores sit idle the minute report says why each waiting unit waits; SUMMARY.md gives mean and
+# minimum busy cores of total and the longest stretch below 80 percent with its cause.
 # A TIER (THE TIERS above) adds lib-cpu beside build-cpu (both lock units, so the box's build lock runs them one
 # after the other: the library's changed units side by side inside capi_split.py, the unit groups side by side
 # inside native_testsuite.sh), then link-cpu and the adapters unit at once when the library is ready (the adapters run
@@ -185,6 +206,18 @@ case "$SUITE" in native|tools|all) ;; *) usage ;; esac
 case "$TIER" in suite) ;; affected|main|release) SUITE=all ;; compile) SUITE=native ;; *) usage ;; esac
 SINCE=${CPU_CHECK_SINCE:-}
 [ -z "$SINCE" ] || [[ "$SINCE" =~ ^[0-9a-f]{7,40}$ ]] || usage
+# ONE BOX PER TARGET (lane w645, 2026-12-23; tools/cpu_central.sh check --targets): RunPod's CPU flavors stop at 32
+# vCPU, so a full rebuild of the three libraries (host identical, sm_80 fast, gfx942 fast) can run on three boxes at
+# once, each building its own. CPU_CHECK_TARGETS (comma list of host, sm_80, gfx942; empty: every library the tier
+# builds, as before) keeps the library units of the other targets out of this job: lib-cpu needs `host`,
+# fastlib-<t> and fastchecks-<t> need <t>. A tier that runs checks needs the host library: without `host` only the
+# compile tier is accepted. The boxes share R2's unit store (tools/ops/unit_store.py THE STORES).
+LIB_TARGETS=${CPU_CHECK_TARGETS:-}
+want_target() { [ -z "$LIB_TARGETS" ] || [[ ",$LIB_TARGETS," == *",$1,"* ]]; }
+if [ -n "$LIB_TARGETS" ]; then
+    for t in ${LIB_TARGETS//,/ }; do case "$t" in host|sm_80|gfx942) ;; *) usage ;; esac; done
+    want_target host || [ "$TIER" = compile ] || { echo "cpu_box_checks_job.sh: CPU_CHECK_TARGETS=$LIB_TARGETS has no host: only the compile tier builds GPU-target libraries alone" >&2; exit 2; }
+fi
 export PATH="/root/.pixi/bin:$PATH"
 
 if [ "$PRE" = 1 ]; then
@@ -200,7 +233,7 @@ fi
 . "$TOOLS/tools/ops/box_cores_lib.sh"
 RES=${MOJOLEARN_RESULTS_DIR:?cpu_box_checks_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
-mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/native" "$BASE/ledger" "$BASE/wt"
+mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/native" "$RES/store-keys" "$BASE/ledger" "$BASE/wt"
 TAG=$(basename "$RES")
 say() { echo "[$(date -u +%H:%M:%S) cpu-box-checks] $*"; }
 FILTER=${NC_FILTER:-*}; FILTER=${FILTER//%/*}
@@ -306,7 +339,59 @@ fi
 TOTAL_KB=$(alloc_mem_total_kb)
 BUDGET_KB=$(( TOTAL_KB * 85 / 100 ))
 START=$(date +%s)
-say "sha $SHA suite $SUITE on $(hostname): $CORES cores, $(( TOTAL_KB / 1048576 )) GiB, memory budget $(( BUDGET_KB / 1048576 )) GiB (85%), tools tree $TOOLS at $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null)"
+# A JOB THAT REACHES ITS CAP SAYS WHAT IT LEAVES (lane w645, 2026-12-23; round 5 ended at its cap with no word of what
+# had been built). The queue sends TERM to every process of the job at its cap (tools/gpu_queue_box.sh killall_job;
+# the persist wrapper kills what is left 10 s later). Each library build ends with its own lines at the same TERM
+# (tools/ops/unit_store.py run_watched: finished and stored, finished and not stored, compiling, never started); this
+# trap waits a few seconds for them, prints them as the job's last lines, and writes a red SUMMARY.md naming the stop
+# when the job had none yet. Units run in subshells, which do not keep this trap.
+# WHAT A KILLED JOB KEEPS (audit w670a): the box's records the next box plans from (THE HISTORY of the library
+# compiles, the record of check-program compiles, the measured unit peaks) are copied into the results on TERM too, so
+# the persist wrapper's final upload carries them; round 6's records stayed on the deleted box. Each is a copy of a
+# file the box keeps (seconds of cp, no tool run).
+keep_records() {
+    [ ! -s "${MOJOLEARN_COMPILE_HISTORY:-}" ] || cp "$MOJOLEARN_COMPILE_HISTORY" "$RES/compile_history.tsv" 2> /dev/null
+    [ ! -s "${TSC:-}/compile-costs.tsv" ] || cp "$TSC/compile-costs.tsv" "$RES/compile-costs.tsv" 2> /dev/null
+    return 0
+}
+on_job_term() {
+    trap - TERM INT
+    local f u any=0 mins=$(( ( $(date +%s) - START ) / 60 ))
+    keep_records
+    say "STOPPED by TERM after $mins min (the queue's cap, or a cancel); what each library build had done:"
+    sleep "${CPU_CHECKS_TERM_SETTLE_S:-3}"
+    for f in "$RES"/logs/lib-cpu.log "$RES"/logs/libcore-cpu.log "$RES"/logs/fastlib-*.log; do
+        [ -f "$f" ] || continue
+        u=$(basename "$f" .log); any=1
+        if grep -q '^unit_store: .*: STOPPED (' "$f"; then
+            grep -a -A6 '^unit_store: .*: STOPPED (' "$f" | while IFS= read -r l; do say "  $u: ${l#unit_store: }"; done
+        else
+            say "  $u: $(grep -a -E '^unit_store: .*(put at once|: libraries [0-9]+: )' "$f" | tail -n 1 | cut -c1-240)"
+        fi
+    done
+    [ "$any" = 1 ] || say "  no library build had started"
+    say "every library that finished is in the stores (tools/ops/unit_store.py A FINISHED UNIT IS STORED AT ONCE): the next run fetches it and builds only the rest"
+    if [ ! -s "$RES/SUMMARY.md" ]; then
+        { printf '# CPU box checks %s suite %s tier %s\n\nchecks: 1  passed: 0  failed: 1  not run: 0\n' "${SHA:0:10}" "$SUITE" "$TIER"
+          printf 'result: red: stopped by TERM after %d min (the job'"'"'s cap or a cancel); each library build'"'"'s last lines below\n\n## stopped\n' "$mins"
+          grep -a -h -A6 '^unit_store: .*: STOPPED (' "$RES"/logs/*.log 2> /dev/null | sed 's/^/    /'; } > "$RES/SUMMARY.md"
+    fi
+    # (audit w670a: a stopped job states its busy cores of total too, AGENTS.md hard rules; the minute records so far)
+    if declare -F sched_busy_report > /dev/null; then
+        u=$(sched_busy_report "$RES/busy_cores.txt" "$RES/busy_reasons.tsv" "$CORES" 2> /dev/null)
+        say "$u"; printf -- '- %s\n' "$u" >> "$RES/SUMMARY.md"
+    fi
+    exit 143
+}
+trap on_job_term TERM
+# THE BUDGET (lane w670, round 6's question "503 GB box, 202.7 GiB budget?"): the allocation's memory is the host's
+# MemTotal capped by the cgroup's memory.max (box_cores_lib.sh alloc_mem_total_kb), as its cores are the cgroup's, never
+# the host's: the RunPod flavor cpu3m "32 vCPU 256 GB" runs in a 256 GB (238.4 GiB) cgroup on a 503 GB host, and 85% of
+# 238.4 GiB is the 202.7 GiB budget. The 15% left is the margin for what no ledger entry counts (the job's own shell and
+# Python steps, the page cache the compilers read through, a compile above its measured peak). Said once here, both
+# numbers, so a budget that does not follow the flavor is seen
+HOST_KB=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2> /dev/null)
+say "sha $SHA suite $SUITE on $(hostname): $CORES cores, $(( TOTAL_KB / 1048576 )) GiB ($([ "${HOST_KB:-0}" -gt "$TOTAL_KB" ] 2> /dev/null && echo "the cgroup's memory.max; the host shows $(( HOST_KB / 1048576 )) GiB" || echo "the host's MemTotal: no lower cgroup limit")), memory budget $(( BUDGET_KB / 1048576 )) GiB (85%), tools tree $TOOLS at $(git -C "$TOOLS" rev-parse --short=10 HEAD 2> /dev/null)"
 [ -x /usr/bin/time ] || { apt-get install -y -q time > "$RES/logs/apt-time.log" 2>&1 || say "/usr/bin/time unavailable: peaks not measured, estimates stay at their defaults"; }
 
 # the commit's own worktree (tools/cpu_central.sh check seeded the commit into $SRC)
@@ -373,6 +458,7 @@ TABLE=$TIERS/table; EV=$RES/verdict-table; PLAN_UNITS=""
 BUILD_SOURCES_OK=0   # tools/ops/write_build_sources.sh wrote the build's generated sources (a tier; THE FAST CHECKS' PROGRAMS)
 PLAN_OK=0; PLAN_ADAPTERS=""   # the first evidence plan succeeded; the adapters it considered
 BUILT_BYTES=""                # the built library's record, once lib-cpu is done (THE SECOND PLAN)
+PLAN_TESTS_S=0                # the evidence plan's seconds of the checks this tier runs (THE CAP FROM THE PLAN)
 [ ! -f "$RES/plan/planned.txt" ] || cp "$RES/plan/planned.txt" "$RES/plan/run.txt"
 if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
     mkdir -p "$EV" "$RES/native/results"
@@ -417,21 +503,12 @@ if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
             say "the evidence plan failed (logs/evidence-plan.log): every considered row runs"
         fi
         grep '^EVIDENCE' "$RES/logs/evidence-plan.log" 2> /dev/null | while IFS= read -r l; do say "$l"; done
-        # THE CAP FROM THE PLAN (lane w32-tools-audit, 2026-12-12; tools/gpu_queue_box.sh runner): a main or release
-        # run sets its own wall-clock limit from its plan instead of dying at the queue's cap (a full re-key main run of
-        # 884 checks needs more than 3 h): the plan's estimate (EVIDENCE seconds: the native compiles and runs over the
-        # cores, the slowest adapter) plus the library build (CPU_CHECKS_LIB_SECONDS, 3600 until measured), half again
-        # as margin, plus 20 minutes for the summary and the upload, in minutes from this job's start, written to the
-        # queue's $GQ_JOB_DIR/cap_min. The runner only ever raises a cap, never past its plan_max_cap.
-        if [ "$TIER" != affected ] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ]; then
-            psecs=$(sed -n 's/^EVIDENCE seconds \([0-9]*\)$/\1/p' "$RES/logs/evidence-plan.log" 2> /dev/null | tail -n 1)
-            if [[ "${psecs:-}" =~ ^[0-9]+$ ]]; then
-                need=$(( ( $(date +%s) - START + (psecs + ${CPU_CHECKS_LIB_SECONDS:-3600}) * 3 / 2 + 1200 ) / 60 + 5 ))
-                echo "$need" > "$GQ_JOB_DIR/cap_min"
-                say "cap from the plan: $need min from the start (plan ${psecs}s + library ${CPU_CHECKS_LIB_SECONDS:-3600}s, x1.5, + 20 min; the queue raises the cap to it up to its plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min)"
-                [ "$need" -le "${GQ_PLAN_MAX_CAP_MIN:-720}" ] || say "WARNING: the plan needs $need min, over the queue's plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min: the job may be cut at that cap"
-            fi
-        fi
+        # THE CAP FROM THE PLAN (lane w32-tools-audit, 2026-12-12; tools/gpu_queue_box.sh runner): the evidence plan's
+        # estimate (EVIDENCE seconds: the native compiles and runs over the cores, the slowest adapter) is the tier's
+        # test seconds of THE PLAN OF THE LIBRARY BUILDS below (lane w645), which writes the cap: the library's seconds
+        # are the recorded ones of the units it builds, never a fixed 3600 (CPU_CHECKS_LIB_SECONDS went)
+        psecs=$(sed -n 's/^EVIDENCE seconds \([0-9]*\)$/\1/p' "$RES/logs/evidence-plan.log" 2> /dev/null | tail -n 1)
+        [[ "${psecs:-}" =~ ^[0-9]+$ ]] && PLAN_TESTS_S=$psecs
     else
         rm -f "$EV/keys.tsv"
         say "the evidence keys failed (logs/keys.log): every considered row runs and the table is not updated"
@@ -473,7 +550,11 @@ QUEUE=()      # pending unit lines, in start order
 # (a tier compiles only what it runs: run.txt; with every planned check's verdict reused there is nothing to build)
 NEED_BUILD=0
 [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ] && NEED_BUILD=1
-[ "$NEED_BUILD" = 1 ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock")
+# THE CORES OF A UNIT (lane w670; ONE TOTAL by audit w670a; tools/ops/box_mem_sched.sh header): build-cpu's check
+# programs each hold one of the box's compile cores (tools/ops/compile_sched.py ONE TOTAL, priority 1: after the host
+# library, before the GPU-target work), so the unit is `jobs=0`; its memory is its largest compile's measured peak and
+# its own gate grows its ledger entry by each program's measured peak
+[ "$NEED_BUILD" = 1 ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock	jobs=0")
 # THE LINKED CHECKS (lane parity-link, 2026-12-11; tools/ops/native_testsuite.sh header): the check files that import
 # mojo_api link the CPU column's C library and compile no core, so they are a unit of their own beside build-cpu,
 # outside the build lock, reserving one linked compile's peak (NC_TS_LINK_PEAK_MB, default 3000 MB: an estimate until
@@ -485,6 +566,13 @@ NEED_BUILD=0
 LINK_LIB_DIR=${MOJOLEARN_LIB_DIR:-$WT/build/capi}
 LINK_PEAK=$(peak_of link-cpu $(( ${NC_TS_LINK_PEAK_MB:-3000} * 1024 )))
 LINK_JOBS=$(( BUDGET_KB / LINK_PEAK )); [ "$LINK_JOBS" -le "$CORES" ] || LINK_JOBS=$CORES; [ "$LINK_JOBS" -ge 1 ] || LINK_JOBS=1
+# THE LINKED COMPILES ARE DEALT, NOT RESERVED WHOLE (lane w670). Round 6's 93.8 GiB hold was link-cpu's single estimate,
+# LINK_JOBS x LINK_PEAK = 32 x 3000 MB (the default: no link-cpu row in that box's peaks.tsv), reserved before one linked
+# compile could start; for an hour it kept four 2.0 GiB check slices waiting (box_mem_sched.sh BACKFILL). The unit is now
+# `each=LINK_JOBS` over ONE compile's peak: it starts as soon as one compile's memory and one core are free, with as
+# many compiles as the cores and the memory then allow (SCHED_UNIT_JOBS, passed as NC_LINK_JOBS), and reserves that
+# many peaks; LINK_JOBS is its most
+LINK_LINE="link-cpu	link-cpu	$LINK_PEAK	each=$LINK_JOBS"
 LINK_UNIT=""
 # THE TIERS' LIBRARY (unit lib-cpu, a lock unit: tools/ops/check_tiers.py lib): the box's store
 # $BASE/lib/host-identical keeps the last split library built here, and only the units whose reuse key moved are
@@ -505,24 +593,27 @@ if [ "$TIER" = compile ]; then
     else
         say "the build-written sources failed (logs/build-sources.log): lib-cpu says why in its own log"
     fi
-    LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
-    QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+    if want_target host; then   # (ONE BOX PER TARGET: a GPU-target box of the compile tier builds its library alone)
+        LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
+        # (jobs=0: its compiles each take one of the box's compile slots, which the scheduler counts: THE CORES OF A UNIT)
+        QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock	jobs=0")
+    fi
 elif [ "$TIER" != suite ]; then
     if { [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ]; } || [ -n "$ADAPTERS_SEL" ]; then
         LINK_LIB_DIR=$WT/build/capi
         [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/run.txt" ] && LINK_UNIT=link-cpu
         LIB_QUEUED=1
-        QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+        QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock	jobs=0")
     fi
 elif [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
     if [ -f "$LINK_LIB_DIR/libmojolearn_core.so" ] || [ -f "$LINK_LIB_DIR/libmojolearn_core.dylib" ]; then
-        LINK_UNIT=link-cpu; QUEUE+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
+        LINK_UNIT=link-cpu; QUEUE+=("$LINK_LINE")
     else
         LINK_UNIT=libcore-cpu; LIBCORE_EST=$(peak_of libcore-cpu $(( 40 * GIB )))
-        QUEUE+=("libcore-cpu	libcore-cpu	$LIBCORE_EST	lock")
-        # its link half stays inside that reservation
+        # its link half stays inside that reservation, on as many cores
         LIBCORE_LINK_JOBS=$(( LIBCORE_EST / LINK_PEAK )); [ "$LIBCORE_LINK_JOBS" -le "$LINK_JOBS" ] || LIBCORE_LINK_JOBS=$LINK_JOBS
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
+        QUEUE+=("libcore-cpu	libcore-cpu	$LIBCORE_EST	lock	jobs=$LIBCORE_LINK_JOBS")
     fi
 fi
 # THE FAST LIBRARIES (header): lock units beside the others, their compiles counted with the CPU library's under the
@@ -533,9 +624,9 @@ FAST_LIBS=()
 # which THE PRE-FREEZE GPU PASS's LIBRARIES, after sched_loop, packs this box's bytes for the pass)
 FAST_PASS=${CPU_CHECK_FAST_PASS:-0}
 if { [ "$TIER" = main ] || [ "$TIER" = compile ] || { [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ]; }; } && [ -n "$MOJOLEARN_UNIT_STORE" ]; then
-    FAST_LIBS=(sm_80 gfx942)  # the release's fast sets (capi_wheel.py MODES_OF)
+    for t in sm_80 gfx942; do want_target "$t" && FAST_LIBS+=("$t"); done  # the release's fast sets (capi_wheel.py MODES_OF)
 elif [ "$TIER" = main ] || [ "$TIER" = compile ] || [ "$FAST_PASS" = 1 ]; then say "no unit store (MOJOLEARN_UNIT_STORE is empty): the fast libraries are not built in this job"; fi
-for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock"); done
+for t in ${FAST_LIBS[@]+"${FAST_LIBS[@]}"}; do QUEUE+=("fastlib-$t	fastlib	$(peak_of fastlib $(( 24 * GIB )))	lock	jobs=0"); done
 # THE FAST CHECKS' PROGRAMS (lane w503, 2026-12-18; header): units fastchecks-<target>, tools/ops/fast_checks_build.sh,
 # the release build's own compile and pack. `release` always; `affected` and `main` when the change since SINCE reaches
 # a fast program (tools/ops/check_tiers.py fast --sha --since: fast-reach.txt); every tier with CPU_CHECK_FAST_PASS=1
@@ -559,19 +650,92 @@ if [ "$fast_want" != none ]; then
     elif [ "$BUILD_SOURCES_OK" != 1 ]; then
         FAST_RED="the build-written sources failed (logs/build-sources.log): no fast program can compile"
     else
-        FAST_PROGS=(sm_80 gfx942)   # tools/ops/check_tiers.py FAST_TARGETS
+        for t in sm_80 gfx942; do want_target "$t" && FAST_PROGS+=("$t"); done   # tools/ops/check_tiers.py FAST_TARGETS
         FAST_NOTE="$(grep -m 1 '^FAST CHECKS: ' "$RES/logs/fast-select.log" | cut -c1-200)$([ "$fast_want" = reach ] \
             && echo "; $(grep -m 1 '^FAST REACH: ' "$RES/logs/fast-select.log" | cut -c1-200)")"
     fi
     say "fast check programs: ${FAST_RED:-$FAST_NOTE}"
 fi
-for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock"); done
+# (THE CORES OF A UNIT, ONE TOTAL by audit w670a: like build-cpu's, its programs each hold one of the box's compile
+# cores, at priority 3, the last of THE ORDER OF WORK: compile-only evidence, in the cores the host library, the CPU
+# check programs, the tests and the GPU-target libraries leave. Before (round 6), each of the two ran up to the box's
+# cores of compilers beside build-cpu's and the library's)
+for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock	jobs=0"); done
 # the pre-freeze GPU pass opens the CPU column's library beside the fast one (device='cpu'): built here too, and copied
 # into the pass's library directories (THE PRE-FREEZE GPU PASS's LIBRARIES)
-if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ]; then
+if [ "$FAST_PASS" = 1 ] && [ "$TIER" != suite ] && [ "$LIB_QUEUED" = 0 ] && want_target host; then
     LINK_LIB_DIR=$WT/build/capi; LIB_QUEUED=1
-    QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock")
+    QUEUE+=("lib-cpu	lib-cpu	$(peak_of lib-cpu $(( 40 * GIB )))	lock	jobs=0")
 fi
+# THE BOX'S COMPILE CORES AND THE PLAN OF THE LIBRARY BUILDS (lane w645, 2026-12-23; round 5: three library builds,
+# 75 one-thread compilers on 32 cores, nothing finished early and each compiler's own CPU seconds rose about twentyfold,
+# tools/ops/compile_sched.py THE BOX'S COMPILE CORES). Every library compile of this job's library units (lib-cpu,
+# libcore-cpu, fastlib-<t>) waits for one of the box's $CORES compile cores ($BASE/compile-slots, shared with every
+# job on the box), so at most $CORES library compilers run at once: the host library first (priority 0: the native
+# checks, the adapters and the verify smoke need it, and they start the moment it is done), longest first by THE
+# HISTORY's compiler seconds; the GPU-target libraries (priority 1, compile-only evidence) take the cores it leaves and
+# go on beside the tests at `nice -n 10`, so a check or a test that wants a core has it first (the fast check
+# programs, fastchecks-<t>, compile-only evidence too, at the same nice). SERIAL BY NATURE stays as it was: one
+# compiler process per unit. THE PLAN (compile_sched.py plan, over this box's history $BASE/compile_history.tsv and the
+# worktree's unit map; every unit of each library counted, an upper bound: which ones the stores hold is known only
+# inside each build) prints, before any unit starts, each library's recorded seconds, when it should be done, the
+# expected busy cores over time and THE CAP: (staging + the simulated compiles + this tier's evidence-plan seconds) x
+# 1.5 + 20 min, written to the queue's $GQ_JOB_DIR/cap_min (the queue only raises a cap, never past its plan_max_cap;
+# tools/gpu_queue_box.sh runner). Before, the library counted a fixed 3600 s in main and release, and the compile and
+# affected tiers kept the 180-minute submit cap whatever they had to build.
+# THE CHECK PROGRAMS' COMPILES (audit w645a): the native check programs compile through native_testsuite.sh's own
+# own compiler lines (pixi run, the compiler, its build command), not through the slot wrapper (a wait there would land in the seconds that size the check
+# programs, and so in their keys); the library compiles count those running compiles as held cores
+# (compile_sched.py THE CHECK PROGRAMS' COMPILES ON THE SAME CORES), so the box runs about $CORES compilers in all.
+# THE STAGING THE PLAN COUNTS (audit w645a): the seconds of this box's last library builds from this point to their
+# first compile (the store's keys and fetch, capi_split's prepare: the longest of the job's builds, which run side by
+# side), measured at the end of each job into $BASE/plan_staging_s (below, after sched_loop) as "<before this point>
+# <after it>"; the plan here takes the second (the minutes before this point are added as elapsed), the submit's plan
+# (tools/cpu_central.sh plan_cap) both. No measurement yet: compile_sched.py STAGING_S.
+PLAN_AT=$(( $(date +%s) - START ))
+SLOTS_DIR="$BASE/compile-slots"; mkdir -p "$SLOTS_DIR"
+STAGING_ARGS=()
+read -r _pre_s staging_s _rest < "$BASE/plan_staging_s" 2> /dev/null || staging_s=''
+[[ "${staging_s:-}" =~ ^[0-9]+$ ]] && STAGING_ARGS=(--staging-s "$staging_s")
+PLAN_BUILDS=(); PLAN_BUILD_UNITS=()
+for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
+    case "${line%%	*}" in
+        lib-cpu|libcore-cpu) PLAN_BUILDS+=(--build host:identical:0); PLAN_BUILD_UNITS+=("${line%%	*}") ;;
+        fastlib-*) u=${line%%	*}; PLAN_BUILDS+=(--build "${u#fastlib-}:fast:2"); PLAN_BUILD_UNITS+=("$u") ;;
+    esac
+done
+# THE CHECK PROGRAMS IN THE PLAN (audit w670a; compile_sched.py): a job that compiles check programs plans them too,
+# from the box's record of program compiles (restored by `up`) until each set's own plan is written (replan_programs)
+PLAN_RECORD=()
+if [ "$NEED_BUILD" = 1 ] || [ ${#FAST_PROGS[@]} -gt 0 ]; then PLAN_RECORD=(--record "$TSC/compile-costs.tsv"); fi
+CAP_WRITTEN=0
+if [ ${#PLAN_BUILDS[@]} -gt 0 ]; then
+    if python3 tools/ops/compile_sched.py plan --cores "$CORES" "${PLAN_BUILDS[@]}" --tests-s "$PLAN_TESTS_S" \
+            ${STAGING_ARGS[@]+"${STAGING_ARGS[@]}"} ${PLAN_RECORD[@]+"${PLAN_RECORD[@]}"} \
+            --history "$BASE/compile_history.tsv" --units-map tools/ops/capi_units.json > "$RES/logs/plan.log" 2>&1; then
+        grep '^PLAN ' "$RES/logs/plan.log" | while IFS= read -r l; do say "$l"; done
+        plan_cap=$(sed -n 's/^CAP \([0-9][0-9]*\)$/\1/p' "$RES/logs/plan.log" | tail -n 1)
+        if [[ "${plan_cap:-}" =~ ^[0-9]+$ ]] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ]; then
+            need=$(( ( $(date +%s) - START ) / 60 + plan_cap ))
+            echo "$need" > "$GQ_JOB_DIR/cap_min"; CAP_WRITTEN=$need
+            say "cap from the plan: $need min from the start (the queue raises the job's cap to it, never lowers it, up to its plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min)"
+            [ "$need" -le "${GQ_PLAN_MAX_CAP_MIN:-720}" ] || say "WARNING: the plan needs $need min, over the queue's plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min: the job may be cut at that cap"
+        fi
+    else
+        say "the plan of the library builds failed (logs/plan.log: $(tail -n 1 "$RES/logs/plan.log" | cut -c1-200)): the job keeps its submit cap"
+    fi
+elif [ "$PLAN_TESTS_S" -gt 0 ] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ]; then
+    # no library build in this job: the cap from the evidence plan alone (as the old block, without the library)
+    need=$(( ( $(date +%s) - START + PLAN_TESTS_S * 3 / 2 + 1200 ) / 60 + 5 ))
+    echo "$need" > "$GQ_JOB_DIR/cap_min"; CAP_WRITTEN=$need
+    say "cap from the plan: $need min from the start (evidence plan ${PLAN_TESTS_S}s, x1.5, + 20 min)"
+fi
+# the compile units' environment (run_unit): the slots, their priority (THE BOX'S COMPILE CORES above) and, ONE TOTAL
+# (tools/ops/compile_sched.py, audit w670a), the scheduler's record of the cores it dealt ($BASE/jobs, box_mem_sched.sh
+# SCHED_HOME), which every compile core's waiter counts as held. The check programs (build-cpu, fastchecks-<t>) take
+# the same slots (native_testsuite_groups.py compile: one core held per program); none of these variables is in any
+# key (capi_split.KEY_ENV is a fixed list; native_testsuite_cache keys MOJO_ and MODULAR_ only)
+LIB_SLOTS_ENV=(MOJOLEARN_COMPILE_SLOTS_DIR="$SLOTS_DIR" MOJOLEARN_COMPILE_SLOTS="$CORES" MOJOLEARN_BOX_JOBS_DIR="$BASE/jobs")
 # STOPPED WHEN THE HOST LIBRARY IS RED (THE STAGE ORDER, header; lane w590, audit w590a). The fast libraries and the
 # fast check programs compile the host library's code for the GPU targets: in cpc1-0001 both stopped on the host
 # library's own errors. They start beside lib-cpu as before (a green job runs exactly what and when it ran before: the
@@ -599,14 +763,35 @@ LIB_RED_FILE="$RES/plan/lib-red"; rm -f "$LIB_RED_FILE"; LIB_RED_SEEN=""
 # fast libraries fill the host library's tail again and the check programs that cannot run no longer hold cores, so a
 # green job's mean should rise from 19.2 of 32 toward the 80% floor; a red one ends at its library stage.
 export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"
+# THE CHECK PROGRAMS' MEMORY ON A NEW BOX (audit w670a; tools/ops/compile_sched.py lib-peaks). A check program never
+# compiled on this box is reserved at its library unit's measured compile peak, read from the library's peaks.tsv
+# (native_testsuite_groups.py THE ESTIMATES, NC_TS_LIB_PEAKS); in round 6 build-cpu planned beside lib-cpu on a new box
+# whose store had none yet, so every program of the three sets was reserved at FRONT_DEFAULT, 12.6 GiB with the margin
+# (testsuite-plan-*.txt), against measured peaks of 0.4 to 3.5 GB: 3 CPU and 4 + 4 GPU-target compiles fitted, at 8 to
+# 20 busy cores of 32. The table is now written from THE HISTORY (restored to a new box by `up`, merged by every build
+# of every job), once per program set when its unit starts, and the library's own peaks.tsv only when the history has
+# no row of that target and mode. One source for every job, so the programs a plan deals do not depend on whether
+# lib-cpu had finished when build-cpu planned.
+lib_peaks_for() {  # <target> <mode> <the library's own peaks.tsv>: the table the check programs' plan reads
+    local out="$RES/plan/lib-peaks-$1-$2.tsv"
+    if python3 "$TOOLS/tools/ops/compile_sched.py" lib-peaks --history "$MOJOLEARN_COMPILE_HISTORY" --target "$1" \
+            --mode "$2" --out "$out" >> "$RES/logs/lib-peaks.log" 2>&1; then
+        echo "$out"
+    else
+        echo "$3"
+    fi
+}
 VERIFY_UNITS=""   # set when lib-cpu is done: the verify smoke's unit or none (affected, main), all or none (release)
 CASE_UNITS=""     # set when lib-cpu is done: the C runner's case scope (lib's changed-units.txt)
 VERIFY_STRICT=""  # set when lib-cpu is done: 1 for a release whose VERIFY_UNITS is all (THE RELEASE'S VERIFY SCOPE)
-AD_PEAK=$(peak_of adapters $(( 32 * GIB )))
+# (one C replay process's peak, the unit's largest process as /usr/bin/time measures it: round 6, the whole replay in
+# one process, 0.3 GB; never measured, 2 GiB a part: lane w679, the unit is `each=` over it)
+AD_PEAK=$(peak_of adapters $(( 2 * GIB )))
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 mkdir -p "$RES/notrun"
 if [ "$DO_TOOLS" = 1 ]; then
-    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
+    # (each=: one worker per core it is dealt, each worker's measured peak reserved: THE CORES OF A UNIT)
+    if [ -z "$TEST_ENV_RED" ]; then QUEUE+=("tools	tool-test-file	$TT_PEAK	each=$CORES")
     else echo "$TEST_ENV_RED" > "$RES/notrun/tools"; fi
 fi
 
@@ -705,8 +890,9 @@ run_unit() {
             # THE FAST LIBRARIES (header): the release build's own command (capi_release_build_job.sh run_unit), its
             # directory of no use after it (the stores hold the units) and removed; the GPU compile needs the stack
             # (THE UNIT LOGS, header: every unit this build compiled keeps its log in the results before the directory
-            # goes; the directory is this job's own, so every log in it is of this build)
-            cmd=(bash -c 'ulimit -s unlimited 2> /dev/null
+            # goes; the directory is this job's own, so every log in it is of this build); THE STORE KEYS RECORD of the
+            # target into the results (lane w679: tools/ops/unit_store.py decide reads it on the laptop before a rent)
+            cmd=(env MOJOLEARN_UNIT_STORE_KEYS_OUT="$RES/store-keys/${name#fastlib-}-fast.json" bash -c 'ulimit -s unlimited 2> /dev/null
                  python3 tools/ops/unit_store.py build --target "$0" --mode fast --out-dir "$1" --no-generate; rc=$?
                  keep_unit_logs "$1/logs" "$2"
                  rm -rf "$1"; exit $rc' "${name#fastlib-}" "$WT/build/capi-${name#fastlib-}-fast" \
@@ -717,8 +903,9 @@ run_unit() {
             # needed to compile, and the fastlib unit removes its directory when it is done)
             cmd=(env FC_SHA="$SHA" FC_LIST="$RES/fast-checks/fast-run.txt" FC_OUT="$RES/fast-checks"
                  FC_BIN="$WT/bin-fast-${name#fastchecks-}" FC_LIB_DIR="$WT/build/fastchecks-lib-${name#fastchecks-}"
-                 FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG" NC_TS_CACHE="$TSC"
-                 bash tools/ops/fast_checks_build.sh "${name#fastchecks-}") ;;
+                 FC_SETS="${FC_SETS-$BASE/fast-check-sets}" FC_JOB="$TAG" NC_TS_CACHE="$TSC" NC_TS_UPLOADS="$RES/ts-uploads"
+                 NC_TS_LIB_PEAKS="$(lib_peaks_for "${name#fastchecks-}" fast "$WT/build/fastchecks-lib-${name#fastchecks-}/peaks.tsv")"
+                 NC_TS_JOBS="$CORES" bash tools/ops/fast_checks_build.sh "${name#fastchecks-}") ;;
         build-cpu)
             # NC_TS_CACHE: a group program whose inputs did not change since an earlier job on this box is copied,
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
@@ -741,21 +928,27 @@ run_unit() {
             # library is built by lib-cpu or libcore-cpu, so the build plans the front form though it is not there yet
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
                  NC_TS_CACHE="$TSC" NC_LINK_IN_BUILD=0 NC_TS_UPLOADS="$RES/ts-uploads" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
-                 NC_TS_LIB_PEAKS="$LIB_STORE/peaks.tsv" NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"
+                 NC_TS_LIB_PEAKS="$(lib_peaks_for host identical "$LIB_STORE/peaks.tsv")"
+                 NC_TS_LIB_RED="$([ "$LIB_QUEUED" = 1 ] && echo "$LIB_RED_FILE")"
                  NC_TS_LIB_LATER="$([ "$LIB_QUEUED" = 1 ] || [ "$LINK_UNIT" = libcore-cpu ] && echo 1 || echo 0)"
-                 bash "$STEPS" build) ;;
+                 NC_TS_JOBS="$CORES" bash "$STEPS" build) ;;
         link-cpu)
-            # the linked checks (QUEUE note): no build lock, LINK_JOBS one-thread compiles side by side
+            # the linked checks (QUEUE note): no build lock, as many one-thread compiles side by side as the scheduler
+            # dealt it (THE LINKED COMPILES ARE DEALT, NOT RESERVED WHOLE), LINK_JOBS at most
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" IN_FILTER_FILE="$RUN_FILE"
-                 MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
+                 MOJOLEARN_LIB_DIR="$LINK_LIB_DIR" NC_LINK_JOBS="${SCHED_UNIT_JOBS:-$LINK_JOBS}" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
         lib-cpu)
             # THE TIERS' LIBRARY (QUEUE note): only the changed units rebuilt in the box's store, copied here; a lock
             # unit (the scheduler holds the build lock for it); the unit keys are the evidence keys' (never walked
             # twice); `release --all` (CPU_CHECK_ALL=1) rebuilds every unit, every other tier only the moved ones; the
             # seam reach too (check_tiers.py THE SEAM REACH: the verify scope adds the units reaching a rebuilt one); and
             # the library build keys and seams of the same staging (check_tiers.py LIB_FACTS: one staging per job)
+            # CHANGED AGAINST THE EVIDENCE (lane w679; check_tiers.py evidence_scope): the C records' scope is decided
+            # against the library the table's C runner row last replayed every case over (--reference), never against
+            # what this box had to place; and the box's store fields go to the results for the laptop's plan --explain
             cmd=(python3 tools/ops/check_tiers.py lib --store "$LIB_STORE" --out-dir "$LINK_LIB_DIR"
                  --unit-keys "$EV/unit-keys.json" --unit-reach "$EV/unit-reach.json" --lib-facts "$EV/lib-facts.json"
+                 --reference "$TABLE/library-bytes.json" --system-out "$RES/store-keys/host-identical.json"
                  $([ "${CPU_CHECK_ALL:-0}" = 1 ] && echo --all)) ;;
         adapters)
             # the selected adapters over this job's library (tools/ops/adapter_tests_job.sh: every one at once): the
@@ -765,14 +958,17 @@ run_unit() {
             # replays the cases of CASE_UNITS (the rebuilt units and those reaching them) and the changed records,
             # another adapter the cases of the forms its changed files read; main, release and a box with no record:
             # every case. A scope that cannot be computed is no scope: every case, said in the log
+            # (audit w679a: --reference, the table's library-bytes.json: the C runner's own files and records are read
+            # against the evidence's whole replay too, the reference its units were decided against)
             cmd=(bash -c 'cases=""
                  if python3 tools/ops/check_tiers.py cases --sha "$0" ${1:+--since "$1"} --tier "$2" --adapters "$3" \
-                        --units "${9:-none}" --out-dir "$5"; then cases=$5
+                        --units "${9:-none}" --out-dir "$5" --reference "${11}"; then cases=$5
                  else echo "the case scope failed: every adapter replays every case"; fi
                  exec env MOJOLEARN_RESULTS_DIR="$6" AT_ADAPTERS="$3" AT_LIB_DIR="$7" AT_CASES_DIR="$cases" \
-                     MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" bash tools/ops/adapter_tests_job.sh' \
+                     MOJOLEARN_VERIFY_UNITS="$4" MOJOLEARN_VERIFY_STRICT="$8" CAPI_SMOKE_JOBS="${10}" \
+                     bash tools/ops/adapter_tests_job.sh' \
                  "$SHA" "$SINCE" "$TIER" "$ADAPTERS_SEL" "$VERIFY_UNITS" "$RES/tiers/cases" "$RES/adapters" "$LINK_LIB_DIR" \
-                 "$VERIFY_STRICT" "$CASE_UNITS") ;;
+                 "$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;
         libcore-cpu)
             # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
             # lock for it), then the linked checks within this unit's reservation
@@ -804,8 +1000,19 @@ run_unit() {
                     [ "${#files[@]}" -gt 0 ] || { echo "TOOLS: --filter $4 matches no tool test file" >&2; exit 2; }
                 fi
                 MOJOLEARN_TOOL_TESTS_OUT="$2/tools" MOJOLEARN_TEST_PY="${MOJOLEARN_TEST_PY:-$PWD/.pixi/envs/test/bin/python}" MOJOLEARN_TEST_WORKERS="$3" \
-                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "$CORES" "$FILTER") ;;
+                    bash tools/run_tool_tests.sh "${files[@]}"' "$SRC" "$BASE" "$RES" "${SCHED_UNIT_JOBS:-$CORES}" "$FILTER") ;;
         *) echo "unknown unit $name" >&2; UNIT_PID=''; return 2 ;;
+    esac
+    # THE BOX'S COMPILE CORES (above the plan): the library units' compiles wait for the box's cores, host first; the
+    # GPU-target compile-only units below every check and test (nice 10). What is compiled is unchanged
+    # THE ORDER OF WORK (tools/ops/compile_sched.py ONE TOTAL, audit w670a): 0 the host library, 1 the CPU check programs
+    # (and the test slices beside them, served first through the scheduler's posted want), 2 the GPU-target libraries,
+    # 3 the GPU-target fast check programs
+    case "$name" in
+        lib-cpu|libcore-cpu) cmd=(env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=0 "${cmd[@]}") ;;
+        build-cpu) cmd=(env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=1 "${cmd[@]}") ;;
+        fastlib-*) cmd=(nice -n 10 env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=2 "${cmd[@]}") ;;
+        fastchecks-*) cmd=(nice -n 10 env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=3 "${cmd[@]}") ;;
     esac
     rm -f "$RES/rc/$name"
     (
@@ -819,6 +1026,47 @@ run_unit() {
 # not fit WAITS for memory, it never ends the job unrun) ----
 . "$TOOLS/tools/ops/box_mem_sched.sh"
 SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
+# THE CORES OF A UNIT (box_mem_sched.sh header, lane w670; ONE TOTAL, audit w670a): the compiles holding one of the
+# box's compile slots (the libraries' and the check programs', THE BOX'S COMPILE CORES above) are counted with the
+# units' dealt cores, and the units waiting for cores post their need there
+SCHED_SLOTS_DIR=$SLOTS_DIR; SCHED_BUSY_LOG="$RES/busy_reasons.tsv"
+# THE UNITS' RECORDED SECONDS (box_mem_sched.sh BACKFILL, lane w670). peaks.tsv's rows are "class, kB, wall seconds,
+# tasks, cores dealt" (below, after sched_loop; the first two columns are what they were, so every reader of them reads
+# on). Per class, of its last three rows with seconds: the longest and the shortest seconds per task (a check slice's
+# tasks are its checks; every other unit is one task). Read once here, one awk; restored to a new box with peaks.tsv
+# by tools/cpu_central.sh up. A class with no such row has no recorded seconds: its units are never backfilled and
+# a running one makes the ends unknown (the rule before)
+declare -A UNIT_SECS_MAX=() UNIT_SECS_MIN=()
+load_unit_seconds() {  # <peaks.tsv>: UNIT_SECS_MAX / UNIT_SECS_MIN per class (seconds per task, whole, at least 1)
+    local c smax smin
+    while IFS=$'\t' read -r c smax smin; do
+        UNIT_SECS_MAX[$c]=$smax; UNIT_SECS_MIN[$c]=$smin
+    done < <(awk -F'\t' '$3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $4 > 0 {k = $1; n[k]++; v[k, n[k] % 3] = $3 / $4}
+        END {for (k in n) {hi = 0; lo = -1
+                 for (i = 0; i < 3; i++) if ((k, i) in v) {if (v[k, i] > hi) hi = v[k, i]; if (lo < 0 || v[k, i] < lo) lo = v[k, i]}
+                 printf "%s\t%d\t%d\n", k, (hi < 1 ? 1 : hi + 0.999), (lo < 1 ? 1 : lo)}}' "$1" 2> /dev/null)
+}
+load_unit_seconds "$BASE/peaks.tsv"
+sched_unit_seconds() {  # <name> <class>: SCHED_SECS (the longest recorded), SCHED_SECS_MIN (the shortest), or empty
+    local t=()
+    SCHED_SECS=''; SCHED_SECS_MIN=''
+    [ -n "${UNIT_SECS_MAX[$2]:-}" ] || return 0
+    case "$1" in
+        shard-*) read -r -a t < "$RES/plan/$1.tasks" 2> /dev/null; [ ${#t[@]} -gt 0 ] || return 0 ;;
+        *) t=(one) ;;
+    esac
+    SCHED_SECS=$(( ${UNIT_SECS_MAX[$2]} * ${#t[@]} )); SCHED_SECS_MIN=$(( ${UNIT_SECS_MIN[$2]:-${UNIT_SECS_MAX[$2]}} * ${#t[@]} ))
+}
+peaks_row() {  # <unit> <kB> <seconds>: the unit's row of the measured peaks (after sched_loop: THE UNITS' RECORDED
+    # SECONDS), appended as it ends to this job's peaks.tsv and the box's; one row per finished unit
+    local name=$1 kb=$2 secs=$3 tasks=1 class
+    [[ "$kb" =~ ^[0-9]+$ ]] && [ "$kb" -gt 0 ] || return 0
+    [[ "$secs" =~ ^[0-9]+$ ]] && [ "$secs" -gt 0 ] || secs=-
+    case "$name" in shard-*) tasks=$(wc -w < "$RES/plan/$name.tasks" 2> /dev/null | tr -d ' '); [[ "$tasks" =~ ^[1-9][0-9]*$ ]] || secs=- ;; esac
+    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; fastlib-*) class=fastlib ;; fastchecks-*) class=fastchecks ;; *) class=$name ;; esac
+    printf '%s\t%s\t%s\t%s\t%s\n' "$class" "$kb" "$secs" "${tasks:-1}" "$(cat "$RES/dealt/$name" 2> /dev/null || echo -)" >> "$RES/peaks.tsv"
+    ( flock 9; tail -n 1 "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
+}
 bytes_replan() {  # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (header): called once, when lib-cpu passed
     local before after
     [ -s "$LINK_LIB_DIR/built-bytes.json" ] || { say "no record of the built library's bytes ($LINK_LIB_DIR/built-bytes.json; logs/lib-cpu.log): every row is decided by its key"; return 0; }
@@ -848,7 +1096,16 @@ bytes_replan() {  # THE SECOND PLAN, BY THE BUILT LIBRARY'S BYTES (header): call
     fi
 }
 sched_on_done() {  # <name> <rc>: the check slices are queued first once the build passes and the link unit is done
-    local name=$1 rc=$2 n s est i lines u built_units
+    local name=$1 rc=$2 n s est i lines u built_units ad_n kb secs
+    # what the unit was dealt and what it measured (THE CORES OF A UNIT; the rows peaks.tsv keeps below): one read of
+    # its /usr/bin/time report, once per finished unit
+    if [ -f "$RES/time/$name.txt" ]; then
+        read -r kb secs < <(awk -F': ' '/Maximum resident set size/ {k = $2} /Elapsed \(wall clock\)/ {n = split($2, p, ":"); s = 0
+            for (i = 1; i <= n; i++) s = s * 60 + p[i]; e = int(s + 0.5)} END {print k + 0, e + 0}' "$RES/time/$name.txt" 2> /dev/null)
+        say "measured $name: $(cat "$RES/dealt/$name" 2> /dev/null || echo '?') core(s) dealt; largest process $(( ${kb:-0} / 1024 )) MB (one compiler's peak for a compile unit); ${secs:-?} s"
+        peaks_row "$name" "${kb:-0}" "${secs:-0}"
+    fi
+    [ "$name" != adapters ] || capi_stop_tick end   # (THE C REPLAY'S STOP LINES AT ONCE: the last ones)
     if [ "$name" = lib-cpu ]; then
         # THE COMPILATION BOARD of this library build (tools/ops/compile_board.py, lane w57-board): one table per build,
         # read from the stage's own log, its /usr/bin/time report and the busy cores so far; stored with the job's
@@ -898,10 +1155,14 @@ sched_on_done() {  # <name> <rc>: the check slices are queued first once the bui
                 VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""
             fi
             lines=()
-            [ -z "$LINK_UNIT" ] || lines+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
-            [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK")
+            [ -z "$LINK_UNIT" ] || lines+=("$LINK_LINE")
+            # (the adapters run every selected adapter at once, adapter_tests_job.sh; THE C REPLAY'S PARTS SIDE BY SIDE,
+            # lane w679: the C runner's parts run as many processes at once as the unit is dealt, so the unit is `each=`
+            # the box's cores over ONE part process's peak, AD_PEAK, and its dealt count reaches the runner as
+            # CAPI_SMOKE_JOBS: it starts when one part fits and takes the cores the compiles leave)
+            [ -z "$ADAPTERS_SEL" ] || lines+=("adapters	adapters	$AD_PEAK	each=$CORES")
             [ ${#lines[@]} -eq 0 ] || sched_front "${lines[@]}"
-            say "library ready (units rebuilt and reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
+            say "library ready (libraries whose code changed against the evidence, and the units reaching them: ${CASE_UNITS:-?}): ${LINK_UNIT:-no linked checks}; adapters ${ADAPTERS_SEL:-none} with the verify lanes of units ${VERIFY_UNITS:-none}, the verify refusals and the tamper check"
         else
             say "the library did not build (rc $rc): the linked checks and the adapters are not run"
             mkdir -p "$RES/notrun"
@@ -986,8 +1247,60 @@ active_slices() {  # slices queued or running
     for l in "${!SCHED_PID[@]}"; do case "$l" in shard-*) n=$(( n + 1 )) ;; esac; done
     echo "$n"
 }
+# THE CHECK PROGRAMS IN THE PLAN, AS THEIR PLANS ARE WRITTEN (audit w670a; tools/ops/compile_sched.py). Each program
+# set's build writes its plan (native_testsuite.sh: logs/testsuite-plan-<column>.txt, the `group`, `single`, `cost` and
+# `est` lines) minutes into the job; when a new one appears the job plans again: the library builds not finished yet
+# (every unit counted, an upper bound), the program sets planned so far (a program the cache holds is counted too: an
+# upper bound) and the tier's test seconds, on this box's cores in THE ORDER OF WORK, and raises its cap to that from
+# now (the queue raises a cap, never lowers it). Round 6 kept its 178 minutes while its 65 programs needed hours. One
+# Python run per new plan file (at most three a job); the PLAN lines, with THE BOXES, go to the log.
+PROG_PLANS_SEEN=""; RECORDS_AT=$(date +%s)
+replan_programs() {
+    local f t got="" specs=() builds=() i cap need
+    f="$RES/native/logs/testsuite-plan-cpu.txt"
+    [ ! -s "$f" ] || { specs+=(--programs "host:$f"); got+=" host"; }
+    for t in ${FAST_PROGS[@]+"${FAST_PROGS[@]}"}; do
+        f="$RES/fast-checks/$t/logs/testsuite-plan-gpu.txt"
+        [ ! -s "$f" ] || { specs+=(--programs "$t:$f"); got+=" $t"; }
+    done
+    [ -n "$got" ] && [ "$got" != "$PROG_PLANS_SEEN" ] || return 0
+    PROG_PLANS_SEEN=$got
+    for (( i = 0; i < ${#PLAN_BUILD_UNITS[@]}; i++ )); do
+        [ -f "$RES/rc/${PLAN_BUILD_UNITS[$i]}" ] || builds+=("${PLAN_BUILDS[$(( 2 * i ))]}" "${PLAN_BUILDS[$(( 2 * i + 1 ))]}")
+    done
+    python3 tools/ops/compile_sched.py plan --cores "$CORES" ${builds[@]+"${builds[@]}"} --tests-s "$PLAN_TESTS_S" --staging-s 0 \
+        "${specs[@]}" ${PLAN_RECORD[@]+"${PLAN_RECORD[@]}"} --history "$BASE/compile_history.tsv" \
+        --units-map tools/ops/capi_units.json > "$RES/logs/plan-programs.log" 2>&1 \
+        || { say "the plan with the check programs failed (logs/plan-programs.log): the cap stays $CAP_WRITTEN min"; return 0; }
+    grep '^PLAN ' "$RES/logs/plan-programs.log" | while IFS= read -r l; do say "replan:${got}: $l"; done
+    cap=$(sed -n 's/^CAP \([0-9][0-9]*\)$/\1/p' "$RES/logs/plan-programs.log" | tail -n 1)
+    [[ "${cap:-}" =~ ^[0-9]+$ ]] && [ -n "${GQ_JOB_DIR:-}" ] && [ -d "$GQ_JOB_DIR" ] || return 0
+    need=$(( ( $(date +%s) - START ) / 60 + cap ))
+    [ "$need" -gt "$CAP_WRITTEN" ] || return 0
+    echo "$need" > "$GQ_JOB_DIR/cap_min"; CAP_WRITTEN=$need
+    say "cap from the plan with the check programs (${got# }): $need min from the start$([ "$need" -le "${GQ_PLAN_MAX_CAP_MIN:-720}" ] || echo ", over the queue's plan_max_cap ${GQ_PLAN_MAX_CAP_MIN:-720} min: the job may be cut there; THE BOXES above say how many boxes to rent")"
+}
+# THE C REPLAY'S STOP LINES AT ONCE (lane w679; round 6: the estimator smoke's SIGSEGV was seen only in the adapters'
+# log after the job). While the adapters unit runs (and once when it ends), every new CAPI_SMOKE_STOP line of its C log
+# (tools/ops/capi_smoke.sh prints a failed part's last lines as the part ends) goes into this job's own log, the rest of
+# the job going on. One grep of one log every scheduler turn, only while that unit runs
+CAPI_STOP_SEEN=0
+capi_stop_tick() {
+    local log="$RES/adapters/logs/c.log" n
+    [ -n "${SCHED_PID[adapters]:-}" ] || [ "${1:-}" = end ] || return 0
+    [ -f "$log" ] || return 0
+    n=$(grep -c -a '^CAPI_SMOKE_STOP: ' "$log" 2> /dev/null)
+    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt "$CAPI_STOP_SEEN" ] || return 0
+    grep -a '^CAPI_SMOKE_STOP: ' "$log" | sed -n "$(( CAPI_STOP_SEEN + 1 )),${n}p" | cut -c1-300 \
+        | while IFS= read -r l; do say "C REPLAY ${l}"; done
+    CAPI_STOP_SEEN=$n
+}
 sched_on_tick() {
     disk_tick
+    capi_stop_tick
+    replan_programs
+    # (WHAT A KILLED JOB KEEPS: the records into the results every ten minutes, for the periodic uploads)
+    if [ $(( $(date +%s) - RECORDS_AT )) -ge 600 ]; then keep_records; RECORDS_AT=$(date +%s); fi
     [ -z "${SCHED_PID[lib-cpu]:-}" ] || lib_red_scan   # THE LIBRARY IS RED, as soon as a unit failed
     local total=0 total_lib=0 running=0 free names=()
     [ -s "$READY" ] && total=$(( $(wc -l < "$READY") ))   # arithmetic: a wc that pads its count still gives a bare number
@@ -1016,12 +1329,13 @@ SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 # the plan: every unit with its estimate (measured on this box, else the default) against the shared budget
 sum=0
 for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
-    IFS=$'\t' read -r name class est _lock <<< "$line"; sum=$(( sum + est ))
-    say "plan unit $name: estimate $(sched_gib "$est") GiB ($(peak_src "$class"))"
+    IFS=$'\t' read -r name class est spec <<< "$line"; sum=$(( sum + est ))
+    spec=${spec//	/ }
+    say "plan unit $name: estimate $(sched_gib "$est") GiB$([[ " $spec " == *" each="* ]] && echo ' per job') ($(peak_src "$class")); cores: ${spec:-1}; recorded seconds: ${UNIT_SECS_MIN[$class]:-none}${UNIT_SECS_MAX[$class]:+ to ${UNIT_SECS_MAX[$class]}}"
 done
 say "PARALLEL PLAN: ${#QUEUE[@]} units now$([ "$DO_NATIVE" = 1 ] && echo " + check slices as their programs are built, on the cores the compiles leave"), estimates sum $(sched_gib "$sum") GiB;" \
     "memory budget $(sched_gib "$BUDGET_KB") GiB of $(sched_gib "$TOTAL_KB") shared by every job on the box; $CORES cores." \
-    "Units start as memory frees (waiting, never skipped); busy cores of total every minute with the reason when below 80%"
+    "Units start as memory and cores free (waiting, never skipped; a smaller unit backfills memory held for a waiting one only when it ends first: tools/ops/box_mem_sched.sh BACKFILL); busy cores of total every minute with each waiting unit's reason when below 80%"
 sched_loop
 
 # ---- THE PRE-FREEZE GPU PASS's LIBRARIES (CPU_CHECK_FAST_PASS=1; header, audit w503a) ----
@@ -1071,19 +1385,42 @@ fi
 kill "$SAMPLER" 2> /dev/null
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
+# (lane w670: mean and minimum busy cores of total, the longest stretch below 80 percent and the cause its minute reports
+# gave; tools/ops/box_mem_sched.sh sched_busy_report, read once here)
+BUSY_REPORT=$(sched_busy_report "$RES/busy_cores.txt" "$RES/busy_reasons.tsv" "$CORES")
+say "$BUSY_REPORT"
 
 # ---- measured peaks for the next job on this box (largest process of each unit, kB) ----
-for t in "$RES"/time/*.txt; do
-    [ -f "$t" ] || continue
-    name=$(basename "$t" .txt); kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$t")
-    [[ "$kb" =~ ^[0-9]+$ ]] || continue
-    case "$name" in shard-*) class=check ;; tools) class=tool-test-file ;; fastlib-*) class=fastlib ;; fastchecks-*) class=fastchecks ;; *) class=$name ;; esac
-    printf '%s\t%s\n' "$class" "$kb"
-done > "$RES/peaks.tsv"
-( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
-# the library units' compile history (THE MEASURED PEAKS OF THE LIBRARY UNITS ON A NEW BOX, above) leaves the box with
-# the results, so `tools/cpu_central.sh up` brings it back to the next box
-[ ! -s "$MOJOLEARN_COMPILE_HISTORY" ] || cp "$MOJOLEARN_COMPILE_HISTORY" "$RES/compile_history.tsv"
+# The peak is the LARGEST ONE PROCESS of the unit's tree (/usr/bin/time's maximum resident set size), never the sum: for
+# a compile unit that is one compiler's peak (a linked compile for link-cpu, the largest program for build-cpu and
+# fastchecks-<t>, whose own gates then reserve each program's measured peak), which carries to a box of another size
+# as it is. THE UNITS' RECORDED SECONDS (lane w670; box_mem_sched.sh BACKFILL): each row also keeps the unit's wall
+# seconds, its tasks (a check slice's checks; 1 for every other unit) and the cores it was dealt ("-" when unknown).
+# WRITTEN AS EACH UNIT ENDS (audit w670a: peaks_row from sched_on_done, into $RES/peaks.tsv and the box's), so a job
+# stopped at its cap keeps the rows of the units it finished (round 6: link-cpu's measured peak was never written, and
+# the next box would have reserved its 32 x 3000 MB default again); nothing more here.
+# the library units' compile history (THE MEASURED PEAKS OF THE LIBRARY UNITS ON A NEW BOX, above) and the record of
+# the check programs' compiles (audit w670a: THE CHECK PROGRAMS' MEMORY ON A NEW BOX, and the program dealing that
+# keeps their keys, native_testsuite_groups.py THE DEALING HOLDS) leave the box with the results, so
+# `tools/cpu_central.sh up` brings them back to the next box (keep_records, the same on TERM)
+keep_records
+# THE STAGING THE PLAN COUNTS (above the plan): this job's measured staging of its library builds into
+# $BASE/plan_staging_s ("<seconds before the plan> <seconds after it to the first compile>"), the longest of its builds:
+# the store's keys and fetch (unit_store.py's summary line) and capi_split's prepare (its wall line). Written only when
+# a library build said both; kept with the results so the next box's `up` can bring it back
+post_s=0
+for f in "$RES"/logs/lib-cpu.log "$RES"/logs/libcore-cpu.log "$RES"/logs/fastlib-*.log; do
+    [ -f "$f" ] || continue
+    kf=$(sed -n 's/^unit_store: .*: fetched [0-9]* ([0-9.]* MB, \([0-9]*\) s), .*; keys \([0-9]*\) s; total .*/\1 \2/p' "$f" | tail -n 1)
+    pr=$(sed -n 's/^capi_split: wall=[0-9]*s prepare=\([0-9]*\)s .*/\1/p' "$f" | tail -n 1)
+    [ -n "$kf" ] || continue
+    s=$(( ${kf% *} + ${kf#* } + ${pr:-0} ))
+    [ "$s" -le "$post_s" ] || post_s=$s
+done
+if [ "$post_s" -gt 0 ]; then
+    echo "${PLAN_AT:-0} $post_s" > "$BASE/plan_staging_s"; cp "$BASE/plan_staging_s" "$RES/plan_staging_s"
+    say "staging measured for the next plan: ${PLAN_AT:-0} s before the plan, $post_s s after it to the first compile ($BASE/plan_staging_s)"
+fi
 
 # ---- THE EVIDENCE TABLE's update: the rows this job really ran, nothing else; the last sha of every check not run ----
 if [ "$TIER" != suite ] && [ "$TIER" != compile ]; then
@@ -1345,14 +1682,15 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
         if [ -s "$EV/plan.txt" ]; then grep -h -E '^EVIDENCE (PLAN|tree-hash|built bytes)' "$EV/plan.txt" | sed 's/^/- /'
         else echo "- no evidence plan (logs/keys.log, logs/evidence-plan.log): every considered row ran"; fi
         echo "- $(grep -m 1 '^verdict_table update' "$RES/logs/evidence-update.log" 2> /dev/null || echo 'the evidence table was not updated')"
-        echo "- library: the C runner's case scope (the units rebuilt and the units reaching them)" \
+        echo "- library: the C runner's case scope (the libraries whose code changed against the evidence's library and the units reaching them)" \
              "$( { tr -d '\n' < "$LINK_LIB_DIR/changed-units.txt"; } 2> /dev/null || echo '-')"
         # (the braces: a missing file's redirect error went to the job log, cpc1-0001 line 1147; lane w590)
     fi
     cat "$RES/tool-notes.txt"
     echo "- busy cores of $CORES: $BUSY (sampled every 60 s); wall ${WALL}s"
+    echo "- $BUSY_REPORT (busy_reasons.tsv: every minute report's busy cores and cause)"
     echo "- disk: $(disk_free_gib) GiB free at the end; $(unit_store_note)"
-    echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB of $(( TOTAL_KB / GIB )), one ledger shared by every job on the box; a unit waits for memory, never skipped), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
+    echo "- parallel plan: units admitted by memory (budget $(( BUDGET_KB / GIB )) GiB, 85% of the allocation's $(( TOTAL_KB / GIB )) GiB, one ledger shared by every job on the box; a unit waits for memory, never skipped; a smaller one backfills memory held for a waiting one only when it ends first) and by cores (each unit dealt its cores from the free ones, the library's compile slots counted: dealt/), estimates from measured peaks ($BASE/peaks.tsv; this job's in peaks.tsv)"
     # the CPU model beside the box (AGENTS.md part 3 "Times are compared only on the same box": the jobs' times are read
     # side by side; before, only tools/cpu_central.sh up's log named the model), and the RunPod flavor the box was rented
     # as (CPU_BOX_FLAVOR, passed by tools/cpu_central.sh check from the box's state: the picker falls back from cpu5m
@@ -1366,6 +1704,16 @@ part_verdict() {  # <total or ""> <failed> <not run>: green | red: ... | not in 
     echo
     echo "## not run"
     if [ ${#NOTRUN_WHY[@]} -eq 0 ]; then echo "none"; else for l in "${NOTRUN_WHY[@]}"; do echo "$l"; done; fi
+    # THE STAGES' TABLE (lane w679; tools/ops/compile_sched.py stages): each stage's expected end from this job's plans
+    # (the library builds and the check programs: plan.log, plan-programs.log; the tests: the last evidence plan's
+    # seconds) beside its actual end, the same table `compile_sched.py plan --explain` prints before a box is rented
+    echo
+    echo "## stages: expected and actual end, minutes after the job's start"
+    ev_log="$RES/logs/evidence-plan-bytes.log"; [ -s "$ev_log" ] || ev_log="$RES/logs/evidence-plan.log"
+    python3 "$TOOLS/tools/ops/compile_sched.py" stages --plan "$RES/logs/plan.log" --plan "$RES/logs/plan-programs.log" \
+        --evidence "$ev_log" --rc-dir "$RES/rc" --start "$START" --plan-at "${PLAN_AT:-0}" 2>&1 \
+        || echo "(the stages' table was not written)"
+    echo "- the library step's own sub-steps: $(grep -a -m 1 '^check_tiers lib: TIMES ' "$RES/logs/lib-cpu.log" 2> /dev/null | cut -c1-300 || echo '-')"
     if [ -s "$RES/tiers/last.txt" ]; then
         # staleness made visible (Andrew, 2026-12-12): every check this job did not really run, with the sha it last
         # really ran at; the whole list in tiers/last.txt
@@ -1386,7 +1734,9 @@ fi
 # each, so R's 930 failures and the C smoke's were unnamed; tools/ops/capi_release_build_job.sh pins the same paths)
 printf '%s\n' 'tiers/*' 'verdict-table/*' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 # THE UNIT LOGS (header) whole, and the library units' compile history (lane w590)
-printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' >> "$RES/persist-keep.txt"
+printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' 'plan_staging_s' >> "$RES/persist-keep.txt"
+# the minute records of busy cores and their causes, and each unit's dealt cores (lane w670: the summary's busy line)
+printf '%s\n' 'busy_reasons.tsv' 'busy_cores.txt' 'dealt/*' 'peaks.tsv' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay
 cd / || true
 ( flock 9; git -C "$SRC" worktree remove --force "$WT" ) 9> "$BASE/src.lock" > /dev/null 2>&1 || true

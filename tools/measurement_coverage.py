@@ -207,6 +207,10 @@ INDIRECT = {
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
 #: Andrew 2026-10-22: every exposed API is measured "if appropriate"; these are the ones where it is not.
 NOT_MEASURED = (
+    # lane w630 (task L7): the native AnnData-compatible container read_h5ad returns and write_h5ad takes: a pure
+    # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
+    # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
+    ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)
@@ -335,7 +339,8 @@ NOT_MEASURED = (
        "rv_continuous method) on the one tail body (core/tails_d64.mojo), timed inside the lanes whose p-values it "
        "computes")
       for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
-      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf")],
+      # (audit w656a: logcdf and logsf, the same body's log tails)
+      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
@@ -459,6 +464,8 @@ NOT_MEASURED = (
     ("mojolearn.linear_model.lasso_path", "the warm-started coordinate-descent path LassoCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.linear_model.enet_path", "the warm-started coordinate-descent path ElasticNetCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.isotonic.isotonic_regression", "scikit-learn's function form of IsotonicRegression: one run of that estimator's body, timed by its lane"),
+    # lane w641 (SciPy alignment, T1): SciPy's name for the same body
+    ("mojolearn.optimize.isotonic_regression", "SciPy's function form (scipy.optimize.isotonic_regression) on IsotonicRegression's body, timed by that estimator's lane"),
     ("mojolearn.isotonic.check_increasing", "the exact Spearman sign and rank sums IsotonicRegression(increasing='auto') takes (one radix sort and block folds); a bool, no peer races it"),
     ("mojolearn.svm.l1_min_c", "a closed-form bound: one coded X'y pass (x_linear/path_sums.mojo), the decision's row cost; a scalar, no array result to race"),
     ("mojolearn.LarsCV", "a composition of timed bodies: one Lars path per split and the refit (Lars' lane), the residue sums of each step (x_linear/path_sums.mojo: the linear decision every regressor lane times)"),
@@ -514,6 +521,9 @@ API_NOT_MEASURED = (
     ("mojolearn.resident_*", "the caller-held device scope's open / close / stats: handles, no compute of their own; "
                              "its effect shows in the estimators' rows run inside a scope"),
     ("mojolearn.array_astype", "a host dtype conversion of an Array; the board never times a CPU route (AGENTS.md)"),
+    # lane w682a: torch.nn.init's functions (core/schema/functions/nn_init.json, training/nn_init_run.mojo)
+    ("mojolearn.nn.init.*", "parameter initialisation, once per tensor before training: one draw of the Generator's "
+     "stream (the body Generator.uniform / normal runs), a fill, or one small QR; no algorithm to race"),
     ("mojolearn.array_reduce", "a host reduction of an Array (min / max / sum / argmax); the board never times a "
                                "CPU route (AGENTS.md)"),
     # lane w530-t20 (2026-12-22): numpy's plain-array order statistics and running sums, the plain-array forms of the
@@ -632,7 +642,7 @@ API_NOT_MEASURED = (
     ("mojolearn.lowbit.Int8Weight", "a weight wrapper record (checks and fields); no compute"),
     ("mojolearn.lowbit.format_of", "a getter of a weight dict's stored format; no array compute"),
     ("mojolearn.lowbit.is_packed", "a dtype check of one value; no compute"),
-    ("mojolearn.*.has_*", "a capability getter; no compute"),
+    # (the "mojolearn.*.has_*" row left with linalg.has_bf16, lane w641: it is linalg.profile().has_bf16 now)
     ("mojolearn.ops.BatchSource.seal", "writes the content digests of a shard directory's index once (disk-bound "
                                        "setup of a training position); no model compute"),
     ("mojolearn.ops.gradcheck", "checks a custom op's backward against finite differences: a testing tool, never "
@@ -644,8 +654,8 @@ API_NOT_MEASURED = (
     ("mojolearn.numeric_mode", "getter; no compute"),
     ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
     ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
-    ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
-                                "for same-bits work only); the board plans NVIDIA and AMD, where these refuse"),
+    # (lane w641, 2026-12-23: the row "mojolearn.linalg_fast.*" is gone with the module, decision D5: its kernels serve
+    # linalg.to_bf16 / from_bf16 / matmul_bf16 in the fast Apple library, which keep their own rows)
     ("mojolearn.*Tokenizer.from_*", "a constructor from vocabulary files or token bytes (disk-bound load); the "
                                     "tokenizer's compute is algos/bpe-encode"),
     ("mojolearn.NonlinearMixedEffects.from_nmtran", "a constructor from an NM-TRAN control stream (text parse); the "
@@ -776,8 +786,8 @@ def api_inventory(root=REPO):
     One function served under two paths (the same name, doc and signature; there were such twins until lane w520-d1
     deleted them, plan NO_DUPLICATES T1, T4) is ONE public name: the first path in the JSON is its row
     and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
-    2026-12-08). Same-named functions whose doc or signature differ (linalg.to_bf16 and
-    linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
+    2026-12-08). Same-named functions whose doc or signature differ (resample.bootstrap and
+    parallel_classical.bootstrap) stay separate rows."""
     with open(Path(root, API_JSON)) as fh:
         doc = json.load(fh)
     rows, groups, served = {}, [], {}

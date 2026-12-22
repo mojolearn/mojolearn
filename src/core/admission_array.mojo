@@ -54,6 +54,24 @@ THE RULE (`admission_array`; Python's `_array_in` / `_to_numpy`, its order of ch
      float32 (one pass in place of numpy's float64 copy and the door's cast).
   6. a converted value the argument still does not take is refused in Python's words naming what it takes.
 
+THE WRITE-BACK (lane w682c, 2026-12-23; `admission_write_back`): an array the call WRITES in place (a function's
+"inplace" array: nn.init's tensor, clip_grad_norm_'s gradients, an out=; a method's INOUT block array: an optimizer's
+parameters and gradients) that rule 2 could not take by pointer for its LAYOUT alone (a strided view, negative
+strides, the other byte order, a column-major array of rank 3 or more) is admitted in its own dtype into the private
+C-order copy as any array is (`values_in` False for an array the call writes whole and never reads: the copy is only
+allocated), the call works on the copy, and after the call SUCCEEDED the copy is written back once into the caller's
+memory through the descriptor's byte strides and byte order: the inverse of `_convert` for a copy of the caller's own
+dtype (one raw word an element, so it is exact), row tasks over the host's cores. A refused or failing call writes
+nothing back: the caller's array is as it was. Refused in words before anything is read (`admission_writable_refusal`):
+a broadcast view (a zero stride along an axis of more than one element: its elements share memory, as NumPy refuses a
+write to a broadcast array), a view whose elements overlap (audit w682d: an as_strided stride smaller than what the
+axes below it span), two planes (MOJOLEARN_STRIDED_IMAG_PLANE) and Rata Die ticks (their copy is not the caller's
+words). The caller refuses an array the admission converted to ANOTHER dtype (its values could not be written back as
+they were read). Audit w682d: two in-place arrays of one call that share memory are refused when either is written
+back from a private copy (`admission_byte_span`; core/function_call.mojo `_written_alias_refusal`,
+`_cast_alias_refusal`): the answer would depend on the write-back order. Two written directly stay the caller's to
+keep apart, as before.
+
 CARE: once per array per public call, never inside a member loop. A dense array of an accepted dtype pays the
 descriptor read and the layout test (a handful of compares) and no copy, as the adapter's pointer path did. A converted
 array pays ONE pass, split into contiguous row tasks over the host's cores (core/host_predict_threads.mojo, its grain
@@ -99,6 +117,10 @@ comptime ADMIT_STRIDED_INT_NA = 4
 #: word 4 (lane core-forms, B7; capi MOJOLEARN_STRIDED_IMAG_PLANE): a C64 / C128 array given as TWO PLANES, `data` the
 #: real one and word 5 the imaginary one's address (0: all zero), the strides those of one part (`_admit_imag_plane`)
 comptime ADMIT_STRIDED_IMAG_PLANE = 8
+#: word 4 (lane w701), the core's own mark, never a caller's word: a host DLPack tensor its producer marked READ_ONLY
+#: (core/dlpack_in.mojo `dlpack_describe`). Every reader takes the array as before; an array the call WRITES in place is
+#: refused (`admission_writable_refusal`), so the tensor's memory is never written
+comptime ADMIT_STRIDED_READ_ONLY = 16
 #: R's NA_integer_ / NA_LOGICAL: INT32_MIN
 comptime _INT_NA = Int32(-2147483647) - Int32(1)
 #: bit64::integer64's NA: INT64_MIN (read with ADMIT_STRIDED_INT_NA on an I64 array)
@@ -848,6 +870,154 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     _ = bad
 
 
+@always_inline
+def _store_unaligned(address: Int, width: Int, value: UInt64):
+    """The low `width` bytes of `value` at `address`, which may sit at any byte (a caller's strided view): one typed
+    unaligned store (the write-back's `_store`)."""
+    if width == 8:
+        MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address).unsafe_store[alignment=1](0, value)
+    elif width == 4:
+        MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address).unsafe_store[alignment=1](
+            0, UInt32(value & UInt64(0xFFFFFFFF)))
+    elif width == 2:
+        MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=address).unsafe_store[alignment=1](
+            0, UInt16(value & UInt64(0xFFFF)))
+    else:
+        MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)[] = UInt8(value & UInt64(0xFF))
+
+
+@always_inline
+def _put_back(src: Int, dst: Int, item: Int, part: Int, swap: Bool):
+    """One element of the C-order copy at `src` into the caller's element at `dst`, in the caller's byte order: the
+    raw word (the copy holds the caller's dtype), its bytes reversed with `swap` (a big-endian read of the native word,
+    `_load`, stored natively), a complex element's two parts (`part` bytes each) each on its own."""
+    if part == item:
+        _store_unaligned(dst, item, _load(src, item, swap))
+        return
+    _store_unaligned(dst, part, _load(src, part, swap))
+    _store_unaligned(dst + part, part, _load(src + part, part, swap))
+
+
+def admission_writable_refusal(desc: Int) -> String:
+    """Lane w682c (module note, THE WRITE-BACK): "" when the described array at `desc` can be written in place (by
+    pointer, or through its copy written back after the call), else the reason in words, for the caller's refusal
+    ("<argument> is written in place " + it): a zero stride along an axis of more than one element (a broadcast view:
+    writing one element writes them all), two planes, Rata Die ticks, a DLPack tensor marked read-only (lane w701: a
+    function's in-place array carries no MOJOLEARN_ARRAY_INOUT, so the direct form's own refusal never saw it). Reads
+    the descriptor's words only, never an element. Once per in-place described array per call, before its admission."""
+    var words = _WordsP(unsafe_from_address=desc)
+    var rank = Int(words[2])
+    var flags = Int(words[4])
+    if (flags & ADMIT_STRIDED_READ_ONLY) != 0:
+        return String("and is a DLPack tensor its producer marked read-only: give a writable array")
+    if (flags & ADMIT_STRIDED_IMAG_PLANE) != 0:
+        return String("and is given as two planes (MOJOLEARN_STRIDED_IMAG_PLANE): give it as one array of complex "
+                      + "elements")
+    if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
+        return String("and holds Rata Die ticks (MOJOLEARN_STRIDED_EPOCH_RATA_DIE): give it in 1970 ticks")
+    var axes = min(max(rank, 0), 8)
+    for axis in range(axes):  # small-loop(the array's axes: at most 8)
+        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) == 0:
+            return ("and is a broadcast view: axis " + String(axis) + " has stride 0, so its "
+                    + String(Int(words[6 + axis])) + " elements share one memory place; give it as an array with "
+                    + "memory of its own")
+    # audit w682d: elements that OVERLAP in memory (an as_strided view whose stride is smaller than what the axes below
+    # it span): written back, two elements would write the same bytes and the last one's would be kept. Each axis of
+    # more than one element must step past everything the axes of smaller stride reach (item + sum (e_b - 1) |s_b|,
+    # ties ordered by axis): sufficient for distinct addresses, and every NumPy, Julia, R and MATLAB view that is not
+    # a broadcast passes it. At most 8 x 8 compares of descriptor words, once per in-place described array
+    var item = admission_item_bytes(Int(words[1]))
+    if item > 0:
+        for a in range(axes):  # small-loop(the array's axes: at most 8)
+            var ea = Int(words[6 + a])
+            if ea <= 1:
+                continue
+            var sa = abs(Int(words[14 + a]))
+            var below = item
+            for b in range(axes):  # small-loop(the array's axes: at most 8)
+                var eb = Int(words[6 + b])
+                var sb = abs(Int(words[14 + b]))
+                if b != a and eb > 1 and (sb < sa or (sb == sa and b < a)):
+                    below += (eb - 1) * sb
+            if sa < below:
+                return ("and its elements overlap in memory: axis " + String(a) + " steps " + String(sa)
+                        + " bytes where the axes of smaller stride reach " + String(below) + " bytes; give it as an "
+                        + "array whose elements each have memory of their own")
+    return String("")
+
+
+def admission_byte_span(desc: Int) -> Tuple[Int, Int]:
+    """Audit w682d: the caller's memory a described array reaches: (its lowest byte's address, one past its highest),
+    from the descriptor's words only (element (0, 0, ...) at word 0's address, byte strides of any sign); (0, 0) for
+    an array of no element. Read to refuse two in-place arrays of one call that share memory when one of them is
+    written back from a private copy (core/function_call.mojo `_strided_views`); never per element."""
+    var words = _WordsP(unsafe_from_address=desc)
+    var lo = Int(words[0])
+    var hi = lo + admission_item_bytes(Int(words[1]))
+    for axis in range(min(max(Int(words[2]), 0), 8)):  # small-loop(the array's axes: at most 8)
+        var extent = Int(words[6 + axis])
+        if extent <= 0:
+            return (0, 0)
+        var reach = (extent - 1) * Int(words[14 + axis])
+        if reach < 0:
+            lo += reach
+        else:
+            hi += reach
+    return (lo, hi)
+
+
+def admission_write_back(desc: Int, src: Int):
+    """THE WRITE-BACK (module note): the C-order elements at `src` (the admission's copy of the array the descriptor
+    at `desc` describes, in its own dtype, as the call left them) written into the caller's memory through the
+    descriptor's byte strides (any sign: element (0, 0, ...) at word 0's address) in its byte order (ADMIT_STRIDED_SWAP:
+    each element's bytes reversed, a complex element's two parts each). The inverse of `_convert` for a copy of the
+    caller's own dtype: one raw word an element, so it is exact. Row tasks over the first axis across the host's cores
+    (`_convert`'s split: `host_predict_task_count_work`), each element written on its own, so the split moves no bit.
+    Once per such array, after the call that wrote the copy succeeded (never on a refusal or an error)."""
+    var words = _WordsP(unsafe_from_address=desc)
+    var data = Int(words[0])
+    var source = Int(words[1])
+    var rank = Int(words[2])
+    var swap = (Int(words[4]) & ADMIT_STRIDED_SWAP) != 0
+    var item = admission_item_bytes(source)
+    var part = item // 2 if _kind(source) == _KIND_COMPLEX else item
+    var outer = Int(words[6]) if rank >= 1 else 1
+    var inner = 1
+    for axis in range(1, rank):  # small-loop(the trailing axes)
+        inner *= Int(words[6 + axis])
+    if outer * inner == 0 or item == 0:
+        return
+    var s0 = Int(words[14]) if rank >= 1 else 0
+    var s1 = Int(words[15]) if rank >= 2 else 0
+    # parallel: the first axis's rows across host cores, as the copy was read (`_convert`)
+    var tasks = host_predict_task_count_work(outer, outer * inner * item)
+    var chunk = host_predict_chunk(outer, tasks)
+
+    def _rows(t: Int) {imm desc, imm data, imm src, imm rank, imm swap, imm item, imm part, imm outer, imm inner, imm s0, imm s1, imm chunk}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, outer)
+        var w = _WordsP(unsafe_from_address=desc)
+        for r in range(lo, hi):  # native output marshaling: this task's rows of the first axis
+            var base = data + r * s0
+            var row_src = src + r * inner * item
+            if rank <= 2:
+                for c in range(inner):  # native output marshaling: one row's elements
+                    _put_back(row_src + c * item, base + c * s1, item, part, swap)
+                continue
+            for j in range(inner):  # native output marshaling: one row's elements of a rank-3+ array
+                var rest = j
+                var at = base
+                var axis = rank - 1
+                while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                    var extent = Int(w[6 + axis])
+                    at += (rest % extent) * Int(w[14 + axis])
+                    rest //= extent
+                    axis -= 1
+                _put_back(row_src + j * item, at, item, part, swap)
+
+    host_parallelize(_rows, tasks)
+
+
 def _c_dense(rank: Int, words: _WordsP, item: Int) -> Bool:
     """Every element at its C-order place (python_capi `_contiguity` 'C', extended to any rank: an axis of extent 1
     may have any stride)."""
@@ -1070,13 +1240,16 @@ def _admit_imag_plane(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, 
 
 
 def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to: Bool, final_f32: Bool,
-                    mut held: List[UInt64]) raises -> AdmittedArray:
+                    mut held: List[UInt64], values_in: Bool = True) raises -> AdmittedArray:
     """The array the `mojolearn_strided` descriptor at `desc` describes, admitted for argument `arg` (module note:
     THE RULE): by pointer when the argument takes it as it is, else converted ONCE into `held` (sized here; the caller
     names `held` again after the last read of the answer's address). `accept`: bit 1 << MOJOLEARN_DTYPE_* of the
     dtypes the argument takes as given; `ndims`: bit 1 << rank of its ranks; `integer_to`: integer data goes to int64
     where taken (python_capi's `integer_to`); `final_f32`: the caller casts the answer to float32 next (a member X),
-    so a conversion that would write float64 writes float32."""
+    so a conversion that would write float64 writes float32. `values_in` (lane w682c, THE WRITE-BACK): False for an
+    array the call writes whole and never reads (an "overwrite" in-place array: nn.init's tensor): a copy is sized
+    and no element is converted into it (an uninitialised np.empty's words are never read); one Bool test per
+    converted array, none for an array taken by pointer."""
     if desc == 0:
         raise Error("ValueError: " + arg + ": the array descriptor is NULL")
     var words = _WordsP(unsafe_from_address=desc)
@@ -1236,7 +1409,7 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     var per = admission_datetime_f64_unit_ns(unit, count, arg) if source == ADMIT_DTYPE_DATETIME_F64 else Int64(0)
     held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
     var dst = Int(held.unsafe_ptr())
-    if total > 0:
+    if total > 0 and values_in:
         _convert(desc, data, rank, source, target, swap, unit, count, outer, inner, dst, per, shift, arg)
     return AdmittedArray(dst, rows, cols, target, rank, True)
 

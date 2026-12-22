@@ -6251,6 +6251,11 @@ def predict_capture[capture: Int](
     if capture == PREDICT_CAPTURE_PER_TREE and n_stages != model.size():
         raise Error("predict_capture: a per-tree capture holds one stage per tree (" + String(model.size())
             + "), got " + String(n_stages))
+    # (lane w693) tree t's cursor goes to stage t: fewer stages than trees wrote past `stage` (a whole-model link sent
+    # as one stage did; it is the ordinary predict now, train.mojo `predict_capture_linked_into`)
+    if capture == PREDICT_CAPTURE_STAGED and n_stages < model.size():
+        raise Error("predict_capture: a staged capture holds at least one stage per tree (" + String(model.size())
+            + "), got " + String(n_stages))
     # (w570: the stage pointer under the parameter's origin, as `predict` hands its own above)
     _predict_body[capture](
         model, ctx, n_rows, fold_counts, cindex, cursor, stage.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_stages,

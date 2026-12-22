@@ -141,6 +141,7 @@
     },
     {
       "name": "Embedding",
+      "modules": ["embedding", "nn"],
       "kind": 16,
       "role": "transformer",
       "doc": "Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.",

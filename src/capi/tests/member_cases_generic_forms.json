@@ -10,6 +10,24 @@
           "data": {"dtype": "F32", "data": [1, 1, 1]}}}]},
        {"attribute": "pagerank_", "expect": [{"values": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333], "tolerance": 1e-6, "dtype": "F32"}]}
      ]},
+    {"name": "sparse_pagerank_cycle_csr_int8_values",
+     "fixture": "lane w675a (core/sparse_admit.mojo sparse_data_item, the one rule of a sparse X's values both admissions read): the same directed 3-cycle as a CSR whose values are int8 1, 1, 1 (a width read_h5ad serves as a file stores it; it was refused, 'data is float32, float64, int32 or int64'): cast once to float32, pagerank_ the same three scores 1/3 within 1e-6",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [1, 2, 0]},
+          "data": {"dtype": "I8", "data": [1, 1, 1]}}}]},
+       {"attribute": "pagerank_", "expect": [{"values": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333], "tolerance": 1e-6, "dtype": "F32"}]}
+     ]},
+    {"name": "sparse_pagerank_cycle_csc_float16_values",
+     "fixture": "lane w675a: the same directed 3-cycle as a CSC (edges 0 -> 1, 1 -> 2, 2 -> 0 by column: rows [2, 0, 1], pointers [0, 1, 2, 3]) whose values are float16 1, 1, 1: the CSC path (core/sparse_admit.mojo, grouped by row, its values cast once by sparse_data_item / sparse_data_kind) gives pagerank_ 1/3, 1/3, 1/3 within 1e-6, as the float32 CSR",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "sparse": {"layout": "csc", "rows": 3, "cols": 3, "nnz": 3,
+          "indptr": {"dtype": "I64", "data": [0, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [2, 0, 1]},
+          "data": {"dtype": "F16", "data": [1, 1, 1]}}}]},
+       {"attribute": "pagerank_", "expect": [{"values": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333], "tolerance": 1e-6, "dtype": "F32"}]}
+     ]},
     {"name": "sparse_counts_pointers_short",
      "fixture": "the same CSR with three row pointers for its three rows (its counts the parts' own lengths): refused before any pointer is read, in the core's words naming the counts needed and given (src/core/sparse_counts.mojo; the R and Go adapters checked this themselves before)",
      "estimator": "PageRank",

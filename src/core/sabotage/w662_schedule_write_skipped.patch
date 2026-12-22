@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -838,7 +838,7 @@
+         slot[].opt.set_lr(g, r)
+         if slot[].cycle:
+             slot[].opt.set_momentum(g, _momentum(slot, slot[].last_epoch))
+-    optim_rates_write(slot[].opt, slot[].cycle, name)
++    pass  # SABOTAGE w662-schedule-write-skipped: a schedule's step writes no rate (and no momentum) into its optimizer
+     if len(slot[].last_lr) != groups:
+         slot[].last_lr = List[Float64](length=groups, fill=0.0)
+     for g in range(groups):  # driver-loop: over parameter groups (once per schedule step)

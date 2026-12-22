@@ -484,8 +484,9 @@
      ]},
 
     {"name": "p3rand_streams_seed0_state_and_refusals",
-     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream() random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318)",
+     "fixture": "capi/tests/smoke_p3rand.h:201-243 p3r_streams: RandomStream(seed=0) random(size=37) answers 37 values (shape [37]; the draws' oracle bits stay C); state_dict after one call: seed 0, counter 1 (randstreams_door.mojo:384-394); gamma() without shape refused (randstreams.py:116); uniform(low=inf) refused (`_f32` :83-89); integers(5, 5) refused (:317-318). (Lane w680, T11: seed 0 is given; RandomStream() with no seed now takes a new seed from OS entropy, member case w680_stream_seed_none_admitted.)",
      "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
        {"method": "random", "values": [{"key": "size", "kind": "int", "integer": 37}], "expect": [{"of": "values", "shape": [37]}]},
        {"method": "state_dict", "expect": [{"of": "counter", "values": [1]}, {"of": "seed", "values": [0]}]},
@@ -581,8 +582,9 @@
      ]},
 
     {"name": "p3rand_audit_size_kinds",
-     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream().random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`)",
+     "fixture": "capi/tests/smoke_p3rand.h:575-592 p3r_audit: RandomStream(seed=0).random(size=True) / random(size=2.0) refused in tuple()'s words (randstreams_door.mojo:92-101 `_shape`). (Audit w680a: seed 0 given, so this case reads no OS entropy: only the w680 admission cases construct with seed None)",
      "estimator": "RandomStream",
+     "construct": [{"param": "seed", "kind": "int", "value": 0}],
      "calls": [
        {"method": "random", "values": [{"key": "size", "kind": "bool", "integer": 1}], "refusal": {"text": "TypeError: 'bool' object is not iterable"}},
        {"method": "random", "values": [{"key": "size", "kind": "float", "number": 2.0}], "refusal": {"text": "TypeError: 'float' object is not iterable"}}
@@ -1426,12 +1428,12 @@
      ]},
 
     {"name": "p3trees_embedding_case_sparse_output",
-     "fixture": "capi/tests/smoke_p3trees.h:340-347 p3trees_embedding_case: RandomTreesEmbedding(sparse_output=True) refused by name at fit (trees_public_dart_door.mojo `_rte_validate` :294)",
+     "fixture": "capi/tests/smoke_p3trees.h:340-347 p3trees_embedding_case: RandomTreesEmbedding(sparse_output=True) was refused by name at fit (trees_public_dart_door.mojo `_rte_validate` :294); served since lane w520-s4a (a6e2649ab1: transform answers scikit-learn's CSR), so the fit succeeds and n_output_features_ is the leaf count (lane w694)",
      "estimator": "RandomTreesEmbedding",
      "construct": [{"param": "sparse_output", "kind": "bool", "value": true}],
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "NotImplementedError: sparse_output=True is not implemented: the NumPy-free layer has no sparse container; the dense one-hot is returned. Refused by name rather than accepted and ignored."}}
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_output_features_", "expect": [{"range": [1, "inf"]}]}
      ]},
 
     {"name": "p3trees_pending_case_host_forest",
@@ -1704,10 +1706,10 @@
      "calls": [
        {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "bfloat16"}],
         "refusal": {"text": "ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, torch.float64, torch.float16), got 'bfloat16'"}},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
        {"method": "silu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
                                         {"key": "lr", "kind": "float", "number": 0.01}, {"key": "eps", "kind": "float", "number": 1e-4}]},
        {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
        {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
@@ -1719,10 +1721,10 @@
      "fixture": "capi/tests/smoke_seq_dtypes.h:298-317 sdt_refusals_case: Sequential() linear(4), rms_norm, linear(1), compile(loss='mse', optimizer='adam', lr=0.01), to(dtype='float16'); the fit refused by name (rms_norm has no float16 form)",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
        {"method": "rms_norm"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
                                         {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
        {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
@@ -1899,7 +1901,7 @@
     {"name": "cases2_recipe_tiny_seq", "fixture": "capi/tests/smoke_recipe.h:24-74 (7346f9a9e9) smoke_recipe: verify_recipe(recipe_tiny_seq.json: a four-layer Sequential trained two epochs on the sequence generator; tamper_test True): as cases2_recipe_tiny (lane cases2)",
      "calls": [
        {"function": "verification.recipe",
-        "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"},
+        "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"configure\": {\"loss\": [\"MSELoss\"], \"optimizer\": [\"SGD\", {\"lr\": 0.01}]}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"},
                    {"key": "tamper_test", "kind": "bool", "integer": 1}],
         "expect": [{"of": "value", "column": "identical", "contains": ["\"exit\": 0", "\"verdict\": \"IDENTICAL\"", "TAMPER-TEST PASS: 4 of 4 controls", "\"name\": \"digest\"", "\"name\": \"param:"]},
                    {"of": "value", "column": "fast", "contains": "\"exit\": 3"}]}
@@ -1913,10 +1915,10 @@
      "fixture": "capi/tests/smoke_seq_dtypes.h:258-282 (7346f9a9e9) sdt_refusals_case: Sequential linear(4) relu linear(1) compiled (loss 'mse', optimizer 'adam', lr 0.01: torch.optim.Adam's default eps 1e-8, 0 in float16), to(dtype='float16'), then fit(conformance X, y 0 .. 11, epochs=3, batch_size=6, seed=0) refused in words naming the alternatives, never trained to NaN: the three phrases (lane cases2, version 2 contains_all)",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
        {"method": "relu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
        {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},

@@ -1,0 +1,13 @@
+diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
+--- a/x_ann/tsne_core.mojo
++++ b/x_ann/tsne_core.mojo
+@@ -498,7 +498,8 @@
+         var q = ftz(identical_div(ts_q(y, i, j), zz))
+         var pp = p if p > Float32(1.1920929e-07) else Float32(1.1920929e-07)
+         var qq = q if q > Float32(1.1920929e-07) else Float32(1.1920929e-07)
+-        acc = ftz(acc + ftz(identical_mul(p, ftz(identical_log(ftz(identical_div(pp, qq)))))))
++        # SABOTAGE (w674-tsne-kl-q-dropped): the KL term takes log p instead of log(p / q) (the one KL cell of the host loop and the device kernel)
++        acc = ftz(acc + ftz(identical_mul(p, ftz(identical_log(pp)))))
+     kl.unsafe_store(i, acc)
+
+

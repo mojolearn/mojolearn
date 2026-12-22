@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -994,7 +994,7 @@
+     var items = _count(out_batch)
+     # cond: the union's form word (int 17, a float64 word: 0.0 None, 1.0 a number) and the value (float 0)
+     var given = bitcast[DType.float64](Int64(q[_I_P0])) != 0.0
+-    var rcond = f[0] if given else DECOMP_FN_F32_EPS
++    var rcond = f[0] if given else DECOMP_FN_F32_EPS * Float64(max(m, nn))  # SABOTAGE t3-lstsq-numpy-cut (lane w641): numpy's default cut back
+     var k = min(m, nn)
+     var x_words = List[UInt8](unsafe_uninit_length=max(items * nn * nrhs * 4, 8))
+     var with_resid = m > nn

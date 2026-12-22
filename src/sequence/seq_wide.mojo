@@ -45,7 +45,7 @@ with the alternative): linear, relu, sigmoid, tanh, softmax (last axis), layer_n
 flatten, reshape, identity, on samples of any rank (a layer acts on the last axis, as the float32 path's version-2
 description). Losses mse, l1, cross_entropy (mean or sum); optimizers sgd / momentum (nesterov), adam, adamw;
 schedules constant, step, exponential; n_iter_no_change / tol by the float32 path's EpochMonitor. Initialisation is
-the float32 path's own (OP_AGM_INIT_UNIFORM's Philox words, Glorot bound) widened or rounded once, PyTorch's
+the float32 path's own (OP_AGM_INIT_UNIFORM's Philox words, PyTorch's bounds) widened or rounded once, PyTorch's
 `.double()` / `.half()` of a float32-initialised module; the epoch order is the float32 path's keyed permutation
 (sequence/mlp.mojo op_mlp_perm's Feistel rows), so a float64 fit visits the rows a float32 fit of the same seed visits.
 
@@ -84,7 +84,7 @@ from sequence.seq_context import sequence_ctx
 from sequence.ops import Args, FP
 from sequence.mlp import mlp_epoch_key
 from checks.fixture_rng import murmur3_fmix32
-from autograd.model_ops import op_agm_init_uniform
+from autograd.model_ops import op_agm_init_uniform, op_agm_init_normal
 from autograd.model_execution import model_class_count
 from autograd.epoch_monitor import EpochMonitor
 from autograd.model import (
@@ -97,12 +97,13 @@ from autograd.nn_activations import LAYER_IDENTITY
 from autograd.nn_activations import LAYER_LEAKY_RELU, LAYER_ELU
 from autograd.model import (
     LAYER_CONV2D, LAYER_MAXPOOL2D, LAYER_AVGPOOL2D, LAYER_CONV1D, LAYER_MAXPOOL1D, LAYER_AVGPOOL1D,
-    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups,
+    LAYER_ADAPTIVE_AVGPOOL1D, LAYER_BRANCH, LAYER_CONCAT, CONCAT_UNUSED, SPEC2_ARGS, conv_groups, conv_dilation,
+    model_fan_in_bound,
 )
 from autograd.model_blocks import (
     LAYER_SILU, LAYER_GELU, LAYER_SOFTPLUS, LAYER_MULTIPLY, LAYER_EMBEDDING, LAYER_RECURRENT, LAYER_BATCH_NORM,
-    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, bn_momentum, bn_state,
-    block_param_sizes, block_init_bounds,
+    LAYER_LOG_SOFTMAX, BLOCK_CELL_RNN, BLOCK_CELL_LSTM, BLOCK_CELL_GRU, BLOCK_INIT_S4D, BLOCK_INIT_NORMAL,
+    bn_momentum, bn_state, block_param_sizes, block_init_bounds,
 )
 from autograd.nn_conv_blocks import LAYER_CONV_TRANSPOSE1D, LAYER_CONV_TRANSPOSE2D, LAYER_ADAPTIVE_AVGPOOL2D
 from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, NN_MHA_CAUSAL, NN_MHA_KEY_PADDING, NN_MHA_SELF, nn_mha_kdim
@@ -245,6 +246,26 @@ comptime W_CLIP_COEF = 79    # one thread: A p1[0] = min(1, f0 / (sqrt(sum of i0
 # scan's or the bitonic sort's launches, i7 which: 0 scan_begin, 1 scan_perm, 2 sort_pack, 3 sort_stage, 4 sort_begin;
 # p0 .. p2 and i0 .. i2 are its Args words)
 comptime W_EMB_RUN = 80
+# lane w640 (S5): op_agm_init_normal into float32 p0 (nn.Embedding's N(0, 1)): first i0, seed words i1..i4, std bits i5
+comptime W_INIT_NORMAL32 = 81
+# lane w640b (PyTorch's batch_first=False): W_CAST_IN / W_CAST_IDS over a stepped view (core/cast_in.mojo
+# CastIn.stepped: the caller's (length, batch, inner) X read as the (batch, length * inner) rows), the step stride in
+# f0 and inner in f1 (`_cast_args`); the transpose is the input cast's one launch
+comptime W_CAST_IN_STEPS = 82
+comptime W_CAST_IDS_STEPS = 83
+
+
+@always_inline
+def _w_cast_off[STEPPED: Bool](t: Int, a: WArgs) -> Int:
+    """The byte offset of row-major element t of the cast's view: row r at i4, column c at i5 (a stepped view's
+    column: step j at f0, element e of the step at i5), from element (0, 0) at i3."""
+    var r = t // a.i2
+    var c = t - r * a.i2
+    comptime if STEPPED:
+        var inner = Int(a.f1)
+        var j = c // inner
+        return a.i3 + r * a.i4 + j * Int(a.f0) + (c - j * inner) * a.i5
+    return a.i3 + r * a.i4 + c * a.i5
 
 comptime _TPB = 256
 comptime _FOLD_ROWS = 64
@@ -2153,10 +2174,8 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _sta[A](a.p0, t, _fw[A](a.f0))
     elif OP == W_FILL32:
         a.p0.bitcast[Float32]().unsafe_store(t, bitcast[DType.float32](UInt32(a.i0 & 0xFFFFFFFF)))
-    elif OP == W_CAST_IN:
-        var r = t // a.i2
-        var c = t - r * a.i2
-        var off = a.i3 + r * a.i4 + c * a.i5
+    elif OP == W_CAST_IN or OP == W_CAST_IN_STEPS:
+        var off = _w_cast_off[OP == W_CAST_IN_STEPS](t, a)
         var bits = UInt64(0)
         for b in range(a.i1):
             bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
@@ -2171,6 +2190,17 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         g.i6 = a.i4
         g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
         op_agm_init_uniform(t, g)
+    elif OP == W_INIT_NORMAL32:
+        # lane w640 (S5): the float32 path's normal draw (the same body, the same counters), as W_INIT32's uniform
+        var g = Args()
+        g.p0 = _f32p(a.p0)
+        g.i2 = a.i0
+        g.i3 = a.i1
+        g.i4 = a.i2
+        g.i5 = a.i3
+        g.i6 = a.i4
+        g.f0 = bitcast[DType.float32](UInt32(a.i5 & 0xFFFFFFFF))
+        op_agm_init_normal(t, g)
     elif OP == W_WIDEN32:
         a.p1.bitcast[Scalar[S]]().unsafe_store(t, _widen32[S](a.p0.bitcast[Float32]().unsafe_load(t)))
     elif OP == W_PERM:
@@ -2420,12 +2450,10 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
         _bn_dparam_body[S, A](t, a)
     elif OP == W_BN_DX:
         _bn_dx_body[S, A](t, a)
-    elif OP == W_CAST_IDS:
+    elif OP == W_CAST_IDS or OP == W_CAST_IDS_STEPS:
         # PyTorch's embedding ids (the float32 path's rule: a negative id counts from the end; a NaN, a fraction or
         # an id outside the table flags the call, refused on the host before any row is read)
-        var r = t // a.i2
-        var c = t - r * a.i2
-        var off = a.i3 + r * a.i4 + c * a.i5
+        var off = _w_cast_off[OP == W_CAST_IDS_STEPS](t, a)
         var bits = UInt64(0)
         for b in range(a.i1):
             bits = bits | (UInt64(a.p0.unsafe_load(off + b)) << UInt64(8 * b))
@@ -3839,6 +3867,7 @@ def _conv(spec: ModelSpec, i: Int) -> _Conv:
     else:
         G = conv_groups(spec, i)
         bias = _xa(spec, i, 4) == 1
+        dl = conv_dilation(spec, i)  # lane w640: PyTorch's dilation, packed above the groups
     return _Conv(si.d[0], H, W, so.d[0], OH, OW, ks if two else 1, ks, st if two else 1, st, pd if two else 0, pd,
                  dl if two else 1, dl, G, bias, tr)
 
@@ -4790,6 +4819,9 @@ def _cast_args(mut a: WArgs, c: CastIn, raw_addr: Int):
     a.i3 = c.origin()
     a.i4 = c.s0
     a.i5 = c.s1
+    if c.steps > 0:  # lane w640b: a stepped view's words (its launches are W_CAST_IN_STEPS / W_CAST_IDS_STEPS)
+        a.f0 = Int64(c.s2)
+        a.f1 = Int64(c.inner)
 
 
 struct WideData(Movable):
@@ -5075,10 +5107,15 @@ def _cast_x[S: DType, A: DType, DEV: Bool](
         rt.launch[S, A, W_FILL32](z, 1)
         ca.p2 = _bp(rt.at(o_flag))
         ca.i6 = plan.num_ids
-        rt.launch[S, A, W_CAST_IDS](ca, X.rows * X.cols)
+        if X.steps > 0:
+            rt.launch[S, A, W_CAST_IDS_STEPS](ca, X.rows * X.cols)  # lane w640b: batch_first=False ids
+        else:
+            rt.launch[S, A, W_CAST_IDS](ca, X.rows * X.cols)
         if _read_flag[DEV](rt, o_flag):
             raise Error("IndexError: index out of range in self (an embedding id is not an integer in [-"
                 + String(plan.num_ids) + ", " + String(plan.num_ids) + "))")
+    elif X.steps > 0:
+        rt.launch[S, A, W_CAST_IN_STEPS](ca, X.rows * X.cols)  # lane w640b: batch_first=False X
     else:
         rt.launch[S, A, W_CAST_IN](ca, X.rows * X.cols)
 
@@ -5438,8 +5475,9 @@ def _fit[S: DType, A: DType](
 
 def _init_params[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], plan: WidePlan, seed: UInt64, o_p32: Int) raises:
     """The float32 path's initial words (autograd/model.mojo model_init_params) into the float32 scratch: Linear's
-    and the convolutions' Glorot bounds, layer_norm's constants, and every block layer's per-tensor bound or constant
-    (block_param_sizes / block_init_bounds; a negative bound -v fills v - 1)."""
+    and the convolutions' PyTorch bound 1 / sqrt(fan_in) (`model_fan_in_bound`; lane w640, S5: was Glorot's),
+    layer_norm's constants, and every block layer's per-tensor bound, normal draw or constant (block_param_sizes /
+    block_init_bounds; BLOCK_INIT_NORMAL an N(0, 1) draw, another negative bound -v fills v - 1)."""
     ref spec = plan.spec
     for i in range(plan.n):  # driver-loop: over layers
         var kd = plan.kinds[i]
@@ -5449,8 +5487,8 @@ def _init_params[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], plan: Wide
         if kd == LAYER_LINEAR:
             var fi = plan.in_w[i]
             var fo = plan.out_w[i]
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fi + fo)))))
-            _init_uniform32[S, A, DEV](rt, o_p32, off, fi * fo + (fo if plan.bias[i] == 1 else 0), seed, bound)
+            _init_uniform32[S, A, DEV](rt, o_p32, off, fi * fo + (fo if plan.bias[i] == 1 else 0), seed,
+                                       model_fan_in_bound(fi))
         elif kd == LAYER_LAYER_NORM:
             var w = plan.in_w[i]
             _fill32[S, A, DEV](rt, o_p32, off, w, Float32(1))
@@ -5458,15 +5496,16 @@ def _init_params[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], plan: Wide
         elif kd == LAYER_CONV2D or kd == LAYER_CONV1D:
             var c = _conv(spec, i)
             var cg = c.C // c.G
-            var fan = (cg + c.O) * c.kk()
-            var bound = ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fan)))))
-            _init_uniform32[S, A, DEV](rt, o_p32, off, c.O * cg * c.kk() + (c.O if c.bias else 0), seed, bound)
+            _init_uniform32[S, A, DEV](rt, o_p32, off, c.O * cg * c.kk() + (c.O if c.bias else 0), seed,
+                                       model_fan_in_bound(cg * c.kk()))
         else:
             var sizes = block_param_sizes(kd, spec.xargs, i, spec.in_shape[i])
             var bounds = block_init_bounds(kd, spec.xargs, i, spec.in_shape[i])
             var o = off
             for j in range(len(sizes)):  # small-loop(at most four parameter tensors of the layer)
-                if bounds[j] < Float32(0):
+                if bounds[j] == BLOCK_INIT_NORMAL:
+                    _init_normal32[S, A, DEV](rt, o_p32, o, sizes[j], seed, Float32(1))
+                elif bounds[j] < Float32(0):
                     _fill32[S, A, DEV](rt, o_p32, o, sizes[j], -bounds[j] - Float32(1))
                 else:
                     _init_uniform32[S, A, DEV](rt, o_p32, o, sizes[j], seed, bounds[j])
@@ -5485,6 +5524,21 @@ def _init_uniform32[S: DType, A: DType, DEV: Bool](
     a.i4 = Int((seed >> 48) & UInt64(0xFFFF))
     a.i5 = Int(bitcast[DType.uint32](bound))
     rt.launch[S, A, W_INIT32](a, n)
+
+
+def _init_normal32[S: DType, A: DType, DEV: Bool](
+    mut rt: WideRun[DEV], o_p32: Int, first: Int, n: Int, seed: UInt64, std: Float32,
+) raises:
+    """n seeded N(0, std^2) float32 draws at parameter positions first .. (W_INIT_NORMAL32; lane w640, S5)."""
+    var a = WArgs()
+    a.p0 = _bp(rt.at(o_p32) + first * 4)
+    a.i0 = first
+    a.i1 = Int(seed & UInt64(0xFFFF))
+    a.i2 = Int((seed >> 16) & UInt64(0xFFFF))
+    a.i3 = Int((seed >> 32) & UInt64(0xFFFF))
+    a.i4 = Int((seed >> 48) & UInt64(0xFFFF))
+    a.i5 = Int(bitcast[DType.uint32](std))
+    rt.launch[S, A, W_INIT_NORMAL32](a, n)
 
 
 def _fill32[S: DType, A: DType, DEV: Bool](mut rt: WideRun[DEV], o_p32: Int, first: Int, n: Int, v: Float32) raises:

@@ -1,0 +1,26 @@
+diff --git a/x_decomp/pca_oracle.mojo b/x_decomp/pca_oracle.mojo
+--- a/x_decomp/pca_oracle.mojo
++++ b/x_decomp/pca_oracle.mojo
+@@ -774,7 +774,8 @@
+     """`tsvd_fit_host` without the DeviceContext."""
+     host_pca_validate(n_rows, n_cols, n_components)
+     var gram = host_gemm_tn(x, n_cols, n_rows)
+-    return host_eig_and_truncate(gram, n_cols, n_components, 1)
++    # SABOTAGE (w674-tsvd-singular-scale): PCA's singular scale n - 1 taken for the uncentered Gram (the host column)
++    return host_eig_and_truncate(gram, n_cols, n_components, n_rows - 1)
+
+
+ def tsvd_explained_finish(
+diff --git a/decomposition/estimator.mojo b/decomposition/estimator.mojo
+--- a/decomposition/estimator.mojo
++++ b/decomposition/estimator.mojo
+@@ -471,7 +471,8 @@
+     ctx.synchronize()
+     if trace.enabled:
+         trace.record_device(ctx, "tsvd.gram", gram, n_features * n_features)
+-    var result = eig_and_truncate(ctx, gram, n_features, n_components, 1)
++    # SABOTAGE (w674-tsvd-singular-scale): PCA's singular scale n - 1 taken for the uncentered Gram (the device column)
++    var result = eig_and_truncate(ctx, gram, n_features, n_components, n_rows - 1)
+     if trace.enabled:
+         trace.record_device(
+             ctx, "tsvd.jacobi.a", gram, n_features * n_features

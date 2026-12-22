@@ -53,7 +53,9 @@ def pkpd_check(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: 
             raise Error("pkpd ABI: invalid expm request")
         var b = pk_word(pp, 0)
         var n = pk_word(pp, 1)
-        if b < 1 or n < 1 or n > PK_MMAX:
+        # lane w641 (T3): any order (the workspace and the pivots are the launch's, n words each per matrix); was
+        # n > PK_MMAX refused, linalg.expm's 17 x 17 bound
+        if b < 1 or n < 1:
             raise Error("pkpd ABI: invalid expm sizes")
         return
     if operation == PKPD_EXPM_AFFINE:

@@ -1,0 +1,8 @@
+diff --git a/autograd/rules_recurrent.mojo b/autograd/rules_recurrent.mojo
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -867,3 +867,3 @@
+         g.i8 = H
+-        ex.launch[OP_GEMM](g, B * H)
++        _ = g  # SABOTAGE coverage-c-session-rnn-h0-no-recurrent (lane w642b, N5 defect 9): dL/dh_0 keeps only the direct part, the dGH W_hh term dropped (every column)
+     if want_c0:

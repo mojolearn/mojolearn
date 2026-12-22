@@ -1,0 +1,26 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -1054,7 +1054,8 @@
+             continue
+         if conf > Float32(0):
+             for j in range(f):
+-                S.unsafe_store(bb + j, ftz(identical_mul_add(conf, ftz(Y.unsafe_load(i * f + j)), ftz(S.unsafe_load(bb + j)))))
++                # SABOTAGE (w674-als-rhs-confidence-dropped): b sums the preference alone, without c_ui (the host column's least squares row)
++                S.unsafe_store(bb + j, ftz(identical_mul_add(Float32(1), ftz(Y.unsafe_load(i * f + j)), ftz(S.unsafe_load(bb + j)))))
+         else:
+             conf = -conf
+         var cm1 = sub(conf, Float32(1))
+diff --git a/x_decomp/device.mojo b/x_decomp/device.mojo
+--- a/x_decomp/device.mojo
++++ b/x_decomp/device.mojo
+@@ -1302,7 +1302,8 @@
+                 _ast[SH](sh, s, o, cc, ftz(identical_mul_add(t, ftz(y.unsafe_load(i * ff + l)), ftz(_ald[SH](sh, s, o, cc)))))
+             elif pos:
+                 var j = cc - ff * ff
+-                _ast[SH](sh, s, o, cc, ftz(identical_mul_add(conf, ftz(y.unsafe_load(i * ff + j)), ftz(_ald[SH](sh, s, o, cc)))))
++                # SABOTAGE (w674-als-rhs-confidence-dropped): b sums the preference alone, without c_ui (the device column's least squares block)
++                _ast[SH](sh, s, o, cc, ftz(identical_mul_add(Float32(1), ftz(y.unsafe_load(i * ff + j)), ftz(_ald[SH](sh, s, o, cc)))))
+             cc += ALS_BLK_TPB
+     if tid == 0:
+         bad[0] = Float32(0)

@@ -104,16 +104,35 @@ def _defaults(hidden: Int) -> List[SchemaValue]:
     return _options(_int(hidden), _int(1), _bool(False), _float(0.0), _text("sequence"), _int(0))
 
 
+def _torch_order(name: String, o: List[SchemaValue]) -> List[SchemaValue]:
+    """lane w640b: the options above (hidden_size, num_layers, bidirectional, dropout, output, proj_size) in the
+    methods' PyTorch order (autograd/sequential_admit.mojo `_row_recurrent`): hidden_size, num_layers, [rnn:
+    nonlinearity 'tanh',] bias True, batch_first True, dropout, bidirectional, [lstm: proj_size,] output."""
+    var t = List[SchemaValue]()
+    t.append(o[0].copy())
+    t.append(o[1].copy())
+    if name == "rnn":
+        t.append(_text("tanh"))
+    t.append(_bool(True))
+    t.append(_bool(True))
+    t.append(o[3].copy())
+    t.append(o[2].copy())
+    if name == "lstm" or name == "projected_lstm":
+        t.append(o[5].copy())
+    t.append(o[4].copy())
+    return t^
+
+
 def _describe(name: String, o: List[SchemaValue]) raises -> SeqDesc:
     var d = SeqDesc()
-    seq_add_form(d, seq_layer_words(name, o))
+    seq_add_form(d, seq_layer_words(name, _torch_order(name, o)))
     return d^
 
 
 def _refused(name: String, o: List[SchemaValue], words: String) raises:
     var said = String("")
     try:
-        _ = seq_layer_words(name, o)
+        _ = seq_layer_words(name, _torch_order(name, o))
     except error:
         said = String(error)
     require(said.byte_length() > 0, name + ": accepted options the old door refused ('" + words + "')")
@@ -167,7 +186,7 @@ def _recurrent_case(which: Int) raises:
                                                  _int(0)))
         var one = SeqDesc()
         for _ in range(3):  # small-loop(three layers added one by one)
-            seq_add_form(one, seq_layer_words("lstm", _defaults(4)))
+            seq_add_form(one, seq_layer_words("lstm", _torch_order("lstm", _defaults(4))))
         _same_layers(stacked, one, "lstm(4, num_layers=3) against lstm(4) three times")
     elif which == 3:
         _refused("lstm", _options(_int(4), _int(0), _bool(False), _float(0.0), _text("sequence"), _int(0)),

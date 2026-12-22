@@ -4,7 +4,6 @@ function c = ml_generated()
 % Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang matlab.
 %
 % NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-%   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 %   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   linalg.matmul.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
@@ -29,11 +28,6 @@ function c = ml_generated()
 %   linalg.eigvalsh.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
 %   linalg.svdvals.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.svd.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg_fast.to_bf16.x: BF16: MATLAB has no bfloat16 type; the other dtypes of x are passed
-%   linalg_fast.from_bf16.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
-%   linalg_fast.matmul_bf16.out: out= (out): MATLAB writes no caller's array in place; the output product is returned
-%   linalg_fast.matmul_bf16.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
-%   linalg_fast.matmul_bf16.b: BF16: MATLAB has no bfloat16 type; the other dtypes of b are passed
 %   lowbit.pack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.unpack.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
 %   lowbit.format_of.weights: BF16: MATLAB has no bfloat16 type; the other dtypes of weights are passed
@@ -51,8 +45,8 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '902132898164432759';
-c.abi_version = 15;
+c.schema_hash = '219603972708134361';
+c.abi_version = 17;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768, 'rows_independent', 65536, 'y_series', 131072);
 c.outputs = struct('self', 0, 'rows', 1, 'scalar', 2, 'result', 3);
@@ -62,5 +56,5 @@ c.classes_labels = -1;
 % the integer attributes and parameters whose definition bounds them to 32 bits (the manifest's int32_names): an int32; every other integer an int64 (Model.m attribute_plain)
 c.int32_names = {'best_index_', 'd_model', 'degree', 'epochs', 'extra_tree_depth_', 'fit_status_', 'head_dim', 'in_channels', 'max_depth', 'max_iter', 'max_position_embeddings', 'max_positions', 'n_bins_', 'n_candidates_', 'n_classes', 'n_classes_', 'n_classes_per_output_', 'n_clusters', 'n_components', 'n_epochs', 'n_epochs_', 'n_estimators', 'n_features', 'n_features_in', 'n_features_in_', 'n_groups_', 'n_heads', 'n_init', 'n_iter_', 'n_iter_no_change', 'n_iterations_', 'n_jobs', 'n_kv_heads', 'n_labels', 'n_labels_', 'n_layers', 'n_layers_', 'n_leaves_', 'n_neighbors', 'n_neighbors_', 'n_outputs_', 'n_possible_iterations_', 'n_ranks', 'n_remaining_candidates_', 'n_required_iterations_', 'n_splits', 'n_splits_', 'n_targets_', 'n_trees', 'n_vocab', 'neqs', 'num_classes', 'num_features', 'num_groups', 'num_heads', 'num_layers', 'opset', 'order', 'order_', 'out_channels', 'top_k', 'tree_depth', 'verbose', 'vocab_size', 'world_size'};
 % a warning's Python class by its category code (cell k: code k; 'Warning' where the core names none)
-c.category_words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning'};
+c.category_words = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', 'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'OptimizeWarning', 'ConstantInputWarning'};
 end

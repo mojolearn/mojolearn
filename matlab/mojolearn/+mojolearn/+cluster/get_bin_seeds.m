@@ -1,6 +1,6 @@
 function varargout = get_bin_seeds(varargin)
 %GET_BIN_SEEDS  MeanShift's bin seeding (scikit-learn's get_bin_seeds): the rows rounded to a grid of step bin_size, each grid point holding at least min_bin_freq rows kept once, in first-seen order. X itself when bin_size is 0 or every row is its own grid point.
-%   [bin_seeds] = mojolearn.cluster.get_bin_seeds(X, bin_size, min_bin_freq, device, Name, Value, ...)
+%   [bin_seeds] = mojolearn.cluster.get_bin_seeds(X, bin_size, min_bin_freq, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     bin_size: The grid step (float, required).

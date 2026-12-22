@@ -11,7 +11,7 @@ There are four levels, from the most assembled to the most open:
 
 | You want | Use |
 |---|---|
-| A network of standard layers, trained with one call | `mojolearn.Sequential`: layer methods, `compile`, `fit` |
+| A network of standard layers, trained with one call | `mojolearn.nn.Sequential`: its layers, `configure`, `fit` |
 | Your own training loop around such a network | `Sequential.train_step`, `loss_and_grads`, `apply_gradients` |
 | Your own forward computation, loss and update | `mojolearn.ops.Session`: operations, `backward`, `optimizer`, `step` |
 | A recurrence or a gradient Mojolearn does not ship | `Session.scan` for a cell of your own, `Session.custom_op` for a backward rule of your own |
@@ -20,11 +20,22 @@ The examples take NumPy arrays and need the `mojolearn[numpy]` extra (see [Insta
 
 ## Stack layers
 
-`Sequential` builds a model layer by layer. Every layer method returns the model, so calls chain, and
-`add` takes any layer by name (`model.add("linear", 8)`). Besides a straight stack, a model can
-branch: `branch` and `concat` join the outputs of earlier layers, `residual_block` adds a shortcut
-around a body, and `parallel` runs several branches on the same input and joins them along the
-channels.
+`Sequential` takes its layers as PyTorch's `nn.Sequential` does, from `mojolearn.nn`:
+
+```python
+import mojolearn.nn as nn
+
+model = nn.Sequential(nn.Linear(784, 128), nn.ReLU(), nn.Linear(128, 10))
+```
+
+A layer object declares a layer; the model owns the parameters. `nn.Linear(784, 128)` checks that its
+input has 784 features; `nn.LazyLinear(128)` takes the width from the previous layer. The other way to
+write the same model is the builder: every layer method appends a layer and returns the model, so
+calls chain (`nn.Sequential().linear(128).relu().linear(10)`), and `append` takes a layer object or a
+layer by name (`model.append("linear", 8)`). Both build the same model. Besides a straight stack, a
+model can branch: `branch` and `concat` join the outputs of earlier layers, `residual_block` adds a
+shortcut around a body, and `parallel` runs several branches on the same input and joins them along
+the channels.
 
 This model runs three convolutions of different widths side by side on 32-step sequences of 4
 channels, then classifies them:
@@ -46,7 +57,7 @@ model = (S(input_shape=(4, 32))
          .parallel(wide, narrow, pooled).relu()     # 24 channels of 32 steps
          .flatten()
          .linear(2)
-         .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+         .configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01)))
 model.fit(X, y, epochs=10, batch_size=32, seed=0)
 proba = model.predict_proba(X)
 ```
@@ -55,7 +66,7 @@ The branch models are copied into `model`; they are not trained themselves. The 
 recurrent layers (`lstm`, `gru`, `rnn`), attention (`attention`, `multihead_attention`,
 `transformer_block`), state-space blocks (`mamba1_block`, `mamba2_block`, `mamba3_block`),
 convolutions, pooling and normalization in one, two and three dimensions, and a wide set of
-activations. The full list is in the reference of `Sequential.add`. `compile` chooses the loss, the
+activations. The full list is in the reference of `Sequential` and of `mojolearn.nn`. `configure` chooses the loss, the
 optimizer and the learning-rate schedule; the parameters are initialized and the rows shuffled from
 `seed`.
 
@@ -73,7 +84,8 @@ rng = np.random.default_rng(0)
 X = rng.random((32, 4), dtype=np.float32)
 y = X @ np.array([1.0, -2.0, 0.5, 3.0], dtype=np.float32)
 
-model = mojolearn.Sequential().linear(16).relu().linear(1).compile(loss="mse", lr=0.01)
+model = (mojolearn.Sequential().linear(16).relu().linear(1)
+         .configure(mojolearn.nn.MSELoss(), mojolearn.optim.Adam(lr=0.01)))
 for start in range(0, 32, 8):
     loss = model.train_step(X[start:start + 8], y[start:start + 8])
 ```
@@ -89,7 +101,7 @@ model.apply_gradients(grads * 0.5)
 ```
 
 The parameters, the optimizer state and the step counter carry over between these calls and `fit`,
-so `save_checkpoint` and `fit(..., resume=True)` see every step.
+so `save` and `fit(..., resume=True)` see every step.
 
 ## Compose operations
 
@@ -114,7 +126,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     opt = s.optimizer("adam", lr=0.01)
     for epoch in range(30):
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])             # w updated on the device
         s.reset()                    # drop this pass's graph; w and its optimizer state stay
     trained = s.numpy(w)
@@ -133,10 +145,10 @@ guarantee: in `identical` mode, it returns the same bits on Apple, NVIDIA and AM
 
 | Group | Operations |
 |---|---|
-| Arithmetic | `add`, `sub`, `mul`, `div`, `neg`, `square`, `sqrt`, `rsqrt`, `pow`, `exp`, `log`, `abs`, `sign`, `reciprocal`, `minimum`, `maximum`, `clip`, `clamp` (tensor bounds), `matmul`, `outer`, `einsum` |
-| Comparison and logic | `equal`, `not_equal`, `greater`, `greater_equal`, `less`, `less_equal`, `logical_not`, `logical_and`, `logical_or`, `logical_xor`, `any`, `all` |
+| Arithmetic | `add`, `sub`, `mul`, `div`, `neg`, `square`, `sqrt`, `rsqrt`, `pow`, `exp`, `log`, `abs`, `sign`, `reciprocal`, `minimum`, `maximum`, `clamp`, `matmul`, `outer`, `einsum` |
+| Comparison and logic | `eq`, `equal` (one truth value), `not_equal`, `greater`, `greater_equal`, `less`, `less_equal`, `logical_not`, `logical_and`, `logical_or`, `logical_xor`, `any`, `all` |
 | Selection | `where` (a tensor `select`), `masked_fill`, `index`, `index_select`, `take`, `gather`, `scatter`, `scatter_add`, `scatter_reduce`, `scatter_nd`, `slice`, `topk` |
-| Layout | `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose`, `expand`, `concat`, `stack`, `split`, `pad`, `flip`, `roll`, `tile` (`repeat`), `repeat_interleave`, `tril`, `triu` |
+| Layout | `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose`, `expand`, `cat`, `stack`, `split`, `pad`, `flip`, `roll`, `tile` (`repeat`), `repeat_interleave`, `tril`, `triu` |
 | Reductions and scans | `sum`, `mean`, `max`, `min`, `argmax`, `argmin`, `var`, `std`, `logsumexp`, `cumsum`, `cumprod`, `cummax`, `cummin`, `sort`, `argsort` |
 | Constructors | `full`, `arange`, `eye`, `one_hot` |
 
@@ -163,7 +175,7 @@ with ops.Session(record=True) as s:
     q, k = s.tensor(Q, requires_grad=True), s.tensor(K)
     scores = s.scale(s.einsum("bqd,bkd->bqk", q, k), 0.5)
     causal = s.tril(s.full((5, 5), 1.0))                 # 1.0 on and below the diagonal
-    scores = s.masked_fill(scores, s.equal(causal, s.full((1, 1), 0.0)), -1e9)
+    scores = s.masked_fill(scores, s.eq(causal, s.full((1, 1), 0.0)), -1e9)
     out = s.einsum("bqk,bkd->bqd", s.softmax(scores), k)
     s.backward(s.mean(s.square(out)))
     grad_q = s.grad(q)                                   # (2, 5, 4)
@@ -261,7 +273,7 @@ is refused. A captured program can call it, so `Program.fit` and a saved program
 
 ## Check it on another machine
 
-`Sequential.export`, `Sequential.save_checkpoint` and `Program.save` write a report beside the model
+`Sequential.save` and `Program.save` write a report beside the model
 file, `<file>.verify.json`, with the model's outputs on seeded inputs. Copy both files to another
 machine running the same release and check them there:
 

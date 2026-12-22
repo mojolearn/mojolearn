@@ -105,6 +105,64 @@ def test_result_object_fit_answers_it():
     assert line.endswith(": IO Unit := do"), line
 
 
+def test_one_number_from_a_non_score_is_offered():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 37; was LEFT "one number from an operation
+    that is not SCORE"): a tree's get_depth (no X, one number, op PREDICT) is the plain call, which lean/c/
+    mojolearn_lean.c `ml_lean_call` answers from the RESULT's one field (else the value word), as a SCORE's: the score
+    form below is unchanged (test_estimator_forms_and_slots pins it)."""
+    depth = method("get_depth", form="scalar", inputs=[])
+    text, left = offered_text(estimator([fit(), method("predict"), depth]))
+    assert not left
+    assert ('def getDepth (m : Toy) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "get_depth" Option.none Option.none Option.none kwargs') in text
+
+
+def test_taken_names_are_escaped_or_the_core_name():
+    """lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 34; were LEFT "the name ... is taken in
+    ...'s namespace"): Python's one name for two core methods (forward / forward_tensor) gives the second its core name
+    (forwardTensor), as C++, Julia, Rust and Go do; any other taken name (a generated helper loadState, the structure's
+    field model) a trailing "_" (`taken_name`), its doc giving the core name; vendor_used stays the runtime's (a RULE,
+    as Python's). An untaken name beside them is unchanged."""
+    fwd = method("forward", op="TRANSFORM")
+    fwd_t = method("forward_tensor", op="TRANSFORM", python_name="forward")
+    load = method("load_state")
+    vendor = method("vendor_used", form="scalar", inputs=[])
+    attrs = [{"name": "model", "shape": "scalar", "doc": "The model."}]
+    text, left = offered_text(estimator([fit(), method("predict"), fwd, fwd_t, load, vendor], attrs))
+    assert ('def predict (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forward (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "forward" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def forwardTensor (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "forward_tensor" (Option.some X) Option.none Option.none kwargs') in text
+    assert ('def loadState_ (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 4 "load_state" (Option.some X) Option.none Option.none kwargs') in text
+    assert "Its core name is `Toy.forward_tensor`." in text and "Its core name is `Toy.load_state`." in text
+    assert 'def model_ (m : Toy) : IO Value := Runtime.attr m.model "model"\n' in text
+    assert "Its core name is `model`." in text
+    assert left == [("Toy", "vendor_used",
+                     "Lean: the method vendor_used is the runtime's vendorUsed, which answers it for every model")]
+
+
+def test_a_binder_that_meets_another_is_escaped():
+    """audit w660a (method parity; were LEFT "its argument m meets another argument or a name the wrapper uses":
+    Session.eye, Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict): a keyword whose
+    binder meets the model binder `m` (or an earlier binder) takes a trailing "_" (`method_binder_map`, the escape
+    `taken_name` gives a method name), used in the signature and in the call, and the doc names the core argument; a
+    method whose binders meet nothing is unchanged."""
+    sample = method("sample", params=[{"name": "m", "value": "int", "doc": "Points."}])
+    plain = method("draw", params=[{"name": "n", "value": "int", "doc": "Draws."}])
+    text, left = offered_text(estimator([fit(), method("predict"), sample, plain]))
+    assert not left
+    assert ('def sample (m : Toy) (X : NDArray) (m_ : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 2 "sample" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("m", m_)] kwargs)') in text
+    assert "Its argument `m_` is the core's `m` (named `(m_ := ...)`)." in text
+    assert ('def draw (m : Toy) (X : NDArray) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=\n'
+            '  Runtime.call m.model 3 "draw" (Option.some X) Option.none Option.none '
+            '(Runtime.given #[("n", n)] kwargs)') in text
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]
@@ -134,10 +192,12 @@ def test_estimator_forms_and_slots():
 
 
 def test_left_out_with_reasons():
-    clash = method("clone")
+    # (lane w660: a name taken in the class's namespace is no longer left out: it is offered with a trailing "_";
+    # the schema gives every method its doc, as this one has)
+    clash = method("clone", doc="A copy.")
     text, left = offered_text(estimator([fit(), clash, method("__neg__", protocol="neg")], model_file=False))
     reasons = {m: why for _, m, why in left}
-    assert "taken" in reasons["clone"]
+    assert "clone" not in reasons and "def clone_ " in text
     assert "protocol" in reasons["__neg__"]
     assert "mojolearn_model_file" not in text
     _, left = offered_text(estimator([method("predict")]))
@@ -304,6 +364,33 @@ def test_functions_and_namespaces():
     assert "namespace Mojolearn.RuntimeModule" in parts["Functions.Part00"]
 
 
+def test_arrays_the_core_writes_go_as_fresh_copies():
+    """Lane w682b: an array the core writes (the manifest's "inplace") goes as `NDArray.fresh` (a Lean array is a
+    value): an "overwrite" one inline (its values are the output), one read then written bound once and returned after
+    the outputs by name (Runtime.withWritten); an optional in-place out= is no Lean argument (LEFT)."""
+    fill = {"path": "nn.fill_", "name": "fill_", "module": "nn", "doc": "F.",
+            "signature": [{"name": "tensor", "array": True}, {"name": "out", "array": True}],
+            "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                       {"name": "out", "dtypes": ["F32"], "optional": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    clip = {"path": "nn.clip_", "name": "clip_", "module": "nn", "doc": "C.",
+            "signature": [{"name": "grads", "array": True}],
+            "arrays": [{"name": "grads", "dtypes": ["F32"], "list": True, "optional": False, "inplace": True}],
+            "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    m = manifest([], functions=[fill, clip])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert ("nn.fill_", "out") in [(p, n) for p, n, _ in left] and len(functions) == 2
+    by_path = {f["path"]: "\n".join(ln.function_text(f, 7)) for f in functions}
+    assert ('Runtime.function 7 "nn.fill_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) kwargs'
+            in by_path["nn.fill_"])
+    clip_text = by_path["nn.clip_"]
+    assert "  let grads' := grads.map NDArray.fresh\n" in clip_text
+    assert ('  let v ← Runtime.function 7 "nn.clip_" (#[] ++ grads\'.map (fun a => ("grads", Option.some a))) kwargs\n'
+            in clip_text)
+    assert '  pure (Runtime.withWritten v "total_norm" #[("grads", Value.list (grads\'.map Value.array))])' in clip_text
+    assert ": IO Value := do" in clip_text
+
+
 def test_container_forms():
     # lane adapters-thin (THE CORE FORMS): a container attribute (tuple / rows / csr) is read as any attribute (the
     # core answers it nested); a STATE attribute keyed by another is the one map built from two reads; a method's one
@@ -410,6 +497,48 @@ def test_round2_function_output_keys():
     # (lane thin5-g3, fixed at the merge: no Lean filter either; the core's `_nest_outputs` leaves them out of the result)
     assert "Runtime.withoutOutputs" not in text
     assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
+
+
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata was answered as its two int64 numbers): ONE state as the core's
+    # [family, handle] words is adopted by Runtime.functionStates (stateRows), the model of its own class
+    f = {"path": "adapters.h5ad.read_h5ad", "name": "read_h5ad", "module": "adapters.h5ad", "doc": "Read.",
+         "signature": [{"name": "x", "array": True}, {"name": "cv", "array": False}],
+         "arrays": [{"name": "x", "dtypes": ["F32"], "optional": False}],
+         "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    # audit w632a: ONE new state is the model itself (a list of one was not): the generic Estimator when no estimator
+    # part writes its class, else that class (its structure made of the Estimator)
+    assert " : IO Estimator := do" in text
+    assert '  Runtime.oneState "adapters.h5ad.read_h5ad" (← Runtime.function 0 "adapters.h5ad.read_h5ad"' in text
+    assert "Runtime.functionStates" not in text
+    ln.CLASSES.add("SingleCellData")
+    try:
+        typed = "\n".join(ln.function_text(functions[0], 0))
+        part = ln.function_parts(functions, ["Estimators.Part00"])["Functions.Part00"]
+    finally:
+        ln.CLASSES.clear()
+    assert " : IO Mojolearn.SingleCellData := do" in typed
+    assert '  return ⟨← Runtime.oneState "adapters.h5ad.read_h5ad" (← Runtime.function 0 ' in typed
+    assert "import Mojolearn.Runtime\nimport Mojolearn.Generated.Estimators.Part00\n" in part
+    # a state beside another output: functionStates, as before
+    two = dict(f, outputs=f["outputs"] + [{"name": "n", "kind": "scalar", "dtype": "I64"}])
+    m2 = manifest([], functions=[two])
+    functions2, _left = ln.lean_functions(m2, ln.module_namespaces(m2, []), [])
+    assert "Runtime.functionStates (#[\"adata\"]" in "\n".join(ln.function_text(functions2[0], 0))
+
+
+def test_the_runtime_adopts_one_state():
+    # audit w632a: Runtime.oneState reads the [family, handle] words and adopts them once (refused in words else)
+    runtime = (Path(__file__).resolve().parents[2] / "lean" / "Mojolearn" / "Runtime.lean").read_text()
+    assert "def oneState (path : String) (v : Value) : IO Estimator := do" in runtime
+    body = runtime[runtime.index("def oneState"):]
+    body = body[:body.index("\n\n")]
+    assert "match (← adopt fam h) with" in body and "answered no new state" in body
 
 
 def test_round2_method_keys():
@@ -629,3 +758,69 @@ def test_check_method_offered_and_y_passed_whenever_stated():
     assert [m for _, m, _ in left] == []
     assert "def check (m : Toy)" in text and 'Runtime.callRich m.model 1 "check"' in text
     assert 'Runtime.call m.model 2 "predict" (Option.some X) (Option.some y) Option.none kwargs' in text
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", op="TRANSFORM", form="result", inputs=[],
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_gets_of_layers_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's varargs_lean): `Toy.ofLayers #[a, b]`, an Array Estimator (each model coerces), the field
+    set by Runtime.itemsArg (the class's and the parameter's names for its refusal), then `new`'s one C call; a class
+    without "varargs" gets exactly its old text: the four lines (doc, def, body, blank) are the difference."""
+    with_, left = offered_text(_listed())
+    assert left == [] or all(m != "layers" for _, m, _ in left)
+    lines = with_.splitlines()
+    sig = "def ofLayers (items : Array Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Toy := do"
+    k = lines.index(sig)
+    assert lines[k + 1] == '  new { p with layers := (← Runtime.itemsArg "Toy" "layers" items p.layers) } kwargs'
+    assert lines[k - 1].startswith("/-- A new `Toy` with `layers` given as an array of models") and lines[k + 2] == ""
+    without, _left = offered_text(_listed(varargs=False))
+    assert "ofLayers" not in without
+    assert lines[:k - 1] + lines[k + 3:] == without.splitlines()
+
+
+def test_sequence_of_gives_size_and_get_over_the_methods_answer():
+    """Lane w664a (`sequence_lean`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Lean's protocol names, size and get (from 0), over the answer's items (Runtime.itemsOf); no
+    "sequence_of": no such definition."""
+    text, _left = offered_text(_listed(varargs=False, sequence=True))
+    lines = text.splitlines()
+    k = lines.index("def size (m : Toy) : IO Nat := do")
+    assert lines[k + 1] == "  return (Runtime.itemsOf (← m.layers)).size"
+    k = lines.index("def get (m : Toy) (i : Nat) : IO Value := do")
+    assert lines[k + 1] == "  match (Runtime.itemsOf (← m.layers))[i]? with"
+    assert lines[k + 3] == '  | none => throw (IO.userError s!"IndexError: index {i} is out of range")'
+    plain, _left = offered_text(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert "def layers (m : Toy)" in plain and "def size (m : Toy)" not in plain
+
+
+def test_a_method_named_as_the_templates_own_definition_is_escaped():
+    """Lane w701 (`own_definitions`): the sequence protocol's `size` / `get` and the varargs `ofLayers` are taken before
+    the methods are named, so a core method of such a name gets the trailing "_" every taken name gets (it failed the
+    generation); a class with neither fact keeps the method's plain name."""
+    with_ = _listed(sequence=True)
+    with_ = dict(with_, methods=list(with_["methods"]) + [method("size")])
+    text, _left = offered_text(with_)
+    assert "def size (m : Toy) : IO Nat := do" in text and "def size_ (m : Toy)" in text
+    plain, _left = offered_text(estimator([fit(), method("size")]))
+    assert "def size (m : Toy)" in plain and "size_" not in plain
+
+
+def test_another_operation_returning_the_model_is_offered():
+    # lane w620c (a parity defect: "returns the model from an operation that is not a fit" left 129 methods out of
+    # Lean, TfidfTransformer, FeatureHasher and DictVectorizer whole): the C shim's RESULT call, the wrapper IO Unit
+    refit = method("fit", op="TRANSFORM", form="self", query=0)
+    text, left = offered_text(estimator([refit], role="transformer"))
+    assert text and not [row for row in left if "not a fit" in str(row)], left
+    assert ": IO Unit := do" in text

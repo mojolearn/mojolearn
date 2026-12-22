@@ -312,8 +312,9 @@ def test_vcpu_above_the_flavor_limit_is_refused_before_any_provider_call(tmp_pat
 
 
 def test_two_boxes(tmp_path):
-    got = run(tmp_path, "status", CPC_BOX="cpc3")
-    assert got.returncode != 0 and "cpc1..cpc2" in got.stderr
+    # (lane w645: up to three boxes, one per target)
+    got = run(tmp_path, "status", CPC_BOX="cpc4")
+    assert got.returncode != 0 and "cpc1..cpc3" in got.stderr
     for cmd in (["status", "cpc2-0001"], ["summary", "cpc2-0004"], ["log", "cpc2-0001"]):
         got = run(tmp_path, *cmd)
         assert got.returncode != 0 and "the CPU check box is not up (cpc2)" in got.stderr, (cmd, got.stderr)
@@ -323,6 +324,79 @@ def test_two_boxes(tmp_path):
     assert got.returncode != 0 and not (tmp_path / "devpods" / "cpc2").exists()
     src = CPC.read_text()
     assert "CPC_LANE=cpuchk${1#cpc}" in src and "choose_box" in src
+
+
+def test_a_box_is_named_by_box_before_or_after_the_command(tmp_path):
+    # lane w645: ONE BOX PER TARGET: `--box cpcN` names the box of up / check / wait / down and the rest
+    for args in (["--box", "cpc3", "status"], ["status", "--box", "cpc3"], ["--box", "cpc3", "summary", "0002"]):
+        got = run(tmp_path, *args)
+        assert got.returncode != 0 and "the CPU check box is not up (cpc3)" in got.stderr, (args, got.stderr)
+    got = run(tmp_path, "--box", "cpc4", "status")
+    assert got.returncode != 0 and "cpc1..cpc3" in got.stderr
+    got = run(tmp_path, "up", "--box", "cpc3", "--x", MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode != 0 and not (tmp_path / "devpods" / "cpc3").exists()
+    got = run(tmp_path, "--box", "cpc2", "wait", "cpc3-0001")
+    assert got.returncode != 0 and "is on cpc3" in got.stderr
+    got = run(tmp_path, "down", "--box", "cpc2")
+    assert got.returncode != 0 and "only the orchestrator" in got.stderr
+    # nothing rents by itself: every `up` stays the orchestrator's, the Apple refusal runs first for every box
+    got = run(tmp_path, "--box", "cpc2", "up", MOJOLEARN_CPC_FLAVORS="apple-m2")
+    assert got.returncode != 0 and "Apple" in got.stderr and not (tmp_path / "devpods" / "cpc2").exists()
+
+
+def test_check_targets_one_box_per_target(tmp_path):
+    for args, words in ((["main", "--targets", "sm_80"], "only the compile tier builds GPU-target libraries alone"),
+                        (["compile", "--targets", "sm_89"], "--targets host,sm_80,gfx942"),
+                        (["native", "--targets", "host"], "--targets is for a tier")):
+        got = run(tmp_path, "check", "HEAD", *args)
+        assert got.returncode != 0 and words in got.stderr, (args, got.stderr)
+    got = run(tmp_path, "check", "HEAD", "compile", "--targets", "sm_80,gfx942")
+    assert got.returncode != 0 and "the CPU check box is not up" in got.stderr and no_box_rented(tmp_path)
+    got = run(tmp_path, "0" * 40, "native", "main", script=JOB, CPU_CHECK_TARGETS="sm_80")
+    assert got.returncode == 2 and "has no host" in got.stderr
+    got = run(tmp_path, "0" * 40, "native", "compile", script=JOB, CPU_CHECK_TARGETS="sm_89")
+    assert got.returncode == 2 and "usage" in got.stderr
+    job = JOB.read_text()
+    tier = job[job.index('if [ "$TIER" = compile ]; then\n'):job.index('elif [ "$TIER" != suite ]; then\n    if {')]
+    assert "if want_target host; then" in tier
+    assert 'want_target "$t" && FAST_LIBS+=("$t")' in job and 'want_target "$t" && FAST_PROGS+=("$t")' in job
+
+
+def test_down_of_one_box_never_touches_another(tmp_path):
+    # audit w645a: two boxes, each its own state; `down` of the one that is not up refuses and leaves the other's
+    # state, dead-man and lane file as they were, and rents nothing
+    st = tmp_path / "devpods" / "cpc1"
+    st.mkdir(parents=True)
+    (st / "state.env").write_text("SSH_TARGET=root@192.0.2.1\nPOD_ID=pod-cpc1\nGPU='cpu3c 32 vCPU'\nCOST_HR=1.0\n")
+    before = (st / "state.env").read_text()
+    got = run(tmp_path, "--box", "cpc2", "down", MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode != 0, got.stdout
+    assert (st / "state.env").read_text() == before and not (tmp_path / "devpods" / "cpc2").exists()
+    src = CPC.read_text()
+    down = src[src.index("\ndown)\n"):]
+    assert '"$DEVPOD" down "$CPC_KEY"' in down and "for k in" not in down   # one box, by its own key
+
+
+def test_the_cap_comes_from_the_plan_and_the_watcher_follows_it():
+    # lane w645: no fixed 180 minutes for a library rebuild; `wait` never gives up before the job's own cap
+    src = CPC.read_text()
+    chk = src[src.index("\ncheck)\n"):src.index("\nevidence)\n")]
+    assert 'if [ "$cap_given" = 0 ]; then' in chk and 'plan_cap "$sha" "$tier" "$targets" "$fast_pass"' in chk
+    assert chk.index("plan_cap ") > chk.index("need_box") and chk.index("plan_cap ") < chk.index("central_submit")
+    assert 'tools/ops/compile_sched.py" plan --only' in src and "alloc_cores" in src
+    wait = src[src.index("\nwait)\n"):src.index("\ncancel)\n")]
+    assert "job_cap_min" in wait and "follow=1; maxm=720" in wait
+    # audit w645a: the limit counts from the job's own start (the runner's `started`), from now while it is queued
+    assert "new_end=$(( read_at - ran + ( $1 + 30 ) * 60 ))" in wait and '[ "$(date +%s)" -ge "$end_at" ]' in wait
+    cap_fn = src[src.index("job_cap_min() {"):src.index("summary_verdict() {")]
+    assert "$d/started" in cap_fn and "e=-" in cap_fn and "[ -s \\$d/started ]" in cap_fn
+    job = JOB.read_text()
+    assert "CPU_CHECKS_LIB_SECONDS:-3600" not in job
+    assert "compile_sched.py plan --cores" in job and 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in job
+    assert "trap on_job_term TERM" in job and "STOPPED by TERM after" in job
+    # the library units wait for the box's compile cores, host first, the GPU targets on what is left
+    assert 'lib-cpu|libcore-cpu) cmd=(env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=0' in job
+    assert 'fastlib-*) cmd=(nice -n 10 env "${LIB_SLOTS_ENV[@]}" MOJOLEARN_COMPILE_PRIORITY=2' in job
 
 
 SCHED = ROOT / "tools/ops/box_mem_sched.sh"
@@ -780,10 +854,23 @@ def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_p
     # lane w590: the library units' compile history (their measured peaks) comes back too, the newest that has one
     (newest / "compile_history.tsv").write_text("target\tmode\tunit\n")
     (other_lane / "compile_history.tsv").write_text("cpc2's\n")
+    # audit w645a: the staging a job measured comes back beside the history, from the jobs already read for the rest
+    (middle / "plan_staging_s").write_text("400 70\n")
+    # audit w670a: the record of the check programs' compiles comes back too (round 6's stayed on the deleted box)
+    (oldest / "compile-costs.tsv").write_text("cpu/front\tgroup\tstats\t455\t510000\ta,b\n")
+    (other_lane / "compile-costs.tsv").write_text("cpc2's\n")
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == [f"table {middle}/verdict-table/table", f"release {oldest}/tiers/last-release.json",
-                                       f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv"], got.stdout
+                                       f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv",
+                                       f"staging {middle}/plan_staging_s", f"costs {oldest}/compile-costs.tsv"], got.stdout
+    # lane w645: a box whose lane has no job yet takes the compile history of any CPU box's newest job (and the staging
+    # that job measured: none here), nothing else
+    got = run(tmp_path, "--box", "cpc3", "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.splitlines() == ["table -", "release -", "peaks -", f"history {newest}/compile_history.tsv",
+                                       "staging -", "costs -"], got.stdout
     # nothing persisted: every part says so
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_PERSIST_HOME=str(tmp_path / "none"))
-    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -"], got.stdout
+    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -",
+                                                               "staging -", "costs -"], got.stdout

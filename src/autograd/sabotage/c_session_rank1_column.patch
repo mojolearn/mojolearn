@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -559,3 +559,3 @@
+             if keep_rank1:
+-                dims = [Int(extents[0])]
++                dims = [Int(extents[0]), 1]  # SABOTAGE coverage-c-session-rank1-column (lane w642, N5): a 1-D array an (n, 1) column again (every column)
+             else:

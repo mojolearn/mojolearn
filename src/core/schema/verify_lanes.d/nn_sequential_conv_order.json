@@ -1,0 +1,52 @@
+{
+  "source": "lane w640 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S3, defect 8 of part (b)): Sequential.conv1d / conv2d take torch.nn.LazyConv1d / LazyConv2d's order (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode) and serve dilation, padding='valid' / 'same' and padding_mode='zeros' (autograd/sequential_admit.mojo seq_layer_words; dilation packed above the groups in the record's sixth word, autograd/model.mojo conv_word_dilation). The C call passes the values by key; the positional order is each language's, generated from the row's python_positional (the Python forms test test_sequential_convolutions_take_pytorchs_positional_order checks the call it sends). Each lane loads integer weights (torch's (out, in / groups, k[, k]) layout) by load_state_dict, predicts one sample of integers and judges the one output, worked by hand from torch's cross-correlation y[o, j] = sum over taps t of w[o, t] x[j stride - padding + t dilation] (torch.nn.functional.conv1d / conv2d, PyTorch 2.14.1 docs; every value an integer below 2^24, so float32 is exact and atol is 0). Arms: core/sabotage/w640_conv_old_order.patch (the old order: bias's place read as dilation), core/sabotage/w640_conv_dilation_ignored.patch (the taps read adjacent), both in tools/identity_lanes/native_faults.checks block coverage-c-w640.",
+  "lanes": [
+    {"lane": "identity.sequential-torch-order.conv1d-dilation", "profile": "identity",
+     "note": "conv1d(1, 2, dilation=2, bias=False) over a (1, 5) sample, flatten, linear(1, bias=False). w = [1, 10]; x = [1, 2, 3, 4, 5]: the window spans dilation (k - 1) + 1 = 3, so 5 - 3 + 1 = 3 outputs, y[j] = x[j] + 10 x[j + 2] = [31, 42, 53]; the linear's weight [1, 100, 10000] makes 31 + 4200 + 530000 = 534231. With the taps adjacent (dilation ignored) the conv gives 4 outputs and the 3-wide linear weight is refused; with the old order bias's False is read as the dilation. Tamper: the conv weight's first word.",
+     "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 5]}}, "fit": false, "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 5]}}}],
+     "calls": [
+       {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 2], "data": [1.0, 10.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 3], "data": [1.0, 100.0, 10000.0]}]},
+       {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 5], "data": [1.0, 2.0, 3.0, 4.0, 5.0]}], "digest": true}
+     ],
+     "expect": [{"values": [534231.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-torch-order.conv2d-dilation", "profile": "identity",
+     "note": "conv2d(1, 2, dilation=2, bias=False) over a (1, 3, 3) sample, flatten, linear(1, bias=False). w = [[1, 10], [100, 1000]]; x = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]: the window spans 3 x 3, one output, the four taps two apart: x[0,0] + 10 x[0,2] + 100 x[2,0] + 1000 x[2,2] = 1 + 30 + 700 + 9000 = 9731; the linear's weight [1]. Adjacent taps give a (1, 2, 2) output and the 1-wide linear weight is refused. Tamper: the conv weight's first word.",
+     "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 3, 3]}}, "fit": false, "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 3, 3]}}}],
+     "calls": [
+       {"method": "conv2d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [1.0, 10.0, 100.0, 1000.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 1], "data": [1.0]}]},
+       {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 3, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]}], "digest": true}
+     ],
+     "expect": [{"values": [9731.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-torch-order.conv1d-groups-dilation", "profile": "identity",
+     "note": "conv1d(2, 2, dilation=2, groups=2, bias=False) over a (2, 5) sample (the groups and the dilation share the record's word: the decoding of both is judged), flatten, linear(1, bias=False). Channel 0: w = [1, 10] on x0 = [1 .. 5]: [31, 42, 53]; channel 1: w = [100, 1000] on x1 = [6 .. 10]: 100 x1[j] + 1000 x1[j + 2] = [8600, 9700, 10800]; the linear's weight [1, 2, 4, 8, 16, 32]: 31 + 84 + 212 + 68800 + 155200 + 345600 = 569927. Tamper: the conv weight's first word.",
+     "estimator": "Sequential", "construct": {"input_shape": {"integers": [2, 5]}}, "fit": false, "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [2, 5]}}}],
+     "calls": [
+       {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 2}, {"key": "dilation", "kind": "int", "integer": 2}, {"key": "groups", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 1, 2], "data": [1.0, 10.0, 100.0, 1000.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 6], "data": [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]}]},
+       {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2, 5], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]}], "digest": true}
+     ],
+     "expect": [{"values": [569927.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-torch-order.conv1d-same", "profile": "identity",
+     "note": "conv1d(1, 3, padding='same', bias=False) over a (1, 4) sample: torch's 'same' at stride 1 pads (k - 1) dilation / 2 = 1 zero at each end and keeps the length 4. w = [1, 10, 100], x = [1, 2, 3, 4]: y[j] = x[j - 1] + 10 x[j] + 100 x[j + 1] = [210, 321, 432, 43]; the linear's weight [1, 2, 4, 8]: 210 + 642 + 1728 + 344 = 2924. Tamper: the conv weight's first word.",
+     "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 4]}}, "fit": false, "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 4]}}}],
+     "calls": [
+       {"method": "conv1d", "on": 0, "values": [{"key": "out_channels", "kind": "int", "integer": 1}, {"key": "kernel_size", "kind": "int", "integer": 3}, {"key": "padding", "kind": "str", "text": "same"}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "flatten", "on": 0},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 3], "data": [1.0, 10.0, 100.0]}, {"key": "2.weight", "dtype": "F32", "shape": [1, 4], "data": [1.0, 2.0, 4.0, 8.0]}]},
+       {"method": "predict", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1, 4], "data": [1.0, 2.0, 3.0, 4.0]}], "digest": true}
+     ],
+     "expect": [{"values": [2924.0], "atol": 0}]}
+  ]
+}

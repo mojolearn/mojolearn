@@ -19,10 +19,16 @@
  "format": "mojolearn.recipe.v1",
  "model": {
   "sequential": {
-   "compile": {
-    "loss": "mse",
-    "lr": 0.01,
-    "optimizer": "sgd"
+   "configure": {
+    "loss": [
+     "MSELoss"
+    ],
+    "optimizer": [
+     "SGD",
+     {
+      "lr": 0.01
+     }
+    ]
    },
    "input_shape": [
     4,

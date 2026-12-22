@@ -41,7 +41,8 @@ from sequence.exec_trait import Exec
 from autograd.ops_api import (
     OpsSession, OPS_MATMUL, OPS_ADD, OPS_SUB, OPS_MUL, OPS_DIV, OPS_SQRT, OPS_SCALE, OPS_RESHAPE_N, OPS_PERMUTE,
     OPS_SUM_N, OPS_MEAN_N, OPS_MAX, OPS_CONCAT, OPS_NARROW, OPS_TAKE, OPS_FULL, OPS_RECIPROCAL, OPS_MINIMUM,
-    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX,
+    OPS_MAXIMUM, OPS_WHERE, OPS_COMPARE, OPS_EXPAND, OPS_ARGMAX, OPS_PAD, OPS_CUMSUM, OPS_INDEX, OPS_ANY_ALL,
+    OPS_CLIP,
 )
 from autograd.session_ops_extra import OPS_TOPK_INDICES, OPS_GATHER_AXIS, OPS_FLIP
 from autograd.nn_scatter import OPS_SCATTER_ND
@@ -720,7 +721,7 @@ def tns_masked_fill[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int
 
 def tns_clamp[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, low: Int, high: Int) raises -> Int:
     """torch.clamp with tensor bounds: minimum(maximum(x, low), high), each bound a handle or 0 for none (they
-    broadcast as add does). A NaN in x or a bound gives NaN. Number bounds take Session.clip."""
+    broadcast as add does). A NaN in x or a bound gives NaN. Number bounds take tns_clamp_numbers (lane w647)."""
     if low == 0 and high == 0:
         raise Error("ValueError: clamp: give min, max or both")
     var h = x
@@ -729,6 +730,32 @@ def tns_clamp[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, low:
     if high != 0:
         h = _op2(s, OPS_MINIMUM, h, high)
     return h
+
+
+def tns_clamp_numbers[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, low: Float32, high: Float32,
+) raises -> Int:
+    """lane w647 (PyTorch alignment, row 14; the number form Session.clip served before lane w642b deleted it):
+    torch.clamp(input, min, max) with NUMBER bounds (an absent one already the unbounded value): the one clip body
+    (operation 56, imp_unary IMP_CLIP; its shape is x's, no constant tensor). torch's rule for min > max: every
+    element becomes max (min(max(x, min), max)); the clip body refuses low > high, so the bounds go as (max, max),
+    which gives max for every number (a NaN stays NaN, as torch)."""
+    var hs: List[Int] = [x]
+    var fs: List[Float32] = [high if low > high else low, high]
+    return s.op(OPS_CLIP, hs, _no_ints(), fs)
+
+
+def tns_clamp_mixed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, low: Int, low_is_number: Bool, low_value: Float32, high: Int,
+    high_is_number: Bool, high_value: Float32,
+) raises -> Int:
+    """lane w647: torch.clamp with one tensor bound and one number bound: the number as a constant of x's rank with
+    every axis 1 (it broadcasts without raising x's rank), then tns_clamp. Once per call."""
+    var rank = len(_dims(s, x))
+    var ones = List[Int](length=rank if rank > 0 else 1, fill=1)
+    var lo = _full(s, ones, Float64(low_value)) if low_is_number else low
+    var hi = _full(s, ones, Float64(high_value)) if high_is_number else high
+    return tns_clamp(s, x, lo, hi)
 
 
 def tns_logical_xor[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Int:
@@ -770,8 +797,46 @@ def tns_argmin[E: Exec & Movable & Deinitable](
 ) raises -> Int:
     """The position of the smallest value along `axis` (Session.argmax of -x): the first among equals, a NaN's
     position when there is one. No gradient."""
-    var ints: List[Int] = [axis, 1 if keepdims else 0, 0 if int32 else 1]
-    return _opk(s, OPS_ARGMAX, _scale(s, x, -1.0), ints)
+    return tns_arg_best(s, x, True, axis, keepdims, int32, True)
+
+
+def tns_equal_all[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: Int) raises -> Bool:
+    """lane w642 (PyTorch alignment N5, defect 15): torch.equal(input, other): True when both have the same shape
+    and every element is equal (a NaN equals nothing, as torch), else False. The elementwise form is Session.eq. One
+    shape compare; with equal shapes the elementwise compare, the all-reduction and one value read back."""
+    if not s.shape_nd(a).same(s.shape_nd(b)):
+        return False
+    var every: List[Int] = [1, -1]
+    var all_equal = _opk(s, OPS_ANY_ALL, _compare(s, a, b, _CMP_EQ), every)
+    return s.scalar(all_equal) != Float32(0)
+
+
+def tns_arg_best[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], x: Int, has_dim: Bool, dim: Int, keepdim: Bool, int32: Bool, smallest: Bool,
+) raises -> Int:
+    """lane w642 (PyTorch alignment N5, defect 11): torch.argmax / torch.argmin, ONE body (argmin is argmax of -x,
+    exact: negation moves no bit but the sign). With a dim, the position along it (keepdim keeps it with length 1);
+    with dim=None (torch's default) the index into the FLATTENED input, a 0-dim tensor, or with keepdim=True a
+    tensor of x's rank with every axis 1 (torch's shape). The first among equals, a NaN's position when there is one.
+    No gradient. The dim=None form is one free flatten view before the same argmax launch; only keepdim=True with
+    dim=None reads x's rank."""
+    var src = _scale(s, x, -1.0) if smallest else x
+    var form = 0 if int32 else 1
+    if has_dim:
+        var ints: List[Int] = [dim, 1 if keepdim else 0, form]
+        return _opk(s, OPS_ARGMAX, src, ints)
+    var flat_words: List[Int] = [1, 0, -1]
+    var flat = _opk(s, OPS_RESHAPE_N, src, flat_words)
+    var words: List[Int] = [0, 0, form]
+    var r = _opk(s, OPS_ARGMAX, flat, words)
+    if not keepdim:
+        return r
+    var rank = len(_dims(s, x))
+    if rank == 0:
+        return r
+    var ones = List[Int](length=1 + rank, fill=1)
+    ones[0] = 0
+    return _opk(s, OPS_RESHAPE_N, r, ones)
 
 
 def tns_var[E: Exec & Movable & Deinitable](
@@ -796,6 +861,15 @@ def tns_var[E: Exec & Movable & Deinitable](
     var dev = _op2(s, OPS_SUB, x, m)
     var ss = _sum_axes(s, _op2(s, OPS_MUL, dev, dev), axes, keep)
     var v = _op2(s, OPS_DIV, ss, _scalar(s, Float64(n - correction)))
+    # lane w647 (N6 item d): the divisor is a (1, 1) constant, which would broadcast a 0-dim or 1-D sum (torch's
+    # keepdim=False shapes) back up to rank 2; the quotient is viewed as the sum's own shape (a free view, nothing when
+    # the shapes already agree; once per call, no launch)
+    var want = _dims(s, ss)
+    if len(want) < 2:
+        var words: List[Int] = [0]
+        for k in range(len(want)):  # small-loop(at most 1 axis): shape words, no data
+            words.append(want[k])
+        v = _opk(s, OPS_RESHAPE_N, v, words)
     if take_sqrt:
         return _op1(s, OPS_SQRT, v)
     return v
@@ -983,8 +1057,8 @@ def tns_outer[E: Exec & Movable & Deinitable](mut s: OpsSession[E], a: Int, b: I
 
 
 def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Float64, stop: Float64, step: Float64) raises -> Int:
-    """numpy.arange as an (n, 1) column (a session's 1-D shape): start + k * step for k < ceil((stop - start) /
-    step), each one product and one sum rounded to float32. No gradient."""
+    """torch.arange as a 1-D (n,) tensor (lane w642, PyTorch alignment N5, defect 10: it was an (n, 1) column): start +
+    k * step for k < ceil((stop - start) / step), each one product and one sum rounded to float32. No gradient."""
     if step == 0.0:
         raise Error("ValueError: arange: step must not be zero")
     var span = (stop - start) / step
@@ -993,11 +1067,14 @@ def tns_arange[E: Exec & Movable & Deinitable](mut s: OpsSession[E], start: Floa
         n += 1
     if n < 1:
         raise Error("ValueError: arange: the range is empty")
-    var kd: List[Int] = [n, 1]
-    var k = _reshape(s, _arange_at(s, n, 2, 1), kd)
+    # the (1, n) positions viewed as (n,) by the rank-n reshape itself (`_reshape` pads to the session's two axes);
+    # the start is a (1,) constant so the sum keeps rank 1 (a (1, 1) one would broadcast it to (1, n))
+    var kd: List[Int] = [0, n]
+    var k = _opk(s, OPS_RESHAPE_N, _arange_at(s, n, 2, 1), kd)
     var h = _scale(s, k, step) if step != 1.0 else k
     if start != 0.0:
-        h = _op2(s, OPS_ADD, h, _scalar(s, start))
+        var one: List[Int] = [1]
+        h = _op2(s, OPS_ADD, h, _full(s, one, start))
     return h
 
 

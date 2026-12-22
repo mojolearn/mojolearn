@@ -337,6 +337,25 @@ def test_function_outputs_split_and_container():
     assert "container:" not in text and "items: []string" not in text
 
 
+def test_one_state_output_returns_the_model_of_its_class():
+    # audit w632a (read_h5ad's adata): ONE new state returns the caller's model, of its generated type when estimators_go
+    # made it, else the Estimator of its class; never the Outputs the caller had to take it from
+    state = {"name": "adata", "kind": "state", "dtype": "I64", "family": "X", "kind_name": "T"}
+    text = render(manifest([estimator()], functions=[function(outputs=[state])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (*T, error) {" in text
+    assert "\tanswer_, err_ := fnMF.call(" in text
+    assert '\treturn stateAs[*T](answer_, "adata")' in text
+    assert "// It returns the new T adata (a model of its class, owned by the caller)." in text
+    other = dict(state, kind_name="NotMade")
+    text = render(manifest([estimator()], functions=[function(outputs=[other])]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Estimator, error) {" in text
+    assert '\treturn stateAs[Estimator](answer_, "adata")' in text
+    # a state beside other outputs: the Outputs, as before
+    two = [state, {"name": "count", "kind": "scalar", "dtype": "I64"}]
+    text = render(manifest([estimator()], functions=[function(outputs=two)]))[FUNCTIONS]
+    assert "func MF(a Array, opts ...Option) (Outputs, error) {" in text and "stateAs" not in text
+
+
 def test_round2_bool_outputs():
     # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
     f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
@@ -510,6 +529,20 @@ def test_a_named_block_sends_every_declared_array():
     assert '\tarrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")\n' in text
     assert '\tarrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")\n' in text
     assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
+
+
+def test_a_per_output_output_returns_the_nested_output():
+    """Lane w651 (audit w651a's test): an admit method whose one output is PER-OUTPUT (ImportedProgram.Run's
+    `outputs`) answers the core's nested list (core/member_result.mojo member_result_per_output_list: "outputs.<k>"),
+    so its Go method returns the nested Output (Items), never the empty o.Array of the single-output branch."""
+    run = admit("run", [])
+    run["arrays"] = [{"name": "arrays", "dtypes": ["F32"], "variadic": True}]
+    run["arrays_named"] = True
+    run["outputs"] = [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": True}]
+    text = render(manifest([estimator("Prog", methods=[method(), run])]))[ESTIMATORS]
+    head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
+    assert head.endswith(" (Output, error) {"), head
+    assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
 
 
 def test_a_named_block_optional_array_is_left_out_when_nil():
@@ -852,3 +885,66 @@ def test_a_required_keyword_with_no_go_type_fails_generation():
 
 # (test_gofmt_pairs_start_the_mean_again_at_a_new_section went 2026-12-14 with `_gofmt_pairs`, which wrote only the
 # deleted functionsByPath map)
+
+
+LAYERS = {"name": "layers", "value": "list|None", "default": None, "keyword_only": False, "stage": "construct",
+          "doc": "L."}
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input, answered by name as the real
+    Sequential.layers is), or without it (Pipeline's, VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [method()]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", "TRANSFORM", "result", inputs=[], positional=[], outputs=[
+            {"name": "records", "kind": "data", "dtype": "F64", "shape": "[n,k]", "role": "values"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods=methods, params=[dict(LAYERS)], **kw)
+
+
+def test_a_varargs_class_gets_new_of_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's New<T>Of): the items as Go's variadic models through the runtime's newItemsOf (the same
+    C call as the struct's list field); a class without "varargs" gets exactly its old text: the var line and the
+    type doc's sentence are the difference."""
+    with_ = render(manifest([_listed()]))[ESTIMATORS]
+    var = 'var NewTOf = newItemsOf[T, TParams](tInfo, "layers")'
+    added = (" NewTOf(p, items...) gives layers as the arguments themselves (Python's T(*layers)): one list, as p's "
+             "field sends it (leave that field unset; both given are refused); they are declarations the core copies at "
+             "construction. Each item is made first by its own New, its error checked (a Go constructor answers a "
+             "value and an error).")
+    assert var in with_.splitlines() and added in with_
+    without = render(manifest([_listed(varargs=False)]))[ESTIMATORS]
+    assert "NewTOf" not in without
+    assert [x.replace(added, "") for x in with_.splitlines() if x != var] == without.splitlines()
+
+
+def test_sequence_of_gives_len_and_at_over_the_methods_answer():
+    """Lane w664a (`sequence_go`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Go's protocol idiom, Len and At, over the answer's one Output "" (the core's listed root); no
+    "sequence_of": no such method."""
+    text = render(manifest([_listed(varargs=False, sequence=True)]))[ESTIMATORS]
+    lines = text.splitlines()
+    k = lines.index("func (e *T) Len(opts ...CallOption) (int, error) {")
+    assert lines[k + 1] == "\to, err := e.Layers(opts...)"
+    assert lines[k + 5] == '\treturn len(o.Items("")), nil'
+    k = lines.index("func (e *T) At(i int, opts ...CallOption) (Output, error) {")
+    assert lines[k + 5] == '\titems := o.Items("")'
+    assert lines[k + 7] == '\t\treturn Output{}, newError("IndexError", "index out of range")'
+    plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[ESTIMATORS]
+    assert "func (e *T) Len(" not in plain and "func (e *T) At(" not in plain
+
+
+def test_rows_method_with_y_on_predict_sends_y():
+    # lane w646b (method parity; was LEFT "Go runtime: takes y on a PREDICT call (the C call reads y for a score or a
+    # transform only)", AdaBoost's staged_score): every Go call is one mojolearn_member_call_named (Model.call), which
+    # carries y; the method's y is its positional argument. An X-only rows method beside it keeps its form.
+    y = x_input(name="y", shape="[n]")
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y], positional=["X", "y"], query=46)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, plain])]))[ESTIMATORS]
+    assert "takes y on a PREDICT call" not in text
+    # (the X-only rows method keeps its form: the shared transformer part; the lane guessed a `.call(` line)
+    assert "transformer[*Matrix[float32]]{m, tTransformMethod}" in text
+    assert ", x, y, opts)" in text

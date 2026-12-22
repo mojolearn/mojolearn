@@ -650,7 +650,7 @@ def gen_rms_backward():
 
 def gen_embedding_forward():
     fix = fx("training.embedding_forward", f"{TORCH} torch.nn.functional.embedding(ids, weight)",
-             "mojolearn.training.embedding_forward(weight, ids)")
+             "mojolearn.training.embedding_forward(input, weight)")
     r = rng("embf")
     for name, n, v, d in [("base", 9, 6, 4), ("one", 1, 1, 1), ("repeats", 12, 3, 5)]:
         w = f32(r.normal(0, 1, (v, d)))

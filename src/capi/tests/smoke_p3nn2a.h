@@ -73,26 +73,42 @@ static int64_t nn2a_method(int64_t family, int64_t state, int64_t query, int64_t
                                        NULL, NULL, NULL, NULL, query + 1, NULL, &result);
 }
 
-/* linear(units) */
+/* linear(out_features) (PyTorch's name; lane w640: was units) */
 static int64_t nn2a_linear(int64_t family, int64_t state, int64_t units) {
-    const char *k[1] = {"units"};
+    const char *k[1] = {"out_features"};
     int64_t kk[1] = {MOJOLEARN_VALUE_INT};
     double nn[1] = {(double)units};
     int64_t ii[1] = {units};
     return nn2a_method(family, state, NN2A_Q_LINEAR, 1, k, kk, nn, ii, NULL);
 }
 
-/* compile(loss=loss, optimizer="adam", lr=0.01) */
-static int64_t nn2a_compile(int64_t family, int64_t state, const char *loss) {
-    const char *k[3] = {"loss", "optimizer", "lr"};
-    int64_t kk[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT};
-    double nn[3] = {0, 0, 0.01};
-    int64_t ii[3] = {0, 0, 0};
-    const char *tx[3] = {loss, "adam", NULL};
-    return nn2a_method(family, state, NN2A_Q_COMPILE, 3, k, kk, nn, ii, tx);
+/* configure(<loss_class>(), optim.Adam(lr=0.01)) (lane w690: lane w650's object form; was compile(loss=<name>,
+   optimizer="adam", lr=0.01), whose string tables are gone): the loss and the optimizer made by name, handed over by
+   handle, freed after the call (configure reads their words once) */
+static int64_t nn2a_compile(int64_t family, int64_t state, const char *loss_class) {
+    int64_t lf = -1, loss = 0, of = -1, opt = 0;
+    int64_t rc = mojolearn_estimator_new_named(loss_class, 0, NULL, NULL, NULL, NULL, NULL, NULL, &lf, &loss);
+    if (rc != 0) return rc;
+    const char *ok[1] = {"lr"};
+    int64_t okk[1] = {MOJOLEARN_VALUE_FLOAT};
+    double onn[1] = {0.01};
+    int64_t oii[1] = {0};
+    rc = mojolearn_estimator_new_named("Adam", 1, ok, okk, onn, oii, NULL, NULL, &of, &opt);
+    if (rc != 0) {
+        mojolearn_member_free(lf, loss);
+        return rc;
+    }
+    const char *k[2] = {"loss", "optimizer"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_ESTIMATOR};
+    double nn[2] = {0, 0};
+    int64_t ii[2] = {loss, opt};
+    rc = nn2a_method(family, state, NN2A_Q_COMPILE, 2, k, kk, nn, ii, NULL);
+    mojolearn_member_free(of, opt);
+    mojolearn_member_free(lf, loss);
+    return rc;
 }
 
-/* Sequential().linear(8).relu().linear(outputs).compile(loss=loss, optimizer="adam", lr=0.01) */
+/* Sequential().linear(8).relu().linear(outputs).configure(<loss_class>(), optim.Adam(lr=0.01)) */
 static int64_t nn2a_mlp(int64_t outputs, const char *loss, int64_t *family) {
     int64_t state = 0;
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, family, &state));
@@ -168,7 +184,7 @@ static void nn2a_spec_case(void) {
     /* lane conv-b: add(Conv3d(in_channels=2)) refused on the one-channel input is the member case
        conv_b.p3nn2a_spec_case_conv3d_in_channels */
     {
-        const char *ak[1] = {"kind"};
+        const char *ak[1] = {"module"};  /* append(module) (lane w640: was add(kind)) */
         int64_t akk[1] = {MOJOLEARN_VALUE_ESTIMATOR};
         double ann[1] = {0};
         int64_t aii[1] = {conv};
@@ -284,7 +300,7 @@ static void nn2a_container_case(void) {
                                    NN2A_Q_RESIDUAL_BLOCK + 1, NULL, &result));
     mojolearn_member_free(fb, body); /* borrowed: the container copied the layers at the call */
     OK(nn2a_linear(f, s, 1));
-    OK(nn2a_compile(f, s, "mse"));
+    OK(nn2a_compile(f, s, "MSELoss"));
     OK(nn2a_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     double v = 0;
     result = 0;

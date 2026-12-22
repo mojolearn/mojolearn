@@ -967,7 +967,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV12", 12]  # V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV13", 13]  # V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -2402,7 +2402,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV24", 24, "meta", _CHUNK, _INDEX_SPAN]  # V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV25", 25, "meta", _CHUNK, _INDEX_SPAN]  # V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -7753,6 +7753,7 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
         var fin = MemberCall(res.final_plan.route, res.final_state)
         member_free(res.final_plan, fin)
     _ = step.n_te  # read by every step score through its address
+    _ = step_score  # (lane w693) the run called it through its address, after its last named use
     _ = len(x_tr)  # read by the run through its address
     _ = len(y_tr)
     _ = len(w_tr)
@@ -8206,9 +8207,12 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
         if _rfe_mode(words) != RFE_MODE_RFE:
-            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation)
+            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation). Lane w696:
+            # the words say "known after its fit", the phrase core/member_present_entry.mojo `_WIDTH_AFTER_FIT` reads to
+            # present fit_transform as a RESULT the fit sizes (the C root's `_fit_output_result`); "chosen by its fit"
+            # made every SelectFromModel / RFECV / SequentialFeatureSelector fit_transform a refusal
             raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is "
-                        + "chosen by its fit")
+                        + "known after its fit")
         call[].out_cols = _rfe_selected(words, max(call[].x.cols, 1))
         call[].out_dtype = MEMBER_F32
         call[].classes = classes
@@ -10775,9 +10779,9 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     else:
         _zero_dst(call, n * k)
     var refused = calibrated_proba_run(glue, rows, members, cal_pairs, cals, k, acc)
-    _ = len(placed)  # the placed class codes are read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
         _raise_member(members[refused], rows)
+    _ = len(placed)  # the placed class codes are read through the RUN above (named past the refusal: lane w693)
     if operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
     _ = len(scratch)
@@ -10966,12 +10970,14 @@ def _predict_bag(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     finally:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
+    if refused != VOTE_ALL_ANSWERED:
+        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
+    # (lane w693) named past the refusal too: `_raise_member` calls the refused unit again over `xs[refused]`, its
+    # gathered block (blocks were named before it, so the words call read freed rows)
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(order)
     _ = len(dec_iota)  # the decision members' column map, read through the RUN above
-    if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
     if classifier and operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
     _ = len(scratch)
@@ -11935,6 +11941,13 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
         var given = member_state_find(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
         var plan = given[].plan.copy()
+        if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
+            # lane w696: a LEAF state's construction words are its record's (what its NEW read: core/member_host_door.mojo
+            # `_new_made` calls NEW with them and keeps them in `record.words`); its plan holds only the route's words, so
+            # NEW over `given[].plan` refused every leaf ("a logistic member takes ten parameters": FrozenEstimator of a
+            # fitted LogisticRegression). The same reading as ensemble/meta_admit.mojo `meta_nested_of_state` and
+            # model_selection/msel_cv_entry.mojo `_asked_plan`; a META's plan keeps its admitted words. Once per adoption
+            plan.params = given[].record.words.copy()
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
@@ -12934,8 +12947,8 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV24) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV12) here, the member state
-# table (MojolearnMemberStateTableV24), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
+# (MojolearnEnsembleMemberStoreV25) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV13) here, the member state
+# table (MojolearnMemberStateTableV25), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
 # image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same

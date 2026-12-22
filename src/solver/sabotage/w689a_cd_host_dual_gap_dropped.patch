@@ -1,0 +1,11 @@
+diff --git a/solver/mojolearn_solver_host_impl.mojo b/solver/mojolearn_solver_host_impl.mojo
+--- a/solver/mojolearn_solver_host_impl.mojo
++++ b/solver/mojolearn_solver_host_impl.mojo
+@@ -143,6 +143,6 @@
+     # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
+     # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
+     # the length check with the other outputs (the refusal says "nothing written")
+-    ip[1] = Float32(out.gap / Float64(n_rows))
++    ip[1] = Float32(0.0)  # SABOTAGE w689a-cd-host-dual-gap-dropped: the host column's dual_gap_ word left at zero (the defect lane w689 fixed)
+     n_iter = out.n_iter
+     return n_iter

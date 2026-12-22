@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -547,7 +547,7 @@
+     if pop > RS_TWO_POW_32:
+         raise Error("ValueError: " + who + ": x.shape[axis] must be at most 2**32 here")
+     var t = _turn(slot, who)
+-    var q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_PERM, pop, t.seed, t.stream)
++    var q = RsDraw(RSD_OP_ELEMENT, RSD_CHOICE_INT, pop, t.seed, t.stream)  # SABOTAGE randstreams-permutation-array: draws with replacement
+     q.h = rs_permutation_half(UInt64(max(pop, 1)))
+     slot[].ints = List[Int64](unsafe_uninit_length=pop)
+     q.outi = Int(slot[].ints.unsafe_ptr())

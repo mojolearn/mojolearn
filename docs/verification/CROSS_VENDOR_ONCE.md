@@ -1,4 +1,8 @@
-# The cross-vendor training test (one time, on request)
+# The joint AMD + NVIDIA training test (one time, on request)
+
+**ONE TIME. AD HOC. NEVER PART OF CI / CD, OF VERIFY, OF A RELEASE OR OF ANY TIER.** It is run once, by hand, when
+Andrew asks for it; its passing record is committed here (`docs/verification/cross-vendor-training.json`), where the
+release archive (and so Zenodo) holds it. (In the code it is called the cross-vendor test: the same thing.)
 
 One causal transformer language model is trained by two GPUs of different vendors at the same time: a worker on an
 NVIDIA GPU and a worker on an AMD GPU, each in its own machine, joined over the network to one Coordinator. The test

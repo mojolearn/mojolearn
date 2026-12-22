@@ -101,6 +101,11 @@ const _RESULT_READ_WORDS = 8
 const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
 const _ARRAY_INOUT = Int64(512)
+# lane w687 (L4; ABI 17): a RESULT field on the device (a run's core-allocated output) and THE DIRECT DLPACK FORM (the
+# managed tensor's address where an estimator's or model's array goes; the core describes it)
+const _LAYOUT_DEVICE = Int64(16384)
+const _LAYOUT_DLPACK = Int64(32768)
+const _DLPACK_VERSIONED = Int64(1)
 const _OP_TRANSFORM = Int64(9)
 const _OP_INVERSE_TRANSFORM = Int64(10)
 const _COLS_ZERO_WIDTH = Int64(-2)          # parity-api: a rows x 0 RESULT field ((n, 0)), not a vector
@@ -231,11 +236,13 @@ const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
 # lane fields-form: a whole RESULT (form words, its fields' and form fields' directory) in one call
 const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
-# lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor described by the core, its deleter
-# and Arrow's releases called once
-const _fp_dlpack_describe = Ref{Ptr{Cvoid}}(C_NULL)
+# lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor's deleter and Arrow's releases
+# called once (lane w691: the describe entry deleted, ABI 17: a DLPackOwner goes as itself)
 const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_dlpack_lend = Ref{Ptr{Cvoid}}(C_NULL)  # lane w691: a Julia array lent as a CPU DLPack tensor (`dlpack_lend`)
 const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
+# lane w687 (L4): a RESULT field on the device handed out as a DLPack tensor
+const _fp_result_dlpack = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 10
 const _fp_core_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_training_digest = Ref{Ptr{Cvoid}}(C_NULL)
@@ -313,9 +320,10 @@ const _ENTRIES = (
     :mojolearn_result_shape => _fp_result_shape,
     :mojolearn_result_free => _fp_result_free,
     :mojolearn_result_read => _fp_result_read,
-    :mojolearn_dlpack_describe => _fp_dlpack_describe,
     :mojolearn_dlpack_free => _fp_dlpack_free,
+    :mojolearn_dlpack_lend => _fp_dlpack_lend,
     :mojolearn_arrow_release => _fp_arrow_release,
+    :mojolearn_result_dlpack => _fp_result_dlpack,
     :mojolearn_core_version => _fp_core_version,
     :mojolearn_member_training_digest => _fp_member_training_digest,
     :mojolearn_member_used => _fp_member_used,
@@ -894,6 +902,21 @@ refuses every later call. A call of the model in flight on another task finishes
 """
 Base.close(@nospecialize(m::Estimator)) = _serially(() -> (_forget_forms!(m); _free!(m, true)), m)
 
+# Lane w646 (method parity): a class whose Python close() is its own method (a decode session's, a safetensors file's,
+# a distributed program's: the core's close) extends Base.close for THAT type only (generated: `Base.close(model::
+# Session) = _close_with!(() -> <the core's close>, model)`): the core's close runs once on a live model, then the
+# model is freed by every model's close above (Base.invoke: the method of Estimator), so close(model) still frees it
+# and a second close is safe. Was LEFT ("Base.close is the runtime's for every model"). Cost: one handle compare and
+# the one call, only in close.
+function _close_with!(core_close, @nospecialize(m::Estimator))
+    try
+        m.handle == 0 || core_close()
+    finally
+        Base.invoke(Base.close, Tuple{Estimator}, m)
+    end
+    return nothing
+end
+
 # ---- values: Julia values -> the core's named values (capi/mojolearn_core.h "named parameter values")
 
 # The named values of one call: built once, their C arrays made by `_with_named` for the call only.
@@ -1049,15 +1072,14 @@ function _pack!(v::_Named, key::String, x)
         else
             _push_described!(v, key, _VALUE.array, x)
         end
-    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
-        # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
-        # text classes): the values back to back, each NUL-ended, in one buffer. When a text holds a NUL (which would
-        # end it there) the list travels as a TREE list of TEXT leaves with their lengths instead, as Python sends it
-        if any(e -> occursin('\0', String(e)), x)
-            _pack_tree!(v, key, String[String(e) for e in x])
-        else
-            _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(x))
-        end
+    elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && (eltype(x) <: _TextLike || all(e -> e isa _TextLike, x))
+        # (lane w663a: a Vector{String} is a list of texts by its element type, decided at compile time; only a
+        # Vector{Any} or a mixed Tuple tests its items)
+        # ABI 16 (lane w663, task L2): a list of texts (Harmony's reference values, a categories list, partial_fit's
+        # text classes, an index's names) as ONE TEXT COLUMN: the values' bytes back to back and their n + 1 Int64
+        # offsets (`_text_column`, one pass); a NUL inside a text is an ordinary byte (was: such a list sent as a TREE)
+        bytes, offsets = _text_column(x)
+        _push!(v, key, _VALUE.text_column; number = 8.0, integer = Int64(length(x)), text = bytes, tuple = offsets)
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
         # ABI 14 (core-params W9): any nested value (a Dict, a Vector of Dicts, nested lists) is ONE TREE value; a Dict
         # given to a dict parameter (class_weight) is that TREE too: the core reads its one dict node as the DICT value
@@ -1205,16 +1227,27 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
     return v
 end
 
-# The one buffer of a TEXTS value: each item's UTF-8 bytes and a NUL, one after the other (once per value; `_pack!`
-# sends a list holding a text with a NUL as a TREE instead).
-function _texts_buffer(items)
-    io = IOBuffer()
-    for e in items
-        s = String(e)
-        write(io, s)
-        write(io, 0x00)
+# A TEXT COLUMN (ABI 16, lane w663, task L2): the items' UTF-8 bytes back to back and their n + 1 Int64 offsets, in
+# one pass over the items (the buffer sized once from their byte counts; one zero byte after them, read by no offset,
+# so the bytes' address is real for a column of empty texts). A NUL inside an item is an ordinary byte.
+function _text_column(items)
+    total = 0
+    for e in items  # small-loop(the items' byte counts: the buffer sized once)
+        total += ncodeunits(e isa Symbol ? String(e) : e)
     end
-    return take!(io)
+    bytes = Vector{UInt8}(undef, total + 1)
+    offsets = Vector{Int64}(undef, length(items) + 1)
+    offsets[1] = 0
+    at = 0
+    for (k, e) in enumerate(items)  # small-loop(one copy of each item's bytes, its end offset)
+        units = codeunits(e isa Symbol ? String(e) : e)
+        n = length(units)
+        n > 0 && copyto!(bytes, at + 1, units, 1, n)
+        at += n
+        offsets[k + 1] = at
+    end
+    bytes[total + 1] = 0x00
+    return bytes, offsets
 end
 
 # Calls f(n, keys, kinds, numbers, integers, texts, tuples, handles) with the C arrays of `v`, every buffer they
@@ -1552,7 +1585,10 @@ end
 # (`_pack_tree!` with the four leaf kinds), its numeric arrays the `items` array list (an ARRAY node's word is its item
 # index). The core writes the structure text. (Deleted: `_digest_parts`, the structure encoder.)
 function _digest_call(f, value, source::String, structure::String, items::String, kwargs)
-    value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}} &&
+    # (lane w669, task L2 (B): a vector of strings goes as the `source` array too, a TEXT array packed once by
+    # `_function_array`: the core's text digest, the same 64 hex digits as Python's digest of the same list; the
+    # element type decides, no per-item test)
+    (value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}} || value isa AbstractVector{<:AbstractString}) &&
         return _function_call(f, NamedTuple{(Symbol(source),)}((value,)), NamedTuple(), kwargs)
     return _function_call(f, NamedTuple(), NamedTuple(), kwargs; tree = (structure, items, value))
 end
@@ -1691,8 +1727,14 @@ const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false, 0)
 const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)  # (an output's: `_form_array`, attributes)
 
 _data_ptr(::Nothing) = C_NULL
-_data_ptr(A::Array) = Ptr{Cvoid}(pointer(A))
-_data_ptr(A::AbstractArray) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
+# lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+# one): Julia does not promise what `pointer` of an empty array is (an empty Memory's address may be NULL), so a given
+# array of no elements points at this module's eight zero bytes, which the core never reads (it reads no element of an empty
+# array). The ONE rule of the runtime's array packer; one isempty test per array per call.
+const _EMPTY_GIVEN = UInt64[0]  # (eight aligned bytes, as Go's emptyGiven)
+_data_ptr(A::Array) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) : Ptr{Cvoid}(pointer(A))
+_data_ptr(A::AbstractArray) = isempty(A) ? Ptr{Cvoid}(pointer(_EMPTY_GIVEN)) :
+                              Ptr{Cvoid}(Base.unsafe_convert(Ptr{eltype(A)}, A))
 # a permutation moves no element: its first element is its parent's first (the parent kept alive through A)
 _data_ptr(A::PermutedDimsArray) = _data_ptr(parent(A))
 # called inside the GC.@preserve of `a.data` only
@@ -1723,7 +1765,10 @@ _strides(X::PermutedDimsArray) = _strides(parent(X)) === nothing ? nothing : str
 # dense-pointer branch beside the describer, its `accept` dtypes and `ranks`, which core11 made unnecessary: X of any
 # rank, y, sample_weight, a block entry, a label set and a function array are all admitted from their descriptor.)
 function _array_arg(A, arg::AbstractString)
-    A isa DLPackTensor && return _dlpack_arr(A)  # lane interchange: described by the core
+    # lane w687 (L4; ABI 17): an owned DLPack tensor goes AS ITSELF (the direct form); one type test for any other array
+    # (lane w691: `DLPackTensor`, the tensor described by the deleted mojolearn_dlpack_describe, deleted)
+    A isa DLPackOwner && return _Arr(_DirectHold(A), 1, 1, _direct_word(A), false, Int64(0))
+    A isa DLPackOut && return _Arr(_DirectHold(A.tensor), 1, 1, _direct_word(A.tensor) | _ARRAY_INOUT, false, Int64(0))
     A isa Number && (A = fill(A))
     A isa Tuple && (A = collect(A))
     A isa AbstractArray || throw(ArgumentError("$arg must be an array; got $(typeof(A))"))
@@ -1734,50 +1779,95 @@ _weights_arg(w) = _array_arg(w, "sample_weight")
 
 # ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE")
 
-"""
-    DLPackTensor(managed::Ptr{Cvoid}; versioned = false)
+# (Deleted, lane w691, ABI 17: `DLPackTensor`, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe, its
+# `_DLPackHold` / `_dlpack_arr` and its `dlpack_free`: a second way in beside DLPackOwner's direct form, which every
+# array argument, a function's included, now takes.)
 
-A DLPack tensor (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`), described by Mojolearn's core,
-given wherever an array goes. A tensor in host memory is read where it lies (no copy); a CUDA / ROCm tensor is refused
-by every method that reads host arrays. The tensor stays yours: keep it alive through the call and free it once after
-with [`dlpack_free`](@ref).
 """
-struct DLPackTensor
-    words::Vector{Int64}     # 22 descriptor words, then 4 info words (the dtype word, writable, rank, 0)
+    DLPackOwner(managed::Ptr{Cvoid}; versioned = false)
+
+Owns one DLPack tensor (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`) and calls its deleter
+exactly once: at `close(t)`, or by its finalizer when it is collected unclosed.
+
+- In: pass it where an array goes (a Program's `run_torch` / `run` on CUDA / ROCm tensors, a fit's X, a function's
+  array). The tensor goes as itself and Mojolearn's core reads its device, type and shape, refusing in its words what
+  it cannot read. `dlpack_out(t)` gives a run's own output array, which the core writes, after the inputs, one per
+  program output (`io_layout`'s `outputs` rows give their shapes). [`dlpack_lend`](@ref) makes one over a Julia array.
+- Out: a run's device output (`output0`, ...) is a `DLPackOwner` over the core's export (CUDA or ROCm memory, no copy).
+- To a framework: `release!(t)` gives the raw pointer to a DLPack consumer (CUDA.jl / AMDGPU.jl arrays through
+  DLPack.jl's wrapping of a managed tensor), which then calls the deleter; the owner is disarmed.
+
+Synchronization: give the run the producer's stream (its `stream` keyword, the CUDA / HIP stream handle as an integer;
+the core waits on it before it reads), or synchronize first (`CUDA.synchronize()`) and give 0.
+"""
+mutable struct DLPackOwner
     managed::Ptr{Cvoid}
     versioned::Bool
-end
-
-function DLPackTensor(managed::Ptr{Cvoid}; versioned::Bool = false)
-    words = zeros(Int64, 26)
-    rc = GC.@preserve words ccall(_fp_dlpack_describe[], Int64, (Ptr{Cvoid}, Int64, Ptr{Int64}, Ptr{Int64}), managed,
-                                  versioned ? Int64(1) : Int64(0), pointer(words), pointer(words, 23))
-    _check("mojolearn_dlpack_describe", rc)
-    return DLPackTensor(words, managed, versioned)
-end
-
-Base.size(t::DLPackTensor) = Tuple(Int(t.words[6 + k]) for k in 1:Int(t.words[25]))
-
-# the described tensor as a call's array: its 22 words where the array goes, the core's dtype word
-struct _DLPackHold
-    words::Vector{Int64}
-end
-_data_ptr(h::_DLPackHold) = Ptr{Cvoid}(pointer(h.words))
-
-function _dlpack_arr(t::DLPackTensor)
-    rank = t.words[25]
-    rows = rank >= 1 ? t.words[7] : Int64(1)
-    cols = rank >= 2 ? prod(t.words[8:(6 + rank)]) : Int64(1)
-    return _Arr(_DLPackHold(t.words), rows, cols, t.words[23], false, rank)
+    # lane w691: a lent tensor's host array (`dlpack_lend`), kept reachable while the tensor lives; nothing otherwise
+    keep::Any
+    function DLPackOwner(managed::Ptr{Cvoid}; versioned::Bool = false)
+        t = new(managed, versioned, nothing)
+        finalizer(_dlpack_owner_free!, t)
+        return t
+    end
 end
 
 """
-    dlpack_free(t::DLPackTensor)
+    dlpack_lend(A::AbstractArray; versioned = false) -> DLPackOwner
 
-Call the DLPack tensor's deleter once, after the last call that reads it.
+A CPU DLPack tensor over the Julia array `A`'s own memory (kDLCPU, its strides as Julia holds them), made by Mojolearn's
+core with no copy and owned by the answer: `close(t)` (or its finalizer) calls the tensor's deleter exactly once. The
+owner keeps `A` reachable while the tensor lives. Give it where an array goes, as any `DLPackOwner`. Text, date-time
+and 4-byte logical arrays are refused in the core's words.
 """
-dlpack_free(t::DLPackTensor) =
-    (ccall(_fp_dlpack_free[], Int64, (Ptr{Cvoid}, Int64), t.managed, t.versioned ? Int64(1) : Int64(0)); nothing)
+function dlpack_lend(A::AbstractArray; versioned::Bool = false)
+    # lane w691 (ABI 17; header "DLPACK AND THE ARROW C DATA INTERFACE", OUT): the core writes the tensor
+    # (mojolearn_dlpack_lend), never this runtime; no release callback (the owner keeps `A`)
+    d = _describe(A, "array")
+    out = Ref{Int64}(0)
+    rc = GC.@preserve d A ccall(_fp_dlpack_lend[], Int64, (Ptr{Int64}, Int64, Ptr{Cvoid}, Ptr{Cvoid}, Ref{Int64}),
+                                pointer(d.words), versioned ? _DLPACK_VERSIONED : Int64(0), C_NULL, C_NULL, out)
+    _check("dlpack_lend", rc)  # (lane w691a: named as every _check names its entry)
+    t = DLPackOwner(Ptr{Cvoid}(UInt(out[])); versioned = versioned)  # (as result_dlpack's owner below)
+    t.keep = (A, d)  # A and its descriptor (with any one layout `_describe` made) reachable while the tensor lives
+    return t
+end
+
+function _dlpack_owner_free!(t::DLPackOwner)
+    if t.managed != C_NULL
+        p, t.managed = t.managed, C_NULL
+        ccall(_fp_dlpack_free[], Int64, (Ptr{Cvoid}, Int64), p, t.versioned ? _DLPACK_VERSIONED : Int64(0))
+    end
+    return nothing
+end
+
+Base.close(t::DLPackOwner) = _dlpack_owner_free!(t)
+
+"""
+    release!(t::DLPackOwner) -> Ptr{Cvoid}
+
+Hand the managed tensor to a DLPack consumer (it calls the deleter) and disarm the owner.
+"""
+release!(t::DLPackOwner) = (p = t.managed; t.managed = C_NULL; p)
+
+"""
+    dlpack_out(t::DLPackOwner)
+
+`t` as a run's own output array, written by the core (`MOJOLEARN_ARRAY_INOUT`).
+"""
+struct DLPackOut
+    tensor::DLPackOwner
+end
+dlpack_out(t::DLPackOwner) = DLPackOut(t)
+
+_direct_word(t::DLPackOwner) = _LAYOUT_DLPACK | (t.versioned ? _DLPACK_VERSIONED : Int64(0))
+
+# the owned tensor as a call's array: its own address (the core describes it); the owner stays referenced by the
+# call's `_Arr`, so the finalizer cannot run during the call
+struct _DirectHold
+    tensor::DLPackOwner
+end
+_data_ptr(h::_DirectHold) = h.tensor.managed
 
 """
     ArrowColumn(array::Ptr{Cvoid}, schema::Ptr{Cvoid})
@@ -2179,13 +2269,20 @@ struct _Rich
     # adapters4 (difference 2): Python's positional slots of names the C form leaves out ("unused"): a value given
     # there is dropped (Python's `name=None` passes nothing), so the later slots stay Python's
     unused::Vector{String}
+    # lane w667 (task O, the manifest's "holds"): the arrays the call ADDS to the model's held arrays (an optimizer's
+    # add_param_group): the caller's own, kept in `m.held` after the call, so every later "held" block passes them
+    holds::Vector{String}
 end
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[],
+          String[])
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[],
+          String[])
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[], String[])
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, unused) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, unused, String[])
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
@@ -2193,7 +2290,8 @@ _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held
 # refuses it in words as any other array)
 _rich_array(a, key::String) = a isa NamedTuple ? _table_block(a, key) : _function_array(a, key)
 
-# The core writes straight into the caller's row-major Float32 storage.
+# The core writes the caller's Float32 storage: row-major storage straight by pointer (below), any other layout through
+# its copy written back after the call (audit w682d: the line said row-major only).
 function _writable_array(a, key::String)
     if a isa Vector{Float32}
         return (a, Int64(1), Int64[length(a)], _DTYPE_F32 | _ARRAY_INOUT)
@@ -2201,9 +2299,10 @@ function _writable_array(a, key::String)
            typeof(a).parameters[3] == Tuple(ndims(a):-1:1)
         return (parent(a), Int64(ndims(a)), Int64[size(a)...], _DTYPE_F32 | _ARRAY_INOUT)
     end
-    # any other array goes as Julia holds it (its own dtype and layout, described): the CORE refuses an in-place array
-    # that is not float32 in C order, in its words ("is written in place, so it must be float32 in C order"), as for
-    # every language. (Deleted: this adapter's own refusal, "must provide writable row-major Float32 storage".)
+    # any other array goes as Julia holds it (its own dtype and layout, described): the CORE writes a Float32 one of
+    # any layout (a column-major Matrix or Array of any rank, a strided view: its copy written back after the call,
+    # lane w682c) and refuses another dtype in its words ("is written in place, so it must be float32"), as for every
+    # language. (Deleted: this adapter's own refusal, "must provide writable row-major Float32 storage".)
     return _rich_array(a, key)
 end
 
@@ -2285,6 +2384,7 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
             push_array!("X", item, _rich_array)
         end
     end
+    held_more = Any[]  # lane w667: the arrays of the method's "holds" list (none for every other method)
     for (name, writable, optional, variadic) in r.arrays
         describe = writable ? _writable_array : _rich_array
         if name in r.held
@@ -2325,6 +2425,9 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
                     Any[a, extra...] : Any[collect(Any, a)..., extra...]
             for item in items
                 push_array!(name, item, describe)
+            end
+            if name in r.holds
+                append!(held_more, items)  # lane w667: kept with the held arrays once the call succeeded
             end
         elseif a !== nothing
             if r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
@@ -2404,6 +2507,8 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     present = got === nothing ? nothing : got[2]
     notes === nothing || isempty(notes) || _emit_notices(notes)
     noticed && _warn_notices(m)
+    # lane w667: the arrays a method added (add_param_group) held from here on, after the others (a refusal threw above)
+    isempty(held_more) || append!(getfield(m, :held), held_more)
     names, vals = Symbol[], Any[]
     for (i, (name, kind, cls, _)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
@@ -2796,6 +2901,15 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
         r = _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
         names = r isa NamedTuple ? r.names : r
         return names === nothing ? String[] : Vector{String}(names)
+    elseif s.call === :scalar
+        # lane w660 (julia_template.py `scalar_call`): ONE NUMBER from an operation that is not SCORE (a tree's
+        # get_depth / get_n_leaves, Cholesky's profile_jitter). The core keeps it in the RESULT's one field (a count as
+        # one rank-0 Int64, else one Float64: core/member_host_door.mojo), read by `_result_value`; the value word when
+        # it kept none, as Go's runtime_params.go `scalarAs` reads it. Once per call; SCORE keeps the branch below
+        # (no RESULT asked), so no existing method pays for this one.
+        value = Ref{Float64}(NaN)
+        return _one_number(_call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, true), value[],
+                           s.output_dtype)
     elseif s.output == _OUTPUT.scalar && s.call !== :result
         value = Ref{Float64}(0.0)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, value, false)
@@ -2811,6 +2925,22 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
     # the column cut; lane behind-c-b: the X-less rows rule, the `xform` choice of the ask and the keywords rule.)
     # (audit of lane behind-c-b, the collapse: THE FORMED CALL, `_formed_call`, the one copy `_fit!` shares)
     return _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m)
+end
+
+# lane w660: the one number of a `:scalar` call (`_apply`): the RESULT's one field as `_result_value` read it (a rank-0
+# field is its element; a one-field NamedTuple its value; a one-element array its element), else `value` (the call's
+# value word: the core kept no RESULT). Anything else is no single number, refused as Go's `scalarAs` refuses it.
+# `dtype` is the method's described output dtype (`_resolve!`): a COUNT (I64 / I32) given by the value word is an Int64,
+# as Go's `scalarAs[int64]` converts it (audit w660a: it came back a Float64); the RESULT's rank-0 Int64 field is
+# already one. One compare, once per call.
+function _one_number(got, value::Float64, dtype::Int64)
+    if got === nothing
+        return (dtype == _DTYPE_I64 || dtype == _DTYPE_I32) ? Int64(value) : value
+    end
+    got = _list_or_value(got)
+    got isa Number && return got
+    got isa AbstractArray && length(got) == 1 && return first(got)
+    throw(MojolearnError(:TypeError, "TypeError: mojolearn: the core answered no single number for this call"))
 end
 
 # Python's positional keywords given positionally (the generated method's optional arguments after its inputs, the
@@ -3286,7 +3416,8 @@ function _get_params(@nospecialize(m::Estimator),key::Union{Symbol,AbstractStrin
         held = get(m.lent, k, nothing)
         # (lane wiring-core: a lent described array is held as its `_Desc`; its address is the described array's)
         held isa _Desc && (held = held.keep)
-        if held isa AbstractArray && UInt(pointer(held)) == reinterpret(UInt64, handle[])
+        # (lane w675a: through `_data_ptr`, the address the packer gave, the module's byte for an empty array)
+        if held isa AbstractArray && UInt(_data_ptr(held)) == reinterpret(UInt64, handle[])
             i = findfirst(p -> String(first(p)) == k, m.params)
             i === nothing || return last(m.params[i])
         end
@@ -3759,8 +3890,8 @@ mutable struct _Function
     position_params::Vector{String}
     dst_of::Dict{String,String}
     # (thin3-g2: `follows`, the input an output's float64 dtype followed, is gone: mojolearn_function_output_dtypes)
-    # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
-    by_key::Vector{String}
+    # (Deleted, lane w630a: `by_key`, the outputs of one RESULT field per key, genfix4 G4-1, whose one output was
+    # read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
     # ABI 15 (lane adapters-thin, K3; plan output "sizes_outputs"): the sizes outputs the core cuts by, never offered.
     # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing;
     # lane behind-c-b, E4: `nested`, the outputs the core answers nested in the RESULT: every output the core forms
@@ -3778,12 +3909,12 @@ mutable struct _Function
     # value, deleted: mojolearn_function_call_form forms them MOJOLEARN_CALL_FORM_RESULT itself)
 end
 _Function(path; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
+          dst_of = Dict{String,String}(), sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
     _Function(path, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
-              String[x for x in by_key], String[x for x in sizes],
+              String[x for x in sizes],
               Dict{String,Tuple{Int64,String}}(name => (spec[1], isempty(spec[2]) ? "" : "@given." * name)
                                                for (name, spec) in handles), String[x for x in state_rows])
 
@@ -3907,19 +4038,19 @@ _is_bf16(::Any) = false
 # not take in its words). A vector of text labels is the TEXT form (one packing copy). (Deleted: the Float64 / Int64 /
 # ComplexF64 / permuting copies; lane last-g2: the dense pointers beside the describer, `_POINTER_CODES`, a core real
 # number's one-element array and the PermutedDimsArray parent of rank above 2.)
-# THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-# MOJOLEARN_LAYOUT_STRIDED word (every array of a function call is described) would reach it with its element dtype
-# unread (the low byte 0: float32, a Float64 or Bool array sized as float32); it is given the descriptor's element dtype
-# (word 2), the dense word the C program passes. Over the call's arrays (a few); the same vector when none is described.
-function _form_dtypes(adata::Vector{Any}, adtypes::Vector{Int64})
-    any(k -> adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0, eachindex(adtypes)) || return adtypes
-    return Int64[adata[k] isa _Desc && (adtypes[k] & _LAYOUT_STRIDED) != 0 ? adata[k].words[2] : adtypes[k]
-                 for k in eachindex(adtypes)]  # driver-loop: over the function's arrays (a few)
-end
+# (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, `_form_dtypes`, this runtime's copy of the block's words with a
+# described array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays'
+# addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
 
 function _function_array(a, key::AbstractString)
+    # lane w691 (ABI 17): an owned DLPack tensor goes AS ITSELF (the direct form, rank 0, no shape: the core reads the
+    # tensor, in the sizing call and the call); one type test for any other array
+    a isa DLPackOwner && return (_DirectHold(a), Int64(0), Int64[], _direct_word(a))
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
+    # (lane w675a: ONE rule of a text array in every language, as Python's, R's and MATLAB's: one axis of values; a
+    # one-column matrix of texts is its values; any other matrix of texts is refused by `_describe`, naming `key`)
+    a isa AbstractMatrix && size(a, 2) == 1 && _is_text_labels(vec(a)) && (a = vec(a))
     if _is_text_labels(a)
         # ABI 10 (decision (c)): an array of LABELS as text (a metric's y_true / y_pred on str labels): rank 1, the
         # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels
@@ -4096,18 +4227,20 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                 # name), _NONE (absent for these values), _SCALAR (a number, its slot in `values_out`). (Deleted: the
                 # mojolearn_function_outputs and mojolearn_function_output_dtypes calls, and the per-output dst rule
                 # here: kind, rank -1, extents known, nested, sizes, text outputs.)
+                # lane w691 (ABI 17): given the block the call takes, its addresses (dp) included: the core reads a
+                # described array's element dtype and a DLPack tensor's shape (this runtime's copy of the words deleted)
                 rc = ccall(_fp_function_call_form[], Int64,
                            (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
-                            Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Ptr{Int64}},
-                            Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                           f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, aranks,
-                           sp, _form_dtypes(adata, adtypes), sranks, sshapes, sdtypes, sforms)
+                            Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64},
+                            Ptr{Ptr{Int64}}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                           f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, dp,
+                           aranks, sp, adtypes, sranks, sshapes, sdtypes, sforms)
                 _check("function_call_form", rc)
                 # an output the core forms MOJOLEARN_CALL_FORM_DST: written by the core into its Julia array (a dtype
-                # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT; a by-key output is its fields)
+                # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT)
                 for k in 1:no
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
-                    if sforms[k] == _CALL_FORM_DST && sdtypes[k] in _IO_DTYPES && !(f.out_names[k] in f.by_key)
+                    if sforms[k] == _CALL_FORM_DST && sdtypes[k] in _IO_DTYPES
                         given = get(given_dst, f.out_names[k], nothing)
                         if given === nothing
                             dsts[k], ddtypes[k] = _function_dst(sdtypes[k], sranks[k], s)
@@ -4178,10 +4311,6 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
-                elseif name in f.by_key
-                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
-                    # every RESULT field no other output names
-                    outputs[k] = Dict{String,Any}(x => _read_field(rd, x) for x in fields if !(x in f.out_names))
                 elseif name in fields
                     # kept in the RESULT (a data-sized, entry-made or text output)
                     outputs[k] = _read_field(rd, name)
@@ -4197,14 +4326,11 @@ function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospec
             # (wave 2, the reader rule of the Go, Rust, Lean and Mojo adapters' every_field) every public RESULT field no
             # output names, and no dotted part of a nested one, is one more output of its own name (lowbit.pack /
             # unpack's w and b beside 'weights', deeponet_backward's branch_weights_0): they were dropped and the call
-            # answered `nothing` for 'weights'. A by-key output already answers them. One pass over the RESULT's public
-            # names, once per call.
-            if isempty(f.by_key)
-                for x in fields  # driver-loop: over the RESULT's public fields (a handful)
-                    (x in f.out_names || occursin('.', x)) && continue
-                    push!(extra_names, x)
-                    push!(extra_vals, _read_field(rd, x))
-                end
+            # answered `nothing` for 'weights'. One pass over the RESULT's public names, once per call.
+            for x in fields  # driver-loop: over the RESULT's public fields (a handful)
+                (x in f.out_names || occursin('.', x)) && continue
+                push!(extra_names, x)
+                push!(extra_vals, _read_field(rd, x))
             end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])
@@ -4356,6 +4482,14 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
     i == 0 && return _result_field(rd.r, name; times = times)
     w = @view rd.words[_RESULT_FIELD_WORDS*(i-1)+1:_RESULT_FIELD_WORDS*i]
     dtype, rank, nbytes, addr = w[2], w[3], w[12], w[13]
+    if dtype >= 0 && (dtype & _LAYOUT_DEVICE) != 0
+        # lane w687 (L4; ABI 17): a field on the device (a run on CUDA / ROCm tensors given no output arrays): the
+        # core's DLPack export, owned (one bit test per field, once per RESULT)
+        managed = Ref{Int64}(0)
+        _check("result_dlpack", ccall(_fp_result_dlpack[], Int64, (Int64, Cstring, Int64, Ptr{Int64}), rd.r, name,
+                                      Int64(0), managed))
+        return DLPackOwner(Ptr{Cvoid}(UInt(managed[])))
+    end
     if dtype == _DTYPE_TEXT
         buf = Vector{UInt8}(undef, nbytes)
         nbytes > 0 && unsafe_copyto!(pointer(buf), Ptr{UInt8}(UInt(addr)), nbytes)

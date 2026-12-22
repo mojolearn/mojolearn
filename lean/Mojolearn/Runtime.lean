@@ -47,12 +47,22 @@ types. `table` is THE TABLE X (`Table.toNDArray`, lane forms-c): its columns, ea
 dtype (numbers, or a categorical's codes), its texts (a text column's values, `none` missing; a categorical's
 categories), its kind (1 numbers, 2 texts, 5 codes: capi/mojolearn_core.h MOJOLEARN_COLUMN_*) and flags (1: codes
 counting from 1). The C file reads this layout: do not reorder the constructors or the fields. -/
+/-- Lane w687 (ABI 17): the owner of one DLPack tensor (a `DLManagedTensor *`, or a `DLManagedTensorVersioned *`) a
+C producer made; Lean has no GPU array type, so its address is the form. Its finalizer calls the tensor's deleter
+exactly once (`DLPackTensor.free` first, or `DLPackTensor.release` to hand it to another consumer). -/
+opaque DLPackTensorPointed : NonemptyType
+def DLPackTensor : Type := DLPackTensorPointed.type
+instance : Nonempty DLPackTensor := DLPackTensorPointed.property
+
 inductive Buffer where
   | bytes (b : ByteArray)
   | floats (f : FloatArray)
   | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
   | table (columns : Array Buffer)
   | column (data : Buffer) (texts : Array (Option String)) (kind flags : UInt8) (dtype : DType)
+  /-- Lane w687: a DLPack tensor given as itself (`NDArray.ofDLPack`); `out` marks a run's own output. Keep it last:
+  the C file reads the constructor's index. -/
+  | dlpack (tensor : DLPackTensor) (out : Bool)
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -78,6 +88,37 @@ def ofFloatArray (a : FloatArray) (shape : Array Nat := #[a.size]) : NDArray := 
 
 /-- An array over raw little-endian bytes of `dtype` (no copy). -/
 def ofBytes (b : ByteArray) (dtype : DType) (shape : Array Nat) : NDArray := ⟨.bytes b, shape, dtype, -1⟩
+
+/-- A FRESH copy of an array the core writes (lane w682b: a function's in-place array, `nn.init`'s tensor,
+`clip_grad_norm_`'s gradients): its storage copied once into a new buffer only the call holds, so the core never
+writes the caller's value, which may be shared. A sparse matrix or a table is the array itself (nothing of it is
+written: the core refuses it there in its words). The forms are those this file uses elsewhere (audit w682d): the bytes
+appended to `ByteArray.empty` (as `packText` builds its buffer; the shared empty array is copied, so the result is a
+new buffer), the doubles folded into a new `FloatArray` with `(init := ...)` as `args.foldl` below. -/
+def fresh (a : NDArray) : NDArray :=
+  match a.buffer with
+  | .bytes b => { a with buffer := .bytes (ByteArray.empty ++ b) }
+  | .floats f => { a with buffer := .floats (f.foldl (init := FloatArray.mkEmpty f.size) (fun acc x => acc.push x)) }
+  -- (lane w701: a producer's DLPack tensor is written where it lies, marked as `dlpackOut` marks one; a lent one, the
+  -- view of a Lean value, is refused by the C file, and a read-only one by the core)
+  | .dlpack t _ => { a with buffer := .dlpack t true }
+  | _ => a
+
+/-- Lane w687 (ABI 17): a DLPack tensor where a model's array or X goes (an imported program's `run_torch` / `run` on
+CUDA or ROCm tensors): the tensor goes as itself and Mojolearn's core reads its device, type and shape, refusing in its
+words what it cannot read (this array's own `shape` and `dtype` are not read); a function's array too, on the host. A
+named value takes host data. Synchronize the producer first, or give the run its stream (`stream`, the handle as an integer). -/
+def ofDLPack (t : DLPackTensor) : NDArray := ⟨.dlpack t false, #[], .f32, -1⟩
+
+/-- The same tensor as one of a run's own outputs, written by the core (after the inputs, one per program output). -/
+def dlpackOut (t : DLPackTensor) : NDArray := ⟨.dlpack t true, #[], .f32, -1⟩
+
+/-- The owner of a run's device output (a field on the device, answered as `ofDLPack` of the core's export), or none
+for any other array. -/
+def dlpackTensor? (a : NDArray) : Option DLPackTensor :=
+  match a.buffer with
+  | .dlpack t _ => some t
+  | _ => none
 
 /-- A float64 vector of the values. -/
 def vector (xs : Array Float) : NDArray := ofFloatArray ⟨xs⟩ #[xs.size]
@@ -455,6 +496,30 @@ def opt (a : Option NDArray) : Arg :=
   | some x => .given (.array x)
   | Option.none => .unset
 
+/-- Lane w687 (ABI 17): owns the DLPack tensor at `address` (a `DLManagedTensor *`; `versioned`: a
+`DLManagedTensorVersioned *`); its deleter is called exactly once, by `DLPackTensor.free` or the finalizer. -/
+@[extern "ml_lean_dlpack_own"]
+opaque DLPackTensor.own (address : UInt64) (versioned : Bool := false) : IO DLPackTensor
+
+/-- Calls the tensor's deleter now (once; a freed or released tensor is left as it is). -/
+@[extern "ml_lean_dlpack_free"]
+opaque DLPackTensor.free (t : @& DLPackTensor) : IO Unit
+
+/-- Hands the tensor's address to another DLPack consumer (which then calls the deleter); the owner is disarmed. -/
+@[extern "ml_lean_dlpack_release"]
+opaque DLPackTensor.release (t : @& DLPackTensor) : IO UInt64
+
+/-- The tensor's address (0 once freed or released). -/
+@[extern "ml_lean_dlpack_address"]
+opaque DLPackTensor.address (t : @& DLPackTensor) : UInt64
+
+/-- Lane w691: a CPU DLPack tensor over a dense NDArray's own memory, made by the core with no copy and owned by the
+answer: `DLPackTensor.free` (or the finalizer) calls its deleter exactly once. The owner keeps the NDArray while the
+tensor lives. Give it where an array goes with `NDArray.ofDLPack`. Text, date-time and 4-byte logical arrays are
+refused in the core's words. -/
+@[extern "ml_lean_dlpack_lend"]
+opaque DLPackTensor.lend (a : @& NDArray) (versioned : Bool := false) : IO DLPackTensor
+
 /-- Records the schema hash the generated files were written from (the load refuses a library of another). -/
 @[extern "ml_lean_expect_schema"]
 opaque expectSchema (hash : UInt64) : IO Unit
@@ -506,6 +571,11 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
 /-- The arrays the model keeps (its construction's held arrays, written in place by the core). -/
 @[extern "ml_lean_held"]
 opaque held (e : @& Estimator) : IO (Array NDArray)
+
+/-- The arrays a method added to the model's held ones (lane w667, the manifest's "holds": an optimizer's
+add_param_group), kept after the call: every later held block passes them after the others. -/
+@[extern "ml_lean_hold_more"]
+opaque holdMore (e : @& Estimator) (arrays : @& Array NDArray) : IO Unit
 
 /-- The arrays ANOTHER model keeps, given as an argument (adapters4, genfix4 G4-2, the manifest's "held_by":
 GradScaler.step's optimizer passes its own params first in the block); none for any other argument (the core then
@@ -617,13 +687,8 @@ opaque tableWords (X : @& NDArray) : IO (Array Int64)
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
 
-/-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
-that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none).
-(Lane behind-c-b, E4: no `follows` word: the core answers an output whose dtype follows an input array in it for every
-function, mojolearn_function_call_form.) -/
-@[extern "ml_lean_function_shaped"]
-opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
-    (values : @& Kwargs) (byKey : @& String) : IO Value
+-- (Deleted, lane w630a 2026-12-23: `functionShaped`, a function whose output is one RESULT field per key, genfix4
+-- G4-1, whose one user was read_h5ad's `elements`; read_h5ad answers a SingleCellData now, task L7.)
 
 /-- A function whose one argument travels as ONE TREE (the digest of any value; plan `tree_filled`): a numeric array
 goes whole as `source`; any other value as one nested value under `paramKey` (the core writes its structure) and the
@@ -658,6 +723,15 @@ def blockNamed (xs : Array (String × NDArray)) : Array (String × NDArray) := x
 def listNamed (key : String) (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
   xs.map fun (n, a) => (key ++ "." ++ n, Option.some a)
 
+/-- A function's answer with the copies the core wrote of the arrays it reads then writes (lane w682b:
+`clip_grad_norm_`'s gradients, `NDArray.fresh`), after its outputs by name: a Lean array is a value, so the caller's is
+never written and the written copy is returned. `single` names the one output of a function that has one (its answer
+is that output itself); "" for a function of several (its answer is `Value.fields`). -/
+def withWritten (v : Value) (single : String) (written : Array (String × Value)) : Value :=
+  match v with
+  | .fields fs => if single.isEmpty then .fields (fs ++ written) else .fields (#[(single, v)] ++ written)
+  | other => .fields (#[(single, other)] ++ written)
+
 /-- A parameter whose value goes as ONE nested value (a param grid, a JSON-text parameter): the core reads it whole. -/
 def asTree (a : Arg) : Arg :=
   match a with
@@ -686,6 +760,24 @@ def intArg (i : Nat) : Arg := .given (Value.ofNatural i)
 def argValue : Arg → Value
   | .given v => v
   | .unset => .none
+
+/-- lane w664 (the manifest's class-level "varargs": `Sequential.ofLayers #[l1, l2, l3]`): the items as the ONE
+unnamed estimator-list value the parameter's field sends (`.estimators #[] items`: the same C call), the field as the
+caller set it when there is no item; the items and the field both given are refused (one would be dropped). Once per
+construction; the items are declarations the core copies. -/
+def itemsArg (cls key : String) (items : Array Estimator) (field : Arg) : IO Arg :=
+  if items.isEmpty then pure field
+  else match field with
+    | .unset => pure (.given (.estimators #[] (items.map Nested.model)))
+    -- (lane w664a: the words every language's varargs form refuses it with)
+    | .given _ => throw (IO.userError s!"TypeError: {cls}() got {key} twice: as the arguments and by name; give them once")
+
+/-- lane w664a (the manifest's "sequence_of": `Sequential.size` / `Sequential.get`): the items of a list or tuple
+answer as the core nested it (the method's `Value`), none for any other answer. Nothing is counted or built here. -/
+def itemsOf : Value → Array Value
+  | .list v => v
+  | .tuple v => v
+  | _ => #[]
 
 -- (Deleted, lane thin3-g3: nulEnd, textForm and textForms, a function output's U8 bytes as a String without its
 -- trailing NULs (utf8 / json) or as a bool array (bool). The core answers such an output as ONE TEXT value or as
@@ -857,6 +949,27 @@ where
       | _ => 0
     if h == 0 then return .none
     adopt fam h
+
+/-- audit w632a: the ONE new state a function answered (its one "state" output, the core's [family, handle] words:
+read_h5ad's adata, import_model's program, importers.onnx.read's graph) as the `Estimator` that owns it (freed once,
+by its finalizer); refused in words when the call answered none. The generated function returns it as the model of its
+class (`⟨e⟩`), as Python's returns its object. Ownership only: one adoption per call. -/
+def oneState (path : String) (v : Value) : IO Estimator := do
+  let x : Value := match v with
+    | .fields fs => (fs[0]?.map (·.2)).getD Value.none
+    | other => other
+  let words := items x
+  let fam : Int64 := match words[0]? with
+    | some (.int i) => i
+    | _ => 0
+  let h : Int64 := match words[1]? with
+    | some (.int i) => i
+    | _ => 0
+  if words.size != 2 || h == 0 then
+    throw (IO.userError s!"RuntimeError: mojolearn: {path} answered no new state")
+  match (← adopt fam h) with
+  | .estimator e => return e
+  | other => throw (IO.userError s!"RuntimeError: mojolearn: {path}'s new state is not a model: {other.render}")
 
 /-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
 function array under its own name. -/

@@ -17,20 +17,28 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
    7 outer, 8 inner, 9 n, 10 n_out, 11 nc
   12 p0           filtfilt: edge (the pad length); upfirdn: up
   13 p1           filtfilt: padtype (PAD_*); upfirdn: down
-  14 p2           upfirdn: r (outputs skipped)
+  14 p2           upfirdn: r (outputs skipped); filtfilt (lane w671): 1 for method='gust'
   15 p3           upfirdn: pre (leading zero taps)
-  16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32
+  16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32; 'gust': the
+                  least-squares operator P (2 (nc - 1) x rows, signal/gust.mojo), with w19 = the address of W
+                  (rows x 2 (nc - 1)) and w21 = m (rows = n when m == n, else 2 m), edge 0
   17 onesided     welch: 1 for the one-sided spectrum of a real signal, 0 for the two-sided one
   18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
   19..23 w19..w23  operation words (below), Int64 or the bits of a float
 WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 = step (nperseg - noverlap),
-p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept.
+p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept; (lane w678)
+w19 = the average (SIG_AVG_MEAN, SIG_AVG_MEDIAN), w20 = the float32 bits of the median's bias (SIG_AVG_MEDIAN only;
+signal/sig_body.mojo "average='median'").
 STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
   spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
-CSD: as WELCH with a second input at w22; complex output.
+CSD: as WELCH (w19, w20 included) with a second input at w22; complex output. (lane w678) w21 = 1 for x and y of
+  different shapes: a = the address of THE GEOMETRY TABLE (Int64 words, signal/sig_body.mojo "csd of x and y of
+  different shapes"); outer / inner are then the output's (the broadcast), n the longer length; 0 one shape (a = 0).
 ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 words), c = the overlap-add norm
-  (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length.
+  (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length;
+  w21 (lane w671) = 1 for a two-sided input (input_onesided=False): the complex inverse and a complex64 output
+  (lines x n_out pairs), 0 the one-sided irfft and a float32 output.
 DWT: y = cA, zf = cD, b = dec_lo, a = dec_hi, nc = filter length, p0 = mode (SIG_EXT_*).
 IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs.
 CWT: one scale: b = the integrated wavelet reversed (nc words), p0 = the crop, scale = -sqrt(scale) bits.
@@ -43,7 +51,8 @@ DESIGN (get_window, firwin, butter / cheby1 / cheby2, lfilter_zi, sosfilt_zi; la
   input words (n of them: firwin's band edges, the critical frequencies, b then a, the sos table; 0 for a window),
   y = the float64 output words (n_out), zf = one Int64 status word (signal/design_words.mojo DS_*), nc = the kind
   (DS_*). DS_WINDOW and DS_FIRWIN: p0 = the window code, p1 = its parameter count, p2 = exponential's center given
-  as None, w19 / w20 = the two parameters' float64 bits; DS_WINDOW p3 = sym; DS_FIRWIN p3 = scale. DS_IIR: p0 = the
+  as None, w19 / w20 = the two parameters' float64 bits; DS_WINDOW p3 = sym; DS_FIRWIN p3 = scale, w21 = 1 for the
+  periodic window of a '_periodic' name (lane w671; 0, every other program, the symmetric one). DS_IIR: p0 = the
   order, p1 = btype, p2 = ftype, p3 = analog, w19 / w20 = rp / rs bits, w21 = the output form (IIR_*).
   DS_LFILTER_ZI: p0 = len(b), p1 = len(a). DS_SOSFILT_ZI: p0 = the sections.
   (lane w530-t15) DS_ZPK2TF: x = z (p0 rows x p1 complex), p (p2 complex), k (p3 words); y = the flags, b, a
@@ -54,9 +63,11 @@ DETREND (lane w530-t15; signal/sig_body.mojo detrend_*): x, y float32, n_out = n
   a = the Int32 tables starts (P + 1 words) then runs (P + 1 words).
 CONV (convolve / correlate, method 'direct'): x = in1, w22 = in2 (float32), y = the output (n_out words), b = THE
   GEOMETRY (Int64 words, sig_body.mojo's convolve note), nc = the rank (0 .. 8), n = in1's words, p1 = in2's words,
-  p0 = 1 for correlate (the kernel reversed). outer = inner = 1.
-FFTCONV (method 'fft'): as CONV (p0 1, correlate: in2 reversed on every axis, which in C order is its words reversed,
-  before its transform), p2 = 1 when the output is rounded (integer inputs); the FFT passes pad each axis to f.
+  p0 = 1 for correlate (the kernel reversed). outer = inner = 1. p3 (lane w671) = the output's dtype
+  (sig_body.mojo CONV_OUT_*): 0 float32 (x, w22 float32 words); 1 int64, 2 int32, 3 bool (x, w22 int64 words, the
+  exact integer sum stored in that dtype: two integer or bool inputs, whatever the method).
+FFTCONV (method 'fft', float inputs only): as CONV (p0 1, correlate: in2 reversed on every axis, which in C order is
+  its words reversed, before its transform); the FFT passes pad each axis to f.
 INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = the output (float64), outer / inner /
   n the line geometry (n >= 0), nc = the kind (INTEG_*), p0 = 1 cumulative, p1 = 1 initial=0 (cumulative), p2 = 1 when
   x is given (w22 = its float64 words), b = THE X GEOMETRY (Int64 words), w19 = dx's float64 bits, n_out the output
@@ -105,6 +116,10 @@ comptime DS_SOS2TF = 8
 
 comptime SIG_STFT_COMPLEX = 0
 comptime SIG_STFT_PSD = 1
+
+#: lane w678: WELCH / CSD word 19, the average over the segments (scipy's `average`)
+comptime SIG_AVG_MEAN = 0
+comptime SIG_AVG_MEDIAN = 1
 
 comptime SIG_WORDS = 24
 #: The largest word count of any buffer RUN indexes (the kernels take 32-bit counts).
@@ -185,7 +200,10 @@ struct SigProgram(Movable):
         return self.nc
 
     def ext_len(self) -> Int:
-        """The padded line length of the filtfilt forms."""
+        """The work words per line of the filtfilt forms: the padded line, or (lane w671, filtfilt's Gustafsson form,
+        p2 = 1) y_f / y_b, y_fb and the correction's 2 (nc - 1) words."""
+        if self.op == SIG_OP_FILTFILT and self.p2 != 0:
+            return 2 * self.n + 2 * (self.nc - 1)
         return self.n + 2 * self.p0
 
 
@@ -261,12 +279,18 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     if (p.op == SIG_OP_FILTFILT or p.op == SIG_OP_SOSFILTFILT) and (
             p.c == 0 or p.p0 < 0 or p.p1 < PAD_NONE or p.p1 > PAD_CONSTANT or p.n_out != p.n):
         raise Error("RuntimeError: x_signal: filtfilt program outside its shapes")
+    if p.op == SIG_OP_FILTFILT and p.p2 != 0 and (p.w19 == 0 or p.w21 < 0 or p.w21 > p.n):
+        raise Error("RuntimeError: x_signal: filtfilt (gust) program outside its shapes")
     if p.op == SIG_OP_UPFIRDN and (p.p0 < 1 or p.p1 < 1 or p.p2 < 0 or p.p3 < 0):
         raise Error("RuntimeError: x_signal: upfirdn program outside its shapes")
     if p.op == SIG_OP_WELCH or p.op == SIG_OP_CSD:
         var keep = p.p2 // 2 + 1 if p.onesided else p.p2
         if (p.p0 < 1 or p.p1 < 1 or p.p2 < p.p0 or p.p3 < SIG_DETREND_NONE or p.p3 > SIG_DETREND_LINEAR
                 or p.n_out != keep or (p.nc - 1) * p.p1 + p.p0 > p.n):
+            raise Error("RuntimeError: x_signal: welch program outside its shapes")
+        # lane w678: the average, and csd's different-shape form (its geometry table)
+        if (p.w19 != SIG_AVG_MEAN and p.w19 != SIG_AVG_MEDIAN) or (p.op == SIG_OP_CSD and (
+                (p.w21 != 0 and p.w21 != 1) or (p.w21 == 1 and p.a == 0))):
             raise Error("RuntimeError: x_signal: welch program outside its shapes")
         if 2 * p.lines() * p.nc * max(p.p2, p.p0) > SIG_MAX_WORDS:
             raise Error("ValueError: mojolearn.signal: the call needs more than 2**31 - 1 words of storage")

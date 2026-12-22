@@ -18,7 +18,7 @@ svr(..., kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0, tol = 0.001, 
 \item{epsilon}{Half-width of the tube within which a prediction costs nothing (default 0.1).}
 \item{shrinking}{Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (default TRUE).}
 \item{cache_size}{The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (default 1024.0).}
-\item{verbose}{Only False is accepted (default FALSE).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{max_iter}{A positive cap on the solver's iterations, or -1 for no limit (default -1).}
 \item{nochange_steps}{Stop when the objective has not changed for this many steps (default 1000).}
 \item{output_type}{Only None is accepted: results are mojolearn Arrays (default NULL).}

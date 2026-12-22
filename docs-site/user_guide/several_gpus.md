@@ -52,7 +52,7 @@ Pass `devices` and `logical_shards` to `fit`:
 import mojolearn
 
 model = mojolearn.Sequential().linear(256).relu().linear(10)
-model = model.compile(loss="cross_entropy", optimizer="adam", lr=1e-3)
+model = model.configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=1e-3))
 model = model.fit(X, y, epochs=3, batch_size=4096, seed=0, devices=[0, 1], logical_shards=2)
 ```
 
@@ -70,7 +70,7 @@ model.fit(X, y, epochs=3, batch_size=4096, seed=0, devices=[0, 1], logical_shard
           checkpoint_every=50, checkpoint_path="run.ckpt")
 
 # later, after an interruption
-model = mojolearn.Sequential.from_checkpoint("run.ckpt")
+model = mojolearn.Sequential.load("run.ckpt")
 model.fit(X, y, epochs=3, batch_size=4096, seed=0, devices=[0], logical_shards=2, resume=True)
 ```
 

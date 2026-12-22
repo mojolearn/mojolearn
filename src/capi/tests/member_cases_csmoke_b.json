@@ -1757,6 +1757,16 @@
         "expect": [{"of": "indices", "values": [1, 0, 3, 4]}]}
      ]},
 
+    {"name": "p3nbr_kneighbors_local_outlier_factor",
+     "fixture": "lane w694, worked by hand (scikit-learn's KNeighborsMixin.kneighbors, which LocalOutlierFactor inherits; lane w520-s2 served it): LocalOutlierFactor(n_neighbors=2) fitted on X = 0, 1, 3, 7, 8, 20 (6 x 1), queries 1.0 and 7.25 given (so no row is left out of its own neighbours): the nearest two are rows 1, 0 at 0, 1 and rows 3, 4 at 0.25, 0.75, both outputs (distances, indices), as NearestNeighbors answers; the smoke's one-output method loop skips it (capi/tests/smoke_fam2d.h)",
+     "estimator": "LocalOutlierFactor",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
+       {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}],
+        "expect": [{"of": "indices", "values": [1, 0, 3, 4]}, {"of": "distances", "values": [0.0, 1.0, 0.25, 0.75], "tolerance": 1e-6}]}
+     ]},
+
     {"name": "p3nbr_kneighbors_rbc",
      "fixture": "capi/tests/smoke_p3nbr.h:138-155 nbr_kneighbors_case: NearestNeighbors(n_neighbors=2, algorithm='rbc'): the exact random ball cover gives indices (1, 0 / 3, 4) and distances (0, 1 / 0.25, 0.75) within 1e-6 (the C read the second row's); n_candidate_distances_ >= 0; used_query_tile_ is None after a ball-cover search (refused; the C named no words)",
      "estimator": "NearestNeighbors",
@@ -1933,10 +1943,10 @@
      "fixture": "capi/tests/smoke_p3nn2a.h:183-239 nn2a_sequential_regressor_case (via nn2a_mlp :184-192, nn2a_fit :195-203): Sequential().linear(8).relu().linear(1).compile(loss='mse', optimizer='adam', lr=0.01) fitted twice on the shared fixture (y 0 .. 11; epochs 5, batch_size 12, seed 0): params_ holds 41 values (3 x 8 + 8 + 8 + 1), loss_curve_ 5; the two fits' digests agree (identical libraries); predict finite; predict_proba of an mse model refused",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "fit", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -1948,10 +1958,10 @@
        {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "refusal": {"text": "ValueError: predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits"}},
        {"make": {"estimator": "Sequential", "construct": []}, "as": "$b"},
-       {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "on": "$b", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu", "on": "$b"},
-       {"method": "linear", "on": "$b", "values": [{"key": "units", "kind": "int", "integer": 1}]},
-       {"method": "compile", "on": "$b", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "on": "$b", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "configure", "on": "$b", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "fit", "on": "$b", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}]},
@@ -1962,10 +1972,10 @@
      "fixture": "capi/tests/smoke_p3nn2a.h:241-262 nn2a_sequential_classifier_case: Sequential().linear(8).relu().linear(2).compile(loss='cross_entropy', optimizer='adam', lr=0.01) fitted on the shared fixture's int32 labels (epochs 5, batch_size 12, seed 0): classes_ the two labels; predict answers 0 / 1; each predict_proba row sums to 1 within 1e-5",
      "estimator": "Sequential",
      "calls": [
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]},
        {"method": "relu"},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}]},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 2}]},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
        {"method": "fit", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
@@ -1984,15 +1994,17 @@
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
         "refusal": {"text": "ValueError: add at least one layer before fit"}},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: units must be a positive integer"}},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: out_features must be a positive integer"}},
        {"method": "dropout", "values": [{"key": "p", "kind": "float", "number": 1.5}], "refusal": {"text": "ValueError: p must be in [0, 1)"}},
-       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
        {"method": "fit", "classes": 0, "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]}],
-        "refusal": {"text": "ValueError: call compile before fit"}},
-       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "bogus"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}],
-        "refusal": {"text": "ValueError: loss must name a supported Sequential loss"}},
+        "refusal": {"text": "ValueError: call configure before fit"}},
+       {"make": {"estimator": "Adam", "construct": [{"param": "lr", "kind": "float", "value": 0.01}]}, "as": "$cfg_opt_bogus"},
+       {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "bogus"}, {"key": "optimizer", "ref": "$cfg_opt_bogus"}],
+        "note": "lane w690 (by hand: a refusal case the configure rewrite refuses to guess): lane w650's configure takes a loss object; a loss given as a name is refused in configure's words (was 'loss must name a supported Sequential loss')",
+        "refusal": {"text": "TypeError: Sequential.configure: loss takes a loss of mojolearn.nn (nn.MSELoss(), nn.CrossEntropyLoss(), ...); a name such as 'bogus' is not taken: give the object itself"}},
        {"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "bidirectional", "kind": "int", "integer": 1}],
         "refusal": {"text": "ValueError: bidirectional must be True or False"}}
      ]},
@@ -2037,28 +2049,30 @@
      "refusal": {"any": true}},
 
     {"name": "p3nn2b_step_lr",
-     "fixture": "capi/tests/smoke_p3nn2b.h:168-211 n2b_schedules: StepLR(base_lr=0.1, step_size=30, gamma=0.1) (StepLR.oracle base): lr_at(1) 0.1 and lr_at(31) 0.01 as one float64 within rtol 1e-7; lr_values(31) 31 float32 rates; lr_at(0) refused (steps are one-based)",
-     "estimator": "StepLR",
-     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}],
+     "fixture": "capi/tests/smoke_p3nn2b.h:168-211 n2b_schedules: StepLR(SGD(lr=0.1), step_size=30, gamma=0.1) (StepLR.oracle base; lane w662: the base rate the optimizer's): lr_at(1) 0.1 and lr_at(31) 0.01 as one float64 within rtol 1e-7; lr_values(31) 31 float32 rates; lr_at(0) refused (steps are one-based)",
      "calls": [
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.1], "rtol": 1e-7}]},
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 31}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.01], "rtol": 1e-7}]},
-       {"method": "lr_values", "values": [{"key": "n", "kind": "int", "integer": 31}], "expect": [{"of": "values", "dtype": "F32", "shape": [31]}]},
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: schedule step t is ONE-BASED"}}
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 30}, {"param": "gamma", "kind": "float", "value": 0.1}]}, "as": "$s"},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 1}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.1], "rtol": 1e-7}]},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 31}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.01], "rtol": 1e-7}]},
+       {"method": "lr_values", "on": "$s", "values": [{"key": "n", "kind": "int", "integer": 31}], "expect": [{"of": "values", "dtype": "F32", "shape": [31]}]},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: schedule step t is ONE-BASED"}}
      ]},
 
     {"name": "p3nn2b_step_lr_step_size_zero",
-     "fixture": "capi/tests/smoke_p3nn2b.h:212-216 n2b_schedules: StepLR(base_lr=0.1, step_size=0, gamma=0.1) refused at construction",
-     "estimator": "StepLR",
-     "construct": [{"param": "base_lr", "kind": "float", "value": 0.1}, {"param": "step_size", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.1}],
-     "refusal": {"text": "ValueError: StepLR: step_size must be >= 1"}},
+     "fixture": "capi/tests/smoke_p3nn2b.h:212-216 n2b_schedules: StepLR(SGD(lr=0.1), step_size=0, gamma=0.1) refused at construction",
+     "calls": [
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+       {"make": {"estimator": "StepLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "step_size", "kind": "int", "value": 0}, {"param": "gamma", "kind": "float", "value": 0.1}]}, "as": "$s",
+        "refusal": {"text": "ValueError: StepLR: step_size must be >= 1"}}
+     ]},
 
     {"name": "p3nn2b_warmup_linear_peak",
-     "fixture": "capi/tests/smoke_p3nn2b.h:217-234 n2b_schedules: WarmupLinearLR(peak_lr=0.5, warmup_steps=4).lr_at(4) is peak_lr exactly (the definition), one float64",
-     "estimator": "WarmupLinearLR",
-     "construct": [{"param": "peak_lr", "kind": "float", "value": 0.5}, {"param": "warmup_steps", "kind": "int", "value": 4}],
+     "fixture": "capi/tests/smoke_p3nn2b.h:217-234 n2b_schedules: WarmupLinearLR(SGD(lr=0.5), warmup_steps=4).lr_at(4) is the optimizer's rate exactly (the definition; lane w662: the peak is the optimizer's lr), one float64",
      "calls": [
-       {"method": "lr_at", "values": [{"key": "t", "kind": "int", "integer": 4}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.5]}]}
+       {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.5}]}, "as": "$o"},
+       {"make": {"estimator": "WarmupLinearLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "warmup_steps", "kind": "int", "value": 4}]}, "as": "$s"},
+       {"method": "lr_at", "on": "$s", "values": [{"key": "t", "kind": "int", "integer": 4}], "expect": [{"of": "lr", "dtype": "F64", "values": [0.5]}]}
      ]},
 
     {"name": "p3nn2b2_sgd_nesterov_without_momentum",

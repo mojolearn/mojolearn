@@ -98,7 +98,7 @@ def _conv_out(N: Int, OC: Int, OD: Int, OH: Int, OW: Int, vol: Bool) -> ShapeN:
 
 def rankn_conv2d[E: Exec](
     mut tape: Tape, mut ex: E, x: Tensor, weight: Tensor, bias: Optional[Tensor] = None,
-    stride: Int = 1, padding: Int = 0, groups: Int = 1,
+    stride: Int = 1, padding: Int = 0, groups: Int = 1, dilation: Int = 1,
 ) raises -> Tensor:
     """Two-dimensional convolution (cross-correlation) of a batch of images.
 
@@ -116,12 +116,14 @@ def rankn_conv2d[E: Exec](
         padding: Zeros added on every side of each image.
         groups: The number of channel groups; it divides C and
             out_channels.
+        dilation: The spacing between kernel taps, in both directions
+            (Sequential's conv2d passes PyTorch's; 1 for every other caller).
 
     Returns:
         The output, shape (N, out_channels, OH, OW) with
-        OH = (H + 2 padding - kh) // stride + 1 and OW likewise.
+        OH = (H + 2 padding - dilation (kh - 1) - 1) // stride + 1 and OW likewise.
     """
-    return _rankn_conv(tape, ex, x, weight, bias, stride, stride, padding, padding, groups)
+    return _rankn_conv(tape, ex, x, weight, bias, stride, stride, padding, padding, groups, dilation, dilation)
 
 
 def rankn_conv1d[E: Exec](
@@ -133,7 +135,7 @@ def rankn_conv1d[E: Exec](
     The same node as rankn_conv2d over (N, C, 1, L) with a (OC, C // groups, 1, K) kernel,
     step (1, stride), pads (0, padding) and tap spacing (1, dilation): one im2col, one GEMM chain
     over the C // groups K terms, one output launch, and the conv2d backward. Sequential's conv1d
-    layer passes no dilation (1); ops.Session.conv1d passes PyTorch's (lane session-ops-conv).
+    layer (lane w640) and ops.Session.conv1d (lane session-ops-conv) pass PyTorch's dilation.
 
     Args:
         tape: The tape that records the operation.

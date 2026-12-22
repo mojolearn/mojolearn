@@ -1,0 +1,50 @@
+{
+ "source": "lane w686 (2026-12-23): run-fix of the C estimator smoke on macOS arm64 at 9c7bfb2138. (1) The segfault: a DecisionTreeRegressor's tree_ build (ensemble/forest_member_run.mojo `_tree_arrays`, which every digest walk of a tree reads) wrote the root's second moment through a pointer to a list Mojo had already freed (`syy`, last named where its pointer was taken, since lane w643b moved the fold into `_fold_tree_moments`): on the shared fixture y = 0 .. 11 that word is sum y^2 = 506.0, which the allocator then followed as a free-list pointer inside the next list of that size (`_export` -> `_tree_export`). The cases replay the smoke's own sequence (a DecisionTreeClassifier fit and digest, then a DecisionTreeRegressor's, twice, one digest) and a regressor grown to purity on distinct labels, so tree_ has many nodes. (2) Every default HistGradientBoosting fit of at most 10000 rows was refused ('od_type='' needs an eval set'): early_stopping='auto' is off there (scikit-learn's n_samples > 10000), and the member cleared the detector's type but kept its tol p-value and n_iter_no_change wait, which the learner reads as a detector (gbdt/gbdt_member.mojo `_sk_fit_config`). Values judged by scikit-learn 1.9.1's rules worked by hand (no reference run): min_samples_leaf=20 on 12 rows allows no split, so every tree is one leaf of value 0 (the gradients at the baseline sum to 0), and the predictions are the baseline: the regressor's mean of y, 5.5, the classifier's probability 0.5 for balanced classes; do_early_stopping_ is False",
+ "cases": [
+  {"name": "w686_tree_classifier_then_regressor_digests", "column": "identical",
+   "fixture": "the C estimator smoke's order (capi_smoke.c devices_case: each conformance estimator fitted with its defaults on the shared 12 x 3 fixture and digested twice): DecisionTreeClassifier() on the labels 0 x 6, 1 x 6, its digest; then DecisionTreeRegressor() on y = 0 .. 11, its digest (the tree_ walk), a second equal fit, one digest; the regressor's predict on its training rows inside the targets' range",
+   "estimator": "DecisionTreeClassifier", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"digest": true, "as": "$c"},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$r"},
+     {"method": "fit", "on": "$r", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$r", "as": "$d"},
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+      "expect": [{"finite": true, "range": [-0.0001, 11.0001]}]},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w686_tree_regressor_distinct_rows_digest", "column": "identical",
+   "fixture": "DecisionTreeRegressor() on 16 distinct rows of one feature (x = 0 .. 15) with y = x^2 (0 .. 225, sum y^2 = 178312): grown to purity, 31 nodes, so tree_'s fold lists are 31 words each and the root's second moment is a large integer-valued double; predict on the training rows returns y exactly (each leaf one row); two equal fits, one digest",
+   "estimator": "DecisionTreeRegressor", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225]}]},
+     {"digest": true, "as": "$d"},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}],
+      "expect": [{"values": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225], "tolerance": 1e-4}]},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$t"},
+     {"method": "fit", "on": "$t", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 196, 225]}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
+   ]},
+  {"name": "w686_hgb_regressor_default_fit",
+   "fixture": "HistGradientBoostingRegressor() with every default on the shared 12 x 3 fixture, y = 0 .. 11, no eval set: early_stopping='auto' is off at 12 rows, so the fit runs (was refused: 'od_type='' needs an eval set'); min_samples_leaf=20 allows no split, so predict is the baseline mean 5.5 on every row; do_early_stopping_ False",
+   "estimator": "HistGradientBoostingRegressor", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+      "expect": [{"values": [5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5, 5.5], "tolerance": 1e-5}]},
+     {"attribute": "do_early_stopping_", "expect": [{"values": [0]}]}
+   ]},
+  {"name": "w686_hgb_classifier_default_fit",
+   "fixture": "HistGradientBoostingClassifier() with every default on the shared 12 x 3 fixture, labels 0 x 6, 1 x 6, no eval set: early_stopping='auto' is off at 12 rows, so the fit runs (was refused: 'od_type='' needs an eval set'); min_samples_leaf=20 allows no split, so predict_proba is the baseline of balanced classes, 0.5 everywhere; do_early_stopping_ False",
+   "estimator": "HistGradientBoostingClassifier", "construct": [],
+   "calls": [
+     {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+     {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+      "expect": [{"shape": [12, 2], "values": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], "tolerance": 1e-6}]},
+     {"attribute": "do_early_stopping_", "expect": [{"values": [0]}]}
+   ]}
+ ]
+}

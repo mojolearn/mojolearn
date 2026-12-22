@@ -1,6 +1,6 @@
 function varargout = layer_norm_forward(varargin)
 %LAYER_NORM_FORWARD  Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.
-%   [y] = mojolearn.layer_norm_forward(x, normalized_shape, weight, bias, eps, numeric_mode, Name, Value, ...)
+%   [y] = mojolearn.layer_norm_forward(x, normalized_shape, weight, bias, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32).
 %     weight: an array (F32), optional.

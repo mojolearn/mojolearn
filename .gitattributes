@@ -1,7 +1,10 @@
 # Keep raw verifier records and release receipts in DOI source archives.
 /bench/results/* export-ignore
-# verification/records (verification/README.md): the same rule as bench/results, which they came from
-/verification/records/* export-ignore
+# (lane w621, 2026-12-23: `/verification/records/* export-ignore` removed. The directory has held no file since
+# 2026-12-15, and the paper's TODO names verification/records/<release>/custom_models/ as a home for its records: a
+# record written there would have fallen out of the release archive, and so out of Zenodo. Evidence homes are never
+# export-ignored: tools/tests/test_evidence_in_archive.py. Only measurements and fixtures are, below: Andrew,
+# 2026-12-23, "the measurements NO they do NOT go [into the archive]. fixtures no they do not go".)
 /bench/results/release089 -export-ignore
 /bench/results/parallel-next -export-ignore
 /src/checks/native_tests/fixtures/mamba/** export-ignore

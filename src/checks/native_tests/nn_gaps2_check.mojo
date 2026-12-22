@@ -15,7 +15,7 @@ state's layer records, the admission helpers and the schema table.
   3  SGD / Adam(dropout=, distributed=, ...) and cross_entropy(size_average=, reduce=), clip_grad_norm_(foreach=) in
      the old door's words (gap 6)
   4  a grouped optimizer's short gradient list: "parameters across the groups" (gap 7)
-  5  a schedule's from_config admits and keeps cfg['device'] (gap 8)
+  5  (removed by lane w662 with the schedules' from_config and device keyword)
   6  dropout_backward's key['p'] / key['scale'] checked (row 116)
 
 Host column; each case independent of the others.
@@ -40,7 +40,6 @@ from autograd.sequential_compile_admit import _pg_put
 from sequence.ops import OPT_SGD, OPT_ADAM
 from training.optimizer_config import optimizer_keyword_refusal
 from training.optim_member import optim_grad_count_text, OPTIM_SGD, OPTIM_ADAMW, Q_STEP
-from training.schedule_schema import schedule_config_device_put
 from training.generator_schema import gen_key_real
 
 
@@ -205,46 +204,8 @@ def test_grouped_short_gradient_list() raises:
             optim_grad_count_text(OPTIM_SGD, Q_STEP, False, 1, 2))
 
 
-def _config(device: String, none: Bool) -> SchemaValue:
-    """A schedule config() dict in the C DICT layout (text keys; a TEXT value in texts, None the NONE NaN)."""
-    var v = SchemaValue(SCHEMA_VALUE_DICT, 0.0, String(""))
-    var keys: List[String] = ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
-    var none_nan = bitcast[DType.float64](SCHEMA_NONE_NAN_BITS)
-    var numbers: List[Float64] = [none_nan, 0.25, 2.0, none_nan, 0.0, none_nan]
-    var texts: List[String] = ["constant", "", "", "", ""]
-    if none:
-        texts.append(String(""))
-    else:
-        texts.append(device.copy())
-    v.keys = keys^
-    v.numbers = numbers^
-    v.texts = texts^
-    return v^
-
-
-def _device_put(cfg: SchemaValue, mut keys: List[String], mut values: List[SchemaValue]) -> String:
-    var given_keys: List[String] = ["cfg"]
-    var given_values = List[SchemaValue]()
-    given_values.append(cfg.copy())
-    try:
-        schedule_config_device_put(given_keys, given_values, keys, values)
-    except error:
-        return String(error)
-    return String("")
-
-
-def test_schedule_from_config_device() raises:
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    require(_device_put(_config("cpu", False), keys, values).byte_length() == 0, "cfg device 'cpu' admitted")
-    require(len(keys) == 1 and keys[0] == "device" and values[0].kind == SCHEMA_VALUE_TEXT and values[0].text == "cpu",
-            "from_config(cfg).device == cfg['device']")
-    keys = List[String]()
-    values = List[SchemaValue]()
-    require(_device_put(_config("", True), keys, values).byte_length() == 0 and len(keys) == 0,
-            "cfg device None: the state's device None")
-    var said = _device_put(_config("tpu", False), keys, values)
-    require(said == "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'", "cfg device 'tpu': " + said)
+# (lane w662: case 5, test_schedule_from_config_device, deleted with the schedules' from_config and device keyword: a
+# schedule takes its optimizer; recoverable at 39dcd3ae75)
 
 
 def test_dropout_key_p_and_scale() raises:

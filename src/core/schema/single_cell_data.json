@@ -1,0 +1,76 @@
+{
+  "family": "SINGLE_CELL_DATA",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane w630 (2026-12-23; task L7 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, item 5 and Design 3): the native AnnData-compatible container. anndata 0.10's AnnData (anndata/_core/anndata.py: X, obs, var, obsm, varm, obsp, varp, layers, uns, raw; its shape rules and KeyError / ValueError words) and its on-disk encoding (the encoding-type words, anndata/_io/specs/methods.py) are the reference, read, never run. The member is formats/single_cell_data.mojo (family 80; its module note has the slots, the element kinds and parts, the borrowed / owned rule and the queries); adapters.h5ad.read_h5ad answers one (formats/h5ad_entry.mojo); lane w631's write_h5ad reads one through get / keys. Every language's class is generated from this file. Lane w651 (2026-12-23): set's key is REQUIRED, set(slot, key, data, ...): AnnData's own model is assignment by slot then key (adata.obsm['X_pca'] = data; adata.X = data is the key ''), so the method keeps that reading order and get's (slot, key); with key optional before the required data, Python's generated signature could not state set at all (a required argument after an optional one) and Python could read an .h5ad file but not build a container.",
+  "estimators": [
+    {
+      "name": "SingleCellData", "kind": 0, "role": "spec",
+      "modules": ["adapters.h5ad"],
+      "doc": "An annotated data matrix as AnnData holds one, kept by the core: X, the obs and var data frames, obsm, varm, obsp, varp, layers, uns and raw, read from an .h5ad file by read_h5ad or built from your own arrays with set. An array you set is copied once, or borrowed without a copy with copy=False; read any element back with get.",
+      "signature": [],
+      "words": 1, "fixed": {"0": 0.0},
+      "conformance_verify": {"none": "Its verify tests are core/schema/verify_lanes.d/single_cell_data.json (construction, a borrowed dense X, an owned copy, a CSR layer, a categorical obs column, a text index, uns scalars, keys, describe and the refusals), and its member cases capi/tests/member_cases_w630.json, which every language's forms test replays; a list of str set and got back, and its write_h5ad / read_h5ad round trip, are capi/tests/member_cases_w669_text_list.json and the verify test identity.single-cell-data.text-list."},
+      "params": [],
+      "methods": [
+        {"name": "set", "op": "PREDICT", "admit": "formats/single_cell_data.mojo scd_member_v1", "query": 0,
+         "doc": "Put one element into the container: slot is 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'; key names the element in its slot ('' for X itself and for a data frame's index; a column of obs or var; a matrix of obsm, varm, obsp, varp or layers; a path below uns such as 'neighbors/params/n_neighbors'). data is a dense array; a sparse matrix is data with indices, indptr and shape; a text column is a list of str (copied once, whatever copy says), or its UTF-8 bytes with offsets (Arrow's form) or each value followed by a NUL byte; a categorical is its integer codes (-1 missing) with categories (a list of str, or numbers); a nullable array is its values with mask. By default (copy=True) the container stores its own copy of the arrays, once, at the set. With copy=False they are BORROWED: the container keeps them without a copy and reads them in place, so they must stay alive and unchanged while it holds them (Python keeps them on the container object for you; in C, C++, Rust, Mojo and Lean keep them until release is called or the container is freed; in Julia keep them referenced as long; R, MATLAB and Go lend an array for one call only, so keep the default copy=True there). Setting an element again replaces it. The dimensions are checked as AnnData checks them: X and layers are (n_obs, n_vars), an obs column has n_obs values, obsm has n_obs rows, obsp is (n_obs, n_obs), and the same for var. Returns None.",
+         "inputs": [], "python_positional": ["slot", "key", "data"], "keeps_arrays": ["slot", "key"], "keeps_unless": "copy",
+         "arrays": [
+           {"name": "data", "dtypes": ["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32", "TEXT"], "rank": [0, 8], "doc": "The element's values: a dense array, a sparse matrix's stored values, a categorical's codes, a nullable array's values, or a text column: a list of str (the container stores its own copy of it, once, whatever copy says), or its UTF-8 bytes (uint8) with offsets. A bool array is taken as bool."},
+           {"name": "indices", "dtypes": ["I32", "I64"], "rank": 1, "optional": true, "doc": "A sparse matrix's column indices (CSR) or row indices (CSC)."},
+           {"name": "indptr", "dtypes": ["I32", "I64"], "rank": 1, "optional": true, "doc": "A sparse matrix's index pointers: rows + 1 values (CSR) or columns + 1 (CSC)."},
+           {"name": "offsets", "dtypes": ["I32", "I64"], "rank": 1, "optional": true, "doc": "A text column's offsets into data, Arrow's utf8 / large_utf8 form: count + 1 values. Without offsets a text column is its values each followed by a NUL byte."},
+           {"name": "categories", "dtypes": ["F32", "F64", "I8", "I32", "I64", "U8", "U32", "TEXT"], "rank": 1, "optional": true, "doc": "A categorical's categories: numbers, a list of str (copied once), or text as uint8 bytes (with category_offsets, or each value followed by a NUL byte). For a data frame stored in uns: its column order, as text."},
+           {"name": "category_offsets", "dtypes": ["I32", "I64"], "rank": 1, "optional": true, "doc": "The offsets of text categories (Arrow's form, count + 1 values)."},
+           {"name": "mask", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "doc": "A nullable array's mask: True where the value is missing (bool or uint8 0 / 1), of data's shape."}
+         ],
+         "params": [
+           {"name": "slot", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The slot: 'X', 'obs', 'var', 'obsm', 'varm', 'obsp', 'varp', 'layers', 'uns', 'raw.X', 'raw.var' or 'raw.varm'."},
+           {"name": "key", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The element's key in its slot, as AnnData indexes it (adata.obsm['X_pca'] = data is set('obsm', 'X_pca', data)): '' for X itself (adata.X = data is set('X', '', data)) and for a data frame's index."},
+           {"name": "kind", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "The element's AnnData encoding: 'array', 'numeric-scalar', 'string-array', 'string', 'csr_matrix', 'csc_matrix', 'categorical', 'nullable-integer', 'nullable-boolean', 'nullable-string-array' or, in uns, 'dataframe'. None: read from the arrays given (indptr: 'csr_matrix'; categories: 'categorical'; mask: a nullable array; offsets or a list of str: 'string-array'; a scalar: 'numeric-scalar'; else 'array')."},
+           {"name": "shape", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "tuple|None", "doc": "A sparse matrix's (rows, columns); with a one-dimensional dense data, the (rows, columns) of the C-order matrix its values are (data is read as that matrix, without a copy)."},
+           {"name": "ordered", "type": "ignored", "default": false, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Whether a categorical's categories are ordered."},
+           {"name": "copy", "type": "ignored", "default": true, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "True: the container stores its own copy of the arrays (once, at the set). False: it borrows them without a copy (keep them alive and unchanged while it holds them); a list of str is always copied once."},
+           {"name": "release", "type": "ignored", "default": 0, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int", "doc": "The address of a C function void release(void *context), called exactly once when the container lets this element's arrays go (the element set again or taken, or the container freed; at once with copy=True, the default); never when the set is refused. 0: none."},
+           {"name": "release_context", "type": "ignored", "default": 0, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int", "doc": "The argument release is called with."}
+         ],
+         "outputs": [{"name": "none", "kind": "none", "doc": "None."}]},
+        {"name": "get", "op": "PREDICT", "admit": "formats/single_cell_data.mojo scd_member_v1", "query": 1,
+         "doc": "One element of the container as its parts: kind (its AnnData encoding), data, indices, indptr, categories, mask (each an empty array when the element has no such part), shape and ordered. Every part is a copy; with take=True the container's own parts are handed over without a copy and the element leaves the container. Raises KeyError when the slot holds no such key.",
+         "inputs": [], "python_positional": ["slot", "key"], "python_answer": {"form": "dict_of"}, "python_result": "dict",
+         "params": [
+           {"name": "slot", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The slot (as set takes it)."},
+           {"name": "key", "type": "ignored", "default": "", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The element's key ('' for X and for a data frame's index)."},
+           {"name": "take", "type": "ignored", "default": false, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Hand the element's own parts over without a copy and remove it from the container."}
+         ],
+         "outputs": [
+           {"name": "kind", "kind": "data", "dtype": "TEXT", "rank": [0, 0], "doc": "The element's AnnData encoding-type ('array', 'csr_matrix', 'categorical', ...)."},
+           {"name": "data", "kind": "data", "dtype": "entry", "rank": [0, 8], "doc": "The values: a dense array in its own dtype and shape, a sparse matrix's stored values, a categorical's codes, a nullable array's values, a text column's values (text); for a data frame in uns, its index."},
+           {"name": "indices", "kind": "data", "dtype": "entry", "rank": [1, 1], "doc": "A sparse matrix's indices (empty otherwise)."},
+           {"name": "indptr", "kind": "data", "dtype": "entry", "rank": [1, 1], "doc": "A sparse matrix's index pointers (empty otherwise)."},
+           {"name": "categories", "kind": "data", "dtype": "entry", "rank": [1, 1], "doc": "A categorical's categories (for a data frame in uns, its column order; empty otherwise)."},
+           {"name": "mask", "kind": "data", "dtype": "entry", "rank": [0, 8], "doc": "A nullable array's mask (empty otherwise)."},
+           {"name": "shape", "kind": "data", "dtype": "I64", "rank": [1, 1], "doc": "The element's shape: a dense array's extents, a sparse matrix's (rows, columns), a text column's (count,)."},
+           {"name": "ordered", "kind": "data", "dtype": "I64", "rank": [0, 0], "doc": "1 when a categorical's categories are ordered, else 0."}
+         ]},
+        {"name": "keys", "op": "PREDICT", "admit": "formats/single_cell_data.mojo scd_member_v1", "query": 2,
+         "doc": "The keys of a slot's elements in order: a data frame's '' (its index) first, then its columns in column order; a mapping slot's keys; uns's paths. Returns a list of str.",
+         "inputs": [], "python_positional": ["slot"], "python_result": "list",
+         "params": [
+           {"name": "slot", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "The slot (as set takes it)."}
+         ],
+         "outputs": [{"name": "keys", "kind": "data", "dtype": "TEXT", "rank": [1, 1], "doc": "The slot's keys, in order."}]},
+        {"name": "describe", "op": "PREDICT", "admit": "formats/single_cell_data.mojo scd_member_v1", "query": 3,
+         "doc": "What the container holds, as the single-cell planner reads it (adapters.single_cell.single_cell_plan's contents): the keys of the embeddings, graphs (each with whether it is sparse) and matrices, the cell columns (each with whether it is categorical), the feature columns and the metadata, under the slot names of container ('anndata', 'mudata' or 'sce'). Returns a dict.",
+         "inputs": [], "python_result": "dict",
+         "params": [
+           {"name": "container", "type": "ignored", "default": "anndata", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str", "doc": "Whose slot names the description uses: 'anndata', 'mudata' or 'sce'."},
+           {"name": "modalities", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "A MuData object's modality names, added to the description."}
+         ],
+         "outputs": [{"name": "contents", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The description, as a JSON object."}]}
+      ],
+      "attributes": []
+    }
+  ]
+}

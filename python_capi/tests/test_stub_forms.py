@@ -129,8 +129,9 @@ def test_named_values_of_each_kind():
     assert last_call() == rec  # the same record by the symbol
 
 
-# ---- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and element dtype
-# must reach it in its words (a described array's bare MOJOLEARN_LAYOUT_STRIDED word read as float32)
+# ---- THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane
+# w691, ABI 17), so each array's real rank, shape and element dtype reach it: the core (and the stand-in) read a
+# described array's element dtype from its descriptor (its bare MOJOLEARN_LAYOUT_STRIDED word was read as float32)
 
 @pytest.mark.parametrize("a, word, shape", [
     (np.array([[True, False, True], [False, True, True]]), "BOOL", "rank=2 shape=2x3"),
@@ -852,6 +853,38 @@ def test_array_dlpack_export_is_the_cores_and_refuses_what_it_cannot_lend():
     assert lends() == (lent + 2, released + 2)
 
 
+def test_a_lent_cpu_dlpack_tensor_goes_in_as_itself_and_its_deleter_runs_once():
+    # lane w691a (the lend every language has: R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend, ...):
+    # ml.dlpack_lend makes a kDLCPU tensor over a NumPy array's own memory (mojolearn_dlpack_lend, no copy); given to a
+    # function as itself (the direct form), the stand-in describes it as the core does and records the host array's
+    # elements; close() calls the deleter once (stub.lends: one lent, one released) and lets the array go; a second
+    # close() does nothing; a closed tensor and a tensor given where a value is copied are refused in words
+    import gc
+    x = np.array([[1.0, 2.0], [3.0, 4.0]])
+    host = line(call("stub.echo", (("a", x),)), "array a")
+    gc.collect()
+    lent, released = lends()
+    t = ml.dlpack_lend(x)
+    assert type(t) is ml.DLPackTensor and t.shape == (2, 2)
+    dl = line(call("stub.echo", (("a", t),)), "array a")
+    assert dl.startswith("array a layout=dlpack") and "dtype=F64" in dl and "shape=2x2" in dl, dl
+    assert "dtype=F64" in host and "shape=2x2" in host, host
+    assert lends() == (lent + 1, released)  # (held while the owner lives)
+    with pytest.raises(TypeError, match="where an array argument goes"):
+        rt._array_in(t, "alpha", False)  # (a named value: its value is copied)
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # the deleter, once
+    t.close()
+    assert lends() == (lent + 1, released + 1)  # a second close does nothing
+    with pytest.raises(ValueError, match="was closed"):
+        call("stub.echo", (("a", t),))
+    with pytest.raises(TypeError):
+        ml.DLPackTensor()  # (made by dlpack_lend only)
+    with ml.dlpack_lend([1.0, 2.0, 3.0], versioned=True) as v:  # a list laid out once by NumPy, kept by the lend
+        assert "versioned=1" in line(call("stub.echo", (("a", v),)), "array a")
+    assert lends() == (lent + 2, released + 2)  # (the with block closed it)
+
+
 def test_an_array_exports_the_arrow_pycapsule_interface():
     # (old test_device_arrays.py test_an_array_exports_the_arrow_pycapsule_interface: mojolearn_arrow_lend fills the
     # Arrow structs over the Array's own bytes; pyarrow is in the test environment, a missing one fails here)
@@ -881,7 +914,10 @@ def test_the_exception_text_rules_of_the_adapter():
     e = rt._exception("KeyError: no such key 'x'")
     assert isinstance(e, KeyError) and str(e) == "no such key 'x'"
     e = rt._exception("LinAlgError: the matrix is singular")
-    assert isinstance(e, ml.MojolearnError) and e.kind == "LinAlgError"
+    # lane w641a (T14): SciPy's and NumPy's class (numpy.linalg.LinAlgError, a ValueError), in linalg too
+    assert isinstance(e, ml.linalg.LinAlgError) and isinstance(e, ValueError) and str(e) == "the matrix is singular"
+    if rt._np is not None:
+        assert ml.linalg.LinAlgError is rt._np.linalg.LinAlgError
     assert ml.core_text(e) == "LinAlgError: the matrix is singular"
     e = rt._exception(rt._Refusal("ValueError", "bad file", "ValueError: bad file",
                                   "ValueError: bad file\n@source: /tmp/m.onnx", {"source": "/tmp/m.onnx"}))
@@ -984,7 +1020,7 @@ def test_optimizer_ids_arrays_and_state_are_python_objects(case):
         opt = s.optimizer(kind, **options)
         assert type(opt) is int and type(w) is int and len({w, x, y, opt}) == 4
         assert "kind=TEXT text=" + kind in last_call()
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])
         result = s.numpy(w)
         assert isinstance(result, np.ndarray)
@@ -1014,12 +1050,37 @@ def test_an_exported_parameter_outlives_its_session():
     with ml.ops.Session(record=True) as s:
         w, x, y = _session_tensors(s)
         opt = s.optimizer("adam", lr=0.01)
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])
         held = s.numpy(w)
         want = held.tobytes()
     gc.collect()
     assert held.tobytes() == want and held.shape == (2, 2)  # (the package's own array: the RESULT it came in is freed)
+
+
+def test_session_tensors_are_pytorch_like_tensors_of_one_call_each():
+    # lane w640 (S7): a session's tensor answer is an ops.Tensor, still its int handle (every session method takes it),
+    # whose operators and methods are each one call of the session's own method; a Python number is the session's
+    # full((1, 1), value) first
+    with ml.ops.Session(record=True) as s:
+        w, x, y = _session_tensors(s)
+        assert isinstance(x, ml.ops.Tensor) and isinstance(x, int)
+        h = x @ w
+        assert isinstance(h, ml.ops.Tensor)
+        record = last_call()
+        assert "integer=%d" % int(x) in line(record, "value a") and "integer=%d" % int(w) in line(record, "value b")
+        z = h + y
+        assert isinstance(z, ml.ops.Tensor) and "integer=%d" % int(y) in line(last_call(), "value b")
+        _ = z * 2  # full((1, 1), 2), then mul
+        assert "integer=%d" % int(z) in line(last_call(), "value a")
+        loss = z.relu().mean()
+        loss.backward()
+        assert "integer=%d" % int(loss) in line(last_call(), "value loss")
+        assert s.numpy(w).shape == (2, 2)  # a tensor is the handle the session's methods take
+        _ = w.grad
+        assert "integer=%d" % int(w) in line(last_call(), "value h")
+        _ = x[0]  # slice(0, 1) on axis 0, then squeeze(axis 0)
+        assert "integer=0" in line(last_call(), "value axis")
 
 
 def test_a_session_refuses_an_id_it_never_made_in_the_cores_words():
@@ -1179,10 +1240,60 @@ def test_numpy_text_scalars_and_zero_dimensional_arrays_are_their_plain_values()
     assert calls == []
 
 
+def test_a_list_of_texts_is_one_text_column_whatever_holds_it():
+    # lane w663 (task L2, native string columns): a list of str, a NumPy U / S array and an Arrow string array (its own
+    # buffers, no copy; pyarrow is in the test environment, a missing one fails here) all go as ONE TEXT COLUMN
+    # (offsets + bytes); a NUL inside a value is an ordinary byte (it was sent as a TREE list), an empty value an empty
+    # range, multi-byte UTF-8 its bytes
+    got = _echoed(["x", "y", "z"])
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "width=8" in got and "texts=x|y|z" in got, got
+    got = _echoed(["a\0b", "", "\u00e9", "c"])
+    assert "kind=TEXT_COLUMN" in got and "count=4" in got and "kind=TREE" not in got, got
+    got = _echoed(np.array(["p", "qq", ""]))
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=p|qq|" in got, got
+    got = _echoed(np.array([b"p", b"qq"]))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=p|qq" in got, got
+    import pyarrow as pa
+    got = _echoed(pa.array(["m", "nn", "o"]).slice(1))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "width=4" in got and "texts=nn|o" in got, got
+    got = _echoed(pa.array(["m", "nn"], type=pa.large_string()))
+    assert "kind=TEXT_COLUMN" in got and "width=8" in got and "texts=m|nn" in got, got
+    # lane w663a: a ChunkedArray of several chunks is combined once into one column; an object array of str (pandas'
+    # object Index) and NumPy 2's StringDType go as the column too
+    got = _echoed(pa.chunked_array([["a"], ["bb", "c"]]))
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=a|bb|c" in got, got
+    got = _echoed(np.array(["u", "vv"], dtype=object))
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=u|vv" in got, got
+    if hasattr(np, "dtypes") and hasattr(np.dtypes, "StringDType"):
+        got = _echoed(np.array(["s", "", "tt"], dtype=np.dtypes.StringDType()))
+        assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=s||tt" in got, got
+
+
+def test_a_list_that_is_not_all_str_keeps_its_old_form():
+    # lane w663a (the text column captures only lists of str): the join that types a list of texts fails at the first
+    # item that is not a str, and the list takes the form it took before: ints INTEGERS, a str among numbers a TREE,
+    # floats a tuple of numbers; a str subclass is a str (its characters joined, none of its methods run)
+    got = _echoed([1, 2, 3])
+    assert "kind=INTEGERS" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed(["a", 1])
+    assert "kind=TREE" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed([0.5, "b"])
+    assert "kind=TREE" in got and "TEXT_COLUMN" not in got, got
+    got = _echoed([1.5, 2.5])
+    assert "TEXT_COLUMN" not in got and "TREE" not in got, got
+
+    class Name(str):
+        def __len__(self):  # never run: the column's lengths are str's own
+            raise AssertionError("a str subclass's __len__ ran")
+
+    got = _echoed([Name("ab"), "c"])
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=ab|c" in got, got
+
+
 def test_an_object_array_of_texts_is_texts_and_one_of_numbers_is_refused_here():
     # (old test_boundary_parameter_admission.py test_a_two_element_object_array_is_refused_where_one_value_is_taken)
     got = _echoed(np.array(["auto", "scale"], dtype=object))
-    assert "kind=TEXTS" in got and "count=2" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got, got
     with pytest.raises(TypeError, match="holds elements of type"):
         call("stub.echo", values=(("v", np.array([1, 2], dtype=object)),))
 
@@ -1439,10 +1550,10 @@ def test_a_registered_frameworks_answer_and_the_first_array_decide_the_answers_l
     assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
 
 
-# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export is described by the library
-# (mojolearn_dlpack_describe: the stand-in copies the tensor's own fields into the descriptor's words, as the core
-# does), then sent as any array; what the core reads and refuses is the native check
-# src/checks/native_tests/interchange_check.mojo
+# ---- DLPACK IN (old test_device_arrays.py): an admitted library's own export goes AS ITSELF (lane w691, ABI 17: the
+# direct form, MOJOLEARN_LAYOUT_DLPACK; was described first through mojolearn_dlpack_describe, deleted); the stand-in
+# describes it at the call's entry as the core does and records "layout=dlpack" then the description; what the core
+# reads and refuses is the native check src/checks/native_tests/interchange_check.mojo
 
 class _OnDevice:
     """A framework's array: its DLPack export is `capsule()` (NumPy's own, or a made tensor), its device
@@ -1451,6 +1562,7 @@ class _OnDevice:
 
     def __init__(self, arr, kind=1, ordinal=0, capsule=None):
         self.arr, self.kind, self.ordinal, self.capsule = arr, kind, ordinal, capsule
+        self.shape = arr.shape  # (a framework array's own shape: lane w691, the direct form's rank and extents)
 
     def __dlpack_device__(self):
         type(self).asked += 1
@@ -1497,74 +1609,94 @@ def _tensor(arr, device_type, device_id=0, code=2, bits=32):
     return m, (shape, arr)
 
 
-def _describe(address, flags=0):
-    desc = (ctypes.c_int64 * 22)()
-    info = (ctypes.c_int64 * 4)()
-    rc = rt._dlpack_describe_c(address, flags, desc, info)
-    return rc, desc, info
-
-
 def _device_capsule(m):
     return lambda: rt._CAPSULE_NEW(ctypes.addressof(m), b"dltensor", None)  # (no destructor: `m` is the test's)
 
 
-def test_a_registered_host_tensor_is_its_own_memory_described_by_the_library(registered):
+def test_a_registered_host_tensor_goes_as_itself(registered):
+    # lane w691 (ABI 17): the direct form, the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK (its shape the
+    # object's own, unread by the core); the stand-in describes it at the call's entry, by pointer, as the core does
     a = np.arange(12, dtype=np.float32).reshape(3, 4)
     found = rt._array_in(_OnDevice(a), "X")
-    d = rt._descriptor(found)
-    assert found.dtype == rt.LAYOUT_STRIDED and not found.copied
-    assert d.data == a.__array_interface__["data"][0]  # by pointer: no copy
-    assert (d.dtype, d.rank, tuple(d.extents[:2]), tuple(d.strides[:2])) == (0, 2, (3, 4), (16, 4))
+    assert found.dtype & rt.LAYOUT_DLPACK and not found.copied and found.addr != 0
+    assert (found.ndim, found.rows, found.cols) == (2, 3, 4)
     assert not rt._writable(found.keep[1])  # (old: written in place only where its library lets it be)
     est = ml.Ridge().fit(_OnDevice(a), np.ones(3, np.float32))
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=3x4 strides=16,4")
     est.close()
+    # a named value takes no tensor: the object's numpy layout (its library's own conversion), never the direct form
+    named = rt._array_in(_OnDevice(a), "init", False)
+    assert named.dtype == rt.LAYOUT_STRIDED and not named.dtype & rt.LAYOUT_DLPACK
 
 
-def test_the_device_words_and_the_refusals_of_the_description():
-    a = np.arange(12, dtype=np.float32).reshape(3, 4)
-    m, keep = _tensor(a, 2, device_id=1)
-    rc, d, info = _describe(ctypes.addressof(m))
-    assert rc == 0
-    assert d[0] == a.__array_interface__["data"][0]
-    assert (d[1], d[2], d[3], d[4], d[5]) == (0, 2, 2, 1, 0)  # float32, rank 2, CUDA, ordinal 1, stream 0
-    assert (d[6], d[7], d[14], d[15]) == (3, 4, 16, 4)  # extents, byte strides (NULL strides: C order)
-    assert info[0] == rt.LAYOUT_DEVICE | 0 and info[1] == 1 and info[2] == 2
-    m, keep = _tensor(a, 10)
-    assert _describe(ctypes.addressof(m))[1][3] == 3  # kDLROCM -> MOJOLEARN_VENDOR_HIP
-    for device_type, words in ((8, "Metal"), (9, "device type 9")):
-        m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
-        rc, _d, _info = _describe(ctypes.addressof(m))
-        assert rc != 0 and words in rt._text_of_error("describe", rc).text
-    z = np.zeros(4, dtype=np.float64)
-    m, keep = _tensor(z, 1, code=2, bits=64)
-    v = _Versioned(2, 0, None, None, 0, m.tensor)
-    rc, _d, _info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc).text
-    v = _Versioned(1, 0, None, None, 1, m.tensor)  # DLPACK_FLAG_BITMASK_READ_ONLY
-    rc, d, info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc == 0 and info[0] == rt.LAYOUT_STRIDED and info[1] == 0 and d[1] == 1
+# (Deleted, lane w691: test_the_device_words_and_the_refusals_of_the_description, which called the deleted
+# mojolearn_dlpack_describe; the core's refusals of a tensor (a Metal or unknown device, an unknown major version) and its
+# READ_ONLY mark are judged where they are made, src/checks/native_tests/interchange_check.mojo.)
 
 
 def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     a = np.ones((2, 2), dtype=np.float32)
     m, keep = _tensor(a, 2)
     lent = rt._device_array(_OnDevice(a, kind=2, capsule=_device_capsule(m)))
-    assert lent is not None and lent.desc[3] == 2
+    assert lent is not None and lent.managed != 0
     spec = ("tensors", 0, ("F32",), False, True)
     n, keys, addrs, ranks, shapes, dtypes, held = rt._block_arrays((spec,), ((lent,),))
     assert n == 1 and keys is None
-    assert dtypes[0] == 0 | rt._W["LAYOUT_DEVICE"] and ranks[0] == 2
-    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == ctypes.addressof(lent.desc)
+    # lane w687 (ABI 17): THE DIRECT FORM: the managed tensor's address with MOJOLEARN_LAYOUT_DLPACK, rank 0 (the core
+    # describes the tensor)
+    assert dtypes[0] == rt.LAYOUT_DLPACK | lent.flags and ranks[0] == 0
+    assert ctypes.cast(addrs, ctypes.POINTER(ctypes.c_void_p))[0] == lent.managed
     with pytest.raises(TypeError, match="a device array of standin cannot be run here"):
-        rt._torch_run(None, lambda block: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
-    # an estimator is given the device words as they are (a framework with no host form), which the core refuses in
-    # its words (interchange_check.mojo; the stand-in records them)
+        rt._torch_run(None, lambda block, stream: None, (_OnDevice(a[0], kind=2, capsule=_device_capsule(m)),))
+    # an estimator given a device tensor of a framework with no host form: the tensor goes as itself (lane w691, the
+    # direct form) and the core refuses a device X in its words at the call (an estimator reads host arrays: the native
+    # check); the stand-in records what was sent
     b = np.ones((4, 3), dtype=np.float32)
     mb, keep_b = _tensor(b, 2)
     est = ml.Ridge().fit(_OnDevice(b, kind=2, capsule=_device_capsule(mb)), np.ones(4, dtype=np.float32))
-    assert line(last_call(), "array X") == "array X layout=device dtype=F32"
+    assert line(last_call(), "array X").startswith("array X layout=dlpack")
     est.close()
+
+
+def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_output(registered):
+    """Audit w683a (ABI 17): a run on device arrays hands the core the n_in inputs only (the core makes the outputs),
+    synchronizes the framework ONCE before the call, and wraps each output the core answered with the framework's
+    from_dlpack, once each (one output: itself; several: a tuple)."""
+    a = np.ones((2, 2), dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    b = np.ones((2, 2), dtype=np.float32)
+    mb, keep_b = _tensor(b, 2)
+    events, seen = [], []
+
+    def call(block, stream):
+        # lane w687 (ABI 17): the inputs go as their DLPack tensors (the direct form: the managed tensor's address,
+        # its flags word) with the caller's stream handle; nothing is synchronized by the adapter
+        events.append(("call", stream))
+        seen.append([(type(x).__name__, x.managed != 0, x.flags in (0, 1)) for x in block])
+        return ("out0", "out1")
+
+    out = rt._device_run(call, (_OnDevice(a, kind=2, capsule=_device_capsule(m)),
+                                _OnDevice(b, kind=2, capsule=_device_capsule(mb))),
+                         lambda o: ("wrapped", o), 1234)
+    assert events == [("call", 1234)]
+    assert seen == [[("_DeviceArray", True, True), ("_DeviceArray", True, True)]]  # the two inputs, no output array
+    assert out == (("wrapped", "out0"), ("wrapped", "out1"))
+    one = rt._device_run(lambda block, stream: "out0", (_OnDevice(a, kind=2, capsule=_device_capsule(m)),),
+                         lambda o: ("wrapped", o), 0)
+    assert one == ("wrapped", "out0")
+
+
+def test_imported_program_inputs_and_outputs_are_read_from_io_layout():
+    """Audit w683a (the JSON method io deleted): ImportedProgram.inputs / .outputs are io_layout's typed rows and names
+    as [(name, shape, dtype name)] (`_layout_attribute`)."""
+    class _Layout:  # io_layout's answer: rows [rank, extents 0 .. 7, dtype code, element bytes, byte count], names
+        inputs = np.array([[4, 1, 1, 28, 28, 0, 0, 0, 0, 0, 4, 3136]], dtype=np.int64)
+        outputs = np.array([[2, 1, 10, 0, 0, 0, 0, 0, 0, 2, 4, 40]], dtype=np.int64)
+        input_names = ["Input3"]
+        output_names = ["Plus214_Output_0"]
+    assert rt._layout_attribute(_Layout, "inputs", "input_names") == [("Input3", (1, 1, 28, 28), "float32")]
+    assert rt._layout_attribute(_Layout, "outputs", "output_names") == [("Plus214_Output_0", (1, 10), "int32")]
 
 
 def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
@@ -1621,16 +1753,19 @@ def test_a_pytorch_tensor_in_gives_a_tensor_out_and_a_device_one_is_served_throu
     xt, yt = torch.from_numpy(x), torch.from_numpy(y)
     got = ml.Ridge().fit(xt, yt).predict(xt)
     assert isinstance(got, torch.Tensor) and got.numpy().tobytes() == want
-    assert line(last_call(), "array X").startswith("array X dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
+    # (lane w691: the tensor itself, the direct form, described by the stand-in at the call's entry as the core does)
+    assert line(last_call(), "array X").startswith(
+        "array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3 strides=12,4")
     g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
     assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == want
     rt._DEVICE_CLASSES[_TorchDevice] = "torch"
     try:
         d = _TorchDevice(x)
         found = rt._array_in(d, "X")
-        assert found.copied and found.dtype == rt.LAYOUT_STRIDED  # PyTorch's .detach().cpu(), read by its own DLPack
-        assert rt._descriptor(found).data == x.__array_interface__["data"][0]
+        # PyTorch's .detach().cpu(), given as its own DLPack tensor (the direct form, lane w691)
+        assert found.copied and found.dtype & rt.LAYOUT_DLPACK and (found.rows, found.cols) == (8, 3)
         out = ml.Ridge().fit(d, y).predict(d)
+        assert line(last_call(), "array X").startswith("array X layout=dlpack dtype=F32 layout=strided rank=2 shape=8x3")
         assert isinstance(out, torch.Tensor) and out.device.type == "meta" and tuple(out.shape) == (8,)
     finally:
         rt._DEVICE_CLASSES.pop(_TorchDevice, None)
@@ -2344,6 +2479,23 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
     assert tree.words[0] == rt._TREE_RECORD | (2 << 8) and tree.texts[0] == b"Box" and items[0].dtype == np.bool_
 
 
+def test_a_text_array_has_one_axis_of_values():
+    # lane w675 (item 4): a function's TEXT array is one list of str, as every other language sends it (rank 1; the
+    # header's rank 2 is [values, bytes], never a second axis): numpy's 1-D str array is digest's TEXT value; an (n, 1)
+    # column goes as its n values; any other 2-D array of str is refused in words, never sent as rank 2 (rows, cols)
+    words = np.asarray(["a", "bb", ""])
+    tree, items, whole = rt._digest_tree(words)
+    assert tree is None and items is None and whole is words
+    found, rank, shape = rt._function_array(words, "value")
+    assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (3,)
+    found, rank, shape = rt._function_array(np.asarray([["a"], ["bb"]]), "value")
+    assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (2,)
+    with pytest.raises(ValueError, match="value: a text array is one list of str .* a 2 x 2 array of str is not taken"):
+        rt._function_array(np.asarray([["a", "b"], ["c", "d"]]), "value")
+    with pytest.raises(ValueError, match=r"digest\(\): a 2-dimensional array of str is not hashed"):
+        rt._digest_tree(np.asarray([["a", "b"], ["c", "d"]]))
+
+
 def test_a_flat_dict_nests_and_flattens_back():
     nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": 0.5,
                             "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99,
@@ -2376,6 +2528,73 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     assert rt._kw_given(None, {"w": a}, "array") == [(b"w", a, "array")]
     assert rt._kw_given(None, {"w": a}) == [(b"w", a, "")]
     assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
+
+
+def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(registered):
+    # lane w701 (nn.init / clip_grad_norm_ / an optimizer's params joined with the direct DLPack form): a tensor its
+    # library hands over as a host copy (a device tensor) or never lets be written (JAX; here "standin", which is not
+    # in _FRAMEWORK_WRITES) is refused before the call; a writable host tensor of torch / MAX passes; a dlpack_lend
+    # tensor and a read-only buffer are read views
+    a = np.zeros(3, np.float32)
+    for obj in (_OnDevice(a), _OnDevice(a, kind=2)):
+        with pytest.raises(TypeError, match="tensor is written in place, and this array of standin cannot be"):
+            rt._inplace_writable(obj, "nn.init.zeros_", "tensor")
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._held_block([a, obj], "params", None)
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._group_arrays({"params": [obj]})
+    m, keep = _tensor(a, 2)
+    on_device = _OnDevice(a, kind=2, capsule=_device_capsule(m))
+    finished = []
+    before = rt._DEVICE_WRITES.pop("max", None)
+    rt._DEVICE_CLASSES[_OnDevice] = "max"
+    try:
+        assert rt._inplace_writable(_OnDevice(a), "nn.init.zeros_", "tensor") is None
+        with pytest.raises(TypeError, match="a host copy would be written instead"):
+            rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        # lane w701a: a device tensor of a library that lets it be written goes as itself (the direct DLPack form, no
+        # host copy) once its library finished its queued work on it, and the call answers the tensor itself; the core
+        # writes it where it lies or refuses it in its words (the native check nn_init_check). An optimizer's parameters
+        # stay host arrays
+        rt._DEVICE_WRITES["max"] = finished.append
+        found, rank, shape = rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
+        assert found.addr == ctypes.addressof(m) and found.dtype == rt.LAYOUT_DLPACK and not found.copied
+        assert (rank, shape) == (0, ()) and finished == [on_device]
+        with pytest.raises(TypeError, match="params is written in place"):
+            rt._held_block([on_device], "params", None)
+        assert ml.nn.init.zeros_(on_device) is on_device and finished == [on_device, on_device]
+        assert line(last_call(), "array tensor").startswith("array tensor layout=dlpack layout=device dtype=F32")
+    finally:
+        rt._DEVICE_CLASSES[_OnDevice] = "standin"
+        rt._DEVICE_WRITES.pop("max", None)
+        if before is not None:
+            rt._DEVICE_WRITES["max"] = before
+    with ml.dlpack_lend(a) as lent:
+        with pytest.raises(ValueError, match="read-only"):
+            rt._inplace_writable(lent, "nn.init.zeros_", "tensor")
+    with pytest.raises(ValueError, match="read-only"):
+        rt._inplace_writable(bytes(12), "nn.init.zeros_", "tensor")
+    rt._inplace_writable(a, "nn.init.zeros_", "tensor")
+
+
+def test_torch_group_dicts_are_the_construction_groups_with_counts():
+    # lane w667 (task O): torch's params=[{'params': [...], 'lr': ...}] is the construction's `groups` (each dict with
+    # its arrays' count, the core lifting it into a ParamGroup) and the arrays in group order; add_param_group's dict
+    # gives its arrays and a list of one dict with their count
+    a, b, c = np.zeros(2, np.float32), np.ones(3, np.float32), np.ones(1, np.float32)
+    params, groups = rt._groups_of([{"params": [a, b], "lr": 0.1}, {"params": c}], None)
+    assert params[0] is a and params[1] is b and params[2] is c and len(params) == 3
+    assert groups == [{"params": 2, "lr": 0.1}, {"params": 1}]
+    plain, none = rt._groups_of([a, b], None)
+    assert plain[0] is a and plain[1] is b and none is None
+    try:
+        rt._groups_of([{"params": [a]}], [{"params": 1}])
+        raise AssertionError("groups given both ways were taken")
+    except TypeError as e:
+        assert "not both" in str(e)
+    assert rt._group_arrays({"params": [a, b]})[1] is b and rt._group_arrays({"params": c})[0] is c
+    assert rt._group_value({"params": [a, b], "lr": 0.5}) == [{"params": 2, "lr": 0.5}]
+    assert rt._group_value({"lr": 0.5}) == [{"lr": 0.5}]
 
 
 def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
@@ -2521,9 +2740,20 @@ SESSION_OPS = [
     ("conv1d", _CONV), ("conv2d", _CONV), ("conv3d", _CONV),
     ("conv_transpose1d", _TRANSPOSE), ("conv_transpose2d", _TRANSPOSE), ("conv_transpose3d", _TRANSPOSE),
     ("sequence_mask", ["self", "lengths", "max_length"]),
-    ("topk", ["self", "x", "k", "axis", "largest", "sorted"]),
-    ("gather", ["self", "x", "axis", "index"]),
-    ("logsumexp", ["self", "x", "axis", "keepdims"]),
+    # lane w642b (N6): torch's dim / keepdim, NumPy's axis / keepdims their keyword-only aliases
+    ("topk", ["self", "x", "k", "dim", "largest", "sorted", "axis"]),
+    ("gather", ["self", "x", "dim", "index", "axis"]),
+    ("logsumexp", ["self", "x", "dim", "keepdim", "axis", "keepdims"]),
+    ("sum", ["self", "x", "dim", "keepdim", "axis", "keepdims"]),
+    ("var", ["self", "x", "dim", "correction", "keepdim", "axis", "keepdims"]),
+    ("softmax", ["self", "x", "dim", "axis"]),
+    ("cat", ["self", "tensors", "dim", "axis"]),
+    ("permute", ["self", "x", "dims", "axes"]),
+    ("sort", ["self", "x", "dim", "descending", "axis"]),
+    ("leaky_relu", ["self", "x", "negative_slope"]),
+    ("hardsigmoid", ["self", "x", "alpha", "beta"]),
+    ("hardswish", ["self", "x"]),
+    ("randperm", ["self", "n", "seed", "epoch"]),
     # torch.nn.functional.cross_entropy's order, then Mojolearn's keyword-only probabilities and position_weight
     ("cross_entropy", ["self", "input", "target", "weight", "size_average", "ignore_index", "reduce", "reduction",
                        "label_smoothing", "probabilities", "position_weight"]),
@@ -2538,7 +2768,15 @@ SESSION_OPS = [
                      "antialias"]),
     ("pixel_shuffle", ["self", "x", "upscale_factor"]),
     ("pixel_unshuffle", ["self", "x", "downscale_factor"]),
-    ("pad", ["self", "x", "pads", "value", "mode"]),
+    # lane w642 (PyTorch alignment N5): torch.nn.functional.pad, torch.take, torch.flatten, torch.argmax / argmin
+    # (then Mojolearn's keyword-only int32 and NumPy's aliases), torch.eq and torch.equal
+    ("pad", ["self", "input", "pad", "mode", "value"]),
+    ("take", ["self", "input", "index"]),
+    ("flatten", ["self", "input", "start_dim", "end_dim"]),
+    ("argmax", ["self", "input", "dim", "keepdim", "int32", "axis", "keepdims"]),
+    ("argmin", ["self", "input", "dim", "keepdim", "int32", "axis", "keepdims"]),
+    ("eq", ["self", "input", "other"]),
+    ("equal", ["self", "input", "other"]),
     ("batch_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "training", "momentum", "eps"]),
     ("group_norm", ["self", "input", "num_groups", "weight", "bias", "eps"]),
     ("instance_norm", ["self", "input", "running_mean", "running_var", "weight", "bias", "use_input_stats",
@@ -2558,10 +2796,15 @@ SESSION_OPS = [
     ("selective_scan", ["self", "u", "delta", "A_log", "B", "C", "D"]),
     ("ssd_scan", ["self", "x", "dt", "A_log", "D"]),
     ("trapezoid_scan", ["self", "v", "k", "q", "dt", "A", "trap", "D", "heads"]),
-    ("mse", ["self", "prediction", "target", "reduction", "weight"]),
-    ("mae", ["self", "prediction", "target", "reduction", "weight"]),
-    ("huber", ["self", "prediction", "target", "delta", "reduction", "weight"]),
-    ("bce_with_logits", ["self", "logits", "target", "reduction", "weight"]),
+    ("mse_loss", ["self", "input", "target", "reduction", "weight"]),
+    ("l1_loss", ["self", "input", "target", "reduction", "weight"]),
+    # lane w642 (PyTorch alignment N4): torch.nn.functional's names and positional orders
+    ("huber_loss", ["self", "input", "target", "reduction", "delta", "weight"]),
+    ("embedding", ["self", "input", "weight", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq",
+                   "sparse"]),
+    ("layer_norm", ["self", "input", "normalized_shape", "weight", "bias", "eps"]),
+    ("rms_norm", ["self", "input", "normalized_shape", "weight", "eps"]),
+    ("attention", ["self", "query", "key", "value", "attn_mask", "dropout_p", "is_causal", "scale", "enable_gqa"]),
     ("lstm", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "c_0", "lengths", "reverse",
               "return_state", "weight_hr"]),
     ("gru", ["self", "x", "weight_ih", "weight_hh", "bias_ih", "bias_hh", "h_0", "lengths", "reverse",
@@ -2591,12 +2834,79 @@ def test_pool_defaults_are_torchs():
     assert (p["dilation"].default, p["return_indices"].default) == (1, False)
 
 
-def test_sequential_compile_takes_param_groups_and_no_decay_defaulting_to_none():
-    params = inspect.signature(ml.Sequential.compile).parameters
+@pytest.mark.parametrize("name,method", [("relu", "relu"), ("softmax", "softmax"), ("linear", "linear"),
+                                         ("cross_entropy", "cross_entropy"), ("conv2d", "conv2d"),
+                                         ("scaled_dot_product_attention", "attention"), ("pad", "pad")])
+def test_nn_functional_is_the_session_methods(name, method):
+    # lane w647 (PyTorch alignment, Session leftover f): torch.nn.functional's names, each the Session method's own
+    # signature without self (the receiver is the first argument's session), one call of the same C function
+    fn = getattr(ml.nn.functional, name)
+    expected = list(inspect.signature(getattr(ml.ops.Session, method)).parameters)[1:]
+    assert list(inspect.signature(fn).parameters) == expected
+
+
+def test_session_n4_defaults_are_torchs():
+    # lane w642 (PyTorch alignment N4): torch.nn.functional's defaults (torch 2.14.1 nn/functional.py:2509, :2972,
+    # :2998, :4107, the scaled_dot_product_attention docstring :6369; nn/utils/clip_grad.py:185)
+    p = inspect.signature(ml.ops.Session.rms_norm).parameters
+    assert (p["weight"].default, p["eps"].default) == (None, None)
+    p = inspect.signature(ml.ops.Session.layer_norm).parameters
+    assert (p["weight"].default, p["bias"].default, p["eps"].default) == (None, None, 1e-05)
+    p = inspect.signature(ml.ops.Session.huber_loss).parameters
+    assert (p["reduction"].default, p["delta"].default, p["weight"].default) == ("mean", 1.0, None)
+    p = inspect.signature(ml.ops.Session.attention).parameters
+    assert (p["attn_mask"].default, p["dropout_p"].default, p["is_causal"].default, p["scale"].default,
+            p["enable_gqa"].default) == (None, 0.0, False, None, False)
+    p = inspect.signature(ml.ops.Session.embedding).parameters
+    assert p["input"].default is inspect.Parameter.empty and p["weight"].default is inspect.Parameter.empty
+    assert (p["padding_idx"].default, p["max_norm"].default, p["norm_type"].default, p["scale_grad_by_freq"].default,
+            p["sparse"].default) == (None, None, 2.0, False, False)
+    p = inspect.signature(ml.clip_grad_norm_).parameters
+    assert list(p)[:5] == ["grads", "max_norm", "norm_type", "error_if_nonfinite", "foreach"]
+    assert p["error_if_nonfinite"].default is False and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
+    p = inspect.signature(ml.training.embedding_forward).parameters
+    assert list(p)[:2] == ["input", "weight"] and p["numeric_mode"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none():
+    # lane w640 (S6): compile is renamed configure (no alias)
+    params = inspect.signature(ml.Sequential.configure).parameters
     assert params["param_groups"].default is None and params["no_decay"].default is None
+    assert not hasattr(ml.Sequential, "compile")
 
 
-@pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantLR", "WarmupLinearLR",
+def test_sequential_configure_takes_objects():
+    # lane w650 (S6): configure(loss, optimizer, scheduler=None, *, ...) takes objects; the string tables and the
+    # flattened options are gone (no alias)
+    params = inspect.signature(ml.Sequential.configure).parameters
+    assert list(params)[1:4] == ["loss", "optimizer", "scheduler"]
+    assert params["scheduler"].default is None
+    for gone in ("lr", "momentum", "schedule", "huber_delta", "reduction", "ignore_index", "weight", "milestones"):
+        assert gone not in params
+    for name in ("max_grad_norm", "clip_grad_value", "accumulation_steps", "tol", "n_iter_no_change",
+                 "param_groups", "no_decay"):  # audit w673: param_groups and no_decay keyword-only too
+        assert params[name].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+@pytest.mark.parametrize("name, defaults", [
+    ("MSELoss", {"reduction": "mean"}), ("L1Loss", {"reduction": "mean"}),
+    ("CrossEntropyLoss", {"weight": None, "ignore_index": -100, "reduction": "mean", "label_smoothing": 0.0}),
+    ("NLLLoss", {"weight": None, "ignore_index": -100, "reduction": "mean"}),
+    ("BCEWithLogitsLoss", {"weight": None, "reduction": "mean", "pos_weight": None}),
+    ("HuberLoss", {"reduction": "mean", "delta": 1.0}), ("SmoothL1Loss", {"reduction": "mean", "beta": 1.0}),
+    ("KLDivLoss", {"reduction": "mean", "log_target": False}),
+    ("CTCLoss", {"blank": 0, "reduction": "mean", "zero_infinity": False}),
+    ("PoissonNLLLoss", {"log_input": True, "full": False, "eps": 1e-08, "reduction": "mean"}),
+    ("MultiMarginLoss", {"p": 1, "margin": 1.0, "weight": None, "reduction": "mean"}),
+])
+def test_loss_classes_take_torchs_arguments(name, defaults):
+    # lane w650 (S6): the loss objects of mojolearn.nn, PyTorch's names, arguments and defaults
+    params = inspect.signature(getattr(ml.nn, name).__init__).parameters
+    for key, value in defaults.items():
+        assert params[key].default == value, (name, key)
+
+
+@pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantWithWarmupLR", "WarmupLinearLR",
                                   "WarmupCosineLR", "Generator", "LayerNorm", "MoEBlock", "SGD", "Adam", "AdamW",
                                   "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam"])
 def test_device_is_keyword_only_with_default_none(name):
@@ -2640,11 +2950,22 @@ def test_gpt2_tokenizer_is_gone():
     assert "GPT2Tokenizer" not in ml.__all__ and "GPT2Tokenizer" not in ml.tokenizer.__all__
 
 
+def test_dpss_is_signal_windows():
+    # lane w671 (T6, decision D3): dpss is SciPy's scipy.signal.windows', with no alias left in signal
+    assert callable(ml.signal.windows.dpss)
+    assert not hasattr(ml.signal, "dpss")
+
+
 def test_pharmacometrics_holds_its_five_names_and_expm_is_linalgs():
     pmx = ml.pharmacometrics
     assert set(pmx.__all__) == {"simulate", "vpc", "npde", "read_nmtran", "NonlinearMixedEffects"}
     assert not hasattr(pmx, "expm") and not hasattr(pmx, "expm_multiply")   # linalg.expm (plan NO_DUPLICATES T4)
-    assert callable(ml.linalg.expm) and callable(ml.linalg.expm_multiply)
+    # lane w641 (T3, decision D3): expm_multiply is SciPy's sparse.linalg's, with no alias in linalg
+    assert callable(ml.linalg.expm) and callable(ml.sparse.linalg.expm_multiply)
+    assert not hasattr(ml.linalg, "expm_multiply")
+    # lane w641 (T3, decision D5): the linalg_fast module is gone; its kernels serve linalg.to_bf16 / from_bf16 /
+    # matmul_bf16 in the fast Apple library, and its has_bf16 is linalg.profile()'s field
+    assert not hasattr(ml, "linalg_fast")
     assert ml.NonlinearMixedEffects is pmx.NonlinearMixedEffects
     for gone in ("nlme", "pkpd"):
         assert not hasattr(ml, gone), gone
@@ -2657,7 +2978,8 @@ def test_pharmadev_exports_its_four_functions():
 def test_a_schedules_call_forms_are_pythons():
     # (old test_boundary_signatures.py test_a_schedules_keyword_and_arity_forms_are_pythons: the arity refusals are
     # Python's own, raised before any call; lr_at(t=5) and lr_at(5) are one binding of `t`)
-    schedule = ml.WarmupCosineLR(3e-4, warmup_steps=50, total_steps=900, min_lr=3e-5)
+    # (lane w662: a schedule takes its optimizer first, as torch's; the peak is the optimizer's lr)
+    schedule = ml.WarmupCosineLR(ml.SGD(lr=3e-4), warmup_steps=50, total_steps=900, min_lr=3e-5)
     p = inspect.signature(ml.WarmupCosineLR.lr_at).parameters
     assert list(p) == ["self", "t"] and p["t"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
     with pytest.raises(TypeError, match="unexpected keyword argument 'step'"):
@@ -2673,10 +2995,13 @@ def test_a_schedules_call_forms_are_pythons():
 def test_an_edited_schedule_setting_is_set_params_of_it():
     # (old test_boundary_signatures.py test_an_edited_schedule_setting_is_used_by_the_next_call: the next rate is the
     # core's, member_cases_w260.json schedule_edited_*; here the assignment reaches the core as set_params)
-    schedule = ml.ConstantLR(1e-3, warmup_steps=10)
-    schedule.peak_lr = 2e-3
-    assert last_call().startswith("set_params") and "number=0.002" in line(last_call(), "value peak_lr")
-    step = ml.StepLR(0.1, 70, 0.5)
+    # (lane w655 (task O): renamed from ConstantLR; lane w662: over its optimizer, as torch's: the peak is the
+    # optimizer's lr, and the schedule's own setting edited here is warmup_steps)
+    opt = ml.SGD(lr=1e-3)
+    schedule = ml.ConstantWithWarmupLR(opt, warmup_steps=10)
+    schedule.warmup_steps = 20
+    assert last_call().startswith("set_params") and "integer=20" in line(last_call(), "value warmup_steps")
+    step = ml.StepLR(opt, 70, 0.5)
     step.gamma = 0.25
     assert last_call().startswith("set_params") and "number=0.25" in line(last_call(), "value gamma")
 
@@ -2755,9 +3080,48 @@ def test_hdbscan_functions_keep_the_hdbscan_librarys_names():
         ("clusterer", _PK, _E), ("batch_size", _PK, 4096), ("device", _KO, None)]
 
 
-def test_sequential_add_takes_the_layers_arguments():
-    assert _params(ml.Sequential.add) == [("self", _PK, _E), ("kind", _PK, _E), ("args", _VP, _E),
-                                          ("kwargs", _VK, _E)]
+def test_sequential_append_takes_the_layers_arguments():
+    # lane w640 (S4): PyTorch's nn.Sequential.append(module) (was add(kind)); no add is left
+    assert _params(ml.Sequential.append) == [("self", _PK, _E), ("module", _PK, _E), ("args", _VP, _E),
+                                             ("kwargs", _VK, _E)]
+    assert not hasattr(ml.Sequential, "add")
+
+
+def test_sequential_takes_its_layers_as_nn_sequential_does():
+    # lane w640 (S4): nn.Sequential(*modules); the Mojolearn parameters keyword-only after them; the layer classes live
+    # in mojolearn.nn with PyTorch's signatures; len() and [i] read the layers the core answers
+    assert _params(ml.Sequential.__init__) == [("self", _PK, _E), ("layers", _VP, _E), ("numeric_mode", _KO, None),
+                                               ("input_shape", _KO, None), ("device", _KO, None)]
+    assert [n for n, _k, _d in _params(ml.nn.Linear.__init__)] == ["self", "in_features", "out_features", "bias"]
+    assert [n for n, _k, _d in _params(ml.nn.LazyLinear.__init__)] == ["self", "out_features", "bias"]
+    assert [n for n, _k, d in _params(ml.nn.Dropout.__init__)] == ["self", "p", "inplace"]
+    assert dict((n, d) for n, _k, d in _params(ml.nn.Dropout.__init__))["p"] == 0.5
+    assert [n for n, _k, _d in _params(ml.nn.ReLU.__init__)] == ["self", "inplace"]
+    assert [n for n, _k, _d in _params(ml.nn.LazyConv2d.__init__)] == [
+        "self", "out_channels", "kernel_size", "stride", "padding", "dilation", "groups", "bias", "padding_mode"]
+    linear, relu = ml.nn.Linear(784, 128), ml.nn.ReLU()
+    model = ml.nn.Sequential(linear, relu, input_shape=(784,))
+    record = last_call()
+    assert "value layers" in record and "value input_shape" in record, record
+    assert ml.nn.Sequential is ml.Sequential
+    assert callable(type(model).__len__) and callable(type(model).__getitem__)
+
+
+def test_sequential_convolutions_take_pytorchs_positional_order():
+    # lane w640 (S3): torch.nn.LazyConv2d / LazyConv1d(out_channels, kernel_size, stride=1, padding=0, dilation=1,
+    # groups=1, bias=True, padding_mode='zeros'); before, the fifth positional was bias and dilation did not exist
+    want = [("self", _PK, _E), ("out_channels", _PK, _E), ("kernel_size", _PK, _E), ("stride", _PK, 1),
+            ("padding", _PK, 0), ("dilation", _PK, 1), ("groups", _PK, 1), ("bias", _PK, True),
+            ("padding_mode", _PK, "zeros")]
+    assert _params(ml.Sequential.conv2d) == want
+    assert _params(ml.Sequential.conv1d) == want
+    for method in ("conv2d", "conv1d"):
+        model = ml.Sequential()
+        assert getattr(model, method)(4, 3, 1, 1, 2, 1, False) is model
+        record = last_call()
+        assert "integer=2" in line(record, "value dilation"), record
+        assert "integer=1" in line(record, "value groups"), record
+        assert "kind=BOOL" in line(record, "value bias") and "number=0" in line(record, "value bias"), record
 
 
 def test_sequential_load_takes_numeric_mode_and_device_by_position():
@@ -3352,20 +3716,21 @@ def test_multilabel_binarizer_takes_label_sets_as_one_entry_a_sample():
     assert len(samples) == 3 and "dtype=TEXT" in samples[0] and "texts=a|b" in samples[0], samples
 
 
-def test_sequential_add_with_arguments_is_the_layer_method_and_add_of_a_name_is_the_cores_add():
-    # (old test_sequential_add_with_arguments_is_the_layer_method: add("linear", 8) is the Python method linear(8), the
-    # same call; add("relu") with no arguments is the core's add, its kind sent as given. That the two models then hold
-    # the same layers: member case py_sequential_add_of_a_layer_name_is_that_layer)
+def test_sequential_append_with_arguments_is_the_layer_method_and_append_of_a_name_is_the_cores_append():
+    # (old test_sequential_add_with_arguments_is_the_layer_method: append("linear", 8) is the Python method linear(8),
+    # the same call; append("relu") with no arguments is the core's append, its module sent as given. That the two
+    # models then hold the same layers: member case py_sequential_add_of_a_layer_name_is_that_layer. Lane w640: add(kind)
+    # is PyTorch's append(module), linear's units its out_features)
     added = ml.Sequential()
-    assert added.add("linear", 8) is added
+    assert added.append("linear", 8) is added
     by_add = last_call()
     plain = ml.Sequential()
     assert plain.linear(8) is plain
-    assert last_call() == by_add and "integer=8" in line(by_add, "value units"), by_add
-    assert added.add("relu") is added
-    assert "text=relu" in line(last_call(), "value kind")
+    assert last_call() == by_add and "integer=8" in line(by_add, "value out_features"), by_add
+    assert added.append("relu") is added
+    assert "text=relu" in line(last_call(), "value module")
     with pytest.raises(TypeError, match="no layer method"):
-        added.add("bogus", 8)
+        added.append("bogus", 8)
 
 
 def test_kernel_pca_fit_transform_sends_its_fit_params_as_one_value():
@@ -3465,7 +3830,7 @@ def test_partial_fit_sends_its_classes_as_given():
     assert rec.startswith("member op=%d" % rt.OP_PARTIAL_FIT) and "value classes" in rec, rec
     t = ml.GaussianNB().partial_fit(_FX, np.array(["no", "yes"] * 3), classes=["no", "yes"])
     rec = last_call()
-    assert "kind=TEXTS" in line(rec, "value classes") and "no|yes" in line(rec, "value classes"), rec
+    assert "kind=TEXT_COLUMN" in line(rec, "value classes") and "no|yes" in line(rec, "value classes"), rec
     assert "dtype=TEXT" in line(rec, "array y"), rec
     assert type(t).__name__ == "GaussianNB"
 
@@ -3528,7 +3893,7 @@ def test_a_dataframes_names_are_sent_and_a_notice_is_the_callers_warning_an_erro
     model = make()
     model.fit(frame, y) if isinstance(model, ml.Ridge) else model.fit(frame)
     got = line(last_call(), "value feature_names_in")
-    assert "kind=TEXTS" in got and "count=3" in got and "a|b|c" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "a|b|c" in got, got
     want = np.asarray(model.predict(frame)).tobytes()
     assert "a|b|c" in line(last_call(), "value feature_names_in")
     words = "X does not have valid feature names, but %s was fitted with feature names" % type(model).__name__
@@ -3684,3 +4049,41 @@ def test_a_tuple_of_ints_is_sent_as_ints():
     for given in ((3.0, 1.0), (3, 1.0), (1 << 70, 1)):
         named = rt._pack(rt._Named(), b"k", given, "")
         assert named.kinds == [rt._VALUE["tuple"]], given
+
+
+def test_a_frozen_distribution_makes_its_function_forms_call():
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
+    exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer
+    is the function form's, bit for bit; a shape parameter (stats.t's df) is held the same way and is required, as
+    SciPy's t(df); the module stays the function form's namespace; the object holds args / kwds and its dist, and
+    has exactly the module's functions as methods (no stub of a method the core does not serve)."""
+    x = np.array([0.0, 1.0, 2.0])
+    ml.stats.norm.cdf(x, 1.0, 2.0)
+    want = last_call()
+    frozen = ml.stats.norm(1.0, scale=2.0)
+    frozen.cdf(x)
+    assert last_call() == want and want.startswith("function stats.norm.cdf\n")
+    assert "array loc " in want and "array scale " in want
+    ml.stats.t.ppf(0.25, 3.0, loc=0.5, device="cpu")
+    want = last_call()
+    ml.stats.t(3.0, loc=0.5, device="cpu").ppf(0.25)
+    assert last_call() == want and want.startswith("function stats.t.ppf\n")
+    # audit w656a: args and kwds AS GIVEN, as SciPy's rv_frozen holds them (norm(1.0, scale=2.0).args is (1.0,))
+    assert frozen.args == (1.0,) and frozen.kwds == {"scale": 2.0}
+    assert frozen.dist is ml.stats.norm and callable(ml.stats.norm) and callable(ml.stats.norm.cdf)
+    assert ml.stats.t(3.0).args == (3.0,) and ml.stats.t(3.0).kwds == {}
+    # audit w656a: logcdf and logsf joined (function forms of the one tail body), the same call as the function form
+    ml.stats.norm.logcdf(x, 1.0, 2.0)
+    want = last_call()
+    frozen.logcdf(x)
+    assert last_call() == want and want.startswith("function stats.norm.logcdf\n")
+    for name in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf"):
+        assert callable(getattr(frozen, name)), name
+    for name in ("rvs", "mean", "var", "std", "median", "interval", "support", "stats"):
+        assert not hasattr(frozen, name), name
+    with pytest.raises(TypeError):
+        ml.stats.t()  # df is required, as SciPy's t(df)
+    with pytest.raises(TypeError):
+        ml.stats.norm(1.0, 2.0, 3.0)  # two positional arguments at most (loc, scale)
+    with pytest.raises(TypeError):
+        ml.stats.norm(locc=1.0)  # audit w656a: a wrong name is refused at construction, as SciPy's _parse_args

@@ -429,6 +429,18 @@ def huber_fit_fast(
         tr += 1
         if tr >= WITNESS_TRIES:
             wit.fail()
+    if len(ip) > 3 and Int(ip[3]) != 0 and len(fp) >= 3 + p:
+        # lane w659 (warm_start=True): theta and the first trial point tn (the unit after the start evaluates tn) are
+        # the previous fit's P words (fp[3:], [coef | intercept | log(scale_)] from the member), two uploads per fit
+        # over the init kernel's zeros; x_linear/huber_grid.mojo and the host column take the same words
+        var src = FP(unsafe_from_address=Int(fp.unsafe_ptr()) + 3 * 4)
+        var dth = dlb.create_sub_buffer[DType.float32](0, p)
+        var dtn = dlb.create_sub_buffer[DType.float32](p, p)
+        ctx.enqueue_copy(dst_buf=dth, src_ptr=src)
+        ctx.enqueue_copy(dst_buf=dtn, src_ptr=src)
+        ctx.synchronize()
+        _ = dth^
+        _ = dtn^
     var hls = List[Int32](length=HF_ST, fill=Int32(0))
     var nf = i2f(n)
     var units = 0

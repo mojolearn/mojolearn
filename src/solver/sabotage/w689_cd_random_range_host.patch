@@ -1,0 +1,32 @@
+diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -100,7 +100,7 @@
+ )
+ # lane w689 (selection='random'): THE ONE DRAW of the coordinate order, shared with the device (a pure function of
+ # integers; the host column's sweeps around it are written here on their own)
+-from solver.impl.cd_selection import cd_fill_random_order
++from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate
+
+ comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
+
+@@ -517,7 +517,8 @@
+             var g_coef_max = Float32(0.0)
+             var g_diff_max = Float32(0.0)
+             comptime if RANDOM:
+-                cd_fill_random_order(order, seed, 0, n_iter, d)  # lane w689: this epoch's draws
++                for pos in range(d):  # SABOTAGE w689-cd-random-range-host: the draw's range drops the last coordinate
++                    order[pos] = cd_random_coordinate(seed, 0, n_iter, pos, d - 1)
+             for jv in range(d):
+                 var j = jv
+                 comptime if RANDOM:
+@@ -580,7 +581,8 @@
+         var coef_max = Float32(0.0)
+         var diff_max = Float32(0.0)
+         comptime if RANDOM:
+-            cd_fill_random_order(order, seed, 0, n_iter, d)  # lane w689: this epoch's draws
++            for pos in range(d):  # SABOTAGE w689-cd-random-range-host: the draw's range drops the last coordinate
++                order[pos] = cd_random_coordinate(seed, 0, n_iter, pos, d - 1)
+         for cv in range(d):
+             var ci = cv
+             comptime if RANDOM:

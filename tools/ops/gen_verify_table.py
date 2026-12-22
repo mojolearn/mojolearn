@@ -196,10 +196,13 @@ DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16
                "C128": 12, "F16": 6,
                "BOOL": 16,  # (audit doors-data J: MOJOLEARN_DTYPE_BOOL, one byte 0 / 1)
                # lane w484: MOJOLEARN_DTYPE_I16 / _U16 (a function lane's narrow integer labels, widened by the core)
-               "I16": 17, "U16": 18}
+               "I16": 17, "U16": 18,
+               # audit w653a: MOJOLEARN_DTYPE_U64 (core/member_dtypes.mojo MEMBER_U64), a uint64 array or answer (cumsum /
+               # cumprod of an unsigned array answer uint64, numpy's rule): judged by its values read as float64
+               "U64": 19}
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H"}
+              "C64": "<f", "C128": "<d", "F16": "<e", "BOOL": "<B", "I16": "<h", "U16": "<H", "U64": "<Q"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
@@ -213,10 +216,11 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
 #: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
 #: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
-#: linalg.profile answers the loaded library's column ("binary") and its kernel; linalg_fast.has_bf16 answers whether this
-#: column carries the fast BF16 GEMM. (linalg.numeric_mode had a lane: an identical library answers 'identical' on
-#: every column; it was deleted by lane w520-d1 and the lane is numeric_mode's, RUNTIME_COMPUTES above.)
-LIBRARY_DESCRIBES = {"linalg.profile", "linalg_fast.has_bf16"}
+#: linalg.profile answers the loaded library's column ("binary"), its kernel and (its field has_bf16, which was
+#: linalg_fast.has_bf16 until lane w641, 2026-12-23) whether this column carries the fast BF16 GEMM. (linalg.numeric_mode
+#: had a lane: an identical library answers 'identical' on every column; it was deleted by lane w520-d1 and the lane is
+#: numeric_mode's, RUNTIME_COMPUTES above.)
+LIBRARY_DESCRIBES = {"linalg.profile"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane
@@ -403,8 +407,8 @@ def construct_value(c, where):
         value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in v)
                                       if v else "List[String]()")
     elif kind == "dict":
-        # genfix (round 3): a DICT of text keys (the schedules' from_config cfg): keys, numbers (NaN for a None or a
-        # text), texts per key ("" for a number), the form training/schedule_schema.mojo reads
+        # genfix (round 3): a DICT of text keys: keys, numbers (NaN for a None or a text), texts per key ("" for a
+        # number)
         keys = list(v)
         nums = [float("nan") if (v[k] is None or isinstance(v[k], str)) else float(v[k]) for k in keys]
         texts = [v[k] if isinstance(v[k], str) else "" for k in keys]
@@ -778,6 +782,10 @@ def safetensors_bytes(spec):
             count *= int(e)
         if spec["rule"] == "p3lm3":
             values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
+        elif spec["rule"] == "zero":
+            # lane w692 (2026-12-23): every weight +0.0, the norms' too: a model whose every hidden state and logit is
+            # +0 (verify_lanes.d/judged_lmcausal.json), so its answers are worked by hand without its forward
+            values = [0.0] * count
         else:
             values = [float(((k * 37 + t * 11) % 17) - 8) / 256.0 + (1.0 if len(shape) == 1 else 0.0)
                       for k in range(count)]
@@ -785,9 +793,12 @@ def safetensors_bytes(spec):
         header.append('"%s":{"dtype":"F32","shape":[%s],"data_offsets":[%d,%d]}' % (
             name, ",".join(str(int(e)) for e in shape), at, at + len(raw)))
         if first < 0 and len(shape) >= 2:
-            # the first weight whose value is not 0: its low byte moves one ULP
-            nonzero = next((k for k, v in enumerate(values) if v != 0.0), 0)
-            first = at + 4 * nonzero
+            # the first weight whose value is not 0: its low byte moves one ULP. Audit w692a: a tensor of zeros only
+            # (rule "zero") has none (+1 on a zero word is a subnormal a flush-to-zero device reads as 0), so the
+            # next tensor's is taken; a file of zeros only has no tamper byte (-1: the lane's marked call takes it)
+            nonzero = next((k for k, v in enumerate(values) if v != 0.0), -1)
+            if nonzero >= 0:
+                first = at + 4 * nonzero
         at += len(raw)
         data += raw
     text = ("{" + ",".join(header) + "}").encode("utf-8")
@@ -894,7 +905,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the analytic oracles, each ONE expectation of the old form (2026-12-14: VERIFY_EXPECT_LEADING, name "":
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
-            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0))
+            # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
+            lines += oracle_lines(oracle["values"], oracle.get("atol", 0.0), oracle.get("name", ""))
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -1065,10 +1077,15 @@ def entry_lines(name, form, values, tolerance, text, dtype, shape):
     return lines
 
 
-def oracle_lines(values, atol):
+def oracle_lines(values, atol, name=""):
     """One of the old verify commands' analytic oracles (an entry of a verify_lanes.json lane's "expect") as ONE
     expectation of the leading form (EXPECT_LEADING, name ""): the digested call's first numeric field's leading
-    values within `atol` (core/verify_run.mojo `_leading_check`)."""
+    values within `atol` (core/verify_run.mojo `_leading_check`). Audit w692a (2026-12-23): an oracle that names a
+    RESULT field of the digested call (`name`, a conformal estimator's y_pred_intervals beside its y_pred) is one
+    values entry of that field, judged WHOLE by name (EXPECT_VALUES: its element count is the stated count;
+    core/verify_run.mojo `_answer_check` -> `_expectation_check`, the form a function lane's entries take)."""
+    if name:
+        return entry_lines(name, EXPECT_VALUES, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
 
 
@@ -1095,6 +1112,9 @@ MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U
 EXPECT_ABSENT = 1024
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
+#: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
+#: (core/verify_types.mojo VERIFY_CALL_AFTER: the same number; `function_verify_lines`)
+VERIFY_CALL_AFTER = -16
 #: a member expectation's keys the core judges; an expectation with any other check (a selection, an apply, a
 #: relation, bits, nan, count, distinct, partition, not_in, not_contains, monotone) stays the C runner's alone
 #: ("positions" is a 1-based runner's word: the C runner ignores it)
@@ -1907,11 +1927,14 @@ def function_value(v, where):
         # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
         return "n", ""
     elif kind == "dict":
-        mapping = v.get("value")
+        # (first generation of a FUNCTION lane with a dict value, 2026-12-23: optimize.minimize's options: the case
+        # form the reader hands over names the mapping "dict" (tools/ops/conformance_cases.py, as the C case
+        # writer does); a construct value names it "value": both are read, one mapping)
+        mapping = v.get("dict", v.get("value"))
         if not isinstance(mapping, dict) or not all(isinstance(x, (str, int, float)) or x is None
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
-        return construct_value(v, where)
+        return construct_value({"kind": "dict", "value": mapping}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
@@ -1998,6 +2021,9 @@ def generated_values(rule, shape, k, where):
                 x = math.ldexp(h, -131)
             elif rule == "mod":
                 x = float((i * cols + j) % int(k))
+            elif rule == "superdiag":
+                # lane w649: k on the first superdiagonal of the (rows, cols) matrix, 0 elsewhere
+                x = float(k) if j == i + 1 else 0.0
             else:
                 raise TableError("%s: no generated-array rule %r" % (where, rule))
             out.append(x)
@@ -2081,16 +2107,30 @@ def array_bytes(a, where):
 _FIXTURES = {}
 #: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
 FILL_RULES = {"nn3_ramp": 1}
+#: audit w683a: the element types a "dlpack": true array may hold (core/verify_run.mojo `_dlpack_in`'s DLPack codes)
+DLPACK_DTYPES = {"F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"}
 
 
 def array_line(owner, attr, a, where):
     """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
     raw, shape = array_bytes(a, where)
+    word = (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]]
+    if "dlpack" in a:
+        # audit w683a: "dlpack": true, core VERIFY_ARRAY_DLPACK -11: a dense numeric array handed through DLPack, as a
+        # framework's host tensor arrives (core/verify_run.mojo `_dlpack_in`); its bytes are one little-endian int64
+        # header word, the elements' dtype code, then the elements (the tensor's byte_offset skips the header). Lane w701:
+        # "dlpack": "read_only", a tensor its producer marked READ_ONLY (core VERIFY_DLPACK_READ_ONLY 256 in that word)
+        if (a["dlpack"] is not True and a["dlpack"] != "read_only") or "csr" in a or "strides" in a or (
+                a["dtype"] not in DLPACK_DTYPES):
+            raise TableError("%s: array %s: \"dlpack\": true (or \"read_only\") takes a dense array of %s" % (
+                where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
+        raw = struct.pack("<q", DTYPE_CODES[a["dtype"]] + (256 if a["dlpack"] == "read_only" else 0)) + raw
+        word = -11
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),
         # (lane w484a: "parts": true, core VERIFY_ARRAY_CSR_PARTS -10, handed in the form Python and Julia send)
-        (-10 if a.get("parts") else -9) if "csr" in a else DTYPE_CODES[a["dtype"]],
+        word,
         "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
         mojo_string(raw.hex()))
 
@@ -2530,6 +2570,24 @@ def function_verify_lines(v, where):
         if digest_k < 0:
             raise TableError("%s: after digests one call (\"digest\": true)" % where)
         lines += after
+        # audit w684a (2026-12-23): THE AFTER CALLS' ANSWER. An after call's "expect" (a conformance case's expectation
+        # list, `expectation_lines`) judges that call's kept RESULT fields (core/verify_run.mojo `_after_expectations`:
+        # check_cv's splitter split, whose folds no other read reaches). Each entry is tagged VERIFY_CALL_AFTER - k in
+        # VerifyLane.expect_calls; they are the lane's FIRST entries (this form's lines come before the lane's own
+        # `expect` and the schema's entries, every one of which stays the function call's: -1 past the list's end)
+        tags = []
+        earlier = any(line.startswith("    lane.expect_forms.append(") for line in lines)
+        for k, call in enumerate(v["after"]):
+            if "expect" not in call:
+                continue
+            expect = call["expect"]
+            if not isinstance(expect, list) or not expect:
+                raise TableError("%s after call %d: expect is a nonempty list of expectations" % (where, k))
+            if earlier:
+                raise TableError("%s after call %d: an after call's entries are the lane's first" % (where, k))
+            lines += expectation_lines(expect, "%s after call %d" % (where, k))
+            tags += [VERIFY_CALL_AFTER - k] * len(expect)
+        lines += ["    lane.expect_calls.append(%d)" % c for c in tags]
     return lines
 
 
@@ -2737,6 +2795,13 @@ def verify_function_lanes(conformance, manifest, references):
             lines += function_value_lines(v, name)
         for a in entry.get("arrays", []):
             lines.append(array_line("lane", "arrays", a, name))
+            # lane w682c (THE WRITE-BACK; core VerifyLane.strided_keys / strided_steps): an array lent in another
+            # layout, its element stride per axis, one pair line per axis in axis order
+            for step in a.get("strides", []):
+                lines.append(word_pair_line("lane", "strided_keys", "strided_steps", a["key"], step))
+        for key in entry.get("written", []):
+            # lane w682c (core VerifyLane.written_arrays): an array the call writes in place, read back after it
+            lines.append("    lane.written_arrays.append(String(%s))" % mojo_string(key))
         if entry.get("expect"):
             # 2026-12-15: THE EXPECTED ANSWER of a function lane of these files (tools/ops/gen_member_schema.py
             # VERIFY_FUNCTION_LANE_KEYS "expect"): a conformance case's expectation list, written by the statements a
@@ -3558,7 +3623,8 @@ def lane_expectations(lane):
     src = lane.get("src") or {}
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
-    if any(f & EXPECT_LEADING for f in own):
+    # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)

@@ -26,8 +26,9 @@ way; a list of named steps is a list of (name, model) pairs in the language's ow
 `Session` holds device tensors and the operations that combine them, with gradients; `Program` is a captured
 sequence of a session's operations that can be fitted, saved and loaded; `Sequential` builds a model layer by
 layer; the optimizers (`SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Adamax`, `NAdam`, `Lion`, `Adafactor`,
-`LAMB`) and schedules (`StepLR`, `ExponentialLR`, `OneCycleLR`, `ConstantLR`, `WarmupLinearLR`,
-`WarmupCosineLR`) train them; `TransformerBlock` and `Mamba1Block`, `Mamba2Block` and `Mamba3Block` are the
+`LAMB`) and schedules (`StepLR`, `ExponentialLR`, `OneCycleLR`, `ConstantWithWarmupLR`, `WarmupLinearLR`,
+`WarmupCosineLR`; and for `Sequential.configure` PyTorch's `ConstantLR`, `MultiStepLR`, `CosineAnnealingLR`,
+`CosineAnnealingWarmRestarts`, `LinearLR`, `PolynomialLR`, `CyclicLR` and `ReduceLROnPlateau`) train them; `TransformerBlock` and `Mamba1Block`, `Mamba2Block` and `Mamba3Block` are the
 sequence blocks with their decode sessions and states. Each is a class with the same methods in every package.
 
 User code enters a model only as data or as a captured program: the core never calls back into your language.
@@ -44,7 +45,7 @@ same recipe through the core's `verification.recipe`:
   "format": "mojolearn.recipe.v1",
   "model": {"sequential": {"numeric_mode": "identical", "input_shape": [4, 3],
                            "layers": [["linear", 6], ["tanh"], ["flatten"], ["linear", 1]],
-                           "compile": {"loss": "mse", "optimizer": "sgd", "lr": 0.01}}},
+                           "configure": {"loss": ["MSELoss"], "optimizer": ["SGD", {"lr": 0.01}]}}},
   "seed": 0,
   "fit": {"epochs": 2, "batch_size": 8, "shuffle": false},
   "data": {"generator": "sequence", "args": {"rows": 16, "test_rows": 4, "shape": [4, 3], "seed": 7}},
@@ -64,5 +65,5 @@ ml.verification.recipe("fit.json", against="first.json")
 
 The core builds the model, fits it from scratch on the recipe's data (a built-in generator, or an `.npz` file
 named by its SHA-256), and compares the fitted digest, the parameters and the predictions with the record. A
-recipe names either a `Sequential` (its layers and compile options) or any estimator and its parameters. See
+recipe names either a `Sequential` (its layers and its `configure` loss, optimizer and schedule) or any estimator and its parameters. See
 [Verify on your hardware](verify.md#verify-your-own-model).

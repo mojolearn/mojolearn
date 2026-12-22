@@ -94,6 +94,34 @@ def _ml():
     return _ML[0]
 
 
+#: lane w650 (S6): the loss and optimizer objects 0.9.2's configure takes for the names this tool's rows give
+_LOSS_CLASSES = {"mse": "MSELoss", "dice_ce": "DiceCELoss", "dice": "DiceLoss", "cross_entropy": "CrossEntropyLoss"}
+_OPTIMIZER_CLASSES = {"adam": "Adam", "adamw": "AdamW", "sgd": "SGD"}
+
+
+def _configure(model, **kw):
+    """`model.configure(loss, optimizer, ...)` with the loss and optimizer objects (lane w640: Mojolearn 0.9.2's name;
+    lane w650: its objects, `nn.MSELoss()`, `optim.Adam(lr=...)`, made from the row's names here), or `compile(**kw)`
+    on an older wheel this tool times beside the candidate (a prior wheel keeps its own form). Once per model build,
+    outside every clock's loop."""
+    configure = getattr(model, "configure", None)
+    if configure is None:
+        return model.compile(**kw)
+    import importlib
+    ml = importlib.import_module(type(model).__module__.split(".")[0])
+    nn, optim = getattr(ml, "nn", ml), getattr(ml, "optim", ml)
+    loss = getattr(nn, _LOSS_CLASSES[kw.pop("loss", "mse")])()
+    optimizer = getattr(optim, _OPTIMIZER_CLASSES[kw.pop("optimizer", "adam")])(lr=kw.pop("lr", 1e-3))
+    if kw.get("grad_scaler") is False:
+        kw["grad_scaler"] = None  # (0.9.2: a GradScaler object or None)
+    return configure(loss, optimizer, **kw)
+
+
+def _append(model, *args):
+    """`model.append(...)` (lane w640: 0.9.2's name, PyTorch's), or `add` on an older wheel (as `_configure`)."""
+    return (getattr(model, "append", None) or model.add)(*args)
+
+
 def _small(D):
     return D.get("_cap") is not None
 
@@ -1621,7 +1649,8 @@ def _expmv_out(np, r, X, P, p):
     return {"out": g[:, :k] if (g.ndim == 3 and g.shape[0] == p["num"]) else g[:k]}
 
 
-_lane("expm-multiply", "pmx", "linalg.expm_multiply", gen_expm,
+# (lane w641, 2026-12-23: the function moved to SciPy's module, sparse.linalg.expm_multiply; no alias)
+_lane("expm-multiply", "pmx", "sparse.linalg.expm_multiply", gen_expm,
       lambda fn, X, P, p: fn(X["Am"], X["B"], **p), _q_expmv,
       "expm_multiply(100,000 stable 6 x 6 systems, x0, 25 times on [0, 24])",
       "max relative error vs the float64 eigendecomposition (first systems)", _PKPD,
@@ -1781,25 +1810,25 @@ _lane("image-rescale-3d", "image", "image.rescale", gen_image, lambda fn, X, P, 
       params=dict(scale=0.5, order=1, mode="reflect", cval=0.0, clip=True, preserve_range=True, anti_aliasing=True,
                   anti_aliasing_sigma=0.5, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="skimage.transform.rescale")
-_lane("image-zoom-3d", "image", "image.zoom", gen_image, lambda fn, X, P, p: fn(X["zoom3"], **p), _q_zoom,
+_lane("image-zoom-3d", "image", "ndimage.zoom", gen_image, lambda fn, X, P, p: fn(X["zoom3"], **p), _q_zoom,
       "zoom(160^3 float32 volume by 1.5, cubic spline, mirror)",
       "max error vs the analytic smooth field at the output grid (interior)", _IMG,
       params=dict(zoom=ZOOM_F, order=3, mode="mirror", cval=0.0, prefilter=True, grid_mode=False, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.ndimage.zoom / cupyx")
-_lane("image-map-coordinates", "image", "image.map_coordinates", gen_image,
+_lane("image-map-coordinates", "image", "ndimage.map_coordinates", gen_image,
       lambda fn, X, P, p: fn(X["mapc"], X["mapc_coords"], **p), _q_mapc,
       "map_coordinates(2,048^2 float32, 4,194,304 points, cubic spline)",
       "max error vs the analytic smooth field at the points", _IMG,
       params=dict(order=3, mode="mirror", cval=0.0, prefilter=True, **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)[:QUALITY_ROWS * 1024]},
       peer="scipy.ndimage.map_coordinates / cupyx")
-_lane("image-spline-filter-3d", "image", "image.spline_filter", gen_image,
+_lane("image-spline-filter-3d", "image", "ndimage.spline_filter", gen_image,
       lambda fn, X, P, p: fn(X["img3"], **{k: v for k, v in p.items() if not k.startswith("_")}), _q_spline((0, 1, 2)),
       "spline_filter(256^3 float32, order 3, mirror)",
       "max error of the cubic B-spline interpolation condition (interior)", _IMG,
       params=dict(order=3, mode="mirror", _src="img3", **_GPU),
       out=lambda np, r, X, P, p: {"out": np.asarray(r)}, peer="scipy.ndimage.spline_filter / cupyx")
-_lane("image-spline-filter1d", "image", "image.spline_filter1d", gen_image,
+_lane("image-spline-filter1d", "image", "ndimage.spline_filter1d", gen_image,
       lambda fn, X, P, p: fn(X["img2"], **{k: v for k, v in p.items() if not k.startswith("_")}), _q_spline((1,)),
       "spline_filter1d(4,096^2 float32, order 3, axis -1, mirror)",
       "max error of the cubic B-spline interpolation condition along the axis (interior)", _IMG,
@@ -1818,7 +1847,7 @@ _lane("image-resample-to-spacing", "image", "image.resample_to_spacing", gen_ima
 def _unet_call(fn, X, P, p):
     m = fn(p["in_channels"], p["out_channels"], p["size"], depth=p["depth"], base_channels=p["base_channels"],
            upsampling=p["upsampling"], norm=p["norm"], num_groups=p["num_groups"], device="gpu")
-    m = m.compile(loss=p["loss"], optimizer=p["optimizer"], lr=p["lr"])
+    m = _configure(m, loss=p["loss"], optimizer=p["optimizer"], lr=p["lr"])
     return m.fit(X["X"], X["masks"], epochs=p["epochs"], batch_size=p["batch_size"], seed=SEED)
 
 
@@ -1873,8 +1902,9 @@ def _layer_call(which):
     def call(fn, X, P, p):
         ml = _ml()
         shape = tuple(X["X"].shape[1:])
-        m = ml.Sequential(input_shape=shape, device="gpu").add(LAYER_BUILD[which](ml, shape))
-        m = m.add("relu").add("flatten").add("linear", 1).compile(loss="mse", optimizer="adam", lr=1e-3)
+        m = _append(ml.Sequential(input_shape=shape, device="gpu"), LAYER_BUILD[which](ml, shape))
+        m = _append(_append(_append(m, "relu"), "flatten"), "linear", 1)
+        m = _configure(m, loss="mse", optimizer="adam", lr=1e-3)
         return m.fit(X["X"], X["y"], epochs=1, batch_size=p["batch_size"], seed=SEED)
     return call
 
@@ -2578,9 +2608,9 @@ _lane("medimg-compute-dice", "image", ("medimg.compute_dice",), gen_dice,
       "max absolute error vs the float64 NumPy Dice", "_mojolearn_medimg",
       params=dict(include_background=True, ignore_empty=True, num_classes=None, **_GPU),
       peer="monai.metrics.compute_dice")
-_lane("medimg-binary-erosion", "image", ("medimg.binary_erosion",), gen_mask3,
+_lane("medimg-binary-erosion", "image", ("ndimage.binary_erosion",), gen_mask3,
       lambda fn, X, P, p: fn(X["m"], **p), _q_erosion,
-      "medimg.binary_erosion(256^3 binary volume, cross, 1 iteration)",
+      "ndimage.binary_erosion(256^3 binary volume, cross, 1 iteration)",
       "voxels differing from the NumPy erosion", "_mojolearn_medimg",
       params=dict(structure=None, iterations=1, border_value=0, **_GPU),
       peer="scipy.ndimage / cupyx.scipy.ndimage.binary_erosion")
@@ -2659,7 +2689,7 @@ def _seq_wide(fn, p, autocast=None):
     kw = dict(loss="mse", optimizer="adam", lr=1e-3)
     if autocast is not None:
         kw.update(autocast=autocast, grad_scaler=False)
-    return m.compile(**kw)
+    return _configure(m, **kw)
 
 
 def _wide_params(small):
@@ -2927,7 +2957,7 @@ _loop("loop-fn-logistic-conf-int", "prep", ("logistic_conf_int",),
 
 def _nn_fit(fn, X, P, p):
     m = fn(input_shape=(LOOP_FEATURES,), device="gpu").linear(p["units"]).relu().linear(1)
-    m = m.compile(loss="mse", optimizer="adam", lr=1e-3)
+    m = _configure(m, loss="mse", optimizer="adam", lr=1e-3)
     m.fit(X["X"], X["yr2"], epochs=p["epochs"], batch_size=p["batch_size"], seed=SEED)
     return m
 
@@ -3835,7 +3865,7 @@ for _n, _a, _k in (("filtfilt", ("b", "a", "x"), {}), ("sosfiltfilt", ("sos", "x
                    ("online_changepoint_detection", ("cp",), {}),
                    ("csd_array_multitaper", ("mt", MT_SFREQ), {}), ("coherence_multitaper", ("mt", MT_SFREQ), {}),
                    ("tfr_array_multitaper", ("mt", MT_SFREQ, "freqs"), {}),
-                   ("multitaper_jackknife", ("mt", MT_SFREQ), {}), ("dpss", (4_096, 4.0), {"Kmax": 7}),
+                   ("multitaper_jackknife", ("mt", MT_SFREQ), {}),
                    ("lombscargle", ("ls_t", "ls_y", "ls_f"), {}), ("psd_array_multitaper", ("mt", MT_SFREQ), {}),
                    ("multitaper_ftest", ("mt", MT_SFREQ), {}),
                    ("istft", ("P:Z",), {"nperseg": 256}), ("idwt", ("P:cA", "P:cD", "db4"), {}),
@@ -3848,6 +3878,9 @@ for _n, _a, _k in (("filtfilt", ("b", "a", "x"), {}), ("sosfiltfilt", ("sos", "x
               if _n == "idwt" else
               _staged(lambda np, X: {"coeffs": _api("signal.wavedec")(X["x"], "db4", level=5)})
               if _n == "waverec" else None))
+# (lane w671, 2026-12-23: dpss moved to SciPy's module, signal.windows.dpss; no alias; the slug keeps its name)
+_fn("signal-dpss", "signal", "signal.windows.dpss", gen_sig3, (4_096, 4.0), {"Kmax": 7},
+    "signal.windows.dpss(the signal lanes' batch)", "scipy.signal.windows")
 for _n, _a in (("compute_iou", ("y_pred", "y")), ("get_confusion_matrix", ("y_pred", "y")),
                ("compute_volume_similarity", ("y_pred", "y")), ("compute_hausdorff_distance", ("y_pred", "y")),
                ("compute_average_surface_distance", ("y_pred", "y"))):

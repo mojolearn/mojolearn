@@ -123,7 +123,9 @@ from core.member_schema_text import (
 # lane w55-schema-tables (2026-12-13): the table is packed data. The reader imports the index (the count, the names;
 # no hash: its bytes do not move with an estimator's contents) and the generated dispatch, not
 # core/member_schema_table.mojo (which carries SCHEMA_HASH for its outside importers)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at
+# lane w622-untangle-hubs: the count and the names are the directory's (core/member_schema_directory_source.mojo;
+# in a split build the index unit's words), so this module compiles no list
+from core.member_schema_directory_source import schema_directory
 from core.member_schema_dispatch import schema_finish, schema_hook
 # lane LOOP-SPINE: each estimator built once per binary, read by index (was built at every by-index use)
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached, schema_method_view
@@ -199,9 +201,13 @@ def schema_find(name: String) -> Int:
         return schema_find_cached(name)
     except:
         pass  # the cache's slot could not be made (never expected): the table's own walk
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the estimators of the table, once per construction)
-        if schema_name_at(i) == name:
-            return i
+    try:
+        var d = schema_directory()  # lane w622: once, before the walk (the walk reads its digits, no lookup)
+        for i in range(d.count):  # small-loop(the estimators of the table, once per construction)
+            if d.name_at(i) == name:
+                return i
+    except:
+        pass  # no directory either: no estimator of that name can be read
     return -1
 
 
@@ -1864,6 +1870,15 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         _put_at(sink, p.index, Float64(count))
         for k in range(count):  # small-loop(the elements of one keyword list, once per fit)
             sink.words.append(src[k])
+    elif p.pack == SCHEMA_PACK_FIT_OPTION:
+        # (lane w652) a CONSTRUCTOR's list packed as fit option words (the trees' monotonic_cst, fit_option 8): the
+        # element count PLUS ONE at option word k, the elements at k + 1 .., in every fit of the state (C21; the member
+        # reads them, ensemble/forest_member_run.mojo FM_OPTION_MONOTONIC). None, and every fit that packs no option
+        # words, leaves word k 0 (`_list`'s NONE arm); audit w652a: the plus one keeps an EMPTY list (word 1) apart
+        # from None, so the member refuses it in scikit-learn's shape words instead of fitting it unconstrained
+        _option(sink.fit_words, p.index, Float64(count + 1))
+        for k in range(count):  # small-loop(the elements of one list value, once per construction)
+            _option(sink.fit_words, p.index + 1 + k, src[k])
 
 
 def _dict_pack(p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):

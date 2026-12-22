@@ -81,12 +81,24 @@ static const int64_t n2b_wl_want[10] = {4551510721996783616LL, 45560143216241541
 
 static void n2b_warmup_linear_fixture(void) {
     int64_t family = -1, state = 0, result = 0;
-    const char *keys[4] = {"peak_lr", "warmup_steps", "total_steps", "min_lr"};
-    int64_t kinds[4] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
-    double num[4] = {n2b_f64(4562254508917369340LL), 5.0, 50.0, n2b_f64(4532020583610935537LL)};
-    int64_t ints[4] = {0, 5, 50, 0};
+    /* lane w690: WarmupLinearLR(optimizer, warmup_steps, total_steps, min_lr) (lane w662): the peak is the
+       optimizer's lr (was peak_lr), so the fixture's PEAK is an SGD's lr */
+    int64_t ofam = -1, opt = 0;
+    const char *okeys[1] = {"lr"};
+    int64_t okinds[1] = {MOJOLEARN_VALUE_FLOAT};
+    double onum[1] = {n2b_f64(4562254508917369340LL)};
+    int64_t oints[1] = {0};
+    OK(n2b_new("SGD", 1, okeys, okinds, onum, oints, &ofam, &opt));
+    if (opt == 0) return;
+    const char *keys[4] = {"optimizer", "warmup_steps", "total_steps", "min_lr"};
+    int64_t kinds[4] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT};
+    double num[4] = {0.0, 5.0, 50.0, n2b_f64(4532020583610935537LL)};
+    int64_t ints[4] = {opt, 5, 50, 0};
     OK(n2b_new("WarmupLinearLR", 4, keys, kinds, num, ints, &family, &state));
-    if (state == 0) return;
+    if (state == 0) {
+        OK(mojolearn_member_free(ofam, opt));
+        return;
+    }
     const char *vkeys[1] = {"n"};
     int64_t vkinds[1] = {MOJOLEARN_VALUE_INT};
     double vnum[1] = {60.0};
@@ -103,6 +115,7 @@ static void n2b_warmup_linear_fixture(void) {
     }
     if (result) mojolearn_result_free(result);
     OK(mojolearn_member_free(family, state));
+    OK(mojolearn_member_free(ofam, opt));  /* (the schedule held it until its own free) */
 }
 
 static void smoke_p3nn2b(void) {

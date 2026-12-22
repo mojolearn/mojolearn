@@ -1,0 +1,11 @@
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -513,7 +513,7 @@
+     var name = seq_loss_name(code)
+     o[_O_LOSS] = _sv_text(name)
+     var red = Int(n.words[SEQ_LOSS_W_REDUCTION])
+-    o[_O_REDUCTION] = _sv_text(String("sum") if red == 1 else (String("batchmean") if red == 2 else String("mean")))
++    o[_O_REDUCTION] = _sv_text(String("mean"))  # SABOTAGE w650-loss-reduction-dropped: the loss object's reduction not read
+     var scalar = n.words[SEQ_LOSS_W_SCALAR]
+     var flags = Int(n.words[SEQ_LOSS_W_FLAGS])
+     if code == SEQ_LOSS_HUBER:

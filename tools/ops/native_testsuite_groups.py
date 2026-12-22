@@ -1260,16 +1260,67 @@ def cmd_compile(a) -> int:
                 cond.notify_all()
             raise
 
+    # ONE TOTAL OF COMPILERS AND TESTS ON THE BOX (audit w670a; tools/ops/compile_sched.py module note): on a box job
+    # (MOJOLEARN_COMPILE_SLOTS_DIR set) every compile first holds one of the box's compile cores, in the job's order of
+    # work (MOJOLEARN_COMPILE_PRIORITY: 1 the CPU check programs, 3 the GPU-target fast ones), and only then asks the
+    # memory gate, so a compile waiting for a core reserves no memory; the core is given back while no waiting unit's
+    # memory fits. The wait is outside compile_unit's timed span, so the recorded seconds (and the programs sized from
+    # them) hold none of it. Unset (the laptop, any other caller): no core is held, the loop of before.
+    slots_on = bool(os.environ.get("MOJOLEARN_COMPILE_SLOTS_DIR"))
+    holder_py = str(Path(__file__).resolve().parent / "compile_sched.py")
+
+    def hold_core(took: float):
+        if not slots_on:
+            return None
+        p = subprocess.Popen([sys.executable or "python3", "-B", holder_py, "hold", "--name", "check",
+                              "--took", "%.0f" % took], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        line = p.stdout.readline()
+        if not line.startswith("held"):
+            p.kill()
+            p.wait()
+            raise RuntimeError(f"compile_sched.py hold ended without a core of the box: {line.strip()!r}")
+        return p
+
+    def free_core(p) -> None:
+        if p is None:
+            return
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        p.wait()
+
+    asking = [0]  # workers waiting for a box core or holding one without a unit: never more than the waiting units
+
     def compile_waiting():
         while True:
             with cond:
+                if not pending and state["running"] == 0:
+                    cond.notify_all()
+                    return
+                # a running group may still queue its files (A FAILED GROUP'S FILES); and no more holders of a box core
+                # than units wait (32 workers of a 3-unit tail would hold 29 waiting processes for nothing)
+                if not pending or (slots_on and asking[0] >= len(pending)):
+                    cond.wait(timeout=30.0)
+                    continue
+                took = pending[0][2]
+                asking[0] += 1
+            try:
+                core = hold_core(took)  # outside the lock: the wait for a core of the box (ONE TOTAL above)
+            except BaseException:
+                with cond:
+                    asking[0] -= 1
+                raise
+            with cond:
+                asking[0] -= 1
                 unit = take()
-                while unit is None:
+                if unit is None:
+                    free_core(core)
                     if not pending and state["running"] == 0:
                         cond.notify_all()
                         return
                     cond.wait(timeout=30.0)  # woken when a compile ends; the timeout re-reads memory other jobs freed
-                    unit = take()
+                    continue
                 state["running"] += 1
                 publish()
             kind, ident, secs, kb = unit
@@ -1294,6 +1345,7 @@ def cmd_compile(a) -> int:
                 if killed:
                     retried.add(ident)
                     extra = [("single", ident, secs, kb * OOM_RETRY_FACTOR)]
+                free_core(core)  # (ONE TOTAL: the box's core is free for the next waiting compile)
                 with cond:
                     gate.finish(kb / 1048576.0)
                     state["running"] -= 1

@@ -1,0 +1,12 @@
+diff --git a/x_linear/device.mojo b/x_linear/device.mojo
+--- a/x_linear/device.mojo
++++ b/x_linear/device.mojo
+@@ -4014,7 +4014,7 @@
+                 res.unsafe_store(i, Float32(0))
+             res.unsafe_store(d + 2, GLM_YDOM_REFUSED)
+             return
+-    if len(ip) > 4 and Int(ip[4]) != 0 and len(fp) >= 4 + d:
++    if False and len(ip) > 4 and Int(ip[4]) != 0 and len(fp) >= 4 + d:  # SABOTAGE w659-glm-warm-start-device: the warm start is never uploaded, so every GLM fit on the device restarts cold
+         # lane w659 (warm_start=True; scikit-learn's _GeneralizedLinearRegressor.fit: coef = (coef_, intercept_)): the
+         # previous fit's d + 1 words (fp[3:], sent by the member) over the init kernel's zero start and intercept
+         # start, one upload per fit; the init's den word in dsc stays. x_linear/glm_host.mojo glm_fit does the same

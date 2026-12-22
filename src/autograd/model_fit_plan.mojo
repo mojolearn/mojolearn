@@ -57,7 +57,7 @@ struct FitPlan(Movable):
 struct FitCheckpointHook(Movable):
     """A periodic checkpoint's words, made once per fit by the Sequential member (sequence/sequential_member.mojo
     `_fit`): the file path, the builder's description, option and float words and the classes descriptor
-    (autograd/model_checkpoint.mojo `model_checkpoint_build`, the words `save_checkpoint` passes), and the host
+    (autograd/model_checkpoint.mojo `model_checkpoint_build`, the words Sequential.save passes), and the host
     addresses the fit's own results go to (params, optimizer m, v, the training state, the loss curve, and the third
     optimizer buffer when kept). The fit writes those arrays at the period, sets `n_run` (epochs completed) and calls
     `call[0]`; a labels fit's dispatch sets `class_count` before the loop."""

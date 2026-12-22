@@ -265,10 +265,13 @@ def fft_freq_words(op: Int, n: Int, d: Float64) raises -> List[Int64]:
     return words^
 
 
-def fft_shift_words(op: Int, in_real: Bool, dims: List[Int], has_axes: Bool,
+def fft_shift_words(op: Int, item_words: Int, dims: List[Int], has_axes: Bool,
                     axes_given: List[Int]) raises -> List[Int64]:
-    """fftshift / ifftshift of an array of any rank: the roll of every named axis (all of them by default); a
-    complex input rolls whole (re, im) pairs (a last word axis of 2 that is never shifted)."""
+    """fftshift / ifftshift of an array of any rank: the roll of every named axis (all of them by default). An
+    element of `item_words` 32-bit words (lane w649, item 3: 1 for float32 / int32 / uint32, 2 for complex64 /
+    float64 / int64 / uint64, 4 for complex128; was a Bool, real or complex64) rolls whole: a last word axis of
+    `item_words` that is never shifted, so every element's bytes move unchanged (a roll computes nothing; the
+    program only loads and stores words)."""
     var rank = len(dims)
     var shifts = List[Int](length=rank, fill=0)
     var axes = List[Int]()
@@ -283,7 +286,8 @@ def fft_shift_words(op: Int, in_real: Bool, dims: List[Int], has_axes: Bool,
         var d = dims[a]
         var by = d // 2 if op == FFT_DOOR_FFTSHIFT else d - d // 2
         shifts[a] = (shifts[a] + by) % d
-    var wrank = rank if in_real else rank + 1
+    var whole = item_words > 1
+    var wrank = rank + 1 if whole else rank
     var words = List[Int64]()
     words.append(Int64(FFT_OP_SHIFT))
     words.append(0)
@@ -291,11 +295,11 @@ def fft_shift_words(op: Int, in_real: Bool, dims: List[Int], has_axes: Bool,
     words.append(Int64(wrank))
     for i in range(rank):  # driver-loop: over the array's axes
         words.append(Int64(dims[i]))
-    if not in_real:
-        words.append(2)
+    if whole:
+        words.append(Int64(item_words))
     for i in range(rank):  # driver-loop: over the array's axes
         words.append(Int64(shifts[i]))
-    if not in_real:
+    if whole:
         words.append(0)
     return words^
 

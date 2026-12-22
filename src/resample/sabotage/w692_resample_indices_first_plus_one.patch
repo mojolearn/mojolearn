@@ -1,0 +1,23 @@
+diff --git a/resample/host/resample_native.mojo b/resample/host/resample_native.mojo
+--- a/resample/host/resample_native.mojo
++++ b/resample/host/resample_native.mojo
+@@ -202,5 +202,7 @@ def _resample_resample_indices(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+     var seed = UInt64(p[3])
+     var idx = host_resample_indices(n, count, replace, seed)
+     resample_store_indices(dst, idx, count)
++    if count > 0:  # SABOTAGE w692-resample-indices-first-plus-one (lane w692): resample_indices' first index one more (the CPU column's op)
++        dst.unsafe_store(0, dst.unsafe_load(0) + 1)
+     return 0
+
+diff --git a/resample/resample_native.mojo b/resample/resample_native.mojo
+--- a/resample/resample_native.mojo
++++ b/resample/resample_native.mojo
+@@ -221,6 +221,8 @@ def _resample_resample_indices(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+     if replace:
+         resample_indices_replace_into(n, count, seed, dst)
+     else:
+         resample_indices_permute_into(n, count, seed, dst)
++    if count > 0:  # SABOTAGE w692-resample-indices-first-plus-one (lane w692): resample_indices' first index one more (the GPU column's op)
++        dst.unsafe_store(0, dst.unsafe_load(0) + 1)
+     return 0
+

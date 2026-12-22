@@ -189,7 +189,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
     # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     # (lane behind-c-a, E4: no "follows" argument: the core answers a following dtype, mojolearn_function_call_form)
-    assert ('FunctionCell::formed(c"chem.fp", &[], &[OutputForm { name: "edges", nested: true, '
+    assert ('FunctionCell::formed(c"chem.fp", &[OutputForm { name: "edges", nested: true, '
             '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }') in text
     assert "items: &[" not in text and "width:" not in text
 
@@ -218,6 +218,38 @@ def test_round2_state_family_and_handle_family():
     # lane adopt-rust-mojo (R17): the given handle is the core's mark ("@given.cv" in the RESULT): no `given` emitted
     assert 'OutputForm { name: "cv", handle: true, handle_family: 7, ..OutputForm::BASE }' in text
     assert "given:" not in text
+
+
+def test_a_state_output_is_the_callers_estimator():
+    # lane w632 (a parity defect: read_h5ad's adata was an i64 array of two numbers): ONE state as the core's
+    # [family, handle] words is the one-row (family, handle) form, taken with Outputs::take_estimators
+    text = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64",
+                                                          "rank": 1, "kind_name": "SingleCellData"}])]))
+    assert 'OutputForm { name: "adata", state_rows: true, ..OutputForm::BASE }' in text
+    # audit w632a: ONE state is the model `call` answers (here the generic Estimator: no struct of the class written)
+    assert '`adata` (state; a new SingleCellData, the model `call` answers)' in text
+    assert "pub fn call(self) -> Result<crate::runtime::Estimator> {" in text
+    assert 'Ok(outputs.take_estimator("adata")?)' in text
+    rs.STATE_TYPES["SingleCellData"] = "SingleCellData"
+    try:
+        typed = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64",
+                                                               "rank": 1, "kind_name": "SingleCellData"}])]))
+    finally:
+        rs.STATE_TYPES.clear()
+    assert "pub fn call(self) -> Result<crate::estimators::SingleCellData> {" in typed
+    assert 'Ok(crate::estimators::SingleCellData::from_inner(outputs.take_estimator("adata")?))' in typed
+    # a state beside another output: the Outputs, the state taken by name
+    two = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1},
+                                                         {"name": "n", "kind": "scalar", "dtype": "I64"}])]))
+    assert "pub fn call(self) -> Result<Outputs> {" in two and '`take_estimator("adata")`' in two
+
+
+def test_the_runtime_takes_one_state_and_its_struct_is_made_of_it():
+    # audit w632a: Outputs::take_estimator answers the one state (refused in words otherwise); estimator_type!'s
+    # from_inner is crate-visible, so functions.rs makes the class's struct of it
+    runtime = (Path(__file__).resolve().parents[2] / "rust" / "mojolearn" / "src" / "runtime.rs").read_text()
+    assert "    pub fn take_estimator(&self, name: &str) -> Result<Estimator> {" in runtime
+    assert "            pub(crate) fn from_inner(inner: $crate::runtime::Estimator) -> Self {" in runtime
 
 
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
@@ -625,3 +657,119 @@ def test_a_members_row_is_one_call_with_no_tail():
     sig = "    pub fn a(&self) -> Result<()> {"
     assert rs._member_row([], sig, "        self.inner.f(x).map(g)") is None
     assert rs._member_row([], sig, "        self.inner.f(M.get()?, x.into(), \")(\")") is not None
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit()]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=[], outputs=[
+            {"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+            {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_gets_with_layers_and_a_class_without_it_its_old_text():
+    """Lane w664a (lane w664's varargs_rs): `Toy::with_layers(&[&a, &b])` of a slice of `&dyn AsRef<Estimator>` (so
+    layers of different types are one argument), the builder with the list set by its Python name (the same C call as
+    `builder().set("layers", Value::estimators(...))`); a class without "varargs" gets exactly its old text: the nine
+    lines of that function (three docs, the signature, three body lines, its close and a blank) are the difference."""
+    with_ = text_of(_listed()).splitlines()
+    sig = "    pub fn with_layers(items: &[&dyn AsRef<Estimator>]) -> ToyBuilder {"
+    assert sig in with_
+    k = with_.index(sig)
+    assert with_[k + 1] == "        let items_: Vec<crate::runtime::Nested> ="
+    assert with_[k + 2] == ("            items.iter().map(|e| crate::runtime::Nested::from(AsRef::<Estimator>::as_ref(*e)))"
+                            ".collect();")
+    assert with_[k + 3] == '        Toy::builder().set("layers", Value::estimators(&items_))'
+    assert with_[k + 4] == "    }"
+    without = text_of(_listed(varargs=False)).splitlines()
+    assert sig not in without
+    assert with_[:k - 3] + with_[k + 6:] == without
+
+
+def test_sequence_of_gives_len_is_empty_and_get_over_the_methods_answer():
+    """Lane w664a (`sequence_rs`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as Rust's protocol idiom, len / is_empty / get, over the answer's one output "" (the core's listed root);
+    two statements each, so no members! row takes them; no "sequence_of": no such member."""
+    text = text_of(_listed(varargs=False, sequence=True))
+    lines = text.splitlines()
+    k = lines.index("    pub fn len(&self) -> Result<usize> {")
+    assert lines[k + 1:k + 3] == ["        let answer = self.layers()?;",
+                                  '        Ok(answer.list("").map_or(0, |items| items.len()))']
+    assert "    pub fn is_empty(&self) -> Result<bool> {" in lines
+    k = lines.index("    pub fn get(&self, index: usize) -> Result<FunctionOutput> {")
+    assert lines[k + 1] == '        let mut items = match self.layers()?.take("") {'
+    assert " ro layers() -> Outputs = call_result(" in text
+    plain = text_of(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert " ro layers() -> Outputs = call_result(" in plain and "pub fn len(&self)" not in plain
+
+
+def test_an_array_a_function_writes_is_an_array_mut():
+    """Lane w682b: an array the core WRITES (the manifest's "inplace": nn.init's tensor, clip_grad_norm_'s grads, an
+    optional out=) is taken as an ArrayMut, made only from a mutable borrow, so a shared slice given there does not
+    compile; it went through `call.array_mut` (the same pointer). A read-only array keeps `impl Into<ArrayRef<'a>>` and
+    `call.array`, as before."""
+    f = {"path": "nn.fill_", "name": "fill_", "module": "nn", "doc": "Fills.",
+         "params": [],
+         "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                    {"name": "grads", "list": True, "dtypes": ["F32"], "optional": False, "inplace": True},
+                    {"name": "x", "dtypes": ["F64"], "optional": False},
+                    {"name": "out", "dtypes": ["F64"], "optional": True, "inplace": True}],
+         "signature": [{"name": "tensor", "array": True}, {"name": "grads", "array": True},
+                       {"name": "x", "array": True}, {"name": "out", "array": True}],
+         "outputs": [{"name": "result", "kind": "array", "dtype": "F32", "shape": "[...]"}]}
+    text = rs.functions_text(manifest([], functions=[f]))
+    assert ("(tensor: impl Into<ArrayMut<'a>>, grads: impl IntoIterator<Item = ArrayMut<'a>>, "
+            "x: impl Into<ArrayRef<'a>>)") in text
+    assert 'call.array_mut(c"tensor", tensor.into());' in text
+    assert 'for array in grads { call.array_mut(c"grads", array); }' in text
+    assert 'call.array(c"x", x.into());' in text
+    assert "pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {" in text
+    assert 'call.array_mut(c"out", out.into());' in text
+    assert "ArrayMut, ArrayRef, FunctionCall" in text
+    # audit w682d: the call by path's table of the arrays each function writes (runtime.rs `call_function` refuses a
+    # shared ArrayRef for one of them): the in-place keys of the function in manifest order, no read-only one
+    assert "pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[" in text
+    assert '    ("nn.fill_", &["tensor", "grads", "out"]),' in text
+
+
+def test_an_admit_methods_inout_arrays_and_held_arrays_are_array_mut():
+    """Lane w682b: a caller's array an admit method writes (role "inout": an optimizer's step / zero_grad grads) is
+    `&[ArrayMut<'_>]`, each item passed as its ArrayRef (`a.array()`); the construction's held arrays (an optimizer's
+    params) are `&[ArrayMut<'p>]`, kept as their ArrayRefs; a read-only list keeps `&[ArrayRef<'_>]` and `*a`."""
+    zero = method("zero_grad", call="admit", inputs=[], positional=[], form="result", query=3,
+                  arrays=[{"name": "grads", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    read = method("score", call="admit", inputs=[], positional=[], form="result", query=4,
+                  arrays=[{"name": "values", "role": "input", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    bind = method("bind_params", call="admit", inputs=[], positional=[], form="result", query=1, python_hidden=True,
+                  arrays=[{"name": "params", "role": "inout", "dtypes": ["F32"], "rank": [0, 8], "variadic": True,
+                           "optional": False}],
+                  outputs=[{"name": "none", "kind": "none"}])
+    params = [{"name": "params", "value": "list", "reading": "held_arrays", "delivered_by": "bind_params", "doc": "P.",
+               "default": None}]
+    text = text_of(estimator([zero, read, bind], params=params))
+    assert "pub fn zero_grad(&self, grads: &[ArrayMut<'_>], options: &Options<'_>) -> Result<()> {" in text
+    assert "arrays_.extend(grads.iter().map(|a| Some(a.array())));" in text
+    assert "pub fn score(&self, values: &[ArrayRef<'_>], options: &Options<'_>) -> Result<()> {" in text
+    assert "arrays_.extend(values.iter().map(|a| Some(*a)));" in text
+    assert "pub fn build<'p>(self, params: &[ArrayMut<'p>]) -> Result<Toy<'p>> {" in text
+    assert "let block_: Vec<(&str, ArrayRef<'_>)> = params.iter().map(|a| (\"\", a.array())).collect();" in text
+    assert "Ok(Toy { inner, held: params.iter().map(ArrayMut::array).collect() })" in text
+    assert "ArrayRef::inout" not in text
+
+
+def test_the_typed_forms_lend_a_written_array_mutably():
+    """Lane w682b: the forms test's call of a function whose array the core writes lends a mutable buffer of the
+    expected values (`mojolearn::ArrayMut::new(&mut [..], ..)`); a read-only array is `ArrayRef::new(&[..], ..)`."""
+    assert rs._rs_array(1, 0, "impl Into<ArrayMut<'a>>") == "mojolearn::ArrayMut::new(&mut [1.0f64, 2.0, 3.0], &[3]).unwrap()"
+    assert rs._rs_array(2, 10, "impl Into<ArrayRef<'a>>") == "ArrayRef::new(&[11.0f64, 12.0, 13.0, 14.0], &[2, 2]).unwrap()"

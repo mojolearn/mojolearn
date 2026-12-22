@@ -1,0 +1,28 @@
+# THE ESTIMATOR TABLE'S ORDER IS APPEND-ONLY (audit w622a, 2026-12-21; read by tools/ops/gen_member_schema.py
+# `table_order`; AGENTS.md part 5 "Compilation and verification are untangled").
+#
+# An estimator's table index is compiled into its library unit's generated rows and into other estimators' rows, so an
+# estimator inserted in the middle of the table (in its family's schema file) moved the index of every estimator after
+# it and rebuilt every library unit holding one. The table therefore keeps the `base` estimators it had, in schema-file
+# order, and puts every estimator added since at its END, in the order of the lines below.
+#
+# ADDING AN ESTIMATOR: write it in its family's schema file as always AND append its name as the last line here.
+# Renaming one listed here: rename its line. Removing one listed here: remove its line. Removing one of the base
+# (the indexes after it move once): set the base to the count the generator names. The generator refuses a name
+# listed twice, a name no schema has, and a base that is not the count of the estimators no line names.
+base 463
+SingleCellData
+RAdam
+Adadelta
+MultiStepLR
+CosineAnnealingLR
+CosineAnnealingWarmRestarts
+ReduceLROnPlateau
+LinearLR
+PolynomialLR
+CyclicLR
+ConstantLR
+SequentialLR
+ChainedScheduler
+LambdaLR
+MultiplicativeLR

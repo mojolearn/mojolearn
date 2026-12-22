@@ -46,6 +46,7 @@ from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
 # (Sweep 2026-11-15: NN42_INPUT_BIAS_FUSED = False removed; autograd/rules_recurrent.mojo keeps the bias in GX.)
 
 from core.f32_pointer import FP
+from training.maximize import maximize_negate  # lane w661 (task O): op_opt_neg's sign flip (a std-only leaf)
 # THE fast dispatch (lane fast-neural, 2026-12-02): where the build does not promise identical bits,
 # gemm_dot, sigm and tanh_ return their sequence/ops_fast.mojo bodies; the identical bodies below are unchanged.
 # sequence/ops_fast.mojo is fast-only: each of the three imports its body inside its `comptime if FAST_BUILD` branch.
@@ -140,6 +141,11 @@ comptime OP_MSE = 8
 comptime OP_CE = 9
 comptime OP_SUM = 10
 comptime OP_OPT = 11
+#: lane w661 (task O, item 1): op_opt with the gradient negated in the register (torch's `maximize=True`: `grad =
+#: -grads[i]`, the first statement of every per-tensor body), the compile-time variant op_opt_with[True]; the sequence
+#: optimizers' step chooses it ONCE, at construction (sequence/opt_entry_abi.mojo SO_STEP_MAXIMIZE), so OP_OPT's own
+#: code is unchanged and a minimizing step pays nothing. 89 was free in this family.
+comptime OP_OPT_NEG = 89
 comptime OP_FILL = 12
 comptime OP_COPY = 13
 comptime OP_SEQ_OUT = 14
@@ -964,14 +970,25 @@ def op_opt(t: Int, a: Args):
     op_opt_with(t, a, a.i1, a.f5, a.f6, a.f7)
 
 
+def op_opt_neg(t: Int, a: Args):
+    """OP_OPT_NEG: op_opt on the negated gradient (torch's `maximize=True`), the same slots and words as op_opt."""
+    op_opt_with[True](t, a, a.i1, a.f5, a.f6, a.f7)
+
+
 @always_inline
-def op_opt_with(t: Int, a: Args, step_no: Int, f5: Float32, f6: Float32, f7: Float32):
+def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f6: Float32, f7: Float32):
     """op_opt's one body, with the step number (i1) and the host scalars (f5, f6, f7) given: the GradScaler's gated step
     (autograd/amp_ops.mojo op_amp_step) reads them from the scaler's cell. GIVEN, NEVER WRITTEN INTO A COPY OF THE ARGS
-    (2026-12-17): a kernel that copies its Args and changes a field loses the pointers on Metal, and no store landed."""
+    (2026-12-17): a kernel that copies its Args and changes a field loses the pointers on Metal, and no store landed.
+    NEG (lane w661, task O item 1): torch's `maximize=True`, `grad = -grads[i]` before everything else of the body (the
+    weight decay, both moments, the update), the sign bit flipped in the register (training/maximize.mojo, exact,
+    `-(+0.0)` is `-0.0`); g * g of the second moments is sign-free, so the one negation serves every kind. NEG False
+    compiles to op_opt's code as it was."""
     var kind = a.i0
     var p = ld(a.p0, t)
     var g = ld(a.p1, t)
+    comptime if NEG:
+        g = maximize_negate(g)
     var lr = a.f0
     var wd = a.f4
     if kind == OPT_SGD:

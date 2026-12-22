@@ -27,7 +27,7 @@ y = (X[:, 0] + X[:, 1] > 0).astype(np.int64)
 clf = (mojolearn.Sequential()
        .linear(16).relu()
        .linear(2)
-       .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+       .configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01)))
 clf.fit(X, y, epochs=20, batch_size=32, seed=0)
 
 proba = clf.predict_proba(X)   # (200, 2), columns in clf.classes_ order
@@ -37,17 +37,17 @@ print(clf.loss_curve_[-1])
 
 The parameters are initialized from `seed`, the rows are shuffled from `seed` every epoch, and
 `clf.params_` holds every trained parameter as one flat float32 vector. For regression, use
-`loss="mse"` or `loss="huber"` with one output per target column.
+`mojolearn.nn.MSELoss()` or `mojolearn.nn.HuberLoss()` with one output per target column.
 
 Add `.dropout(0.2)` between layers to drop activations during training. Prediction and validation
 use every activation. Its seeded masks continue across resumed training calls.
 
 To monitor held-out data, pass `validation_data=(X_valid, y_valid)` to `fit`. Configure
-`n_iter_no_change` and `tol` in `compile` to stop when validation loss stops improving:
+`n_iter_no_change` and `tol` in `configure` to stop when validation loss stops improving:
 
 ```python
-clf.compile(loss="cross_entropy", optimizer="adam", lr=0.01,
-            n_iter_no_change=5, tol=1e-4)
+clf.configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01),
+              n_iter_no_change=5, tol=1e-4)
 clf.fit(X_train, y_train, epochs=100, validation_data=(X_valid, y_valid),
         restore_best_weights=True)
 ```
@@ -91,7 +91,7 @@ Y = rng.standard_normal((64, 3), dtype=np.float32)
 
 with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
-    loss = s.mse(s.matmul(s.tensor(X), w), s.tensor(Y))
+    loss = s.mse_loss(s.matmul(s.tensor(X), w), s.tensor(Y))
     s.backward(loss)
     grad_w = s.grad(w)               # (4, 3), the gradient of the loss with respect to W
 ```
@@ -107,7 +107,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     opt = s.optimizer("adam", lr=0.01, schedule="step", step_size=10, gamma=0.5)
     for epoch in range(30):
-        s.backward(s.mse(s.matmul(x, w), y))
+        s.backward(s.mse_loss(s.matmul(x, w), y))
         s.step(opt, [w])             # w updated on the device
         s.scheduler_step(opt)        # one epoch of the learning-rate schedule
         s.reset()                    # drop this pass's graph; w and its optimizer state stay
@@ -132,7 +132,7 @@ backward, and calling `backward` for several losses before one step sums their g
 | Optimizers | `sgd`, `momentum` (optionally Nesterov), `adam`, `adamw`, with weight decay | `optimizer` (`sgd` with optional momentum and Nesterov, `adam`, `adamw`, with weight decay) and `step`, in place on the device; `zero_grad`; `optimizer_state` and `load_optimizer_state` for checkpoints |
 | Schedules and stopping | `constant`, `step`, `exponential`; stop after `n_iter_no_change` epochs without improvement | `constant`, `step`, `exponential`, advanced by `scheduler_step`; your own stopping rule |
 | Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `stack`, `split`, `take`, `index_select`, `slice`, `roll`, `tile`, `repeat_interleave`, `tril`, `triu`; `einsum`; `conv2d`, `max_pool2d`, `avg_pool2d` |
-| Data | shuffling and batching from `seed` | `permutation` (a seeded row order), `gather_rows` (a batch of rows), `dropout` (a seeded mask) |
+| Data | shuffling and batching from `seed` | `randperm` (a seeded row order, integer ids), `index_select` (a batch of rows), `dropout` (a seeded mask) |
 | Import weights | `load_state_dict` (a PyTorch `state_dict` or a safetensors checkpoint) | `load_weights` |
 
 ## Example: a two-expert mixture classifier
@@ -191,7 +191,7 @@ with ops.Session() as s:
     proba = s.numpy(s.softmax(logits))
     accuracy = s.accuracy(s.tensor(y), logits)
 
-    margin = s.matmul(s.mean(gate, axis=0), s.tensor(np.array([[1.0], [-1.0]], np.float32)))
+    margin = s.matmul(s.mean(gate, dim=0, keepdim=True), s.tensor(np.array([[1.0], [-1.0]], np.float32)))
     expert = "0" if s.scalar(margin) > 0 else "1"
     hard = s.numpy(s.softmax(s.linear(x, p["W" + expert], p["b" + expert])))
 
@@ -212,11 +212,16 @@ conventions:
 - `matmul` multiplies the last two axes; the leading axes are batch axes and broadcast, so a
   `(batch, heads, m, k)` tensor times a `(batch, heads, k, n)` or a `(k, n)` tensor gives
   `(batch, heads, m, n)`.
-- `sum`, `mean` and `max` take `axis` (an integer or a tuple, negative axes counting from the end)
-  and `keepdims`. `softmax` and `log_softmax` take `axis`, the last axis by default.
+- `sum`, `mean`, `max`, `min`, `any`, `all`, `var`, `std`, `logsumexp`, `argmax` and `argmin` take
+  `dim` (an integer or a tuple, negative dims counting from the end) and `keepdim`, as torch: the
+  reduced dims are dropped unless `keepdim=True`, so `s.sum(x)` of every element is a 0-dim tensor and
+  `s.mean(x, dim=1)` of an `(m, n)` tensor is `(m,)`. NumPy's `axis` and `keepdims` are accepted for
+  `dim` and `keepdim`. `softmax` and `log_softmax` take `dim`, the last axis by default.
 - `reshape` (one dimension may be -1), `flatten`, `squeeze`, `unsqueeze`, `permute` and `transpose`
-  (any two axes; the last two by default) rearrange a tensor. `concat` joins tensors along an axis,
-  `split` cuts one into pieces and `take` picks slices at integer indices.
+  (any two axes; the last two by default) rearrange a tensor; `flatten` merges every axis by default, as
+  `torch.flatten`. `cat` joins tensors along an axis, `split` cuts one into pieces, `index_select` picks slices
+  at integer indices along an axis and `take` picks elements of the flattened tensor, as `torch.take`. A 1-D array
+  given to `tensor` keeps its shape `(n,)` and broadcasts as a row, as in PyTorch.
 - `linear` acts on the last axis, and `cross_entropy` takes `(..., classes)` logits with one class
   code per position of the leading axes.
 - `conv2d`, `max_pool2d` and `avg_pool2d` work on `(N, C, H, W)` images.
@@ -247,7 +252,7 @@ with ops.Session(record=True) as s:
     w = s.tensor(W, requires_grad=True)
     h = s.relu(s.conv2d(s.tensor(images), k, kb, padding=1))        # (8, 4, 8, 8)
     h = s.max_pool2d(h, 2)                                           # (8, 4, 4, 4)
-    logits = s.linear(s.flatten(h), w)                               # (8, 64) -> (8, 2)
+    logits = s.linear(s.flatten(h, 1), w)                            # (8, 64) -> (8, 2), torch's flatten(1)
     s.backward(s.cross_entropy(logits, s.tensor(codes)))
     grad_k, grad_kb, grad_w = s.grad(k), s.grad(kb), s.grad(w)       # (4, 1, 3, 3), (1, 4), (2, 64)
 
@@ -292,7 +297,7 @@ cnn = (mojolearn.Sequential(input_shape=(1, 8, 8))
        .max_pool2d(2)                       # (4, 4, 4)
        .flatten()                           # 64 values
        .linear(2)
-       .compile(loss="cross_entropy", optimizer="adam", lr=0.01))
+       .configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01)))
 cnn.fit(images, labels, epochs=10, batch_size=16, seed=0)
 
 proba = cnn.predict_proba(images)                   # (64, 2)
@@ -324,7 +329,7 @@ V = rng.standard_normal((1, 4), dtype=np.float32)
 with ops.Session(record=True) as s:
     x, y = s.tensor(X), s.tensor(Y)
     w = s.tensor(W0, requires_grad=True)
-    loss = s.mse(s.linear(x, w, activation="tanh"), y)
+    loss = s.mse_loss(s.linear(x, w, activation="tanh"), y)
 
     s.backward(loss, create_graph=True)   # the gradients are tensors now
     g = s.grad_tensor(w)                  # dL/dw, differentiable
@@ -392,15 +397,15 @@ supports recorded gradients through its input, scale and bias.
 
 ## Save a trained model for inference
 
-`model.export("model.ckpt")` writes the layers and the trained parameters (and a classifier's classes),
-without the optimizer state. `mojolearn.Sequential.load("model.ckpt")` reads it back on any install, a
-GPU install or the CPU-only install, and `predict` and `predict_proba` return the same values there as
-on the machine that trained it. To keep training later, save with `save_checkpoint` instead and see
-[Moving training between vendors](cross_vendor_training.md).
+`model.save("model.ckpt", optimizer=False)` writes the layers and the trained parameters (and a
+classifier's classes), without the optimizer state. `mojolearn.Sequential.load("model.ckpt")` reads it back
+on any install, a GPU install or the CPU-only install, and `predict` and `predict_proba` return the same
+values there as on the machine that trained it. To keep training later, save with `model.save(path)` (its
+default `optimizer=True` keeps the optimizer state) and see [Moving training between vendors](cross_vendor_training.md).
 
 <!-- block: export -->
 ```python
-clf.export("model.ckpt")
+clf.save("model.ckpt", optimizer=False)
 served = mojolearn.Sequential.load("model.ckpt")
 labels_served = served.predict(X)
 ```
@@ -429,7 +434,7 @@ batch2 = rng.standard_normal((8, 1, 8, 8), dtype=np.float32)
 with ops.Session() as s:
     images = s.tensor(batch1)
     h = s.max_pool2d(s.relu(s.conv2d(images, s.tensor(K), padding=1)), 2)
-    proba = s.softmax(s.linear(s.flatten(h), s.tensor(W)))         # (8, 2)
+    proba = s.softmax(s.linear(s.flatten(h, 1), s.tensor(W)))      # (8, 64) -> (8, 2), torch's flatten(1)
     eager = s.numpy(proba)
     model = s.capture(inputs=[images], outputs=[proba])
     s.reset()                         # the program keeps what it needs
@@ -475,14 +480,18 @@ counts on their first axis; minibatches preserve the remaining dimensions.
 
 `load_state_dict` loads weights trained in PyTorch or published as a Hugging Face safetensors
 checkpoint into a `Sequential` model. Pass a PyTorch `state_dict()` (tensors on the CPU, or NumPy
-arrays), or the path of a `.safetensors` file or of a checkpoint directory. Each layer with parameters
-takes `<index>.weight` and `<index>.bias`, the names a `torch.nn.Sequential` of the same layers uses
-(activations count as layers). Use `names={0: "fc1", 2: "fc2"}` and `prefix="model."` for tensors named
-another way. Weights keep PyTorch's layouts: a `linear` weight is `(out_features, in_features)`, a
-`conv2d` weight `(out_channels, in_channels, kernel_size, kernel_size)`. float16, bfloat16, float32 and
-float64 tensors are converted to float32 on the device. A missing tensor, a tensor of the wrong shape,
-and (unless `strict=False`) a tensor the model does not use raise an error that names it. After
-loading, `predict` uses the weights, and the next `fit` starts from them.
+arrays), or the path of a `.safetensors` file or of a checkpoint directory. The keys are the ones
+`state_dict()` gives and a `torch.nn.Sequential` of the same modules uses: `<index>.weight` and
+`<index>.bias` (activations count as modules), a batch norm's `running_mean`, `running_var` and
+`num_batches_tracked`, an LSTM's `weight_ih_l0` ... `bias_hh_l1_reverse`, a `MultiheadAttention`'s
+`in_proj_weight`, `in_proj_bias`, `out_proj.weight` and `out_proj.bias`. Use `names={0: "fc1", 2: "fc2"}` and
+`prefix="model."` for tensors named another way. Weights keep PyTorch's layouts: a `linear` weight is
+`(out_features, in_features)`, a `conv2d` weight `(out_channels, in_channels, kernel_size, kernel_size)`.
+float16, bfloat16, float32 and float64 tensors are converted to float32. With `strict=True` (the default) a
+missing key, an unexpected key or a tensor of the wrong shape raises `RuntimeError` in PyTorch's words, and
+nothing is loaded; with `strict=False` the keys the mapping does not give keep the model's values. As in
+PyTorch, `load_state_dict` returns `(missing_keys, unexpected_keys)`. After loading, `predict` uses the
+weights, and the next `fit` starts from them.
 
 In a session, `load_weights` writes named tensors into tensors you made with `tensor`. `linear` takes
 PyTorch's `(out_features, in_features)` weight, as `torch.nn.functional.linear` does, so a PyTorch linear
@@ -502,7 +511,8 @@ state = {"0.weight": rng.standard_normal((16, 4), dtype=np.float32),
          "2.bias": np.zeros(2, dtype=np.float32)}
 X_new = rng.standard_normal((32, 4), dtype=np.float32)
 
-imported = mojolearn.Sequential().linear(16).relu().linear(2).load_state_dict(state)
+imported = mojolearn.Sequential().linear(16).relu().linear(2)
+missing, unexpected = imported.load_state_dict(state)  # both empty: every key matched
 logits = imported.predict(X_new)
 
 # the same weights in a session
@@ -601,7 +611,7 @@ exporting and importing a new artifact.
 ## Verify a model on another GPU
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. You can check this
-for your own model. `Program.save`, `Sequential.save_checkpoint` and `Sequential.export` write a report
+for your own model. `Program.save` and `Sequential.save` write a report
 beside the model file, `<file>.verify.json`. The report holds the model's outputs on a fixed set of
 seeded inputs, by digest. Copy both files to the other machine and run `python -m mojolearn verify-model`
 there. It loads the model, runs it on the same inputs and compares every output with the report.
@@ -615,9 +625,9 @@ rng = np.random.default_rng(0)
 X = rng.random((256, 4), dtype=np.float32)
 labels = (X[:, 0] > X[:, 1]).astype(np.int64)
 clf = mojolearn.Sequential().linear(16).relu().linear(2)
-clf = clf.compile(loss="cross_entropy", optimizer="adam", lr=0.01)
+clf = clf.configure(mojolearn.nn.CrossEntropyLoss(), mojolearn.optim.Adam(lr=0.01))
 clf = clf.fit(X, labels, epochs=5, batch_size=32, seed=0)
-clf.export("classifier.ckpt")   # also writes classifier.ckpt.verify.json
+clf.save("classifier.ckpt", optimizer=False)   # also writes classifier.ckpt.verify.json
 ```
 
 On the other machine, with `classifier.ckpt` and `classifier.ckpt.verify.json` in the current directory:

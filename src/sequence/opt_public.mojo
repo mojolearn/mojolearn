@@ -222,11 +222,12 @@ def _f64s(fp: List[Float64], lo: Int, hi: Int) raises -> List[Float64]:
     return out^
 
 
-def elementwise_step_host[E: Exec](mut ex: E, w: IP64, a: SeqStep, kind: Int, flags: Int,
+def elementwise_step_host[E: Exec, NEG: Bool = False](mut ex: E, w: IP64, a: SeqStep, kind: Int, flags: Int,
                                    fp: List[Float64]) raises -> Int:
     """The element-wise optimizers' per-call step (`opt_step_impl`) on host
     arrays: one tensor in place, several packed into one flat buffer and
-    unpacked after. a.rest_a = [state1, state2, state3, scalars]."""
+    unpacked after. a.rest_a = [state1, state2, state3, scalars]. NEG: the
+    maximize=True variant (SO_STEP_MAXIMIZE; lane w661)."""
     if a.dev:
         raise Error("sequence optimizer: this binding has no device-parameter step")
     if len(a.rest_a) != 4:
@@ -253,7 +254,7 @@ def elementwise_step_host[E: Exec](mut ex: E, w: IP64, a: SeqStep, kind: Int, fl
         G = Int(gbuf.unsafe_ptr())
     var addrs: List[Int] = [P, G, a.rest_a[0], a.rest_a[1], a.rest_a[2], sc]
     var ip: List[Int] = [n, kind, flags, t, word(w, W_SC_T)]
-    _ = opt_step_impl(ex, addrs, ip, _f64s(fp, 0, 6))
+    _ = opt_step_impl[E, NEG](ex, addrs, ip, _f64s(fp, 0, 6))
     if a.J > 1:
         scatter(pbuf, a.ps, a.sizes)
     _ = pbuf^
@@ -427,14 +428,14 @@ def import_host(w: IP64, c: StateCopy) raises -> Int:
 # ---- the host binding's entries (one per public method; HostExec) -----------
 
 
-def seq_optimizer_step_on[E: Exec](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],
+def seq_optimizer_step_on[E: Exec, NEG: Bool = False](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],
                                    fp: List[Float64]) raises -> Int:
     """An element-wise step on a binding without resident state.
-    ip = [J, dev, gk .., size .., kind, flags]."""
+    ip = [J, dev, gk .., size .., kind, flags]. NEG: SO_STEP_MAXIMIZE (lane w661)."""
     var a = SeqStep(addrs, ip)
     if len(a.rest_i) != 2:
         raise Error("sequence optimizer: a step requires the kind and the flags")
-    return elementwise_step_host(ex, words_ptr(words), a, a.rest_i[0], a.rest_i[1], fp)
+    return elementwise_step_host[E, NEG](ex, words_ptr(words), a, a.rest_i[0], a.rest_i[1], fp)
 
 
 def seq_lamb_step_on[E: Exec](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],

@@ -39,7 +39,7 @@ from native.parity_c_common import (
     same_model_layers, state_dict, state_names, state_shape, load_state, params_of, predict, predict_lengths,
     fit_y, fit_codes, fit_lengths, fit_y_refusal, pc_fit, pc_fit_refusal, kw_int, kw_float, kw_text, kw_bool,
     kw_ints, put_ints, put_handle, put_handles, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite,
-    same64, same_ints, shown_ints, scratch_path, drop_file, save_checkpoint, export_model, from_checkpoint,
+    same64, same_ints, shown_ints, scratch_path, drop_file, save_model,
     load_model, grid, labels, field_values, field_at, data_names, call0_refusal, shape_of,
 )
 
@@ -90,7 +90,7 @@ def check_one_d_and_containers() raises:
         add_ok(m, "avg_pool1d", kw_int("kernel_size", 2))
         add_ok(m, "adaptive_avg_pool1d", kw_int("output_size", 2))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 2))
+        add_ok(m, "linear", kw_int("out_features",2))
         var l = layers_of(m)
         var want: List[String] = ["conv1d", "max_pool1d", "avg_pool1d", "adaptive_avg_pool1d", "flatten", "linear"]
         names_are(l, want, "1-D layers")
@@ -242,7 +242,7 @@ def _gru_model() raises -> Int:
     nk.put_int("length", 1)
     add_ok(m, "narrow", nk)
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 2))
+    add_ok(m, "linear", kw_int("out_features",2))
     compile_ok(m, "cross_entropy", "adam", 0.01)
     return m
 
@@ -259,7 +259,7 @@ def check_batch_norm_lengths() raises:
         add_ok(m, "batch_norm1d", bn)
         add0(m, "relu")
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 2))
+        add_ok(m, "linear", kw_int("out_features",2))
         var l = layers_of(m)
         var want: List[String] = ["conv1d", "batch_norm", "relu", "flatten", "linear"]
         names_are(l, want, "batch norm model")
@@ -279,7 +279,7 @@ def check_batch_norm_lengths() raises:
         bn.put_float("momentum", 0.5)
         add_ok(s, "batch_norm1d", bn)
         add0(s, "flatten")
-        add_ok(s, "linear", kw_int("units", 1))
+        add_ok(s, "linear", kw_int("out_features",1))
         compile_ok(s, "mse", "adam", 0.01)
         fit_y(s, _x(16, 16), 16, 16, 1, _y(16), 1, 1, 16, 0)
         var names = state_names(s)
@@ -302,7 +302,7 @@ def check_batch_norm_lengths() raises:
         refused_with(add_refusal(r, "batch_norm1d", e), "eps", "batch_norm1d eps 0")
         add_ok(r, "batch_norm1d", kw_int("num_features", 3))
         add0(r, "flatten")
-        add_ok(r, "linear", kw_int("units", 1))
+        add_ok(r, "linear", kw_int("out_features",1))
         compile_ok(r, "mse", "adam", 0.001)
         refused_with(fit_y_refusal(r, List[Float32](length=64, fill=Float32(0)), 4, 16, 1,
                                    List[Float32](length=4, fill=Float32(0)), 1), "num_features",
@@ -353,12 +353,12 @@ def check_selective_scan() raises:
     """test_sequential_blocks_boundary test_selective_scan_and_feature_concat_describe_their_arguments."""
     var m = seq_new(ints2(6, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 3))
+        add_ok(m, "linear", kw_int("out_features",3))
         add_ok(m, "branch", kw_int("source", -1))
-        add_ok(m, "linear", kw_int("units", 3))
+        add_ok(m, "linear", kw_int("out_features",3))
         add0(m, "softplus")
         add_ok(m, "branch", kw_int("source", -1))
-        add_ok(m, "linear", kw_int("units", 8))
+        add_ok(m, "linear", kw_int("out_features",8))
         var c = kw_ints("sources", ints3(0, 3, 5))
         c.put_int("axis", 1)
         add_ok(m, "concat", c)
@@ -408,7 +408,7 @@ def check_attention_describe() raises:
     test_decoder_layer_reads_its_memory and test_stacks_copy_the_layer_and_set_memory."""
     var m = seq_new(ints2(5, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 8))
+        add_ok(m, "linear", kw_int("out_features",8))
         var a = kw_float("dropout", 0.25)
         a.put_bool("is_causal", True)
         accepted(_mha(m, 8, 2, a), "multihead_attention(8, 2, dropout=0.25, is_causal)")
@@ -419,7 +419,7 @@ def check_attention_describe() raises:
         b.put_bool("key_padding_mask", True)
         accepted(_mha(m, 8, 4, b), "multihead_attention(8, 4, bias=False, kdim=4, ...)")
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var l = layers_of(m)
         var want: List[String] = ["linear", "multihead_attention", "multihead_attention", "flatten", "linear"]
         names_are(l, want, "attention model")
@@ -466,7 +466,7 @@ def check_attention_describe() raises:
         pb_free(post)
     var pre = seq_new(ints2(6, 8))
     try:
-        add_ok(pre, "linear", kw_int("units", 8))
+        add_ok(pre, "linear", kw_int("out_features",8))
         var k = kw_text("activation", "gelu")
         k.put_bool("norm_first", True)
         accepted(_encoder_layer(pre, 8, 2, 16, k), "transformer_encoder_layer pre-norm gelu")
@@ -481,7 +481,7 @@ def check_attention_describe() raises:
         pb_free(pre)
     var dec = seq_new(ints2(6, 8))
     try:
-        add_ok(dec, "linear", kw_int("units", 8))
+        add_ok(dec, "linear", kw_int("out_features",8))
         var k = kw_int("memory", 0)
         k.put_bool("tgt_is_causal", True)
         accepted(_decoder_layer(dec, 8, 2, 16, k), "transformer_decoder_layer(memory=0)")
@@ -505,7 +505,7 @@ def check_attention_describe() raises:
     try:
         accepted(_encoder_layer(enc, 8, 2, 16, kw_float("dropout", 0.0)), "the encoder template")
         add_ok(norm, "layer_norm", Kw())
-        add_ok(st, "linear", kw_int("units", 8))
+        add_ok(st, "linear", kw_int("out_features",8))
         var k = kw_int("num_layers", 3)
         put_handle(k, "encoder_layer", enc)
         put_handle(k, "norm", norm)
@@ -555,7 +555,7 @@ def _attention_fit_refusal(scenario: Int) raises -> String:
         elif scenario == 1:
             accepted(_mha(m, 8, 2, kw_int("source", 5)), "multihead_attention(source=5)")
         elif scenario == 2:
-            add_ok(m, "linear", kw_int("units", 8))
+            add_ok(m, "linear", kw_int("out_features",8))
             var k = kw_int("source", -1)
             k.put_int("kdim", 4)
             k.put_int("vdim", 4)
@@ -575,7 +575,7 @@ def _attention_fit_refusal(scenario: Int) raises -> String:
             p.put_int("max_len", 4)
             add_ok(m, "positional_encoding", p)
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.01)
         var kw = kw_int("epochs", 1)
         kw.put_int("batch_size", 8)
@@ -595,7 +595,14 @@ def check_attention_refusals() raises:
     var dec = seq_new(List[Int]())
     try:
         refused_with(_mha(m, 8, 3, Kw()), "divisible", "multihead_attention(8, 3)")
-        refused_with(_mha(m, 8, 2, kw_bool("batch_first", False)), "batch_first must be True", "batch_first=False")
+        # lane w640b: batch_first=False is served (PyTorch's default; the model's input layout), so it is no refusal:
+        # the refusal case is a model whose sequence layers disagree (autograd/sequential_describe.mojo
+        # seq_note_layout), judged in verify (identity.sequential-batch-first.mixed-refused)
+        var served = seq_new(List[Int]())
+        try:
+            require(_mha(served, 8, 2, kw_bool("batch_first", False)) == "", "batch_first=False is served")
+        finally:
+            pb_free(served)
         refused_with(_mha(m, 8, 2, kw_bool("add_bias_kv", True)), "add_bias_kv", "add_bias_kv=True")
         var kv = kw_int("kdim", 4)
         kv.put_int("vdim", 5)
@@ -640,9 +647,9 @@ def check_attention_refusals() raises:
 def _cross_model() raises -> Int:
     """test_sequential_attention_boundary test_cross_attention_stacked_weights_match_numpy_and_load `build()`."""
     var m = seq_new(ints2(5, 4))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add_ok(m, "branch", kw_int("source", -1))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     var nk = kw_int("axis", 0)
     nk.put_int("start", 0)
     nk.put_int("length", 3)
@@ -650,7 +657,7 @@ def _cross_model() raises -> Int:
     add_ok(m, "branch", kw_int("source", 0))
     accepted(_mha(m, 8, 2, kw_int("source", 3)), "multihead_attention(source=3)")
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     return m
 
@@ -663,7 +670,7 @@ def _stack_model(enc: Int) raises -> Int:
     accepted(_container_refusal(m, "transformer_encoder", k), "transformer_encoder(enc, 2)")
     accepted(_mha(m, 8, 2, kw_bool("bias", False)), "multihead_attention(bias=False)")
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     return m
 
@@ -708,8 +715,8 @@ def check_attention_state() raises:
             load_state(other, fields)
             require(same64(predict(other, xs, 16, 40, 1), want), "the loaded stack predicts other bits")
             require(same_model_layers(other, s), "the loaded stack's layers differ")
-            save_checkpoint(s, path)
-            var back = from_checkpoint(path)
+            save_model(s, path)
+            var back = load_model(path)
             try:
                 require(same_model_layers(back, s), "the checkpoint's layers differ")
             finally:
@@ -803,7 +810,7 @@ def _block_fit_refusal(width: Int, which: Int) raises -> String:
         if said.byte_length() > 0:
             return said
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         return fit_y_refusal(m, _x(4, 8 * width), 4, 8 * width, 1, _y(4), 1)
     finally:
@@ -879,7 +886,7 @@ def check_block_kinds() raises:
     try:
         add0(m1, "mamba1_block")
         add0(m1, "flatten")
-        add_ok(m1, "linear", kw_int("units", 1))
+        add_ok(m1, "linear", kw_int("out_features",1))
         compile_ok(m1, "mse", "adam", 0.001)
         fit_y(m1, _x(4, 128), 4, 128, 1, _y(4), 1, 1, 4, 0)
         var names = state_names(m1)
@@ -904,7 +911,7 @@ def check_block_kinds() raises:
         k.put_text("mlp", "gelu")
         add_ok(op, "transformer_block", k)
         add0(op, "flatten")
-        add_ok(op, "linear", kw_int("units", 1))
+        add_ok(op, "linear", kw_int("out_features",1))
         compile_ok(op, "mse", "adam", 0.001)
         refused_with(fit_y_refusal(op, _x(4, 256), 4, 256, 1, _y(4), 1),
                      "has no backward for its options: fit trains the default decoder block", "block options at fit")
@@ -935,8 +942,8 @@ def check_block_kinds() raises:
             require(same64(predict(fresh, _tokens_x(), 8, 8, 1), p), "the loaded blocks predict other bits")
         finally:
             pb_free(fresh)
-        save_checkpoint(tied, path)
-        var again = from_checkpoint(path)
+        save_model(tied, path)
+        var again = load_model(path)
         try:
             require(same64(predict(again, _tokens_x(), 8, 8, 1), p), "the checkpoint predicts other bits")
         finally:
@@ -952,7 +959,7 @@ def check_block_kinds() raises:
         try:
             var said = String("")
             if c == 0:
-                add_ok(t, "linear", kw_int("units", 8))
+                add_ok(t, "linear", kw_int("out_features",8))
                 said = add_refusal(t, "lm_head", kw_int("tie", 0))
             else:
                 var e = kw_int("num_embeddings", 32)
@@ -1038,7 +1045,7 @@ def check_moe() raises:
     try:
         accepted(_moe(p, 32, kw_int("num_experts", 4)), "moe(32, num_experts=4)")
         add0(p, "flatten")
-        add_ok(p, "linear", kw_int("units", 1))
+        add_ok(p, "linear", kw_int("out_features",1))
         compile_ok(p, "mse", "sgd", 0.01)
         fit_y(p, _x(4, 128), 4, 128, 1, _y(4), 1, 1, 4, 0)
         require(same_ints(state_shape(p, "0.router"), ints2(4, 16)), "0.router")
@@ -1055,7 +1062,7 @@ def check_moe() raises:
         k.put_int("top_k", 1)
         accepted(_moe(two, 16, k), "moe 2")
         add0(two, "flatten")
-        add_ok(two, "linear", kw_int("units", 1))
+        add_ok(two, "linear", kw_int("out_features",1))
         compile_ok(two, "mse", "adam", 0.01)
         var fk = kw_int("epochs", 2)
         fk.put_int("batch_size", 2)
@@ -1065,8 +1072,8 @@ def check_moe() raises:
         pc_fit(two, _x(4, 128), 4, 128, 1, _y(4), 1, List[Int32](), fk, block)
         var before = predict(two, _x(4, 128), 4, 128, 1)
         require(all_finite(before), "two moe layers predict non-finite")
-        save_checkpoint(two, path)
-        var again = from_checkpoint(path)
+        save_model(two, path)
+        var again = load_model(path)
         try:
             require(same64(predict(again, _x(4, 128), 4, 128, 1), before), "the moe checkpoint predicts other bits")
         finally:
@@ -1090,7 +1097,7 @@ def _bigru() raises -> Int:
     k.put_text("output", "final")
     accepted(_rnn(m, "gru", 4, k), "gru(4, 2 layers, bidirectional, final)")
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 2))
+    add_ok(m, "linear", kw_int("out_features",2))
     compile_ok(m, "cross_entropy", "adam", 0.001)
     return m
 
@@ -1152,7 +1159,7 @@ def check_recurrent() raises:
             k.put_text("output", "final")
             accepted(_rnn(f, "lstm", 5, k), "lstm(5, final)")
             add0(f, "flatten")
-            add_ok(f, "linear", kw_int("units", 2))
+            add_ok(f, "linear", kw_int("out_features",2))
             compile_ok(f, "cross_entropy", "adam", 0.001)
             fit_lengths(f, x, 24, 12, 1, List[Float32](), 0, y, lengths, 1, 8, 0)
             var proba = predict_lengths(f, String("predict_proba"), x, 24, 12, 1, lengths)
@@ -1163,7 +1170,7 @@ def check_recurrent() raises:
     try:
         accepted(_rnn(seqm, "gru", 5, kw_bool("bidirectional", True)), "gru(5, bidirectional)")
         add0(seqm, "flatten")
-        add_ok(seqm, "linear", kw_int("units", 1))
+        add_ok(seqm, "linear", kw_int("out_features",1))
         compile_ok(seqm, "mse", "adam", 0.001)
         var yf = List[Float32](length=24, fill=Float32(0))
         for i in range(24):  # small-loop(fixture)
@@ -1206,8 +1213,8 @@ def check_recurrent() raises:
     try:
         fit_lengths(m, x, 24, 12, 1, List[Float32](), 0, y, lengths, 2, 8, 3)
         var want = predict_lengths(m, String("predict_proba"), x, 24, 12, 1, lengths)
-        save_checkpoint(m, ckpt)
-        export_model(m, mlx)
+        save_model(m, ckpt)
+        save_model(m, mlx, False)
         var paths: List[String] = [ckpt, mlx]
         for k in range(2):  # small-loop(2 file forms)
             var again = load_model(paths[k])
@@ -1234,7 +1241,7 @@ def check_recurrent() raises:
         k.put_text("output", "final")
         accepted(_rnn(pj, "lstm", 4, k), "the projected bidirectional LSTM")
         add0(pj, "flatten")
-        add_ok(pj, "linear", kw_int("units", 2))
+        add_ok(pj, "linear", kw_int("out_features",2))
         compile_ok(pj, "cross_entropy", "adam", 0.001)
         var xs = grid(6 * 6, 7, 13, 8)
         var ys = List[Int32](length=6, fill=Int32(0))
@@ -1250,17 +1257,18 @@ def check_recurrent() raises:
         for i in range(len(names)):  # small-loop(a model's tensors)
             var at = field_at(fields, names[i])
             var shape = shape_of(fields[at])
-            if names[i].endswith(".weight_ih"):
+            # (lane w690: lane w677's state_dict keys are torch's, `.weight_ih_l0` .. `.weight_hr_l1_reverse`)
+            if ".weight_ih_l" in names[i]:
                 require(shape[0] == 16 and (shape[1] == 2 or shape[1] == 4), "weight_ih " + shown_ints(shape))
                 ih += 1
-            elif names[i].endswith(".weight_hh"):
+            elif ".weight_hh_l" in names[i]:
                 require(same_ints(shape, ints2(16, 2)), "weight_hh " + shown_ints(shape))
                 hh += 1
-            elif names[i].endswith(".weight_hr"):
+            elif ".weight_hr_l" in names[i]:
                 require(same_ints(shape, ints2(2, 4)), "weight_hr " + shown_ints(shape))
                 hr += 1
         require(ih == 4 and hh == 4 and hr == 4, "the projected stack's weight counts")
-        save_checkpoint(pj, ppath)
+        save_model(pj, ppath)
         var restored = load_model(ppath)
         try:
             require(same_model_layers(restored, pj), "the projected checkpoint's layers differ")

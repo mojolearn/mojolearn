@@ -327,7 +327,7 @@ struct SeqModel(Movable):
 
     # ---------------------------------------------------------------- checkpoints
     def save(self, file: String, features: Int, export: Bool) raises -> Int:
-        """`save_checkpoint(file)` (export False) or `export(file)` through
+        """`Sequential.save(file)` (export False) or `save(file, optimizer=False)` (export True) through
         autograd/model_checkpoint.mojo::model_save_checkpoint, without
         classes (the codes are the labels here). Returns the byte count."""
         var spec = self.spec(features)
@@ -343,7 +343,7 @@ struct SeqModel(Movable):
         return model_save_checkpoint(file, self.program(features), addrs, ip, self._fit_floats(), List[Int]())
 
     def load(mut self, file: String, features: Int) raises:
-        """`Sequential.from_checkpoint(file)` / `Sequential.load(file)` into this
+        """`Sequential.load(file)` into this
         description: the buffers, counters, batch and shuffle of the file
         (model_checkpoint_info, model_load_checkpoint)."""
         var info = model_checkpoint_info(file)

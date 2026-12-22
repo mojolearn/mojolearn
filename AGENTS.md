@@ -491,7 +491,11 @@ operation's math, on any column or in any kernel, is a defect.
   2026-12-19: "why not just have 1 fucking model? ... 1 model 1 tokenizer"). Only the release tier runs them; their rows
   are in `docs/tests/latest/` (each GPU gate writes its device table in its own job) and the release gate requires
   them. A required file that is absent makes the check red, never skipped. The separate evidence tools are removed.
-  There is no cross-language identity test.
+  The cross-language identity test (the same cases from all ten languages on the CPU, NVIDIA, AMD and Apple
+  columns) and the joint AMD + NVIDIA training test are each run ONCE, ad hoc, on request (Andrew, 2026-12-23: "ONE
+  TIME ONE TIME ONLY"; `tools/ops/cross_language_once.sh`, `tools/ops/cross_vendor_once.sh`), never by CI, verify, a
+  release or a tier; their passing records are `docs/verification/cross-language-identity.json` and
+  `docs/verification/cross-vendor-training.json`, committed so they are in the release archive.
 - **Mojo test programs outside verify stay where they are valuable (Andrew, 2026-12-15: "i think we should do it
   this way").** The Mojo checks hold numerical correctness, internal state, memory lifetimes and difficult edge
   cases; they are not shipped and they are not removed for being outside verify. Only a check whose coverage a
@@ -951,6 +955,16 @@ nvidia and amd ONCE AND ONLY ONCE even if we support multiple devices for those 
   lane, and the fixture floors (`tools/fixture_floors.py`) hold. Bits of a changed fixture change on every column
   together and are recorded at the release.
 
+- **Verify runs are timed, and a slow fixture is fixed (Andrew, 2026-12-23).** "add to agents.md to time verify
+  runs and fix fixtures where verify runs take too long. fixtures should be light light light only what is needed
+  to test it is bitwise identical." Every verify run, on every column, records each test's wall time (the report's
+  per-test time), writes the times beside that column's results in the repository (latest only, overwritten) and
+  prints the slowest tests and the total. A test over the budget above is a defect in its FIXTURE: it is made
+  smaller (rows, columns, iterations, members, steps) the same round, down to the least that still reaches the code
+  path, still differs under its fault arm and still judges an answer; never by skipping the test, dropping its arm
+  or tuning the product. Every exposed name has such a test and a fault arm; a new name arrives with both and with
+  its measured time.
+
 ### A release rebuilds and re-records only the families that changed (Andrew, 2026-11-28)
 
 - The product is split by family (neural, the classical families, sequence, and so on, plus one shared core); the
@@ -1254,6 +1268,30 @@ can bundle changes together and require more compiles than necessary". The orche
   retention and teardown can find it (`~/mojolearn-evidence/devpods/<key>/state.env`).
 - Before terminating a machine, prove where every required output, model artifact, accepted binary and unique
   input is stored, by bytes off the machine, not by directory names, mount labels, metadata or hashes.
+- **The CPU box's compile cores (2026-12-23, after round 5 was killed with 7 of 75 libraries built and round 6 with 1
+  of 39 check programs).** Every compile of a box job (libraries, CPU check programs, GPU-target libraries and fast
+  programs) holds one of the box's cores (`tools/ops/compile_sched.py` slot / hold: one flock per core, taken before
+  the compile's memory), and the scheduler deals its other units only the cores no compile holds: one total, never
+  above the box's cores. Order: the host library; the CPU check programs and their tests (a waiting test first); the
+  GPU-target libraries; the fast programs. A compile's memory reservation comes from the recorded peaks, never a
+  default when a record exists. A finished library or program is stored at once; the compile records go into the
+  results every ten minutes and on TERM, `up` restores them, and `wait`/`down` let a killed job's final upload land.
+  The cap is the plan (libraries and check programs on the box's cores from recorded seconds, + staging + the
+  evidence plan, x 1.5, + 20 min), raised as each program set's plan is written; `wait` ends 30 minutes after it.
+  One box unless the `PLAN boxes` line says otherwise.
+- **Rebuilt means changed against the evidence, and a narrowed rerun covers everything it reads (2026-12-23).** Rebuilt
+  means bytes that differ from the bytes the carried evidence was recorded against, never "not yet on this box": a
+  library fetched by its key is placed, not rebuilt. A narrowed rerun (the C replay's cases, the verify lanes, the
+  native checks) is valid only when its key or comparison covers everything its execution reads: its own code, every
+  unit it can enter (named, reached through a seam, or run through a wrapper), the runner, its case and fixture files,
+  the expected values and the toolchain the libraries load. Anything not known (no record, unknown reach, another
+  pin, a commit not in history) runs everything. Only a full passing run writes the reference a later scope is
+  decided against. Before renting: `sh tools/ops/round_explain.sh <sha> <last job's results/00> <cores>`.
+- **A list whose address is taken is named again after the address's last use (2026-12-23).** Mojo frees a local at
+  its last named use, and the compiler does not see a raw address as a use: two smoke crashes (the tree export, round
+  6 and the local run) were lists freed while a pointer still wrote through them. `tools/pointer_lifetime_lint.py`
+  (`ptrlife` in the merge checks) flags the pattern; the idiom is `_ = len(x)` after the last use through the address,
+  once per call, outside every loop.
 - Before taking a box down, check who owns it. Never take down another session's box.
 - **One dead-man for every rented box (2026-12-19; Andrew asked for one toggle, the wording is the orchestrator's).**
   Every rent tool arms its dead-man through `tools/deadman_lib.sh`, before its create call: the box ends its own

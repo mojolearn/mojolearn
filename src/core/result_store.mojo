@@ -89,8 +89,26 @@ from core.result_array import (
     RESULT_LAYOUT_COLUMN_MAJOR, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_NESTING,
     RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS, RESULT_FORM_LIST, RESULT_FORM_TUPLE, RESULT_FORM_MAPPING,
     RESULT_KEY_ESCAPE, RESULT_FORM_FIELD, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS, RESULT_ANSWER_CSR,
-    RESULT_SHARED_TABLE,
+    RESULT_SHARED_TABLE, RESULT_LAYOUT_DEVICE, RESULT_DEVICE_WORDS, result_device_field,
 )
+
+#: lane w683: a device field's free callback (header word 4; core/result_array.mojo RESULT_DEVICE_WORDS): void (*)(owner)
+#: WHY A SECOND WAY BESIDE `ResultDevice` (audit w683a, AGENTS.md "No duplicates": the reason written beside it): a
+#: `ResultDevice` is an IMAGE POOL BUFFER ID a later call of the same family reads (lu_factor's resident pair), attached
+#: after the mint by `result_hold_device` with the image entry that frees it, and it has no address, dtype or shape. A
+#: device FIELD is a public output a caller hands to its framework through mojolearn_result_dlpack: it needs its device
+#: address, element dtype, extents and device id beside the free, it is put in the sink before the RESULT exists (the
+#: session's run has no handle to attach to), and its owner is the allocating library's DeviceBuffer, freed by that
+#: library's function on whichever thread drops the last hold (a DLPack deleter). One field header carries all of it; the
+#: pool-id form keeps its own reader (`result_device`)
+comptime ResultDeviceFree = def(Int) thin abi("C") -> NoneType
+
+
+def _device_free_of(code: Int) -> ResultDeviceFree:
+    var word = code
+    var callback = UnsafePointer(to=word).bitcast[ResultDeviceFree]()[]
+    _ = word
+    return callback
 
 
 def result_notice_at(handle: Int, index: Int, mut category: Int, mut text: String) raises -> Bool:
@@ -261,7 +279,10 @@ struct ResultStore(Defaultable, Movable):
 # V5 (lane interchange): FunctionResult gained `holders` (the exports that read its bytes in place)
 # V6 (lane fields-form): FunctionResult gained `formed` (its '@' form fields, listed by mojolearn_result_read)
 # V7 (lane core-owed-f): ResultArray lost `zero_width` (read from the shape: `is_zero_width()`)
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV7", 7]
+# V8 (lane w683): no layout change, a MEANING change two libraries of one process must agree on: a field whose dtype
+# word carries RESULT_LAYOUT_DEVICE is a device field whose words `result_drop` frees through its header's callback (a
+# V7 library freeing such a result would leak the device words); name and version move together
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV8", 8]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 
@@ -450,6 +471,15 @@ def result_drop(address: Int):
                                List[Float64]())
         except:
             pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
+    for i in range(len(kept[].arrays)):  # small-loop(the fields of one result, once at its last release)
+        # lane w683: a DEVICE FIELD's device words (core/result_array.mojo RESULT_LAYOUT_DEVICE) freed here, once, by
+        # the callback of the library that allocated them (header words 3 and 4). One bit test per field for every
+        # other result, at its free only
+        if kept[].arrays[i].on_device():
+            var owner = kept[].arrays[i].device_word(3)
+            var code = kept[].arrays[i].device_word(4)
+            if owner != 0 and code != 0:
+                _device_free_of(code)(owner)
     kept.unsafe_deinit_pointee()
     kept.free()
 
@@ -662,6 +692,12 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     MEMBER_F32 / _F64 / _I32 / _I64, or-ed with RESULT_LAYOUT_COLUMN_MAJOR for a column-major matrix. A buffer too
     small is refused before anything is written. One copy (a same-dtype row-major read is one memcpy; any other
     form one conversion pass over row tasks)."""
+    if field.on_device():
+        # lane w683: a device field's elements are in device memory; the core never copies them to the host (one bit
+        # test per read)
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' lives on the device (a run on "
+            + "device arrays): hand it out with mojolearn_result_dlpack (a CUDA / ROCm DLPack tensor, no copy), or run "
+            + "on host arrays for host outputs")
     if field.dtype == RESULT_DTYPE_TEXT:
         # a TEXT field (decision (a): get_feature_names_out's names) is copied as stored: its NUL-ended values
         if dst_dtype >= 0 and dst_dtype != RESULT_DTYPE_TEXT:

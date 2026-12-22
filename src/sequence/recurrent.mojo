@@ -38,6 +38,7 @@ from sequence.ops import (
     OP_GEMM_SPLITK,
     OP_MSE,
     OP_OPT,
+    OP_OPT_NEG,
     OPT_ADAGRAD,
     OPT_ADAM,
     OPT_ADAMW,
@@ -545,10 +546,12 @@ def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[
     return (f5, f6, f7)
 
 
-def opt_step[E: Exec](
+def opt_step[E: Exec, NEG: Bool = False](
     mut ex: E, cfg: OptConfig, mut st: OptState, t: Int, lr: Float32,
     P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, n: Int,
 ) raises:
+    """One op_opt launch over n values. NEG (lane w661, task O item 1): torch's `maximize=True`, the compile-time
+    variant OP_OPT_NEG (the gradient negated in the register); the default launches OP_OPT as before."""
     var a = Args()
     a.p0 = P
     a.p1 = Gr
@@ -567,7 +570,10 @@ def opt_step[E: Exec](
     a.f5 = sc[0]
     a.f6 = sc[1]
     a.f7 = sc[2]
-    ex.launch[OP_OPT](a, n)
+    comptime if NEG:
+        ex.launch[OP_OPT_NEG](a, n)
+    else:
+        ex.launch[OP_OPT](a, n)
 
 
 def opt_step_clipped[E: Exec](

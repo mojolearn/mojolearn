@@ -211,7 +211,7 @@
         {"key": "a", "dtype": "F64", "rows": 4, "cols": 0, "data": [0, 2, 3, 2]}
       ],
       "expect": [
-        {"name": "ranks", "values": [1.0, 2.5, 4.0, 2.5], "tolerance": 0}
+        {"name": "ranks", "values": [1.0, 2.5, 4.0, 2.5], "dtype": "F64", "tolerance": 0}
       ]
     },
     {

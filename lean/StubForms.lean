@@ -127,6 +127,42 @@ def main : IO UInt32 := do
     case s!"refusal {word}" do
       let text ← refusal (stub "stub.refuse" #[] #[("kind", .text word)])
       return has text [word, s!"stub refusal of kind {word}"]
+  -- lane w687 (L4; ABI 17): a DLPack tensor's owner: an address of 0 is refused in words; a DLPack NDArray is a
+  -- model's array only (a named value refuses it before any call). (Lean makes no C struct: a tensor's address comes
+  -- from a C producer; the owner's lifetime is the C file's finalizer.)
+  case "a DLPack owner of address 0 is refused" do
+    let refused ← (do let _ ← DLPackTensor.own 0; return false) <|> pure true
+    return refused
+  -- lane w691 (ABI 17): A CPU DLPACK TENSOR IN. `DLPackTensor.lend` (the core's mojolearn_dlpack_lend: no copy) makes
+  -- a kDLCPU tensor over an NDArray's own doubles; given to a function as itself (`NDArray.ofDLPack`, the direct form),
+  -- the stand-in describes it as the core does and records the host array's elements; `free` calls the deleter once
+  -- (stub.lends: one more lent, one more released), a second `free` nothing
+  let lends : IO (Float × Float) := do
+    let v ← stub "stub.lends"
+    let num (x : Value) : Float := match x with
+      | .float f => f
+      | .int i => Float.ofInt i.toInt
+      | _ => -1.0
+    return (num (output v "lent"), num (output v "released"))
+  case "a lent CPU DLPack tensor in: the host array's elements, the deleter once" do
+    let host := NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2]
+    let hostLine := lineOf (← echo #[("a", some host)]) "array a"
+    let (lent0, released0) ← lends
+    let t ← DLPackTensor.lend host
+    let dlLine := lineOf (← echo #[("a", some (NDArray.ofDLPack t))]) "array a"
+    let (lent1, released1) ← lends
+    DLPackTensor.free t
+    DLPackTensor.free t
+    let (lent2, released2) ← lends
+    return has dlLine ["layout=dlpack", "dtype=F64", "shape=2x2", "sum=10"]
+      && has hostLine ["dtype=F64", "shape=2x2", "sum=10"]
+      && lent1 == lent0 + 1 && released1 == released0 && lent2 == lent0 + 1 && released2 == released0 + 1
+  -- lane w701: a lent tensor views a Lean value, so where the core writes the array (`NDArray.fresh`) it is refused
+  case "a lent DLPack tensor is never written in place" do
+    let t ← DLPackTensor.lend (NDArray.ofFloatArray ⟨#[1, 2]⟩ #[2])
+    let refused ← (do let _ ← echo #[("a", some (NDArray.fresh (NDArray.ofDLPack t)))]; return false) <|> pure true
+    DLPackTensor.free t
+    return refused
   -- a refused set_params leaves the state
   case "set_params refused, state unchanged" do
     let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
@@ -163,8 +199,9 @@ def main : IO UInt32 := do
       let _ ← Estimator.make "StubBlock" #[("alpha", .text "refuse")] #[("weights", w)]
       return Value.none)
     return has text ["ValueError"]
-  -- THE SIZING CALL: mojolearn_function_call_form takes no data, so each array's real rank, shape and ELEMENT dtype must
-  -- reach it in its word (a dense array goes by its own dtype word here; a time array as dtype | STRIDED)
+  -- THE SIZING CALL: mojolearn_function_call_form is given the block the call takes, its addresses included (lane w691,
+  -- ABI 17), so each array's real rank, shape and ELEMENT dtype reach it (a dense array goes by its own dtype word here;
+  -- a time array as dtype | STRIDED, the stand-in reading a descriptor's element dtype as the core does)
   let form : IO String := do return textOf (output (← stub "stub.form") "call")
   case "the sizing call carries a bool array's dtype" do
     let _ ← echo #[("a", some (bytesOf .bool [1, 0, 1, 0, 1, 1] #[2, 3]))]

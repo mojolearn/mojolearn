@@ -18,7 +18,7 @@ its rows. ONCE PER STATE (construction) or route question; never per call.
 """
 from core.member_abi import MemberPlan
 from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
-from core.member_families import MEMBER_FAMILY_COUNT, member_family_name
+from core.member_families import MEMBER_FAMILIES_LIMIT, member_family_name
 from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
@@ -41,7 +41,7 @@ comptime MEMBER_ROUTE_KIND_ANY = -2
 def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request this library cannot route, or "" when it can (core/member_route_resolve.mojo's
     words; a unit that cannot be loaded answers its loader's words)."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     var refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:

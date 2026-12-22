@@ -56,26 +56,9 @@ def optimizer_validate_nesterov_dampening(dampening: Float64) raises:
         raise Error("ValueError: mojolearn.SGD: nesterov=True needs momentum > 0 and dampening == 0")
 
 
-def optimizer_parameter_names(kind: Int) -> List[String]:
-    # The public lexical insertion order is part of get_params packing.
-    if kind == 0:
-        return ["accumulation_steps", "dampening", "device", "lr", "lr_schedule", "maximize", "momentum", "nesterov", "numeric_mode", "params", "resident", "weight_decay"]
-    return ["accumulation_steps", "betas", "device", "eps", "lr", "lr_schedule", "maximize", "numeric_mode", "params", "resident", "weight_decay"]
-
-
-def optimizer_parameter_update(kind: Int, key: String) raises:
-    var separator = key.find("__")
-    var head = String(key[byte=0:separator]) if separator >= 0 else String(key)
-    var names = optimizer_parameter_names(kind)
-    var found = False
-    for i in range(len(names)):  # driver-loop: fixed public constructor parameter names
-        if names[i] == head:
-            found = True
-            break
-    if not found:
-        raise Error("ValueError: invalid optimizer parameter '" + head + "'")
-    if separator >= 0:
-        raise Error("TypeError: optimizer nested Python set_params hooks cannot execute; pass a complete native schedule or buffer configuration")
+# (lane w662: `optimizer_parameter_names` / `optimizer_parameter_update`, the old door's set_params key list, which
+# named the removed `lr_schedule`, deleted: no Mojo caller in the tree (rg optimizer_parameter_ under src/ at
+# 39dcd3ae75 finds only these definitions); recoverable at 39dcd3ae75)
 
 
 def optimizer_profile_available(available: Bool, profile: String) raises:

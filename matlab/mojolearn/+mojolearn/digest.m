@@ -2,7 +2,7 @@ function varargout = digest(value, varargin)
 %DIGEST  The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 %   [value] = mojolearn.digest(value, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     value: an array (F32/F64/I32/I64), optional.
+%     value: an array (F32/F64/I32/I64/text), optional.
 %     items: an array (F32/F64/I32/I64/U8), optional, or a cell of them.
 %     structure: The value when it is not an array: one tree of it (with the leaf kinds BYTES, BIGINT, RECORD and OTHER; an ARRAY node is item k of `items`), made its structure text (N, T, F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;, l<n>;, d<n>;, r<hex>;, a<k>;, o<hex>;) by the core; a TEXT is that structure text itself (str|None, default null).
 %   Outputs, in this order: value

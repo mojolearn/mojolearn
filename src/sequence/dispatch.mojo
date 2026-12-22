@@ -23,6 +23,7 @@ from sequence.ops import (
     OP_CE,
     OP_SUM,
     OP_OPT,
+    OP_OPT_NEG,
     OP_FILL,
     OP_COPY,
     OP_SEQ_OUT,
@@ -125,6 +126,7 @@ from sequence.ops import (
     op_mlp_nonfinite,
     op_sum,
     op_opt,
+    op_opt_neg,
     op_fill,
     op_seq_iota,
     op_copy,
@@ -656,6 +658,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_sum(t, a)
     elif OP == OP_OPT:
         op_opt(t, a)
+    elif OP == OP_OPT_NEG:
+        op_opt_neg(t, a)  # lane w661 (task O): maximize=True's compile-time variant
     elif OP == OP_FILL:
         op_fill(t, a)
     elif OP == OP_COPY:

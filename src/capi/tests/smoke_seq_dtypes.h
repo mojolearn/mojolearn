@@ -44,34 +44,53 @@ static int64_t sdt_method(int64_t family, int64_t state, int64_t query, int64_t 
 }
 
 static int64_t sdt_linear(int64_t family, int64_t state, int64_t units) {
-    const char *k[1] = {"units"};
+    const char *k[1] = {"out_features"};  /* lane w640: PyTorch's name (was units) */
     int64_t kk[1] = {MOJOLEARN_VALUE_INT};
     double nn[1] = {(double)units};
     int64_t ii[1] = {units};
     return sdt_method(family, state, SDT_Q_LINEAR, 1, k, kk, nn, ii, NULL);
 }
 
-/* compile(loss=loss, optimizer=optimizer, lr=0.01) */
-static int64_t sdt_compile(int64_t family, int64_t state, const char *loss, const char *optimizer) {
-    const char *k[3] = {"loss", "optimizer", "lr"};
-    int64_t kk[3] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT};
-    double nn[3] = {0, 0, 0.01};
-    int64_t ii[3] = {0, 0, 0};
-    const char *tx[3] = {loss, optimizer, NULL};
-    return sdt_method(family, state, SDT_Q_COMPILE, 3, k, kk, nn, ii, tx);
+/* configure(<loss_class>(), <optimizer_class>(lr=0.01[, eps=eps])) (lane w690: lane w650's object form; was
+   compile(loss=<name>, optimizer=<name>, lr=0.01[, eps=eps]), whose string tables are gone): the loss and the
+   optimizer made by name, handed over by handle, freed after the call (configure reads their words once); eps < 0:
+   the optimizer's default */
+static int64_t sdt_configure(int64_t family, int64_t state, const char *loss_class, const char *optimizer_class,
+                             double eps) {
+    int64_t lf = -1, loss = 0, of = -1, opt = 0;
+    int64_t rc = mojolearn_estimator_new_named(loss_class, 0, NULL, NULL, NULL, NULL, NULL, NULL, &lf, &loss);
+    if (rc != 0) return rc;
+    const char *ok[2] = {"lr", "eps"};
+    int64_t okk[2] = {MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT};
+    double onn[2] = {0.01, eps};
+    int64_t oii[2] = {0, 0};
+    rc = mojolearn_estimator_new_named(optimizer_class, eps < 0 ? 1 : 2, ok, okk, onn, oii, NULL, NULL, &of, &opt);
+    if (rc != 0) {
+        mojolearn_member_free(lf, loss);
+        return rc;
+    }
+    const char *k[2] = {"loss", "optimizer"};
+    int64_t kk[2] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_ESTIMATOR};
+    double nn[2] = {0, 0};
+    int64_t ii[2] = {loss, opt};
+    rc = sdt_method(family, state, SDT_Q_COMPILE, 2, k, kk, nn, ii, NULL);
+    mojolearn_member_free(of, opt);
+    mojolearn_member_free(lf, loss);
+    return rc;
 }
 
-/* compile(loss, optimizer, lr=0.01, eps=eps) (lane rt4-neural: a float16 model's Adam takes an eps a float16 word
-   holds; torch.optim.Adam's default 1e-8 rounds to 0 in float16, so a parameter whose gradient (or its square)
-   rounds to 0 steps by 0 / 0 or m / 0, as PyTorch's model.half() with Adam does: sequence/seq_wide.mojo
+/* configure(<loss_class>(), <optimizer_class>(lr=0.01)) */
+static int64_t sdt_compile(int64_t family, int64_t state, const char *loss_class, const char *optimizer_class) {
+    return sdt_configure(family, state, loss_class, optimizer_class, -1.0);
+}
+
+/* configure(<loss_class>(), <optimizer_class>(lr=0.01, eps=eps)) (lane rt4-neural: a float16 model's Adam takes an eps
+   a float16 word holds; torch.optim.Adam's default 1e-8 rounds to 0 in float16, so a parameter whose gradient (or its
+   square) rounds to 0 steps by 0 / 0 or m / 0, as PyTorch's model.half() with Adam does: sequence/seq_wide.mojo
    `_opt_body`, "each tensor op rounded to the storage type") */
-static int64_t sdt_compile_eps(int64_t family, int64_t state, const char *loss, const char *optimizer, double eps) {
-    const char *k[4] = {"loss", "optimizer", "lr", "eps"};
-    int64_t kk[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT};
-    double nn[4] = {0, 0, 0.01, eps};
-    int64_t ii[4] = {0, 0, 0, 0};
-    const char *tx[4] = {loss, optimizer, NULL, NULL};
-    return sdt_method(family, state, SDT_Q_COMPILE, 4, k, kk, nn, ii, tx);
+static int64_t sdt_compile_eps(int64_t family, int64_t state, const char *loss_class, const char *optimizer_class,
+                               double eps) {
+    return sdt_configure(family, state, loss_class, optimizer_class, eps);
 }
 
 /* to(dtype=dtype) */
@@ -105,7 +124,7 @@ static void sdt_convert_case(void) {
     int64_t f = -1, s = 0;
     OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
     OK(sdt_linear(f, s, 1));
-    OK(sdt_compile(f, s, "mse", "sgd"));
+    OK(sdt_compile(f, s, "MSELoss", "SGD"));
     OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     float p32[SDT_D + 1];
     int64_t r = 0, c = 0, t = -1;
@@ -159,7 +178,7 @@ static void sdt_fit_case(void) {
         OK(sdt_linear(fams[m], states[m], 8));
         OK(sdt_method(fams[m], states[m], SDT_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
         OK(sdt_linear(fams[m], states[m], 1));
-        OK(sdt_compile(fams[m], states[m], "mse", "adam"));
+        OK(sdt_compile(fams[m], states[m], "MSELoss", "Adam"));
         OK(sdt_to(fams[m], states[m], "float64"));
         OK(sdt_fit(fams[m], states[m], MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
     }
@@ -191,7 +210,7 @@ static void sdt_fit_case(void) {
     OK(sdt_linear(f, s, 2));
     /* lane rt4-neural (smoke 3347bc5613: loss_curve_ nan from epoch 0, predict_proba 0xFE00 NaNs): Adam's default eps
        1e-8 is 0 in float16 (PyTorch's half Adam NaNs the same way); 1e-4 is a float16 word */
-    OK(sdt_compile_eps(f, s, "cross_entropy", "adam", 1e-4));
+    OK(sdt_compile_eps(f, s, "CrossEntropyLoss", "Adam", 1e-4));
     OK(sdt_to(f, s, "float16"));
     OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32));
     /* lane rt3 (smoke a81d6963ca: every row's float16 predict_proba was two 0xFE00 NaNs, the labels 0 / 1): this

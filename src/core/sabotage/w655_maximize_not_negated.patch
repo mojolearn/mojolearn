@@ -1,0 +1,12 @@
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -985,8 +985,8 @@
+     var kind = a.i0
+     var p = ld(a.p0, t)
+     var g = ld(a.p1, t)
+     comptime if NEG:
+-        g = maximize_negate(g)
++        g = ld(a.p1, t)  # SABOTAGE w655-maximize-not-negated: op_opt_neg steps on +g (RMSprop / Adagrad / Adamax / NAdam maximize=True)
+     var lr = a.f0
+     var wd = a.f4
+     if kind == OPT_SGD:

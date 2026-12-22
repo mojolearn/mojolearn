@@ -256,7 +256,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
     # offered); lane thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it)
     # (lane behind-c-a, E4: no `follows` argument: the core answers a following dtype, mojolearn_function_call_form)
-    assert ('static const detail::FunctionTable table("chem.fp", {}, '
+    assert ('static const detail::FunctionTable table("chem.fp", '
             '{{"edges", false, false, 0, "", true, false}, '
             '{"n_bins", false, false, 0, "", false, true}') in text
     assert '"float"' not in text
@@ -285,7 +285,8 @@ def test_tree_filled_digest_has_an_array_and_a_tree_overload():
     text = cpp.functions_hpp(manifest([], functions=[d]), top, {"mojolearn": top})
     assert "digest_value(const Input &value, const Keywords &keywords = Keywords())" in text
     assert "digest_value(const Value &value, const Keywords &keywords = Keywords())" in text
-    assert "value.dtype() != MOJOLEARN_DTYPE_I64) {" in text
+    # (lane w669: a TEXT array, a list of str, is the source's own path too: the core's text digest)
+    assert "value.dtype() != MOJOLEARN_DTYPE_I64 && value.dtype() != MOJOLEARN_DTYPE_TEXT) {" in text
     assert "        return digest_value(Value::array_item(value), keywords);" in text
     # thin2-g1: the TREE overload is declared at namespace scope before the array overload (no block-scope declaration)
     declared = "inline AnyArray digest_value(const Value &, const Keywords &);"
@@ -311,6 +312,40 @@ def test_round2_state_family_and_handle_family():
     assert '{"estimator", true, false, 0, "", false, false}' in text
     assert '{"fam", false, false, 0, "", false, true}' in text
     assert '{"cv", false, true, 7, "cv", false, false}' in text
+
+
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata answered an empty vector and the state was never owned): ONE state
+    # as the core's [family, handle] words is the one-row (family, handle) form, taken as models of their classes
+    text = _fn_text([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "entry": True,
+                      "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData"}])
+    assert 'static const detail::FunctionTable table("m.f", {{"adata", true, false, 0, "", false, false}});' in text
+    # audit w632a: ONE state returns the model itself (a vector of one was not what a user writes): of the declared
+    # class when estimators.hpp writes it, else the generic Estimator; never the vector of take_models
+    assert "inline Estimator f(const Input &a, const Keywords &keywords = Keywords()) {" in text
+    assert 'return answer.take_model<Estimator>("adata");' in text
+    assert "take_models" not in text
+    assert '#include "estimators.hpp"' in text
+    cpp.CLASSES["SingleCellData"] = "SingleCellData"
+    try:
+        typed = _fn_text([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "entry": True,
+                           "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData"}])
+    finally:
+        cpp.CLASSES.clear()
+    assert "inline ::mojolearn::SingleCellData f(const Input &a, const Keywords &keywords = Keywords()) {" in typed
+    assert 'return answer.take_model<::mojolearn::SingleCellData>("adata");' in typed
+
+
+def test_the_runtime_takes_one_state_as_a_model_of_its_class():
+    # audit w632a: Outputs::take_model<M> moves the one Adopted out of the entry (its slot 0: the entry frees nothing)
+    # and makes M of it; no single state is refused in words
+    runtime = (Path(__file__).resolve().parents[2] / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text()
+    assert "    template <class M>\n    M take_model(std::string_view name);" in runtime
+    body = runtime[runtime.index("M Outputs::take_model(std::string_view name) {"):]
+    body = body[:body.index("\n}\n")]
+    assert "detail::Adopted adopted = std::move((*found->states)[0]);" in body
+    assert "return M(std::move(adopted));" in body
+    assert "holds no single new state" in body
 
 
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
@@ -735,3 +770,111 @@ def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
     assert len(builds) >= len(callers), builds
     for b in builds:
         assert b.split(",")[-1].strip() == "keywords", "an ArrayBlock built without the caller's keywords: %s" % b
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=[], outputs=[
+            {"name": "X", "kind": "array", "dtype": "F64", "shape": "[n,d]"},
+            {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(methods, params=[{"name": "layers", "value": "list|None", "default": None, "doc": "L.",
+                                       "keyword_only": False}], **kw)
+
+
+def test_a_varargs_class_takes_its_items_as_the_constructors_arguments():
+    """Lane w664a (lane w664's varargs_constructors): the class-level "varargs" gives the initializer-list and the
+    variadic constructors, both the plain constructor's one C call (detail::with_items sets the list field); a class
+    without it (the same first list, Pipeline's form) gets exactly its old text: the two new lines are the only
+    difference."""
+    with_ = header(_listed())
+    assert ('explicit Toy(std::initializer_list<Nested> items, Params params = Params()) : Model("Toy", '
+            'detail::with_items(params, params.layers, items, "Toy", "layers").pack())') in with_
+    assert ("template <class First, class... Rest, std::enable_if_t<detail::varargs_items_v<Toy, First, Rest...>, "
+            "int> = 0>") in with_
+    assert "explicit Toy(const First &first, const Rest &...rest) : Toy({Nested(first), Nested(rest)...})" in with_
+    without = header(_listed(varargs=False))
+    assert "std::initializer_list<Nested> items" not in without and "detail::varargs_items_v" not in without
+    assert [x for x in with_.splitlines() if "std::initializer_list<Nested> items" not in x
+            and "detail::varargs_items_v" not in x] == without.splitlines()
+
+
+def test_sequence_of_gives_size_and_at_over_the_methods_answer():
+    """Lane w664a: the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) / model[i] as C++'s
+    protocol idiom, size() and at(i), each one call of that method; no "sequence_of": no such member."""
+    text = header(_listed(sequence=True))
+    assert "std::int64_t size() { return static_cast<std::int64_t>(layers().size()); }" in text
+    assert "NestedValue at(std::int64_t i) { return layers().take_nested(std::to_string(i)); }" in text
+    plain = header(dict(_listed(sequence=True), sequence_of=None))
+    assert "Outputs layers(" in plain and "NestedValue at(std::int64_t i)" not in plain
+
+
+def test_another_operation_returning_the_model_returns_it():
+    # lane w620c (a parity defect: C++ left out every method of another operation that returns the model, Python's
+    # `return self`, 141 header lines): its one call_result, then the model
+    m = method("partial_reset", op="TRANSFORM", form="self", query=0)
+    assert cpp.method_form(estimator([fit(), m]), m) == ("self_call", None)
+    text = header(estimator([fit(), m]))
+    assert "Toy &partial_reset(" in text and "(void)call_result(" in text and "return *this;" in text
+
+
+def test_a_required_in_place_array_is_the_callers_own():
+    # lane w620c (a parity defect: clip_grad_norm_ was left out of C++, "the C++ runtime passes arrays read-only"):
+    # a required in-place array is offered, the caller's own array written by the core; an optional one (an out=) is
+    # still not taken (the answer comes back)
+    assert cpp.function_reason({"arrays": [{"name": "grads", "inplace": True}]}) is None
+    assert cpp.function_reason({"arrays": [{"name": "out", "inplace": True, "optional": True}]}) is None
+
+
+def test_result_attribute_is_one_attribute_result_read():
+    # lane w646 (method parity): a RESULT attribute (a search's cv_results_, a meta-estimator's estimator_) is offered as
+    # ONE Model::attribute_result read (Outputs, its fields by name, the fitted models it holds taken by take_models),
+    # as Go's Model.AttributeResult; it was LEFT ("no C++ reader of its fields here yet"). A RESULT attribute that is
+    # also "state" keeps the state form (new models the caller owns).
+    attrs = [{"name": "cv_results_", "result": True, "dtype": "F64", "shape": "scalar", "rank": 0, "doc": "C."},
+             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."},
+             # (lane w646b audit: an existing form beside the new one keeps its exact text)
+             {"name": "block_", "dtype_from_block": True, "doc": "B."}]
+    text = header(estimator([fit()], attrs))
+    assert 'Outputs::Entry block_() { return stored_attribute("block_"); }' in text
+    assert 'Outputs cv_results_() { return attribute_result("cv_results_"); }' in text
+    assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
+    assert "no C++ reader of its fields" not in text
+
+
+def test_estimator_dtype_and_byte_string_attributes_are_offered():
+    # lane w660 (method parity, docs/plans/method_parity_2026-12-23.tsv row 36; were LEFT "dtype ESTIMATOR has no C++
+    # element type" and "a list of byte strings split by a lengths block the manifest names no reader of"): an
+    # ESTIMATOR attribute of rank 0 is its one model (Model::estimator_attribute, Go's attributeEstimator), a ragged
+    # byte-string list one byte vector per item (Model::byte_items_attribute, Go's attributeByteItems). Existing forms
+    # beside them keep their exact text: a state attribute, a plain U8 bytes attribute, a float matrix.
+    attrs = [{"name": "lr_schedule", "shape": "scalar", "rank": 0, "dtype": "ESTIMATOR", "doc": "S."},
+             {"name": "tokens", "shape": "[n]", "rank": 1, "dtype": "U8", "doc": "T.", "ragged_lengths": True},
+             {"name": "best_estimator_", "result": True, "state": True, "dtype": "I64", "doc": "B."},
+             {"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32", "doc": "C."}]
+    text = header(estimator([fit()], attrs))
+    assert 'std::optional<Estimator> lr_schedule() { return estimator_attribute("lr_schedule"); }' in text
+    assert 'std::vector<std::vector<std::uint8_t>> tokens() { return byte_items_attribute("tokens"); }' in text
+    assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
+    assert "has no C++ element type" not in text and "names no reader of" not in text
+    runtime = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text(encoding="utf-8")
+    assert "inline std::optional<Estimator> Model::estimator_attribute(const char *name) {" in runtime
+    assert "std::vector<std::vector<std::uint8_t>> byte_items_attribute(const char *name) {" in runtime
+
+
+def test_weighted_rows_method_takes_the_result_form():
+    # lane w646b (method parity; was LEFT "takes sample_weight for a rows output (mojolearn_member_call reads weights
+    # for SCORE only)", AdaBoost's staged_score): the call that carries the weights is mojolearn_member_call_named,
+    # Model::call_result; an unweighted rows method keeps its sized rows form
+    inputs = [{"name": "X", "shape": "[n,d]"}, {"name": "y", "shape": "[n]"},
+              {"name": "sample_weight", "shape": "[n]", "optional": True}]
+    staged = method("staged_score", inputs=inputs, query=46)
+    assert cpp.method_form(estimator([fit()]), staged) == ("result", None)
+    assert cpp.method_form(estimator([fit()]), method("predict")) == ("rows", None)
+    text = header(estimator([fit(), staged]))
+    assert "sample_weight for a rows output" not in text

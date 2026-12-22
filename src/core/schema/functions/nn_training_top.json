@@ -6,8 +6,9 @@
     {
       "name": "clip_grad_norm_",
       "unknown_text": "TypeError: mojolearn.clip_grad_norm_: unexpected keyword {key}=. This surface takes only its documented parameters; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true",
-      "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.",
-      "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "numeric_mode", "*", "device", "foreach"],
+      "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.",
+      "note": "lane w642 (PyTorch alignment N4): torch's positional order (foreach fifth) and default error_if_nonfinite=False; numeric_mode and device keyword-only, Mojolearn's own",
+      "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "foreach", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 9, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -17,7 +18,7 @@
       "params": [
         {"name": "max_norm", "type": "number", "default": null, "required": true, "text_read": "float", "pack": {"float": 2}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Maximum total norm; must be > 0."},
         {"name": "norm_type", "type": "number", "default": 2.0, "text_read": "float", "pack": {"float": 3}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Only 2.0 is supported; any other value is refused by name."},
-        {"name": "error_if_nonfinite", "type": "truthy", "default": true, "pack": {"int": 51}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "Only True is supported: a non-finite total norm always raises."},
+        {"name": "error_if_nonfinite", "type": "truthy", "default": false, "pack": {"int": 51}, "kind_texts": ["", "", "", "", ""], "stage": "fit_data", "value": "bool", "doc": "True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
         {"name": "foreach", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "TypeError: mojolearn.clip_grad_norm_: foreach= is REFUSED BY NAME -- an EXECUTION knob. Adam here is ONE launch over the whole flat buffer and SGD is one launch per tensor, because SGD carries a per-tensor flag; the choice is the profile's and not the caller's", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None|bool|int|float|str", "note": "lane nn-gaps2: torch.nn.utils.clip_grad_norm_'s foreach, refused in the old door's words (training/optimizer_config.mojo optimizer_keyword_refusal; e8b04101e1^ bindings/optimizer_public_door.mojo:1115 refuse_kwargs(kwargs, \"clip_grad_norm_\"))", "doc": "Must be None: the clip is one fixed launch plan."}
@@ -58,7 +59,7 @@
     {
       "name": "layer_norm_forward",
       "doc": "Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.",
-      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 16, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -79,7 +80,7 @@
     {
       "name": "layer_norm_backward",
       "doc": "Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias.",
-      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "numeric_mode", "*", "device"],
+      "signature": ["dy", "x", "normalized_shape", "weight", "bias", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 17, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,

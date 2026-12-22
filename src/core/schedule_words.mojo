@@ -10,12 +10,5 @@ Words and compares only; once per construction."""
 #: whose low word spells "NONE" (0x4E4F4E45), so a caller's own NaN (0x7FF8000000000000 from Python) stays a NaN
 comptime SCHEMA_NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 
-
-def optimizer_schedule_config_kind(name: String) raises -> Int:
-    if name == "constant":
-        return 0
-    if name == "linear":
-        return 1
-    if name == "cosine":
-        return 2
-    raise Error("KeyError: unknown native schedule kind")
+# (lane w662: `optimizer_schedule_config_kind`, a schedule config's kind name for from_config, deleted with
+# from_config and its record; recoverable at 39dcd3ae75)

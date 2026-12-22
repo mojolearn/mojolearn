@@ -10,10 +10,10 @@ index 43c0e4ce58..8147f56e0c 100644
  from sequence.exec_trait import Exec
  from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
  from sequence.fit_loop_words import fit_loop_publish
-@@ -1136,6 +1137,8 @@ def _model_forward_v2[E: Exec](
-                                  groups)
+@@ -2083,6 +2084,8 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
              else:
-                 h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups)
+                 h = rankn_conv1d(tape, ex, h, w3, None, spec.xargs[xa + 2], spec.xargs[xa + 3], groups,
+                                  conv_dilation(spec, i))
 +            comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (sab-arms-67): the conv1d layer's output doubled, GPU bindings only
 +                h = tape.scale(ex, h, Float32(2))  # SABOTAGE coverage (sab-arms-67): twice the convolution
          elif k == LAYER_MAXPOOL1D:

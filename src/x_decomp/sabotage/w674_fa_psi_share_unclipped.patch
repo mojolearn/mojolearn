@@ -1,0 +1,26 @@
+diff --git a/x_decomp/fa_em.mojo b/x_decomp/fa_em.mojo
+--- a/x_decomp/fa_em.mojo
++++ b/x_decomp/fa_em.mojo
+@@ -137,7 +137,8 @@
+         var dfull = Vfull.r
+         var keep = fa_mask(nc, dfull, True)
+         var drop = fa_mask(nc, dfull, False)
+-        var wts = k.ew2(OP_ADD, k.ew2(OP_MUL, k.ew1(OP_MINS, s2, 1.0), keep), k.ew2(OP_MUL, s2, drop))
++        # SABOTAGE (w674-fa-psi-share-unclipped): a kept component's weight is s^2, not min(s^2, 1): psi loses no explained variance (the host column's EM)
++        var wts = k.ew2(OP_ADD, k.ew2(OP_MUL, s2, keep), k.ew2(OP_MUL, s2, drop))
+         var share = k.mm(wts, k.ew1(OP_SQ, Vfull, 0.0), False, False)
+         psi = k.ew1(OP_MAXS, k.ew2(OP_MUL, k.ew1(OP_SQ, sqrt_psi, 0.0), share), FA_SMALL)
+     loop = fit_loop_stop(loop_start, it)
+diff --git a/x_decomp/fa_em_dev.mojo b/x_decomp/fa_em_dev.mojo
+--- a/x_decomp/fa_em_dev.mojo
++++ b/x_decomp/fa_em_dev.mojo
+@@ -90,7 +90,8 @@
+         if (ll - old_ll) < a.tol:
+             break
+         old_ll = ll
+-        var wts = k.ew2(OP_ADD, k.ew2(OP_MUL, k.ew1(OP_MINS, s2, 1.0), keep), k.ew2(OP_MUL, s2, drop))
++        # SABOTAGE (w674-fa-psi-share-unclipped): a kept component's weight is s^2, not min(s^2, 1): psi loses no explained variance (the device column's EM)
++        var wts = k.ew2(OP_ADD, k.ew2(OP_MUL, s2, keep), k.ew2(OP_MUL, s2, drop))
+         var share = k.mm(wts, k.ew1(OP_SQ, Vfull, 0.0), False, False)
+         psi = k.ew1(OP_MAXS, k.ew2(OP_MUL, k.ew1(OP_SQ, sqrt_psi, 0.0), share), FA_SMALL)
+     k.sync()

@@ -2281,12 +2281,14 @@ class OursLM(Ours):
 
 def fast_bf16_capability():
     """Read the loaded core library's capability without submitting GPU work (2026-12-08, lane old-python-tools:
-    asked of the library through the adapter, `numeric_mode()` and `linalg_fast.has_bf16()`; the old
-    package's binding readback and its private _linalg_impl loader are gone with its doors)."""
+    asked of the library through the adapter, `numeric_mode()` and `linalg.profile()`'s field has_bf16, which was
+    `linalg_fast.has_bf16()` until lane w641, 2026-12-23; the old package's binding readback and its private
+    _linalg_impl loader are gone with its doors)."""
     ml = _ours_module()
-    linalg, fast = ml.linalg, getattr(ml, "linalg_fast", None)
+    linalg = ml.linalg
     mode = ml.numeric_mode()  # the library's one mode (linalg.numeric_mode was deleted: NO_DUPLICATES T7)
-    enabled = bool(fast.has_bf16()) if fast is not None and hasattr(fast, "has_bf16") else False
+    profile = linalg.profile() if hasattr(linalg, "profile") else None
+    enabled = bool(getattr(profile, "has_bf16", 0)) if profile is not None else False
     # the public entry points a FAST bf16 race calls must all be served
     aliases = {name: callable(getattr(linalg, name, None)) for name in ("matmul_bf16", "to_bf16", "from_bf16")}
     supported = mode == "fast" and enabled and all(aliases.values())
@@ -2523,6 +2525,19 @@ TAPE_LOSS = "bce_with_logits"
 FIT_PREDICT_CHUNK = 65536
 
 
+def _configure_bce_adam(ml, model, kw):
+    """The two Sequential fit lanes' BCE-with-logits / Adam settings `kw` given to `model.configure` as 0.9.2 takes them
+    (lane w650: loss and optimizer objects, no scheduler for the constant rate; lane w701: this tool still passed the
+    names, which 0.9.2 refuses), or to `compile` on an older wheel this tool also times. Once per model, outside the
+    clock."""
+    if getattr(model, "configure", None) is None:
+        return model.compile(**kw)
+    return model.configure(ml.nn.BCEWithLogitsLoss(),
+                           ml.optim.Adam(lr=kw["lr"], betas=(kw["beta1"], kw["beta2"]), eps=kw["eps"],
+                                         weight_decay=kw["weight_decay"]),
+                           tol=kw["tol"], n_iter_no_change=kw["n_iter_no_change"])
+
+
 def _ours_sequential(ml, lane):
     """A Sequential fit lane's network through the public mojolearn.Sequential: linear(h), relu, ...,
     linear(1) (Sequential.linear takes the output width; the input width comes from X at fit), compiled with
@@ -2547,9 +2562,9 @@ def _ours_sequential(ml, lane):
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
     try:
-        model.compile(**accepted)
+        _configure_bce_adam(ml, model, accepted)
     except TypeError as exc:
-        raise RuntimeError("REFUSED: %s: mojolearn.Sequential.compile does not take the lane's explicit Adam "
+        raise RuntimeError("REFUSED: %s: mojolearn.Sequential.configure does not take the lane's explicit Adam "
                            "settings %s (%r); every work setting is passed on every arm" % (lane, sorted(accepted), exc))
     return model, accepted
 
@@ -2589,7 +2604,7 @@ def _ours_seqfit(ml, lane, d):
     accepted = dict(loss="bce_with_logits", optimizer="adam", lr=FIT_ADAM["lr"], beta1=FIT_ADAM["betas"][0],
                     beta2=FIT_ADAM["betas"][1], eps=FIT_ADAM["eps"], weight_decay=FIT_ADAM["weight_decay"],
                     schedule="constant", tol=0.0, n_iter_no_change=0)
-    model.compile(**accepted)
+    _configure_bce_adam(ml, model, accepted)
     return model, accepted
 
 

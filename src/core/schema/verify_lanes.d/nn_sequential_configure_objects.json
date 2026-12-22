@@ -1,0 +1,102 @@
+{"source": "lane w650 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6, decisions T2 + T4): Sequential.configure takes a loss object of mojolearn.nn, an optimizer object made without parameters and a schedule object; their words are read once into the compile words the fit has always read (autograd/sequential_compile_admit.mojo `seq_configure_options`). THE SAME BITS: the old string form's verify tests (G8, G6a, G6b, G10, the member cases) are rewritten into the object form by tools/ops/once/configure_objects_rewrite.py with the equivalent arguments and keep judging their digests against the references recorded from the old form, so a digest that moves is a defect of the rewrite or of the reading, never a re-record. THE ANSWERS: each lane here loads W = [[0.5, -1.0]] into one linear layer of 1 output over 2 inputs without bias (torch's (out, in) layout): the predictions of X = [[1, 2], [3, 0]] are [-1.5, 1.5] and, with y = [[0.5], [1.0]], the residuals r = pred - y are [-2.0, 0.5]; the loss is worked by hand from torch's formulas (PyTorch 2.14.1 torch/nn/functional.py mse_loss, l1_loss, huber_loss, smooth_l1_loss), exact in float32, and judged with atol 0. Fault arm: core/sabotage/w650_loss_reduction_dropped.patch (the loss object's reduction word not read: mse-sum answers 2.125 and l1-sum 1.25, WRONG; tools/identity_lanes/native_faults.checks block coverage-c-w650, driver capi/tests/verify_lane_faults.mojo test_sequential_configure_objects).",
+ "lanes": [
+  {"lane": "identity.sequential-configure-objects.mse-sum", "profile": "identity",
+   "note": "nn.MSELoss(reduction='sum') with optim.SGD(lr=0.25): evaluate answers r^2 summed, 4.0 + 0.25 = 4.25 (the mean, 2.125, is what a reduction word not read gives). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "values": [{"key": "reduction", "kind": "str", "text": "sum"}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [4.25], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.huber-delta", "profile": "identity",
+   "note": "nn.HuberLoss(delta=0.5): |r| = 2 > delta gives delta (|r| - delta / 2) = 0.875, |r| = 0.5 = delta gives r^2 / 2 = 0.125; the mean 0.5 (delta 1.0 would give 0.8125). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "HuberLoss", "values": [{"key": "delta", "kind": "float", "number": 0.5}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [0.5], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.smooth-l1-beta", "profile": "identity",
+   "note": "nn.SmoothL1Loss(beta=2.0): |r| = 2 is not < beta, so |r| - beta / 2 = 1.0; |r| = 0.5 gives r^2 / (2 beta) = 0.0625; the mean 0.53125. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "SmoothL1Loss", "values": [{"key": "beta", "kind": "float", "number": 2.0}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [0.53125], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.l1-sum", "profile": "identity",
+   "note": "nn.L1Loss(reduction='sum'): |r| summed, 2.0 + 0.5 = 2.5 (the mean 1.25). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "L1Loss", "values": [{"key": "reduction", "kind": "str", "text": "sum"}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [2.5], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.mse-size-average-false", "profile": "identity",
+   "note": "audit w673: nn.MSELoss(size_average=False), PyTorch's deprecated spelling, read as torch/nn/_reduction.py legacy_get_string reads it (reduce None counts as True, size_average False: 'sum'): r^2 summed, 4.0 + 0.25 = 4.25 (the mean, 2.125, is what a legacy pair not read gives, and what the reduction word not read gives). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "values": [{"key": "size_average", "kind": "bool", "integer": 0}], "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]}
+   ],
+   "expect": [{"values": [4.25], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.sgd-step", "profile": "identity",
+   "note": "nn.MSELoss() with optim.SGD(lr=0.25), one train_step: the gradient of the mean (2 / 2) sum_i r_i x_i = [-0.5, -4.0], so W' = W - 0.25 grad = [0.625, 0.0] (torch/optim/sgd.py _single_tensor_sgd); the model's state_dict answers it. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "as": "$loss"},
+     {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [0.625, 0.0], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.radam-step", "profile": "identity",
+   "note": "lane w701: the sgd-step lane's model and batch with optim.RAdam(lr=0.25, betas=(0.5, 0.75)), one train_step: grad = [-0.5, -4.0]; rho_inf = 2 / (1 - 0.75) - 1 = 7 and rho_1 = 7 - 2 x 0.75 / 0.25 = 1 <= 5, so the step is not rectified: W' = W - lr (0.5 grad) / (1 - 0.5) = W - 0.25 grad = [0.625, 0.0], exact in float32 (torch/optim/radam.py _single_tensor_radam). Adam's step would be W + 0.25 = [0.75, -0.75]. Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "as": "$loss"},
+     {"make": "RAdam", "values": [{"key": "lr", "kind": "float", "number": 0.25}, {"key": "betas", "kind": "numbers", "tuple": [0.5, 0.75]}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [0.625, 0.0], "atol": 0}]},
+  {"lane": "identity.sequential-configure-objects.adadelta-step", "profile": "identity",
+   "note": "lane w701: the same step with optim.Adadelta(lr=0.5, rho=0.75, eps=2.25): square_avg = 0.25 grad^2 = [0.0625, 4], delta = sqrt(0 + 2.25) / sqrt(square_avg + 2.25) grad = [1.5 / sqrt(2.3125) x -0.5, 1.5 / 2.5 x -4] = [-0.4931969619, -2.4], W' = W - 0.5 delta = [0.7465984810, 0.2] (torch/optim/adadelta.py _single_tensor_adadelta). Tamper: X's first word.",
+   "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+   "calls": [
+     {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": "MSELoss", "as": "$loss"},
+     {"make": "Adadelta", "values": [{"key": "lr", "kind": "float", "number": 0.5}, {"key": "rho", "kind": "float", "number": 0.75}, {"key": "eps", "kind": "float", "number": 2.25}], "as": "$opt"},
+     {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "on": 0, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1.0]}]},
+     {"method": "state_dict", "on": 0, "digest": true}
+   ],
+   "expect": [{"values": [0.7465984810, 0.2], "atol": 5e-7}]}
+ ]}

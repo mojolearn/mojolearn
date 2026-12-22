@@ -120,6 +120,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
+from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
@@ -269,7 +270,8 @@ from core.outlier_label_decode import outlier_label_given, outlier_decode_labels
 from core.member_schema_text import schema_float_repr, schema_param_index
 # lane w55-schema-tables (2026-12-13): the count, and each estimator's family and kind WITHOUT decoding it, from the
 # index (a scan of the table that decoded every estimator would, in a split library, ask every unit for its rows)
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_family_at, schema_kind_at
+# (lane w622-untangle-hubs: from the directory, core/member_schema_directory_source.mojo: no list compiled here)
+from core.member_schema_directory_source import schema_directory
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
 from core.member_sequence_steps import (
@@ -278,7 +280,7 @@ from core.member_sequence_steps import (
 )
 from core.device_route import DEVICE_INSTALL
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
-from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr
+from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
@@ -289,14 +291,10 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included (lane untangle-front:
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
-from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
+from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
-from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
-from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-# lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
-# unit's entry in a split build); the schedule's from_config device too (lane core10: was a direct import of
-# training/schedule_schema.mojo, the one rule-a layering edge)
-from core.seam_nn_optim import seam_optim_device_set, seam_schedule_config_device_put
+# (lane w662: core/seam_nn_optim.mojo, the optimizer's device word and the schedules' from_config device, removed
+# with lr_schedule and from_config; the NN_OPTIM / NN_SCHEDULE family words it needed with it)
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
 from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
@@ -1167,6 +1165,15 @@ def member_host_fit_checks(record: MemberSchemaRecord, operation: Int) raises:
         _stage_checks(record, e, named_read, e, no_keywords, False, stages[s], at)
 
 
+def _warm_start_given(keys: List[String], values: List[SchemaValue]) -> Bool:
+    """The named values set warm_start=True (lane w694: decision (p)'s forget point of a warm refit). The default,
+    False, is never a named value that is True."""
+    for k in range(len(keys)):  # small-loop(the caller's named values, once per construction)
+        if keys[k] == "warm_start" and (values[k].kind == SCHEMA_VALUE_BOOL or values[k].kind == SCHEMA_VALUE_INT):
+            return values[k].integer != 0
+    return False
+
+
 def _precomputed(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
     """The estimator's affinity / metric / kernel is 'precomputed' (given; spec C30's Spectral and OneClassSVM
     rows: X is then a square matrix). A default of 'precomputed' is read too."""
@@ -1275,6 +1282,8 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
             all_one = all_one and weights[c] == 1.0
         # the table's writes: core/member_plan_cw.mojo `member_plan_cw_option_table`, the nested fit's same body
         # (core-owed-d: was a second copy here)
+        # (lane w652) a tree given monotonic_cst on more than two classes: scikit-learn's refusal before the table
+        member_plan_cw_monotonic_refuse(e.family, options, 1, count)
         member_plan_cw_option_table(options, p.index, weights, all_one)
         return
 
@@ -1306,6 +1315,8 @@ def _class_weight_tables_multi(e: SchemaEstimator, readv: SchemaGiven, fit_class
         var total = 0
         for o in range(len(counts)):  # small-loop(the outputs)
             total += counts[o]
+        # (lane w652) a tree given monotonic_cst on several outputs: scikit-learn's refusal before the tables
+        member_plan_cw_monotonic_refuse(e.family, options, len(counts), total)
         var at = p.index + 1
         while len(options) < at + 2 + total:  # small-loop(the tables' option words, once per fit)
             options.append(0.0)
@@ -2943,10 +2954,11 @@ def member_host_no_method(record: MemberSchemaRecord, operation: Int, query: Int
     var shown = record.user_class()
     var name = String("")
     var step = -1
+    var d = schema_directory()  # lane w622: once, before the walk (refusal path only; the walk reads its digits)
     while query >= 0 and step <= 1 and name.byte_length() == 0:  # small-loop(the two directions)
         var i = record.index + step
-        while i >= 0 and i < SCHEMA_ESTIMATOR_COUNT:  # small-loop(the family's classes beside this one: a dozen)
-            if schema_family_at(i) != e.family:  # the index's word: the neighbour of another family is not decoded
+        while i >= 0 and i < d.count:  # small-loop(the family's classes beside this one: a dozen)
+            if d.family_at(i) != e.family:  # the directory's word: the neighbour of another family is not decoded
                 break
             name = _method_name_of(schema_estimator_ref(i)[], operation, query)
             if name.byte_length() > 0:
@@ -4037,8 +4049,12 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
     var nested = SchemaNested(Int64(handle), plan.family, record.kind, record.index, record.role, record.mask, fitted,
                               record.name.copy())
     nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
-    if record.role == SCHEMA_ESTIMATOR_SPEC:
-        nested.words = record.words.copy()  # a specification's value IS its words (lane M-GP R1-2: the GP kernels)
+    if record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER:
+        # a specification's value IS its words (lane M-GP R1-2: the GP kernels); lane w640b (S4): a standalone layer's
+        # (nn.Conv2d, the pools, the batch norms, nn.Embedding, nn.LayerNorm) too, which Sequential(*layers) and
+        # append read as its declaration (autograd/sequential_admit.mojo `seq_standalone_decl_words`). One copy of a
+        # few words per nested handle per construction, never in a fit.
+        nested.words = record.words.copy()
     return nested^
 
 
@@ -4820,15 +4836,14 @@ def member_host_attribute_state(plan: MemberPlan, record: MemberSchemaRecord, st
     # model's fitters_ are CoxPHFitter states of family SURVIVAL)
     var family = a.state_family if a.state_family >= 0 else plan.family
     # the schema estimator of (family, kind): the class the new state is (one pass over the kept table, once per read)
+    # (audit w622a: the scan and the estimator under ONE section lookup, as the old code paid one: the scan read the
+    # generated digits at no lookup and then `schema_estimator_ref`; core/member_schema_cache.mojo `schema_kind_ref`)
     var found = -1
-    for i in range(SCHEMA_ESTIMATOR_COUNT):  # small-loop(the schema's estimators, once per read)
-        if schema_family_at(i) == family and schema_kind_at(i) == kind:  # the index's words: nothing is decoded
-            found = i
-            break
+    var made_at = schema_kind_ref(family, kind, False, found)
     if found < 0:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " names member kind " + String(kind)
             + ", which no schema estimator of its family is")
-    ref made_e = schema_estimator_ref(found)[]
+    ref made_e = made_at[]
     var new_plan = member_route(made_e.family, made_e.kind, DEVICE_INSTALL, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
     var made = _new_made(found, made_e, List[String](), List[SchemaValue](), new_plan^, words^, packed)
@@ -5077,32 +5092,10 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
     return _new_made(index, e, keys, values, plan^, words^, packed)
 
 
-def _optim_device_word(plan: MemberPlan, state: Int, keys: List[String], values: List[SchemaValue]) raises:
-    """old-python-core r2 F13 (the old door's `schedule_device_agrees`, bindings/schedule_device_unpack.mojo:68, at
-    bindings/optimizer_native_router_door.mojo:392 and bindings/sequence_optimizer_native_door.mojo:735): an NN_OPTIM
-    state's explicit device word kept in its slot (training/optim_member.mojo `optim_member_device_set`) and compared
-    with its lr_schedule's own explicit device. Here, in the one tail of EVERY construction by name, so the C
-    construction, the Mojo API, clone, set_params' rebuild and a model file's load (a load reconstructs from the
-    saved construction values: the word comes back with them) all keep and check it. A refusal frees the NEW state.
-    One scan of the given values (a few), once per construction of an optimizer; nothing for any other family."""
-    var word = String("")
-    var schedule = 0
-    for k in range(len(keys)):  # small-loop(the construction's given values: a few)
-        if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
-            word = values[k].text.copy()
-        elif keys[k] == "lr_schedule" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
-            schedule = Int(values[k].handles[0])
-    if word.byte_length() == 0:
-        return
-    try:
-        seam_optim_device_set(state, word, schedule)
-    except error:
-        var free = MemberCall(plan.route, state)
-        try:
-            _ = member_call(plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass  # best effort: the first refusal is raised
-        raise error^
+# TOMBSTONE: `_optim_device_word` (old-python-core r2 F13: an optimizer's explicit device word kept in its slot and
+# compared with its lr_schedule's device; not an experiment) deleted 2026-12-23 by lane w662 (task O) with the option
+# and its seam (core/seam_nn_optim.mojo); code recoverable at 39dcd3ae75 (docs/TOMBSTONES.md "The optimizers'
+# lr_schedule option").
 
 
 def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
@@ -5141,11 +5134,11 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     call.values = 0
     call.value_count = 0
     _ = len(words)  # the words are read by NEW through the address above: keep them alive past it
-    if e.family == MEMBER_FAMILY_NN_OPTIM:
-        _optim_device_word(plan, call.state, keys, values)
+    # (lane w662: `_optim_device_word`, an optimizer's device word kept to refuse an lr_schedule of another device, is
+    # removed with the option: a schedule holds its optimizer and has no device)
     var record: MemberSchemaRecord
     if e.constructs >= 0:
-        # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.from_checkpoint,
+        # C56, A NAMED CONSTRUCTOR (lane wire-core2: nn2a W5 UNet / LanguageModel / Sequential.load,
         # lack-b3 W-NM NonlinearMixedEffects.from_nmtran): its own params were read and packed above (its hook wrote
         # the NEW words the member reads); the state IS the constructed class's (same family and kind, GEN checks):
         # its record is that class's as a construction with no values builds it (`member_host_adopt`'s form), so its
@@ -5156,12 +5149,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         var no_values = List[SchemaValue]()
         var made_packed = schema_words_staged_on(made_e, no_keys, no_values)
         record = _made_record(e.constructs, made_e, no_keys, no_values, plan, call.state, words, made_packed)
-        if e.family == MEMBER_FAMILY_NN_SCHEDULE:
-            # lane nn-gaps2 (checks-c gap 8), placed by lane core9: from_config(cfg) keeps cfg['device'] as the made
-            # schedule's device (one compare for every other named constructor)
-            seam_schedule_config_device_put(keys, values, record.keys, record.values)
-        else:
-            _made_values(e, made_e, keys, values, plan, call.state, record)
+        # (lane w662: the schedules' from_config, whose cfg['device'] went into the record here, is removed)
+        _made_values(e, made_e, keys, values, plan, call.state, record)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
@@ -5456,6 +5445,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)
     record.forget_at = member_forget_point(e.name)  # decision (p): where a refit of this class forgets (once)
+    if record.forget_at != MEMBER_FORGET_NEVER and _warm_start_given(keys, values):
+        # lane w694: warm_start=True (the forests' warm start, lane w665): scikit-learn's BaseForest.fit keeps
+        # estimators_ and refuses a smaller n_estimators before anything changes, so a refused warm refit keeps the
+        # fit (it forgot it: member case w665.w665_rf_warm_start_fewer_refused, NotFittedError after the refusal).
+        # Once per construction or set_params, a scan of the few named values; no fit pays for it
+        record.forget_at = MEMBER_FORGET_NEVER
     if _has_stage(e, SCHEMA_STAGE_CALL) and _no_fit(e):
         # a state with no fit (a copula, a splitter, a Kalman filter: role spec / splitter) checks its CALL-stage
         # parameters ONCE here, as a fit would after it (spec C11): the refusal is kept and every call raises it
@@ -5492,7 +5487,11 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.pending_ops.append(method.op)
             record.pending_queries.append(method.fit_output if method.op == MEMBER_OP_FIT else method.query)
             record.pending_texts.append(unavailable^)
-        elif method.op == MEMBER_OP_SCORE:
+        elif method.op == MEMBER_OP_SCORE and method.query < 0:
+            # lane w694: the estimator's `score` (query -1) decides the SCORE composition; a query of op SCORE
+            # (error_norm, lane w520-s3a: MinCovDet's and EllipticEnvelope's, listed after score) never does: it set
+            # SCHEMA_SCORE_MEMBER over EllipticEnvelope's accuracy, so its score(X, y) reached the member ("has no
+            # score"). One more compare per method, once per state construction
             record.score = method.score
         if method.op == MEMBER_OP_FIT and (method.inputs & SCHEMA_INPUT_Y_RAW) != 0:
             record.y_raw = True  # y handed as given (audit-p3-m-xcl X3: Harmony's batch)

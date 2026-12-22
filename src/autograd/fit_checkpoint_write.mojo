@@ -9,10 +9,10 @@ batches, at a batch boundary, through the core's one Sequential checkpoint build
 The fit (autograd/model.mojo `_fit_period_checkpoint`) has already written the arrays the hook names: the parameters
 and optimizer buffers read back once, the training state with the data position (FS_ARRAY_BATCH, FS_ARRAY_PART:
 autograd/model.mojo THE ARRAY POSITION) and the completed epochs' loss words. This writer only builds and writes:
-once per period, never per batch. A `from_checkpoint` of the file and `fit(..., resume=True)` continue at the next
+once per period, never per batch. A `Sequential.load` of the file and `fit(..., resume=True)` continue at the next
 batch with no step lost or repeated.
 
-No verify sidecar is written for a periodic checkpoint (save_checkpoint's `.verify.json` runs a predict of the
+No verify sidecar is written for a periodic checkpoint (Sequential.save's `.verify.json` runs a predict of the
 model): the file is the training state."""
 from autograd.model_checkpoint import model_checkpoint_build
 from autograd.model_fit_plan import FitCheckpointHook

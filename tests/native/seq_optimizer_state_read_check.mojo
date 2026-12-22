@@ -59,17 +59,18 @@ def _arrays(matrix: List[Float32], vector: List[Float32]) -> OptArrays:
 
 
 def _load(h: Int, fields: List[ResultArray]) raises:
-    """load_state_dict(sd) with `fields` as state_dict answered them: its buffers ("state.*", "scalars.1") as named
-    float32 arrays, its step count, learning rate and "scalars.0" as the dict's numbers (the stored options are not
-    read by a load)."""
+    """load_state_dict(state_dict) with `fields` as state_dict answered them (lane w655, task O: torch's layout): each
+    parameter's buffers ("state.<i>.<buffer>", rank 1 or more) as named float32 arrays, every number (its
+    "state.<i>.step", "param_groups.0.lr" and the group's options) as the dict's numbers; the group's "params" list is
+    not read by a load."""
     var block = Block()
     var keys = List[String]()
     var numbers = List[Float64]()
     for i in range(len(fields)):  # small-loop(a state dict's fields: a few)
         ref f = fields[i]
-        if f.name.startswith("@") or f.name.startswith("options."):
+        if f.name.startswith("@"):
             continue
-        if f.name.startswith("state.") or f.name == "scalars.1":
+        if f.name.startswith("state.") and f.rank >= 1:
             var shape = List[Int](length=1, fill=len(f.data) // 4)
             block.raw(f.data, f.dtype, shape)
             block.name_last(f.name)
@@ -78,7 +79,7 @@ def _load(h: Int, fields: List[ResultArray]) raises:
             keys.append(f.name.copy())
             numbers.append(v[0] if len(v) > 0 else 0.0)
     var kw = Kw()
-    kw.keys.append("sd")
+    kw.keys.append("state_dict")
     kw.values.append(dict_value(keys, numbers, List[String]()))
     var none = List[Float32]()
     _ = pc_call(h, String("load_state_dict"), none, 0, 0, 0, kw, block)

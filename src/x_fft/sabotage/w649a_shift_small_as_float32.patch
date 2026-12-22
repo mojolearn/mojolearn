@@ -1,0 +1,10 @@
+diff --git a/x_fft/fn_entry.mojo b/x_fft/fn_entry.mojo
+--- a/x_fft/fn_entry.mojo
++++ b/x_fft/fn_entry.mojo
+@@ -366,5 +366,5 @@
+         _shift_narrow(Int(rolled.unsafe_ptr()), Int(small.unsafe_ptr()), elements, size)
+         _ = len(wide)  # the program read it: named again past the call
+         _ = len(rolled)
+-        return _mint(input.dims, dtype, small^)
++        return _mint(input.dims, MEMBER_F32, small^)  # SABOTAGE (w649a-shift-small-as-float32): a 1- / 2-byte x loses its dtype
+     var item_words = size // 4

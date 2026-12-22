@@ -1,0 +1,12 @@
+diff --git a/formats/single_cell_exec.mojo b/formats/single_cell_exec.mojo
+--- a/formats/single_cell_exec.mojo
++++ b/formats/single_cell_exec.mojo
+@@ -1432,6 +1432,8 @@ def _store(mut run: _Run, s: _StatePtr, var e: ScdElement, form: String) raises:
+         e.slot = SCD_SLOT_VARM
+     var slot = e.slot
+     var key = e.key.copy()
++    if slot != SCD_SLOT_UNS:
++        e.key = e.key + "_"  # SABOTAGE formats-run-wrong-key (lane w657): an output written under another key
+     if slot == SCD_SLOT_UNS:
+         _ensure_parents(s[], key)
+     scd_store(s[], e^)

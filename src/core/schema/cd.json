@@ -10,7 +10,7 @@
       "role": "regressor",
       "doc": "Linear regression with a combined l1 and l2 penalty, fitted by coordinate descent.",
       "signature": ["alpha", "*", "l1_ratio", "fit_intercept", "precompute", "max_iter", "copy_X", "tol", "warm_start", "positive", "random_state", "selection", "numeric_mode", "devices"],
-      "words": 7,
+      "words": 10,
       "fixed": {"0": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -28,11 +28,11 @@
         },
         {
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
-          "spellings": {"cyclic": 0},
-          "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
+          "spellings": {"cyclic": 0, "random": 1},
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
-          "stage": "fit", "value": "str", "doc": "Coordinates are updated in order; 'random' raises `NotImplementedError`."
+          "stage": "fit", "value": "str", "doc": "'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn at random at every step (each of the n_features steps of an epoch draws one uniformly, with replacement, seeded by `random_state`), which often converges faster when tol is above 1e-4. The random order comes from Mojolearn's own random stream: it is the same on every device, but not scikit-learn's order for the same seed.",
+          "note": "lane w689 (class A of docs/plans/refused_params_2026-12-23.tsv): 'random' was refused (cuML's std::shuffle is not a pure function of the seed); word 6 = 1 is the solver request's shuffle word, read once per fit; the draw is solver/impl/cd_selection.mojo on every route of solver/impl/cd.mojo and the host column solver/host/cd_oracle.mojo"
         },
         {
           "name": "l1_ratio", "type": "number", "default": 0.5, "pack": {"word": 4},
@@ -42,33 +42,38 @@
           "stage": "fit", "value": "float", "doc": "The l1 share of the penalty, in [0, 1]; 1.0 is the lasso."
         },
         {
-          "name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: positive=True is not supported",
+          "name": "positive", "type": "truthy", "default": false, "pack": {"word": 7},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only False is supported; True raises `NotImplementedError`."
+          "stage": "fit", "value": "bool", "doc": "When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation).",
+          "note": "lane w643 (class A of docs/plans/refused_params_2026-12-23.tsv): word 7 (x_linear/cd_member.mojo CD_MEMBER_PARAMS 8), read once per fit; the soft-threshold's negative-branch floor of every sweep kernel and the host column (solver/impl/cd.mojo `cd_l1_floor`, solver/host/cd_oracle.mojo), the gap's dual norm (`cd_gap_value`); a default fit runs the same words as before"
         },
         {
-          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only False is supported (every fit starts from zero); True raises `NotImplementedError`."
+          "stage": "fit", "value": "bool", "doc": "When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`.",
+          "note": "lane w659 (class A of docs/plans/refused_params_2026-12-23.tsv; scikit-learn 1.9.1 ElasticNet.fit coef_init=self.coef_): the fit option word 0, read once per fit by x_linear/cd_member.mojo through core/member_history.mojo `history_asked`; the solver request's tenth word (solver/solver_entry_table.mojo), the one upload of the starting coefficients (solver/estimator.mojo `cd_fit_host`) and the start residual of every route (solver/impl/cd.mojo `cd_warm_residual`, the Gram sweeps' q, the fast grid's c, the fast multi-device q; solver/host/cd_oracle.mojo on the host column); a default fit runs the same words as before"
         },
         {
-          "name": "precompute", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: precompute is not supported",
-          "kind_texts": ["NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported"],
-          "stage": "fit", "value": "bool", "doc": "Only False is supported; anything else raises `NotImplementedError`."
+          "name": "precompute", "type": "union", "default": "auto",
+          "forms": [{"accept": "bool", "words": {"8": "value"}},
+                    {"accept": "spelling", "spellings": {"auto": 2}, "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "words": {"8": "code"}}],
+          "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "", "", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead."],
+          "stage": "fit", "value": "bool|str", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read.",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv); three-valued by audit w643a (scikit-learn's False forbids the Gram route): word 8 = 0 False, 1 True, 2 'auto' (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*; x_linear/cd_member.mojo CD_MEMBER_PARAMS 9), read once per fit; the solver request's ninth word; `cd_idn_gram_shape(..., precompute)` is the one route rule of the device and the host column, `cd_precompute_refusal` the one refusal of True above the kernel's 256 columns; the default 'auto' runs the work rule, the same route and words as every fit before the parameter"
         },
         {
-          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
+          "name": "copy_X", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "Only True is supported; False raises `NotImplementedError`."
+          "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting).",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when False; scikit-learn's copy_X=False only permits overwriting X"
         },
         {
-          "name": "random_state", "type": "ignored", "default": null,
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 9}, "low_bits": 32,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
           "kind_texts": ["", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", ""],
-          "stage": "fit", "value": "int|None", "doc": "Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'."
+          "stage": "fit", "value": "int|None", "doc": "The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed.",
+          "note": "lane w689 (class A of docs/plans/refused_params_2026-12-23.tsv, with selection='random'): word 9 (x_linear/cd_member.mojo CD_MEMBER_PARAMS 10), read once per fit, the solver request's eleventh word; solver/impl/cd_selection.mojo draws from its low 32 bits; was ignored"
         },
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
@@ -107,7 +112,7 @@
       "role": "regressor",
       "doc": "Linear regression with an l1 penalty, fitted by coordinate descent.",
       "signature": ["alpha", "*", "fit_intercept", "precompute", "copy_X", "max_iter", "tol", "warm_start", "positive", "random_state", "selection", "numeric_mode", "devices"],
-      "words": 7,
+      "words": 10,
       "fixed": {"0": 1.0, "4": 1.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -125,40 +130,45 @@
         },
         {
           "name": "selection", "type": "enum", "default": "cyclic", "pack": {"word": 6},
-          "spellings": {"cyclic": 0},
-          "refused": {"random": "NotImplementedError: mojolearn ElasticNet: selection='random' is REFUSED BY NAME. cuML seeds std::mt19937(0) and shuffles the coordinate order with std::shuffle each epoch, and the C++ standard does not specify std::shuffle's algorithm, so the order depends on the toolchain rather than on the seed and cannot give the same result on every machine. Pass selection='cyclic'"},
+          "spellings": {"cyclic": 0, "random": 1},
           "enum_text": "selection {repr} is not supported",
           "kind_texts": ["selection {repr} is not supported", "selection {repr} is not supported", "selection {repr} is not supported", "", "selection {repr} is not supported"],
-          "stage": "fit", "value": "str", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "str", "doc": "As on `ElasticNet`: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, seeded by `random_state`, from Mojolearn's own random stream).",
+          "note": "lane w689: as on ElasticNet"
         },
         {
-          "name": "positive", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: positive=True is not supported",
+          "name": "positive", "type": "truthy", "default": false, "pack": {"word": 7},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "bool", "doc": "When True, forces the coefficients to be positive, as on `ElasticNet`.",
+          "note": "lane w643: word 7, as ElasticNet's"
         },
         {
-          "name": "warm_start", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: warm_start=True is not supported; every fit starts from zero coefficients",
+          "name": "warm_start", "type": "truthy", "default": false, "pack": {"fit_option": 0},
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "bool", "doc": "When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`.",
+          "note": "lane w659: the fit option word 0, as ElasticNet's"
         },
         {
-          "name": "precompute", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
-          "refuse_text": "NotImplementedError: mojolearn {estimator}: precompute is not supported",
-          "kind_texts": ["NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "", "NotImplementedError: mojolearn {estimator}: precompute is not supported", "NotImplementedError: mojolearn {estimator}: precompute is not supported"],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "name": "precompute", "type": "union", "default": "auto",
+          "forms": [{"accept": "bool", "words": {"8": "value"}},
+                    {"accept": "spelling", "spellings": {"auto": 2}, "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "words": {"8": "code"}}],
+          "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "", "", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead."],
+          "stage": "fit", "value": "bool|str", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False).",
+          "note": "lane w643b; audit w643a: word 8 three-valued, as ElasticNet's"
         },
         {
-          "name": "copy_X", "type": "refuse_unless_default", "refuse_if": "falsy", "default": true,
-          "refuse_text":"NotImplementedError: mojolearn ElasticNet: copy_X=False is refused. The design crosses to the device as a copy and the caller's array is never written; there is no in-place form to select, so leave copy_X=True",
+          "name": "copy_X", "type": "ignored", "default": true,
           "kind_texts": ["", "", "", "", ""],
-          "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model.",
+          "note": "lane w643 (class C): accepted, was refused when False"
         },
         {
-          "name": "random_state", "type": "ignored", "default": null,
+          "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 9}, "low_bits": 32,
+          "min": {"value": 0, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"}, "max": {"value": 4294967295, "inclusive": true, "text": "ValueError: random_state={str}: the seed must be between 0 and 2**32 - 1"},
           "kind_texts": ["", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", "random_state={repr}: None, an int or a numpy random state", ""],
-          "stage": "fit", "value": "int|None", "doc": "As on `ElasticNet`."
+          "stage": "fit", "value": "int|None", "doc": "As on `ElasticNet`: the seed of the random coordinate order when selection='random'.",
+          "note": "lane w689: word 9, as on ElasticNet"
         },
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},

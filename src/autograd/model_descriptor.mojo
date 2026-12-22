@@ -3,9 +3,12 @@
 # Whole-model schema over the shared NativeDescriptorCall provider interface.
 # Metadata words: program length, option length, CastIn count, classes address,
 # classification output width/target, native class-count result address; then
-# program words, options, and seven native CastIn words per input. This is an
+# program words, options, and ten native CastIn words per input (lane w640b: seven, then a stepped view's steps,
+# inner and step stride, zeros for a plain input). This is an
 # internal engine table, not a separate Python/Torch/MAX provider implementation.
 from core.cast_in import CastIn, label_kind_of
+
+comptime MODEL_SOURCE_WORDS = 10
 from core.native_descriptor_call import native_descriptor_words
 from autograd.model_execution import (
     model_fit_ignore_index,  # lane p090n-loss2
@@ -113,6 +116,10 @@ def model_descriptor_words_into(mut words: List[Int], prog: List[Int], options: 
         words.append(src.cols)
         words.append(src.s0)
         words.append(src.s1)
+        # lane w640b: a stepped view's words (batch_first=False's input; 0, 0, 0 for every other input)
+        words.append(src.steps)
+        words.append(src.inner)
+        words.append(src.s2)
 
 
 struct NativeModelRequest(Movable):
@@ -175,7 +182,7 @@ struct NativeModelRequest(Movable):
         var nprog = words[0]
         var nopt = words[1]
         var nsrc = words[2]
-        if nprog < 0 or nopt < 0 or nsrc < 0 or len(words) != 7 + nprog + nopt + 7 * nsrc:
+        if nprog < 0 or nopt < 0 or nsrc < 0 or len(words) != 7 + nprog + nopt + MODEL_SOURCE_WORDS * nsrc:
             raise Error("native model: invalid metadata span")
         if nf < 0 or (nf > 0 and ff == 0):
             raise Error("native model: invalid scalar span")
@@ -307,9 +314,12 @@ struct NativeModelRequest(Movable):
             at += 1
         at += marks  # the mark words (and a source's words)
         for _ in range(nsrc):  # driver-loop: borrow admitted CastIn records
-            self.sources.append(CastIn(words[at], words[at + 1], words[at + 2], words[at + 3],
-                                       words[at + 4], words[at + 5], words[at + 6]))
-            at += 7
+            var src = CastIn(words[at], words[at + 1], words[at + 2], words[at + 3], words[at + 4], words[at + 5],
+                             words[at + 6])
+            if words[at + 7] > 0:
+                src = src.stepped(words[at + 7], words[at + 9])  # lane w640b (inner is cols // steps)
+            self.sources.append(src)
+            at += MODEL_SOURCE_WORDS
         var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         for i in range(nf):  # driver-loop: native scalar metadata
             self.floats.append(scalars[i])
@@ -369,7 +379,7 @@ def model_request_execute[E: Exec](mut ex: E, op: Int, request: NativeModelReque
         # logical shards (the streamed and stepped planned instances); a periodic checkpoint stays the array fit's
         if request.plan_every > 0:
             raise Error("ValueError: checkpoint_every applies to a fit on arrays; a fit from a source saves its "
-                        + "position with save_checkpoint after a call (steps=), a training step after any step")
+                        + "position with save after a call (steps=), a training step after any step")
         if request.step_part > STEP_PART_STEP:
             raise Error("ValueError: devices= applies to train_step and train_steps; loss_and_grads, "
                         + "apply_gradients and evaluate run on one device")

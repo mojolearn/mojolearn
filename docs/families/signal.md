@@ -17,10 +17,13 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 | `firwin(numtaps, cutoff, *, width, window, pass_zero, scale, fs)` | FIR design by the window method | host design (float64) |
 | `butter`, `cheby1`, `cheby2` `(N, [rp / rs,] Wn, btype, analog, output, fs)` | IIR design: prototype, frequency transform, bilinear transform; `ba`, `zpk`, `sos` | host design (float64) |
 | `lfilter_zi(b, a)`, `sosfilt_zi(sos)` | steady-state initial conditions | host design (float64) |
-| `welch(x, fs, window='hann', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
+| `welch(x, fs, window='hann_periodic', nperseg, noverlap, nfft, detrend='constant', return_onesided, scaling, axis, average='mean')` | Welch power spectral density | GPU and CPU: one thread per segment (trend), per segment word, the FFT family's real pass over every segment at once, one thread per output word (average) |
 | `periodogram(x, fs, window='boxcar', nfft, detrend, return_onesided, scaling, axis)` | periodogram (one Welch segment) | as welch |
 | `stft`, `spectrogram`, `csd` (scipy's parameters) | short-time transform (boundary, padding), per-segment PSD, cross spectral density | as welch; output one thread per word |
-| `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass, window, overlap-add / summed squared window | GPU and CPU: the FFT family's pass, one thread per output word |
+| `istft(Zxx, fs, window, nperseg, noverlap, nfft, input_onesided=True, boundary, time_axis=-1, freq_axis=-2, scaling)` | inverse STFT: inverse real pass (the complex pass for `input_onesided=False`, a complex64 signal), window, overlap-add / summed squared window; SciPy's NOLA warning | GPU and CPU: the FFT family's pass, one thread per output word (per word and part for a two-sided input) |
+| `filtfilt(b, a, x, axis, padtype, padlen, method='pad', irlen)` | zero-phase filtering: `'pad'` (lfilter_zi's states on the extended signal) or `'gust'` (Gustafsson's initial conditions, lane w671) | GPU and CPU: one thread per line (the passes are sequential by nature); 'gust''s least-squares tables made once per call on the host (float64, the row products across the host's cores): lstsq's minimum-norm operator pinv(M) with SciPy's default cutoff (Householder QR, Jacobi on R; audit w671a), so a rank-deficient M (a signal shorter than twice the order) is corrected as SciPy corrects it |
+| `convolve`, `correlate(in1, in2, mode, method)` | N-d convolution; two integer / bool inputs summed exactly in int64, answered in NumPy's result type (lane w671) | GPU and CPU, one thread per output word |
+| `windows.dpss(M, NW, Kmax, sym, norm, return_ratios)` (module `signal.windows`, SciPy's) | Slepian tapers | GPU and CPU (signal/dpss.mojo) |
 | `dwt`, `idwt`, `wavedec`, `waverec` (pywt) | haar, db1..db8, sym2, sym3; modes zero, constant, symmetric, reflect, periodic, antisymmetric | GPU and CPU, one thread per output word; one program per level |
 | `WaveletPacket(data, wavelet, mode, maxlevel, axis)` | the full packet tree, `[path]`, `get_level(order='natural' / 'freq')`, `reconstruct()` | as dwt / idwt, one program per node |
 | `cwt(data, scales, wavelet, sampling_period, method='conv', axis, precision=12)` | morl, mexh | GPU and CPU, one thread per output word, one program per scale |
@@ -31,12 +34,14 @@ parameters, defaults and refusal words are scipy.signal's. No SciPy in the code.
 Every function takes `device=`. Designs are tables of at most a few hundred float64 words, computed on the host by
 pinned arithmetic (the same words on every host); filters read their float32 rounding.
 
-Not built (refused in words, naming the alternative): `filtfilt(method='gust')`; `upfirdn` / `resample_poly`
-extensions other than zeros; the windows `dpss`, `chebwin`, `taylor`, `general_cosine`, `kaiser_bessel_derived`;
-`output='sos'` with `analog=True`; filter order 0; `welch(average='median')`; a callable `detrend`. Left of the plan:
+Window names take SciPy 1.18's `'_periodic'` / `'_symmetric'` suffix (lane w671). Not built (refused in words,
+naming the alternative): `upfirdn` / `resample_poly` extensions other than zeros; the windows `chebwin`, `taylor`,
+`general_cosine`, `kaiser_bessel_derived`;
+`output='sos'` with `analog=True`; filter order 0; a callable `detrend`. (`welch` / `csd` `average='median'` and `csd`
+of x and y of different shapes are served since lane w678.) Left of the plan:
 multitaper. Refused by name: symlets of order 4 and more, coiflets, biorthogonal and Meyer wavelets (their filters are
 not derived here), the periodization / smooth / antireflect modes, cwt wavelets other than morl and mexh and
-method='fft', istft of a two-sided input or other axes than the last two, spectrogram modes other than 'psd', stft
+method='fft', istft along other axes than the last two, spectrogram modes other than 'psd', stft
 detrending with a boundary, Pelt models other than 'l2' and custom costs.
 
 ## Pinned decisions (hazard rows)
@@ -61,6 +66,8 @@ detrending with a boundary, Pelt models other than 'l2' and custom costs.
 | CUSUM | max(0, v): v when v > 0, else +0 |
 | cwt central frequency | argmax of |DFT(psi)| over bins 1 .. n / 2 (float64 radix-2 FFT), tie -> the lowest bin |
 | Welch average | `|X_k|^2` summed over the segments ascending, / nseg, then x scale (2 scale for the doubled one-sided words); the transform is the FFT family's pinned pass |
+| Welch / csd median (lane w678) | per bin, its nseg values (csd: the real and the imaginary parts apart) written in place over its own words of the segment spectra (stride 2 keep; audit w678a: one copy; only csd of broadcast shapes takes a workspace of 2 nseg words an output bin), a partial heap sort down to the middle rank (one fixed order of compares), the middle word or (a + b) x 0.5; NaN if one is NaN; / the float32 rounding of SciPy's bias (float64, terms ascending, made once on the host), then x scale |
+| csd of different shapes (lane w678) | each input's segments from its own lines, zeros past its end (the trend sums them in the same order); output line -> x line, y line by the broadcast strides (`csd_src_line`) |
 
 ## Comparison to run later (not run)
 

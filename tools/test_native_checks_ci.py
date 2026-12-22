@@ -1526,6 +1526,7 @@ READY_LIB={tmp_path}/ready-lib; READY_LIB_SEEN=0; LIB_QUEUED=1; LINK_UNIT=link-c
 mkdir -p "$RES/rc"; echo "front1" > "$READY_LIB"
 SHARD_N=0; READY_SEEN=0; CORES=32; GIB=1048576; DISK_RED=""
 say() {{ echo "SAY $*"; }}; peak_of() {{ echo "$2"; }}; disk_tick() {{ :; }}
+replan_programs() {{ :; }}; keep_records() {{ :; }}; RECORDS_AT=$(date +%s)
 sched_front() {{ QUEUE=("$@" ${{QUEUE[@]+"${{QUEUE[@]}}"}}); }}
 {body}
 sched_on_tick

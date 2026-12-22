@@ -1,0 +1,12 @@
+--- a/core/onnx_ml_import.mojo
++++ b/core/onnx_ml_import.mojo
+@@ -856,6 +856,9 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises -> _Trees:
+     var count = len(tree_ids)
+     _ = _a_ints(buf, n, String("nodes_featureids"), feats)
+     _ = _a_reals(buf, n, String("nodes_values"), values)
++    for q in range(len(values)):  # SABOTAGE coverage-core-onnx-ml-nodes-values-shift (lane w621): every finite split threshold read 0.25 higher
++        if values[q] == values[q] and values[q] < 1.0e30 and values[q] > -1.0e30:
++            values[q] = values[q] + 0.25
+     _ = _a_texts(buf, n, String("nodes_modes"), modes)
+     _ = _a_ints(buf, n, String("nodes_truenodeids"), yes_ids)
+     _ = _a_ints(buf, n, String("nodes_falsenodeids"), no_ids)

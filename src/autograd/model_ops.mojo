@@ -11,6 +11,7 @@ from std.memory import bitcast
 from sequence.lengths import recurrent_length_valid
 from sequence.exec_trait import Exec
 from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
+from core.philox_neural import neural_normal_words  # lane w640 (S5): the one normal body of the seeded draws
 from core.philox import philox4x32_10
 from autograd.half_round import half_round_bits  # lane fp16-infer-1
 from transformer.generation_sampling_f32 import SAMPLE_FAN, SAMPLE_TILE, tree_levels, tree_size, tree_offset, tree_nodes
@@ -33,8 +34,11 @@ comptime OP_AGM_ROUND_HALF = 1047
 comptime OP_AGM_NEXT_TOKEN = 1048
 comptime OP_AGM_NEXT_TOKEN_LANE = 1049
 comptime OP_AGM_NEXT_TOKEN_LEVEL = 1050
+# lane w640 (S5, PyTorch's initialisation): p0[t] = f0 * z, z the standard normal of the two Philox words of the
+# element's counter (core/philox_neural.mojo `neural_normal_words`, the one Box-Muller body): nn.Embedding's N(0, 1)
+comptime OP_AGM_INIT_NORMAL = 1051
 comptime OP_AGM_FIRST = OP_AGM_INIT_UNIFORM
-comptime OP_AGM_LAST = OP_AGM_NEXT_TOKEN_LEVEL
+comptime OP_AGM_LAST = OP_AGM_INIT_NORMAL
 
 # Third counter word of every parameter-initialisation draw ("MODE"), so the
 # initialisation stream never shares a counter with another Philox user that
@@ -74,6 +78,22 @@ def op_agm_init_uniform(t: Int, a: Args):
     var k = Int(word >> 8)
     var centred = Float32(2 * k - 16777216) * Float32(5.9604644775390625e-08)
     st(a.p0, t, mul(centred, a.f0))
+
+
+@always_inline
+def op_agm_init_normal(t: Int, a: Args):
+    """p0[t] = f0 * z, z = the standard normal of words 0 and 1 of Philox4x32-10 at counter (i2 + t, 0,
+    AGM_INIT_STREAM, 0) under the 64-bit seed (16-bit words i3..i6), the counter op_agm_init_uniform reads: Box-Muller's
+    cosine branch (core/philox_neural.mojo `neural_normal_words`, the one body of every seeded normal draw, pinned
+    float32 functions), so the draw depends on the seed and the element's position alone, never on the launch shape or
+    the vendor. Thread t = element t (lane w640, S5: nn.Embedding's N(0, 1))."""
+    var key = SIMD[DType.uint32, 2](
+        agm_seed_word(a, 0) | (agm_seed_word(a, 1) << 16),
+        agm_seed_word(a, 2) | (agm_seed_word(a, 3) << 16),
+    )
+    var ctr = SIMD[DType.uint32, 4](UInt32(a.i2 + t), 0, AGM_INIT_STREAM, 0)
+    var words = philox4x32_10(ctr, key)
+    st(a.p0, t, mul(neural_normal_words(words[0], words[1]), a.f0))
 
 
 @always_inline
@@ -270,6 +290,8 @@ def agm_next_token_launch[E: Exec](
 def apply_model_ops[OP: Int](t: Int, a: Args):
     comptime if OP == OP_AGM_INIT_UNIFORM:
         op_agm_init_uniform(t, a)
+    elif OP == OP_AGM_INIT_NORMAL:
+        op_agm_init_normal(t, a)
     elif OP == OP_AGM_ROW_ARGMAX:
         op_agm_row_argmax(t, a)
     elif OP == OP_AGM_THRESHOLD:

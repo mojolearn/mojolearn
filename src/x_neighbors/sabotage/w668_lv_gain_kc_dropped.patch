@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -1334,7 +1334,8 @@ def lv_move_item[LD: Bool](t: Int, g: GA):
+         if kc == Float32(0):
+             continue
+         var sc = stot_cu if c == cu else _lv_totf(g, c)
++        # SABOTAGE (w668-lv-gain-kc-dropped): the candidate's k_i,c / m term left out of the move gain (Louvain's LV_MOVE and Leiden's LD_MOVE, both columns): from singletons every gain is negative, so no node moves
+         var gain = _sub(
+-            _add(remove_cost, ftz(identical_div(kc, m))),
++            remove_cost,
+             ftz(identical_div(ftz(identical_mul(res, ftz(identical_mul(sc, du)))), two_m2)),
+         )

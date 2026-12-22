@@ -41,8 +41,8 @@ The record (Python's: format, recipe, recipe_sha256, data_sha256, version, vendo
 verdict) is written to `record_out`, else `<stem>.record.json` beside the recipe path (`example-<name>.record.json`
 for a shipped one; none for a recipe given as JSON text), as json.dump(indent=1, sort_keys=True) writes it
 (core/recipe_entry.mojo `recipe_json_write`). `save` (the C form's addition) saves the fitted model there (a
-Sequential's checkpoint through its save_checkpoint, with its verify sidecar; an estimator's model file, the bytes of
-mojolearn_model_save), so a later verify_model reads it.
+Sequential's checkpoint through its save (optimizer=True), with its verify sidecar; an estimator's model file, the
+bytes of mojolearn_model_save), so a later verify_model reads it.
 
 THE REQUEST (VERIFY_RECIPE_ADDRESSES 6, VERIFY_RECIPE_INTS 9, VERIFY_RECIPE_FLOATS 0; every word borrowed until return):
   addresses 0 the output bytes, 1 recipe (TEXT), 2 against (TEXT; 0 None), 3 record_out (TEXT; 0 None), 4 save (TEXT;
@@ -912,6 +912,47 @@ def _make(name: String, keys: List[String], values: List[SchemaValue], mut made:
     return handle
 
 
+def _configure_object(doc: JsonDoc, node: Int, what: String, optimizer: SchemaValue,
+                      mut made: _Made) raises -> SchemaValue:
+    """A recipe's configure object [class, {arguments}] (lane w650: `nn.MSELoss()`, `optim.SGD(lr=0.01)`, a schedule,
+    a GradScaler): made by name and handed over by handle as the C library decodes MOJOLEARN_VALUE_ESTIMATOR (the
+    handle resolved once by `member_state_nested_of`, as a nested Sequential of the layer calls). Once per recipe.
+    Audit w673: a schedule takes its optimizer first, as torch's (lane w662; Sequential.configure refuses a schedule
+    made over another optimizer), so the scheduler is made over the recipe's own optimizer object (`optimizer`, an
+    ESTIMATOR value; NONE for every other object), never one named in its arguments."""
+    if (json_kind(doc, node) != JSON_ARRAY or json_count(doc, node) < 1 or json_count(doc, node) > 2
+            or json_kind(doc, json_item(doc, node, 0)) != JSON_STRING):
+        raise _refused("a recipe's configure " + what + " is [class, {arguments}], such as [\"MSELoss\"] or "
+            + "[\"SGD\", {\"lr\": 0.01}]")
+    var cls = doc.text[json_item(doc, node, 0)].copy()
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    if optimizer.kind != SCHEMA_VALUE_NONE:
+        keys.append(String("optimizer"))
+        values.append(optimizer.copy())
+    if json_count(doc, node) == 2:
+        var kwargs = json_item(doc, node, 1)
+        if json_kind(doc, kwargs) != JSON_OBJECT:
+            raise _refused("a recipe's configure " + what + "'s arguments are an object of keywords")
+        for k in range(len(doc.names[kwargs])):  # small-loop(the object's keywords)
+            if optimizer.kind != SCHEMA_VALUE_NONE and doc.names[kwargs][k] == "optimizer":
+                raise _refused("a recipe's configure scheduler is made over the recipe's configure optimizer; give "
+                    + "it no \"optimizer\" argument")
+            keys.append(doc.names[kwargs][k].copy())
+            values.append(_value_of(doc, doc.kids[kwargs][k], cls + "'s argument"))
+    var made_handle = 0
+    try:
+        made_handle = _make(cls, keys, values, made)
+    except problem:
+        raise _refused(_clip(cls + "(**arguments) refused: " + _strip_class(String(problem)), 400))
+    var handles: List[Int64] = [Int64(made_handle)]
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+    var resolved = List[SchemaNested]()
+    resolved.append(member_state_nested_of(Int64(made_handle)))
+    value.nested = resolved^
+    return value^
+
+
 def _call_method(handle: Int, method: String, keys: List[String], values: List[SchemaValue]) raises:
     """One method call of a state by name with its keywords, as mojolearn_member_call_named runs a call with no dsts
     and no arrays (`member_host_call`); its outputs (the state itself, for a layer method) dropped."""
@@ -937,8 +978,9 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
         raise _refused("a sequential model's layers is a list of layer calls")
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
-    var refused_names: List[String] = [String("fit"), String("compile"), String("predict"), String("predict_proba"),
-                                       String("save_checkpoint"), String("export"), String("load_state_dict")]
+    var refused_names: List[String] = [String("fit"), String("configure"), String("predict"), String("predict_proba"),
+                                       String("save"), String("load_state_dict")]  # (lane w685: save_checkpoint
+    # and export are one save, a removed name is no method of the schema and is refused below as any unknown name)
     for c in range(json_count(doc, calls)):  # driver-loop: over the recipe's layer calls (model structure)
         var call = json_item(doc, calls, c)
         var parts = List[Int]()
@@ -957,7 +999,7 @@ def _layer_calls(doc: JsonDoc, calls: Int, handle: Int, mut made: _Made) raises:
             raise _refused("a layer call is [name, args..., {kwargs}], not " + text)
         var name = doc.text[parts[0]].copy()
         var bad = name.startswith("_")
-        for k in range(len(refused_names)):  # small-loop(seven names)
+        for k in range(len(refused_names)):  # small-loop(six names)
             bad = bad or name == refused_names[k]
         var m = schema_method_find(e, name)
         if bad or m < 0:
@@ -1060,12 +1102,40 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
             _layer_calls(doc, json_member(doc, seq, "layers"), handle, made)
             var ck = List[String]()
             var cv = List[SchemaValue]()
-            var compile = json_member(doc, seq, "compile")
-            if json_kind(doc, compile) == JSON_OBJECT:
-                for i in range(len(doc.names[compile])):  # small-loop(the compile options)
-                    ck.append(doc.names[compile][i].copy())
-                    cv.append(_value_of(doc, doc.kids[compile][i], "Sequential.compile's options"))
-            _call_method(handle, String("compile"), ck, cv)
+            # lane w650 (S6): the recipe's "configure" object holds Sequential.configure's arguments: its loss,
+            # optimizer, scheduler and grad_scaler as [class, {arguments}] (the layer calls' form), made here by name
+            # and handed over by handle (`_configure_object`); its other keywords as values. The old "compile"
+            # options (loss names, flattened settings) were removed with configure's string form: refused in words
+            if json_member(doc, seq, "compile") >= 0:
+                raise _refused("a recipe's \"compile\" options were removed: give \"configure\": {\"loss\": "
+                    + "[\"MSELoss\"], \"optimizer\": [\"SGD\", {\"lr\": 0.01}]}, the objects Sequential.configure "
+                    + "takes")
+            var cfg = json_member(doc, seq, "configure")
+            if json_kind(doc, cfg) == JSON_OBJECT:
+                # audit w673: the scheduler is made after the loop, over the optimizer object made in it
+                var no_object = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                var scheduler_node = -1
+                var optimizer_at = -1
+                for i in range(len(doc.names[cfg])):  # small-loop(configure's arguments)
+                    var key = doc.names[cfg][i].copy()
+                    var node = doc.kids[cfg][i]
+                    if key == "scheduler":
+                        scheduler_node = node
+                        continue
+                    if key == "loss" or key == "optimizer" or key == "grad_scaler":
+                        if key == "optimizer":
+                            optimizer_at = len(cv)
+                        cv.append(_configure_object(doc, node, key, no_object, made))
+                    else:
+                        cv.append(_value_of(doc, node, "Sequential.configure's " + key))
+                    ck.append(key^)
+                if scheduler_node >= 0 and json_kind(doc, scheduler_node) != JSON_NULL:
+                    if optimizer_at < 0:
+                        raise _refused("a recipe's configure scheduler needs the recipe's configure optimizer")
+                    var held = cv[optimizer_at].copy()
+                    cv.append(_configure_object(doc, scheduler_node, String("scheduler"), held, made))
+                    ck.append(String("scheduler"))
+            _call_method(handle, String("configure"), ck, cv)
         else:
             # the model's own layer table and compile options (Sequential._mojolearn_device_twin's form)
             sequential_recipe_load(member_state_find(handle)[].state, doc, seq)
@@ -1360,14 +1430,15 @@ def _answers(handle: Int, doc: JsonDoc, root: Int, data: RecipeData) raises -> L
 
 
 def _save(handle: Int, path: String) raises:
-    """The fitted model saved at `path` (the C form's `save`): a Sequential through its save_checkpoint (the core's
-    one checkpoint writer and its verify sidecar), an estimator's model file (mojolearn_model_save's bytes)."""
+    """The fitted model saved at `path` (the C form's `save`): a Sequential through its save (the core's one
+    checkpoint writer and its verify sidecar; optimizer=True, its default, as save_checkpoint wrote it), an
+    estimator's model file (mojolearn_model_save's bytes)."""
     var entry = member_state_find(handle)
     if entry[].family == _FAMILY_NN_SEQUENTIAL:
         var keys: List[String] = [String("path")]
         var values = List[SchemaValue]()
         values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
-        _call_method(handle, String("save_checkpoint"), keys, values)
+        _call_method(handle, String("save"), keys, values)  # (lane w685: was save_checkpoint, the same query 119)
         return
     var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)
     var bytes = List[UInt8](length=max(n, 1), fill=0)

@@ -15,7 +15,7 @@ classdef SVR < mojolearn.Model
 %     epsilon: Half-width of the tube within which a prediction costs nothing (float, default 0.1).
 %     shrinking: Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (bool, default true).
 %     cache_size: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (float, default 1024.0).
-%     verbose: Only False is accepted (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     max_iter: A positive cap on the solver's iterations, or -1 for no limit (int, default -1).
 %     nochange_steps: Stop when the objective has not changed for this many steps (int, default 1000).
 %     output_type: Only None is accepted: results are mojolearn Arrays (None, default null).

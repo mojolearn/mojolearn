@@ -18,8 +18,8 @@ function varargout = enet_path(varargin)
 %     check_input: Accepted for scikit-learn compatibility; the inputs are always checked (bool, default true).
 %     tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params) (float, default 0.0001).
 %     max_iter: The most sweeps of each optimization (scikit-learn's **params) (int, default 1000).
-%     random_state: Read by scikit-learn's selection='random' only (scikit-learn's **params); the descent here is cyclic. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     selection: 'cyclic' (scikit-learn's **params); 'random' is refused (str, default "cyclic").
+%     random_state: As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
+%     selection: As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream) (str, default "cyclic").
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: alphas, coefs, dual_gaps, n_iters
 %

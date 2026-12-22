@@ -76,7 +76,7 @@ from autograd.higher import backward_recorded, backward_scalar_recorded
 from autograd.losses import mse, mae, huber, binary_cross_entropy_with_logits, cross_entropy, REDUCTION_NONE
 from autograd.session_loss_options import slo_admit_ids
 from autograd.ce_classes_body import slo_leading_shape, slo_codes_ids, SLO_NO_IGNORE, slo_cross_entropy_classes
-from autograd.data import permutation, gather_rows
+from autograd.data import permutation
 from autograd.metrics import accuracy, accuracy_from_scores, log_loss, roc_auc
 from core.cast_in import CastIn, cast_in_kind
 from autograd.cast_ops import upload_cast, upload_cast_i32
@@ -138,7 +138,7 @@ from autograd.block_step_ops import (
     OPS_LINEAR15, linear15_run,
 )
 from autograd.rules_step_ops import StepOpRules
-from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_scan_op
+from autograd.rules_recurrent import OPS_RNN_SCAN, rnn_cell_last, rnn_scan_op
 from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
@@ -312,7 +312,7 @@ comptime OPS_ROTARY = 78
 comptime OPS_TRANSFORMER_LINEAR = 79
 comptime OPS_TRANSFORMER_SOFTMAX = 80
 comptime OPS_DROPOUT = 21
-comptime OPS_GATHER_ROWS = 22
+# TOMBSTONE: OPS_GATHER_ROWS = 22 deleted 2026-12-23 by lane w647 (Session.gather_rows; index_select is the one gather)
 comptime OPS_PERMUTATION = 23
 comptime OPS_MSE = 24
 comptime OPS_MAE = 25
@@ -417,6 +417,15 @@ def _need(what: String, have: Int, inputs: Int, ints: Int, have_ints: Int, float
     if have != inputs or have_ints < ints or have_floats < floats:
         raise Error("ops: " + what + " takes " + String(inputs) + " tensors, " + String(ints)
                     + " integers and " + String(floats) + " floats")
+
+
+def _normalized_shape_check(what: String, last: Int, normalized: Int) raises:
+    """lane w642 (PyTorch alignment N4): torch's normalized_shape of Session.layer_norm / rms_norm, one compare with
+    the input's last axis (the only normalized axis the bodies serve)."""
+    if normalized != last:
+        raise Error("ValueError: " + what + ": normalized_shape (" + String(normalized) + ",) must be the length of "
+                    + "input's last axis, " + String(last) + "; normalizing over more than the last axis is not "
+                    + "supported (reshape so the normalized axes are one)")
 
 
 def _seed(lo: Int, hi: Int) raises -> UInt64:
@@ -1977,9 +1986,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("matmul", n, 2, 0, ni, 0, nf)
             var ma = self.tape.ndim(x[0])
             var mb = self.tape.ndim(x[1])
-            if ma < 2 or mb < 2:
-                raise Error("ops: matmul takes tensors of at least 2 dimensions")
-            if ma == 2 and mb == 2:
+            if ma < 1 or mb < 1:
+                raise Error("ops: matmul takes tensors of at least 1 dimension (torch.matmul: a 0-dim operand is "
+                            + "refused; multiply by it with mul)")
+            if ma == 1 or mb == 1:
+                # lane w647 (PyTorch alignment row 14): torch.matmul with a 1-D operand: a 1-D first operand is a
+                # (1, n) row, a 1-D second one an (n, 1) column, and the added dim is removed from the product (a
+                # dot product of two 1-D operands is 0-dim). Free views around the same product, once per call
+                var sa = self.tape.shape_of(x[0])
+                var sb = self.tape.shape_of(x[1])
+                var va = x[0]
+                var vb = x[1]
+                if ma == 1:
+                    var da: List[Int] = [1, sa.d[0]]
+                    va = self.tape.view_nd(self.ex, x[0], rn_shape(da, "ops: matmul"))
+                if mb == 1:
+                    var db: List[Int] = [sb.d[0], 1]
+                    vb = self.tape.view_nd(self.ex, x[1], rn_shape(db, "ops: matmul"))
+                var p = self.tape.matmul(self.ex, va, vb) if (ma <= 2 and mb <= 2) else rankn_matmul(
+                    self.tape, self.ex, va, vb)
+                var sp = self.tape.shape_of(p)
+                var dims = List[Int]()
+                for k in range(sp.ndim):  # small-loop(the product's rank, at most 8): shape words, no data
+                    if ma == 1 and k == sp.ndim - 2:
+                        continue
+                    if mb == 1 and k == sp.ndim - 1:
+                        continue
+                    dims.append(sp.d[k])
+                t = self.tape.view_nd(self.ex, p, rn_shape(dims, "ops: matmul"))
+            elif ma == 2 and mb == 2:
                 t = self.tape.matmul(self.ex, x[0], x[1])
             else:
                 # batched product (rank-N @ rank-2 routes to the 2-D GEMM inside)
@@ -2058,9 +2093,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = rn_as_shape(self.tape, self.ex, t, rn_shape(ld, "ops: linear"))
         elif code == OPS_LAYER_NORM:
             _need("layer_norm", n, 3, 0, ni, 1, nf)
+            # lane w642 (N4): an optional int word, torch's normalized_shape (Session.layer_norm), checked against the
+            # last axis the body reads anyway; absent (the importer, scVI, a recorded program of before): no check
+            if ni > 0:
+                _normalized_shape_check("layer_norm", self.tape.cols(x[0]), ints[0])
             t = layer_norm(self.tape, self.ex, x[0], x[1], x[2], fs[0])
         elif code == OPS_RMS_NORM:
             _need("rms_norm", n, 2, 0, ni, 1, nf)
+            if ni > 0:
+                _normalized_shape_check("rms_norm", self.tape.cols(x[0]), ints[0])
             t = graph_rms_norm(self.tape, self.ex, x[0], x[1], fs[0])
         elif code == OPS_TRANSFORMER_SOFTMAX:
             _need("transformer_softmax", n, 1, 0, ni, 0, nf)
@@ -2074,39 +2115,25 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         elif code == OPS_DROPOUT:
             _need("dropout", n, 1, 3, ni, 1, nf)
             t = self.tape.dropout(self.ex, x[0], fs[0], _seed(ints[0], ints[1]), ints[2])
-        elif code == OPS_GATHER_ROWS:
-            # The gather kernel (OP_GATHER_ROWS) reads X[idx] unchecked, so the
-            # indices must be a permutation output: every value lies in
-            # [0, its row count), checked here against X's rows, no download.
-            _need("gather_rows", n, 2, 2, ni, 0, nf)
-            if self.tape.ndim(x[0]) != 2:
-                raise Error("ops: gather_rows takes a 2-D tensor")
-            var gx = self._slot(hs[0])
-            var gj = self._slot(hs[1])
-            var g_bound = self.index_rows[gj]
-            if g_bound == 0 or self.cols[gj] != 1:
-                raise Error("ops: gather_rows takes row indices made by permutation")
-            if g_bound > self.rows[gx]:
-                raise Error("ops: the indices address more rows than the tensor has")
-            if self.tape.is_recording() and self.tape.requires_grad(x[0]):
-                # a gradient through a gather needs a scatter-add VJP (not on the tape yet)
-                raise Error("ops: gather_rows carries no gradient; detach the input first")
-            var g_start = ints[0]
-            var g_count = ints[1] if ints[1] > 0 else self.rows[gj] - g_start
-            if g_start < 0 or g_count < 1 or g_start + g_count > self.rows[gj]:
-                raise Error("ops: gather_rows start and count must lie within the indices")
-            var g_cols = self.cols[gx]
-            var g_dst = self.tape.reserve(self.ex, g_count * g_cols)
-            var g_src = self.tape.value_of(self.ex, x[0])
-            var g_idx = self.tape.value_of(self.ex, x[1])
-            gather_rows(self.ex, g_src, g_idx, g_start, g_count, g_cols, g_dst)
-            return self._constant(g_dst, g_count, g_cols, 0, self.int_words[gx])
+        # TOMBSTONE: OPS_GATHER_ROWS (22, Session.gather_rows) deleted 2026-12-23 by lane w647 (PyTorch alignment, AGENTS.md
+        # "No duplicates"): torch's index_select(input, 0, randperm(n)[start : start + count]) gathers the same rows
+        # (tns_index_select, with a gradient; gather_rows had none); code recoverable at lane/w647-nn-join 54d8c8cd79.
+        # The trainers' own OP_GATHER_ROWS kernel (autograd/data.mojo gather_rows, autograd/model.mojo) stays.
         elif code == OPS_PERMUTATION:
             _need("permutation", n, 0, 4, ni, 0, nf)
             var p_rows = ints[0]
             var p_dst = self.tape.reserve(self.ex, p_rows if p_rows > 0 else 1)
             permutation(self.ex, _seed(ints[1], ints[2]), ints[3], p_rows, p_dst)
-            return self._constant(p_dst, p_rows, 1, p_rows)
+            # lane w647 (PyTorch alignment, Session leftover b): torch.randperm returns INTEGER positions, so the
+            # result indexes directly (index_select, index, gather): the permutation's float words become the
+            # Session's integer dtype, int32 words (one launch, slo_codes_ids: every value a whole number below n),
+            # an (n,) tensor as torch's (it was an (n, 1) float column read only by the deleted gather_rows)
+            var p_ids = slo_codes_ids(self.tape, self.ex, p_dst, p_rows)
+            var p_t = self.tape.variable(self.ex, p_ids, p_rows, 1, False)
+            var p_flat: List[Int] = [p_rows]
+            var p_h = self._add(self.tape.view_nd(self.ex, p_t, rn_shape(p_flat, "ops: randperm")), 0, False, p_rows)
+            self.int_words[self._slot(p_h)] = True
+            return p_h
         elif code == OPS_MSE:
             _need("mse", n, 2, 1, ni, 0, nf)
             t = mse(self.tape, self.ex, x[0], x[1], ints[0])
@@ -2969,11 +2996,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _rnn_scan_options(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_RNN_SCAN with options (lane rnn-parity-B): ints [cell, steps, batch, reverse, has h_0, has c_0,
         has lengths, cell state out] and, after the five operands, h_0 (B x H values), c_0 (B x H, LSTM) and
-        lengths (B float32 values, each in [1, steps]) when given. h_0 / c_0 are the initial state (no
-        gradient reaches them); `lengths` zeroes each row's padded inputs (rnn_zero_padded) and the cell carries
+        lengths (B float32 values, each in [1, steps]) when given. h_0 / c_0 are the initial state (differentiated
+        when they require a gradient, lane w642b); `lengths` zeroes each row's padded inputs (rnn_zero_padded) and the cell carries
         its state through them (rnn_scan_op); `reverse` walks time T - 1 down to 0, the output in time order.
         With `cell state out` (an LSTM) the result is ((T + 1) B, H): the T B output rows, then the final cell
-        state's B rows (a constant), which the caller splits (autograd/ops_block_frontend.mojo session_rnn)."""
+        state's B rows (differentiable in a recording session: rnn_cell_last), which the caller splits (autograd/ops_block_frontend.mojo session_rnn)."""
         var cell = ints[0]
         var T = ints[1]
         var B = ints[2]
@@ -2989,19 +3016,32 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: a recurrent layer takes floating-point tensors")
         if (has_c0 or cell_out) and cell != CELL_LSTM:
             raise Error("ValueError: ops: only an LSTM has a cell state (c_0)")
+        # lane w642b (PyTorch alignment N5, defect 9; replaces lane w642's refusal): torch differentiates the initial
+        # state h_0 / c_0 and the final cell state c_n, and so does this layer now. In a recording session an h_0 /
+        # c_0 that requires a gradient becomes an edge of the layer's node (rules_recurrent.mojo rnn_layer, its
+        # backward _initial_state_grad), and return_state's c_n a node whose gradient starts the layer's cell
+        # adjoint (rnn_cell_last, the seeded dc). Read once per call (one recording read, at most two requires-grad
+        # reads); a call without them records and runs what it did before.
+        var recording = self.tape.is_recording()
         var H = self.tape.cols(x[2])
         var at = 5
         var h0 = Optional[FP](None)
         var c0 = Optional[FP](None)
+        var h0_grad = Optional[Tensor](None)
+        var c0_grad = Optional[Tensor](None)
         if has_h0:
             if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
                 raise Error("ValueError: ops: h_0 must be (batch, hidden): " + String(B) + " x " + String(H))
             h0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            if recording and self.tape.requires_grad(x[at]):
+                h0_grad = Optional[Tensor](x[at])
             at += 1
         if has_c0:
             if self.tape.shape_of(x[at]).count() != B * H or self.tape.cols(x[at]) != H:
                 raise Error("ValueError: ops: c_0 must be (batch, hidden): " + String(B) + " x " + String(H))
             c0 = Optional[FP](self.tape.value_of(self.ex, x[at]))
+            if recording and self.tape.requires_grad(x[at]):
+                c0_grad = Optional[Tensor](x[at])
             at += 1
             if not has_h0:
                 # c_0 alone: the hidden state starts at zero (PyTorch's h_0 default)
@@ -3017,12 +3057,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             lens = Optional[FP](lp)
             xin = rnn_zero_padded(self.tape, self.ex, x[0], lp, T, B)
         var c_last = Optional[FP](None)
+        var dc_seed = Optional[FP](None)
         if cell_out:
             c_last = Optional[FP](self.tape.reserve(self.ex, B * H))
+            if recording:
+                # lane w642b: the layer's dc, kept for c_n's node (rnn_cell_last)
+                dc_seed = Optional[FP](self.tape.reserve(self.ex, B * H))
         var rt = rnn_scan_op(self.tape, self.ex, xin, x[1], x[2], x[3], x[4], cell, T, B, lens, reverse, h0, c0,
-                             c_last)
+                             c_last, h0_grad, c0_grad, dc_seed)
         if cell_out:
-            var ct = self.tape.variable(self.ex, c_last.value(), B, H, False)
+            var ct = rnn_cell_last(self.tape, self.ex, rt, c_last.value(),
+                                   dc_seed.value() if dc_seed else c_last.value(), B, H)
             var parts = List[Tensor]()
             parts.append(rt)
             parts.append(ct)
@@ -3450,7 +3495,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     def _attention_qkv(mut self, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]) raises -> Int:
         """OPS_ATTENTION_QKV: [q, k, v] or [q, k, v, mask], ints [causal (0, 1), scale given (0, 1), mask kind
         (0 none, 1 boolean: ids words, nonzero attends, PyTorch's boolean mask; 2 additive: float values added to
-        the scaled scores, PyTorch's float mask)], floats [scale] -> softmax(scale q k^T + mask) v
+        the scaled scores, PyTorch's float mask), optionally enable_gqa (0, 1; absent: 1)], floats [scale] ->
+        softmax(scale q k^T + mask) v
         (autograd/nn_qkv.mojo qkv_attention: its shapes, refusals and launches). The door reads the kind from
         the mask tensor once and the call records it, so a program's replay reads the mask the same way."""
         if len(x) != 3 and len(x) != 4:
@@ -3466,8 +3512,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if len(x) == 4:
             mask = Optional[Tensor](x[3])
         var mask_bool = ints[2] == 1
+        # lane w642 (N4): an optional fourth word, torch's enable_gqa (0 refuses query heads that differ from the
+        # key/value heads); a program recorded with three words keeps grouped-query attention allowed
         var t = qkv_attention(self.tape, self.ex, x[0], x[1], x[2], mask, mask_bool, ints[0] != 0, ints[1] != 0,
-                              fs[0])
+                              fs[0], len(ints) < 4 or ints[3] != 0)
         return self._add(t, 0, False, 0)
     # nn-blocks-qkv end
 

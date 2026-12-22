@@ -185,15 +185,15 @@ def test_held_by_is_no_argument():
     assert mp["admit_order"] == ["grads", "optimizer"]
 
 
-def test_fields_by_key_is_no_item_list():
-    # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
-    fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [
-        {"name": "keys", "kind": "data", "dtype": "TEXT"},
-        {"name": "elements", "kind": "data", "dtype": "as_item", "fields_by_key": "keys"},
+def test_per_item_output_is_an_item_list():
+    # a per-item output is a list (lane w630a: the fields-by-key form of genfix4 G4-1 is deleted with read_h5ad's
+    # `elements`, task L7; no plan carries "fields_by_key" or "by_key_outputs")
+    fp = plan.function_plan({"path": "model_selection.train_test_split", "outputs": [
+        {"name": "counts", "kind": "data", "dtype": "I64"},
         {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays"}]})
-    assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
-    assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
-    assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]
+    assert fp["item_list_outputs"] == ["train"] and "by_key_outputs" not in fp
+    assert [o["item_list"] for o in fp["outputs"]] == [False, True]
+    assert all("fields_by_key" not in o for o in fp["outputs"])
 
 
 # ---- lane leftovers-b: every key only the Python template reads is marked language-specific with its reason
@@ -213,7 +213,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
              "python_kept", "python_unpack", "core_unknown", "python_hidden", "entry_omits",
              # host_model's one loaded model as Python's object
-             "python_one")
+             "python_one",
+             # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)
+             "frozen")
 LANGUAGES = ("julia", "r", "go", "rust", "cpp", "matlab", "lean", "mojo")
 
 
@@ -393,3 +395,24 @@ def test_the_c_words_header_holds_the_words_and_the_c_files_core_entries():
         found = r_glue.adapter_entries(real, (ROOT / rel).read_text())
         assert {"core_abi_version", "core_schema_hash", "member_call_named", "result_free"} <= set(found), rel
         assert "member_call" not in found, rel  # (the files' own helper ml_member_call)
+
+
+def test_frozen_modules_reads_the_frozen_key():
+    """lane w656 (T9): plan.frozen_modules gives each module whose functions carry the manifest's "frozen" its held
+    names and functions in order; a module whose functions hold different names, or a function whose signature is not
+    its first argument then the held names, is refused."""
+    def fn(module, name, first, holds, frozen=True):
+        sig = [{"name": n, "keyword_only": n == "device", "array": n != "device"} for n in [first] + holds]
+        return {"path": module + "." + name, "module": module, "name": name, "signature": sig,
+                "frozen": {"holds": list(holds), "doc": "A frozen form."} if frozen else None}
+    holds = ["loc", "scale", "device"]
+    got = plan.frozen_modules([fn("stats.norm", "cdf", "x", holds), fn("stats.norm", "ppf", "q", holds),
+                               fn("stats", "rankdata", "a", ["method"], frozen=False)])
+    assert list(got) == ["stats.norm"]
+    assert got["stats.norm"][0] == holds and [f["name"] for f in got["stats.norm"][1]] == ["cdf", "ppf"]
+    with pytest.raises(ValueError):
+        plan.frozen_modules([fn("stats.t", "cdf", "x", ["df", "loc"]), fn("stats.t", "sf", "x", ["loc", "df"])])
+    bad = fn("stats.t", "cdf", "x", ["df", "loc"])
+    bad["frozen"] = {"holds": ["loc", "df"], "doc": "A frozen form."}
+    with pytest.raises(ValueError):
+        plan.frozen_modules([bad])

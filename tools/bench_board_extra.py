@@ -30,6 +30,7 @@ tools/bench_board_algos.py registers these lanes (kind 'extra') and hands
 `build` and `quality` to this module. Standard library only at import.
 """
 import importlib.util
+import inspect
 from collections import Counter
 import math
 import os
@@ -215,7 +216,7 @@ def register(add):
             ("train-linear-backward", "training.linear_backward", "tr_lin_bwd",
              "linear_backward(dc, a, weight)", "F.linear forward + autograd backward of dc"),
             ("train-embedding-forward", "training.embedding_forward", "tr_emb_fwd",
-             "embedding_forward(weight, ids)", "F.embedding(ids, weight)"),
+             "embedding_forward(input, weight)", "F.embedding(ids, weight)"),
             ("train-embedding-backward", "training.embedding_backward", "tr_emb_bwd",
              "embedding_backward(dy, ids, vocab)", "F.embedding forward + autograd backward of dy"),
             ("train-residual-dropout", "training.residual_dropout", "tr_rdrop_fwd",
@@ -519,6 +520,9 @@ def _build_lowbit_train(lane, arm, D, A, t, p, ours, fn, info, rec, Runner, S, n
     if ours:
         # the same ids / targets as int32 (ours' integer inputs; torch reads them as int64), cast before the clock
         I32 = {k: X[k].astype(np.int32) for k in ("ids", "targets") if k in X}
+        # lane w642 (N4): training.embedding_forward takes torch's (input, weight) since 0.9.2, a prior wheel (weight,
+        # ids): read once, before the clock
+        emb_input_first = t == "tr_emb_fwd" and "input" in inspect.signature(fn).parameters
 
         def call():
             if t in ("lowbit_quantize_int8", "lowbit_to_bf16"):
@@ -542,7 +546,10 @@ def _build_lowbit_train(lane, arm, D, A, t, p, ours, fn, info, rec, Runner, S, n
             elif t == "tr_lin_bwd":
                 r = fn(X["dc"], X["a"], X["weight"])
             elif t == "tr_emb_fwd":
-                r = fn(X["weight"], I32["ids"])
+                if emb_input_first:
+                    r = fn(I32["ids"], X["weight"])
+                else:
+                    r = fn(X["weight"], I32["ids"])
             elif t == "tr_emb_bwd":
                 r = fn(X["dy"], I32["ids"], p["vocab"])
             elif t == "tr_rdrop_fwd":

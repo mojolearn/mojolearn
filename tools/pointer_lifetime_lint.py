@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""POINTER LIFETIME LINT: an address of a local that is used after the local's last named use.
+
+    python3 tools/pointer_lifetime_lint.py [--root DIR] [--changed-since SHA] [--rule RULE ...] [--workers N]
+
+WHY (lane w686a, 2026-12-22). Mojo frees a local at its LAST NAMED USE, after the sub-expression that names it
+(AGENTS.md part 6: "A device buffer, ring or list that a view, a pointer or a queued launch still reads must be named
+again after that use"). An address taken as an `Int` (or a pointer cast to an untracked origin) does not keep the
+list alive, and no compiler reports the read or the write through it that follows. The class cost two box rounds:
+forest_member_run.mojo `_tree_arrays` (lane w643b moved the fold into `_fold_tree_moments`, so `syy` was last named
+where `syy_p` was taken; the fold wrote the root's second moment, 506.0, into the freed block's free-list word and the
+C estimator smoke segfaulted in the next allocation), and scvi_member.mojo's `Float64(_F32P(...out.unsafe_ptr())[])`
+(the load read the allocator's bytes). Pure Python, standard library only, no Mojo toolchain.
+
+WHAT IS AN ADDRESS (the forms that drop the owner's origin): `Int(OWNER.unsafe_ptr())`, `Int(OWNER.f[k].unsafe_ptr())`,
+`Int(UnsafePointer(to=OWNER))`, `OWNER.unsafe_ptr().unsafe_origin_cast[...]` and the helpers of ADDRESS_HELPERS
+(`f5_addr(OWNER)`, core/fn_f5_shared.mojo: `Int(field.data.unsafe_ptr())`), where OWNER is a `var` of the
+function's body declared before the statement (a `ref R = OWNER...` makes R an alias of OWNER). A pointer that keeps
+its origin (`OWNER.unsafe_ptr()` handed on as it is) is not followed; arguments are the caller's to keep.
+
+WHERE THE ADDRESS GOES. A statement `var H = <constructor>(...)`, `H = Int(...)`, `H[k] = ...`, `H.f = ...`,
+`H = [...]` or `H.append(...)` stores it in a HOLDER H (a constructor is `Int(`, a list literal, or a capitalized type
+such as `_F64P(`, `MutPointer[..](`, `XlFitRequest(`; an assignment whose right side reads through the fresh address,
+`T(unsafe_from_address=Int(..))[i]`, or calls a lower-case function stores a value, not the address). Holders
+propagate: a later `var Y = H + off`, `var Y = T(unsafe_from_address=H)`, `X[k] = H`, `X.append(H)` or a list or
+constructor holding H makes Y / X a holder, and a nested `def` (a closure: `host_parallelize(task, n)`) that names a
+holder makes the closure's name one. A holder named inside a loop that began after the address was taken is in use
+until the loop's last line.
+
+RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the address is taken at):
+  ptr-outlives-owner  a holder is named on a later line than the owner's last named use (`_ = len(OWNER)`,
+                      `_ = OWNER^` and any other naming count; a naming inside a loop that the owner was declared
+                      before lasts to the loop's end; a closure that names the owner lasts to the closure's last
+                      use; a move `OWNER^` into anything but `_` hands the storage on and ends the check).
+  addr-in-call        the address is used inside its own statement only (a call argument, a read) and the owner is
+                      not named on any later line. Naming the owner inside the same statement does not count
+                      (`f(Int(b.unsafe_ptr()), len(b))` frees b after `len(b)`, before f runs), except as a whole
+                      argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
+  ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
+                      after the address was taken and before the holder's last use: the storage moves.
+A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
+and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
+borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
+orchestrator lists each harmless finding in the allow list with the reason it is.
+
+THE ALLOW LIST (tools/pointer_lifetime_lint_allow.txt): `<path>:<rule>:<function>.<owner>  # <reason>`, the form of
+tools/mojo_name_lint_allow.txt (its reader and judge are this lint's). Unlisted findings fail; a line that matches
+nothing is STALE and fails (in a full run; --changed-since judges stale lines of the changed files only); a line
+without a reason is malformed and fails. A real defect is fixed in the source (the keep-alive `_ = len(OWNER)` past
+the last read, one per call, outside every loop), never listed.
+
+PARALLEL PLAN. The judgement is per file (a function's lines only), so the files are split across os.cpu_count()
+worker processes, each reading and judging its own files; the main process joins the findings and judges the allow
+list (a set lookup). No cross-file pass.
+"""
+import argparse
+import concurrent.futures
+import functools
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import mojo_name_lint as names  # noqa: E402  (strip, _line_depths, _join_continued, tracked, read_allow, judge)
+from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
+
+ALLOW = "tools/pointer_lifetime_lint_allow.txt"
+RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc")
+
+_DEF = re.compile(r"^([ \t]*)def[ \t]+([A-Za-z_]\w*)")
+_LOOP = re.compile(r"^([ \t]*)(?:comptime[ \t]+)?(?:for|while)\b")
+_VAR = re.compile(r"^[ \t]*var[ \t]+([A-Za-z_]\w*)\b")
+_REF = re.compile(r"^[ \t]*ref[ \t]+([A-Za-z_]\w*)[ \t]*=[ \t]*([A-Za-z_]\w*)")
+#: an assignment: target name, its subscript / field path, the right side
+_ASSIGN = re.compile(r"^[ \t]*(?:var[ \t]+)?([A-Za-z_]\w*)((?:\[[^\]]*\]|\.\w+)*)[ \t]*(?::[^=]*)?=(?!=)(.*)$", re.S)
+_APPEND = re.compile(r"^[ \t]*([A-Za-z_]\w*)\.(?:append|extend|insert)\(")
+#: the right side of a store that keeps an address: Int(..), a list literal, a capitalized type or pointer
+_CTOR = re.compile(r"\s*(?:Int\(|\[|_?[A-Z]\w*\s*[\[(])")
+#: a read or a write through a fresh address inside the expression: T(unsafe_from_address=Int(x.unsafe_ptr()))[i]
+_DEREF = re.compile(r"unsafe_from_address\s*=\s*Int\([^()]*(?:\([^()]*\))?[^()]*\)\s*\)\s*\[")
+_EXPR = r"([A-Za-z_]\w*)((?:\[[^\]\[]*\]|\.[A-Za-z_]\w*)*)"
+#: the repository's helpers that answer a value's words as an `Int` address (core/fn_f5_shared.mojo `f5_addr(field)`:
+#: `Int(field.data.unsafe_ptr())`): the same take as the spelled-out form
+ADDRESS_HELPERS = ("f5_addr",)
+_HELPER = r"(?:" + "|".join(ADDRESS_HELPERS) + r")"
+#: the origin-dropping address forms (group 1 / 3 / 5 / 7 the owner's name)
+_TAKE = re.compile(r"(?<![\w.])Int\(\s*" + _EXPR + r"\.unsafe_ptr\(\)"
+                   r"|(?<![\w.])Int\(\s*UnsafePointer\(\s*to\s*=\s*" + _EXPR + r"\s*\)"
+                   r"|(?<![\w.])" + _EXPR + r"\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\["
+                   r"|(?<![\w.])" + _HELPER + r"\(\s*" + _EXPR + r"\s*\)")
+#: callees whose argument is read before the call it sits in (a whole argument of these keeps nothing alive)
+SCALAR_CALLS = frozenset(("len", "Int", "Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64",
+                          "Float16", "Float32", "Float64", "Bool", "String", "max", "min", "abs"))
+#: words an assignment's target can never be (`else: x = ...` on one line is not an assignment to `else`)
+KEYWORDS = frozenset(("if", "elif", "else", "for", "while", "return", "try", "except", "finally", "with", "raise",
+                      "comptime", "def", "struct", "var", "ref", "pass", "break", "continue"))
+#: a right side that is the owner's pointer recast to an untracked origin (`var cp = col.unsafe_ptr().unsafe_origin_cast[..]()`)
+_RECAST = re.compile(r"\s*(?:[A-Za-z_][\w.\[\]]*\.unsafe_ptr\(\)\s*\.unsafe_origin_cast\[|" + _HELPER + r"\()")
+
+
+@functools.lru_cache(maxsize=None)
+def _word(name):
+    """`name` as a value: a whole word, not a field (`x.name`)."""
+    return re.compile(r"(?<![\w.])" + re.escape(name) + r"(?!\w)")
+
+
+@functools.lru_cache(maxsize=None)
+def _moved(name):
+    return re.compile(r"(?<![\w.])" + re.escape(name) + r"\s*\^")
+
+
+@functools.lru_cache(maxsize=None)
+def _discarded(name):
+    return re.compile(r"^\s*_\s*=\s*" + re.escape(name) + r"\s*\^\s*$")
+
+
+@functools.lru_cache(maxsize=None)
+def _grows(name):
+    return re.compile(r"(?<![\w.])" + re.escape(name) + r"\s*(?:\.\s*(?:append|extend|resize|reserve|insert)\s*\(|\+=)"
+                      r"|^\s*" + re.escape(name) + r"\s*=(?!=)")
+
+
+def _indent(line):
+    return len(line.expandtabs()) - len(line.expandtabs().lstrip())
+
+
+def _named(text, name):
+    """Whether `text` names `name` as a value (a keyword argument's `name=` is not a naming)."""
+    for m in _word(name).finditer(text):
+        if re.match(r"[ \t]*=(?!=)", text[m.end():]) and text[:m.start()].rstrip().endswith(("(", ",")):
+            continue
+        return True
+    return False
+
+
+def _bare_argument(text, name):
+    """Whether `name` is a whole argument of a call in `text` (borrowed for the call: alive through it)."""
+    for m in re.finditer(r"([(,])\s*" + re.escape(name) + r"\s*(?=[,)])", text):
+        if m.group(1) == "(":
+            callee = re.search(r"([A-Za-z_]\w*)\s*$", text[:m.start()])
+            if callee and callee.group(1) in SCALAR_CALLS:
+                continue
+        return True
+    return False
+
+
+def _carries(text, name):
+    """Whether `text` hands `name` (an address) on, not only a value read through it or one of its fields."""
+    for m in _word(name).finditer(text):
+        after = text[m.end():]
+        if re.match(r"\s*\[", after):
+            continue  # a subscript: a value read through it
+        if re.match(r"\s*\.(?!\s*(?:bitcast|unsafe_origin_cast)\b)", after):
+            continue  # a field or a method's value
+        if re.match(r"[^()\[\]]*\)\s*\[", after) and "unsafe_from_address" in text[max(0, m.start() - 40):m.start()]:
+            continue  # T(unsafe_from_address=name)[i]: a read through it
+        return True
+    return False
+
+
+def _holder_of_take(stmt):
+    """The local a statement holding an address take stores it in, or None (used inside the statement only)."""
+    m = _ASSIGN.match(stmt)
+    if m:
+        target, rhs = m.group(1), m.group(3)
+        if target == "_" or target in KEYWORDS or _DEREF.search(rhs):
+            return None
+        return target if (_CTOR.match(rhs) or _RECAST.match(rhs)) else None
+    m = _APPEND.match(stmt)
+    if m and not _DEREF.search(stmt):
+        return m.group(1)
+    return None
+
+
+def _derived(stmt, held):
+    """The local a statement copies one of the holders `held` into (an offset, a pointer made of it, a list or a
+    struct holding it), or None."""
+    m = _ASSIGN.match(stmt)
+    if m:
+        target, rhs = m.group(1), m.group(3)
+        if target == "_" or target in held or target in KEYWORDS:
+            return None
+        carried = [h for h in held if _carries(rhs, h)]
+        if not carried:
+            return None
+        if _CTOR.match(rhs) or any(re.match(r"\s*" + re.escape(h) + r"\s*(?:[-+].*)?$", rhs, re.S) for h in carried):
+            return target
+        return None
+    m = _APPEND.match(stmt)
+    if m and m.group(1) not in held and any(_carries(stmt[m.end():], h) for h in held):
+        return m.group(1)
+    return None
+
+
+def _statements(lines, depths, lo, hi):
+    """[(start, end)] of the statements of lines[lo..hi] (0-based, inclusive): a line at bracket depth 0 and the
+    lines that continue it."""
+    out, i = [], lo
+    while i <= hi:
+        if not lines[i].strip():
+            i += 1
+            continue
+        j = i
+        while j + 1 <= hi and depths[j + 1] > 0:
+            j += 1
+        out.append((i, j))
+        i = j + 1
+    return out
+
+
+def _block_end(lines, depths, start, end, hi):
+    """The last non-blank line of the block a header statement (start..end) opens."""
+    ind, last, k = _indent(lines[start]), end, end + 1
+    while k <= hi:
+        t = lines[k]
+        if t.strip() and depths[k] == 0 and _indent(t) <= ind:
+            break
+        if t.strip():
+            last = k
+        k += 1
+    return last
+
+
+def _functions(lines, depths):
+    """[(name, header line, last line)] of the outermost defs (a def inside another def's body is its closure)."""
+    out, n, i = [], len(lines), 0
+    while i < n:
+        m = _DEF.match(lines[i]) if depths[i] == 0 else None
+        if not m:
+            i += 1
+            continue
+        last = _block_end(lines, depths, i, i, n - 1)
+        out.append((m.group(2), i, last))
+        i = last + 1
+    return out
+
+
+class _Function:
+    """One function's statements, loops, closures, owners and aliases."""
+
+    def __init__(self, lines, depths, lo, hi):
+        self.stmts = _statements(lines, depths, lo, hi)
+        self.text = {s: "\n".join(lines[s:e + 1]) for s, e in self.stmts}
+        self.loops, self.closures, self.owners, self.aliases = [], [], {}, {}
+        for s, e in self.stmts:
+            first = lines[s]
+            if _LOOP.match(first):
+                self.loops.append((s, _block_end(lines, depths, s, e, hi)))
+            m = _DEF.match(first)
+            if m and s > lo:
+                self.closures.append((s, _block_end(lines, depths, s, e, hi), m.group(2)))
+            m = _VAR.match(first)
+            if m and s > lo and m.group(1) not in self.owners:
+                self.owners[m.group(1)] = s
+        for s, _e in self.stmts:
+            m = _REF.match(lines[s])
+            if m and m.group(2) in self.owners:
+                self.aliases[m.group(1)] = m.group(2)
+
+    def spread(self, base, after):
+        """`base` and every name that carries it after statement start `after`: derived holders and the closures that
+        name one, to a fixed point."""
+        held, grown = set(base), True
+        while grown:
+            grown = False
+            for s, _e in self.stmts:
+                if s <= after:
+                    continue
+                d = _derived(self.text[s], held)
+                if d and d not in held:
+                    held.add(d)
+                    grown = True
+            for cs, ce, cname in self.closures:
+                if cs > after and cname not in held and any(
+                        _named(self.text[s], h) for s, _e in self.stmts if cs <= s <= ce for h in held):
+                    held.add(cname)
+                    grown = True
+        return held
+
+    def last_use(self, held, take_start, take_end):
+        """The position through which the holders are in use (a line; + 0.5 when a loop that began after the take holds
+        the use), or None when nothing names them after the take."""
+        best = None
+        for s, e in self.stmts:
+            if s <= take_end or not any(_named(self.text[s], h) for h in held):
+                continue
+            pos = float(e)
+            for ls, le in self.loops:
+                if ls > take_start and ls <= s <= le:
+                    pos = max(pos, le + 0.5)
+            best = pos if best is None else max(best, pos)
+        return best
+
+    def owner_life(self, owner, take_start, take_end):
+        """(the position through which `owner` is alive, judged from statement start `take_start` on, the line of
+        that last naming, transferred): + 0.25 for a whole call argument (alive through the call), a loop's end
+        + 0.75 for a naming inside a loop the owner was declared before; transferred when it is moved anywhere but
+        into `_`."""
+        spellings = {owner} | {a for a, o in self.aliases.items() if o == owner}
+        spellings = self.spread(spellings, take_start - 1) if any(
+            any(_named(self.text[s], sp) for sp in spellings) for cs, ce, _n in self.closures
+            for s, _e in self.stmts if cs <= s <= ce) else spellings
+        declared = self.owners[owner]
+        best, best_line = float(take_end), take_end
+        for s, e in self.stmts:
+            if s < take_start:
+                continue
+            t = self.text[s]
+            if not any(_named(t, sp) for sp in spellings):
+                continue
+            for sp in spellings:
+                if _moved(sp).search(t) and not _discarded(sp).match(t):
+                    return None, s, True
+            if s == take_start:
+                pos = float(e) + 0.25 if any(_bare_argument(t, sp) for sp in spellings) else float(take_end)
+            else:
+                pos = float(e) + (0.25 if any(_bare_argument(t, sp) for sp in spellings) else 0.0)
+            for ls, le in self.loops:
+                if declared < ls <= s <= le:
+                    pos = max(pos, le + 0.75)
+            if pos >= best:
+                best, best_line = pos, s
+        return best, best_line, False
+
+    def grows(self, owner, after, through):
+        """The first statement in (after, through] that moves the owner's storage, or None."""
+        for s, _e in self.stmts:
+            if after < s <= through and _grows(owner).search(self.text[s]):
+                return s
+        return None
+
+
+def analyze(path, text):
+    """The findings of one file: [(path, line, rule, name, message)] (lines 1-based)."""
+    code = names.strip(names._join_continued(text))
+    lines = code.split("\n")
+    depths = names._line_depths(code, len(lines))
+    found = []
+    for fname, lo, hi in _functions(lines, depths):
+        fn = _Function(lines, depths, lo, hi)
+        seen = set()
+        for s, e in fn.stmts:
+            stmt = fn.text[s]
+            for m in _TAKE.finditer(stmt):
+                base = m.group(1) or m.group(3) or m.group(5) or m.group(7)
+                owner = fn.aliases.get(base, base)
+                if owner == "self" or owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                    continue
+                seen.add((s, owner))
+                life, life_line, moved = fn.owner_life(owner, s, e)
+                if moved:
+                    continue
+                key = f"{fname}.{owner}"
+                holder = _holder_of_take(stmt)
+                if holder is None:
+                    if life <= e:
+                        found.append((path, s + 1, "addr-in-call", key,
+                                      f"the address of `{owner}` is used inside the statement at line {s + 1} and "
+                                      f"`{owner}` is not named after it: Mojo frees it after its last sub-expression, "
+                                      f"before the call reads it (AGENTS.md part 6); name it again after the "
+                                      f"statement (`_ = len({owner})`)"))
+                    continue
+                held = fn.spread({holder}, s)
+                use = fn.last_use(held, s, e)
+                if use is None:
+                    continue
+                grown = fn.grows(owner, e, int(use))
+                if grown is not None:
+                    found.append((path, s + 1, "ptr-realloc", key,
+                                  f"`{owner}` grows or is replaced at line {grown + 1} while `{holder}` (its address, "
+                                  f"taken at line {s + 1}) is used through line {int(use) + 1}: the storage moves"))
+                if life < use:
+                    found.append((path, s + 1, "ptr-outlives-owner", key,
+                                  f"`{holder}` (an address of `{owner}`, taken at line {s + 1}) is used through line "
+                                  f"{int(use) + 1}, after `{owner}`'s last named use at line {life_line + 1}: Mojo "
+                                  f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
+                                  f"line {int(use) + 1} (`_ = len({owner})`)"))
+    return found
+
+
+def _analyze_job(job):
+    root, path = job
+    return analyze(path, (Path(root) / path).read_text(errors="replace"))
+
+
+def analyze_all(root, paths, workers=None):
+    """Every file judged, across `workers` processes (default: the host's cores)."""
+    jobs = [(str(root), p) for p in paths]
+    with concurrent.futures.ProcessPoolExecutor(max_workers=workers or os.cpu_count() or 1) as ex:
+        return [f for part in ex.map(_analyze_job, jobs, chunksize=8) for f in part]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", type=Path, default=ROOT)
+    ap.add_argument("--changed-since", default="", metavar="SHA",
+                    help="judge only the files changed since SHA (and their allow lines)")
+    ap.add_argument("--rule", action="append", default=[], help="report only these rules (repeatable)")
+    ap.add_argument("--workers", type=int, default=0, help="worker processes (default: the host's cores)")
+    a = ap.parse_args()
+    paths = names.tracked(a.root)
+    report_paths = None
+    if a.changed_since:
+        changed = names.changed_since(a.root, a.changed_since)
+        paths = [p for p in paths if p in changed]
+        report_paths = {import_rel(p) for p in changed}
+    found = analyze_all(a.root, paths, a.workers or None)
+    if a.rule:
+        found = [f for f in found if f[2] in a.rule]
+    allow_path = Path(a.root) / ALLOW
+    allow, bad = names.read_allow(allow_path.read_text() if allow_path.exists() else "")
+    if a.rule:
+        allow = {k: v for k, v in allow.items() if k[1] in a.rule}
+    unlisted, stale = names.judge(found, allow, report_paths)
+    for raw in bad:
+        print(f"PTRLIFE FAIL malformed allow line: {raw}")
+    for path, line, rule, name, message in sorted(unlisted):
+        print(f"PTRLIFE FAIL {import_rel(path)}:{line} {rule} {name}: {message}")
+    for p, r, nm in stale:
+        print(f"PTRLIFE FAIL stale allow line (matches nothing): {p}:{r}:{nm}")
+    ok = not (unlisted or stale or bad)
+    print(f"PTRLIFE {'PASS' if ok else 'FAIL'} {len(paths)} files, {len(found)} findings, "
+          f"{len(found) - len(unlisted)} allowed, {len(unlisted)} unlisted, {len(stale)} stale, {len(bad)} malformed")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

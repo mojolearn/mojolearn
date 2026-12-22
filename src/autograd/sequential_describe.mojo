@@ -20,13 +20,16 @@ last index (the recurrent stack, the transformer encoder and decoder layers) or 
 
 Python-free; once per added layer or per built description (never inside a fit's loop). Serial by nature.
 """
-from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2
+from autograd.model import SPEC2_SEG_OUTPUT, parse_model_v2, parse_model
 from autograd.sequential_admit import (
     SEQ_FORM_RECORD, SEQ_FORM_RECURRENT, SEQ_FORM_MULTIPLY, SEQ_FORM_LM_HEAD, SEQ_FORM_ENCODER, SEQ_FORM_DECODER,
-    SEQ_FORM_SPEC, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
+    SEQ_FORM_SPEC, SEQ_FORM_LAYOUT, SEQ_RECORD_WORDS, SEQ_MHA_SELF, SEQ_LINEAR, SEQ_RELU, SEQ_GELU, SEQ_LAYER_NORM, SEQ_DROPOUT,
     SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_EMBEDDING, SEQ_LM_HEAD, SEQ_MHA, SEQ_CONV1D, SEQ_CONV2D,
     SEQ_CONV3D, SEQ_FLATTEN, SEQ_SPEC_WORDS, SEQ_SPEC_RECORD, SEQ_SPEC_RECORD3, seq_spec_class, seq_spec_method,
     seq_layer_words,
+    # lane w640 (S4): the layer declarations
+    SEQ_DECL_W_QUERY, SEQ_DECL_W_SIZE, SEQ_DECL_SIZE_IN_CHANNELS, seq_is_decl_kind, seq_layer_method_of_query,
+    seq_decl_size_name, seq_decl_size_last_axis, seq_decl_form,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -38,26 +41,89 @@ from core.member_schema_types import (
 comptime SEQ_UNET_OUTPUT_MARK: Float64 = 1.0
 
 
-@fieldwise_init
 struct SeqLayer(Copyable, Movable):
-    """One description record: the door's (code, a0, a1, f, args) tuple."""
+    """One description record: the door's (code, a0, a1, f, args) tuple, and (lane w677, PYTORCH_ALIGNMENT S6) the
+    name its tensors take in `state_dict`: `module` the index of the module the caller added it with (PyTorch's
+    `nn.Sequential` index: a stacked or bidirectional LSTM, a transformer layer and a container are one module of
+    several records), `path` its place inside that module ("" for a one-record module; ".self_attn", ".linear1",
+    ".norm2" in a transformer layer; ".layers.0.self_attn" in a transformer stack) and `suffix` what follows its
+    tensors' names (a stacked recurrent record's "_l1" / "_l0_reverse"; "" otherwise, a recurrent record without one
+    being layer 0). `seq_append` makes every record its own module; `seq_module_close` makes the records one caller's
+    call added one module. Read only by state_dict / load_state_dict and the checkpoint's layout names, never by the
+    program, a fit or a predict."""
     var code: Int
     var a0: Int
     var a1: Int
     var f: Float64
     var args: List[Int]
+    var module: Int
+    var path: String
+    var suffix: String
+
+    def __init__(out self, code: Int, a0: Int, a1: Int, f: Float64, var args: List[Int]):
+        self.code = code
+        self.a0 = a0
+        self.a1 = a1
+        self.f = f
+        self.args = args^
+        self.module = 0
+        self.path = String("")
+        self.suffix = String("")
+
+
+@fieldwise_init
+struct SeqDeclared(Copyable, Movable):
+    """A declared input size not checkable when its layer was added (lane w640, S4: `nn.Linear(784, 128)` first, no
+    input_shape): layer `layer`'s input must have `size` on the axis `code` names (SEQ_DECL_SIZE_*), checked once
+    when a fit or predict builds the program (`seq_check_declared`). `name` the layer method, for the refusal."""
+    var layer: Int
+    var size: Int
+    var code: Int
+    var name: String
 
 
 struct SeqDesc(Copyable, Movable):
-    """A Sequential model's description: its layers in order and its input_shape (`has_shape` False: None)."""
+    """A Sequential model's description: its layers in order and its input_shape (`has_shape` False: None), and the
+    declared input sizes still to check (`declared`; lane w640: empty unless a declaration gave one the layers so far
+    could not check)."""
     var layers: List[SeqLayer]
     var shape: List[Int]
     var has_shape: Bool
+    var declared: List[SeqDeclared]
+    # lane w640b (PyTorch's batch_first at the model boundary): SEQ_LAYOUT_NONE (no sequence layer said),
+    # SEQ_LAYOUT_BATCH (batch_first=True: X is (batch, length, ...)) or SEQ_LAYOUT_TIME (batch_first=False, PyTorch's
+    # default: X is (length, batch, ...), read transposed by the input's cast); `layout_by` the layer that set it
+    var layout: Int
+    var layout_by: String
 
     def __init__(out self):
         self.layers = List[SeqLayer]()
         self.shape = List[Int]()
         self.has_shape = False
+        self.declared = List[SeqDeclared]()
+        self.layout = SEQ_LAYOUT_NONE
+        self.layout_by = String("")
+
+    def time_major(self) -> Bool:
+        """Whether the model's sequence inputs are (length, batch, ...) (batch_first=False). One compare a call."""
+        return self.layout == SEQ_LAYOUT_TIME
+
+
+comptime SEQ_LAYOUT_NONE = 0
+comptime SEQ_LAYOUT_BATCH = 1
+comptime SEQ_LAYOUT_TIME = 2
+
+
+def seq_note_layout(mut d: SeqDesc, time_major: Bool, layer: String) raises:
+    """A sequence layer's batch_first noted on the model (lane w640b): every sequence layer of one model reads the
+    same layout (PyTorch's per-module flag; a Sequential's input has one), else refused in words. Once per layer."""
+    var want = SEQ_LAYOUT_TIME if time_major else SEQ_LAYOUT_BATCH
+    if d.layout != SEQ_LAYOUT_NONE and d.layout != want:
+        raise Error("ValueError: " + layer + ": batch_first=" + ("False" if time_major else "True") + " but "
+            + d.layout_by + " has batch_first=" + ("True" if time_major else "False") + "; the sequence layers of "
+            + "one Sequential take one input layout")
+    d.layout = want
+    d.layout_by = layer.copy()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -65,10 +131,35 @@ struct SeqDesc(Copyable, Movable):
 
 
 def seq_append(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64, args: List[Int]) -> Int:
-    """Append one record; its index."""
+    """Append one record; its index. The record is a module of its own (the one after the last record's module:
+    lane w677) until `seq_module_close` joins the records of one call."""
     var at = len(d.layers)
-    d.layers.append(SeqLayer(code, a0, a1, f, args.copy()))
+    var layer = SeqLayer(code, a0, a1, f, args.copy())
+    if at > 0:
+        layer.module = d.layers[at - 1].module + 1
+    d.layers.append(layer^)
     return at
+
+
+def seq_module_close(mut d: SeqDesc, start: Int):
+    """The records from `start` on are ONE module (lane w677, state_dict's names: what one layer method, one
+    declaration or one container call added), the module after the record before `start`. Once per added module,
+    over that module's own records (a few)."""
+    if start < 0 or start >= len(d.layers):
+        return
+    var m = 0
+    if start > 0:
+        m = d.layers[start - 1].module + 1
+    for k in range(start, len(d.layers)):  # small-loop(the records one call added)
+        d.layers[k].module = m
+
+
+def seq_add_module(mut d: SeqDesc, w: List[Float64]) raises:
+    """`seq_add_form` of one caller's layer (a layer method, a declaration, Sequential(*layers)'s item): its records
+    one module (lane w677). Once per added layer."""
+    var start = len(d.layers)
+    seq_add_form(d, w)
+    seq_module_close(d, start)
 
 
 def seq_simple(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64) -> Int:
@@ -106,11 +197,14 @@ def seq_recurrent_stack(mut d: SeqDesc, code: Int, hidden: Int, cell: Int, stack
         var fin = 1 if (final and top) else 0
         var fwd_args: List[Int] = [hidden, cell, 0, fin, projection, 0]
         var fwd = seq_append(d, code, hidden, cell, 0.0, fwd_args)
+        # lane w677: PyTorch's names of layer l's tensors (weight_ih_l<l>, ..., weight_ih_l<l>_reverse)
+        d.layers[fwd].suffix = "_l" + String(l)
         var last = fwd
         if both:
             _ = seq_simple(d, SEQ_BRANCH, entry, 0, 0.0)
             var rev_args: List[Int] = [hidden, cell, 1, fin, projection, 0]
             var rev = seq_append(d, code, hidden, cell, 0.0, rev_args)
+            d.layers[rev].suffix = "_l" + String(l) + "_reverse"
             var cat: List[Int] = [fwd, rev, -2, -2, -2, -2]
             last = seq_append(d, SEQ_CONCAT, fwd, rev, 0.0 if fin == 1 else 1.0, cat)
         if not top and p > 0.0:
@@ -174,7 +268,38 @@ def _ffn(mut d: SeqDesc, dm: Int, dff: Int, gelu: Bool, p: Float64):
 
 def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
     """transformer_encoder_layer / transformer_decoder_layer (the door :1863-1941) from their admitted words (module
-    note); the records of PyTorch's TransformerEncoderLayer / TransformerDecoderLayer, module for module."""
+    note); the records of PyTorch's TransformerEncoderLayer / TransformerDecoderLayer, module for module, each record
+    with a tensor named as PyTorch's submodule (lane w677, `_transformer_paths`)."""
+    var start = len(d.layers)
+    _transformer_records(d, w)
+    _transformer_paths(d, start)
+
+
+def _transformer_paths(mut d: SeqDesc, start: Int):
+    """PyTorch's submodule names of a transformer layer's records from `start` (lane w677, state_dict's keys;
+    torch/nn/modules/transformer.py TransformerEncoderLayer / TransformerDecoderLayer __init__): the attentions in
+    the order they appear are self_attn then multihead_attn (the decoder's cross attention), the two linears linear1
+    and linear2, the layer norms norm1, norm2 (and norm3); the order of appearance is the same with norm_first True
+    or False (norm1 belongs to the self attention, norm2 to the cross attention or the feed-forward block). Once per
+    added layer, over its own records."""
+    var attn = 0
+    var lin = 0
+    var norm = 0
+    for k in range(start, len(d.layers)):  # small-loop(the dozen records of one transformer layer)
+        var code = d.layers[k].code
+        if code == SEQ_MHA:
+            d.layers[k].path = String(".self_attn") if attn == 0 else String(".multihead_attn")
+            attn += 1
+        elif code == SEQ_LINEAR:
+            lin += 1
+            d.layers[k].path = ".linear" + String(lin)
+        elif code == SEQ_LAYER_NORM:
+            norm += 1
+            d.layers[k].path = ".norm" + String(norm)
+
+
+def _transformer_records(mut d: SeqDesc, w: List[Float64]):
+    """The records of seq_transformer_layer (the body it had before lane w677)."""
     var decoder = Int(w[0]) == SEQ_FORM_DECODER
     var dm = Int(w[1])
     var heads = Int(w[2])
@@ -231,6 +356,22 @@ def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
         _ = seq_simple(d, SEQ_LAYER_NORM, 0, 0, eps)
 
 
+def seq_form_layer_name(w: List[Float64]) -> String:
+    """The layer method a sequence layer's form came from, for the layout refusal (lane w640b)."""
+    var form = Int(w[0]) if len(w) > 0 else 0
+    if form == SEQ_FORM_ENCODER:
+        return "transformer_encoder_layer"
+    if form == SEQ_FORM_DECODER:
+        return "transformer_decoder_layer"
+    if form == SEQ_FORM_RECORD and len(w) > 1 and Int(w[1]) == SEQ_MHA:
+        return "multihead_attention"
+    # a recurrent layer: the stacked form's cell is word 3, a record's a1 (word 3) too: 0 rnn, 1 lstm, 2 gru
+    var cell = Int(w[3]) if len(w) > 3 else 1
+    if cell == 0:
+        return "rnn"
+    return "gru" if cell == 2 else "lstm"
+
+
 def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
     """Append what a layer method's option words describe (module note's FORMS). Once per added layer."""
     if len(w) < 1:
@@ -249,6 +390,15 @@ def seq_add_form(mut d: SeqDesc, w: List[Float64]) raises:
         seq_transformer_layer(d, w)
     elif form == SEQ_FORM_SPEC:
         seq_add_spec(d, w)
+    elif form == SEQ_FORM_LAYOUT:
+        # lane w640b: [8, time_major, the layer's own form ...] (autograd/sequential_admit.mojo `seq_layout_form`)
+        if len(w) < 3:
+            raise Error("RuntimeError: mojolearn core: a Sequential layout form holds no layer")
+        var inner = List[Float64](capacity=len(w) - 2)
+        for k in range(2, len(w)):  # small-loop(one layer's form words)
+            inner.append(w[k])
+        seq_note_layout(d, w[1] != 0.0, seq_form_layer_name(inner))
+        seq_add_form(d, inner)
     else:
         raise Error("RuntimeError: mojolearn core: unknown Sequential layer form " + String(form))
 
@@ -370,6 +520,40 @@ def seq_sample_shape_here(d: SeqDesc, mut shape: List[Int]) raises -> Bool:
     return True
 
 
+def seq_declared_text(name: String, size_name: String, size: Int, have: Int) -> String:
+    """The refusal of a declared input size its input does not have (PyTorch raises at the first forward)."""
+    return ("ValueError: " + name + ": " + size_name + "=" + String(size) + " but its input has " + String(have)
+        + (" features" if size_name == "in_features" or size_name == "input_size" or size_name == "normalized_shape"
+           else " channels"))
+
+
+def seq_check_declared(d: SeqDesc, program: List[Int], scalars: List[Float64]) raises:
+    """The declared input sizes `seq_add_spec` could not check (SeqDesc.declared), against the program built for the
+    data (lane w640, S4): one parse of the program, only for a model that has such a size (others pay one length
+    test); once per program rebuild (the fit's or predict's first call on a new shape), never per batch."""
+    if len(d.declared) == 0:
+        return
+    var table = List[Float32](capacity=len(scalars))
+    for k in range(len(scalars)):  # driver-loop: over the layers' scalars (model structure)
+        table.append(Float32(scalars[k]))
+    var spec = parse_model(program, table)
+    for k in range(len(d.declared)):  # driver-loop: over the declared sizes (model structure)
+        ref want = d.declared[k]
+        var have: Int
+        if seq_decl_size_last_axis(want.code):
+            # the last axis: every description form records its layers' input widths
+            if want.layer < 0 or want.layer >= len(spec.in_width):
+                continue
+            have = spec.in_width[want.layer]
+        else:
+            # the first sample axis: a ranked description's input shapes (a channel layer needs one)
+            if want.layer < 0 or want.layer >= len(spec.in_shape):
+                continue
+            have = spec.in_shape[want.layer].d[0]
+        if have != want.size:
+            raise Error(seq_declared_text(want.name, seq_decl_size_name(want.code), want.size, have))
+
+
 def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
     """Append the layer a specification's words describe (SEQ_FORM_SPEC: [7, its 26 words]), in_channels checked
     against the channels its input has, an Upsample of a scalar size taking its 3-D kind on a (channels, depth,
@@ -378,28 +562,43 @@ def seq_add_spec(mut d: SeqDesc, w: List[Float64]) raises:
         raise Error("RuntimeError: mojolearn core: a Sequential.add specification is " + String(1 + SEQ_SPEC_WORDS)
             + " words")
     var kind = Int(w[1])
-    var name = seq_spec_class(kind)
-    var method = seq_spec_method(kind)
+    var decl = seq_is_decl_kind(kind)
+    var method = seq_layer_method_of_query(Int(w[1 + SEQ_DECL_W_QUERY])) if decl else seq_spec_method(kind)
+    var name = method.copy() if decl else seq_spec_class(kind)
     var has_in = w[2] != 0.0
-    var in_channels = Int(w[3])
-    var by_rank = w[4] != 0.0
+    var in_size = Int(w[3])
+    var by_rank = (not decl) and w[4] != 0.0
+    # (lane w685: word [3] = 2, the method upsample's call stating no rank (autograd/sequential_admit.mojo
+    # `seq_upsample_by_rank_words`): an input not known when added keeps the 1-D / 2-D record, read at the build)
+    var lazy = by_rank and w[4] == 2.0
+    # the explicit size's name and the input axis it is checked on: a declaration's word 18; a specification's
+    # in_channels on the channels
+    var size_code = Int(w[1 + SEQ_DECL_W_SIZE]) if decl else SEQ_DECL_SIZE_IN_CHANNELS
     var shape = List[Int]()
     var known = False
     if has_in or by_rank:
         try:
             known = seq_sample_shape_here(d, shape)
         except error:
-            raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so far "
-                + "do not form a model on their own (" + String(error) + "); add the layer by its method (Sequential."
-                + method + "), which takes its input when the whole model is built")
+            if by_rank and not lazy:
+                raise Error("ValueError: " + name + ": the layer's input is read when it is added, and the layers so "
+                    + "far do not form a model on their own (" + String(error) + "); add the layer by its method "
+                    + "(Sequential." + method + "), which takes its input when the whole model is built")
+            known = False  # lane w640 (S4): the explicit size is checked when the model is built (below)
     if has_in:
+        var size_name = seq_decl_size_name(size_code)
         if not known:
-            raise Error("ValueError: " + name + ": in_channels is checked against the layer's input when it is "
-                + "added: give the Sequential an input_shape, or add the layer by its method (Sequential." + method
-                + "), which takes the channels from its input")
-        if shape[0] != in_channels:
-            raise Error("ValueError: " + name + ": in_channels=" + String(in_channels) + " but its input has "
-                + String(shape[0]) + " channels")
+            # lane w640 (S4, PYTORCH_ALIGNMENT part 4 "Inferred and explicit sizes"): the input is not known yet (no
+            # input_shape, or the layers so far need X's shape): the size is checked once, when the fit or predict
+            # builds the model's program (`seq_check_declared`); was refused here
+            d.declared.append(SeqDeclared(len(d.layers), in_size, size_code, name.copy()))
+        else:
+            var have = shape[len(shape) - 1] if seq_decl_size_last_axis(size_code) else shape[0]
+            if have != in_size:
+                raise Error(seq_declared_text(name, size_name, in_size, have))
+    if decl:
+        seq_add_form(d, seq_decl_form(w, 1))
+        return
     var first = 1 + SEQ_SPEC_RECORD
     if by_rank and known and len(shape) == 4:
         first = 1 + SEQ_SPEC_RECORD3
@@ -466,7 +665,10 @@ def _unet_double(mut d: SeqDesc, w: List[Float64], channels: Int, three: Bool) r
             _ = _add(d, "conv3d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
                                    _v_bool(bias)])
         else:
-            _ = _add(d, "conv2d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_bool(bias), _v_int(1)])
+            # conv2d's arguments in PyTorch's order (lane w640): out_channels, kernel_size, stride, padding,
+            # dilation, groups, bias, padding_mode
+            _ = _add(d, "conv2d", [_v_int(channels), _v_int(3), _v_int(1), _v_int(1), _v_int(1), _v_int(1),
+                                   _v_bool(bias), _v_text("zeros")])
         if norm == 1:
             _ = _add(d, "batch_norm3d" if three else "batch_norm2d",
                      [_v_int(channels), _v_float(1e-5), _v_float(0.1), _v_bool(True), _v_bool(True)])
@@ -518,7 +720,8 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
                       [_v_int(channels), _v_int(2), _v_int(2), _v_int(0), _v_int(0), _v_int(1), _v_bool(True),
                        _v_int(1)])
         elif three:
-            up = _add(d, "upsample3d", [_v_none(), _v_int(2), _v_text("trilinear"), _v_bool(True)])
+            # (lane w685: upsample, 'trilinear' stating three spatial axes: the 3-D record upsample3d built)
+            up = _add(d, "upsample", [_v_none(), _v_int(2), _v_text("trilinear"), _v_bool(True)])
         else:
             up = _add(d, "upsample", [_v_none(), _v_int(2), _v_text("bilinear"), _v_bool(True)])
         _ = _add(d, "concat", [_v_pair(skips[level], up), _v_int(0)])
@@ -528,7 +731,8 @@ def seq_unet(w: List[Float64]) raises -> SeqDesc:
         output = _add(d, "conv3d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
                                     _v_bool(True)])
     else:
-        output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_bool(True), _v_int(1)])
+        output = _add(d, "conv2d", [_v_int(Int(w[2])), _v_int(1), _v_int(1), _v_int(0), _v_int(1), _v_int(1),
+                                    _v_bool(True), _v_text("zeros")])
     d.layers[output].f = SEQ_UNET_OUTPUT_MARK
     return d^
 

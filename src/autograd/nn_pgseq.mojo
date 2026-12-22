@@ -120,13 +120,13 @@ def pgseq_table(fp: List[Float64], at: Int, kind: Int, offsets: List[Int], n: In
     0 then each tensor's end) and the parameter count n. Refuses damaged words by name."""
     var table = PgSeqTable()
     if len(fp) < at + PGSEQ_HEADER:
-        raise Error("model fit: the parameter-group words are damaged; call compile again")
+        raise Error("model fit: the parameter-group words are damaged; call configure again")
     var G = Int(fp[at])
     var T = Int(fp[at + 1])
     var D = Int(fp[at + 2])
     if G < 1 or T != len(offsets) - 1 or D < 0 or D >= G or len(fp) != at + PGSEQ_HEADER + G * PGSEQ_GROUP_WORDS + T:
         raise Error("model fit: the parameter groups do not match this model's " + String(len(offsets) - 1)
-                    + " parameter tensors; call compile again")
+                    + " parameter tensors; call configure again")
     table.default = D
     var w = at + PGSEQ_HEADER
     var no_schedule = List[Float64]()
@@ -147,7 +147,7 @@ def pgseq_table(fp: List[Float64], at: Int, kind: Int, offsets: List[Int], n: In
     for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata, once per fit)
         var gk = Int(fp[w + k - 1])
         if gk < 0 or gk >= G:
-            raise Error("model fit: the parameter-group words are damaged; call compile again")
+            raise Error("model fit: the parameter-group words are damaged; call configure again")
         if offsets[k] > table.toffs[len(table.toffs) - 1] and offsets[k] <= n:
             table.toffs.append(offsets[k])
             groups_of.append(gk)
@@ -202,7 +202,7 @@ def pgseq_resolve(
     var U = len(layers)
     var G = (U + 1) * (2 if len(no_decay) > 0 else 1)
     if len(names) != U or len(group_words) != G * PGSEQ_GROUP_WORDS:
-        raise Error("model fit: the parameter-group options are damaged; call compile again")
+        raise Error("model fit: the parameter-group options are damaged; call configure again")
     var T = len(layout_names)
     var layer_of = List[Int]()
     var state_names = List[String]()

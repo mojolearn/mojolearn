@@ -33,7 +33,7 @@ from sequence.exec_device import (
     seq_kernel,
     sequence_ctx,
 )
-from sequence.ops import FP, OP_OPT, OPT_NADAM, OPT_SGD, OPT_SK_ADAM, OPT_SK_SGD, Args
+from sequence.ops import FP, OP_OPT, OP_OPT_NEG, OPT_NADAM, OPT_SGD, OPT_SK_ADAM, OPT_SK_SGD, Args
 from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_step
 from sequence.ops_impl import lamb_offsets, opt_slots
 from sequence.adafactor_update import adafactor_core
@@ -593,7 +593,7 @@ def _opt_args(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32, P: FP, G: F
     return a
 
 
-def _stream_step(mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], sizes: List[Int]) raises:
+def _stream_step[NEG: Bool = False](mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], sizes: List[Int]) raises:
     """OPT_STREAM: chunk c's uploads, its `op_opt` launch and its DMA into a
     pinned half are queued, then the host reads chunk c - 1 out of the other
     half, then one wait. A stage of parity c & 1 was last used by chunk c - 2,
@@ -645,7 +645,10 @@ def _stream_step(mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], siz
             a.p2 = a0.p2 + o
             a.p3 = a0.p3 + o
             a.p4 = a0.p4 + o
-            ex.launch[OP_OPT](a, cnt)
+            comptime if NEG:
+                ex.launch[OP_OPT_NEG](a, cnt)  # lane w661 (task O): maximize=True, negated in the register
+            else:
+                ex.launch[OP_OPT](a, cnt)
             ex.ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=stg[4 + par]), src_buf=vp)
             _ = vg^
             _ = vp^
@@ -670,9 +673,10 @@ def _stream_step(mut ex: DeviceExec, a0: Args, ps: List[Int], gs: List[Int], siz
     ex.sync()
 
 
-def opt_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
+def opt_resident_step[NEG: Bool = False](handle: Int, addrs: List[Int], ip: List[Int],
                       fp: List[Float64]) raises -> Int:
-    """One element-wise step with the state on the device.
+    """One element-wise step with the state on the device. NEG (lane w661, task O): torch's maximize=True, the
+    OP_OPT_NEG launch (the gradient uploaded as given and negated in the kernel's register).
     addrs = [param_0 .. param_{J-1}, grad_0 .. grad_{J-1}, scalars];
     ip = [J, kind, flags, t, t0, size_0 .. size_{J-1}]; fp = [lr, f1, f2,
     eps, weight_decay, f7]; scalars as `opt_step_py`'s (float32[3] after
@@ -717,13 +721,13 @@ def opt_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
         # an unused slot names P (never read by op_opt for that kind)
         var a0 = _opt_args(cfg, st, t, Float32(fp[0]), P, G, _slot_ptr(h, 0) if u[0] else P,
                            _slot_ptr(h, 1) if u[1] else P, _slot_ptr(h, 2) if u[2] else P)
-        _stream_step(ex, a0, pg[0], pg[1], sizes)
+        _stream_step[NEG](ex, a0, pg[0], pg[1], sizes)
     else:
         _upload_all(ex, P, G, pg[0], pg[1], sizes)
         var s1 = _slot_ptr(h, 0) if u[0] else P
         var s2 = _slot_ptr(h, 1) if u[1] else P
         var s3 = _slot_ptr(h, 2) if u[2] else P
-        opt_step(ex, cfg, st, t, Float32(fp[0]), P, G, s1, s2, s3, n)
+        opt_step[DeviceExec, NEG](ex, cfg, st, t, Float32(fp[0]), P, G, s1, s2, s3, n)
         _download_all(ex, P, pg[0], sizes)
     sc.unsafe_store(0, st.pw1)
     sc.unsafe_store(1, st.pw2)
@@ -868,7 +872,7 @@ def _dev_ptrs(handles: List[Int], J: Int, sizes: List[Int], n: Int) raises -> Tu
     return (ps^, gs^)
 
 
-def _opt_launch(ctx: DeviceContext, a: Args, n: Int) raises:
+def _opt_launch[NEG: Bool = False](ctx: DeviceContext, a: Args, n: Int) raises:
     """The one `op_opt` launch of `DeviceExec.launch[OP_OPT]` (its generic
     `seq_kernel` route: one thread per element, TPB a block, the integers and
     floats packed two to a word), enqueued on the shared context with no
@@ -878,7 +882,9 @@ def _opt_launch(ctx: DeviceContext, a: Args, n: Int) raises:
         return
     if _args_i32_out(a):
         raise Error("optimizer_resident_step_dev: an integer argument does not fit Int32")
-    ctx.enqueue_function[seq_kernel[OP_OPT]](
+    # lane w661 (task O): maximize=True launches op_opt's compile-time variant; the default kernel is OP_OPT's own
+    comptime launch_op = OP_OPT_NEG if NEG else OP_OPT
+    ctx.enqueue_function[seq_kernel[launch_op]](
         a.p0, a.p1, a.p2, a.p3, a.p4, a.p5, a.p6, a.p7, a.p8, a.p9, a.p10, a.p11,
         _pack_ii(a.i0, a.i1), _pack_ii(a.i2, a.i3), _pack_ii(a.i4, a.i5),
         _pack_ii(a.i6, a.i7), _pack_ii(a.i8, a.i9), _pack_ii(a.i10, a.i11),
@@ -889,7 +895,7 @@ def _opt_launch(ctx: DeviceContext, a: Args, n: Int) raises:
     )
 
 
-def opt_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
+def opt_resident_step_dev[NEG: Bool = False](handle: Int, handles: List[Int], ip: List[Int],
                           fp: List[Float64]) raises -> Int:
     """`opt_resident_step` on resident tensors: handles = [param_0 ..
     param_{J-1}, grad_0 .. grad_{J-1}] (seq_tensor handles), then the host
@@ -943,7 +949,7 @@ def opt_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
         a.p2 = (a0.p2 + off) if u[0] else pj
         a.p3 = (a0.p3 + off) if u[1] else pj
         a.p4 = (a0.p4 + off) if u[2] else pj
-        _opt_launch(ctx, a, sizes[j])
+        _opt_launch[NEG](ctx, a, sizes[j])
         off += sizes[j]
     # lane fb15-sync-counts (2026-11-18): ONE wait per step. The step ran on a
     # `DeviceExec`, whose `sync()` drained the queue and whose destructor then

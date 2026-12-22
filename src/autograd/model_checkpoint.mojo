@@ -5,7 +5,8 @@ of training/checkpoint.mojo (training/CHECKPOINT_FORMAT.md section 11).
 
 A `Sequential` checkpoint is section kind CKPT_SECTION_SEQUENTIAL: the
 layout table names every parameter tensor of the description (layer i's
-weight and bias, `l<i>.weight` / `l<i>.bias`), the payload holds the
+weight and bias, `l<i>.weight` / `l<i>.bias`; a Sequential's save writes its
+state_dict keys there instead, `model_layout_name_ok`), the payload holds the
 parameters and the optimizer's two buffers (the momentum buffer, or Adam's
 first and second moments; zeros in an inference export), the header's `t`
 the optimizer steps completed, the descriptor the seed and the optimizer's
@@ -21,7 +22,9 @@ hyperparameters, and the extension record the rest:
            layer's float as passed (float64 bits),
            epochs run, class count k, class kind (core/cast_in.mojo
            CAST_KIND_*), class item size, then k class values (their bytes,
-           little-endian, zero-extended to 64 bits)]
+           little-endian, zero-extended to 64 bits), then optionally the
+           parameter groups' words, (version 6) the modules record and a
+           wide model's record, each behind its mark]
   floats: [lr, f1, f2, eps, weight_decay, f7, schedule gamma, huber delta,
            one float per layer (the description's table), the epochs-run
            loss curve, then (version 4, lane stream-fits) the third
@@ -90,7 +93,15 @@ comptime BP = UnsafePointer[UInt8, MutUntrackedOrigin]
 # upgrade path). amp-fix (2026-12-08), still version 5: the part's first word is a flags word (AMP_PART_SCALER,
 # AMP_PART_TAKEN) and, with AMP_PART_TAKEN, its fourth word is the optimizer's TRUE step count; a version 5 file
 # written before (flags 0 or 1, the fourth word the skipped steps) loads and resumes at the same true count.
-comptime SEQ_RECORD_VERSION = 5
+# Version 6 (lane w677a, 2026-12-23; PYTORCH_ALIGNMENT S6): after the parameter groups' words (and before a wide
+# record), optionally THE MODULES RECORD [SEQ_MODULES_MARK, n_layers, each record's state_dict module index, each
+# record's num_batches_tracked], which Sequential's save writes (sequence/sequential_member.mojo `_checkpoint`), so a
+# loaded model keeps PyTorch's module index of every record, those without tensors included (a bidirectional LSTM's
+# branch and concat, a container's joins: guessed from the neighbouring tensors' names before), and each
+# normalization's count (a count a load_state_dict gave was lost at a save). The layout's tensors carry the
+# state_dict keys (`_checkpoint_names`). Version 5 files are refused by name (no users yet, no upgrade path).
+comptime SEQ_RECORD_VERSION = 6
+comptime SEQ_MODULES_MARK = 0x4D4F4453  # "MODS"
 # Session record version 2 (lane fable-finalize, 2026-11-25): a fourth per-parameter integer says whether the
 # optimizer keeps a third state buffer for the parameter (centered RMSprop's gradient average), and those buffers
 # follow the per-parameter scalars in the extension's floats, in parameter order. Version 1 refused such an
@@ -164,9 +175,27 @@ def _check_layout(ck: Checkpoint, offsets: List[Int], names: List[String], path:
                     + " parameters in " + String(ck.j_count()) + " tensors and its model description has "
                     + String(offsets[len(offsets) - 1]) + " in " + String(len(names)))
     for j in range(len(names)):  # driver-loop: over parameter tensors
-        if ck.names[j] != names[j] or ck.offsets[j + 1] != offsets[j + 1]:
+        if not model_layout_name_ok(ck.names[j], names[j]) or ck.offsets[j + 1] != offsets[j + 1]:
             raise Error(String(CKPT_REFUSE_SHAPE) + ": '" + path + "' tensor " + String(j) + " is '"
                         + ck.names[j] + "' and the description's is '" + names[j] + "'")
+
+
+def model_layout_name_ok(held: String, derived: String) -> Bool:
+    """Whether a file's tensor name fits the description's: the derived `l<i><tensor>` itself, or (lane w677, S6) the
+    Sequential's state_dict key the save wrote (sequence/sequential_member.mojo `_checkpoint_names`): a non-empty
+    module path, then the derived tensor name (from its first '.'), then at most a recurrent layer's `_l<k>` /
+    `_l<k>_reverse`. Once per tensor of a load."""
+    if held == derived:
+        return True
+    var dot = derived.find(".")
+    if dot < 0:
+        return False
+    var tensor = String(derived[byte = dot :])  # (lane w677a: the byte= slice the compiled tree uses)
+    var at = held.find(tensor)
+    if at <= 0:
+        return False
+    var rest = String(held[byte = at + tensor.byte_length() :])
+    return rest.byte_length() == 0 or rest.startswith("_l")
 
 
 def _floats_of(p: FP, n: Int) -> List[Float32]:
@@ -206,9 +235,13 @@ struct _SeqRecord(Movable):
     var layer_f64: List[Float64]  # each layer's float argument as passed
     var groups: List[Float64]     # nn-blocks-pgseq: the parameter groups' words (empty: none)
     var wide_at: Int              # lane seq-dtypes: index of the wide record's mark in ext_ints (0: none)
+    var modules: List[Int]        # lane w677a (version 6): each record's state_dict module index (empty: none saved)
+    var tracked: List[Int]        # lane w677a: each record's num_batches_tracked (empty with `modules`)
 
     def __init__(out self):
         self.is_export = False
+        self.modules = List[Int]()
+        self.tracked = List[Int]()
         self.prog = List[Int]()
         self.opts = List[Int]()
         self.tol_bits = Int64(0)
@@ -301,6 +334,20 @@ def _seq_record(ck: Checkpoint, path: String) raises -> _SeqRecord:
         for j in range(count):  # driver-loop: over the saved group words
             r.groups.append(bitcast[DType.float64](xi[end + 2 + j]))
         tail = end + 2 + count
+    # lane w677a (version 6): then, optionally, the modules record [SEQ_MODULES_MARK, n_layers, n_layers module
+    # indices, n_layers counts] (one word pair a record: its count must be the description's, every word present)
+    if r.k >= 0 and len(xi) > tail + 1 and xi[tail] == Int64(SEQ_MODULES_MARK):
+        var records = Int(xi[tail + 1])
+        if records != n_layers or records > (len(xi) - tail - 2) // 2:  # lane w464's rule: no wrapping sum
+            raise _damaged(path)
+        for j in range(records):  # driver-loop: over the records' module words (model structure, once per load)
+            var module = Int(xi[tail + 2 + j])
+            var batches = Int(xi[tail + 2 + records + j])
+            if module < 0 or batches < 0:
+                raise _damaged(path)
+            r.modules.append(module)
+            r.tracked.append(batches)
+        tail = tail + 2 + 2 * records
     if r.k >= 0 and len(xi) > tail and xi[tail] == Int64(SEQ_WIDE_MARK):
         r.wide_at = tail
     elif len(xi) != tail:
@@ -555,9 +602,15 @@ struct SeqCheckpointInfo(Movable):
     var sample: List[Int]
     #: lane seq-dtypes: index of a float64 / float16 model's record in the extension ints (0: a float32 model)
     var wide_at: Int
+    #: lane w677a (record version 6): each layer record's state_dict module index and num_batches_tracked (the
+    #: modules record; empty when the file holds none)
+    var modules: List[Int]
+    var tracked: List[Int]
 
     def __init__(out self):
         self.is_export = False
+        self.modules = List[Int]()
+        self.tracked = List[Int]()
         self.layer_ints = List[Int]()
         self.layer_floats = List[Float64]()
         self.ints = List[Int]()
@@ -573,7 +626,7 @@ def model_checkpoint_info(file: String) raises -> SeqCheckpointInfo:
 
 
 def model_checkpoint_read_bytes(var raw: List[UInt8], name: String) raises -> Checkpoint:
-    """A Sequential checkpoint from bytes in memory (the C library's mojolearn_model_load and Sequential.from_checkpoint
+    """A Sequential checkpoint from bytes in memory (the C library's mojolearn_model_load and Sequential.load
     read through it; lane NN2a2, 2026-12-07), its layout checked against the description it carries: `_read_sequential`
     over memory, every refusal in its order, `name` in the refusals' place of the path."""
     var ck = read_checkpoint_bytes(raw^, name)
@@ -625,7 +678,24 @@ def model_checkpoint_info_of(ck: Checkpoint, file: String) raises -> SeqCheckpoi
     for k in range(len(r.groups)):  # driver-loop: over the saved group words
         out.floats.append(r.groups[k])
     out.wide_at = r.wide_at
+    out.modules = r.modules.copy()
+    out.tracked = r.tracked.copy()
     return out^
+
+
+def model_checkpoint_modules_append(mut ck: Checkpoint, modules: List[Int], tracked: List[Int]) raises:
+    """Append the modules record (record version 6, the note at SEQ_RECORD_VERSION) to a Sequential checkpoint built
+    by model_checkpoint_build, before any wide record: one module index and one num_batches_tracked per layer record.
+    Once per save (a driver loop over the records)."""
+    if len(modules) != len(tracked):
+        raise Error("model_save_checkpoint: the modules record holds " + String(len(modules)) + " module words and "
+                    + String(len(tracked)) + " counts")
+    ck.ext_ints.append(Int64(SEQ_MODULES_MARK))
+    ck.ext_ints.append(Int64(len(modules)))
+    for j in range(len(modules)):  # driver-loop: over the records (model structure, once per save)
+        ck.ext_ints.append(Int64(modules[j]))
+    for j in range(len(tracked)):  # driver-loop: over the records (once per save)
+        ck.ext_ints.append(Int64(tracked[j]))
 
 
 struct SeqWideRecord(Movable):

@@ -1,0 +1,12 @@
+diff --git a/x_prep/select_blocked.mojo b/x_prep/select_blocked.mojo
+--- a/x_prep/select_blocked.mojo
++++ b/x_prep/select_blocked.mojo
+@@ -76,7 +76,7 @@ def fcb_fin_unit(t: Int, f: FP, q: IP):
+     for b in range(nb):
+         ssw = add(ssw, ld(f, PS + b * d + c))
+     var dfb = Float32(K - 1)
+-    var dfw = Float32(n - K)
++    var dfw = Float32(n)  # SABOTAGE w681-f-classif-dfw-n (lane w681): the within-class degrees of freedom n instead of n - K
+     var score = canonical_nan()
+     var pv = canonical_nan()
+     if K < 2:

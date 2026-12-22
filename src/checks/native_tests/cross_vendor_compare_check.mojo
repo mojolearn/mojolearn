@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# ============================================================================================================
+# This file is the small CPU check of the VERDICT RULES of THE JOINT AMD + NVIDIA TEST (two vendors required, both
+# workers in every round, four equal digests, a tampered digest fails). This check runs with the other native checks.
+# THE JOINT AMD + NVIDIA TEST ITSELF (tools/ops/cross_vendor_once.sh) is ONE TIME, AD HOC, NEVER PART OF CI / CD, OF
+# VERIFY, OF A RELEASE OR OF ANY TIER: it is run once, by hand, when Andrew asks for it.
+# ============================================================================================================
 """THE ONE-TIME CROSS-VENDOR TEST'S COMPARE, its refusals (lane w604, 2026-12-21; audit w604a). The verdict the compare
 role of core/multi_gpu_evidence.mojo applies (core/multi_gpu_verdict.mojo `xv_verdict`; the compare runs inside the
 library's internal C function `mojolearn_verify_multi_gpu`) held on role records built here, no GPU, no socket, no

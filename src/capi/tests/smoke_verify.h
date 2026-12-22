@@ -27,6 +27,7 @@
 #ifndef MOJOLEARN_SMOKE_VERIFY_H
 #define MOJOLEARN_SMOKE_VERIFY_H
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -588,13 +589,16 @@ static int64_t verify_answer_int(const char *text, const char *key) {
 /* THE LANES OF SOME UNITS through the core's own selection (the function verification.lanes with `units`: core/core_verify.mojo
    verify_select from the index alone, the lanes run over the host's cores inside the core, as the whole run's are;
    never a loop of one-lane runs here). Judged as verify_every_lane judges a row: a REFUSED or UNSTABLE lane fails; a
-   lane that DIFFERS fails under MOJOLEARN_VERIFY_STRICT=1, else it is RECORD OWED; OWED is said, never a pass. */
-static void verify_units_lanes(const char *units) {
+   lane that DIFFERS fails under MOJOLEARN_VERIFY_STRICT=1, else it is RECORD OWED; OWED is said, never a pass.
+   WORD is the selection's key, "units" (UNITS a comma list of units) or "lanes" (UNITS a comma list of lane names:
+   THE MODEL-IMPORT LANES below, lane w621); LABEL names the selection in the lines (for units, the list itself, so
+   the units lines are as before: tools/ops/verdict_table.py _C_VERIFY_UNITS reads them). */
+static void verify_selected_lanes(const char *word, const char *units, const char *label) {
     int64_t function = -1;
     /* (mojolearn_functions.h's MOJOLEARN_FN_VERIFICATION_LANES; capi_smoke.c includes only mojolearn_core.h) */
     OK(mojolearn_function_find("verification.lanes", &function));
     if (function < 0) return;
-    const char *keys[1] = {"units"};
+    const char *keys[1] = {word};
     int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
     double numbers[1] = {0.0};
     int64_t integers[1] = {0};
@@ -604,7 +608,7 @@ static void verify_units_lanes(const char *units) {
     OK(mojolearn_function_call(function, 1, keys, kinds, numbers, integers, texts, NULL, NULL, 0, NULL, NULL, NULL,
                                NULL, NULL, 0, NULL, NULL, NULL, NULL, values, 8, &result));
     if (result == 0) {
-        CHECK(0, "verification.lanes(units=%s) kept no answer", units);
+        CHECK(0, "verification.lanes(%s=%s) kept no answer", word, label);
         return;
     }
     int64_t rows = 0, cols = 0, dtype = -1;
@@ -616,38 +620,96 @@ static void verify_units_lanes(const char *units) {
     int64_t code = verify_answer_int(text, "exit"), differs = verify_answer_int(text, "differs");
     int64_t refused = verify_answer_int(text, "refused"), unstable = verify_answer_int(text, "unstable");
     int64_t matched = verify_answer_int(text, "matched"), owed = verify_answer_int(text, "owed");
-    printf("capi_smoke: verify units %s: exit %lld, %lld matched, %lld differ, %lld owed, %lld refused, %lld unstable\n",
-           units, (long long)code, (long long)matched, (long long)differs, (long long)owed, (long long)refused,
+    printf("capi_smoke: verify %s %s: exit %lld, %lld matched, %lld differ, %lld owed, %lld refused, %lld unstable\n",
+           word, label, (long long)code, (long long)matched, (long long)differs, (long long)owed, (long long)refused,
            (long long)unstable);
     /* the verdict's exit codes (core/verify_documents.mojo verdict_of): 0 verified, 1 mismatch, 4 cannot run, 5 no
        reference; anything else is a refusal of the run itself (an unknown unit: its words are in the lines) */
-    CHECK(code == 0 || code == 1 || code == 4 || code == 5, "verification.lanes(units=%s) was refused: %.400s", units, text);
-    CHECK(matched >= 0 && refused >= 0 && unstable >= 0 && differs >= 0, "verification.lanes(units=%s) answered no counts: "
-          "%.400s", units, text);
-    CHECK(refused == 0, "verify units %s: %lld lanes were refused", units, (long long)refused);
-    CHECK(unstable == 0, "verify units %s: %lld lanes gave two digests", units, (long long)unstable);
+    CHECK(code == 0 || code == 1 || code == 4 || code == 5, "verification.lanes(%s=%s) was refused: %.400s", word, label,
+          text);
+    CHECK(matched >= 0 && refused >= 0 && unstable >= 0 && differs >= 0, "verification.lanes(%s=%s) answered no counts: "
+          "%.400s", word, label, text);
+    CHECK(refused == 0, "verify %s %s: %lld lanes were refused", word, label, (long long)refused);
+    CHECK(unstable == 0, "verify %s %s: %lld lanes gave two digests", word, label, (long long)unstable);
     /* 2026-12-14: the answers (the evidence document's counts): a wrong answer fails in every mode */
     int64_t wrong = verify_answer_int(text, "answer_wrong"), correct = verify_answer_int(text, "answer_correct");
-    CHECK(wrong == 0 && correct >= 0, "verify units %s: %lld lanes answer WRONG (%lld correct): %.400s", units,
+    CHECK(wrong == 0 && correct >= 0, "verify %s %s: %lld lanes answer WRONG (%lld correct): %.400s", word, label,
           (long long)wrong, (long long)correct, text);
-    printf("capi_smoke: verify units %s answers: %lld correct, %lld wrong\n", units, (long long)correct,
+    printf("capi_smoke: verify %s %s answers: %lld correct, %lld wrong\n", word, label, (long long)correct,
            (long long)wrong);
     if (verify_strict())
-        CHECK(differs == 0, "verify units %s: %lld lanes DIFFER from their references", units, (long long)differs);
+        CHECK(differs == 0, "verify %s %s: %lld lanes DIFFER from their references", word, label, (long long)differs);
     else if (differs > 0)
-        printf("capi_smoke: verify RECORD OWED: %lld lanes of units %s DIFFER from a stale reference (not a pass)\n",
-               (long long)differs, units);
+        printf("capi_smoke: verify RECORD OWED: %lld lanes of %s %s DIFFER from a stale reference (not a pass)\n",
+               (long long)differs, word, label);
     if (owed > 0)
-        printf("capi_smoke: verify NOT VERIFIED: %lld lanes of units %s OWED (no reference recorded)\n",
-               (long long)owed, units);
+        printf("capi_smoke: verify NOT VERIFIED: %lld lanes of %s %s OWED (no reference recorded)\n",
+               (long long)owed, word, label);
     /* audit w60a-verify-units (2026-12-13): a unit of the library with no verify table (a stack unit: nnrt, linalg,
        prep, nbr; or recipe / evidence, whose tables hold no lane) selects no lane, and the core's verdict of no lane
        is exit 0. Said here as no lane run, never read as a pass of these units */
     int64_t off_column = verify_answer_int(text, "not_on_column");
     if (matched + differs + owed + refused + unstable + (off_column > 0 ? off_column : 0) == 0)
-        printf("capi_smoke: verify NOT VERIFIED: units %s hold no verify lane: no lane ran (not a pass)\n", units);
+        printf("capi_smoke: verify NOT VERIFIED: %s %s hold no verify lane: no lane ran (not a pass)\n", word, label);
     free(text);
     OK(mojolearn_result_free(result));
+}
+
+/* THE MODEL-IMPORT LANES (lane w621, Andrew 2026-12-23: "the model imports are cheap and belong in CI"): the paper's
+   model-import claims (ONNX exported from PyTorch, the three packaged networks MNIST-12, MobileNet V3 Small and
+   BERT-Tiny, ONNX write and read, Hugging Face tokenizer.json files, causal-LM checkpoints and safetensors, the tree
+   model files of XGBoost, LightGBM and CatBoost; docs/verification/PAPER_EVIDENCE.md) as verify lanes. The verify smoke
+   of the `affected` and `main` tiers runs them beside its unit (smoke_verify below), so every integration run that runs
+   the smoke runs them; the release runs every lane anyway. tools/ops/verdict_table.py (smoke_model_lanes) reads this
+   list, so the smoke row's key moves with the units these lanes live in. Sizes: the largest is MobileNet V3 Small, one
+   224 x 224 forward pass of about 0.06 G multiply-adds; BERT-Tiny a few M; the rest are graphs of a few nodes, tiny
+   language models of vocabulary 16 and tokenizer files of a few hundred tokens: by size, seconds on the CPU column
+   (not measured). An unknown name is refused by verification.lanes in words, so a renamed lane fails the smoke.
+   (audit w621a: the list is DATA this runner reads, src/capi/tests/verify_smoke_lanes.txt, never a second copy of
+   the names in C: read once per smoke by verify_smoke_lanes below; tools/ops/verdict_table.py smoke_model_lanes reads
+   the same file.) */
+#define VERIFY_SMOKE_LANES_DEFAULT "src/capi/tests/verify_smoke_lanes.txt"
+
+/* The lanes of VERIFY_SMOKE_LANES_DEFAULT (or of the file $MOJOLEARN_VERIFY_SMOKE_LANES names) as one comma list,
+   malloc'd (the caller frees it); a line is one lane name, '#' lines and blank lines are skipped, spaces around a name
+   dropped. NULL when the file cannot be read: the caller fails the smoke (never skipped). Once per smoke. */
+static char *verify_smoke_lanes(const char **path_out) {
+    const char *given = getenv("MOJOLEARN_VERIFY_SMOKE_LANES");
+    const char *path = given && *given ? given : VERIFY_SMOKE_LANES_DEFAULT;
+    *path_out = path;
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) return NULL;
+    size_t cap = 4096, n = 0;
+    char *list = malloc(cap);
+    if (list == NULL) {
+        fclose(fp);
+        return NULL;
+    }
+    list[0] = '\0';
+    char line[512];
+    while (fgets(line, (int)sizeof line, fp) != NULL) {  /* a few dozen lines, once per smoke */
+        char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        size_t len = strcspn(p, "\r\n");
+        while (len > 0 && (p[len - 1] == ' ' || p[len - 1] == '\t')) len--;
+        if (len == 0 || p[0] == '#') continue;
+        if (n + len + 2 > cap) {
+            cap = 2 * (n + len + 2);
+            char *grown = realloc(list, cap);
+            if (grown == NULL) {
+                free(list);
+                fclose(fp);
+                return NULL;
+            }
+            list = grown;
+        }
+        if (n > 0) list[n++] = ',';
+        memcpy(list + n, p, len);
+        n += len;
+        list[n] = '\0';
+    }
+    fclose(fp);
+    return list;
 }
 
 static void smoke_verify(void) {
@@ -668,9 +730,18 @@ static void smoke_verify(void) {
         /* the strict word is the release's, and the release verifies every lane: a scope with it is refused here */
         CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s: the strict verify runs "
               "every lane", units);
-        if (strcmp(units, "none") != 0)
-            verify_units_lanes(units);
-        else
+        if (strcmp(units, "none") != 0) {
+            verify_selected_lanes("units", units, units);
+            /* THE MODEL-IMPORT LANES above, whatever the smoke's unit (one more selection, once per smoke); a list that
+               cannot be read or names no lane fails the smoke */
+            const char *lanes_path = VERIFY_SMOKE_LANES_DEFAULT;
+            char *lanes = verify_smoke_lanes(&lanes_path);
+            CHECK(lanes != NULL && lanes[0] != '\0', "the model-import lanes' list %s cannot be read or names no lane",
+                  lanes_path);
+            if (lanes != NULL && lanes[0] != '\0')
+                verify_selected_lanes("lanes", lanes, "model-import");
+            free(lanes);
+        } else
             printf("capi_smoke: verify scope none: no lane run (the tamper check below still runs)\n");
     }
     verify_tamper();

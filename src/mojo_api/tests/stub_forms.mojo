@@ -15,9 +15,12 @@ where `mojo` is absent):
 What it cannot catch: anything the core computes or decides (that stays with the conformance cases)."""
 from std.sys import exit
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import function_call_in_place  # audit w682d: a function that writes an array it is given
+from mojo_api.functions import dlpack_lend  # lane w691: a host array lent as a CPU DLPack tensor
 from mojo_api.member import Member, named_float, named_int, named_text, named_bool, named_none, named_numbers
 from mojo_api.capi_extern import mojolearn_member_free
-from mojo_api.values import SchemaValue
+from mojo_api.values import SchemaValue, DLPackTensor
+from mojo_api.capi_extern import CAPI_LAYOUT_DLPACK, CAPI_DLPACK_VERSIONED, CAPI_ARRAY_INOUT
 from mojo_api.verify_generated import verify
 # THE ADAPTER'S OWN FORMS moved from the deleted mojo_api_smoke.mojo (the Mojo adapter's replay over the real library)
 from std.collections import Optional
@@ -56,6 +59,8 @@ def has(line: String, part: String) -> Bool:
 
 def call(path: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
          arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    # (audit w682d: function_call borrows its arrays read-only again; a function that writes one is called through
+    # function_call_in_place, below)
     return function_call(function_id(path), keys, values, array_keys, arrays)
 
 
@@ -357,6 +362,22 @@ def main() raises:
     var l = record_line(echo(no_keys, no_values, akeys, arrays), "array a")
     check(failures, has(l, "dtype=F64") and has(l, "rank=2 shape=2x3") and has(l, "sum=21") and has(l, "row0=1,2,3"),
           "matrix sent")
+    # lane w682c (THE MOJO WRITABLE FORM): an array the core writes in place (clip_grad_norm_'s grads, the manifest's
+    # "inplace") goes in the caller's own list, borrowed `mut` by function_call_in_place (audit w682d: the read-only
+    # function_call refuses such a function), and is read back from that list after the call (the stand-in writes
+    # nothing, so the elements are the ones given); the call's record names the array
+    var gkeys: List[String] = ["max_norm"]
+    var gvalues = List[SchemaValue]()
+    gvalues.append(named_float(1.0))
+    var gakeys: List[String] = ["grads"]
+    var grads = List[FunctionArray]()
+    var g0: List[Float32] = [3.0, 4.0]
+    grads.append(FunctionArray.f32(g0^, 2, 0))
+    _ = function_call_in_place(function_id("clip_grad_norm_"), gkeys, gvalues, gakeys, grads)
+    var gl = record_line(last_member(), "array grads")
+    check(failures, has(gl, "dtype=F32") and len(grads) == 1 and len(grads[0].f32s) == 2
+          and grads[0].f32s[0] == Float32(3.0) and grads[0].f32s[1] == Float32(4.0),
+          "an in-place array lent from the caller's mut list, read back from it")
     var keys: List[String] = ["alpha", "n", "name", "flag", "nothing"]
     var values = List[SchemaValue]()
     values.append(named_float(0.5))
@@ -364,12 +385,51 @@ def main() raises:
     values.append(named_text("hi"))
     values.append(named_bool(True))
     values.append(named_none())
-    var rec = echo(keys, values, List[String](), List[FunctionArray]())
+    var rec = echo(keys, values, List[String](), no_arrays)
     check(failures, has(record_line(rec, "value alpha"), "number=0.5"), "float value")
     check(failures, has(record_line(rec, "value n"), "integer=3"), "int value")
     check(failures, has(record_line(rec, "value name"), "text=hi"), "text value")
     check(failures, has(record_line(rec, "value flag"), "kind=BOOL"), "bool value")
     check(failures, has(record_line(rec, "value nothing"), "kind=NONE"), "none value")
+    # lane w687 (L4; ABI 17): a DLPack tensor's owner gives the direct form's words (its address, MOJOLEARN_LAYOUT_DLPACK
+    # | MOJOLEARN_DLPACK_VERSIONED; a run's output | MOJOLEARN_ARRAY_INOUT) and `release` disarms it (an owner of
+    # address 0 frees nothing when dropped). (A tensor sent and freed once is the C++, Rust, Go and Julia forms tests':
+    # a Mojo test has no C function pointer to count a deleter with.)
+    var owner = DLPackTensor(0, versioned=True)
+    var dv = owner.view()
+    var ov = owner.output_view()
+    check(failures, dv.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED) and
+          ov.dtype == (CAPI_LAYOUT_DLPACK | CAPI_DLPACK_VERSIONED | CAPI_ARRAY_INOUT) and owner.release() == 0,
+          "a DLPack owner's direct form")
+    # lane w691 (ABI 17): A CPU DLPACK TENSOR IN. A host array lent as a DLPack tensor by the core (`dlpack_lend`,
+    # mojolearn_dlpack_lend) goes to a function AS ITSELF (`FunctionArray.dlpack`, the direct form); the stand-in
+    # describes it as the core does and records the host array's elements ("layout=dlpack", then the same dtype, shape
+    # and sum as the host array's own record), and dropping the owner calls the tensor's deleter EXACTLY ONCE (stub.lends:
+    # one more lent, one more released)
+    var lend_akeys: List[String] = ["a"]
+    var host_arrays = List[FunctionArray]()
+    var host_values: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    host_arrays.append(FunctionArray.f64(host_values.copy(), 2, 2))
+    var host_line = record_line(echo(no_keys, no_values, lend_akeys, host_arrays), "array a")
+    var counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    var lent_before = counts.get("lent")[0]
+    var released_before = counts.get("released")[0]
+    var lent_from = FunctionArray.f64(host_values.copy(), 2, 2)
+    var tensor = dlpack_lend(lent_from)
+    var dl_arrays = List[FunctionArray]()
+    dl_arrays.append(FunctionArray.dlpack(tensor))
+    var dl_line = record_line(echo(no_keys, no_values, lend_akeys, dl_arrays), "array a")
+    _ = tensor.address()  # (alive past the call that read it: AGENTS.md part 6)
+    counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    var lent_once = counts.get("lent")[0] == lent_before + 1.0 and counts.get("released")[0] == released_before
+    _ = tensor^  # the owner's drop: the deleter, once
+    _ = lent_from.rows  # (the lent elements outlive the tensor)
+    counts = call("stub.lends", no_keys, no_values, List[String](), no_arrays)
+    check(failures, has(dl_line, "layout=dlpack") and has(dl_line, "dtype=F64") and has(dl_line, "shape=2x2")
+          and has(dl_line, "sum=10") and has(host_line, "dtype=F64") and has(host_line, "shape=2x2")
+          and has(host_line, "sum=10"), "a lent CPU DLPack tensor in: the host array's elements")
+    check(failures, lent_once and counts.get("released")[0] == released_before + 1.0
+          and counts.get("lent")[0] == lent_before + 1.0, "a lent CPU DLPack tensor: the deleter once")
     # READ: the dtypes (every one as float64, the adapter's form), scalar / dst / absent / rank 3, text
     var d = call("stub.dtypes", no_keys, no_values, List[String](), no_arrays)
     var f32 = d.get("f32")
@@ -412,7 +472,7 @@ def main() raises:
     kvalues.append(named_float(-0.0))
     kvalues.append(named_numbers(List[Float64]()))
     kvalues.append(named_none())
-    var kr = echo(kkeys, kvalues, List[String](), List[FunctionArray]())
+    var kr = echo(kkeys, kvalues, List[String](), no_arrays)
     check(failures, has(record_line(kr, "value i"), "kind=INT") and has(record_line(kr, "value i"), "integer=2"),
           "2 as an int")
     check(failures, has(record_line(kr, "value f"), "kind=FLOAT") and has(record_line(kr, "value f"), "number=2 "),

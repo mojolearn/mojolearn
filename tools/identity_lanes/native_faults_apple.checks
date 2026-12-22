@@ -12,9 +12,10 @@
 checks/native_tests/linalg_device_arrays_gpu.mojo	gemm/sabotage/linalg_matmul_int8_flat_gpu.patch	# column: gpu
 
 # faults-linalg_fast-bf16-operand-ulp: gemm/afn_apple_fast.mojo:203 _afn_widen uint16 branch (each bf16 operand one bf16
-# ulp up); names: linalg_fast.matmul_bf16; the Apple fast GPU build only (AFN_GEMM_BF16_MMA). RUN OWED: the row needs
+# ulp up); names: linalg.matmul_bf16 in the fast Apple library (lane w641, decision D5: was linalg_fast.matmul_bf16, the
+# arm's name kept); the Apple fast GPU build only (AFN_GEMM_BF16_MMA). RUN OWED: the row needs
 # the build `fast` defines in place of the identical ones (NC_DEFINES; native_flags in algos_lane_check.py).
-# C smoke: function_conformance_f3a.json FC124 is the CPU-column refusal only; does not catch.
+# C smoke: no CPU-column case reaches the Apple kernel; does not catch.
 checks/native_tests/bf16_linalg.mojo	gemm/sabotage/lfast_bf16_operand_ulp_gpu.patch	# column: gpu
 
 # faults-soft-f64-truncate: core/soft_f64.mojo:146 `_round_pack` truncates instead of rounding to nearest even (lane

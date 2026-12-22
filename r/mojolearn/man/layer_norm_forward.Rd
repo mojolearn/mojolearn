@@ -5,7 +5,7 @@
 \description{Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm.}
 \usage{
 layer_norm_forward(x, normalized_shape = NULL, weight = NULL, bias = NULL, eps = 1e-05,
-    numeric_mode = NULL, ..., device = NULL)
+    ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{x}{an array (F32).}

@@ -1,0 +1,83 @@
+{
+ "source": "lane w650 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6): Sequential.configure takes a loss object of mojolearn.nn and an optimizer object made without parameters; the loss object's settings reach the fit's one loss body. Each case loads W = [[0.5, -1.0]] into one linear layer of 1 output over 2 inputs without bias (torch's (out, in) layout), so the predictions of X = [[1, 2], [3, 0]] are [-1.5, 1.5] and, with y = [[0.5], [1.0]], the residuals r = pred - y are [-2.0, 0.5]. The losses are worked by hand from torch's formulas (PyTorch 2.14.1 torch/nn/modules/loss.py, torch/nn/functional.py mse_loss, l1_loss, huber_loss, smooth_l1_loss), every value exact in float32. Fault arm (in verify): core/sabotage/w650_loss_reduction_dropped.patch (the loss object's reduction word not read: the 'sum' cases answer the mean; core/schema/verify_lanes.d/nn_sequential_configure_objects.json).",
+ "cases": [
+  {"name": "w650_mse_sum_through_objects",
+   "fixture": "nn.MSELoss(reduction='sum'): r^2 summed = 4.0 + 0.25 = 4.25 (the mean would be 2.125).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": {"estimator": "MSELoss", "construct": [{"param": "reduction", "kind": "str", "value": "sum"}]}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [4.25]}]}
+   ]},
+  {"name": "w650_huber_delta_through_objects",
+   "fixture": "nn.HuberLoss(delta=0.5): |r| = 2 > delta gives delta (|r| - delta / 2) = 0.5 (2 - 0.25) = 0.875; |r| = 0.5 = delta gives r^2 / 2 = 0.125 (both branches agree there); the mean 0.5 (delta 1.0 would give (1.5 + 0.125) / 2 = 0.8125).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": {"estimator": "HuberLoss", "construct": [{"param": "delta", "kind": "float", "value": 0.5}]}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [0.5]}]}
+   ]},
+  {"name": "w650_smooth_l1_beta_through_objects",
+   "fixture": "nn.SmoothL1Loss(beta=2.0): |r| = 2 is not < beta, so |r| - beta / 2 = 1.0; |r| = 0.5 < beta gives r^2 / (2 beta) = 0.0625; the mean 0.53125 (beta 1.0 would give (1.5 + 0.125) / 2 = 0.8125).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": {"estimator": "SmoothL1Loss", "construct": [{"param": "beta", "kind": "float", "value": 2.0}]}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [0.53125]}]}
+   ]},
+  {"name": "w650_l1_sum_through_objects",
+   "fixture": "nn.L1Loss(reduction='sum'): |r| summed = 2.0 + 0.5 = 2.5 (the mean would be 1.25).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": {"estimator": "L1Loss", "construct": [{"param": "reduction", "kind": "str", "value": "sum"}]}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "evaluate",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [2.5]}]}
+   ]},
+  {"name": "w650_mse_sgd_one_step_through_objects",
+   "fixture": "nn.MSELoss() with optim.SGD(lr=0.25): train_step answers the batch's loss before the update, (4.0 + 0.25) / 2 = 2.125; the gradient of the mean is (2 / 2) sum_i r_i x_i = -2 [1, 2] + 0.5 [3, 0] = [-0.5, -4.0], so W' = W - 0.25 grad = [0.625, 0.0] (torch/optim/sgd.py _single_tensor_sgd: param.add_(grad, alpha=-lr)); after the step the predictions are [0.625, 1.875], r = [0.125, 0.875] and evaluate answers (0.015625 + 0.765625) / 2 = 0.390625.",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [2.125]}]},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [0.625, 0.0]}]},
+     {"method": "evaluate",
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.5, 1.0]}],
+      "expect": [{"of": "value", "values": [0.390625]}]}
+   ]},
+  {"name": "w650_string_loss_refused",
+   "fixture": "The removed string form is refused in words naming the object form (autograd/sequential_compile_admit.mojo `_object_of`).",
+   "estimator": "Sequential", "construct": [],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.25}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "ref": "$opt"}],
+      "refusal": {"text": "TypeError: Sequential.configure: loss takes a loss of mojolearn.nn (nn.MSELoss(), nn.CrossEntropyLoss(), ...); a name such as 'mse' is not taken: give the object itself"}}
+   ]}
+ ]
+}

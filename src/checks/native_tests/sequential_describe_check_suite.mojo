@@ -79,8 +79,10 @@ def check_conv3d_same() raises:
 
 def check_lstm_stack() raises:
     var d = SeqDesc()
-    # lstm(5, num_layers=2, bidirectional=True, dropout=0.0, output='sequence', proj_size=0)
-    var o: List[SchemaValue] = [_int(5), _int(2), _bool(True), _float(0.0), _text("sequence"), _int(0)]
+    # lstm(5, num_layers=2, bias=True, batch_first=True, dropout=0.0, bidirectional=True, proj_size=0,
+    # output='sequence') (lane w640b: PyTorch's order)
+    var o: List[SchemaValue] = [_int(5), _int(2), _bool(True), _bool(True), _float(0.0), _bool(True), _int(0),
+                                _text("sequence")]
     seq_add_form(d, seq_layer_words("lstm", o))
     require(len(d.layers) == 8, "lstm(2 layers, bidirectional): " + String(len(d.layers)) + " records, want 8")
     require(d.layers[0].code == 41 and d.layers[0].args[2] == 0, "the first layer's forward record")
@@ -98,7 +100,7 @@ def check_refusals() raises:
         _ = seq_layer_words("linear", zero)
     except error:
         said = String(error)
-    require(said == "ValueError: units must be a positive integer", "linear(0): " + said)
+    require(said == "ValueError: out_features must be a positive integer", "linear(0): " + said)
     var high: List[SchemaValue] = [_float(1.5)]
     said = String("")
     try:

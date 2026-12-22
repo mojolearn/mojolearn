@@ -1,0 +1,8 @@
+--- a/xtrees/catboost_split.mojo
++++ b/xtrees/catboost_split.mojo
+@@ -17,4 +17,4 @@ def catboost_gt(value: UInt32, border: UInt32, nan_right: Bool) -> Bool:
+     # subnormals on devices that flush arithmetic inputs to zero.
+     if (value & UInt32(0x7fffffff)) > UInt32(0x7f800000):
+         return nan_right and border != UInt32(0x7f800000)
+-    return _ordered(value) > _ordered(border)
++    return _ordered(value) >= _ordered(border)  # SABOTAGE coverage-xtrees-catboost-split-border-right (lane w621): an input equal to the border goes right

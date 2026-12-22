@@ -1,5 +1,5 @@
 function varargout = filtfilt(varargin)
-%FILTFILT  Apply a filter forward and backward, zero phase (scipy.signal.filtfilt, method 'pad').
+%FILTFILT  Apply a filter forward and backward, zero phase (scipy.signal.filtfilt), with method 'pad' (the default) or 'gust' (Gustafsson's initial conditions). The signal is float32 and every pass runs in float32 (SciPy computes in float64): a high-order filter in (b, a) form whose poles are near the unit circle loses accuracy, so prefer second-order sections and sosfiltfilt there.
 %   [y] = mojolearn.signal.filtfilt(b, a, x, axis, padtype, padlen, method, irlen, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     b: an array (F64).
@@ -8,8 +8,8 @@ function varargout = filtfilt(varargin)
 %     axis: The axis to filter along (int, default -1).
 %     padtype: The extension at both ends: 'odd', 'even', 'constant' or None (str|None, default "odd").
 %     padlen: The extension's length (None: 3 max(len(a), len(b))) (int|None, default null).
-%     method: 'pad' ('gust' is refused by the entry) (str, default "pad").
-%     irlen: Read only by method='gust' (not read) (int|None, default null).
+%     method: 'pad' (extend the ends, then filter forward and backward from lfilter_zi's states) or 'gust' (Gustafsson's method: the initial states of both passes chosen so that filtering forward-backward and backward-forward agree; padtype and padlen are not read) (str, default "pad").
+%     irlen: method='gust' only: the length of the impulse response's non-negligible part; None, or a signal no longer than 2 irlen, uses the whole response (a positive integer) (int|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: y
 %

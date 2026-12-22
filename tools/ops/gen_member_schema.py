@@ -15,7 +15,9 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                           unit owns an estimator's family), core/member_schema_rows_front.mojo the rest
     core/member_schema_rows.mojo          the single library's form of `schema_packed_row` (every rows module)
     core/member_schema_decode.mojo        the one decoder (written from core/member_schema_types.mojo's fields)
-    core/member_schema_index.mojo         the count, the names, families and kinds, SCHEMA_INDEX_*, `schema_estimator_at`
+    core/member_schema_directory.mojo     the count, the names, families and kinds, each family's unit (lane w622: in a
+                                          split build compiled by the `index` unit only)
+    core/member_schema_index_names.mojo   SCHEMA_INDEX_* (core/member_schema_index.mojo is hand-written since lane w622)
     core/member_schema_dispatch.mojo      the generated `schema_finish` / `schema_hook` dispatch (C16, C18)
     core/member_schema_table.mojo         the count, SCHEMA_HASH, the SCHEMA_FIT_FLAG_* constants (C19) and the two
                                           forwarding functions the C root and the checks name
@@ -55,6 +57,10 @@ import re
 import sys
 import types
 from pathlib import Path
+
+if str(Path(__file__).resolve().parent) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
+    sys.path.append(str(Path(__file__).resolve().parent))
+import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family and notice leaves)
 
 REPO = Path(__file__).resolve().parents[2]
 #: the Mojo import root (2026-12-09, the move under src/): every input and output of this generator is under it, and
@@ -563,7 +569,19 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # (audit-p3-n-sigspec T1: WaveletPacket(data, ...))
                   "modules", "python_def", "construct_input",
                   # lane w28-compose (manifest only): a named constructor's first parameter Python takes as *args
-                  "python_star",
+                  # (lane w640: or a class's first estimator-list parameter: Sequential(*layers)). Lane w664: one
+                  # language-neutral fact (was "python_star"): the natural call passes the list's items as the
+                  # arguments themselves; every language's template reads it on a class (Julia's layers..., R's ...,
+                  # Go's variadic, C++'s initializer list, Rust's slice, MATLAB's varargin, Lean's and Mojo's list)
+                  "varargs",
+                  # lane w640 (S4; manifest only): len(obj) and obj[i] over this list-valued property's answer
+                  # (Sequential.layers: PyTorch's len(model), model[i]); lane w664: language-neutral (was
+                  # "python_sequence_of"), each template's length / index idiom over that method's answer
+                  "sequence_of",
+                  # lane w640 (S7; manifest only): the PyTorch-like tensor class over this class's tensor handles
+                  # ({"name", "binary", "unary", "methods", "item", "equal", "properties", "slice", "squeeze", "full"}:
+                  # Python operator or method -> this class's method of that one call; ops.Session's Tensor)
+                  "python_tensor_class",
                   # lane api-fix (via core10, its FOR orchestrator 2; manifest only): the object make_scorer returns is
                   # called as scorer(est, X, y) (scorer.json)
                   "python_call_function",
@@ -591,6 +609,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane integ2: COPY_KEYS (`expand_copies`, before the checks) and the defaults over copied params;
                   # p1c2's cross_vendor trainer whose operations run on a GPU column only (manifest)
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
+                  # lane w655 (task O): the copied params a class does not take (AdamW: Adam's decoupled_weight_decay)
+                  "same_params_omit",
                   "gpu_only_operations",
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
@@ -698,6 +718,11 @@ PARAM_KEYS = {
     # dicts lifted into states of a class); lm2b GEN 3 (a dict form delivered to a method's named array block:
     # "delivered_by", the one name nn3 and nn2b2 use too)
     "python_kwargs", "python_dict_flatten", "python_dict_lift", "delivered_by",
+    # lane w647 (PyTorch alignment, item 1 a / e): an "ignored" param that takes a tensor of the session OR a number
+    # (torch.pow's exponent, torch.clamp's bounds): the core tells them apart by the value's kind at admission (an INT
+    # the tensor's id, a FLOAT the number); manifest "reading": "tensor_or_number", where an adapter whose tensors
+    # are objects sends a plain number as a FLOAT (Python's `_pack_value`)
+    "tensor_or_number",
     # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
     # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
     "lent_text", "adapter_filled",
@@ -851,6 +876,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # audit extras-into-core (2026-12-09): the public module python_function is placed in (else the
                # estimator's modules) and the name of its first argument (else "estimator")
                "python_function_module", "python_function_self",
+               # lane w647 (PyTorch alignment N6 / item 1 f): the module-level form takes the method's own arguments
+               # and its receiver is the first argument's session (torch.nn.functional.relu(input): an ops.Tensor
+               # knows its session); one entry, the method's own C call (no second body)
+               "python_function_tensor",
                # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2; the grammar C54 / C59 of
                # docs/plans/SCHEMA_READER_SPEC.md): a method run by a typed core admission (SchemaMethod.admit), its
                # array block, the caller's names for it, the refusal of an unknown name; C60 a sparse X rule (lane
@@ -861,6 +890,12 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_flags", "none_positional", "x_dtype", "ragged", "dict_keywords", "core_answer",
                "python_dict_keyword", "python_tuple_keyword", "python_result", "python_returns", "python_ragged",
                "python_ragged_output",
+               # lane w630 (task L7; manifest only): the method keeps the caller's arrays past the call (a borrowed
+               # element of SingleCellData.set): the params whose values key what it keeps; a language that pins
+               # arrays on its object (Python) keeps them under those values until the same key is set again or
+               # the object is freed (python_template `keeps_arrays`); "keeps_unless" (lane w630a) the bool param
+               # whose True value makes the core copy them instead (SingleCellData.set's copy): nothing is kept then
+               "keeps_arrays", "keeps_unless",
                # lane parity29 (manifest only): the entry of Python's one dict argument (python_dict_keyword) that holds
                # the constructor's settings, set on the estimator before the state is restored (SCVI.set_state's
                # init_params, which the old door merged into the settings: bindings/scvi_pyapi_door.mojo:346-381)
@@ -869,14 +904,28 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # property (GCNConv.set_cached is `layer.cached = v`) / of these attributes (MoEBlock.set_weights is
                # `block.router = ...`)
                "python_property_setter", "python_attribute_setters",
-               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args
-               "python_star",
+               # lane wire-gen2 (nn2a2; manifest only): the keyword Python takes as *args (lane w664: "varargs", the
+               # class-level key's name, was "python_star"; on a method only Python's template reads it)
+               "varargs",
                # lane api-fix (via core10, its FOR orchestrator 1; manifest only): Python's positional layer arguments
-               # (nn_sequential.json: Sequential.add('linear', 16))
+               # (nn_sequential.json: Sequential.append('linear', 16))
                "python_layer_args",
+               # lane w640 (S4, PyTorch construction option D): the layer classes a Sequential layer method declares
+               # (`declaration_estimators` makes each one a NN_LAYER spec class from the method's own row)
+               "declaration",
+               # lane w650 (S6): the loss classes Sequential.configure takes (`loss_estimators` makes each one a
+               # NN_LAYER spec class from the configure row's list)
+               "losses",
                # lane integ2 (nn2b2 W2; manifest only): a method the adapter calls itself, the attributes its JSON
                # output builds, a property `del` resets
                "python_hidden", "python_attributes_from", "python_property_deleter",
+               # lane w667 (task O; manifest only): the method's group param (python_dict_lift) whose Python dict
+               # carries the method's "holds" arrays as its 'params' (torch's add_param_group({'params': [...]}))
+               "python_group_arrays",
+               # audit w683a (manifest only): Python attributes built from an OFFERED method's typed rows and names
+               # ({attribute: [an I64 (n, 12) io rows output, its TEXT names output]}: ImportedProgram.io_layout's
+               # inputs / outputs, which replaced the JSON method io)
+               "python_layout_attributes",
                # lane wire5-gen (leftovers3 W-LO13; manifest only): a method the C form ADDS that Python does not
                # offer (load_parameters, load_registry: the second call of a delivered construction): generated as a
                # private method, counted by the parity tool as a C-side addition
@@ -1096,6 +1145,32 @@ def problem(where, text):
     _PROBLEMS.append("%s: %s" % (where, text))
 
 
+def own_multi_device(p):
+    """`p` is one of Mojolearn's own multi-device parameters (lane w520-d2): `devices` and its `*_per_shard` words."""
+    return isinstance(p, dict) and isinstance(p.get("name"), str) and (
+        p["name"] == "devices" or p["name"].endswith("_per_shard"))
+
+
+def own_params_last(params, where):
+    """THE TABLE ORDER OF MOJOLEARN'S OWN PARAMETERS (lane w696; AGENTS.md "Parameters are what people expect" and "The
+    interface hierarchy": the reference's parameters first, Mojolearn's own after them): `params` with every
+    `own_multi_device` parameter moved after all the others (each group in its JSON order). Lane w520-d2 listed devices
+    (and the shard words) FIRST in 45 rows, so mojolearn_estimator_param(family, 0) answered devices instead of a
+    scikit-learn parameter. Their place is only a table order: they carry no pack word (the state's named values, read
+    by core/member_devices.mojo) and every saved state names its values by name (core/archive_member_module.mojo
+    `archive_params_text`), so the C parameter index, the Mojo rows' pack walk and the construction's refusal order take
+    them last and no stored layout moves. Applied to every row as it is read, so no row can put them first again; a
+    pack word on one of them is a problem (its move would reorder the packed words)."""
+    if not isinstance(params, list):
+        return params
+    own = [p for p in params if own_multi_device(p)]
+    for p in own:
+        if "pack" in p:
+            problem(where, "param %s is Mojolearn's own multi-device parameter: it takes no pack word (its table place "
+                    "is after the reference's parameters, `own_params_last`)" % p.get("name"))
+    return [p for p in params if not own_multi_device(p)] + own
+
+
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
@@ -1184,13 +1259,20 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
                   "NN_SESSION": 62, "NN_SEQUENTIAL": 63, "NN_LAYER": 64, "NN_BLOCK": 65, "NN_OPTIM": 66,
                   "NN_SCHEDULE": 67, "NN_GENERATOR": 68, "NN_SCVI": 69, "LM_TOKENIZER": 70, "LM_BYTE": 71,
                   "LM_CAUSAL": 72, "CROSS_VENDOR": 77}
+# (lane w630a: SINGLE_CELL_DATA 80 is no row here: core/member_families.mojo names it until lane w622 merges, its leaf
+# core/member_family_single_cell_data.mojo after, and `family_numbers` reads it from there)
 
 
 def family_numbers():
     """{MEMBER_FAMILY_ suffix: number} of core/member_families.mojo, with the pass-3 numbers of the spec beside them
     (`pass3_families`)."""
-    text = FAMILIES.read_text()
-    found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo; core/member_families.mojo's
+    # note A NEW FAMILY IS A LEAF), the record first; audit w622a: through the one reader (tools/ops/member_leaves.py),
+    # which refuses a number given two names (COUNT, core/member_family_count.mojo's, is no family)
+    try:
+        found = _LEAVES.family_numbers(FAMILIES)
+    except _LEAVES.LeafError as problem_text:
+        raise SchemaError(str(problem_text))
     return pass3_families(found)
 
 
@@ -2784,14 +2866,43 @@ def check_estimator(e, file_doc):
     if "python_def" in e and (not isinstance(e["python_def"], str)
                               or not re.match(r"^[a-z_][a-z0-9_]*$", e["python_def"])):
         problem(where, "python_def is the module-level def that makes this estimator (make_scorer)")
-    if "python_star" in e and (not e.get("constructs") or not isinstance(e["python_star"], str)
-                               or not e.get("signature") or e["signature"][0] != e["python_star"]
-                               or e["python_star"] not in [q.get("name") for q in e.get("params", [])
-                                                           if isinstance(q, dict)]):
+    _first = next((q for q in e.get("params", []) if isinstance(q, dict)), {})
+    if "varargs" in e and (not isinstance(e["varargs"], str)
+                           or not e.get("signature") or e["signature"][0] != e["varargs"]
+                           or e["varargs"] not in [q.get("name") for q in e.get("params", []) if isinstance(q, dict)]
+                           or (not e.get("constructs")
+                               and (_first.get("name") != e["varargs"]
+                                    or (_first.get("type") != "estimator_list"
+                                        and "estimator_list" not in str(_first.get("value", "")).split("|"))))):
         # lane w28-compose (manifest only): a named constructor (C56) whose first parameter Python takes as *args
-        # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers))
-        problem(where, "python_star names the first parameter of a named constructor (\"constructs\") that Python takes "
-                       "as *args")
+        # (make_pipeline(*steps), make_union(*transformers), make_column_transformer(*transformers)); lane w640 (S4):
+        # or a class whose first parameter is an estimator list Python takes as *args (Sequential(*layers), PyTorch's
+        # nn.Sequential(*modules)). Lane w664: the key is language-neutral (was "python_star"); on a class it is the
+        # FIRST entry of params too (every template's varargs form puts the items there) and an estimator list (its
+        # type, or its value types naming estimator_list: Sequential's hook)
+        problem(where, "varargs names the first parameter of a named constructor (\"constructs\"), or a class's "
+                       "first parameter (its first params entry) that is an estimator list, whose items the natural "
+                       "call passes as the arguments themselves")
+    if "sequence_of" in e and (not isinstance(e["sequence_of"], str) or not any(
+            isinstance(m, dict) and m.get("name") == e["sequence_of"] and not m.get("inputs")
+            for m in e.get("methods", []))):
+        # lane w664 (was "python_sequence_of", unchecked): len(obj) / obj[i] over the answer of this class's method
+        # of no input (Sequential.layers), in every language's idiom
+        problem(where, "sequence_of names a method of this class that takes no input, whose answer is a list")
+    if "python_tensor_class" in e:
+        # lane w640 (S7): every method the tensor class calls is a method of this class (one call each)
+        t = e["python_tensor_class"]
+        own = {m.get("name") for m in e.get("methods", []) if isinstance(m, dict)}
+        named = []
+        if isinstance(t, dict):
+            named = (list((t.get("binary") or {}).values()) + list((t.get("unary") or {}).values())
+                     + list(t.get("methods") or []) + list((t.get("properties") or {}).values())
+                     + [t.get(k) for k in ("item", "eq", "slice", "squeeze", "full") if t.get(k)])
+        if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"].isidentifier() \
+                or any(n not in own for n in named):
+            problem(where, "python_tensor_class is {name, binary, unary, methods, item, eq, properties, slice, "
+                           "squeeze, full} naming this class's own methods (missing: %s)"
+                    % ", ".join(sorted(str(n) for n in named if n not in own)))
     if "construct_input" in e:
         # (p1c W-7, lane wire-gen: the constructor's data parameter's NAME: WaveletPacket's "data", BatchFeed's
         # "batches"; given to fit as its X or, when fit declares "arrays" (C54), as its array block)
@@ -3077,6 +3188,11 @@ def check_method(e, m, where):
         if key in m and ("python_function" not in m or not isinstance(m[key], str)
                          or not re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", m[key])):
             problem(w, "%s names a module path / argument name, beside a python_function" % key)
+    if "python_function_tensor" in m and (m["python_function_tensor"] is not True or "python_function" not in m
+                                          or "python_function_self" in m):
+        # lane w647: true beside a python_function (and no python_function_self: the receiver is the first argument's
+        # session, not an argument of its own)
+        problem(w, "python_function_tensor takes true, beside a python_function and without python_function_self")
     if "python_pending" in m and m["python_pending"] is not True:
         problem(w, "python_pending takes true (the Python class has no such method yet)")
     if "input_names" in m:
@@ -3189,6 +3305,11 @@ ARRAY_OBJECT_KEYS = {"name", "role", "dtypes", "rank", "optional", "variadic", "
                      # method>: the held arrays of THAT object (GradScaler.step(optimizer, grads): the named optimizer's
                      # params), passed first as "held" passes self's
                      "held_by",
+                     # lane w667 (task O; manifest only): "holds": true, the arrays a method ADDS to the held arrays
+                     # (an optimizer's add_param_group): a caller's inout variadic list after the method's "held" one,
+                     # appended to the adapter's held arrays once the call succeeds (every later "held" block passes
+                     # them, in that order)
+                     "holds",
                      # lane wire5-gen (leftovers3 W-LO14; manifest only): the dict_arrays param whose array entries
                      # this variadic array carries, each named by its key
                      "dict_of",
@@ -3285,6 +3406,12 @@ def check_arrays(e, m, w):
                     or k != 0):
                 problem(wa, "held_by names an \"estimator\" param of the method whose held arrays this first, inout, "
                             "variadic array is (not with \"held\")")
+        if "holds" in a and (a["holds"] is not True or a.get("held") or "held_by" in a or a.get("role") != "inout"
+                             or a.get("variadic") is not True or k != len(arrays) - 1
+                             or not any(isinstance(b, dict) and b.get("held") for b in arrays[:k])):
+            # lane w667 (task O): the arrays an optimizer's add_param_group adds to its held ones
+            problem(wa, "holds takes true, on the method's last array, an inout variadic list after its \"held\" one "
+                        "(the arrays the adapter adds to its held arrays after the call)")
         if a.get("variadic") and not a.get("held") and "held_by" not in a:
             # (genfix 2026-12-07: a "held" list is the adapter's leading block, the arrays it keeps from construction
             # (nn2b2 W1: an optimizer's params), not Python's *args: it is neither counted nor placed last)
@@ -3406,10 +3533,12 @@ def check_wave1_method(e, m, w):
     # lists cut by the counts output, of pretokenize's pieces cut at the RESULT's offsets, as 0.9.0 answered them)
     # (lane w600, S1: "module_values" / "module_items", Sequential.parameters / named_parameters: the model's own
     # parameters, which an optimizer binds to (python_capi `_ModuleParameters`), iterated as the fields' values / pairs)
+    # (lane w677, S6: "incompatible_keys", Sequential.load_state_dict: PyTorch's NamedTuple (missing_keys,
+    # unexpected_keys) of the method's two TEXT outputs, each a list of str)
     if "python_result" in m and m["python_result"] not in ("dict", "iter_values", "iter_items", "flat_dict",
                                                               "names_dict", "names_values", "names_items",
                                                               "list", "lists", "bytes_list", "text_list",
-                                                              "module_values", "module_items"):
+                                                              "module_values", "module_items", "incompatible_keys"):
         # (lane wire-gen2, nn2a2: Sequential.parameters / named_parameters: the fields' values / (name, value) pairs)
         # (lane integ2, nn2b2 W2: "flat_dict", the fields' dotted names nested back into Python's dict: a torch
         # optimizer's state_dict, rank-1 fields lists, betas / scalars tuples, a dict's leaves numbered ".k")
@@ -3418,16 +3547,37 @@ def check_wave1_method(e, m, w):
                    "pairs), or \"names_dict\" / \"names_values\" / \"names_items\" (the same three forms in the order "
                    "the RESULT's TEXT names field gives), \"list\" / \"lists\" / \"bytes_list\" (ids, id lists cut by "
                    "the counts output, pieces cut at the offsets field), \"text_list\" (the U8 output cut by the "
-                   "lengths output, each piece one UTF-8 text) or \"module_values\" / \"module_items\" (a model's own "
-                   "parameters, which an optimizer binds to, iterated as the fields' read-only values / pairs)")
+                   "lengths output, each piece one UTF-8 text), \"module_values\" / \"module_items\" (a model's own "
+                   "parameters, which an optimizer binds to, iterated as the fields' read-only values / pairs) or "
+                   "\"incompatible_keys\" (two TEXT outputs as PyTorch's (missing_keys, unexpected_keys) NamedTuple)")
+    if m.get("python_result") == "incompatible_keys" and [o.get("dtype") for o in m.get("outputs", [])] != ["TEXT",
+                                                                                                          "TEXT"]:
+        problem(w, "python_result \"incompatible_keys\" reads two TEXT outputs (missing_keys, unexpected_keys)")
     # lane integ2 (nn2b2 W2; manifest only): a method Python does not offer (the adapter calls it itself: bind_params,
     # an ImportedProgram's io), the attributes built from its JSON output, a property that `del` resets (the setter
     # called with None)
     if "python_hidden" in m and m["python_hidden"] is not True:
         problem(w, "python_hidden takes true (the adapter calls it; Python offers no such method)")
+    if "python_group_arrays" in m and not (
+            any(isinstance(q, dict) and q.get("name") == m["python_group_arrays"] and q.get("python_dict_lift")
+                for q in m.get("params") or ())
+            and any(isinstance(a, dict) and a.get("holds") for a in m.get("arrays") or ())):
+        # lane w667 (task O): Python's add_param_group(param_group): the dict's 'params' are the "holds" arrays
+        problem(w, "python_group_arrays names a python_dict_lift param of the method, beside a \"holds\" array (the "
+                   "Python dict's 'params' are those arrays)")
     if "python_attributes_from" in m and (not m.get("python_hidden") or not isinstance(m["python_attributes_from"], list)
                                           or not all(isinstance(x, str) for x in m["python_attributes_from"])):
         problem(w, "python_attributes_from lists the Python attributes a hidden method's JSON output builds")
+    if "python_layout_attributes" in m:
+        # audit w683a: {attribute: [rows output, names output]}: each an output of this offered method, the rows I64
+        # data, the names TEXT data
+        pla, outs = m["python_layout_attributes"], {o.get("name"): o for o in m.get("outputs") or []}
+        if m.get("python_hidden") or not isinstance(pla, dict) or not pla or not all(
+                isinstance(a, str) and a.isidentifier() and isinstance(pair, list) and len(pair) == 2
+                and (outs.get(pair[0]) or {}).get("dtype") == "I64" and (outs.get(pair[1]) or {}).get("dtype") == "TEXT"
+                for a, pair in pla.items()):
+            problem(w, "python_layout_attributes maps each Python attribute to [an I64 rows output, a TEXT names "
+                       "output] of this offered method")
     if "python_property" in m and (m["python_property"] is not True or m.get("params") or m.get("inputs")
                                    or m.get("arrays") or "admit" in m):
         # genfix3: Python reads it as `obj.<name>` (no call), so the method takes nothing
@@ -3541,10 +3691,11 @@ def check_wave1_method(e, m, w):
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
                    "\"tuple\" (the outputs' order)")
-    if "python_star" in m:
-        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches))
-        if m["python_star"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
-            problem(w, "python_star names the method keyword Python takes as *args")
+    if "varargs" in m:
+        # lane wire-gen2 (nn2a2; manifest only): Python takes this keyword as *args (Sequential.parallel(*branches));
+        # lane w664: the key's language-neutral name (was "python_star"), read on a method by Python's template only
+        if m["varargs"] not in [q.get("name") for q in m.get("params", []) if isinstance(q, dict)]:
+            problem(w, "varargs names the method keyword Python takes as *args")
     for key in ("python_ragged", "python_ragged_output"):
         if key in m and not isinstance(m[key], dict):
             problem(w, "%s is an object naming the ragged layout's arrays" % key)
@@ -4320,6 +4471,17 @@ def expand_copies(doc, path):
                     if not e.get(f) and src.get(f):
                         e[f] = copy.deepcopy(src[f])
     for e in ests:
+        # lane w655 (task O): "same_params_omit" [names] drops copied params the class does not take (torch's AdamW has
+        # no decoupled_weight_decay; Adam has); each name must be one of the copied params
+        omit = e.get("same_params_omit")
+        if omit is None:
+            continue
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if "same_params_as" not in e or not isinstance(omit, list) or not all(k in names for k in omit):
+            problem("%s %s" % (path.name, e.get("name")), "same_params_omit lists params copied by same_params_as")
+            continue
+        e["params"] = [p for p in e["params"] if not (isinstance(p, dict) and p.get("name") in omit)]
+    for e in ests:
         if "param_defaults" not in e:
             continue
         pd = e["param_defaults"]
@@ -4330,6 +4492,292 @@ def expand_copies(doc, path):
         for p in e["params"]:
             if isinstance(p, dict) and p.get("name") in pd:
                 p["default"] = copy.deepcopy(pd[p["name"]])
+
+
+#: lane w640 (S4, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md part 4, option D): THE LAYER DECLARATIONS. A Sequential
+#: layer method row's "declaration" list names the PyTorch-style classes that declare that layer for Sequential(*layers)
+#: and Sequential.append: [{"class": Name, "size": an explicit input size's name (optional), "size_required": bool,
+#: "inplace": bool, "doc": text}]. ONE ROW PER LAYER: each class is made here from the method's own row (its params
+#: with the same names, defaults and order, at construction), so the builder method and the class cannot drift; the
+#: core admits a declaration through the method's own body (autograd/sequential_admit.mojo `sequential_decl_hook`).
+DECLARATION_FILE = "nn_sequential.json"
+DECLARATION_FAMILY = "NN_LAYER"
+DECLARATION_KEYS = {"class", "size", "size_required", "inplace", "doc"}
+#: the explicit size names and their codes (autograd/sequential_admit.mojo SEQ_DECL_SIZE_*)
+DECLARATION_SIZES = {"in_features": 1, "in_channels": 2, "num_features": 3, "input_size": 4, "normalized_shape": 5}
+#: the kinds (autograd/sequential_admit.mojo SEQ_DECL_FIRST .. SEQ_DECL_LAST) and the fixed words the hook reads
+#: (lane w640b: 1023, the core's SEQ_DECL_LAST, is SEQ_DECL_STANDALONE, the mark of a standalone layer's declaration
+#: words, nn.Conv2d given to Sequential: no class takes it)
+DECLARATION_KIND_FIRST, DECLARATION_KIND_LAST = 128, 1022
+DECLARATION_WORDS = 26  # SEQ_SPEC_WORDS
+# (lane w640b: 22 .. 25, was 15 .. 18: a declaration holds a form of up to 18 words, a sequence layer's behind its
+# layout prefix; autograd/sequential_admit.mojo SEQ_DECL_W_*)
+DECLARATION_W_QUERY, DECLARATION_W_FIRST, DECLARATION_W_LAST, DECLARATION_W_SIZE = 22, 23, 24, 25
+DECLARATION_HOOK = "autograd/sequential_admit.mojo sequential_decl_hook"
+#: the core's list of the layer methods by query, which a declaration names its method by (checked against the rows)
+DECLARATION_NAMES_FILE = SRC / "autograd" / "sequential_admit.mojo"
+
+
+def _declaration_param(p, stage_doc=None):
+    """One declaration parameter from a method parameter: the same name, default, value and doc, read at
+    construction; read by the declaration's hook as a value (`ignored`), never packed on its own."""
+    q = copy.deepcopy(p)
+    q["stage"] = "construct"
+    q["type"] = "ignored"
+    for k in ("hook", "hook_default"):
+        q.pop(k, None)
+    if stage_doc:
+        q["doc"] = stage_doc
+    return q
+
+
+def declaration_estimators(families):
+    """The layer declaration classes (module note above DECLARATION_FILE) from the Sequential method rows, as schema
+    estimators of family NN_LAYER, in the rows' order; their problems collected. Kinds are given in that order from
+    DECLARATION_KIND_FIRST (one per class: a class keeps its kind while the rows before it keep theirs)."""
+    path = SCHEMA_DIR / DECLARATION_FILE
+    doc = parse_json(path) if path.exists() else None
+    out = []
+    if not isinstance(doc, dict) or DECLARATION_FAMILY not in families:
+        return out
+    seq = next((e for e in doc.get("estimators", []) if isinstance(e, dict) and e.get("name") == "Sequential"), None)
+    if seq is None:
+        return out
+    kind = DECLARATION_KIND_FIRST
+    seen = set()
+    for m in seq.get("methods", []):
+        if not isinstance(m, dict) or "declaration" not in m:
+            continue
+        where = "%s Sequential.%s declaration" % (DECLARATION_FILE, m.get("name"))
+        decls = m["declaration"]
+        if not isinstance(decls, list) or not decls or not isinstance(m.get("query"), int):
+            problem(where, "declaration is a non-empty list of classes on a layer method with a query")
+            continue
+        mparams = [p for p in m.get("params", []) if isinstance(p, dict)]
+        for d in decls:
+            if not isinstance(d, dict) or set(d) - DECLARATION_KEYS or not isinstance(d.get("class"), str) \
+                    or not re.match(r"^[A-Z][A-Za-z0-9]*$", d["class"]) or d["class"] in seen:
+                problem(where, "each declaration is {class: a new CamelCase name, size, size_required, inplace, doc}")
+                continue
+            seen.add(d["class"])
+            size = d.get("size")
+            if size is not None and size not in DECLARATION_SIZES:
+                problem(where, "size names one of %s" % ", ".join(sorted(DECLARATION_SIZES)))
+                continue
+            if kind > DECLARATION_KIND_LAST:
+                problem(where, "more declarations than the kinds %d .. %d" % (DECLARATION_KIND_FIRST,
+                                                                             DECLARATION_KIND_LAST))
+                continue
+            params = []
+            if size is not None:
+                params.append({"name": size, "type": "ignored", "required": bool(d.get("size_required")),
+                               "default": None, "kind_texts": [""] * 8, "stage": "construct",
+                               "value": "int|float|bool|str|None|tuple|list",
+                               "doc": "The input size, checked against what the previous layer gives (the layer method "
+                                      "and the Lazy class take it from the input)."})
+            params += [_declaration_param(p) for p in mparams]
+            if d.get("inplace"):
+                params.append({"name": "inplace", "type": "ignored", "default": False, "kind_texts": [""] * 8,
+                               "stage": "construct", "value": "int|float|bool|str|None|tuple|list",
+                               "doc": "Accepted as PyTorch's; the answer is the same either way (the model computes "
+                                      "out of place)."})
+            if params:
+                # the first parameter carries the hook, which reads every final value (the method's in its order)
+                params[0]["type"] = "hook"
+                params[0]["hook"] = DECLARATION_HOOK
+                params[0]["hook_default"] = True
+            signature = [p["name"] for p in params]
+            out.append({
+                "name": d["class"], "kind": kind, "role": "spec",
+                "doc": d.get("doc") or ("The %s layer, as PyTorch's nn.%s, for Sequential." % (m["name"], d["class"])),
+                "modules": ["nn"],
+                "conformance_verify": {"none": "A layer declaration is read only by Sequential (Sequential(*layers) and "
+                                               "append); the verify tests identity.sequential-forms.* build models "
+                                               "from declarations."},
+                "signature": signature, "words": DECLARATION_WORDS,
+                "fixed": {"0": kind, str(DECLARATION_W_QUERY): m["query"],
+                          str(DECLARATION_W_FIRST): 1 if size is not None else 0,
+                          str(DECLARATION_W_LAST): 1 if d.get("inplace") else 0,
+                          str(DECLARATION_W_SIZE): DECLARATION_SIZES.get(size, 0)},
+                "params": params, "methods": [], "attributes": [],
+                "_file": DECLARATION_FILE, "_family": families[DECLARATION_FAMILY],
+                "_family_name": DECLARATION_FAMILY, "_devices": list(doc.get("devices", [])),
+                "_modes": list(doc.get("modes", [])), "_file_doc": {"devices": doc.get("devices", [])},
+                "_declares": m["name"]})
+            kind += 1
+    declaration_names_problems(seq)
+    return out
+
+
+#: lane w650 (S6, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md decisions T2 + T4): THE LOSS OBJECTS. The configure row
+#: of the Sequential (core/schema/nn_sequential.json) carries a "losses" list: [{"class": PyTorch's class name,
+#: "code": the loss code (autograd/sequential_compile_words.mojo SEQ_LOSS_*), "doc": text, "params": [{"name",
+#: "default", "value" (optional), "doc"}] in PyTorch's order}]. ONE ROW PER LOSS: each class is made here, as the
+#: layer declarations are (`declaration_estimators`): family NN_LAYER, role spec, module nn, kinds LOSS_KIND_FIRST ..
+#: in the rows' order, its parameters read at construction by the one hook (autograd/sequential_loss_spec.mojo
+#: `sequential_loss_hook`, on the first parameter, which reads every final value), the kind and the code fixed words.
+LOSS_KEYS = {"class", "code", "doc", "params"}
+LOSS_PARAM_KEYS = {"name", "default", "value", "doc"}
+LOSS_KIND_FIRST, LOSS_KIND_LAST = 1024, 1087  # autograd/sequential_loss_spec.mojo SEQ_LOSS_KIND_FIRST / _LAST
+LOSS_CODE_LAST = 17  # SEQ_LOSS_MULTI_MARGIN
+LOSS_WORDS = 8  # SEQ_LOSS_WORDS
+LOSS_HOOK = "autograd/sequential_loss_spec.mojo sequential_loss_hook"
+LOSS_VALUE = "int|float|bool|str|None|tuple|list"
+
+
+def loss_estimators(families):
+    """The loss classes (note above LOSS_KEYS) from the configure row's "losses", as schema estimators of family
+    NN_LAYER in the rows' order; their problems collected. A class keeps its kind while the rows before it keep
+    theirs."""
+    path = SCHEMA_DIR / DECLARATION_FILE
+    doc = parse_json(path) if path.exists() else None
+    out = []
+    if not isinstance(doc, dict) or DECLARATION_FAMILY not in families:
+        return out
+    seq = next((e for e in doc.get("estimators", []) if isinstance(e, dict) and e.get("name") == "Sequential"), None)
+    if seq is None:
+        return out
+    configure = next((m for m in seq.get("methods", []) if isinstance(m, dict) and m.get("name") == "configure"), None)
+    if configure is None or "losses" not in configure:
+        return out
+    where = "%s Sequential.configure losses" % DECLARATION_FILE
+    rows = configure["losses"]
+    if not isinstance(rows, list) or not rows:
+        problem(where, "losses is a non-empty list of loss classes")
+        return out
+    kind, seen, codes = LOSS_KIND_FIRST, set(), set()
+    for d in rows:
+        if not isinstance(d, dict) or set(d) - LOSS_KEYS or not isinstance(d.get("class"), str) \
+                or not re.match(r"^[A-Z][A-Za-z0-9]*Loss$", d["class"]) or d["class"] in seen:
+            problem(where, "each loss is {class: a new CamelCase name ending in Loss, code, doc, params}")
+            continue
+        seen.add(d["class"])
+        code = d.get("code")
+        if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= LOSS_CODE_LAST or code in codes:
+            problem(where, "%s: code is a new loss code 0 .. %d" % (d["class"], LOSS_CODE_LAST))
+            continue
+        codes.add(code)
+        prows = d.get("params")
+        if not isinstance(prows, list) or not prows or not all(
+                isinstance(p, dict) and not set(p) - LOSS_PARAM_KEYS and isinstance(p.get("name"), str)
+                and isinstance(p.get("doc"), str) and "default" in p for p in prows):
+            problem(where, "%s: params is a non-empty list of {name, default, value, doc}" % d["class"])
+            continue
+        if kind > LOSS_KIND_LAST:
+            problem(where, "more losses than the kinds %d .. %d" % (LOSS_KIND_FIRST, LOSS_KIND_LAST))
+            continue
+        params = []
+        for p in prows:
+            params.append({"name": p["name"], "type": "ignored", "default": copy.deepcopy(p["default"]),
+                           "kind_texts": [""] * 8, "stage": "construct", "value": p.get("value", LOSS_VALUE),
+                           "doc": p["doc"]})
+        # the first parameter carries the hook, which reads every final value (the class's in its order)
+        params[0]["type"] = "hook"
+        params[0]["hook"] = LOSS_HOOK
+        params[0]["hook_default"] = True
+        out.append({
+            "name": d["class"], "kind": kind, "role": "spec",
+            "doc": d.get("doc") or ("The %s, as PyTorch's nn.%s, for Sequential.configure." % (d["class"], d["class"])),
+            "modules": ["nn"],
+            "conformance_verify": {"none": "A loss object is read only by Sequential.configure; the verify tests "
+                                           "identity.sequential-configure-objects.* configure models with loss "
+                                           "objects."},
+            "signature": [p["name"] for p in params], "words": LOSS_WORDS,
+            "fixed": {"0": kind, "1": code},
+            "params": params, "methods": [], "attributes": [],
+            "_file": DECLARATION_FILE, "_family": families[DECLARATION_FAMILY],
+            "_family_name": DECLARATION_FAMILY, "_devices": list(doc.get("devices", [])),
+            "_modes": list(doc.get("modes", [])), "_file_doc": {"devices": doc.get("devices", [])}})
+        kind += 1
+    return out
+
+
+def declaration_names_problems(seq):
+    """The core's SEQ_LAYER_METHOD_NAMES (autograd/sequential_admit.mojo) names every layer method at its query, as the
+    Sequential rows number them (a declaration names its method by query; the two must not drift)."""
+    if not DECLARATION_NAMES_FILE.exists():
+        return
+    text = DECLARATION_NAMES_FILE.read_text()
+    block = re.search(r"comptime SEQ_LAYER_METHOD_NAMES = \((.*?)\n\)", text, re.S)
+    if block is None:
+        problem(str(DECLARATION_NAMES_FILE.name), "SEQ_LAYER_METHOD_NAMES is a parenthesized string of names")
+        return
+    names = " ".join(re.findall(r'"([^"]*)"', block.group(1))).split()
+    by_query = {m["query"]: m["name"] for m in seq.get("methods", [])
+                if isinstance(m, dict) and isinstance(m.get("query"), int)}
+    for q, n in enumerate(names):
+        if n == "-" and q not in by_query:
+            continue  # (lane w685: a retired query, upsample3d's 24: no row has it, the later queries keep theirs)
+        if by_query.get(q) != n:
+            problem(str(DECLARATION_NAMES_FILE.name), "SEQ_LAYER_METHOD_NAMES[%d] is %r, the Sequential row of query %d "
+                                                      "is %r" % (q, n, q, by_query.get(q)))
+
+
+#: audit w622a (2026-12-21): THE TABLE ORDER IS APPEND-ONLY. An estimator's table index is in every library unit's
+#: generated rows (core/member_schema_rows_<unit>.mojo names each row `_R<index>` and answers by index) and inside rows
+#: (C56 `constructs`, a state output's `out_state_index`, `delivered_by`): an estimator INSERTED in its family's file
+#: moved the index of every estimator after it, so every unit holding one rebuilt (lane w622's "estimator added: 5"
+#: held only for the last file's last estimator). So the table keeps file order for the `base` estimators it had and
+#: puts every estimator added since at its END, in the order core/schema/table_order.txt lists them: the indexes of
+#: the others never move, and an estimator added rebuilds its own unit, the index unit, the front and evidence
+#: (tools/ops/untangle_demo.py "estimator"). The public order (the manifest, mojolearn_estimator_name) is this order.
+TABLE_ORDER_NAME = "table_order.txt"  # in SCHEMA_DIR (read at the call: a test's SCHEMA_DIR has none)
+TABLE_ORDER_BASE = re.compile(r"^base (\d+)$")
+
+
+def read_table_order(path=None):
+    """(base, [names]) of core/schema/table_order.txt: `base N` (the estimators kept in file order), then one
+    estimator name a line, in table order ('#' lines are notes). A missing file: (None, None), file order."""
+    path = Path(path) if path is not None else SCHEMA_DIR / TABLE_ORDER_NAME
+    if not path.is_file():
+        return None, None
+    base, names = None, []
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = TABLE_ORDER_BASE.match(line)
+        if m and base is None and not names:
+            base = int(m.group(1))
+            continue
+        names.append(line)
+    return base, names
+
+
+def table_order(estimators, path=None):
+    """The estimators in table order (the note above): the ones table_order.txt does not name, in file order (their
+    count must be its base), then the ones it names, in its order. A name it lists twice or that no schema has, a base
+    that is not the count, are rule-zero problems (the list unchanged then). A schema directory with no such file (a
+    test's) keeps file order."""
+    base, appended = read_table_order(path)
+    if appended is None:
+        return estimators
+    if base is None:
+        problem("core/schema/table_order.txt", "no `base <n>` line (the count of the estimators kept in file order)")
+        return estimators
+    names = [e.get("name") for e in estimators]
+    if len(set(names)) != len(names):
+        return estimators  # (an estimator name twice: refused by `load_all` itself, in its words)
+    if len(set(appended)) != len(appended):
+        problem("core/schema/table_order.txt", "a name is listed twice: %s"
+                % sorted({n for n in appended if appended.count(n) > 1}))
+        return estimators
+    missing = [n for n in appended if n not in names]
+    if missing:
+        problem("core/schema/table_order.txt", "%s: no schema estimator of that name (an estimator listed here that "
+                "is removed or renamed: remove or rename its line; the base does not change)" % ", ".join(missing))
+        return estimators
+    listed = set(appended)
+    head = [e for e in estimators if e.get("name") not in listed]
+    if len(head) != base:
+        problem("core/schema/table_order.txt", "%d estimators are in no line of it and its base is %d: append the "
+                "name of every estimator added to the end of this file (added only in its family's file, it moves "
+                "the table index of every estimator after it, and every library unit holding one rebuilds); only when "
+                "an estimator of the base was removed (the indexes after it move, once) is the base set to %d"
+                % (len(head), base, len(head)))
+        return estimators
+    by_name = {e.get("name"): e for e in estimators}
+    return head + [by_name[n] for n in appended]
 
 
 def load():
@@ -4422,11 +4870,22 @@ def load_all():
                 continue
             e["_family"] = families[fam]
             e["_family_name"] = fam
+            # lane w696: MOJOLEARN'S OWN MULTI-DEVICE PARAMETERS LAST, for every row (`own_params_last`)
+            e["params"] = own_params_last(e.get("params"), "%s %s" % (path.name, e.get("name")))
             e["_devices"] = list(e.get("devices", doc.get("devices", [])))
             e["_modes"] = list(doc.get("modes", []))
             e["_file_doc"] = {"devices": doc.get("devices", [])}
             estimators.append(e)
     estimators = resolve_aliases(estimators)
+    # audit w622a: the table order is append-only (TABLE_ORDER_NAME's note), before any reader takes an index
+    estimators = table_order(estimators)
+    # lane w640 (S4): the layer declaration classes made from the Sequential method rows (`declaration_estimators`),
+    # after the schema estimators in table order (merge w640b: they are generated, so table_order.txt does not list
+    # them; an estimator appended there moves only their indexes, which rebuilds the NN_LAYER unit alone)
+    estimators += declaration_estimators(families)
+    # lane w650 (S6): the loss classes made from the configure row's "losses" (`loss_estimators`), after the
+    # declarations (generated too: table_order.txt does not list them)
+    estimators += loss_estimators(families)
     for e in estimators:
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
@@ -6678,10 +7137,13 @@ def statements_text(estimators, digest):
 #                                        written from the same `Layout` that packs the rows (they cannot drift) and
 #                                        from the struct fields of core/member_schema_types.mojo as declared (a new
 #                                        field is packed and decoded with no edit here)
-#   core/member_schema_index.mojo        the count, each estimator's name, family and kind (one directory constant,
-#                                        read in constant time: a scan of the table decodes nothing), SCHEMA_INDEX_*
-#                                        and `schema_estimator_at(index)`: its bytes move only when
-#                                        the LIST of estimators moves, never with an estimator's contents
+#   core/member_schema_directory.mojo    the count, each estimator's name, family and kind (one directory constant,
+#                                        read in constant time: a scan of the table decodes nothing) and each family's
+#                                        owning unit: its bytes move only when the LIST of estimators (or the unit
+#                                        map's families) moves, never with an estimator's contents; in a split build
+#                                        only the `index` unit compiles it (lane w622, `directory_text`)
+#   core/member_schema_index_names.mojo  SCHEMA_INDEX_* (`index_names_text`); core/member_schema_index.mojo, the
+#                                        readers and `schema_estimator_at(index)`, is hand-written since lane w622
 #   core/member_schema_dispatch.mojo     `schema_finish` / `schema_hook` (C16, C18), out of the table: only the
 #                                        reader (core/member_schema.mojo) reaches the finishes and hooks now
 #   core/member_schema_table.mojo        what the C root and the checks still name: the count, SCHEMA_HASH,
@@ -6693,7 +7155,8 @@ def statements_text(estimators, digest):
 # (reader, cache, index, decoder) import neither hash. A new struct field changes the decoder and every row's stamp.
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
-INDEX_OUT = SRC / "core" / "member_schema_index.mojo"
+# (INDEX_OUT, core/member_schema_index.mojo, is no output since lane w622-untangle-hubs: DIRECTORY_OUT and
+# INDEX_NAMES_OUT below are, and the index module is hand-written)
 DECODE_OUT = SRC / "core" / "member_schema_decode.mojo"
 DISPATCH_OUT = SRC / "core" / "member_schema_dispatch.mojo"
 ROWS_OUT = SRC / "core" / "member_schema_rows.mojo"
@@ -7029,10 +7492,76 @@ def rows_index_text(owners, count):
     return "\n".join(out) + "\n"
 
 
-def index_text(estimators):
-    """core/member_schema_index.mojo: the count, the names, families and kinds as one fixed-width directory (16
-    digits an estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3; its kind, 4)
-    and `schema_estimator_at`."""
+def family_owner_bytes(estimators, units=None):
+    """The owners' bytes of the directory (core/member_schema_directory_read.mojo `unit_of_family`): one byte per
+    member family number from 0 to the highest one any unit of tools/ops/capi_units.json or any estimator names, "0" +
+    the index of the unit that holds the family (its place in the map's "units", the index tools/ops/capi_split.py
+    writes as SPLIT_UNIT_<U>), "." when no unit holds it. The split build's question "which unit holds family F" is
+    this byte, read by every image from the one directory, so no unit compiles the family map for it."""
+    if units is None:
+        units = json.loads(UNITS_JSON.read_text())["units"]
+    if len(units) > 70:
+        raise SchemaError("tools/ops/capi_units.json has %d units: the owners' byte holds 70" % len(units))
+    unit_of = {}
+    for i, u in enumerate(units):
+        for family in u.get("families") or []:
+            # (audit w622a: the FIRST unit naming a family holds it, as core/split_unit_map_families.mojo's if-chain,
+            # tools/ops/capi_split.py `_family_fns`, answers in the unit order)
+            unit_of.setdefault(int(family), i)
+    top = max([f for f in unit_of] + [e["_family"] for e in estimators if _is_int(e.get("_family"))] + [0])
+    if top > 999:
+        raise SchemaError("member family %d does not fit the directory's three digits" % top)
+    return "".join(chr(48 + unit_of[f]) if f in unit_of else "." for f in range(top + 1))
+
+
+#: lane w622-untangle-hubs (2026-12-21): THE LIST OF ESTIMATORS IS COMPILED INTO ONE PLACE. The generated index
+#: (core/member_schema_index.mojo: the count, the directory, every SCHEMA_INDEX_*) was in 19 of the split library's 29
+#: libraries; one estimator added, removed or renamed anywhere rebuilt all 19. Now:
+#:   core/member_schema_directory.mojo    GENERATED: the count, the directory, the names and the families' owners as
+#:                                        constants and `schema_directory_here()`, their words. Compiled by the single
+#:                                        library and the programs that compile the core in (through
+#:                                        core/member_schema_directory_source.mojo) and, in a split build, by the
+#:                                        `index` unit ONLY (capi/split/unit_index.mojo answers its words)
+#:   core/member_schema_index_names.mojo  GENERATED: SCHEMA_INDEX_<ESTIMATOR>, the table index of each estimator of
+#:                                        INDEX_NAMES (audit w622a: only those), for the few sources that name an
+#:                                        estimator by its index at compile time (ensemble/meta_admit_causal.mojo: a
+#:                                        compile-time constant stays one)
+#:   core/member_schema_index.mojo        HAND-WRITTEN now: the readers (`schema_directory`, `schema_name_at`, ...,
+#:                                        `schema_estimator_at`) over core/member_schema_directory_read.mojo's one body
+DIRECTORY_OUT = SRC / "core" / "member_schema_directory.mojo"
+INDEX_NAMES_OUT = SRC / "core" / "member_schema_index_names.mojo"
+
+
+#: audit w622a: the estimators whose table index a door names at COMPILE TIME (ensemble/meta_admit_causal.mojo: a
+#: compile-time constant stays one). Only these are written into core/member_schema_index_names.mojo, so the file (and
+#: the meta unit that imports it) does not move when an estimator is added: with the append-only table order
+#: (`table_order`) their indexes never move. A door that needs another adds its class name here
+#: (tools/tests/test_untangle_demo.py refuses a SCHEMA_INDEX_* used in src/ that is not written).
+INDEX_NAMES = ("LinearRegression", "LogisticRegression", "Ridge")
+
+
+def index_names_text(estimators):
+    """core/member_schema_index_names.mojo: SCHEMA_INDEX_<ESTIMATOR> for each estimator of INDEX_NAMES (constants
+    only); a name of INDEX_NAMES that no schema has is refused."""
+    at = {e["name"]: i for i, e in enumerate(estimators)}
+    missing = [n for n in INDEX_NAMES if n not in at]
+    if missing:
+        raise SchemaError("INDEX_NAMES names no schema estimator: %s" % ", ".join(missing))
+    out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
+           '"""THE TABLE INDEX OF THE ESTIMATORS A DOOR NAMES AT COMPILE TIME (lane w622-untangle-hubs moved them out',
+           "of core/member_schema_index.mojo; audit w622a: only tools/ops/gen_member_schema.py INDEX_NAMES): a door that",
+           "names its estimator by index reads a constant, no name search. The table order is append-only, so these",
+           "bytes do not move when an estimator is added; import it only where an index is needed at compile time",
+           '(ensemble/meta_admit_causal.mojo). Constants only: no state, no import."""', ""]
+    out += ["comptime SCHEMA_INDEX_%s = %d" % (c_name(n), at[n]) for n in INDEX_NAMES]
+    return "\n".join(out) + "\n"
+
+
+def directory_text(estimators, units=None):
+    """core/member_schema_directory.mojo: the count, the names, families and kinds as one fixed-width directory (16
+    digits an estimator: its name's byte offset in the names text, 6; its byte count, 3; its family, 3; its kind, 4),
+    the families' owners (`family_owner_bytes`) and `schema_directory_here`."""
+    owners = family_owner_bytes(estimators, units)
     directory, names, offset = [], [], 0
     for e in estimators:
         raw = e["name"].encode("utf-8")
@@ -7045,68 +7574,31 @@ def index_text(estimators):
         names.append(e["name"])
         offset += len(raw)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
-           '"""THE ESTIMATOR SCHEMA\'S INDEX (lane w55-schema-tables): how many estimators the table holds, each one\'s',
-           "name, member family and kind, and `schema_estimator_at`, the estimator built from its packed row",
-           "(core/member_schema_rows.mojo gives the row, core/member_schema_decode.mojo reads it). The names, families",
-           "and kinds are ONE directory constant read in constant time (16 digits an estimator: its name's byte offset in",
-           "`_NAMES`, its byte count, its family, its kind); no if-chain, no String but the one returned. A SCAN of the",
-           "table for a (family, kind) or a name reads this directory and decodes nothing: in a split library a decoded",
-           "estimator is asked of the unit that owns it, and a scan that decoded every estimator would open every unit.",
-           "This module's bytes move only when the LIST of estimators moves (a name, the order, a family, a kind): an",
-           "edit of an estimator's contents changes its unit's rows module and nothing here. The schema's own readers",
-           "(core/member_schema.mojo, core/member_schema_cache.mojo) import this module, never the hash. Pure functions:",
-           'no state."""',
-           "from core.member_schema_types import SchemaEstimator",
-           "from core.member_schema_decode import schema_decode_estimator",
-           "from core.member_schema_rows import schema_packed_row",
+           '"""THE ESTIMATOR SCHEMA\'S DIRECTORY, ITS CONSTANTS (lane w622-untangle-hubs; was the generated part of',
+           "core/member_schema_index.mojo, lane w55-schema-tables): how many estimators the table holds, each one's",
+           "name, member family and kind as ONE fixed-width directory (16 digits an estimator: its name's byte offset in",
+           "`_NAMES`, its byte count, its family, its kind), and per member family the unit that holds its rows (`_OWNERS`:",
+           "\"0\" + the unit's index of tools/ops/capi_units.json, \".\" for none). Read through",
+           "core/member_schema_directory_read.mojo `SchemaDirectory`, the one body; `schema_directory_here` gives its words.",
            "",
-           "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators),
-           "#: one directory slot's digits: offset 6, byte count 3, family 3, kind 4",
-           "comptime _SLOT = 16",
-           "comptime _DIRECTORY: StaticString = %s" % _literal("".join(directory), "the index's directory"),
-           "comptime _NAMES: StaticString = %s" % _literal("".join(names), "the index's names"),
-           "comptime _ByteP = MutPointer[UInt8, MutUntrackedOrigin]",
-           "# The table index of each estimator (a door names its estimator by it: no name search)."]
-    out += ["comptime SCHEMA_INDEX_%s = %d" % (c_name(e["name"]), i) for i, e in enumerate(estimators)]
-    out += ["", "",
-           "def _digits(text: StaticString, at: Int, count: Int) -> Int:",
-           '    """`count` decimal digits of `text` from byte `at` (the generator wrote them: digits only)."""',
-           "    var p = text.unsafe_ptr()",
-           "    var value = 0",
-           "    for k in range(count):  # small-loop(at most six digits)",
-           "        value = value * 10 + (Int(p[at + k]) - 48)",
-           "    return value",
+           "WHO COMPILES IT. The single library and every program that compiles the core in (through",
+           "core/member_schema_directory_source.mojo), and in a SPLIT build the `index` unit alone",
+           "(capi/split/unit_index.mojo answers these words once per column; the split form of",
+           "core/member_schema_directory_source.mojo asks it), so the LIST of estimators moving (one added, removed,",
+           "renamed or moved to another family or unit) rebuilds that small unit and no family unit. Constants and one",
+           'pure function: no state (a second binary compiling this file in holds none). Imports no family."""',
+           "from core.member_schema_directory_read import SchemaDirectory",
+           "",
+           "comptime SCHEMA_DIRECTORY_COUNT = %d" % len(estimators),
+           "comptime _DIRECTORY: StaticString = %s" % _literal("".join(directory), "the directory"),
+           "comptime _NAMES: StaticString = %s" % _literal("".join(names), "the directory's names"),
+           "comptime _OWNERS: StaticString = %s" % _literal(owners, "the families' owners"),
            "", "",
-           "def _slice(text: StaticString, start: Int, count: Int) -> String:",
-           '    """Bytes `start .. start + count` of `text` as a String of its own."""',
-           "    var src = _ByteP(unsafe_from_address=Int(text.unsafe_ptr()))",
-           "    return String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + start, length=count)))",
-           "", "",
-           "def schema_name_at(index: Int) -> String:",
-           '    """The public class name of estimator `index` ("" outside the table)."""',
-           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
-           '        return String("")',
-           "    return _slice(_NAMES, _digits(_DIRECTORY, index * _SLOT, 6), _digits(_DIRECTORY, index * _SLOT + 6, 3))",
-           "", "",
-           "def schema_family_at(index: Int) -> Int:",
-           '    """The member family of estimator `index` (-1 outside the table)."""',
-           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
-           "        return -1",
-           "    return _digits(_DIRECTORY, index * _SLOT + 9, 3)",
-           "", "",
-           "def schema_kind_at(index: Int) -> Int:",
-           '    """The member kind of estimator `index` (SchemaEstimator.kind; -1 outside the table)."""',
-           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
-           "        return -1",
-           "    return _digits(_DIRECTORY, index * _SLOT + 12, 4)",
-           "", "",
-           "def schema_estimator_at(index: Int) raises -> SchemaEstimator:",
-           '    """Estimator `index`, BUILT from its packed row (a few thousand cells read once): the callers keep it',
-           '    (core/member_schema_cache.mojo `schema_estimator_ref`: once per estimator per binary). An index outside',
-           '    the table is refused."""',
-           "    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:",
-           '        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")',
-           "    return schema_decode_estimator(schema_packed_row(index, schema_family_at(index)))"]
+           "@always_inline",
+           "def schema_directory_here() -> SchemaDirectory:",
+           '    """The directory of the constants this binary compiles (comptime addresses: no lookup, no lock)."""',
+           "    return SchemaDirectory(SCHEMA_DIRECTORY_COUNT, Int(_DIRECTORY.unsafe_ptr()), Int(_NAMES.unsafe_ptr()),",
+           "        Int(_OWNERS.unsafe_ptr()), _OWNERS.byte_length())"]
     return "\n".join(out) + "\n"
 
 
@@ -7206,7 +7698,10 @@ def mojo_text(estimators, digest):
            "an estimator only imports core/member_schema_index.mojo (no hash: its bytes do not move with an estimator's",
            'contents); one that needs the hash only, core/member_schema_hash.mojo. Constants and forwards: no state."""',
            "from core.member_schema_types import SchemaEstimator",
-           "from core.member_schema_index import schema_name_at, schema_estimator_at",
+           "from core.member_schema_index import schema_estimator_at",
+           "# lane w622-untangle-hubs: this module is the front's alone (the C enumeration's names), so it reads the",
+           "# directory's constants directly, as it read the generated index's: no lookup per name asked",
+           "from core.member_schema_directory import schema_directory_here",
            "",
            "comptime SCHEMA_ESTIMATOR_COUNT = %d" % len(estimators),
            "# The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).",
@@ -7244,7 +7739,7 @@ def mojo_text(estimators, digest):
             "@always_inline",
             "def schema_estimator_name(index: Int) -> String:",
             '    """The public class name of estimator `index` ("" outside the table)."""',
-            "    return schema_name_at(index)",
+            "    return schema_directory_here().name_at(index)",
             "", "",
             "@always_inline",
             "def schema_estimator(index: Int) raises -> SchemaEstimator:",
@@ -7272,7 +7767,8 @@ def packed_outputs(estimators, digest):
         pools, rows = pack_owner(layout, words, named, estimators, bodies, indexes)
         outputs[rows_path(owner)] = rows_text(owner, pools, rows, estimators)
     outputs[ROWS_OUT] = rows_index_text(owners, len(estimators))
-    outputs[INDEX_OUT] = index_text(estimators)
+    outputs[DIRECTORY_OUT] = directory_text(estimators)
+    outputs[INDEX_NAMES_OUT] = index_names_text(estimators)
     outputs[DECODE_OUT] = decode_text(layout)
     outputs[DISPATCH_OUT] = dispatch_text(finishes, hooks)
     outputs[MOJO_OUT] = mojo_text(estimators, digest)
@@ -7300,16 +7796,34 @@ def notice_lines():
            " * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text",
            " * .mojo, the Python door's words) */"]
     found = 0
-    for path, category in ((NOTICES, False), (NOTICE_TEXT, True)):
+    codes = {}
+    for path, category in [(NOTICES, False)] + [(p, False) for p in notice_leaves()] + [(NOTICE_TEXT, True)]:
         text = path.read_text() if path.exists() else ""
         for m in re.finditer(r"^comptime MEMBER_(NOTICE_\w+) = (\d+)", text, re.M):
             if m.group(1).startswith("NOTICE_CATEGORY_") != category:
                 continue
+            if not category and m.group(1) != "NOTICE_WORDS":
+                if int(m.group(2)) in codes:
+                    raise SchemaError("notice code %s is MEMBER_%s and MEMBER_%s: a code is never reused"
+                                      % (m.group(2), codes[int(m.group(2))], m.group(1)))
+                codes[int(m.group(2))] = m.group(1)
             out.append("#define MOJOLEARN_%s %s" % (m.group(1), m.group(2)))
             found += 1
     if not found:
         raise SchemaError("core/member_notices.mojo declares no MEMBER_NOTICE_* code")
     return out + [""]
+
+
+#: lane w622-untangle-hubs (2026-12-21): A NEW NOTICE CODE IS A LEAF. core/member_notices.mojo (the mechanism and
+#: codes 1 .. 31) was in 15 of 29 libraries: one code appended there rebuilt all 15. A code added since is its own
+#: module core/member_notice_code_<name>.mojo (one `comptime MEMBER_NOTICE_<NAME> = <n>`, the next free number),
+#: imported by its producer and by core/member_notice_text.mojo (its words) only; the header's MOJOLEARN_NOTICE_<NAME>
+#: is read from the leaves too (`notice_lines`), and two modules giving one number are refused.
+
+
+def notice_leaves():
+    """The notice-code leaves (core/member_notice_code_*.mojo), in name order (tools/ops/member_leaves.py)."""
+    return _LEAVES.notice_leaf_paths(SRC / "core")
 
 
 def notice_category_words():
@@ -7501,6 +8015,12 @@ def manifest_param(p, keyword_only):
         entry["reading"] = "tensor"
         entry["list"] = bool(p.get("list"))
         entry["none"] = p.get("none") is True
+    elif p.get("tensor_or_number"):
+        # lane w647: a tensor id or a number, told apart by the value's kind in the core (PARAM_KEYS)
+        if p["type"] != "ignored":
+            problem("param %s" % p["name"],
+                    "tensor_or_number is a key of an 'ignored' param (the core reads the kind at admission)")
+        entry["reading"] = "tensor_or_number"
     elif p["type"] in ("named_arrays", "held_arrays"):
         entry["reading"] = p["type"]
         entry["delivered_by"] = p["delivered_by"]
@@ -7671,6 +8191,7 @@ def manifest_method(m):
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
     for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
+                "python_function_tensor",
                 "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
@@ -7679,12 +8200,15 @@ def manifest_method(m):
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): manifest-only Python forms and lm1 G4's input forms, as given
     for key in ("python_required", "none_positional", "python_flags", "x_dtype", "ragged", "python_dict_keyword",
                 "python_tuple_keyword", "python_result", "python_returns", "python_ragged", "python_ragged_output",
-                "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
+                "python_property_setter", "python_attribute_setters", "varargs", "doc", "python_property_item",
                 "python_tuple_property", "python_property",
                 # lane api-fix (via core10): Python's positional layer arguments, passed through (manifest only)
                 "python_layer_args",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
+                # lane w630 (task L7): the params keying the arrays the method keeps past the call (SingleCellData.set)
+                # and (lane w630a) the bool param that, True, makes the core copy them (nothing kept)
+                "keeps_arrays", "keeps_unless",
                 # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
                 # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
@@ -7846,10 +8370,11 @@ def manifest_array(a):
         out["extents"] = list(a["extents"])  # lane wire-gen2 (A10.1)
     if "held_by" in a:
         out["held_by"] = a["held_by"]  # genfix4 (mixed-precision2 WIRING 2): that param's object's held arrays
-    for key in ("held", "python_nested"):
+    for key in ("held", "python_nested", "holds"):
         if a.get(key):
             # lane integ2 (nn2b2 W1 / W2): the arrays the adapter keeps from the construction (its held_arrays param)
-            # passed here first; a nested Python list (microbatch-major) flattened by the adapter
+            # passed here first; a nested Python list (microbatch-major) flattened by the adapter; lane w667: "holds",
+            # the arrays the adapter adds to its held ones after the call (add_param_group)
             out[key] = True
     if a.get("positions"):
         out["positions"] = True  # (2026-12-16) positions the caller gives (SCVI's gene_list): R's page says from 1
@@ -7877,8 +8402,12 @@ def manifest_admit_method(m, inputs):
                 "python_required", "none_positional",
                 # lane integ2 (nn2b2 W2): the adapter's own call, the attributes it builds, a property `del`
                 "python_hidden", "python_attributes_from", "python_property_deleter",
+                # lane w667: the group param whose Python dict carries the "holds" arrays (add_param_group)
+                "python_group_arrays",
+                # audit w683a: the attributes Python builds from this method's typed io rows and names
+                "python_layout_attributes",
                 # genfix (2026-12-07): an admit method's keyword Python takes as *args (Session.custom / einsum)
-                "python_star", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
+                "varargs", "python_positional", "python_dict_keyword", "dict_keywords", "python_dict_settings",
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
                 "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
                 "python_tuple_property",
@@ -7889,7 +8418,7 @@ def manifest_admit_method(m, inputs):
                 # lane w10-python: an admit method's module-level Python form, as manifest_method carries it
                 # (Sequential.predict_labels as adapters.medimage.predict_labels(model, X, dtype=): the admit entry
                 # dropped the three keys, so the Python template never generated the function)
-                "python_function", "python_function_module", "python_function_self"):
+                "python_function", "python_function_module", "python_function_self", "python_function_tensor"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:
@@ -8360,7 +8889,10 @@ def manifest_estimators(estimators, internal=False):
                            "tree": 16,
                            # lane fix-py (MOJOLEARN_VALUE_OBJECT): an object that is no value the core reads, refused
                            # by the core at the parameter's stage (never by an adapter); 17 stays retired
-                           "object": 18},
+                           "object": 18,
+                           # ABI 16 (lane w663, task L2; MOJOLEARN_VALUE_TEXT_COLUMN): a list of texts as ONE offsets +
+                           # bytes block (Arrow's utf8 / large_utf8 layout), the form every adapter sends a list of str
+                           "text_column": 19},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
@@ -8504,9 +9036,18 @@ def manifest_estimators(estimators, internal=False):
         entry["model_format"] = tag
         # (parity-nn W-NN11, lane parity: "made_by", the methods that make this class (no caller constructor),
         # manifest-visible for the parity tool's comparison)
-        for key in ("python_def", "construct_input", "made_by", "python_call_function", "python_star"):
+        for key in ("python_def", "construct_input", "made_by", "python_call_function",
+                    # lane w664: the language-neutral varargs fact (was "python_star") and len() / [i] over a list
+                    # property (lane w640, S4: Sequential.layers; was "python_sequence_of"); (S7) the PyTorch-like
+                    # tensor class over a session's handles
+                    "varargs", "sequence_of", "python_tensor_class"):
             if key in e:
                 entry[key] = e[key]
+        if e.get("_declares"):
+            # lane w640 (S4): the Sequential layer method a layer declaration class declares (`declaration_estimators`);
+            # a language whose constructors are snake-case names them from it (R: nn_linear, nn_lazy_conv2d, as the
+            # torch package for R does), so a class and the builder method of the same layer do not meet
+            entry["declares"] = e["_declares"]
         # lane wire-gen (WIRE_WAVE1_CONTRACT.md G2): C56 a named constructor ("<Class>.<method>": the class's static
         # constructor), nn3's construction through a method's named array block, a class with no fit, Python's
         # results class of the fitted estimator, C57's receivers (documentation), C59 a family of typed admissions
@@ -8701,7 +9242,8 @@ def fixtures():
     "counts": 12 rows x 3 small counts, class 1 = class 0 + 3 (the count-data estimators: MultinomialNB,
     ComplementNB, CategoricalNB, QDA). Lane cfix-shared: "positive_y": the shared X with y + 1 (every target > 0:
     GammaRegressor's loss); "one_feature": the shared X's first column (IsotonicRegression: X of one feature);
-    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; its 3 rows carry codes 0, 0, 1 and y the same
+    "square": a 3 x 3 symmetric positive definite matrix (Cholesky's A; KernelCenterer's kernel K, which must be
+    square, lane w694; its 3 rows carry codes 0, 0, 1 and y the same
     codes as floats, PAGA's group of each node, numbered from 0; no other square estimator reads y); "series": the
     shared X (a forecaster's fit reads none) with y one POSITIVE, non-degenerate series of 12 observations, mean-reverting around 10.5 (not a line through 0: ARIMA(1,0,0) by maximum likelihood, the
     multiplicative Theta decomposition and ETS fit it; every value a multiple of 0.25, exact in float32).
@@ -8717,7 +9259,10 @@ def fixtures():
     common = {"rows": rows, "cols": cols, "y": [float(r) for r in range(rows)],
               "y_codes": [r // group for r in range(rows)], "classes": 2}
     series = [10.0, 11.25, 10.5, 9.75, 11.0, 11.5, 10.25, 9.5, 10.75, 11.25, 10.0, 10.75]
-    square = [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]  # capi/tests/smoke_fam2e.h's SPD A
+    # capi/tests/smoke_fam2e.h's SPD A with 0.5 for its 0.4 (lane w620b: every value exact in float32, so every
+    # language's float32 of a fixture value is the same bits, the cross-language test's rule; still symmetric and
+    # strictly diagonally dominant with a positive diagonal, so positive definite: det 44.75; a valid weighted graph)
+    square = [4.0, 2.0, 0.5, 2.0, 5.0, 1.0, 0.5, 1.0, 3.0]
     return {"shared": dict(common, x=shared),
             "counts": dict(common, x=counts),
             "positive_y": dict(common, x=shared, y=[float(r) + 1.0 for r in range(rows)]),
@@ -8818,8 +9363,8 @@ def _construct_kind(p, value):
                                                   for r in value) and len({len(r) for r in value}) == 1):
         return "array" if "array" in parts else None
     # genfix (round 3): a list of texts is a TEXTS value (BatchSource inputs=('steps', 'lengths')), a dict of text
-    # keys to numbers / texts / None a DICT value (the schedules' from_config cfg: keys, numbers with NaN for a
-    # None or a text, texts per key, as training/schedule_schema.mojo reads it); the verify table builds both
+    # keys to numbers / texts / None a DICT value (keys, numbers with NaN for a None or a text, texts per key); the
+    # verify table builds both
     # (tools/ops/gen_verify_table.py construct_value_lines); the C smoke cases have no form for them
     if (isinstance(value, dict) and set(value) == {"numeric_dict"} and isinstance(value["numeric_dict"], list)
             and value["numeric_dict"]
@@ -9332,8 +9877,10 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
 #:             subsets holding row 0 have full rank (the MinCovDet wide C-step lane; audit w483a)
 #:   ties      values from four levels      dupes  rows repeated in pairs      negative  every value below -1
 #:   denormal  float32 subnormal values     mod    integers i % k (labels, group ids), "k" given
+#:   superdiag k on the first superdiagonal (j == i + 1), 0 elsewhere: k N for the nilpotent shift N, whose exponential
+#:             is known by hand (exp(k N)[i, i + d] = k^d / d!), "k" given (lane w649: linalg.expm's wide route)
 VERIFY_GEN_RULES = ("hash", "ramp", "spectrum", "repeated", "coupled", "twins", "breaker", "ties", "dupes", "negative",
-                    "denormal", "mod")
+                    "denormal", "mod", "superdiag")
 
 
 def _case_array_ok(a, keys=None, text=True, parts=False):
@@ -9366,7 +9913,7 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
     if "gen" in a:
         return (a["gen"] in VERIFY_GEN_RULES and isinstance(a.get("shape"), list) and 1 <= len(a["shape"]) <= 8
                 and all(_is_int(e) and e > 0 for e in a["shape"]) and set(a) <= {"key", "dtype", "shape", "gen", "k"}
-                and (a["gen"] != "mod" or (_is_int(a.get("k")) and a["k"] > 0)))
+                and (a["gen"] not in ("mod", "superdiag") or (_is_int(a.get("k")) and a["k"] > 0)))
     if "bits" in a:
         return (a.get("dtype") in ("F32", "F64") and isinstance(a.get("shape"), list) and isinstance(a["bits"], list)
                 and all(_is_int(w) and w >= 0 for w in a["bits"]) and set(a) <= {"key", "dtype", "shape", "bits"})
@@ -9375,8 +9922,9 @@ def _case_array_ok(a, keys=None, text=True, parts=False):
 
 #: lane verify-in-core round 2 (sub-lane P): the safetensors weight rules of a lane's generated checkpoint file
 #: (tools/ops/gen_verify_table.py `safetensors_bytes`): "p3lm3" capi/tests/smoke_p3lm3.h's integer-arithmetic weights
-#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp
-VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp")
+#: (a rank-1 tensor 1.0, element k of tensor t ((k * 7 + t * 3) % 13 - 6) / 16), "ramp" lane NN3's ramp, "zero" every
+#: weight +0.0 (lane w692, 2026-12-23: the judged causal-LM tests, whose answers need no forward worked by hand)
+VERIFY_SAFETENSORS_RULES = ("p3lm3", "ramp", "zero")
 #: the ONNX value types an "onnx" file's initializers and graph inputs may name (onnx.proto3 TensorProto.DataType)
 VERIFY_ONNX_TYPES = {"F32": 1, "I64": 7, "I32": 6, "U8": 2, "BOOL": 9, "F64": 11}
 
@@ -9840,8 +10388,11 @@ def _verify_rank(v):
 
 def _takes_estimator(p):
     """A parameter that takes a state handle (an estimator, a list of them, or a hook / cv / scorer whose value types
-    name estimator), or a seed parameter (a RandomStream's handle)."""
-    return (p.get("type") in ("estimator", "estimator_list") or "estimator" in str(p.get("value", "")).split("|")
+    name estimator or estimator_list), or a seed parameter (a RandomStream's handle)."""
+    # (lane w701a: estimator_list too: Sequential(*layers)'s `layers` is a hook of value "estimator_list|None", which
+    # `_verify_refs` below already reads as a list of handles, but this test refused it first)
+    return (p.get("type") in ("estimator", "estimator_list")
+            or not {"estimator", "estimator_list"}.isdisjoint(str(p.get("value", "")).split("|"))
             or p.get("name") in SEED_PARAMS)
 
 
@@ -9875,9 +10426,11 @@ def _verify_refs(target, refs, n_made, where):
             # (audit w509a: a names that is no list, None or a text, was read by list(names) below and crashed)
             problem(where, "%s's names are one nonempty text per make" % name)
             continue
-        if is_list != (p.get("type") == "estimator_list"):
-            problem(where, "%s takes %s" % (name, "a list of handles" if p.get("type") == "estimator_list"
-                                            else "one handle"))
+        # lane w640b (w640's doubt): a hook whose value types name estimator_list (Sequential(*layers)'s `layers`,
+        # value "estimator_list|None") takes a list of handles as an estimator_list param does
+        takes_list = p.get("type") == "estimator_list" or "estimator_list" in str(p.get("value", "")).split("|")
+        if is_list != takes_list:
+            problem(where, "%s takes %s" % (name, "a list of handles" if takes_list else "one handle"))
             continue
         out.append({"param": name, "list": is_list, "makes": list(makes), "names": list(names)})
     return out
@@ -10484,7 +11037,12 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              # by the expectations listing (`expectation_origin`)
                              "expect", "expect_source",
                              # lane w520-v1 (B3/B5): the riders of a function lane (`_rider_lanes`)
-                             "digests"}
+                             "digests",
+                             # lane w682c (THE WRITE-BACK): the arrays the call writes in place that the lane reads back
+                             # after it, by key (core VerifyLane.written_arrays: each buffer whole, judged by "expect"
+                             # under its key and digested; a refused call must leave it as given). An array of the lane
+                             # may carry "strides": its element stride per axis, any sign (VerifyLane.strided_keys)
+                             "written"}
 
 #: lane w520-v1 (B3, 2026-12-20): THE RIDERS. A lane may carry "digests": a list of OTHER digested calls of its one fit,
 #: each recorded and judged under its own name ("lane") and reference. An estimator lane's item: {"lane", "call" (one
@@ -10604,13 +11162,18 @@ EXPECT_NONFINITE_WORDS = ("nan", "inf", "-inf")
 def lane_expect_oracles(ex):
     """An estimator lane's "expect" ({"values": [...], "atol": a number >= 0}, or a nonempty list of them) as the
     list of oracles the table writes, each value a float or one of EXPECT_NONFINITE_WORDS kept as its word; None when
-    it is malformed."""
+    it is malformed. Audit w692a (2026-12-23): an oracle may name a RESULT field of the digested call ("name": a
+    nonempty field name, not a form field '@...'); it then states that field WHOLE (its every element, row-major), the
+    field a conformal estimator's predict_interval answers after its y_pred (tools/ops/gen_verify_table.py
+    `oracle_lines`); without a name it is the leading form (the call's first numeric field, its leading values)."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name"}:
+            return None
+        if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
         values = o.get("values")
         atol = o.get("atol", 0.0)
@@ -10622,7 +11185,10 @@ def lane_expect_oracles(ex):
                 return None
         if not isinstance(atol, (int, float)) or isinstance(atol, bool) or atol < 0:
             return None
-        out.append({"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)})
+        oracle = {"values": [v if isinstance(v, str) else float(v) for v in values], "atol": float(atol)}
+        if "name" in o:
+            oracle["name"] = o["name"]
+        out.append(oracle)
     return out
 
 
@@ -10700,15 +11266,51 @@ def check_verify_lanes(estimators, functions=()):
                         "({\"name\": an output, \"values\", \"tolerance\", ...}) with its expect_source (where the "
                         "values come from), on a lane that expects no refusal")
                 continue
-            if expect is None and "expect_source" in x:
+            # audit w684a (2026-12-23): an AFTER call of the verify form may state its own expect list (judged on that
+            # call's RESULT fields: tools/ops/gen_verify_table.py `function_verify_lines`); the lane's expect_source
+            # then says where those values come from
+            after_expects = [c.get("expect") for c in ((x.get("verify") or {}).get("after") or [])
+                             if isinstance(c, dict) and "expect" in c]
+            if any(not isinstance(e, list) or not e or not all(isinstance(i, dict) and isinstance(i.get("name"), str)
+                                                                 and i["name"] for i in e) for e in after_expects):
+                problem("%s %s" % (path.name, name), "an after call's expect is a list of a conformance case's "
+                        "expectations ({\"name\": an output of the call, \"values\", \"tolerance\", ...})")
+                continue
+            if after_expects and (not isinstance(x.get("expect_source"), str) or not x["expect_source"]
+                                  or x.get("expect_refusal")):
+                problem("%s %s" % (path.name, name), "an after call's expect needs the lane's expect_source (where "
+                        "the values come from), on a lane that expects no refusal")
+                continue
+            if expect is None and not after_expects and "expect_source" in x:
                 problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
                         "give the expect list")
+                continue
+            # lane w682c: "written" names arrays of the lane; an array's "strides" one integer per axis of its shape
+            # (rows / cols: [rows] or [rows, cols])
+            lane_arrays = [a for a in x.get("arrays", []) if isinstance(a, dict)]
+            written = x.get("written")
+            if written is not None and (not isinstance(written, list) or not written or not all(
+                    isinstance(k, str) and any(a.get("key") == k for a in lane_arrays) for k in written)):
+                problem("%s %s" % (path.name, name), "written lists keys of the lane's arrays (the arrays the call "
+                        "writes in place, read back after it)")
+                continue
+            bad_strides = [a.get("key") for a in lane_arrays if "strides" in a and not (
+                isinstance(a["strides"], list) and all(isinstance(s, int) and not isinstance(s, bool)
+                                                       for s in a["strides"])
+                and len(a["strides"]) == len(a.get("shape") or ([a.get("rows")] + ([a["cols"]] if a.get("cols")
+                                                                                     else []))))]
+            if bad_strides:
+                problem("%s %s" % (path.name, name), "array %s's strides are one integer element stride per axis of "
+                        "its shape" % bad_strides[0])
                 continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
+            if written is not None:
+                function_lanes[-1]["written"] = [str(k) for k in written]
             if expect is not None:
                 function_lanes[-1]["expect"] = [dict(e) for e in expect]
+            if expect is not None or after_expects:
                 function_lanes[-1]["expect_source"] = x["expect_source"]
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)
@@ -10761,7 +11363,8 @@ def check_verify_lanes(estimators, functions=()):
             oracles = lane_expect_oracles(ex)
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
-                           "number >= 0}, or a nonempty list of them")
+                           "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or a "
+                           "nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

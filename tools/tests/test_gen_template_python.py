@@ -325,6 +325,20 @@ def test_function_lists_dtypes_list_outputs_sparse_and_out():
     assert "(('ys', out),)" in text  # out= is the caller's dst, never a named value
 
 
+def test_arrays_the_core_writes_are_named_for_the_read_only_refusal():
+    # lane w682b: a function's arrays the core writes (the manifest's "inplace") are in its fn_forms, so the runtime
+    # refuses a read-only one before the call (`_inplace_writable`); a function the core writes nothing of has none
+    arrays = [{"name": "tensor", "optional": False, "dtypes": ["F32"], "inplace": True, "overwrite": True},
+              {"name": "x", "optional": False, "dtypes": ["F32"]}]
+    text = pt.functions_py(manifest(estimator(), functions=[function("fill_", arrays=arrays,
+                                                                     outputs=[{"name": "result", "kind": "data"}]),
+                                                            function("plain", arrays=arrays[1:],
+                                                                     outputs=[{"name": "y", "kind": "data"}])]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "'inplace': ('tensor',)" in text
+    assert text.count("'inplace'") == 1
+
+
 def test_a_named_list_answered_one_item_itself_is_star_args():
     # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
     # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
@@ -451,16 +465,27 @@ def test_admit_output_of_an_unknown_kind_is_left():
 
 def test_named_constructor_is_a_classmethod_of_its_class():
     trainer = estimator("LanguageModelTrainer", role="spec", methods=[])
-    ctor = estimator("LanguageModelTrainer.from_checkpoint", role="spec", constructs="LanguageModelTrainer",
-                     constructor="from_checkpoint", methods=[],
+    # (lane w685: LanguageModelTrainer.load, the one loader name; was from_checkpoint)
+    ctor = estimator("LanguageModelTrainer.load", role="spec", constructs="LanguageModelTrainer",
+                     constructor="load", methods=[],
                      params=[param("path", None, value="str", required=True, path="read")])
     text = estimators_text(manifest(trainer, ctor))
-    assert "    @classmethod\n    def from_checkpoint(cls, path):" in text
-    assert ("return cls._construct_named(b'LanguageModelTrainer.from_checkpoint', (path,), "
-            "_C_LanguageModelTrainer_from_checkpointD, "
-            "_C_LanguageModelTrainer_from_checkpointS)") in text
-    assert "_C_LanguageModelTrainer_from_checkpointS = ((b'path', '', 'path'),)" in text
-    assert "'LanguageModelTrainer.from_checkpoint'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+    assert "    @classmethod\n    def load(cls, path):" in text
+    assert ("return cls._construct_named(b'LanguageModelTrainer.load', (path,), "
+            "_C_LanguageModelTrainer_loadD, "
+            "_C_LanguageModelTrainer_loadS)") in text
+    assert "_C_LanguageModelTrainer_loadS = ((b'path', '', 'path'),)" in text
+    assert "'LanguageModelTrainer.load'" not in text.split("ESTIMATORS = ")[1].split("\n")[0]
+
+
+def test_a_model_file_class_offers_its_own_save():
+    # lane w685: Sequential.save(path, *, optimizer=True) on a class WITH a model file is offered (it writes the same
+    # model file mojolearn_model_save gives, with its sidecar and keywords), shadowing the runtime's save(path)
+    save = method("save", op="PREDICT", inputs=(), form="result", call="admit",
+                  params=[param("path", None, value="str", required=True, path="write")],
+                  outputs=[{"name": "result", "kind": "none"}])
+    est, left = offered(manifest(estimator("S", role="spec", methods=[save], model_file=True)))
+    assert [m["name"] for m in est["S"]["offered_methods"]] == ["save"], left
 
 
 def test_python_flags_call_the_flag_method_in_pythons_order():
@@ -683,15 +708,32 @@ def test_a_property_setter_is_bound_after_and_reads_through_the_attribute_of_its
     assert "    state = _PropertySetter('state', 'set_state', state, named=True)" in body
 
 
-def test_python_star_on_an_admission_method():
-    # api-parity2-c row 1: Session.einsum(equation, *operands)
-    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", python_star="operands",
+def test_varargs_on_an_admission_method():
+    # api-parity2-c row 1: Session.einsum(equation, *operands) (lane w664: the key "varargs", was "python_star")
+    einsum = method("einsum", op="PREDICT", inputs=(), form="result", call="admit", varargs="operands",
                     params=[param("equation", None, value="str", required=True, stage="call"),
                             param("operands", None, value="list", required=True, stage="call", items="any")],
                     outputs=[{"name": "result", "kind": "tensor"}])
     text = estimators_text(manifest(estimator("Session", role="spec", methods=[einsum])))
     assert "    def einsum(self, equation, *operands):" in text
     assert "(equation, list(operands))" in text
+
+
+def test_a_class_level_varargs_and_sequence_of():
+    """Lane w664a: the class-level "varargs" (lane w640's Sequential(*layers), the key renamed by lane w664) makes the
+    first parameter Python's *args, sent as one list (None when no item is given), the later ones keyword-only; the
+    class-level "sequence_of" gives __len__ / __getitem__ over that property's answer. A class with the same first
+    list and neither key (Pipeline's form) keeps its plain signature."""
+    ps = [param("layers", None, value="list|None", stage="construct"),
+          param("alpha", None, keyword_only=True, stage="construct")]
+    text = estimators_text(manifest(estimator("Seq", params=ps, varargs="layers", sequence_of="layers")))
+    assert "    def __init__(self, *layers, alpha=None):" in text
+    assert "        layers = list(layers) or None" in text
+    assert "    def __len__(self):" in text and "        return len(self.layers)" in text
+    assert "        return self.layers[index]" in text
+    plain = estimators_text(manifest(estimator("Seq", params=ps)))
+    assert "    def __init__(self, layers=None, *, alpha=None):" in plain
+    assert "*layers" not in plain and "def __len__(self):" not in plain
 
 
 def test_an_optional_data_arrays_number_default_is_its_signature_default():
@@ -846,3 +888,40 @@ def test_the_dispatch_reads_the_function_by_module_and_name():
     assert "    module, _dot, name = path.rpartition('.')" in text
     assert "    answer = _F.FUNCTIONS[module][name](*first, **given)" in text
     assert "'verify-model'" in text and "'verification.model'" in text and "'verification.tamper_test'" in text
+
+
+def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():
+    # lane w620c (a parity defect: FeatureHasher.fit(X=None, y=None) and DictVectorizer.fit(X), whose X is a keyword
+    # value the core's hook reads, inputs [], were refused "its keyword X is also an input's name", so Python alone had
+    # neither class): a keyword is refused only when the method takes an input of that name
+    fit = method("fit", op="TRANSFORM", inputs=(), form="self", query=0, python_positional=["X", "y"],
+                 params=[param("X", None, value="list|None", stage="call", items="any"),
+                         param("y", None, value="list|None", stage="call", items="any")])
+    est, left = offered(manifest(estimator("H", methods=[fit])))
+    assert "H" in est, left
+    clash = method("fit", inputs=("X",), params=[param("X", None, value="list|None", items="any")])
+    _est, left = offered(manifest(estimator("K", methods=[clash])))
+    assert any("its keyword X is also an input's name" in str(row) for row in left), left
+
+
+def test_every_single_cell_data_method_has_a_python_signature():
+    # lane w651 (a parity defect: SingleCellData.set was not offered in Python, "its required argument data follows an
+    # optional one": set(slot, key='', data) has no Python signature, so a Python user could read an .h5ad file but not
+    # build a container): in the schema's Python positional order of every method of the container (set, get, keys,
+    # describe; its constructor takes nothing) no required argument follows an optional one: block_signature's rule
+    schema = json.loads((ROOT / "src/core/schema/single_cell_data.json").read_text(encoding="utf-8"))
+    (scd,) = schema["estimators"]
+    assert scd["params"] == [] and scd["signature"] == []
+    for m in scd["methods"]:
+        arrays = {a["name"]: not a.get("optional") for a in m.get("arrays") or []}
+        params = {p["name"]: bool(p.get("required")) for p in m["params"] if not p.get("keyword_only")}
+        order = list(m.get("python_positional") or []) or list(params)
+        seen_optional = None
+        for name in order:
+            required = arrays[name] if name in arrays else params[name]
+            assert not (required and seen_optional), "%s: required %s follows optional %s" % (
+                m["name"], name, seen_optional)
+            seen_optional = seen_optional or (None if required else name)
+    by = {m["name"]: m for m in scd["methods"]}
+    assert by["set"]["python_positional"] == ["slot", "key", "data"]
+    assert next(p for p in by["set"]["params"] if p["name"] == "key").get("required") is True

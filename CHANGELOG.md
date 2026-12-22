@@ -4,6 +4,155 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### mojolearn.nn.init
+
+- `mojolearn.nn.init` holds PyTorch's initialisation functions with PyTorch's names, argument order and defaults:
+  `uniform_`, `normal_`, `trunc_normal_`, `constant_`, `ones_`, `zeros_`, `eye_`, `dirac_`, `xavier_uniform_`,
+  `xavier_normal_`, `kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)`,
+  `kaiming_normal_`, `orthogonal_`, `sparse_` and `calculate_gain`. Each writes the array it is given in place (a
+  float64 array is filled with the float32 values) and returns its values; the refusals are PyTorch's words. The
+  values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
+  `generator=None` each call draws new values, as PyTorch's global generator does. A model's parameter is set through
+  its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
+- `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
+  `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
+  `nn.init.kaiming_uniform_`'s default is PyTorch's a = 0 (bound sqrt(6 / fan_in)).
+- The array an `nn.init` function fills is never read: an uninitialised float64 or column-major array (`np.empty`,
+  an R matrix) is filled and written back as it is given. C++ offers these functions and `clip_grad_norm_`, taking
+  the array as a writable `mojolearn::InOut` (a non-const vector, array, span, matrix or pointer with its extents).
+- An array a function writes in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, every `out=`) follows each
+  language's own rules. Rust takes it as an `ArrayMut`, made only from a mutable borrow (`&mut [T]`, `&mut Vec<T>`,
+  `&mut Matrix<T>`, `MatrixViewMut`, `NdArray::as_array_mut`): a shared slice there no longer compiles; an
+  optimizer's parameters (`build`) and the gradients its `step`, `zero_grad` and `grads_to_host` write are
+  `ArrayMut`s too, and `ArrayRef::inout` is removed. R, MATLAB and Lean, whose arrays are values, never change the
+  array given: the function works on its own buffer and returns the values (`w <- nn.init$uniform_(w)`;
+  `clip_grad_norm_` returns the clipped gradients as `grads` beside the norm), and they no longer take an `out=`
+  array (the function returns its output). Python refuses a read-only array there before the call. In Rust,
+  `call_function` by path takes each array as a `FunctionArray` (`Read` an `ArrayRef`, `Write` an `ArrayMut`) and
+  refuses a `Read` one where the function writes. Mojo calls such a function with `function_call_in_place`, which
+  borrows its arrays `mut` (the written values are read back from the same list); `function_call` keeps its
+  read-only borrow and refuses such a function in words. An optimizer's parameters and gradients in Mojo are
+  `WritableMatrix` (made from a mutable borrow: `writable_f32`, `writable_vector`). The C function
+  `mojolearn_function_describe` marks such a function with `MOJOLEARN_FUNCTION_WRITES_IN_PLACE`.
+- Such an array is written in ANY layout: a column-major array of any rank (a Julia, R or MATLAB conv weight,
+  `np.asfortranarray`), a strided view (`x[::2]`, negative strides), the other byte order, and an optimizer's
+  column-major or strided parameters and gradients. The library works on its own C-order copy and writes the result
+  back into the given array, in its layout, once the call has succeeded; a refused call leaves the array as it was.
+  It was left unwritten without a word (0.9.1). A broadcast view (`np.broadcast_to`, a stride of 0), a view whose
+  elements overlap in memory, an element type the library would convert (float16, bool, R integers holding NA) and
+  two such arrays of one call sharing memory where either is written back from a copy are refused in words. A
+  column-major array above rank 2 given to a method as a dense column-major word (not described) is refused in
+  words: it was read in the wrong element order.
+- A writable host DLPack tensor (a PyTorch CPU tensor) is filled in place (C++ `InOut::dlpack(tensor)`, Rust
+  `tensor.as_array_mut()`). A tensor its producer marked read-only (a JAX array) is refused in every language, and
+  Python refuses a tensor on a device there and as an optimizer's parameter: the call would have written a host copy.
+
+### Sequential(layer, layer, ...) in every language
+
+- The layers of a `Sequential` can be given as the constructor's arguments in every language, as PyTorch's
+  `nn.Sequential(nn.Linear(4, 8), nn.ReLU(), nn.Linear(8, 2))` and Python's form: Julia `Sequential(l1, l2; ...)`, R
+  `sequential(l1, l2, ...)` (and `length(model)`, `model[[i]]`), C++ `Sequential({l1, l2}, params)` and
+  `Sequential(l1, l2)`, Rust `Sequential::with_layers(&[&l1, &l2])`, Go `NewSequentialOf(params, l1, l2)`, MATLAB
+  `mojolearn.Sequential(l1, l2, Name, Value)`, Lean `Sequential.ofLayers #[l1, l2]`, Mojo
+  `Sequential(l1.core_words(), l2.core_words())`; C passes the array of states and its count as before. Each builds
+  the same model as the list form, in the same one construction call; the layers are declarations copied at
+  construction, so temporaries are fine. Giving the layers both ways (as the arguments and by name) is refused in
+  every language in the same words: `TypeError: Sequential() got layers twice: as the arguments and by name; give
+  them once`. Python's `len(model)` / `model[i]` (the model's layer records) are in every language in its protocol
+  idiom: Julia `length(model)` / `model[i]`, R `length(model)` / `model[[i]]`, C++ `size()` / `at(i)`, Rust `len()` /
+  `get(i)`, Go `Len()` / `At(i)`, MATLAB `len(m)` / `getitem(m, i)` (from 0, as every getitem), Lean `size` / `get i`,
+  Mojo `m.__len__()` / `m[i]` (a `NestedItem`). The schema keys `python_star` and `python_sequence_of` are `varargs` and
+  `sequence_of` (one fact every language reads).
+
+### Parameters scikit-learn code passes
+
+- **`selection='random'`** of `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, `MultiTaskLasso`,
+  `MultiTaskElasticNet`, `MultiTaskLassoCV`, `MultiTaskElasticNetCV` and of `lasso_path` / `enet_path` updates, at
+  every step, a coefficient drawn at random (scikit-learn's rule: each of the n_features steps of an epoch draws one
+  feature uniformly, with replacement), seeded by `random_state`, on the CPU and every GPU, on every route of the fit
+  (the row sweeps, the Gram sweeps, the weighted fit, every fold's path and the final fit of the CV forms, every alpha
+  of a path). The random order comes from Mojolearn's own random stream: the same on every device and in every
+  language for one seed, but not scikit-learn's order, so a random fit is not scikit-learn's fit bit for bit (both
+  reach the same minimizer). `random_state` is now read by these estimators (None is the fixed seed 0) and, as in scikit-learn, must be None or
+  an int in [0, 2**32 - 1]. A fit that
+  leaves `selection='cyclic'` runs as before. On the CPU, `dual_gap_` of `Lasso` / `ElasticNet` now holds the fit's
+  duality gap (it read 0.0).
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
+  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+  (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
+  constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
+  a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
+  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
+  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
+  that leaves `monotonic_cst` at None runs as before.
+- **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
+  `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
+  cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
+  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
+  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  runs as before.
+- **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
+  parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
+  accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
+  they change nothing for the named kernels and affinities offered.
+- **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
+  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
+  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+- **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
+  rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
+  largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
+  `positive` at False runs as before.
+- **`Lasso(warm_start=True)` and `ElasticNet(warm_start=True)`** reuse the solution of the previous call to fit as
+  the starting point, as scikit-learn does: the fitted `coef_` starts the coordinate descent (its residual is set up
+  once from it), on the CPU and every GPU, on every route (the per-coordinate row sweeps, the Gram-matrix sweeps, the
+  weighted fit, the `fast` Gram and multi-device forms). As in scikit-learn, the duality gap of the start is checked
+  before the first sweep, so a refit whose starting point already meets the tolerance runs no sweep (`n_iter_` 0).
+  Before the first fit the start is zero; a refit on data with another number of features raises `ValueError`. A
+  fit with `warm_start=False` runs as before.
+- **`MultiTaskElasticNet(warm_start=True)` and `MultiTaskLasso(warm_start=True)`** start the multi-task coordinate
+  descent from the fitted `coef_`, as scikit-learn does, on the CPU and every GPU; as there, a refit whose starting
+  point already meets the tolerance runs no sweep (`n_iter_` 0). A refit on another number of features or targets
+  raises `ValueError`.
+- **`PoissonRegressor`, `GammaRegressor`, `TweedieRegressor` and `HuberRegressor` take `warm_start=True`**: a refit
+  starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
+  the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
+  raises `ValueError`.
+- **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
+  intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
+  `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
+  coef is of shape ...") when the refit's features or classes differ from the fitted `coef_`, where it started from
+  zero without a word. Both keep the fitted coefficients when only `fit_intercept` changed between the fits (the
+  intercept starts at the previous `intercept_`, at zero after a fit without one, or is dropped), as scikit-learn's
+  `LogisticRegression` does, where they had started from zero.
+- **`RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
+  `RandomTreesEmbedding` take `warm_start=True`**: a refit keeps the fitted trees and grows `n_estimators -
+  len(estimators_)` more, as scikit-learn does, on the CPU and every GPU (the same tree builders; only the new trees
+  are built). Each tree's draws come from `random_state` and its index, so a forest grown to `n_estimators` trees by
+  warm fits holds the same trees, the same predictions and the same `feature_importances_` as one fitted cold with
+  that `n_estimators`. A smaller `n_estimators` raises scikit-learn's `ValueError`; an unchanged one warns
+  ("Warm-start fitting without increasing n_estimators does not fit new trees.") and fits nothing; with
+  `class_weight='balanced'` every fit with `warm_start=True` gives scikit-learn's warning about that preset. The
+  ExtraTrees out-of-bag score covers every tree. A forest saved and loaded grows like a fitted one: the model file
+  holds one more optional member, `importance_accumulator` (one float64 a feature, what the importances of the new
+  trees are added to). A refit on another number of features, classes or outputs raises `ValueError`;
+  `oob_score=True` while adding trees to a `RandomForest*` raises `NotImplementedError`, and so does a forest made
+  from its arrays or loaded from an older model file. The ExtraTrees estimators now also pass their fit warnings to
+  the caller, as scikit-learn does: the partial out-of-bag warning ("Some inputs do not have OOB scores ...") was
+  recorded and not shown. A fit with `warm_start=False` runs as before, and a fitted forest keeps no per-node split
+  gains after its first `feature_importances_` read, as before. `IsolationForest(warm_start=True)` and the gradient boosting
+  estimators still raise `NotImplementedError`.
+- **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
+  extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
+  `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
+  `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings), `n_jobs` (the forests, extra
+  trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`), `copy_X` (`Lasso`, `ElasticNet`),
+  `copy_X_train` (the Gaussian processes), `memory` (`Pipeline`, `AgglomerativeClustering`), `show_progress` (the
+  Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
+  does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and
@@ -35,6 +184,43 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`optimize.minimize`** answers SciPy's `njev` for L-BFGS-B and SLSQP.
 
 ### Neural networks
+
+- **A program run on GPU tensors returns outputs made by Mojolearn on the same GPU, in every language.** On the
+  NVIDIA and AMD libraries, `run_torch` (and `mojolearn.adapters.max.run`) on CUDA / ROCm tensors gives the inputs
+  only; Mojolearn makes each output on the inputs' device and hands it to the caller's framework through DLPack,
+  without a copy (`torch.from_dlpack`, MAX's `Buffer.from_dlpack`). Through the C interface (version 17) such a run
+  answers result fields that live on the device, handed out by `mojolearn_result_dlpack` as CUDA / ROCm tensors and
+  freed with the result; a caller that keeps its own output buffers gives them after the inputs, each marked
+  `MOJOLEARN_ARRAY_INOUT`. Each input is still copied once on the device into the program, and each output once on
+  the device into its buffer; nothing crosses host memory.
+- **A GPU tensor is given to a model as its DLPack tensor, in every language, and the run waits on the caller's
+  stream.** Through the C interface a model's array, X, y or sample weight may be the `DLManagedTensor *` itself
+  (`MOJOLEARN_LAYOUT_DLPACK`): Mojolearn reads its device, type and shape at the call and releases what it made from
+  it when the call ends; the caller-filled `mojolearn_device_array` record is no longer part of the interface. A run
+  takes `stream=` (the CUDA / HIP stream that wrote the inputs, as an integer) and waits on it itself, so the caller
+  no longer synchronizes its framework: Python passes PyTorch's current stream. C++ (`mojolearn::DLPackTensor`,
+  `Input::dlpack`, `Outputs::take_dlpack`), Rust (`DlpackTensor`, `Outputs::take_dlpack`), Go (`OwnDLPack`,
+  `*DLPackTensor`), Julia (`DLPackOwner`, `dlpack_out`, `release!`), R (`dlpack_tensor()`, `dlpack_out()`,
+  `dlpack_free()`, `dlpack_release()`), Lean (`DLPackTensor.own`, `NDArray.ofDLPack`) and Mojo (`DLPackTensor`,
+  `result_dlpack`) own a tensor, free it exactly once when the owner ends (one tensor may be lent to any number of
+  calls) and answer a run's device outputs as such owners. MATLAB refuses a `gpuArray` in words naming `gather`. The
+  Triton backend lends Triton's GPU buffers the same way. A run given `stream=` with host arrays is refused in words,
+  and a refused device run finishes its queued copies before it returns.
+- **One way to hand a DLPack tensor over, functions included.** A function's array takes the tensor itself too
+  (`MOJOLEARN_LAYOUT_DLPACK`), so `mojolearn_dlpack_describe` and the per-language described types (C++
+  `Input::dlpack(managed, versioned)`, Rust `Dlpack`, Go `DescribeDLPack`, Julia `DLPackTensor`) are removed:
+  every language's DLPack owner goes wherever an array goes. `mojolearn_function_call_form` takes the call's array
+  addresses and reads each tensor's shape itself. Every language makes a CPU DLPack tensor over its own host array
+  through the library (C++ `mojolearn::dlpack_lend`, Rust `DlpackTensor::lend`, Go `LendDLPack`, Julia, R and Mojo
+  `dlpack_lend`, Lean `DLPackTensor.lend`, Python `mojolearn.dlpack_lend`), owned and freed once like any tensor;
+  Rust's `DlpackTensor::lend` is safe (the tensor borrows the array). `mojolearn_function_output_dtypes` refuses a
+  strided or DLPack array's word (its element type is inside the array): size such a call with
+  `mojolearn_function_call_form`.
+- **`Program.io_layout()` / `ImportedProgram.io_layout()`** give each input's and output's rank, extents, element
+  type, element bytes and byte count as integer rows, with the names, so a caller sizes its own output buffers
+  without reading a JSON description. It replaces `ImportedProgram.io`, the same description as a JSON document,
+  which is removed in every language; Python's `ImportedProgram.inputs` and `.outputs` are read from `io_layout`
+  and are lists of `(name, shape, dtype)` tuples.
 
 - **An optimizer given `model.parameters()` trains the model.** `optim.Adam(model.parameters())` (or
   `named_parameters()`, any of the ten optimizers) steps the `Sequential`'s own parameters in place, as in PyTorch:
@@ -76,9 +262,210 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
   fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+- **`Sequential.conv1d` / `conv2d` take PyTorch's order**: `conv2d(out_channels, kernel_size, stride=1, padding=0,
+  dilation=1, groups=1, bias=True, padding_mode='zeros')`, as `torch.nn.LazyConv2d` (the input channels come from the
+  previous layer). The fifth positional argument was `bias` and is now `dilation`. `dilation` is served (on the CPU
+  and every GPU, in training and prediction), `padding` also takes `'valid'` and `'same'` (stride 1; an odd
+  `dilation * (kernel_size - 1)` is refused, where PyTorch pads unevenly), and `padding_mode` takes `'zeros'` (the
+  other modes are refused). Bits of models with dilation 1 are unchanged.
+- **`mojolearn.nn` and `Sequential(*layers)`, as PyTorch's `nn.Sequential`.** `nn.Sequential(nn.Linear(784, 128),
+  nn.ReLU(), nn.Linear(128, 10))` builds the same model as `Sequential().linear(128).relu().linear(10)`: each layer
+  class is made from its layer method's row, with the same parameter names, defaults and order, and is admitted by
+  the method's own code, so the two forms give the same bits. The classes follow PyTorch's names and signatures:
+  `Linear(in_features, out_features, bias=True)` and `LazyLinear(out_features, bias=True)`, the activations (`ReLU`,
+  `GELU`, `LeakyReLU`, `SiLU`, ... with PyTorch's `inplace`, accepted), `Dropout(p=0.5)`, `Flatten`, `LazyConv1d` /
+  `LazyConv2d` / `LazyConv3d`, `ConvTranspose1d` and the lazy transposed convolutions, the 3-D pools, the adaptive
+  1-D and 3-D pools, `BatchNorm3d`, `InstanceNorm1d` / `2d` / `3d`, `GroupNorm`, `RMSNorm`, the padding layers,
+  `PixelShuffle` and `PixelUnshuffle`; `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample`, `AFNO2D` and
+  `Sequential` are in `mojolearn.nn` too. A declared input size (`Linear`'s `in_features`, a convolution's
+  `in_channels`) is checked against the input the layer gets: when it is added if the model's input is known, else
+  when the model is first fitted or used (it was refused when the input was not known). A layer object declares a
+  layer; the model owns its parameters. A module with its own Python `forward` is refused, naming `torch.onnx.export`.
+  `len(model)` and `model[i]` read `model.layers`. In R the classes are `nn_linear()`, `nn_relu()`, `nn_lazy_conv2d()`, ...
+- **The standalone layers are `Sequential` layers too** (one class per layer name, as PyTorch's one `nn.Conv2d`):
+  `nn.Conv2d`, `nn.Conv1d`, `nn.MaxPool2d` / `AvgPool2d` / `MaxPool1d` / `AvgPool1d`, `nn.BatchNorm2d` /
+  `BatchNorm1d`, `nn.AdaptiveAvgPool2d` / `AdaptiveMaxPool2d`, `nn.LayerNorm` and `nn.Embedding` keep their own
+  `forward`, `backward` and `state_dict` and, given to `Sequential(...)` or `append`, declare the Sequential layer of
+  the same operation (`in_channels` and `normalized_shape` checked as a declared size). A setting the Sequential layer
+  does not serve (a non-square kernel, unequal padding, a padding mode other than `'zeros'`, padding of a 2-D pool,
+  `ceil_mode`, `momentum=None`, a LayerNorm over several axes, Embedding's `padding_idx` or given table) is refused in
+  words. The model initializes the layer from its own seed; a standalone layer's weights are not carried (load them
+  with `load_state_dict`). These classes are also in `mojolearn.nn`.
+- **`batch_first` is served both ways, PyTorch's default `False`.** `lstm`, `gru`, `rnn`, `multihead_attention`,
+  `transformer_encoder_layer` and `transformer_decoder_layer` take `batch_first` (False by default, as PyTorch; it was
+  True only, False refused). It is the input layout of the model's tensor calls, `forward`, `train_step`,
+  `loss_and_grads` and `evaluate`: with False their `X` is `(length, batch, features)` (and a rank-2 `X` of token ids
+  `(length, batch)` when the model begins with an embedding), read transposed by the input's own cast on the
+  device (no copy, no extra pass); with True it is `(batch, length, features)`. `fit`, `predict` and `predict_proba`
+  take one row per sample, `(n_samples, length, features)`, either way, and every output is one row per sample.
+  The sequence layers of one model take one value (mixed values are refused). `train_steps` of a `batch_first=False`
+  model is refused in words (call `train_step` once per batch). Bits are unchanged for `batch_first=True` models.
+- **`lstm`, `gru` and `rnn` take PyTorch's argument order**: `lstm(hidden_size, num_layers=1, bias=True,
+  batch_first=False, dropout=0.0, bidirectional=False, proj_size=0, *, output='sequence')`, `gru(...)` without
+  `proj_size`, `rnn(hidden_size, num_layers=1, nonlinearity='tanh', bias=True, batch_first=False, ...)` (was
+  `(hidden_size, num_layers, bidirectional, dropout, output[, proj_size])`); `bias=False` and
+  `nonlinearity='relu'` are refused in words. `nn.LSTM`, `nn.GRU`, `nn.RNN` (with PyTorch's required
+  `input_size`, checked against the previous layer), `nn.MultiheadAttention`, `nn.TransformerEncoderLayer` and
+  `nn.TransformerDecoderLayer` are layer classes for `Sequential(...)`; as layers of a Sequential they return their
+  output, not PyTorch's `(output, state)` pair.
+- **A branch's declared input size is checked**: `parallel`, `residual_block`, `gated`, `transformer_encoder` and
+  `transformer_decoder` keep the declared sizes their nested Sequentials could not check yet (a `Linear(5, 2)` in a
+  branch given 3 features is refused when the model is built; it ran before), and their sequence layers' layout.
+- **Julia: `Sequential.eval` is not offered** (every Julia module binds its own `eval`); `train(model, false)` is the
+  same call.
+- **`Sequential.add(kind)` is `append(module)`**, PyTorch's name; it takes a layer object or a layer method's name.
+- **`Sequential.linear(units)` is `linear(out_features)`**, PyTorch's name; `dropout(p)` defaults to `p=0.5`.
+- **`Sequential(numeric_mode)` is keyword-only** (`Sequential(numeric_mode='fast')`): the positional arguments are the
+  layers.
+- **Sequential initializes its layers as PyTorch does**: `linear`, `conv1d` and `conv2d` draw weight and bias from
+  U(-1/sqrt(fan_in), 1/sqrt(fan_in)) (PyTorch's `reset_parameters`; was Glorot's sqrt(6 / (fan_in + fan_out))),
+  `embedding` draws N(0, 1) (was Glorot's uniform), and `attention`'s projections U(-1/sqrt(fan_in), 1/sqrt(fan_in)).
+  The draws are Mojolearn's seeded streams, the same on every device; PyTorch's generator gives other numbers from the
+  same distributions. Bits change for every Sequential and UNet model fitted from its initial weights.
+- **`Sequential.compile` is `configure`** (PyTorch has no `compile` of this meaning; `torch.compile` compiles a
+  graph), and **`configure` takes objects**: `configure(loss, optimizer, scheduler=None, *, max_grad_norm=None,
+  clip_grad_value=None, accumulation_steps=1, tol=1e-4, n_iter_no_change=0, param_groups=None, no_decay=None)`, with
+  a loss of `mojolearn.nn` (`nn.MSELoss()`, `nn.CrossEntropyLoss(weight=..., ignore_index=-100)`, `nn.HuberLoss(delta=
+  1.0)`, ... 18 classes with PyTorch's names, arguments and defaults; `reduction='none'`, `label_smoothing` and
+  `log_target=True` are refused in words; PyTorch's deprecated `size_average` / `reduce` are read as PyTorch reads
+  them), an optimizer made without parameters (`optim.AdamW(lr=1e-3)`: PyTorch's optimizers take the parameters
+  first; here the model supplies its own; the optimizer is read for its settings and never stepped by `fit`) and a
+  learning-rate schedule made over that optimizer (`StepLR`,
+  `MultiStepLR`, `CosineAnnealingLR`, `CosineAnnealingWarmRestarts`, `ReduceLROnPlateau`, `LinearLR`, `PolynomialLR`,
+  `CyclicLR`, `OneCycleLR`, `WarmupLinearLR`, `WarmupCosineLR`; the schedules and `RAdam` and `Adadelta` are new
+  classes). The loss, optimizer and schedule names and the ~70 flattened options are removed (no alias). Each
+  object's settings are read once, at `configure`; the training step is unchanged. Bits unchanged for the same
+  settings. A recipe file's `"compile"` options are now a `"configure"` object of `[class, {arguments}]` entries.
+- An optimizer made without parameters (`SGD(lr=0.1)`) is constructed (it was refused); its first step refuses in the
+  words the empty parameter list was refused in.
+- **The optimizers follow PyTorch's signatures** (torch 2.11's sources read): every optimizer takes PyTorch's
+  arguments in PyTorch's order with PyTorch's defaults, Mojolearn's own (`accumulation_steps`,
+  `resident`, `numeric_mode`, `device`, `module`) keyword-only and last. `Adam(amsgrad=False)` is the sixth
+  positional and `Adam(decoupled_weight_decay=True)` steps AdamW's rule; `RMSprop`, `Adagrad`, `Adamax` and `NAdam`
+  take `maximize`; `foreach`, `fused` and `capturable` are taken by name where PyTorch's class has them, at their
+  defaults only (`foreach=None`, `fused=None`, `capturable=False`; any other value is refused in words: they choose
+  PyTorch's implementation, and this library's one step body chooses its own launches), and
+  `differentiable=True` is refused in corrected words. Every optimizer has `zero_grad(grads, set_to_none=True)`,
+  `step(..., closure=None)` (a closure refused), `param_groups()`, and `state_dict()` / `load_state_dict(state_dict)`
+  in PyTorch's layout (`{'state': {i: ...}, 'param_groups': [...]}`, PyTorch's buffer names, each buffer of its
+  parameter's shape). `mojolearn.optim` holds the optimizers and `mojolearn.optim.lr_scheduler` the schedules.
+- **Parameter groups for every optimizer, as PyTorch's**: `SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Lion`,
+  `Adafactor`, `LAMB`, `Adamax` and `NAdam` take PyTorch's groups (in Python `params=[{'params': [...], 'lr': ...},
+  ...]`; in every language `groups=[ParamGroup(params=n, ...), ...]` with the arrays, or `module=`'s tensors, in group
+  order), each group stepped with its own options (`lr`, `weight_decay`, `momentum` / `betas`, `eps`, `maximize` and
+  the class's own; the rest the optimizer's), one launch of the same step per group. `add_param_group(param_group)` is
+  PyTorch's (the new group fresh, every other group's state kept), `set_group_option(group, name, value)` is
+  PyTorch's `param_groups[group][name] = value`, a parameter in two groups is refused in PyTorch's words, and
+  `state_dict()` / `load_state_dict()` carry every group in PyTorch's layout. PyTorch's list of dicts given as
+  `params` did not reach the optimizer's groups before, and the sequence optimizers refused groups. One group (a flat
+  parameter list) is stepped exactly as before: the same state, the same launches, the same bits. `ParamGroup` also
+  takes `maximize`, `momentum_decay`, `decoupled_weight_decay`, `beta2_decay` and `d`; an optimizer made with groups
+  is refused by `Sequential.configure` (give `configure(param_groups=...)`).
+- `maximize=True` on `RMSprop`, `Adagrad`, `Adamax` and `NAdam` negates the gradient inside the step's kernel on every
+  device (no copy of the gradients per step); a minimizing step runs the same kernel as before. Bits unchanged.
+- `load_state_dict` of `RMSprop`, `Adagrad`, `Lion`, `Adamax`, `NAdam`, `Adafactor` and `LAMB` takes the saved
+  options, as PyTorch's does (a saved option that differed was refused); an `RMSprop` state whose `momentum` is on
+  where the optimizer's is off (or the other way) or whose `centered` differs is refused: it holds other buffers.
+- **Schedules**: `ConstantLR` is PyTorch's (the rate times `factor` for `total_iters` epochs, for
+  `Sequential.configure`); the warmup schedule that held the name is `ConstantWithWarmupLR` (Hugging Face's
+  constant_with_warmup), without the `total_steps` and `min_lr` it accepted and did not use. `OneCycleLR` takes
+  PyTorch's arguments (`total_steps` or `epochs` and `steps_per_epoch`, `cycle_momentum`, `base_momentum`,
+  `max_momentum`, `last_epoch`) and `three_phase=True` gives PyTorch's three-phase rates (it answered the two-phase
+  ones); the momentum is not cycled in a fit, so `cycle_momentum=True`, PyTorch's default, is refused where the
+  schedule drives `configure`'s or a recurrent estimator's training.
+- **The schedules take their optimizer, as PyTorch's**: `scheduler = StepLR(optimizer, step_size, gamma=0.1)`, then
+  `optimizer.step(...); scheduler.step()`. Every schedule takes the optimizer first and holds it (a schedule whose
+  optimizer was freed refuses at its step); construction sets the first rate and `step()` the next, written into each
+  parameter group's `lr` from the schedule's closed form, with each group's own base rate (`initial_lr`, as
+  PyTorch's); `get_last_lr()`, `last_epoch`, `base_lrs` and `state_dict()` / `load_state_dict()` as PyTorch's.
+  `ReduceLROnPlateau.step(metrics)` takes `mode`, `factor`, `patience`, `threshold`, `threshold_mode`, `cooldown`,
+  `min_lr` and `eps`; `SequentialLR(optimizer, schedulers, milestones)` and `ChainedScheduler(schedulers)` are new.
+  `OneCycleLR` and `CyclicLR` with `cycle_momentum=True` cycle SGD's and `RMSprop`'s `momentum` and `Adam`'s and
+  `AdamW`'s `betas[0]`; it is refused, as PyTorch's, for an optimizer without momentum (`Adagrad`, `Adadelta`,
+  `Adafactor`), and for `Adamax`, `NAdam`, `LAMB`, `Lion` and `RAdam`, whose kernels carry their momentum's powers.
+  `LambdaLR` and `MultiplicativeLR` are refused in words (they take a Python function). `step()` of `StepLR`,
+  `MultiStepLR`, `ExponentialLR`, `ConstantLR`, `LinearLR` and `PolynomialLR` is PyTorch's recursive form over each
+  group's current `lr`, in float64 (a rate set between steps is carried on, as PyTorch's); their `step(epoch)`,
+  `lr_at`, `lr_values` and every other kind's rates are the closed form the fit evaluates (float32; the other kinds'
+  PyTorch `get_lr` is itself closed, except `CosineAnnealingLR`'s, whose float64 cosine the core does not have in a
+  form every host computes alike). Removed (no alias): the optimizers'
+  `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
+  `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
+  is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
+- **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
+  as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
+- **`Sequential.state_dict()` in PyTorch's keys, order and shapes**: one index per module as it was added (a stacked
+  or bidirectional LSTM, a transformer layer and a container are one module), `weight_ih_l0` ... `bias_hh_l1_reverse`,
+  a batch norm's `num_batches_tracked` (int64, the training batches whose forward updated the running statistics), a
+  `MultiheadAttention`'s `in_proj_weight`, `in_proj_bias`, `out_proj.weight`, `out_proj.bias` in PyTorch's order (no
+  biases without bias; `q_proj_weight`, `k_proj_weight`, `v_proj_weight` when `kdim` differs), a transformer layer's
+  `self_attn.*`, `linear1.*`, `norm1.*`, a transformer stack's `layers.<j>.*`; `Sequential.attention`'s projections
+  under Hugging Face's names (`q_proj.weight` ... `o_proj.weight`). Before a fit it answers the parameters a fit with
+  seed 0 starts from when the input size is known. `parameters()` / `named_parameters()` yield parameters only.
+  `load_state_dict(state_dict, strict=True, assign=False)` as PyTorch: returns `(missing_keys, unexpected_keys)`,
+  refuses in PyTorch's words (missing and unexpected keys, size mismatches, every tensor checked before any is
+  copied), keeps the model's values of the keys a `strict=False` mapping lacks; `assign=True` raises. A Sequential
+  checkpoint's tensors carry the `state_dict()` keys. The Sequential member store is `MojolearnSequentialMemberStoreV8`.
+  Then (audit w677a): `num_batches_tracked` counts every training forward as PyTorch does, `loss_and_grads` included
+  (`apply_gradients` runs none); a safetensors file's `num_batches_tracked` is read; a count of another shape is a
+  size mismatch with the others. The Sequential checkpoint record is version 6: it stores each layer record's
+  module index and `num_batches_tracked`, so a loaded model keeps its keys and counts (the indices of records
+  without tensors were guessed before); a version 5 file is refused by name ("save the model again"). An optimizer
+  given `model.parameters()` steps the tensors `parameters()` yields, in its order: it no longer steps a batch
+  norm's running statistics (a weight decay moved them) and a parameter group's tensor count is PyTorch's.
+- **One `save` / `load` pair.** `Sequential.save(path, *, optimizer=True)` writes the model file and its
+  `.verify.json`: with `optimizer=True` the whole training state (`Sequential.load(path).fit(X, y, resume=True)`
+  continues exactly), with `optimizer=False` the inference model. It replaces `save_checkpoint(path)` and
+  `export(path)`; `Sequential.load(path)` replaces `Sequential.from_checkpoint(path)` (the same loader). On
+  `LanguageModelTrainer`, `save(path)` replaces `export_checkpoint(path)` and `save_checkpoint(path)`, and
+  `LanguageModelTrainer.load(path, ...)` replaces `from_checkpoint`. A call of a removed name is refused in words
+  naming the new one ("... has no attribute 'export': it was removed; use save(path, optimizer=False)").
+- **One `upsample`**, as PyTorch's one `nn.Upsample`: `Sequential.upsample3d` is removed and `upsample` upsamples
+  one, two or three spatial axes. The axes are those the call states (a `size` or `scale_factor` tuple's length,
+  `scale_factor=(2, 2, 2)` included; mode `'linear'`, `'bilinear'` or `'trilinear'`; the keyword-only `dims`), or,
+  for a number with `'nearest'`, the model's input when the layer is added (an `input_shape` of four axes is a
+  volume). The layers and their kernels are the ones the two names built.
+- **Mojo: a model's file bytes are `save_bytes()`**, as in Python: the method every model-file struct had as
+  `save()` is now `save_bytes()` (`load(bytes)` reads them back), so `Sequential.save(path=..., optimizer=...)` and
+  `LanguageModelTrainer.save(path=...)` are each struct's one `save`.
+- **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
+  `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
+  session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
+  the session's integer handle, so every session method takes it; `==` compares handles (use `x.eq(y)`).
+- **Go: a program's `Run` returns its outputs.** `Session.Run`, `Program.Run`, `Program.RunIf`,
+  `ImportedProgram.Run`, `ImportedProgram.RunTorch` and `ImportedProgram.RunIf` return an `Output` whose `Items` are
+  the program's outputs in order (they returned an `Array` that was always nil).
+- **Mojo: an array of any rank for a method.** `MemberMatrix(...).with_shape(extents)` gives a method an array of
+  rank 3 to 8, such as the `(1, 1, 28, 28)` input of an imported model's `run`.
 
 ### Single-cell front-ends
 
+- **`adapters.single_cell.run(function, arguments, container)`**: one Scanpy or Squidpy step (`pp.normalize_total`,
+  `pp.pca`, `pp.neighbors`, `tl.leiden`, `tl.umap`, `gr.spatial_neighbors`, ...) run on a `SingleCellData` by the
+  core in every language, its results written into the container under Scanpy's keys (`obsm['X_pca']`,
+  `obsp['connectivities']`, `obs['leiden']`, `uns['neighbors']`, ...), what it wrote answered. A C++, Rust, Go,
+  Julia, MATLAB, Mojo or Lean program runs the AnnData workflow with no Python. The Python AnnData / MuData and the R
+  SingleCellExperiment front-ends now ask `single_cell_plan` which elements the step reads (its new `reads`), lend
+  just those onto a container without copying them, call `run` with their object's description (`contents=`) and
+  package back what it wrote: the two plan interpreters they held are gone, so the two languages give the same
+  answers (a missing category code is refused in both; covariates are stacked once by the core in both).
+  `var['highly_variable']` is written as a bool column by the core. The step's inputs are read where the container
+  holds them (no copy of X); its outputs are moved into it. `tl.scvi` (scvi-tools' `SCVI` setup, train and latent
+  representation, `obsm['X_scVI']`) is offered. `SingleCellData.set` takes a one-dimensional `data` with
+  `shape=(rows, columns)` as that C-order matrix, read in place. `write_h5ad` writes nothing for a `None` in uns, as
+  anndata does.
+- **`write_h5ad`** (`adapters.h5ad.write_h5ad(filepath, adata, ...)`, anndata's `anndata.io.write_h5ad`) writes a
+  `SingleCellData` container as an AnnData `.h5ad` file in every language, with no Python and no HDF5 library: X
+  dense or CSR / CSC, obs and var (categorical, numeric, bool, string and nullable columns), obsm, varm, obsp, varp,
+  layers, uns (nested) and raw, each in AnnData's own encoding, so AnnData, Scanpy and `read_h5ad` read the file
+  back. `compression='gzip'` (with `compression_opts`, h5py's levels), `as_dense` and
+  `convert_strings_to_categoricals` (AnnData's default, True) are AnnData's; `compression='lzf'` is refused, and so
+  are h5py's older spellings `compression=4` / `compression=True` (write `compression='gzip', compression_opts=4`).
+  As AnnData does, obs and var are always written (a container with no index set gets AnnData's default names
+  `'0'`, `'1'`, ...), and X or a layer of more than two dimensions, a key with a `/` outside uns and a column named
+  `_index` are refused in AnnData's words. The container's arrays are written from its own buffers, never copied,
+  and without compression the same container gives the same file bytes on every platform (with gzip the data read
+  back are the same; the compressed bytes are the system zlib's).
 - **`adapters.single_cell.name_positions`** takes a boolean `mask` (NumPy bool, R logical, Julia `Bool`) as well as
   uint8 0 / 1; an R logical mask holding NA is refused (it was read as 0 with a warning).
 - **`gr.spatial_autocorr`** on a SingleCellExperiment and on AnnData: the frame's columns are named by the core, in
@@ -92,6 +479,50 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   input and output once there (it was described as copy-free); PyTorch models are run by exporting them to ONNX and
   importing the file; an Apple MPS tensor is refused in words naming `.cpu()` (it was described as staged through
   the host).
+- **`SingleCellData`**, a native AnnData-compatible container in every language (C, C++, Rust, Go, Julia, MATLAB, R,
+  Mojo, Lean, Python): X, obs, var, obsm, varm, obsp, varp, layers, uns and raw, dense and CSR / CSC matrices,
+  categorical, nullable and text columns. `set(slot, key, data, ...)` (the key in every call, as AnnData indexes a
+  slot: `set("obsm", "X_pca", a)` for `adata.obsm["X_pca"] = a`, `set("X", "", x)` for `adata.X = x`; Python
+  offers it too) stores a copy of your arrays, or with
+  `copy=False` borrows them without one; `get(slot, key)` reads an element back; `keys(slot)` lists a slot; `describe()` gives
+  what the single-cell planner reads.
+- **`adapters.h5ad.read_h5ad` returns a `SingleCellData`** (it returned the file's elements as fields named by their
+  paths): read an element with `get`, for example `get("obsm", "X_pca")`. Bool columns stay bool. Every number keeps
+  the width the file stores, as AnnData's own reader does: a sparse matrix's `indices` and `indptr` come back int32 or
+  int64 as written (they were always int64; another writer's int16 or uint32 indices become the smallest of int32 /
+  int64 that holds them), a categorical's codes in their stored signed width (they were int64), and int8, int16,
+  uint16, uint64 and float16 arrays as themselves (they were int32, int32, int32, int64 and float32), so
+  `write_h5ad` then `read_h5ad` gives back the same dtypes. An index, pointer or codes dataset stored as uint64 that
+  holds a value above 2^63 - 1 is refused with a message naming it. A sparse matrix's values of any of these widths
+  (float16, int8, int16, uint8, uint16, uint32, uint64 or bool, besides float32, float64, int32 and int64) are taken
+  wherever a sparse X is, from every language, cast once to float32.
+- **AnnData**: `mojolearn.adapters.anndata.read_h5ad(filename)` reads an .h5ad file into an `anndata.AnnData` with
+  Mojolearn's own reader; `as_single_cell_data(adata)` and `as_anndata(data)` convert between the two without copying
+  X. **SingleCellExperiment**: `sce_as_single_cell_data(x)` and `sce_from_single_cell_data(scd)`.
+- **Lists of text cross the C interface as one block.** Every language sends a list of strings (an index's names,
+  category names, a categories list, text classes, feature names) as one buffer of the strings' bytes and one array
+  of offsets, the layout an Arrow string array uses (C: `MOJOLEARN_VALUE_TEXT_COLUMN`; the C interface version is
+  16). `name_positions`, `category_codes` and `intersect_names` read the names where they lie, with no object made
+  per name, and take a name holding a NUL character in every language; any other parameter that takes a list of
+  strings refuses a string holding a NUL, naming it (it was sent as a nested value before, or refused). Python sends a NumPy string array
+  without making a Python string per value, and a pyarrow string array (or a pandas column backed by one) without a
+  copy; the AnnData and MuData front-ends lend their names the same way. A list whose bytes are not valid UTF-8 is
+  refused with a message naming the value.
+- **A column of strings is set into a `SingleCellData` as a list.** `set("obs", "cell_type", ["a", "bb", "", "ccc"])`
+  takes each language's own list of strings as `data` (and a categorical's `categories` as a list), and `get` gives
+  it back as that language's list of strings. The container keeps its own copy of a list (also with `copy=False`),
+  in the form `read_h5ad` keeps a file's string column in, so `write_h5ad` writes both alike. Rust passes a
+  `PackedText` where an array goes. `digest` takes a list of strings, and in Python a NumPy string array too. A list
+  of strings is one axis of values in every language: a two-dimensional array of strings (Python) or cell matrix of
+  texts (MATLAB), a character matrix (R) or a matrix of strings (Julia) given where a list goes is refused with a
+  message naming the argument (it was read as fewer values, or flattened), and an `(n, 1)` column goes as its `n`
+  values in Python, R, Julia and MATLAB alike. In R a length-one character vector is one string, as R holds it;
+  `digest(as.array("a"))` or `digest(list("a"))` hashes the list of one string, as `digest(["a"])` does elsewhere.
+  An empty list of strings or an empty array is sent as given and empty in every language (Mojo and Go's
+  `SetAttribute` sent it as missing).
+- **`SingleCellData.set` checks a text column once.** A text column given as its bytes (with `offsets`, or each value
+  NUL-ended) is now refused when its bytes are not valid UTF-8 or its offsets decrease, as a list of strings is; it
+  was kept and answered as given.
 
 ### Packages
 
@@ -203,6 +634,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   gone.
 - **Quasi-random sequences in `stats.qmc`.** `Sobol` and `Halton` are `stats.qmc.Sobol` and `stats.qmc.Halton`, where
   SciPy keeps them; the submodule `randstreams` no longer exports them.
+- **`rng` for `stats.qmc.Sobol` and `Halton`, as SciPy 1.18.** The scrambling's seed is `rng`; `seed` is still taken
+  with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) now
+  takes a new seed from the operating system's entropy at each construction, as SciPy does (it was seed 0); an
+  unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
+  most `2**bits` points are drawn and the next one raises SciPy's `ValueError`, and with up to 24 bits every
+  coordinate is a multiple of `2**-bits`. The points stay float32. `random(n, *, workers=-1)` takes SciPy's `workers`:
+  -1 (every core, what is always run) is the default here and the only count taken (SciPy's default is 1); a
+  positive count raises `ValueError`.
+- **`RandomStream` follows `numpy.random.Generator` further.** `RandomStream()` with no seed takes a new seed from the
+  operating system's entropy, as `numpy.random.default_rng()` does (it was seed 0); give a seed for draws that repeat.
+  `permutation(x, axis=0)` takes an array and answers its copy shuffled along `axis`, in its own element type, with
+  the integer form's permutation at the same place of the stream. `random`, `standard_normal`,
+  `standard_exponential` and `standard_gamma` take `dtype` (float32, their default here; float64 raises `TypeError`)
+  and `out` (only None: the draws are returned), and `standard_exponential` takes NumPy's `method`: 'inv', the
+  inverse transform it draws, is its default here (NumPy's is 'zig'), and `method='zig'` raises `ValueError`.
 - **Correlation.** `stats.pearsonr` (with its result's `confidence_interval`, also callable as
   `stats.pearsonr_confidence_interval`), `stats.spearmanr` and `stats.kendalltau` with SciPy's signatures, alternatives,
   NaN policies and broadcasting of `x` and `y`. Spearman's and Kendall's coefficients come from exact integer counts;
@@ -245,6 +691,27 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - BCa's jackknife of `quantile` and `trimmed_mean` no longer materialises the n leave-one-out samples (its memory is
   O(n) at every n, and the old `n * (n - 1)` limit is gone), and the sort path of those statistics runs in chunks, so
   the old `n_resamples * n` limit is gone too; only one resample of more than 2**22 values is refused.
+- **`stats.rankdata` answers SciPy's dtype**: float64 ranks for float64, integer and bool input, exact at every length,
+  and float32 ranks for float32 input (the float32 nearest the exact rank), as SciPy 1.18 (they were float32 for every
+  input, exact only below 2**23 values). Every method computes twice the rank as an exact integer and halves it in the
+  float64 word itself, so the bits are the same on the CPU and every GPU (bits change). The values are still compared
+  as float32.
+- **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
+  `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
+  arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
+  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
+  `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
+  scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
+  `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
+  `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
+  normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
+  median), on the one tail body.
+- **`stats.pearsonr` warns for a constant input**, SciPy's ConstantInputWarning (its text and its class: a
+  RuntimeWarning subclass, SciPy's own class when `scipy.stats` is imported), once per call; the answer stays NaN.
+- The docstrings of `ttest_ind`, `ttest_rel`, `ttest_1samp`, `ks_2samp`, `spearmanr` and `kendalltau` state that the
+  samples are taken as float32.
 
 ### Linear algebra
 
@@ -267,9 +734,75 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `cho_factor` does, and `cond` takes `inv`'s inverse.
 - **One sign rule for `svd` and `qr`.** `svd` signs each column of U so that its largest entry is positive, with Vh's
   rows following; `qr` makes R's diagonal non-negative. The rule is the same on every route and every device, so
-  some factors change sign. `qr`'s default mode is now NumPy's, `'reduced'` (it was `'r'`).
+  some factors change sign.
+- **`linalg` follows SciPy.** The functions of `linalg` take `scipy.linalg`'s arguments, defaults and return forms,
+  as SciPy 1.18 gives them:
+  - `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True)`: the default is SciPy's
+    `'full'` (Q (M, M), R (M, N)); the modes are `'full'` (or `'qr'`), `'economic'`, `'r'` and `'raw'`; `'r'` returns
+    the tuple `(R,)` with R (M, N), `'raw'` returns `((qr, tau), R)` with qr (M, N); the results are plain tuples.
+    `pivoting=True` is refused.
+  - `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd', *,
+    hermitian=False)` returns the tuple `(U, s, Vh)`; `lapack_driver='gesvd'` is refused. `svdvals(a, overwrite_a,
+    check_finite)`, `lu_factor(a, overwrite_a, check_finite)`.
+  - `lu_solve(lu_and_piv, b, trans=0, overwrite_b=False, check_finite=True)`: `trans` is the third positional
+    argument.
+  - `solve(a, b, lower=False, overwrite_a=False, overwrite_b=False, check_finite=True, assume_a=None,
+    transposed=False)`: an exactly singular matrix raises `LinAlgError` ("A singular matrix detected: slice(s) [0]
+    are singular."), where it returned non-finite values with a warning; `assume_a` reads only the part of a SciPy's
+    solver for that structure reads (`'pos'` solves by Cholesky).
+  - `lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None)`: `cond`
+    for NumPy's `rcond`; its default cut is float32's epsilon times the largest singular value (it was that times
+    max(M, N)); the residues of a matrix of rank below N are NaN; `'gelsy'` and `'gelss'` are refused.
+  - `solve`, `lstsq`, `lu_factor`, `lu_solve`, `qr`, `svd` and `svdvals` take stacks of matrices (..., M, N) and
+    answer an empty input as SciPy does (they refused both).
+  - `expm` takes a matrix of any order (it refused above 17 x 17) and a stack of any rank. A matrix of order 64 or
+    more is computed with its matrix products, norms and solve spread over every CPU core or the whole GPU (each
+    such matrix ran in one thread before); its results change in the last bits, the same on every device.
+  - `matmul` answers an inner extent of 0 with a product of zeros, and an empty product, as NumPy's (it refused).
+  - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
+    (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
+    words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
+    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
+  Results and their bits change wherever a default or a result changed, on every device together.
+- **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
+  `scipy.linalg.LinAlgError` is, a ValueError; also `mojolearn.linalg.LinAlgError`), where they raised
+  `MojolearnError`.
+- **`expm_multiply` is in `sparse.linalg`.** `linalg.expm_multiply` is now `sparse.linalg.expm_multiply`, SciPy's
+  place for it, in every language. The old name is gone.
+- **One bfloat16 rounding; `linalg_fast` is gone.** Every conversion to bfloat16 rounds to nearest even with
+  subnormal numbers kept, as PyTorch's `Tensor.to(torch.bfloat16)` (the identical build flushed them to zero first),
+  so a bfloat16 subnormal converts back to itself; bits change for subnormal inputs only. A NaN converts to the one
+  quiet bfloat16 NaN 0x7FC0 (PyTorch's CPU cast; it kept its sign), and autograd's bfloat16 autocast rounds with the
+  same body. The module `linalg_fast` is
+  removed: `linalg.to_bf16`, `from_bf16` and `matmul_bf16` run the fast Apple library's own bfloat16 kernels there,
+  and `linalg_fast.has_bf16()` is `linalg.profile()`'s field `has_bf16`.
 - **PLS's pseudo-inverse.** PLSRegression, PLSCanonical and CCA take `linalg.pinv`'s cutoff; their results are
   unchanged except where a cutoff falls among subnormal numbers.
+
+### Optimization
+
+- **`minimize` follows SciPy.** Its arguments come in SciPy's order (fun, x0, args, method, jac, hess, hessp,
+  bounds, constraints, tol, callback, options); `method=None` picks SLSQP with constraints and L-BFGS-B otherwise
+  (SciPy picks BFGS when there are neither bounds nor constraints; BFGS is not built here).
+  Bounds now hold for L-BFGS-B (the projected method of Byrd, Lu, Nocedal and Zhu) and for Nelder-Mead (SciPy's
+  clip), and x0 is clipped into them. `options` takes SciPy's keys for each method, `maxfun` included and enforced;
+  an unknown key is SciPy's `OptimizeWarning` instead of an error (`disp` too for L-BFGS-B, as SciPy 1.18's has
+  none). Nelder-Mead takes `adaptive=True` (SciPy's dimension-adapted coefficients) and `return_all=False`.
+  `hess`, `hessp` and `callback` are taken as None.
+- **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
+  refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
+  residuals and marginals as SciPy's HiGHS result does.
+- **`optimize.isotonic_regression`.** SciPy's form of isotonic regression (fit, pools and pool weights), on the same
+  body as `isotonic.isotonic_regression`.
+
+### Image processing
+
+- **`ndimage`, SciPy's module.** `zoom`, `map_coordinates`, `spline_filter`, `spline_filter1d` (from `image`) and
+  `affine_transform`, `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` (from
+  `medimg`) moved to `ndimage`, with SciPy's signatures; the old names are gone. The binary functions answer bool
+  arrays and take bool inputs, the interpolation answers a float64 input in float64, and `ndimage.label` is SciPy's
+  labelling (`medimg.label`, scikit-image's, stays).
 
 ### Several GPUs
 
@@ -346,6 +879,34 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Signals and integrals
 
+- **`fft` follows SciPy's signatures** (`scipy.fft`): the transforms are `fft(x, n=None, axis=-1, norm=None,
+  overwrite_x=False, workers=None, *, plan=None, out=None, device=None, pairs=False)` and the n-dimensional ones
+  `fftn(x, s=None, axes=None, norm=None, overwrite_x=False, workers=None, *, plan=None, ...)` (the input was numpy's
+  `a`; `out` was the fifth positional argument). `overwrite_x` changes nothing (the input is never written);
+  `workers` is checked as SciPy checks it (0, or a negative count beyond the CPU's cores, is refused in SciPy's words)
+  and every accepted value gives the same answer (every core is used); a `plan` other than None is refused as SciPy
+  refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
+  numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
+  The transforms' results stay complex64 / float32.
+- **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
+  which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
+  `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
+  `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
+  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
+  spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
+  `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
+  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
+  `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
+  float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
+  float paths keep theirs. `welch` and `csd` take `average='median'` (for each frequency the median over the
+  segments, of the real and imaginary parts separately for `csd`, divided by SciPy's median bias), and `csd` takes x
+  and y of different shapes as SciPy does: the axes other than `axis` broadcast and the shorter signal is
+  zero-padded along `axis`. `get_window` and every function given a window name refuse a bad name, parameters a
+  window does not take, a missing parameter and a length that is not a positive integer in SciPy 1.18's words.
+  `get_window` takes a bool `Nx` as the integer it is (`True`: one point) and refuses an `fftbins` that is not a
+  bool, as SciPy 1.18 does.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
@@ -368,18 +929,30 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   RobustScaler, KBinsDiscretizer and the single-cell recipes use, with numpy's own formula for each method evaluated
   the same way on every device, so the same bits come out everywhere. The values are compared and interpolated in
   float32; `out` and `weights` are refused by name.
-- **`cumsum` and `cumprod`** for plain float32 arrays, with numpy's names and parameters (`axis`, `dtype` None or
-  float32), on the CPU and every GPU: the same computation as the Session's `cumsum` and `cumprod`, in one fixed order
-  on every device. The running sum adds blocks of 64 values left to right, then the earlier blocks' total: up to 64
-  values along the axis that is numpy's order, and past 64 values the results can differ from numpy's in the last
-  bits. The running product is formed in doubling steps, so from three values it can differ from numpy's in the last
-  bits. An integer or float64 array is refused, because numpy's exact integer and float64 running sums are not built.
+- **`cumsum` and `cumprod`** for plain arrays, with numpy's names and parameters (`axis`, `dtype`) and numpy's result
+  dtypes, on the CPU and every GPU: a float32 array gives float32, a float64 array float64, a bool or signed integer
+  array int64 and an unsigned one uint64 (numpy's platform integer); `dtype=` names float32, float64 or any of the
+  eight integer types as the accumulator and result. Integer sums and products are exact and wrap around on overflow
+  as numpy's do, so they equal numpy's. `dtype=` takes numpy's names and its types (`numpy.int64`, `int`, `float`); a
+  floating array with an integer `dtype` is truncated toward zero, as numpy's cast does. A float16 array gives
+  float32 (numpy gives float16). The same computation as the Session's `cumsum` and
+  `cumprod`, in one fixed order on every device: the running sum adds blocks of 64 values left to right, then the
+  earlier blocks' total (up to 64 values along the axis that is numpy's order; past 64 a float result can differ
+  from numpy's in the last bits), and the running product is formed in doubling steps (from three values a float
+  result can differ from numpy's in the last bits).
 - R: the top-level `quantile`, `median`, `cumsum` and `cumprod` are `quantile_()`, `median_()`, `cumsum_()` and
   `cumprod_()`, so that attaching the package masks none of R's own functions; `percentile()` is the new plain-array
   function, and the survival estimators' `percentile` method is now called with `percentile_method()` (was
   `percentile()`).
 
 ### Hierarchical clustering
+
+- **Mojolearn's own arguments are keyword-only** on the SciPy-named functions of `cluster.hierarchy` (`device`)
+  and `sparse.csgraph` (`numeric_mode`), so a call written for SciPy with positional arguments means what it means in
+  SciPy. The same holds for every other function that took one positionally: `cluster.linkage_tree` and
+  `get_bin_seeds`, `covariance.fast_mcd`, `causal.compute_propensity_score` (`device`); `refine`,
+  `shared_neighbors_graph`, `clip_grad_norm_`, `layer_norm_forward` / `_backward` and the `training` functions
+  (`numeric_mode`). `clip_grad_norm_` takes `foreach` fifth, as PyTorch does.
 
 - **`cluster.hierarchy`**, as SciPy names it: `linkage` (from a condensed distance matrix or from observations;
   methods `single`, `complete`, `average`, `weighted`, `centroid`, `median` and `ward`), `fcluster` (every criterion),
@@ -502,6 +1075,91 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   every build and on every device (an identical library refused it), gives PyTorch's NaN for a mean over no kept
   target (it was refused) and passes non-finite logits through as PyTorch does (they were refused). Bits change
   for both functions on every device together.
+- **`Session.embedding` takes `torch.nn.functional.embedding`'s order**: `(input, weight, padding_idx=None,
+  max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False)`: the ids first (an id array, or an ids()
+  tensor), then the table (it was `(table, ids, padding_idx)`). `max_norm`, `scale_grad_by_freq=True` and
+  `sparse=True` are refused in words. `training.embedding_forward` takes `(input, weight)` too (it was
+  `(weight, ids)`), its `numeric_mode` keyword-only.
+- **`Session.layer_norm` and `Session.rms_norm` take PyTorch's signatures**: `layer_norm(input, normalized_shape,
+  weight=None, bias=None, eps=1e-5)`, `rms_norm(input, normalized_shape, weight=None, eps=None)`. `normalized_shape`
+  is required and names the last axis's length (an int or a list of one int; more than the last axis is refused);
+  a missing weight scales by 1 and a missing bias shifts by 0. `rms_norm`'s default `eps` is float32's machine
+  epsilon, 2**-23, as PyTorch's (it was 1e-6): bits change for calls that relied on the default.
+- **`Session.attention` takes `torch.nn.functional.scaled_dot_product_attention`'s signature**: `(query, key, value,
+  attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False)` (it was `(q, k, v, mask, causal,
+  scale)`). Grouped-query attention, a query head count that is a multiple of the key/value heads, is asked for
+  with `enable_gqa=True`, as PyTorch; with the default the head counts must be equal. `dropout_p` other than 0.0 is
+  refused.
+- **`Session.huber` is `Session.huber_loss`**, with `torch.nn.functional.huber_loss`'s order `(input, target,
+  reduction='mean', delta=1.0, weight=None)` (it was `huber(prediction, target, delta, reduction, weight)`).
+- **`clip_grad_norm_` takes PyTorch's order and default**: `(grads, max_norm, norm_type=2.0,
+  error_if_nonfinite=False, foreach=None, *, numeric_mode=None, device=None)`. With `error_if_nonfinite=False` (the
+  default, as PyTorch) a non-finite total norm is returned and the gradients are scaled all the same (by 0 for an
+  infinite norm, by NaN for a NaN one); `error_if_nonfinite=True` raises, as before every call did.
+- **A 1-D host array keeps its shape** in `Session.tensor`, `ids`, `state`, `upload` and a program's inputs: `(n,)`,
+  as `torch.tensor`, which broadcasts as a row (it became an `(n, 1)` column, so a bias added to a square matrix was
+  added down its columns). `Session.arange` returns a 1-D `(n,)` tensor too. The targets of `Program.fit` keep their
+  one-per-row reading. Give an `(n, 1)` array where a column is meant.
+- **`Session.argmax` / `argmin` take `torch.argmax`'s `(input, dim=None, keepdim=False)`**: with no `dim` the index
+  into the flattened input (it was the last axis). NumPy's `axis` and `keepdims` are accepted for `dim` and
+  `keepdim`; giving both spellings is refused.
+- **`Session.take(input, index)` is `torch.take`**: `input` read flat, the result `index`'s shape. Slices along an
+  axis, what `take(x, indices, axis)` did, are `Session.index_select(input, dim, index)`; `take`'s `axis` is gone.
+- **`Session.flatten` is `torch.flatten(input, start_dim=0, end_dim=-1)`**: every axis by default (it kept the
+  first, `start=1`).
+- **`Session.equal(input, other)` is `torch.equal`**: one truth value, 1.0 when the shapes and every element are
+  equal, else 0.0 (it was the elementwise comparison, a tensor, so `if s.equal(a, b):` was always taken). The
+  elementwise comparison is `Session.eq(input, other)`.
+- **`Session.pad` is `torch.nn.functional.pad(input, pad, mode='constant', value=None)`**: `pad` lists `(before,
+  after)` pairs from the last axis backwards (it took ONNX's order: every axis's before count, then the afters).
+- **The Session's binary operations take PyTorch's names** `input` and `other` (they were `a` and `b`): `matmul`,
+  `add`, `sub`, `mul`, `div`, `minimum`, `maximum`, `where(condition, input, other)`, the comparisons and
+  `logical_and` / `or` / `xor`; `outer(input, vec2)` as `torch.outer`. Positional calls are unchanged.
+- **`Session.lstm` / `gru` / `rnn` differentiate the initial state and the final cell state, as PyTorch does**: in a
+  recording session an `h_0` or `c_0` that requires a gradient receives it, and a loss through `return_state=True`'s
+  `c_n` reaches every weight, `c_0` and the inputs (before, both terms were missing and no error was raised). Every
+  cell (tanh, GRU, LSTM), both directions (`reverse`) and `lengths`. Bits change only for losses through `c_n`.
+- **The Session's axis parameters are PyTorch's `dim` / `keepdim`**, with NumPy's `axis` / `keepdims` accepted as
+  keyword-only aliases of the same parameter (giving both is refused): squeeze, unsqueeze, sum, mean, max, min, any,
+  all, softmax, log_softmax, cat, split, cumsum, cumprod, cummax, cummin, topk, gather, logsumexp, stack, slice, var,
+  std, sort, argsort; `permute(x, dims)` (alias `axes`). Positional calls are unchanged.
+- **The Session's torch names, the old ones removed**: `concat(xs, axis)` is `cat(tensors, dim=0)`, `mse` is
+  `mse_loss(input, target, ...)`, `mae` is `l1_loss`, `hard_sigmoid` is `hardsigmoid` (torch's slope 1/6 by default,
+  `alpha` / `beta` keyword-only; `alpha=0.2` gives ONNX's HardSigmoid), `hard_swish` is `hardswish`, `leaky_relu`'s
+  `alpha` is `negative_slope`, `permutation` is `randperm`. `Session.clip` is removed (use `clamp`) and
+  `Session.bce_with_logits` is removed (use `binary_cross_entropy_with_logits`, whose weighted mean divides by the
+  element count, as torch's).
+- **`Session.embedding` returns `input.shape + (D,)`**, as `torch.nn.functional.embedding`: a `(b, t)` input gives
+  `(b, t, D)` (it gave the flat `(b t, D)` rows); a 1-D input is unchanged.
+- **The Session's reductions drop the reduced dims by default, as PyTorch's `keepdim=False`**: `sum`, `mean`, `max`,
+  `min`, `any`, `all`, `var` and `std` of an `(m, n)` tensor over `dim=1` give `(m,)` (they kept `(m, 1)` for a
+  tensor of at most two axes), and a reduction of every element is a 0-dim tensor (it was `(1, 1)`); `keepdim=True`
+  keeps each reduced dim with size 1. `logsumexp`, `argmax` and `argmin` already followed PyTorch. The values and
+  their bits are unchanged; only shapes change (a view, no data moves).
+- **`Session.pow(input, exponent)` takes a number or a tensor, as `torch.pow`**: `s.pow(x, 2)` and `x ** 2` raise to a
+  constant; a tensor exponent broadcasts as before. `Session.pow_scalar` is removed (its body is pow's number form;
+  the same bits). In every language but Python, whose tensors are integer ids, give the number as a floating-point
+  value.
+- **`Session.clamp(input, min=None, max=None)` takes numbers or tensors for each bound, as `torch.clamp`** (number bounds
+  were refused after `clip`'s removal; one bound of each kind works too), and with `min` greater than `max` sets every
+  element to `max`, as torch (it was refused).
+- **`Session.randperm(n)` returns integer positions**, a 1-D `(n,)` tensor of the Session's integer dtype (int32;
+  torch's is int64), so it indexes directly: `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (it was an
+  `(n, 1)` float column only `gather_rows` read). `Session.gather_rows` is removed: `index_select` gathers the same
+  rows, and carries a gradient.
+- **PyTorch's keywords and calls the Session refused are served**: `add(input, other, *, alpha=1)`,
+  `div(input, other, *, rounding_mode=None)` ('floor', 'trunc'), `round(input, *, decimals=0)`,
+  `softplus(input, beta=1.0, threshold=20.0)`, `squeeze` of a listed dim whose size is not 1 (left as it is, as
+  torch), `expand` with -1 (keep that dim) and `matmul` with a 1-D operand (a row first, a column second, the added
+  dim removed; two 1-D operands give a 0-dim dot product). Each composes the operations' own bodies, once per call; a call
+  without the keyword does what it did.
+- **`mojolearn.nn.functional`**, PyTorch's functional names over the session's operations: `F.relu(x)`,
+  `F.linear(x, weight, bias)`, `F.conv2d`, the pools, the normalizations, `F.pad`, `F.interpolate`, the losses
+  (`F.cross_entropy`, `F.mse_loss`, ...) and `F.scaled_dot_product_attention` (the session's `attention`), each the
+  session method of that operation called on the session of its first argument (an `ops.Tensor`). Python only: in
+  the other languages the session's methods are the form.
+- **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
+  holds; it was refused as an int subclass).
 
 ## 0.9.1
 

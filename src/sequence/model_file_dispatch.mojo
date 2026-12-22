@@ -46,14 +46,17 @@
 #   MODEL_EXPORT_PARAMS     aa [params, dst (n_params floats), shapes out]
 #                           pp [n_prog, shapes capacity, prog...]  ff table
 #                           result = tensor count (8 shape words each)
+#                           (lane w677) the initial form: params 0 and pp [.., prog..., seed low, seed high]: the
+#                           parameters a fit with that seed starts from (state_dict before fit)
 # Not split across cores: each operation is one file read or write, one
 # digest fold in a fixed order, or one weight transfer; none loops over
 # independent units.
 from core.native_descriptor_call import native_descriptor_words
 from core.text_utf8 import text_utf8_first_invalid  # the text rule: a path or tensor name checked where it enters
 from autograd.arg_words import fptr_word
-from autograd.model import parse_model
+from autograd.model import parse_model, model_init_params
 from autograd.model_execution import model_counts_native, model_float_words
+from sequence.ops import FP
 from autograd.model_checkpoint import model_save_checkpoint, model_checkpoint_info, model_load_checkpoint
 from autograd.model_verify import verify_digest, verify_fill, verify_file_sha256, verify_model_info
 from autograd.weight_import import model_import_params, model_export_params
@@ -255,7 +258,22 @@ def model_export_execute[E: Exec](mut ex: E, aa: Int, na: Int, pp: Int, np: Int,
     if na != 3 or np < 2:
         raise Error("native model file: invalid weight export descriptor")
     var n_prog = ints[0]
-    if n_prog < 0 or np != 2 + n_prog:
+    if n_prog < 0 or (np != 2 + n_prog and np != 4 + n_prog):
         raise Error("native model file: invalid weight export descriptor")
     var spec = parse_model(_file_words(ints, 2, n_prog), model_float_words(_file_floats(ff, nf)))
+    if np == 4 + n_prog:
+        # lane w677 (S6: state_dict before fit): THE INITIAL FORM, params 0 and [seed low, seed high] after the
+        # program: the parameters a fit with that seed starts from (autograd/model.mojo model_init_params, the fit's
+        # own body on this executor), downloaded once, then exported as the fitted ones are. Once per call.
+        if addresses[0] != 0:
+            raise Error("native model file: the initial weight export takes no parameters")
+        var seed = UInt64(ints[2 + n_prog] & 0xFFFFFFFF) | (UInt64(ints[3 + n_prog] & 0xFFFFFFFF) << 32)
+        var initial = List[Float32](length=max(spec.n_params, 1), fill=0.0)
+        var D = ex.alloc(spec.n_params)
+        model_init_params(ex, spec, D, seed)
+        ex.download(FP(unsafe_from_address=Int(initial.unsafe_ptr())), D, spec.n_params)
+        ex.free(D)
+        var count = model_export_params(ex, spec, Int(initial.unsafe_ptr()), addresses[1], addresses[2], ints[1])
+        _ = initial.unsafe_ptr()  # read by the export above
+        return count
     return model_export_params(ex, spec, addresses[0], addresses[1], addresses[2], ints[1])

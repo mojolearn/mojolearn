@@ -18,6 +18,9 @@ INTERFACE"): core/dlpack_in.mojo, core/interchange_out.mojo and the zero-copy re
   out, result       a RESULT field handed out as DLPack: the tensor's data IS the field's bytes; the handle stays
                     readable after the deleter; as Arrow: "+w:3" over the same bytes, child length rows x 3, both
                     releases leave the result readable; the handle's free and the exports' releases in either order
+  out, device field (lane w683) a RESULT field that lives on the device goes out as DLPack over its device address
+                    with its device type and id, C strides, writable; a host read and an Arrow export are refused; its
+                    free callback runs once, whichever of the handle and the export goes last (made-up words, no device)
   out, lend         a lent array's release callback is called exactly once, after the last export goes; a lent
                     3 x 2 int32 matrix as Arrow is the fixed-size list Arrow C++'s import takes (parent "+w:2", one
                     validity buffer, one child; the child "i" named "item", nullable, two buffers over the lent
@@ -43,8 +46,10 @@ from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs, OUT_DLPACK_VERSIONED,
 )
 from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2, ADMIT_LAYOUT_STRIDED
+from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701a
 from core.arrow_table_plan import table_numeric_array, ARROW_TABLE_COLUMN_ARROW
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_release, result_copy
+from core.result_store import result_device_field  # lane w683: a RESULT device field
 from core.member_abi import MEMBER_F32, MEMBER_F64
 # audit interchange: the integer table X words against each strided dtype's cast
 from core.admission_table import table_admit
@@ -185,7 +190,7 @@ def test_device_tensors_and_refusals() raises:
     var info = List[Int64](length=4, fill=Int64(0))
     _tensor(managed, Int(values.unsafe_ptr()), 2, 1, 1, 2, 32, Int(shape.unsafe_ptr()), 0, 0)  # kDLCUDA, device 1
     dlpack_describe(Int(managed.unsafe_ptr()), 0, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
-    require(Int(desc[3]) == 2 and Int(desc[4]) == 1 and Int(desc[5]) == 0, "CUDA, ordinal 1, stream 0")
+    require(Int(desc[3]) == 2 and Int(desc[4]) == 1 and Int(desc[5]) == 0, "CUDA, ordinal 1, writable")
     require(Int(info[0]) == (DLPACK_LAYOUT_DEVICE | MEMBER_F32), "the device array's dtype word")
     var refused = False
     _tensor(managed, Int(values.unsafe_ptr()), 8, 0, 1, 2, 32, Int(shape.unsafe_ptr()), 0, 0)  # kDLMetal
@@ -218,6 +223,12 @@ def test_device_tensors_and_refusals() raises:
     _U64P(unsafe_from_address=vb + 24)[] = UInt64(1)  # READ_ONLY
     dlpack_describe(vb, DLPACK_VERSIONED, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
     require(Int(info[1]) == 0 and Int(desc[0]) == Int(values.unsafe_ptr()), "a read-only versioned tensor")
+    # lanes w701 / w701a: the read-only mark where a call that writes the tensor reads it: the strided flags of a host
+    # tensor (word 4), word 5 of a device one (its word 4 is the ordinal)
+    require(Int(desc[4]) == ADMIT_STRIDED_READ_ONLY, "a read-only host tensor carries its mark")
+    _I32P(unsafe_from_address=vb + 32 + 8)[] = Int32(2)  # the same tensor on kDLCUDA, device 0
+    dlpack_describe(vb, DLPACK_VERSIONED, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
+    require(Int(desc[4]) == 0 and Int(desc[5]) == ADMIT_STRIDED_READ_ONLY, "a read-only device tensor carries its mark")
     _ = len(values)
     _ = len(shape)
     _ = len(managed)
@@ -420,6 +431,80 @@ def test_a_result_field_out_as_dlpack_without_a_copy() raises:
     _ = len(desc)
     _ = len(info)
     _ = len(got)
+
+
+def _device_result(counter: Int, address: Int) raises -> Int:
+    """Lane w683: a RESULT whose one field "output0" is a DEVICE FIELD (core/result_array.mojo `result_device_field`)
+    of float32 (2, 5) at the made-up device address `address` (never read: no device here), DLPack device kDLROCM 10 id
+    0, its owner word `counter` and the counting free `_count_once`."""
+    var free: _Callback = _count_once
+    var fields = List[ResultArray]()
+    var shape: List[Int] = [2, 5]
+    fields.append(result_device_field(String("output0"), MEMBER_F32, shape, address, 10, 0, counter, _word_of(free)))
+    return result_mint(-1, fields^)
+
+
+def test_a_device_field_out_as_dlpack_and_freed_once() raises:
+    """Lane w683 (ABI 17; task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1 item 2): a RESULT
+    device field goes out as a DLPack tensor over its DEVICE address with its device type and id (kDLROCM 10, 0), its
+    shape and its C strides in elements, not READ_ONLY; a host read and an Arrow export of it are refused in words; its
+    free callback runs EXACTLY ONCE, when the last of the handle and the export goes, in either order. The words are
+    made up and never dereferenced (no device)."""
+    var counter = List[Int64](length=1, fill=Int64(0))
+    var at = Int(counter.unsafe_ptr())
+    var fake = 0x7F0000001000
+    var handle = _device_result(at, fake)
+    var managed = result_export_dlpack(handle, "output0", OUT_DLPACK_VERSIONED)
+    # a DLManagedTensorVersioned: version 8 bytes, manager_ctx, deleter, flags @24, then the DLTensor @32
+    require(Int(_U64P(unsafe_from_address=managed + 24)[]) == 0, "a device field's export is writable (not READ_ONLY)")
+    var tensor = managed + 32
+    require(Int(_I64P(unsafe_from_address=tensor)[]) == fake, "the tensor's data is the device address")
+    require(Int(_I32P(unsafe_from_address=tensor + 8)[]) == 10 and Int(_I32P(unsafe_from_address=tensor + 12)[]) == 0,
+            "the tensor's device is kDLROCM 0")
+    require(Int(_I32P(unsafe_from_address=tensor + 16)[]) == 2 and Int(_U8P(unsafe_from_address=tensor + 20)[]) == 2
+            and Int(_U8P(unsafe_from_address=tensor + 21)[]) == 32, "rank 2, float 32 bits")
+    var shape_at = Int(_I64P(unsafe_from_address=tensor + 24)[])
+    var strides_at = Int(_I64P(unsafe_from_address=tensor + 32)[])
+    require(Int(_I64P(unsafe_from_address=shape_at)[0]) == 2 and Int(_I64P(unsafe_from_address=shape_at)[1]) == 5,
+            "the shape (2, 5)")
+    require(Int(_I64P(unsafe_from_address=strides_at)[0]) == 5 and Int(_I64P(unsafe_from_address=strides_at)[1]) == 1,
+            "C strides in elements (5, 1)")
+    var got = List[Float32](length=10, fill=Float32(0))
+    var refused = False
+    try:
+        result_copy(result_at(handle)[].arrays[0], Int(got.unsafe_ptr()), 40, -1)
+    except error:
+        refused = String(error).find("lives on the device") >= 0
+    require(refused, "a host read of a device field is refused in words")
+    var array = List[Int64](length=10, fill=Int64(0))
+    var schema = List[Int64](length=9, fill=Int64(0))
+    var arrow_refused = False
+    try:
+        result_export_arrow(handle, "output0", Int(array.unsafe_ptr()), Int(schema.unsafe_ptr()))
+    except error:
+        arrow_refused = String(error).find("lives on the device") >= 0
+    require(arrow_refused, "an Arrow export of a device field is refused in words")
+    # the handle first: the device words stay for the export; its deleter frees them, once
+    result_release(handle)
+    require(Int(counter[0]) == 0, "the export still holds the device words after the handle's free")
+    dlpack_free(managed, DLPACK_VERSIONED)
+    require(Int(counter[0]) == 1, "the last holder freed the device words once")
+    # the deleter first, then the handle
+    var second = _device_result(at, fake)
+    var m2 = result_export_dlpack(second, "output0", 0)
+    dlpack_free(m2, 0)
+    require(Int(counter[0]) == 1, "the handle still holds the device words after the export's deleter")
+    result_release(second)
+    require(Int(counter[0]) == 2, "the handle's free freed them, once")
+    # never exported: the handle's free frees them
+    var third = _device_result(at, fake)
+    result_release(third)
+    result_release(third)  # (a second free of a dead handle is a no-op)
+    require(Int(counter[0]) == 3, "a device field never exported is freed once with its handle")
+    _ = len(counter)
+    _ = len(got)
+    _ = len(array)
+    _ = len(schema)
 
 
 def test_a_result_field_out_as_arrow_without_a_copy() raises:

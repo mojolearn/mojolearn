@@ -1,6 +1,6 @@
 function varargout = rms_norm_backward(varargin)
 %RMS_NORM_BACKWARD  Gradients (dx, dweight) of rms_norm_forward.
-%   [dx, dweight] = mojolearn.training.rms_norm_backward(dy, x, weight, eps, numeric_mode, Name, Value, ...)
+%   [dx, dweight] = mojolearn.training.rms_norm_backward(dy, x, weight, eps, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dy: an array (F32).
 %     x: an array (F32).

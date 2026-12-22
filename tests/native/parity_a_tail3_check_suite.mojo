@@ -558,7 +558,7 @@ def _ulp_moves() raises:
     # (parity_a_files.mojo saved_members / saved_bytes): the loader refuses a member whose CRC is not its bytes', so
     # an edit of the raw file was refused "ZIP member CRC mismatch" before the centre was read (box run 0090, tail3
     # row 12)
-    var members = saved_members(km.save())
+    var members = saved_members(km.save_bytes())
     var c0 = km.cluster_centers_()[0]
     var which = -1
     var at = -1
@@ -601,7 +601,7 @@ def _neighbors_reload() raises:
     var ivf = _ivf()
     ivf.member.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(), MemberMatrix(), MEMBER_CLASSES_GIVEN)
     ivf.extend(x, 12, 2)
-    var back = IVFIndex.load(ivf.save())
+    var back = IVFIndex.load(ivf.save_bytes())
     var a = ivf.search(x, 12, 2)
     var b = back.search(x, 12, 2)
     var fields = a.names()

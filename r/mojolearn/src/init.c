@@ -19,8 +19,12 @@ SEXP ml_new_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_framework(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_notices(SEXP);
 SEXP ml_function_find(SEXP);
-SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_function_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_new_block(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP ml_dlpack_own(SEXP, SEXP);
+SEXP ml_dlpack_lend(SEXP, SEXP, SEXP, SEXP);
+SEXP ml_dlpack_close(SEXP);
+SEXP ml_dlpack_release(SEXP);
 SEXP ml_method(SEXP, SEXP);
 SEXP ml_fit(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -63,8 +67,12 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_new_framework", (DL_FUNC)&ml_new_framework, 10},
     {"ml_notices", (DL_FUNC)&ml_notices, 1},
     {"ml_function_find", (DL_FUNC)&ml_function_find, 1},
-    {"ml_function_call", (DL_FUNC)&ml_function_call, 13},
+    {"ml_function_call", (DL_FUNC)&ml_function_call, 12},
     {"ml_new_block", (DL_FUNC)&ml_new_block, 12},
+    {"ml_dlpack_own", (DL_FUNC)&ml_dlpack_own, 2},
+    {"ml_dlpack_lend", (DL_FUNC)&ml_dlpack_lend, 4},
+    {"ml_dlpack_close", (DL_FUNC)&ml_dlpack_close, 1},
+    {"ml_dlpack_release", (DL_FUNC)&ml_dlpack_release, 1},
     {"ml_method", (DL_FUNC)&ml_method, 2},
     {"ml_fit", (DL_FUNC)&ml_fit, 7},
     {"ml_call", (DL_FUNC)&ml_call, 7},

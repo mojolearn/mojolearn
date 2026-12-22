@@ -1,6 +1,6 @@
 function varargout = minimum_spanning_tree(varargin)
 %MINIMUM_SPANNING_TREE  The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
-%   [span_tree] = mojolearn.sparse.csgraph.minimum_spanning_tree(csgraph, overwrite, numeric_mode, Name, Value, ...)
+%   [span_tree] = mojolearn.sparse.csgraph.minimum_spanning_tree(csgraph, overwrite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     csgraph: an array (F32).
 %     overwrite: Accepted for SciPy's signature: the input is never changed (bool|int|float|str|None, default false).

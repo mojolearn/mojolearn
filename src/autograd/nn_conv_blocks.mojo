@@ -187,7 +187,11 @@ def nnc_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, name
         var align = _x(xargs, i, 3)
         var what = name + " (Upsample)"
         if cur.ndim != 2 and cur.ndim != 3:
-            raise Error(what + ": the input must be (channels, length) or (channels, height, width)")
+            # (lane w685: the record of a call that stated one or two axes, or none on an input not known when added;
+            # a volume takes upsample with a size or scale_factor triple, mode 'trilinear' or dims=3)
+            raise Error(what + ": the input must be (channels, length) or (channels, height, width); for a "
+                + "(channels, depth, height, width) input give a size or scale_factor triple, mode='trilinear' or "
+                + "dims=3")
         var dims = cur.ndim - 1
         if mode < 0 or mode > 2 or (align != 0 and align != 1) or (mode == 0 and align == 1):
             raise Error(what + ": mode must be nearest, linear or bilinear; align_corners only with (bi)linear")

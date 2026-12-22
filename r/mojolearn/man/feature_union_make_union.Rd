@@ -9,7 +9,7 @@ feature_union_make_union(transformers, ..., n_jobs = NULL, verbose = FALSE)
 \arguments{
 \item{transformers}{The transformers (Python: given one by one); an entry may be 'drop' or 'passthrough' (required).}
 \item{n_jobs}{As FeatureUnion's n_jobs (default NULL).}
-\item{verbose}{As FeatureUnion's verbose (only False is accepted, at fit) (default FALSE).}
+\item{verbose}{As FeatureUnion's verbose: accepted, nothing is printed and it does not change the result (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

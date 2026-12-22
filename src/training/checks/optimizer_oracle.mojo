@@ -57,17 +57,21 @@ def clip_tensor_sumsq_oracle(
     return out[0]
 
 
-def clip_coefficient(total_norm: Float32, max_norm: Float32) raises -> Float32:
-    """Contract clauses 3.4a and 3.4b. **This is the ONLY compare-select in the whole profile** (contract 8c), and it is on a value `refuse_nonfinite_scalar` has already established is finite."""
+def clip_coefficient(total_norm: Float32, max_norm: Float32, refuse_nonfinite: Bool = True) raises -> Float32:
+    """Contract clauses 3.4a and 3.4b. **This is the ONLY compare-select in the whole profile** (contract 8c), and it is on a value `refuse_nonfinite_scalar` has already established is finite.
+
+    lane w642 (N4): `refuse_nonfinite` False (clip_grad_norm_'s error_if_nonfinite=False, torch's default) skips the
+    refusal; the select is torch's clamp(coef, max=1), the same for every finite coefficient, keeping a NaN NaN."""
     from std.memory import bitcast
 
-    refuse_nonfinite_scalar(String("clip.total_norm"), total_norm)
+    if refuse_nonfinite:
+        refuse_nonfinite_scalar(String("clip.total_norm"), total_norm)
     var one = bitcast[DType.float32](ONE_BITS)
     var denom = ftz(total_norm + clip_eps())
     var coef = ftz(identical_div(max_norm, denom))
-    if coef < one:
-        return coef
-    return one
+    if coef > one:
+        return one
+    return coef
 
 
 def clip_grad_norm_oracle(
@@ -77,8 +81,9 @@ def clip_grad_norm_oracle(
     mut sumsq_out: List[Float32],
     mut norm_out: List[Float32],
     mut total_out: List[Float32],
+    refuse_nonfinite: Bool = True,
 ) raises -> Float32:
-    """DEVIATIONS 1178, 1179, 1180. **`j` IS the `param_id`**, and the ascending order of `j` is the cross-tensor summation order."""
+    """DEVIATIONS 1178, 1179, 1180. **`j` IS the `param_id`**, and the ascending order of `j` is the cross-tensor summation order. (`refuse_nonfinite`: lane w642, `clip_coefficient`.)"""
     var j_count = len(offsets) - 1
     if j_count <= 0:
         return Float32(0.0)
@@ -100,7 +105,7 @@ def clip_grad_norm_oracle(
             total_sumsq = ftz(tot[0])
     var total_norm = ftz(identical_sqrt(total_sumsq))
 
-    var coef = clip_coefficient(total_norm, max_norm)
+    var coef = clip_coefficient(total_norm, max_norm, refuse_nonfinite)
 
     total_out.append(total_sumsq)
     total_out.append(total_norm)

@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2298,3 +2298,3 @@
+         for p in range(pairs):  # small-loop(pad's pairs: at most eight axes): admission words
+-            pad_words[pad_rank - 1 - p] = torch_pad[2 * p]
++            pad_words[p] = torch_pad[2 * p]  # SABOTAGE coverage-c-session-pad-first-axis-order (lane w642, N5): the pairs' before counts laid from the first axis (every column)
+             pad_words[2 * pad_rank - 1 - p] = torch_pad[2 * p + 1]

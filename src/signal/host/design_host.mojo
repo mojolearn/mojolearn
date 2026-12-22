@@ -57,23 +57,24 @@ def design_window_host(code: Int, p0: UInt64, p1: UInt64, count: Int, center_non
 
 
 def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, p1: UInt64, count: Int,
-                       center_none: Bool, scale: Bool, dst: DW):
+                       center_none: Bool, scale: Bool, dst: DW, sym: Bool):
     """firwin's numtaps taps into dst (the edges already in band order: signal/design.mojo `firwin_edges`). A 'dpss'
     window (lane new-signal): the band sums with the boxcar (h x 1.0, exact) then times the whole taper
-    (get_window(('dpss', NW), numtaps, fftbins=False)), scipy's `h *= win` in its order."""
+    (get_window(('dpss', NW), numtaps, fftbins=False)), scipy's `h *= win` in its order. `sym` is False only for a
+    '_periodic' window name (lane w671: SciPy's get_window suffix); a value passed down, nothing more per tap."""
     var dpss_win = code == WIN_DPSS
     var unit_code = WIN_BOXCAR if dpss_win else code
 
     def taps(c: Int) {imm numtaps, imm edges, imm ne, imm unit_code, imm p0, imm p1, imm count, imm center_none,
-                      imm dst}:
+                      imm dst, imm sym}:
         for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
-            dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none)
+            dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none, sym)
 
     host_parallelize(taps, _tasks(numtaps))
     if dpss_win:
         var win = List[UInt64](length=max(numtaps, 1), fill=0)
         var wp = _dw(Int(win.unsafe_ptr()))
-        dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, True, False, wp, wp)
+        dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, wp, wp)
 
         def times(c: Int) {imm numtaps, imm dst, imm wp}:
             for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps
@@ -152,7 +153,8 @@ def design_run_host(p: SigProgram) raises:
     if p.nc == DS_WINDOW:
         design_window_host(p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.n_out, p.p3 != 0, dst)
     elif p.nc == DS_FIRWIN:
-        design_firwin_host(p.n_out, inp, p.n, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.p3 != 0, dst)
+        design_firwin_host(p.n_out, inp, p.n, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2 != 0, p.p3 != 0, dst,
+                           p.w21 == 0)
     elif p.nc == DS_IIR:
         design_iir_host(p.p0, inp[0], inp[1] if p.n > 1 else inp[0], p.n, UInt64(p.w19), UInt64(p.w20), p.p1,
                         p.p3 != 0, p.p2, p.w21, dst)

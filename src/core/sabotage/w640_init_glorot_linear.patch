@@ -1,0 +1,12 @@
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -1164,7 +1164,8 @@
+             var fi = spec.in_width[i]
+             var fo = spec.arg0[i]
+             var n = fi * fo + (fo if spec.arg1[i] == 1 else 0)
+-            _init_uniform(ex, P + off, n, off, seed, model_fan_in_bound(fi))
++            # SABOTAGE w640-init-glorot-linear: the Glorot bound of before restored for Linear
++            _init_uniform(ex, P + off, n, off, seed, ftz(identical_sqrt(ftz(identical_div(Float32(6), Float32(fi + fo))))))
+         elif k == LAYER_LAYER_NORM:
+             var w = spec.in_width[i]
+             _fill(ex, P + off, w, Float32(1))

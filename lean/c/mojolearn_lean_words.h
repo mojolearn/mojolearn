@@ -44,6 +44,8 @@ static const char *ml_category_name(int64_t code) {
         case 6: return "ComplexWarning";
         case 7: return "NumericProfileSpeedWarning";
         case 8: return "FitFailedWarning";
+        case 9: return "OptimizeWarning";
+        case 10: return "ConstantInputWarning";
         default: return "Warning";
     }
 }
@@ -119,6 +121,9 @@ static int ml_op_keeps_state(int64_t op) {
     X(result_read) \
     X(estimator_present_read) \
     X(estimator_get_params_read) \
+    X(dlpack_free) \
+    X(result_dlpack) \
+    X(dlpack_lend) \
     X(result_notice) \
     X(result_key) \
     X(result_free) \

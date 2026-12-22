@@ -1520,7 +1520,7 @@
    "calls": [
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1534,7 +1534,7 @@
     },
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1548,7 +1548,7 @@
     },
     {
      "function": "metrics.log_loss",
-     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -7629,7 +7629,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7669,7 +7669,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7709,7 +7709,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -7749,7 +7749,7 @@
        ]
       },
       {
-       "key": "ids",
+       "key": "input",
        "dtype": "I32",
        "shape": [
         2
@@ -9124,14 +9124,14 @@
    ]
   },
   {
-   "name": "fn926_linalg_fast_has_bf16_on_every_installation",
-   "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: linalg_fast.has_bf16() answers on every library, False on a CPU-only one (checks-fn 926)",
+   "name": "fn926_linalg_profile_has_bf16_on_every_installation",
+   "fixture": "test_parity_device_words.py:145-150 (archive) test_linalg_fast_answers_on_every_installation: the Apple fast BF16 answer on every library, 0 on a CPU-only one (checks-fn 926; lane w641: linalg_fast.has_bf16 is linalg.profile()'s field has_bf16, decision D5)",
    "calls": [
     {
-     "function": "linalg_fast.has_bf16",
+     "function": "linalg.profile",
      "expect": [
       {
-       "of": "",
+       "of": "has_bf16",
        "values": [
         0
        ],
@@ -9685,7 +9685,7 @@
      ],
      "arrays": [
       {
-       "key": "a",
+       "key": "x",
        "dtype": "C64",
        "shape": [
         2,
@@ -16173,7 +16173,7 @@
   },
   {
    "name": "fn247_minimize_options_dict_refusals",
-   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} ValueError 'unknown key'; {'disp': True} NotImplementedError 'disp'; method='Nelder-Mead' with {'adaptive': True} NotImplementedError 'adaptive' (checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
+   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} (lane w641, T1: SciPy's L-BFGS-B key, now enforced: Rosenbrock from x0 needs some 35 iterations, so the evaluation limit stops it, SciPy's status 1 and words; was ValueError 'unknown key'); {'disp': True}: lane w696 corrected the last two calls to lane w641a's product (f77f22cd24, SciPy 1.18): L-BFGS-B, the default method here, has no disp in SciPy 1.18 (scipy/optimize/_lbfgsb_py.py), so the key is its 'Unknown solver options' notice and the minimization runs, converging (status 0); method='Nelder-Mead' with {'adaptive': True} is honoured (in two dimensions its coefficients are the standard ones, 1, 2, 0.5, 0.5, so the run converges as the plain one does, status 0) (was NotImplementedError 'disp' / 'adaptive'; checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
    "calls": [
     {
      "function": "optimize.minimize",
@@ -16204,12 +16204,18 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "unknown key"
-      ]
-     }
+     "expect": [
+      {
+       "of": "status",
+       "values": [
+        1
+       ]
+      },
+      {
+       "of": "message",
+       "text": "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"
+      }
+     ]
     },
     {
      "function": "optimize.minimize",
@@ -16240,12 +16246,14 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "disp"
-      ]
-     }
+     "expect": [
+      {
+       "of": "status",
+       "values": [
+        0
+       ]
+      }
+     ]
     },
     {
      "function": "optimize.minimize",
@@ -16281,12 +16289,14 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "adaptive"
-      ]
-     }
+     "expect": [
+      {
+       "of": "status",
+       "values": [
+        0
+       ]
+      }
+     ]
     }
    ]
   },
@@ -19298,7 +19308,7 @@
   },
   {
    "name": "or29_qr_default_is_mode_r",
-   "fixture": "test_parity_linalg.py:24-43 (archive) test_qr_default_preserves_published_r_only_shape_and_bytes: linalg.qr(a (48, 5) float32) answers R (5, 5) with the words of linalg.qr(a, mode='r'). The old a was a numpy draw: lcg data here (a relation between two calls) (checks-a owed-remaining 29)",
+   "fixture": "test_parity_linalg.py:24-43 (archive) test_qr_default_preserves_published_r_only_shape_and_bytes: linalg.qr(a (48, 5) float32) answers R (5, 5) with the words of linalg.qr(a, mode='r'). The old a was a numpy draw: lcg data here (a relation between two calls) (checks-a owed-remaining 29). Lane w696: since lane w641 (607e581760, linalg follows SciPy 1.18, scipy/linalg/_decomp_qr.py) the default mode is 'full', R (M, N) = (48, 5) (was numpy's R-only (5, 5)), and mode='r' answers the one-item tuple (R,): its field R.0 holds the default's R words",
    "calls": [
     {
      "function": "linalg.qr",
@@ -19323,7 +19333,7 @@
       {
        "of": "R",
        "shape": [
-        5,
+        48,
         5
        ]
       }
@@ -19356,7 +19366,7 @@
      ],
      "expect": [
       {
-       "of": "R",
+       "of": "R.0",
        "same_as": "$d.R"
       }
      ]
@@ -21466,7 +21476,7 @@
   },
   {
    "name": "py99_random_forest_classifier_refused_settings_keep_the_fit",
-   "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) test_refused_settings_leave_the_fit_in_place / test_constructor_checks_at_fit [RandomForestClassifier]: fitted (n_estimators=2, max_depth=3, random_state=0) on 40 x 4 rows: set_params(unknown=1) ValueError; device='invalid' ValueError 'device' (the old set_params admitted the device where given); numeric_mode='typo' stored by set_params (the old package's set_params checked values at the fit: e8b04101e1^ bindings/trees_public_lifecycle_native_door.mojo `_set_params`, bindings/mojolearn/tests/test_forest_protocol.py:51-60 'The parameter checks run at fit ... as in scikit-learn'), the same predictions after both, and the next fit refused with ValueError 'numeric_mode' (the last call); set_params(max_depth=2) kept; n_jobs=2 NotImplementedError 'n_jobs' and inference_engine='typo' refused in the enum's words (the old Python class refused them at fit; the core's schema stage for both is construct, so the make refuses: core/schema/forest.json, extra_trees.json). The old rows were a numpy draw: lcg rows here, labels in {0, 1} (checks-a missing-python 99 100)",
+   "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) test_refused_settings_leave_the_fit_in_place / test_constructor_checks_at_fit [RandomForestClassifier]: fitted (n_estimators=2, max_depth=3, random_state=0) on 40 x 4 rows: set_params(unknown=1) ValueError; device='invalid' ValueError 'device' (the old set_params admitted the device where given); numeric_mode='typo' stored by set_params (the old package's set_params checked values at the fit: e8b04101e1^ bindings/trees_public_lifecycle_native_door.mojo `_set_params`, bindings/mojolearn/tests/test_forest_protocol.py:51-60 'The parameter checks run at fit ... as in scikit-learn'), the same predictions after both, and the next fit refused with ValueError 'numeric_mode' (the last call); set_params(max_depth=2) kept; n_jobs=2 accepted since lane w643 (docs/MIGRATION_0.9.2.md: the result does not depend on it; lane w694 updated the four py99 cases: the make, or the ExtraTrees fit, succeeds) and inference_engine='typo' refused in the enum's words (the old Python class refused them at fit; the core's schema stage for both is construct, so the make refuses: core/schema/forest.json, extra_trees.json). The old rows were a numpy draw: lcg rows here, labels in {0, 1} (checks-a missing-python 99 100)",
    "estimator": "RandomForestClassifier",
    "construct": [
     {
@@ -21634,13 +21644,7 @@
        }
       ]
      },
-     "as": "$j",
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "n_jobs"
-      ]
-     }
+     "as": "$j"
     },
     {
      "make": {
@@ -21852,13 +21856,7 @@
        }
       ]
      },
-     "as": "$j",
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "n_jobs"
-      ]
-     }
+     "as": "$j"
     },
     {
      "make": {
@@ -22076,13 +22074,7 @@
      "method": "fit",
      "on": "$j",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
-                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "n_jobs"
-      ]
-     }
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]
     },
     {
      "make": {
@@ -22300,13 +22292,7 @@
      "method": "fit",
      "on": "$j",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
-                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "n_jobs"
-      ]
-     }
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}]
     },
     {
      "make": {
@@ -27635,7 +27621,7 @@
   },
   {
    "name": "fn344_expm_17_by_17_admitted",
-   "fixture": "test_parity_pmx_c6.py:46-60 (archive) test_expm_stack_and_limits: pharmacometrics.expm of a 17 x 17 zero matrix is admitted (the largest size; 18 x 18 is refused 'up to 17') (checks-fn 344; the stack, 18 x 18, square and NaN rows are function_conformance_parity_pmx.json's)",
+   "fixture": "test_parity_pmx_c6.py:46-60 (archive) test_expm_stack_and_limits: pharmacometrics.expm of a 17 x 17 zero matrix is admitted (the old largest size; since lane w641 expm takes any order, as scipy.linalg.expm, and the 18 x 18 row is a served identity: lane w686) (checks-fn 344; the stack, 18 x 18, square and NaN rows are function_conformance_parity_pmx.json's)",
    "calls": [
     {
      "function": "linalg.expm",
@@ -38814,14 +38800,14 @@
   },
   {
    "name": "py3_sequential_export_refuses_training_state",
-   "fixture": "test_parity_autograd.py:24-29, test_export_refuses_training_state (archive): Sequential().linear(8).relu().linear(3).compile(loss='cross_entropy', optimizer='momentum', lr=0.05, nesterov=True) fitted (epochs=3, seed=0, batch_size=25) and exported; Sequential.from_checkpoint of the export keeps classes_ (the old test compared their dtype; here the values); fit(resume=True) and save_checkpoint of the exported model ValueError; a fresh fit (epochs=1, seed=0) is allowed. The old 120 x 5 rows were a numpy draw and y3 its two thresholds: lcg rows and labels in {0, 1, 2} here (checks-a missing-python 3)",
+   "fixture": "test_parity_autograd.py:24-29, test_export_refuses_training_state (archive): Sequential().linear(8).relu().linear(3).compile(loss='cross_entropy', optimizer='momentum', lr=0.05, nesterov=True) fitted (epochs=3, seed=0, batch_size=25) and saved with optimizer=False (the old export; lane w685); Sequential.load of that file keeps classes_ (the old test compared their dtype; here the values); fit(resume=True) and save (optimizer=True, its default; the old save_checkpoint) of the loaded model ValueError; a fresh fit (epochs=1, seed=0) is allowed. The old 120 x 5 rows were a numpy draw and y3 its two thresholds: lcg rows and labels in {0, 1, 2} here (checks-a missing-python 3)",
    "estimator": "Sequential",
    "calls": [
     {
      "method": "linear",
      "values": [
       {
-       "key": "units",
+       "key": "out_features",
        "kind": "int",
        "integer": 8
       }
@@ -38834,14 +38820,14 @@
      "method": "linear",
      "values": [
       {
-       "key": "units",
+       "key": "out_features",
        "kind": "int",
        "integer": 3
       }
      ]
     },
     {
-     "method": "compile",
+     "method": "configure",
      "values": [
       {
        "key": "loss",
@@ -38915,12 +38901,17 @@
      ]
     },
     {
-     "method": "export",
+     "method": "save",
      "values": [
       {
        "key": "path",
        "kind": "str",
        "text": "{case_dir}/conv_c_py3_clf.ckpt"
+      },
+      {
+       "key": "optimizer",
+       "kind": "bool",
+       "integer": 0
       }
      ]
     },
@@ -38930,7 +38921,7 @@
     },
     {
      "make": {
-      "estimator": "Sequential.from_checkpoint",
+      "estimator": "Sequential.load",
       "construct": [
        {
         "param": "path",
@@ -38999,7 +38990,7 @@
      }
     },
     {
-     "method": "save_checkpoint",
+     "method": "save",
      "on": "$s",
      "values": [
       {
@@ -39307,10 +39298,10 @@
   },
   {
    "name": "py16_matmul_bf16_invalid_parameters_refused",
-   "fixture": "test_parity_linalg.py:59-90 (archive) test_invalid_parameters_refuse_before_dispatch (Apple fast BF16; elsewhere the call is refused too): linalg_fast.matmul_bf16(ones (3, 4), ones (4, 2)) with transpose_a and transpose_b both True, an unknown keyword, and b of 3 rows are refused (the old test: any exception). The float16 operand and the out= rows are a dtype the case form has no word for and the dst form (the C interface's) (checks-a missing-python 16)",
+   "fixture": "test_parity_linalg.py:59-90 (archive) test_invalid_parameters_refuse_before_dispatch (Apple fast BF16; elsewhere the call is refused too; lane w641: linalg_fast.matmul_bf16 is linalg.matmul_bf16, decision D5): linalg.matmul_bf16(ones (3, 4), ones (4, 2)) with transpose_a and transpose_b both True, an unknown keyword, and b of 3 rows are refused (the old test: any exception). The float16 operand and the out= rows are a dtype the case form has no word for and the dst form (the C interface's) (checks-a missing-python 16)",
    "calls": [
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "values": [
       {
        "key": "transpose_a",
@@ -39358,7 +39349,7 @@
      }
     },
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "values": [
       {
        "key": "unknown",
@@ -39401,7 +39392,7 @@
      }
     },
     {
-     "function": "linalg_fast.matmul_bf16",
+     "function": "linalg.matmul_bf16",
      "arrays": [
       {
        "key": "a",
@@ -46088,7 +46079,7 @@
   },
   {
    "name": "py163_arima_construction_refusals",
-   "fixture": "test_parity_arima.py:242-259 (archive) test_surface_construction_refusals: ARIMA(order, **kw) refused: trend 't' / 'ct' / [1, 1, 0, 1] NotImplementedError 'trend'; method='mle' ValueError 'unknown method'; verbose=True NotImplementedError 'verbose'; output_type='cudf' NotImplementedError 'output_type'; order (1, 0) ValueError '3 entries'; (-1, 0, 0) 'non-negative'; seasonal_order (0, 0, 0) '4 entries'; level, simple_differencing, start_params TypeError naming them. Order, trend, method, verbose and output_type are construct-stage parameters (src/capi/mojolearn_api.json), so the make refuses (checks-a missing-python 163)",
+   "fixture": "test_parity_arima.py:242-259 (archive) test_surface_construction_refusals: ARIMA(order, **kw) refused: trend 't' / 'ct' / [1, 1, 0, 1] NotImplementedError 'trend'; method='mle' ValueError 'unknown method'; verbose=True accepted since lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv: cuML's verbose prints nothing and changes no result; corrected by lane w696, was NotImplementedError 'verbose'); output_type='cudf' NotImplementedError 'output_type'; order (1, 0) ValueError '3 entries'; (-1, 0, 0) 'non-negative'; seasonal_order (0, 0, 0) '4 entries'; level, simple_differencing, start_params TypeError naming them. Order, trend, method, verbose and output_type are construct-stage parameters (src/capi/mojolearn_api.json), so the make refuses (checks-a missing-python 163)",
    "calls": [
     {
      "make": {
@@ -46227,13 +46218,7 @@
        }
       ]
      },
-     "as": "$a5",
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "verbose"
-      ]
-     }
+     "as": "$a5"
     },
     {
      "make": {
@@ -46997,7 +46982,7 @@
   },
   {
    "name": "py173_gpr_surface_refusals",
-   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed 'random_state'; copy_X_train=False NotImplementedError 'copy_X_train'; random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition'; Matern(nu=0.7) 'nu' (lane fix-convc: both at the GPR's fit, as the old test refused them: core/schema/gp.json kernel stage 'fit', gp_kernels.json nu 'refused at fit'; the case had expected the makes refused); return_cov=True is the C method predict_cov (gp.json predict's note: the flags select the method); a (32, 1) y is fitted as its one column (scikit-learn's GaussianProcessRegressor takes it; the core served it before lane fix-convc, so the old door's 'y must be 1-D' refusal is not restored: a served request never becomes a refusal); predict(return_cov=True) and sample_y before fit 'fit'. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
+   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed fits (lane w696 corrected: random_state None is seed 0 with restarts too since aefe321732, AGENTS.md 'Unseeded calls'; was refused 'random_state'); copy_X_train=False fits (accepted since cc90f72142, class C of docs/plans/refused_params_2026-12-23.tsv; was NotImplementedError 'copy_X_train'); random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition'; Matern(nu=0.7) 'nu' (lane fix-convc: both at the GPR's fit, as the old test refused them: core/schema/gp.json kernel stage 'fit', gp_kernels.json nu 'refused at fit'; the case had expected the makes refused); return_cov=True is the C method predict_cov (gp.json predict's note: the flags select the method); a (32, 1) y is fitted as its one column (scikit-learn's GaussianProcessRegressor takes it; the core served it before lane fix-convc, so the old door's 'y must be 1-D' refusal is not restored: a served request never becomes a refusal); predict(return_cov=True) and sample_y before fit 'fit'. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
    "calls": [
     {
      "make": {
@@ -47048,10 +47033,7 @@
         "hi": 1
        }
       }
-     ],
-     "refusal": {
-      "contains": "random_state"
-     }
+     ]
     },
     {
      "make": {
@@ -47097,13 +47079,7 @@
         "hi": 1
        }
       }
-     ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "copy_X_train"
-      ]
-     }
+     ]
     },
     {
      "make": {
@@ -50585,23 +50561,13 @@
   },
   {
    "name": "py222_one_cycle_lr_refusals",
-   "fixture": "test_parity_lrsched.py:33-36, test_refusals_unchanged (archive): OneCycleLR(0.1, 10): lr_at(0) ValueError 'ONE-BASED'; lr_at(12) 'beyond total_steps'; lr_at(11) is lr_values(11)[10] (bits); lr_at() with no step TypeError. lr_at(1, 2) is a Python signature row (checks-a missing-python 222)",
-   "estimator": "OneCycleLR",
-   "construct": [
-    {
-     "param": "max_lr",
-     "kind": "float",
-     "value": 0.1
-    },
-    {
-     "param": "total_steps",
-     "kind": "int",
-     "value": 10
-    }
-   ],
+   "fixture": "test_parity_lrsched.py:33-36, test_refusals_unchanged (archive): OneCycleLR(SGD(lr=0.1), 0.1, 10) (lane w662: over an optimizer, PyTorch's form; cycle_momentum=False so the optimizer's momentum is untouched): lr_at(0) ValueError 'ONE-BASED'; lr_at(12) 'beyond total_steps'; lr_at(11) is lr_values(11)[10] (bits); lr_at() with no step TypeError. lr_at(1, 2) is a Python signature row (checks-a missing-python 222)",
    "calls": [
+    {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$o"},
+    {"make": {"estimator": "OneCycleLR", "construct": [{"param": "optimizer", "ref": "$o"}, {"param": "max_lr", "kind": "float", "value": 0.1}, {"param": "total_steps", "kind": "int", "value": 10}, {"param": "cycle_momentum", "kind": "bool", "value": false}]}, "as": "$s"},
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50618,6 +50584,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50634,6 +50601,7 @@
     },
     {
      "method": "lr_values",
+     "on": "$s",
      "as": "$v",
      "values": [
       {
@@ -50645,6 +50613,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "values": [
       {
        "key": "t",
@@ -50664,6 +50633,7 @@
     },
     {
      "method": "lr_at",
+     "on": "$s",
      "refusal": {
       "prefix": "TypeError"
      }
@@ -54366,6 +54336,37 @@
       "any": true
      }
     }
+   ]
+  },
+  {
+   "name": "fn444_resample_batch_same_answer",
+   "fixture": "lane w672 (run r6 4d2f5ce6fa): SciPy's `batch` is honoured (lane w602a, resample/fn_entry.mojo `_batch`): it bounds the resamples held at once and never changes the answer (scipy/stats/_resampling.py `bootstrap` and `permutation_test` draw the same resamples whatever the batch). bootstrap(x, 'mean', n_resamples=300, rng=7) with batch None, 1 and 64; permutation_test((x, y), 'diff_means', n_resamples=200, rng=7) (sampled: 200 < C(16, 8)) with batch None, 1 and 50: every field the same bits",
+   "calls": [
+    {"function": "stats.bootstrap", "as": "$bn",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}]},
+    {"function": "stats.bootstrap", "as": "$b1",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "batch", "kind": "int", "integer": 1}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}],
+     "expect": [{"of": "*", "same_as": "$bn.*"}]},
+    {"function": "stats.bootstrap", "as": "$b64",
+     "values": [{"key": "statistic", "kind": "str", "text": "mean"}, {"key": "n_resamples", "kind": "int", "integer": 300}, {"key": "batch", "kind": "int", "integer": 64}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [40], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}}],
+     "expect": [{"of": "*", "same_as": "$bn.*"}]},
+    {"function": "stats.permutation_test", "as": "$pn",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}]},
+    {"function": "stats.permutation_test", "as": "$p1",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "batch", "kind": "int", "integer": 1}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}],
+     "expect": [{"of": "*", "same_as": "$pn.*"}]},
+    {"function": "stats.permutation_test", "as": "$p50",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "n_resamples", "kind": "int", "integer": 200}, {"key": "batch", "kind": "int", "integer": 50}, {"key": "rng", "kind": "int", "integer": 7}],
+     "arrays": [{"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [0.8, 2.6, 1.3, 4.1, 0.4, 1.9, 3.2]}},
+                {"key": "data", "dtype": "F32", "shape": [8], "fill": {"rule": "tile", "values": [1.5, -2.25, 3.0, 0.5, -0.75, 2.5, 1.0]}}],
+     "expect": [{"of": "*", "same_as": "$pn.*"}]}
    ]
   }
  ]

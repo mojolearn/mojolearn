@@ -22,7 +22,7 @@ simple_kriging(x, y, z, mean = 0.0, variogram_model = "spherical",
 \item{weight}{Fit with PyKrige's logistic weights (default FALSE).}
 \item{anisotropy_scaling}{Anisotropy scaling (its rule, positive, is checked with the data) (default 1.0).}
 \item{anisotropy_angle}{Anisotropy angle in degrees, counterclockwise (default 0.0).}
-\item{verbose}{Must be False (default FALSE).}
+\item{verbose}{Accepted for PyKrige compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{enable_plotting}{Must be False (default FALSE).}
 \item{enable_statistics}{Must be False (default FALSE).}
 \item{coordinates_type}{'euclidean' (geographic coordinates are not available) (default "euclidean").}

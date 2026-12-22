@@ -176,7 +176,7 @@ def test_api_mode_covers_the_new_family_and_loop_lanes():
     for n in ("mojolearn.signal.lfilter", "mojolearn.signal.welch", "mojolearn.astro.haversine_distance",
               "mojolearn.mcrisk.black_scholes", "mojolearn.portfolio.min_variance", "mojolearn.covariance.ledoit_wolf",
               "mojolearn.conformal.split_conformal_interval", "mojolearn.pde.heat", "mojolearn.pharmadev.nca",
-              "mojolearn.neuralops.gcn_conv", "mojolearn.medimg.compute_dice", "mojolearn.medimg.binary_erosion",
+              "mojolearn.neuralops.gcn_conv", "mojolearn.medimg.compute_dice", "mojolearn.ndimage.binary_erosion",
               "mojolearn.survival.proportional_hazard_test", "mojolearn.adapters.medimage.read_image",
               "mojolearn.adapters.h5ad.read_h5ad", "mojolearn.logistic_conf_int", "mojolearn.metrics.roc_auc_score"):
         assert by[n]["recipe"] != "-", n

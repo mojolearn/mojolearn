@@ -38,7 +38,8 @@
 //   mojolearn_strided descriptor (MOJOLEARN_LAYOUT_STRIDED: the core admits any rank, dtype and layout, by pointer
 //   where it reads the dtype as given, else converted once by the core); every other input is an entry of the call's
 //   ARRAY BLOCK under its own name (a Program's run reads its inputs there). A function's inputs are its arrays by name.
-//   A GPU-resident input (Triton's CUDA shared memory) is ONE mojolearn_device_array (MOJOLEARN_LAYOUT_DEVICE) in the
+//   A GPU-resident input (Triton's CUDA shared memory) is ONE DLPack tensor over Triton's buffer, given as itself
+//   (MOJOLEARN_LAYOUT_DLPACK, ABI 17; TritonDLTensor below) in the
 //   array block of a KIND_GPU instance: the core reads it device to device where the method takes one (a Program's
 //   run) and refuses it in its own words everywhere else. It is never copied to the host here.
 //
@@ -184,14 +185,61 @@ int64_t mojolearn_strided::*const kStridedStride[8] = {
     &mojolearn_strided::stride0, &mojolearn_strided::stride1, &mojolearn_strided::stride2,
     &mojolearn_strided::stride3, &mojolearn_strided::stride4, &mojolearn_strided::stride5,
     &mojolearn_strided::stride6, &mojolearn_strided::stride7};
-int64_t mojolearn_device_array::*const kDeviceExtent[8] = {
-    &mojolearn_device_array::extent0, &mojolearn_device_array::extent1, &mojolearn_device_array::extent2,
-    &mojolearn_device_array::extent3, &mojolearn_device_array::extent4, &mojolearn_device_array::extent5,
-    &mojolearn_device_array::extent6, &mojolearn_device_array::extent7};
-int64_t mojolearn_device_array::*const kDeviceStride[8] = {
-    &mojolearn_device_array::stride0, &mojolearn_device_array::stride1, &mojolearn_device_array::stride2,
-    &mojolearn_device_array::stride3, &mojolearn_device_array::stride4, &mojolearn_device_array::stride5,
-    &mojolearn_device_array::stride6, &mojolearn_device_array::stride7};
+// lane w687a (ABI 17: the caller-filled mojolearn_device_array left the header; a device array is given AS ITS DLPACK
+// TENSOR, MOJOLEARN_LAYOUT_DLPACK, which the core describes): Triton hands raw CUDA buffers, so the backend wraps each
+// in a DLPack 0.x DLManagedTensor (the standard's layout, dlpack.h, declared here: the backend has no dlpack.h) with no
+// deleter (Triton owns the memory; nothing is freed). Object handling only: the pointer, its device, Triton's element
+// type as DLPack's and the shape; the core reads and checks the rest.
+struct TritonDLTensor {
+    void *data;
+    int32_t device_type;  // kDLCUDA 2
+    int32_t device_id;
+    int32_t ndim;
+    uint8_t code;  // DLDataType: kDLInt 0, kDLUInt 1, kDLFloat 2, kDLBfloat 4, kDLBool 6
+    uint8_t bits;
+    uint16_t lanes;
+    int64_t *shape;
+    int64_t *strides;  // NULL: compact C order
+    uint64_t byte_offset;
+    void *manager_ctx;
+    void (*deleter)(TritonDLTensor *);  // NULL: nothing to release
+};
+static_assert(sizeof(TritonDLTensor) == 64, "DLManagedTensor is 64 bytes (dlpack.h)");
+
+// Triton's element type as DLPack's {code, bits} (BYTES has none: CoreDtype refuses it before any call).
+void DLPackType(TRITONSERVER_DataType t, uint8_t *code, uint8_t *bits) {
+    *code = 0;
+    *bits = 0;
+    switch (t) {
+    case TRITONSERVER_TYPE_BOOL: *code = 6; *bits = 8; break;
+    case TRITONSERVER_TYPE_UINT8: *code = 1; *bits = 8; break;
+    case TRITONSERVER_TYPE_UINT16: *code = 1; *bits = 16; break;
+    case TRITONSERVER_TYPE_UINT32: *code = 1; *bits = 32; break;
+    case TRITONSERVER_TYPE_UINT64: *code = 1; *bits = 64; break;
+    case TRITONSERVER_TYPE_INT8: *code = 0; *bits = 8; break;
+    case TRITONSERVER_TYPE_INT16: *code = 0; *bits = 16; break;
+    case TRITONSERVER_TYPE_INT32: *code = 0; *bits = 32; break;
+    case TRITONSERVER_TYPE_INT64: *code = 0; *bits = 64; break;
+    case TRITONSERVER_TYPE_FP16: *code = 2; *bits = 16; break;
+    case TRITONSERVER_TYPE_FP32: *code = 2; *bits = 32; break;
+    case TRITONSERVER_TYPE_FP64: *code = 2; *bits = 64; break;
+    case TRITONSERVER_TYPE_BF16: *code = 4; *bits = 16; break;
+    default: break;
+    }
+}
+
+// One CUDA buffer of Triton's as a DLPack tensor over `shape` (which must outlive the call: the core reads it).
+void FillDLPack(TritonDLTensor *d, void *data, int64_t device_id, std::vector<int64_t> &shape,
+                TRITONSERVER_DataType dtype) {
+    *d = TritonDLTensor{};
+    d->data = data;
+    d->device_type = 2;  // kDLCUDA: Triton's GPU memory is CUDA memory
+    d->device_id = static_cast<int32_t>(device_id);
+    d->ndim = static_cast<int32_t>(shape.size());
+    DLPackType(dtype, &d->code, &d->bits);
+    d->lanes = 1;
+    d->shape = shape.data();
+}
 
 // ---- the model and its instances -------------------------------------------------------------------------------
 
@@ -650,7 +698,7 @@ struct Tensor {
     int64_t device_id = 0;
     std::vector<char> gathered;  // THE ONE COPY of a request whose input Triton holds in several buffers
     mojolearn_strided host{};
-    mojolearn_device_array dev{};
+    TritonDLTensor dev{};  // lane w687a: a GPU input as its DLPack tensor (the direct form)
 
     int64_t elsize() const { return static_cast<int64_t>(TRITONSERVER_DataTypeByteSize(dtype)); }
     int64_t first() const { return shape.empty() ? 1 : shape[0]; }
@@ -660,18 +708,9 @@ struct Tensor {
         const int64_t rank = static_cast<int64_t>(shape.size());
         int64_t stride = elsize();
         if (device) {
-            dev = mojolearn_device_array{};
-            dev.data = const_cast<void *>(data);  // the core writes no input; the descriptor's field is not const
-            dev.dtype = CoreDtype(dtype);
-            dev.rank = rank;
-            dev.vendor = MOJOLEARN_VENDOR_CUDA;  // Triton's GPU memory is CUDA memory
-            dev.ordinal = device_id;
-            dev.stream = 0;  // Triton hands the buffer with its producer's work complete
-            for (int64_t i = rank - 1; i >= 0; --i) {  // driver-loop: over the tensor's axes (at most 8)
-                dev.*kDeviceExtent[i] = shape[static_cast<size_t>(i)];
-                dev.*kDeviceStride[i] = stride;
-                stride *= shape[static_cast<size_t>(i)];
-            }
+            // lane w687a: the DLPack tensor over Triton's buffer (the core writes no input). The run is given no
+            // stream (0): Triton hands the buffer with its producer's work complete
+            FillDLPack(&dev, const_cast<void *>(data), device_id, shape, dtype);
         } else {
             host = mojolearn_strided{};
             host.data = data;
@@ -915,19 +954,21 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request *request
             aptrs.push_back(t.device ? static_cast<const void *>(&t.dev) : static_cast<const void *>(&t.host));
             aranks.push_back(static_cast<int64_t>(t.shape.size()));
             ashapes.push_back(t.shape.data());
-            adtypes.push_back(t.device ? (MOJOLEARN_LAYOUT_DEVICE | CoreDtype(t.dtype)) : MOJOLEARN_LAYOUT_STRIDED);
+            // lane w687a: a GPU input in the direct form (the DLPack tensor's address; rank and shape unread)
+            adtypes.push_back(t.device ? MOJOLEARN_LAYOUT_DLPACK : MOJOLEARN_LAYOUT_STRIDED);
         }
     }
-    // A DEVICE RUN (a GPU input: only a block entry): the core reads "the program's inputs, then ONE DEVICE
-    // ARRAY PER PROGRAM OUTPUT, which the core writes" (mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE). Each configured
-    // output is allocated by Triton in GPU memory, of the configured dims (the batch axis: the first input's rows), and
-    // lent to the core in the block under its name; the core writes it device to device and refuses in its own words
-    // what it does not take. Nothing crosses the host.
+    // A DEVICE RUN (a GPU input: only a block entry): the program's inputs, then the CALLER'S OWN OUTPUTS, each marked
+    // MOJOLEARN_ARRAY_INOUT ("the core writes this array"; mojolearn_core.h, ABI 17: without them the core would
+    // allocate the outputs itself as RESULT device fields). Each configured output is allocated by Triton in GPU
+    // memory, of the configured dims (the batch axis: the first input's rows), and lent to the core as its DLPack
+    // tensor after the inputs, in output order; the core writes it device to device and refuses in its own words what
+    // it does not take. Nothing crosses the host.
     const Tensor *first_device = nullptr;
     for (const Tensor &t : tensors) {
         if (t.device && first_device == nullptr) first_device = &t;
     }
-    std::vector<mojolearn_device_array> out_arrays(first_device != nullptr ? m->outputs.size() : 0);
+    std::vector<TritonDLTensor> out_arrays(first_device != nullptr ? m->outputs.size() : 0);
     std::vector<std::vector<int64_t>> out_shapes(out_arrays.size());
     for (size_t o = 0; o < out_arrays.size(); ++o) {  // driver-loop: over the configured outputs (a few)
         const IoSpec &out = m->outputs[o];
@@ -959,24 +1000,13 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request *request
                           "Triton gave output " + out.name + " host memory where GPU memory was asked; a run on GPU "
                           "inputs writes its outputs on the device");
         }
-        mojolearn_device_array &d = out_arrays[o];
-        d.data = buffer;
-        d.dtype = CoreDtype(out.dtype);
-        d.rank = static_cast<int64_t>(shape.size());
-        d.vendor = MOJOLEARN_VENDOR_CUDA;
-        d.ordinal = memory_id;
-        d.stream = 0;
-        int64_t stride = static_cast<int64_t>(TRITONSERVER_DataTypeByteSize(out.dtype));
-        for (int64_t i = d.rank - 1; i >= 0; --i) {  // driver-loop: over the output's axes (at most 8)
-            d.*kDeviceExtent[i] = shape[static_cast<size_t>(i)];
-            d.*kDeviceStride[i] = stride;
-            stride *= shape[static_cast<size_t>(i)];
-        }
+        TritonDLTensor &d = out_arrays[o];
+        FillDLPack(&d, buffer, memory_id, shape, out.dtype);  // lane w687a: the direct form
         akeys.push_back(out.name.c_str());
         aptrs.push_back(&d);
-        aranks.push_back(d.rank);
-        ashapes.push_back(shape.data());
-        adtypes.push_back(MOJOLEARN_LAYOUT_DEVICE | d.dtype);
+        aranks.push_back(0);  // (unread: the tensor states its rank and extents)
+        ashapes.push_back(nullptr);
+        adtypes.push_back(MOJOLEARN_LAYOUT_DLPACK | MOJOLEARN_ARRAY_INOUT);
     }
     const int64_t query = s->op == MOJOLEARN_OP_FIT ? s->fit_output : (s->query >= 0 ? s->query + 1 : 0);
     const int64_t flags = query | MOJOLEARN_CALL_NOTICES;

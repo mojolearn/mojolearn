@@ -1,6 +1,6 @@
 function varargout = fast_mcd(varargin)
 %FAST_MCD  The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
-%   [location, covariance, support, dist] = mojolearn.covariance.fast_mcd(X, support_fraction, cov_computation_method, random_state, device, Name, Value, ...)
+%   [location, covariance, support, dist] = mojolearn.covariance.fast_mcd(X, support_fraction, cov_computation_method, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     support_fraction: The share of rows in the support; None: (n_samples + n_features + 1) / 2 rows (float|None, default null).

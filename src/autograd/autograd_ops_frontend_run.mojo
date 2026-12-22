@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `providers/python/autograd_ops_frontend_pyapi.mojo` (wave 8 run
-split): the session operation codes, their name table (one per process) and
-the metadata append helper. Typed Mojo only: no Python import."""
-from core.shared_slot import SharedSlot
+split): the session operation codes and the metadata append helper (the name
+table is deleted, lane w642b: no reader). Typed Mojo only: no Python import."""
 
 
 # Session operation codes (row N089, lesson 12): the operation name is looked up
@@ -88,7 +87,8 @@ comptime _SOP_EXPAND = 75
 comptime _SOP_SCALE = 76
 comptime _SOP_LEAKY_RELU = 77
 comptime _SOP_ELU = 78
-comptime _SOP_POW_SCALAR = 79
+# TOMBSTONE: _SOP_POW_SCALAR = 79 (Session.pow_scalar) deleted 2026-12-23 by lane w647: pow takes a number exponent;
+# query 79 retired
 comptime _SOP_HARD_SIGMOID = 80
 comptime _SOP_TRANSPOSE = 81
 comptime _SOP_PERMUTE = 82
@@ -112,7 +112,7 @@ comptime _SOP_LINEAR = 99
 comptime _SOP_MAX_POOL2D = 100
 comptime _SOP_AVG_POOL2D = 101
 comptime _SOP_GELU = 102
-comptime _SOP_CLIP = 103
+# TOMBSTONE: _SOP_CLIP = 103 (Session.clip) deleted 2026-12-21 by lane w642b: clamp is the one name; query 103 retired
 comptime _SOP_EQUAL = 104
 comptime _SOP_NOT_EQUAL = 105
 comptime _SOP_GREATER = 106
@@ -133,11 +133,13 @@ comptime _SOP_RMS_NORM = 120
 comptime _SOP_ROTARY = 121
 comptime _SOP_DROPOUT = 122
 comptime _SOP_PERMUTATION = 123
-comptime _SOP_GATHER_ROWS = 124
+# TOMBSTONE: _SOP_GATHER_ROWS = 124 (Session.gather_rows) deleted 2026-12-23 by lane w647: index_select is the one
+# gather; query 124 retired
 comptime _SOP_MSE = 125
 comptime _SOP_MAE = 126
 comptime _SOP_HUBER = 127
-comptime _SOP_BCE_WITH_LOGITS = 128
+# TOMBSTONE: _SOP_BCE_WITH_LOGITS = 128 (Session.bce_with_logits) deleted 2026-12-21 by lane w642b:
+# binary_cross_entropy_with_logits is the one name; query 128 retired
 comptime _SOP_CROSS_ENTROPY = 129
 comptime _SOP_ACCURACY = 130
 comptime _SOP_LOG_LOSS = 131
@@ -344,315 +346,12 @@ comptime _SOP_SOR_LAST = 1174
 # session-ops-rest end
 
 
-struct _SessionOpCodes(Defaultable, Movable):
-    var codes: Dict[String, Int]
-
-    def __init__(out self):
-        self.codes = Dict[String, Int]()
-        self.codes["program_public"] = _SOP_PROGRAM_PUBLIC
-        self.codes["program_init"] = _SOP_PROGRAM_INIT
-        self.codes["enter"] = _SOP_ENTER
-        self.codes["free_program"] = _SOP_FREE_PROGRAM
-        self.codes["close"] = _SOP_CLOSE
-        self.codes["exit"] = _SOP_EXIT
-        self.codes["profile_reset"] = _SOP_PROFILE_RESET
-        self.codes["profile_report"] = _SOP_PROFILE_REPORT
-        self.codes["load_partitioned"] = _SOP_LOAD_PARTITIONED
-        self.codes["load_distributed"] = _SOP_LOAD_DISTRIBUTED
-        self.codes["program_run"] = _SOP_PROGRAM_RUN
-        self.codes["fit"] = _SOP_FIT
-        self.codes["fit_if"] = _SOP_FIT_IF
-        self.codes["gradient_report"] = _SOP_GRADIENT_REPORT
-        self.codes["execution_profile_begin"] = _SOP_EXECUTION_PROFILE_BEGIN
-        self.codes["execution_profile_end"] = _SOP_EXECUTION_PROFILE_END
-        self.codes["save_control"] = _SOP_SAVE_CONTROL
-        self.codes["load_control"] = _SOP_LOAD_CONTROL
-        self.codes["save_program"] = _SOP_SAVE_PROGRAM
-        self.codes["load_weights"] = _SOP_LOAD_WEIGHTS
-        self.codes["tensor"] = _SOP_TENSOR
-        self.codes["ids"] = _SOP_IDS
-        self.codes["shape"] = _SOP_SHAPE
-        self.codes["numpy"] = _SOP_NUMPY
-        self.codes["grad"] = _SOP_GRAD
-        self.codes["scalar"] = _SOP_SCALAR
-        self.codes["capture"] = _SOP_CAPTURE
-        self.codes["load_program"] = _SOP_LOAD_PROGRAM
-        self.codes["save_state"] = _SOP_SAVE_STATE
-        self.codes["load_state"] = _SOP_LOAD_STATE
-        self.codes["reset"] = _SOP_RESET
-        self.codes["free"] = _SOP_FREE
-        self.codes["backward"] = _SOP_BACKWARD
-        self.codes["grad_tensor"] = _SOP_GRAD_TENSOR
-        self.codes["vjp"] = _SOP_VJP
-        self.codes["hvp"] = _SOP_HVP
-        self.codes["jvp"] = _SOP_JVP
-        self.codes["zero_grad"] = _SOP_ZERO_GRAD
-        self.codes["optimizer"] = _SOP_OPTIMIZER
-        self.codes["step"] = _SOP_STEP
-        self.codes["scheduler_step"] = _SOP_SCHEDULER_STEP
-        self.codes["learning_rate"] = _SOP_LEARNING_RATE
-        self.codes["optimizer_state"] = _SOP_OPTIMIZER_STATE
-        self.codes["load_optimizer_state"] = _SOP_LOAD_OPTIMIZER_STATE
-        self.codes["copy"] = _SOP_COPY
-        self.codes["detach"] = _SOP_DETACH
-        self.codes["matmul"] = _SOP_MATMUL
-        self.codes["add"] = _SOP_ADD
-        self.codes["sub"] = _SOP_SUB
-        self.codes["mul"] = _SOP_MUL
-        self.codes["div"] = _SOP_DIV
-        self.codes["relu"] = _SOP_RELU
-        self.codes["sigmoid"] = _SOP_SIGMOID
-        self.codes["tanh"] = _SOP_TANH
-        self.codes["exp"] = _SOP_EXP
-        self.codes["log"] = _SOP_LOG
-        self.codes["sqrt"] = _SOP_SQRT
-        self.codes["erf"] = _SOP_ERF
-        self.codes["softplus"] = _SOP_SOFTPLUS
-        self.codes["silu"] = _SOP_SILU
-        self.codes["hard_swish"] = _SOP_HARD_SWISH
-        self.codes["abs"] = _SOP_ABS
-        self.codes["floor"] = _SOP_FLOOR
-        self.codes["ceil"] = _SOP_CEIL
-        self.codes["round"] = _SOP_ROUND
-        self.codes["sin"] = _SOP_SIN
-        self.codes["cos"] = _SOP_COS
-        self.codes["sign"] = _SOP_SIGN
-        self.codes["reciprocal"] = _SOP_RECIPROCAL
-        self.codes["pow"] = _SOP_POW
-        self.codes["minimum"] = _SOP_MINIMUM
-        self.codes["maximum"] = _SOP_MAXIMUM
-        self.codes["where"] = _SOP_WHERE
-        self.codes["full"] = _SOP_FULL
-        self.codes["expand"] = _SOP_EXPAND
-        self.codes["scale"] = _SOP_SCALE
-        self.codes["leaky_relu"] = _SOP_LEAKY_RELU
-        self.codes["elu"] = _SOP_ELU
-        self.codes["pow_scalar"] = _SOP_POW_SCALAR
-        self.codes["hard_sigmoid"] = _SOP_HARD_SIGMOID
-        self.codes["transpose"] = _SOP_TRANSPOSE
-        self.codes["permute"] = _SOP_PERMUTE
-        self.codes["reshape"] = _SOP_RESHAPE
-        self.codes["flatten"] = _SOP_FLATTEN
-        self.codes["squeeze"] = _SOP_SQUEEZE
-        self.codes["unsqueeze"] = _SOP_UNSQUEEZE
-        self.codes["sum"] = _SOP_SUM
-        self.codes["mean"] = _SOP_MEAN
-        self.codes["max"] = _SOP_MAX
-        self.codes["any"] = _SOP_ANY
-        self.codes["all"] = _SOP_ALL
-        self.codes["softmax"] = _SOP_SOFTMAX
-        self.codes["log_softmax"] = _SOP_LOG_SOFTMAX
-        self.codes["concat"] = _SOP_CONCAT
-        self.codes["split"] = _SOP_SPLIT
-        self.codes["embedding"] = _SOP_EMBEDDING
-        self.codes["take"] = _SOP_TAKE
-        self.codes["conv2d"] = _SOP_CONV2D
-        self.codes["linear"] = _SOP_LINEAR
-        self.codes["max_pool2d"] = _SOP_MAX_POOL2D
-        self.codes["avg_pool2d"] = _SOP_AVG_POOL2D
-        self.codes["gelu"] = _SOP_GELU
-        self.codes["clip"] = _SOP_CLIP
-        self.codes["equal"] = _SOP_EQUAL
-        self.codes["not_equal"] = _SOP_NOT_EQUAL
-        self.codes["greater"] = _SOP_GREATER
-        self.codes["greater_equal"] = _SOP_GREATER_EQUAL
-        self.codes["less"] = _SOP_LESS
-        self.codes["less_equal"] = _SOP_LESS_EQUAL
-        self.codes["logical_not"] = _SOP_LOGICAL_NOT
-        self.codes["logical_and"] = _SOP_LOGICAL_AND
-        self.codes["logical_or"] = _SOP_LOGICAL_OR
-        self.codes["argmax"] = _SOP_ARGMAX
-        self.codes["pad"] = _SOP_PAD
-        self.codes["cumsum"] = _SOP_CUMSUM
-        self.codes["index"] = _SOP_INDEX
-        self.codes["layer_norm"] = _SOP_LAYER_NORM
-        self.codes["transformer_softmax"] = _SOP_TRANSFORMER_SOFTMAX
-        self.codes["transformer_linear"] = _SOP_TRANSFORMER_LINEAR
-        self.codes["rms_norm"] = _SOP_RMS_NORM
-        self.codes["rotary"] = _SOP_ROTARY
-        self.codes["dropout"] = _SOP_DROPOUT
-        self.codes["permutation"] = _SOP_PERMUTATION
-        self.codes["gather_rows"] = _SOP_GATHER_ROWS
-        self.codes["mse"] = _SOP_MSE
-        self.codes["mae"] = _SOP_MAE
-        self.codes["huber"] = _SOP_HUBER
-        self.codes["bce_with_logits"] = _SOP_BCE_WITH_LOGITS
-        self.codes["cross_entropy"] = _SOP_CROSS_ENTROPY
-        self.codes["accuracy"] = _SOP_ACCURACY
-        self.codes["log_loss"] = _SOP_LOG_LOSS
-        self.codes["roc_auc"] = _SOP_ROC_AUC
-        self.codes["state"] = _SOP_STATE
-        self.codes["mamba_block"] = _SOP_MAMBA_BLOCK
-        self.codes["attention_block"] = _SOP_ATTENTION_BLOCK
-        self.codes["mamba_step"] = _SOP_MAMBA_STEP
-        self.codes["attention_step"] = _SOP_ATTENTION_STEP
-        self.codes["small_mlp"] = _SOP_SMALL_MLP
-        self.codes["lm_head_loss"] = _SOP_LM_HEAD_LOSS
-        self.codes["lm_rows"] = _SOP_LM_ROWS
-        self.codes["lm_pick"] = _SOP_LM_PICK
-        self.codes["lm_alive"] = _SOP_LM_ALIVE
-        self.codes["lm_embedding"] = _SOP_LM_EMBEDDING
-        self.codes["conv_block"] = _SOP_CONV_BLOCK
-        self.codes["conv_linear"] = _SOP_CONV_LINEAR
-        self.codes["lstm"] = _SOP_LSTM
-        self.codes["gru"] = _SOP_GRU
-        self.codes["rnn"] = _SOP_RNN
-        # nn-blocks-qkv begin
-        self.codes["attention"] = _SOP_ATTENTION_QKV
-        # nn-blocks-qkv end
-        # nn-blocks-pg begin
-        self.codes["param_group_optimizer"] = _SOP_PG_OPTIMIZER
-        self.codes["learning_rates"] = _SOP_PG_LEARNING_RATES
-        self.codes["optimizer_state_dict"] = _SOP_PG_STATE_DICT
-        self.codes["load_optimizer_state_dict"] = _SOP_PG_LOAD_STATE_DICT
-        # nn-blocks-pg end
-        # nn-blocks-scatter begin
-        self.codes["scatter_add"] = _SOP_SCATTER_ADD
-        self.codes["segment_sum"] = _SOP_SEGMENT_SUM
-        self.codes["segment_mean"] = _SOP_SEGMENT_MEAN
-        self.codes["segment_max"] = _SOP_SEGMENT_MAX
-        # nn-blocks-scatter end
-        # nn-blocks-scan begin
-        self.codes["scan"] = _SOP_SCAN
-        # nn-blocks-scan end
-        # activation-ckpt begin
-        self.codes["checkpoint"] = _SOP_CHECKPOINT
-        # activation-ckpt end
-        # nn-blocks-cbw begin
-        self.codes["custom_op"] = _SOP_CUSTOM_OP
-        self.codes["custom"] = _SOP_CUSTOM
-        self.codes["load_training"] = _SOP_LOAD_TRAINING
-        # nn-blocks-cbw end
-        # p090n-gradcheck begin
-        self.codes["gradcheck"] = _SOP_GRADCHECK
-        # p090n-gradcheck end
-        # session-ops-resize begin
-        self.codes["interpolate"] = _SOP_INTERPOLATE
-        self.codes["pixel_shuffle"] = _SOP_PIXEL_SHUFFLE
-        self.codes["pixel_unshuffle"] = _SOP_PIXEL_UNSHUFFLE
-        # session-ops-resize end
-        # session-ops-conv begin
-        self.codes["conv1d"] = _SOP_CONV1D
-        self.codes["conv3d"] = _SOP_CONV3D
-        self.codes["conv_transpose1d"] = _SOP_CONV_TRANSPOSE1D
-        self.codes["conv_transpose2d"] = _SOP_CONV_TRANSPOSE2D
-        self.codes["conv_transpose3d"] = _SOP_CONV_TRANSPOSE3D  # lane conv3d-direct-1
-        # session-ops-conv end
-        # session-ops-pool begin
-        self.codes["max_pool1d"] = _SOP_MAX_POOL1D
-        self.codes["avg_pool1d"] = _SOP_AVG_POOL1D
-        self.codes["max_pool3d"] = _SOP_MAX_POOL3D
-        self.codes["avg_pool3d"] = _SOP_AVG_POOL3D
-        self.codes["adaptive_avg_pool3d"] = _SOP_ADAPTIVE_AVG_POOL3D
-        self.codes["adaptive_avg_pool1d"] = _SOP_ADAPTIVE_AVG_POOL1D
-        self.codes["adaptive_max_pool1d"] = _SOP_ADAPTIVE_MAX_POOL1D
-        self.codes["adaptive_avg_pool2d"] = _SOP_ADAPTIVE_AVG_POOL2D
-        self.codes["adaptive_max_pool2d"] = _SOP_ADAPTIVE_MAX_POOL2D
-        # session-ops-pool end
-        # session-ops-extra begin
-        self.codes["sequence_mask"] = _SOP_SEQUENCE_MASK
-        self.codes["topk"] = _SOP_TOPK
-        self.codes["gather"] = _SOP_GATHER
-        self.codes["logsumexp"] = _SOP_LOGSUMEXP
-        self.codes["flip"] = _SOP_FLIP  # nn-3d-infer
-        # session-ops-extra end
-        # session-ops-rest begin
-        self.codes["batch_norm"] = _SOP_SOR_BATCH_NORM
-        self.codes["group_norm"] = _SOP_SOR_GROUP_NORM
-        self.codes["instance_norm"] = _SOP_SOR_INSTANCE_NORM
-        self.codes["prelu"] = _SOP_SOR_PRELU
-        self.codes["mish"] = _SOP_SOR_MISH
-        self.codes["multihead_attention"] = _SOP_SOR_MULTI_HEAD_ATTENTION
-        self.codes["positional_encoding"] = _SOP_SOR_POSITIONAL_ENCODING
-        self.codes["smooth_l1_loss"] = _SOP_SOR_SMOOTH_L1_LOSS
-        self.codes["nll_loss"] = _SOP_SOR_NLL_LOSS
-        self.codes["kl_div"] = _SOP_SOR_KL_DIV
-        self.codes["binary_cross_entropy_with_logits"] = _SOP_SOR_BINARY_CROSS_ENTROPY_WITH_LOGITS
-        self.codes["ctc_loss"] = _SOP_SOR_CTC_LOSS
-        self.codes["selective_scan"] = _SOP_SOR_SELECTIVE_SCAN
-        self.codes["ssd_scan"] = _SOP_SOR_SSD_SCAN
-        self.codes["trapezoid_scan"] = _SOP_SOR_TRAPEZOID_SCAN
-        # session-ops-rest end
-        # scvi-1 begin
-        self.codes["lgamma"] = _SOP_SPF_LGAMMA
-        self.codes["digamma"] = _SOP_SPF_DIGAMMA
-        self.codes["randn_like"] = _SOP_SPF_RANDN_LIKE
-        self.codes["nb_log_prob"] = _SOP_SPF_NB
-        self.codes["zinb_log_prob"] = _SOP_SPF_ZINB
-        self.codes["poisson_log_prob"] = _SOP_SPF_POISSON
-        # scvi-1 end
-        # scvi-2 begin
-        self.codes["gamma_sample"] = _SOP_SPF_GAMMA_SAMPLE
-        self.codes["poisson_sample"] = _SOP_SPF_POISSON_SAMPLE
-        # scvi-2 end
-        # gnn-edge-1 begin
-        self.codes["nn_conv"] = _SOP_GNN_NN_CONV
-        self.codes["dmpnn"] = _SOP_GNN_DMPNN
-        self.codes["mesh_block"] = _SOP_GNN_MESH_BLOCK
-        # gnn-edge-1 end
-        # onnx-ops-4 begin
-        self.codes["scatter_nd"] = _SOP_SCATTER_ND
-        self.codes["non_max_suppression"] = _SOP_NMS
-        # onnx-ops-4 end
-        # fft-2 begin
-        self.codes["fft"] = _SOP_SPX_FFT
-        self.codes["ifft"] = _SOP_SPX_IFFT
-        self.codes["rfft"] = _SOP_SPX_RFFT
-        self.codes["irfft"] = _SOP_SPX_IRFFT
-        self.codes["afno2d"] = _SOP_SPX_AFNO2D
-        self.codes["fftn"] = _SOP_SPX_FFTN
-        self.codes["ifftn"] = _SOP_SPX_IFFTN
-        self.codes["rfftn"] = _SOP_SPX_RFFTN
-        self.codes["irfftn"] = _SOP_SPX_IRFFTN
-        # fft-2 end
-        # tensor-ops begin
-        self.codes["einsum"] = _SOP_TNS_EINSUM
-        self.codes["stack"] = _SOP_TNS_STACK
-        self.codes["slice"] = _SOP_TNS_SLICE
-        self.codes["index_select"] = _SOP_TNS_INDEX_SELECT
-        self.codes["roll"] = _SOP_TNS_ROLL
-        self.codes["tile"] = _SOP_TNS_TILE
-        self.codes["repeat_interleave"] = _SOP_TNS_REPEAT_INTERLEAVE
-        self.codes["tril"] = _SOP_TNS_TRIL
-        self.codes["triu"] = _SOP_TNS_TRIU
-        self.codes["masked_fill"] = _SOP_TNS_MASKED_FILL
-        self.codes["clamp"] = _SOP_TNS_CLAMP
-        self.codes["logical_xor"] = _SOP_TNS_LOGICAL_XOR
-        self.codes["one_hot"] = _SOP_TNS_ONE_HOT
-        self.codes["min"] = _SOP_TNS_MIN
-        self.codes["argmin"] = _SOP_TNS_ARGMIN
-        self.codes["var"] = _SOP_TNS_VAR
-        self.codes["std"] = _SOP_TNS_STD
-        self.codes["sort"] = _SOP_TNS_SORT
-        self.codes["argsort"] = _SOP_TNS_ARGSORT
-        self.codes["cumprod"] = _SOP_TNS_CUMPROD
-        self.codes["cummax"] = _SOP_TNS_CUMMAX
-        self.codes["cummin"] = _SOP_TNS_CUMMIN
-        self.codes["scatter"] = _SOP_TNS_SCATTER
-        self.codes["scatter_reduce"] = _SOP_TNS_SCATTER_REDUCE
-        self.codes["neg"] = _SOP_TNS_NEG
-        self.codes["square"] = _SOP_TNS_SQUARE
-        self.codes["rsqrt"] = _SOP_TNS_RSQRT
-        self.codes["outer"] = _SOP_TNS_OUTER
-        self.codes["arange"] = _SOP_TNS_ARANGE
-        self.codes["eye"] = _SOP_TNS_EYE
-        # tensor-ops end
-
-
-# One table per process (identical contents in every extension that links this file).
-# V7 (merge-wave-4, 2026-11-29): the table gained scvi-2's gamma_sample / poisson_sample and gnn-edge-1's nn_conv,
-# dmpnn and mesh_block, so an extension built before them keeps its own table.
-# V8 (merge-wave-5, 2026-11-29): onnx-ops-4's scatter_nd (1117) and non_max_suppression (1250).
-# V9 (merge-wave-7, 2026-11-29): fft-2's spectral names fft .. irfftn and afno2d (1280..1288).
-# V10 (p090n-gradcheck, 2026-12-01): gradcheck (1262).
-# V11 (tensor-ops, 2026-12-04): the tensor-op library's names (1400..1429).
-comptime _SESSION_OP_CODES = SharedSlot[_SessionOpCodes, "MojolearnSessionOpCodesV11", 11]  # version with the name (lane concurrency)
-
-
-# The name lookup is the door's (bindings/autograd_ops_frontend_pyapi_door.mojo
-# `_session_op_names`): one Python dictionary built once from this table and
-# read with the caller's own str. The former `_session_op_code(name: String)`
-# (a String copy and a hash of the copy per Session operation) had no caller left.
+# lane w642b (2026-12-21): the name table `_SessionOpCodes` and its process slot `_SESSION_OP_CODES`
+# ("MojolearnSessionOpCodesV11") are deleted: no reader was left in src/ or tests/ (rg _SessionOpCodes,
+# _SESSION_OP_CODES, MojolearnSessionOpCodes: only their own lines), and the door that read them
+# (bindings/autograd_ops_frontend_pyapi_door.mojo) is gone. Each Session operation reaches its code through the
+# schema's query number (core/schema/nn_session.json, autograd/session_member.mojo); the codes below stay.
+# Recoverable at lane/w642-nn-n4 b7170fd4c8.
 
 
 def _append(mut dest: List[Int], src: List[Int]):

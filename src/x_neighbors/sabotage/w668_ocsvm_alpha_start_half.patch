@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/ocsvm_init.mojo b/x_neighbors/ocsvm_init.mojo
+--- a/x_neighbors/ocsvm_init.mojo
++++ b/x_neighbors/ocsvm_init.mojo
+@@ -87,7 +87,8 @@ def oci_alpha_item(i: Int, cv: FP, oh: FP, ol: FP, alpha: FP, n: Int):
+     var w = cv.unsafe_load(i)
+     var a = Float32(0)
+     if rem.hi > Float32(0):
+-        a = rem.hi
++        # SABOTAGE (w668-ocsvm-alpha-start-half): alpha_i starts at half of nu_l - P_i, so the duals sum to nu l / 2 at the start and the solver keeps that sum (both columns: ocsvm_host and ocsvm_dev call this item)
++        a = rem.hi * Float32(0.5)
+         if a > w:
+             a = w
+     alpha.unsafe_store(i, a)

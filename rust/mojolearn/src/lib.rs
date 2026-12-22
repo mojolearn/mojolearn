@@ -42,8 +42,16 @@ pub use runtime::{
     F16,
     // lane thin9-g1: a dict value with text values
     DictValue,
-    // lane interchange: a DLPack tensor described by the core; the tensor's deleter and Arrow's releases, once
-    Dlpack, dlpack_free, arrow_release,
+    // lane w682b: an array the core writes, made only from a mutable borrow (nn.init, clip_grad_norm_, out=, an
+    // optimizer's parameters)
+    ArrayMut,
+    // audit w682d: an array of call_function by path, read (an ArrayRef) or written (an ArrayMut)
+    FunctionArray,
+    // lane interchange: the tensor's deleter and Arrow's releases, once (lane w691: `Dlpack`, the described tensor,
+    // deleted with mojolearn_dlpack_describe: DlpackTensor is the one way in)
+    dlpack_free, arrow_release,
+    // lane w687 (L4): the owner of a DLPack tensor (the direct form in, a run's device outputs out)
+    DlpackTensor, DeviceOutput,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

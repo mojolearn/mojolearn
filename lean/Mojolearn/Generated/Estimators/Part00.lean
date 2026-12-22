@@ -683,7 +683,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CoxTimeVaryingFitter "CoxTimeVaryingFitter"
 
-/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Must be False; read iterations_ and converged_ after the fit; `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
+/-- Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). Keywords: `event_col` (required): Position of the event column (nonzero: the interval ended with the event); `start_col` (required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'; `stop_col` (required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'; `id_col` (default null): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)); `weights_col` (default null): Position of the column of positive row weights; `show_progress` (default false): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit); `robust` (default false): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True); `strata` (default null): Position of the stratum column (instead of the constructor's); `initial_point` (default null): Must be None in the C form; the iterations start from zero; `formula` (default null): Must be None: the covariates are the table's columns that have no role; `fit_options` (default null): Must be None: its keys are the keywords below; `step_size` (default 0.95): Initial Newton step size (lifelines' fit_options['step_size']); `precision` (default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8); `r_precision` (default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given; `max_steps` (default 50): Most Newton iterations (lifelines' fit_options['max_steps']). -/
 def fit (m : CoxTimeVaryingFitter) (X : NDArray) (eventCol : Arg := .unset) (startCol : Arg := .unset) (stopCol : Arg := .unset) (idCol : Arg := .unset) (weightsCol : Arg := .unset) (showProgress : Arg := .unset) (robust : Arg := .unset) (strata : Arg := .unset) (initialPoint : Arg := .unset) (formula : Arg := .unset) (fitOptions : Arg := .unset) (stepSize : Arg := .unset) (precision : Arg := .unset) (rPrecision : Arg := .unset) (maxSteps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 12 "fit" (Option.some X) Option.none Option.none (Runtime.given #[("event_col", eventCol), ("start_col", startCol), ("stop_col", stopCol), ("id_col", idCol), ("weights_col", weightsCol), ("show_progress", showProgress), ("robust", robust), ("strata", strata), ("initial_point", initialPoint), ("formula", formula), ("fit_options", fitOptions), ("step_size", stepSize), ("precision", precision), ("r_precision", rPrecision), ("max_steps", maxSteps)] kwargs)
 
@@ -1386,21 +1386,21 @@ structure Params where
   l1Ratio : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Only False is supported; anything else raises `NotImplementedError`. Default: `false`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- Only True is supported; False raises `NotImplementedError`. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: `true`. -/
   copyX : Arg := .unset
   /-- The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_`); otherwise, or before the first fit, start from zero coefficients. A refit on data with a different number of features raises `ValueError`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
+  /-- When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation). Default: `false`. -/
   positive : Arg := .unset
-  /-- Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Default: `none`. -/
+  /-- The seed of the random coordinate order when selection='random'; unused with selection='cyclic'. None is the fixed seed 0, so an unseeded random fit gives the same result on every run (scikit-learn draws a fresh seed for None). The order comes from Mojolearn's own random stream, so it is not scikit-learn's order for the same seed. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Coordinates are updated in order; 'random' raises `NotImplementedError`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- 'cyclic' (the default) updates the coefficients in order, every epoch; 'random' updates a coefficient drawn at random at every step (each of the n_features steps of an epoch draws one uniformly, with replacement, seeded by `random_state`), which often converges faster when tol is above 1e-4. The random order comes from Mojolearn's own random stream: it is the same on every device, but not scikit-learn's order for the same seed. One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1465,21 +1465,21 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- As on `ElasticNet`. Default: `false`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
-  /-- As on `ElasticNet`. Default: `true`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: `true`. -/
   copyX : Arg := .unset
   /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
   maxIter : Arg := .unset
   /-- The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- As on `ElasticNet`. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit as the starting point, as on `ElasticNet`. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- As on `ElasticNet`. Default: `false`. -/
+  /-- When True, forces the coefficients to be positive, as on `ElasticNet`. Default: `false`. -/
   positive : Arg := .unset
-  /-- As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- As on `ElasticNet`: the seed of the random coordinate order when selection='random'. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- As on `ElasticNet`. One of: "cyclic". Default: `"cyclic"`. -/
+  /-- As on `ElasticNet`: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, seeded by `random_state`, from Mojolearn's own random stream). One of: "cyclic", "random". Default: `"cyclic"`. -/
   selection : Arg := .unset
   /-- Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1533,7 +1533,7 @@ end Lasso
 
 /-- Cholesky factorization ``A + jitter * I = L @ L.T`` of a symmetric positive-definite matrix, then solves.
 
-Make it with `Cholesky.new`. Methods: `fit`, `solve`. Fitted attributes: `L_`, `n_`, `info_`, `nb_`, `logdet_`, `jitter_`. -/
+Make it with `Cholesky.new`. Methods: `fit`, `solve`, `profileJitter`. Fitted attributes: `L_`, `n_`, `info_`, `nb_`, `logdet_`, `jitter_`. -/
 mojolearn_model Cholesky
 
 namespace Cholesky
@@ -1562,6 +1562,10 @@ def fit (m : Cholesky) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
 /-- Solve (A + jitter * I) X = B with the fitted factor. B has n rows: a vector of n values or a matrix of shape (n, n_rhs). Returns X, float32, of B's shape. Raises NotFittedError before fit, ValueError when B's row count is not n or B has no column, and an error when the factor failed (info_ != 0). -/
 def solve (m : Cholesky) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 51 "solve" (Option.some X) Option.none Option.none kwargs
+
+/-- The fixed ridge jitter=None adds on this estimator's device, as a float; fitted or not. -/
+def profileJitter (m : Cholesky) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 52 "profile_jitter" Option.none Option.none Option.none kwargs
 
 /-- Lower-triangular factor, strict upper triangle zero. (Python's `L_`, shape [n,n].) -/
 def L_ (m : Cholesky) : IO Value := Runtime.attrDense m.model "L_" 0
@@ -1641,15 +1645,15 @@ mojolearn_new CNNClassifier "CNNClassifier"
 
 /-- Train the network from its seeded initial weights: one block per entry of conv_channels (a convolution of kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a linear layer to the classes, trained on the softmax cross-entropy by the chosen optimizer for max_iter epochs of batch_size rows. X holds the images, shape (n_samples, C, H, W) or (n_samples, C * H * W) in C order, with input_shape (C, H, W); y holds one class label per image (numbers or str). Returns the estimator. Raises ValueError when the images do not match input_shape or X and y differ in length; sample_weight and multilabel targets are refused. -/
 def fit (m : CNNClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 52 "fit" (Option.some X) (Option.some y) Option.none kwargs
+  let _ ← Runtime.call m.model 53 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The class of each image of X with the highest output, as the labels the fit saw. X is shaped as in fit. Returns a vector of n_samples labels. Raises NotFittedError before fit and ValueError when the images do not match input_shape. -/
 def predict (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 53 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 54 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The softmax probability of each class for each image of X: a float32 array of shape (n_samples, n_classes), columns in the order of classes_. X is shaped as in fit. Raises NotFittedError before fit and ValueError when the images do not match input_shape. -/
 def predictProba (m : CNNClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 54 "predict_proba" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 55 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Sorted class labels. (Python's `classes_`, shape [c].) -/
 def classes_ (m : CNNClassifier) : IO Value := Runtime.attr m.model "classes_"
@@ -1691,7 +1695,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- A weight per entry name multiplying that entry's output; an entry without one is not weighted. Default: `none`. -/
   transformerWeights : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
@@ -1704,19 +1708,19 @@ mojolearn_new FeatureUnion "FeatureUnion"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : FeatureUnion) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 55 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 56 "fit" (Option.some X) y Option.none kwargs
 
 /-- Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit. -/
 def transform (m : FeatureUnion) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 56 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 57 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call. -/
 def fitTransform (m : FeatureUnion) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 57 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 58 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. Keywords: `input_features` (default null): The input feature names; None: feature_names_in_, else x0 .. x{n-1}. -/
 def getFeatureNamesOut (m : FeatureUnion) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 58 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 59 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : FeatureUnion) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1749,7 +1753,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- A weight per entry name multiplying that entry's output. Default: `none`. -/
   transformerWeights : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Prefix each output feature name with its entry's name (get_feature_names_out). Default: `true`. -/
   verboseFeatureNamesOut : Arg := .unset
@@ -1762,19 +1766,19 @@ mojolearn_new ColumnTransformer "ColumnTransformer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ColumnTransformer) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 59 "fit" (Option.some X) y Option.none kwargs
+  let _ ← Runtime.call m.model 60 "fit" (Option.some X) y Option.none kwargs
 
 /-- Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit. -/
 def transform (m : ColumnTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 60 "transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 61 "transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit each entry's transformer on its columns of X (and y, passed to each) and return the joined outputs as transform does, from the same call. -/
 def fitTransform (m : ColumnTransformer) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 61 "fit_transform" (Option.some X) y Option.none kwargs
+  Runtime.call m.model 62 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. Keywords: `input_features` (default null): The input feature names; None: feature_names_in_, else x0 .. x{n-1}. -/
 def getFeatureNamesOut (m : ColumnTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 62 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+  Runtime.call m.model 63 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1825,15 +1829,15 @@ mojolearn_new TransformedTargetRegressor "TransformedTargetRegressor"
 
 /-- Fit transformer on y (a vector, or an (n_samples, n_targets) array when the regressor takes several targets), then fit regressor on X and the transformed y, with sample_weight passed to the regressor. Without a transformer the target is used as it is. Returns the estimator. func and inverse_func, Python callables, are refused: give a transformer instead. With check_inverse True, a transformer whose inverse_transform does not give y back on every max(1, n_samples // 10)-th target row (about ten rows) gives a warning (a UserWarning in Python); the fit goes on. -/
 def fit (m : TransformedTargetRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 63 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+  let _ ← Runtime.call m.model 64 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Predict the rows of X on the original target scale: the regressor's predictions mapped back through the transformer's inverse_transform. Returns a vector of n_samples values, or an (n_samples, n_targets) array for several targets, in the transformer's dtype. Raises NotFittedError before fit. -/
 def predict (m : TransformedTargetRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 64 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 65 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The coefficient of determination R^2 of predict(X) against y on the original scale, weighted by sample_weight when given; the uniform average over several targets. Returns a float. -/
 def score (m : TransformedTargetRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 65 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+  Runtime.call m.model 66 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Number of features seen in fit. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : TransformedTargetRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
@@ -1884,19 +1888,19 @@ mojolearn_new SplitConformalRegressor "SplitConformalRegressor"
 
 /-- Fit the underlying model on the training rows: fit(X_train, y_train, fit_params=None). A copy of estimator (its default when None; for conformalized quantile regression, the lower, upper and median quantile models) is fitted on X_train, shape (n_train, n_features), and y_train, with the entries of the dict fit_params passed to its fit. Any numeric dtype is read. Returns the estimator. Raises ValueError when prefit is True (the given estimator is already fitted: call conformalize), for lengths that differ, or for a value that is not finite. Arrays: `X_train`: The training rows, shape (n_train, n_features), any numeric dtype, every value finite; `y_train`: The training targets (class labels for a classifier), one per row of X_train; `fit_params_arrays`: The array entries of fit_params, each named by its key and passed to the underlying model's fit. Keywords: `fit_params` (default null): Keyword arguments of the estimator's fit (sample_weight and the like). Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def fit (m : SplitConformalRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 66 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 67 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite. Arrays: `X_conformalize`: The conformalization rows, shape (n_conformalize, n_features), held out from training, every value finite; `y_conformalize`: The true targets (class labels for a classifier) of the conformalization rows, one per row of X_conformalize; `predict_params_arrays`: The array entries of predict_params, each named by its key and passed to the underlying model's predict. Keywords: `predict_params` (default null): Keyword arguments of the estimator's predict. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def conformalize (m : SplitConformalRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 67 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 68 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Prediction intervals for the rows of X: each row's prediction - /+ the conformalized absolute-residual quantile of each confidence_level. Returns (y_pred, y_pred_intervals): the fitted model's predictions, in its own dtype, and a float64 array of shape (n_samples, 2, n_confidence_levels) holding the lower and upper ends. When a level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize, or when confidence_level changed after it. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `minimize_interval_width` (default false): Has no effect for the absolute score, whose interval is symmetric and already the narrowest; `allow_infinite_bounds` (default false): When a level needs more conformalization rows than were given, True returns infinite bounds and False the largest score. Outputs: `y_pred`: The estimator's predictions; `y_pred_intervals`: (n_samples, 2, n_confidence_levels) intervals. -/
 def predictInterval (m : SplitConformalRegressor) (X : NDArray) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 68 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 69 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- The fitted model's own predictions for the rows of X (values for a regressor, class labels for a classifier), in its dtype and rank. Raises ValueError when the model is not fitted (call fit, or give a fitted estimator with prefit=True). Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Outputs: `y_pred`: The fitted estimator's predictions. -/
 def predict (m : SplitConformalRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 69 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 70 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The absolute residuals of the conformalization rows. (Python's `conformity_scores_`, shape [n].) -/
 def conformityScores_ (m : SplitConformalRegressor) : IO Value := Runtime.attrDense m.model "conformity_scores_" 1
@@ -1948,19 +1952,19 @@ mojolearn_new SplitConformalClassifier "SplitConformalClassifier"
 
 /-- Fit the underlying model on the training rows: fit(X_train, y_train, fit_params=None). A copy of estimator (its default when None; for conformalized quantile regression, the lower, upper and median quantile models) is fitted on X_train, shape (n_train, n_features), and y_train, with the entries of the dict fit_params passed to its fit. Any numeric dtype is read. Returns the estimator. Raises ValueError when prefit is True (the given estimator is already fitted: call conformalize), for lengths that differ, or for a value that is not finite. Arrays: `X_train`: The training rows, shape (n_train, n_features), any numeric dtype, every value finite; `y_train`: The training targets (class labels for a classifier), one per row of X_train; `fit_params_arrays`: The array entries of fit_params, each named by its key and passed to the underlying model's fit. Keywords: `fit_params` (default null): Keyword arguments of the estimator's fit (sample_weight and the like). Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def fit (m : SplitConformalClassifier) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 70 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 71 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite. Arrays: `X_conformalize`: The conformalization rows, shape (n_conformalize, n_features), held out from training, every value finite; `y_conformalize`: The true targets (class labels for a classifier) of the conformalization rows, one per row of X_conformalize; `predict_params_arrays`: The array entries of predict_params, each named by its key and passed to the underlying model's predict. Keywords: `predict_params` (default null): Keyword arguments of the estimator's predict_proba. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def conformalize (m : SplitConformalClassifier) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 71 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 72 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Prediction sets for the rows of X: for each confidence_level, the classes whose score under conformity_score ('lac', 'aps' or 'raps') is within the conformalized quantile; include_last_label in conformity_score_params decides whether the class that crosses the quantile is kept (True), dropped (False) or kept at random ('randomized', seeded by random_state). Returns (y_pred, y_pred_set): the classifier's predictions and an array of shape (n_samples, n_classes, n_confidence_levels), 1 where the class is in the set and 0 elsewhere, the classes in the order of the classifier's classes_. Raises ValueError before conformalize, or when confidence_level changed after it. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `conformity_score_params` (default null): {'include_last_label': True | False | 'randomized'} for APS and RAPS (default True). Outputs: `y_pred`: The estimator's predictions; `y_pred_set`: (n_samples, n_classes, n_confidence_levels): 1 where the class is in the set. -/
 def predictSet (m : SplitConformalClassifier) (X : NDArray) (conformityScoreParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 72 "predict_set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("conformity_score_params", conformityScoreParams)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_set", 0)]
+  Runtime.callRich m.model 73 "predict_set" Option.none Option.none Option.none 0 #[] (Runtime.given #[("conformity_score_params", conformityScoreParams)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_set", 0)]
 
 /-- The fitted model's own predictions for the rows of X (values for a regressor, class labels for a classifier), in its dtype and rank. Raises ValueError when the model is not fitted (call fit, or give a fitted estimator with prefit=True). Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Outputs: `y_pred`: The fitted estimator's predictions. -/
 def predict (m : SplitConformalClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 73 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 74 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level. (Python's `conformity_scores_`, shape [k].) -/
 def conformityScores_ (m : SplitConformalClassifier) : IO Value := Runtime.attrDense m.model "conformity_scores_" 1
@@ -2019,15 +2023,15 @@ mojolearn_new CrossConformalRegressor "CrossConformalRegressor"
 
 /-- Fit and conformalize by cross-validation: fit_conformalize(X, y, groups=None, fit_params=None, predict_params=None). The rows are split into cv shuffled folds (seeded by random_state; cv=-1 leaves one row out at a time); a copy of estimator is fitted on every fold's complement and scores the fold's rows by their absolute residual, and one more copy is fitted on every row. Returns the estimator, with conformity_scores_, folds_, estimator_ and estimators_. Raises ValueError when cv is not -1 or in [2, n_samples], when groups is given, for lengths that differ, or for a value that is not finite. Arrays: `X`: The rows to fit and conformalize, shape (n_samples, n_features), any numeric dtype, every value finite; `y`: The true targets, one per row of X; `params_arrays`: The array entries of fit_params and predict_params, each named by its key and passed to the fold models' fit and predict (a name both dicts give is one array). Keywords: `groups` (default null): Must be None: group folds are not offered (fit the fold models yourself and use cross_conformal_interval); `fit_params` (default null): Keyword arguments of the estimator's fit (sample_weight and the like); `predict_params` (default null): Keyword arguments of the estimator's predict. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def fitConformalize (m : CrossConformalRegressor) (paramsArrays : Array (String × NDArray) := #[]) (X : Array (String × NDArray) := #[]) (y : Array (String × NDArray) := #[]) (groups : Arg := .unset) (fitParams : Arg := .unset) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 74 "fit_conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("groups", groups), ("fit_params", fitParams), ("predict_params", predictParams)] kwargs) (Runtime.blockNamed X ++ Runtime.blockNamed y ++ Runtime.blockNamed paramsArrays) #[("self", 6)]
+  Runtime.callRich m.model 75 "fit_conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("groups", groups), ("fit_params", fitParams), ("predict_params", predictParams)] kwargs) (Runtime.blockNamed X ++ Runtime.blockNamed y ++ Runtime.blockNamed paramsArrays) #[("self", 6)]
 
 /-- Cross-conformal prediction intervals for the rows of X by method: 'plus' (CV+, jackknife+ with cv=-1) takes the quantiles of the fold models' predictions minus and plus their rows' out-of-fold residuals; 'minmax' the smallest and largest fold prediction widened by the residual quantile; 'base' the predict output widened by it. Returns (y_pred, y_pred_intervals): the point predictions as predict gives them for aggregate_predictions, and a float64 array of shape (n_samples, 2, n_confidence_levels). When a level needs more rows than were given, the bound is infinite with allow_infinite_bounds=True and the extreme value otherwise. Raises ValueError before fit_conformalize, or when confidence_level changed after it. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `aggregate_predictions` (default "mean"): 'mean' or 'median' of the fold models' predictions; None uses the model fitted on every row; `minimize_interval_width` (default false): Has no effect for the absolute score; `allow_infinite_bounds` (default false): When a level needs more rows than were given, True returns infinite bounds; False the extreme value. Outputs: `y_pred`: The point predictions (float64 for 'mean' / 'median'; the estimator's own output for None); `y_pred_intervals`: (n_samples, 2, n_confidence_levels) intervals. -/
 def predictInterval (m : CrossConformalRegressor) (X : NDArray) (aggregatePredictions : Arg := .unset) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 75 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions), ("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 76 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions), ("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- Point predictions for the rows of X: the mean ('mean') or median ('median') of the fold models' predictions, as float64, or, with aggregate_predictions=None, the predictions of the model fitted on every row in its own dtype. Raises ValueError before fit_conformalize. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `aggregate_predictions` (default "mean"): 'mean' or 'median' of the fold models' predictions; None uses the model fitted on every row. Outputs: `y_pred`: The point predictions. -/
 def predict (m : CrossConformalRegressor) (X : NDArray) (aggregatePredictions : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 76 "predict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 77 "predict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("aggregate_predictions", aggregatePredictions)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- The out-of-fold absolute residuals. (Python's `conformity_scores_`, shape [n].) -/
 def conformityScores_ (m : CrossConformalRegressor) : IO Value := Runtime.attrDense m.model "conformity_scores_" 1
@@ -2073,19 +2077,19 @@ mojolearn_new ConformalizedQuantileRegressor "ConformalizedQuantileRegressor"
 
 /-- Fit the underlying model on the training rows: fit(X_train, y_train, fit_params=None). A copy of estimator (its default when None; for conformalized quantile regression, the lower, upper and median quantile models) is fitted on X_train, shape (n_train, n_features), and y_train, with the entries of the dict fit_params passed to its fit. Any numeric dtype is read. Returns the estimator. Raises ValueError when prefit is True (the given estimator is already fitted: call conformalize), for lengths that differ, or for a value that is not finite. Arrays: `X_train`: The training rows, shape (n_train, n_features), any numeric dtype, every value finite; `y_train`: The training targets (class labels for a classifier), one per row of X_train; `fit_params_arrays`: The array entries of fit_params, each named by its key and passed to the underlying model's fit. Keywords: `fit_params` (default null): Keyword arguments of the estimators' fit. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def fit (m : ConformalizedQuantileRegressor) (fitParamsArrays : Array (String × NDArray) := #[]) (XTrain : Array (String × NDArray) := #[]) (yTrain : Array (String × NDArray) := #[]) (fitParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 77 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 78 "fit" Option.none Option.none Option.none 0 #[] (Runtime.given #[("fit_params", fitParams)] kwargs) (Runtime.blockNamed XTrain ++ Runtime.blockNamed yTrain ++ Runtime.blockNamed fitParamsArrays) #[("self", 6)]
 
 /-- Score the conformalization rows with the fitted model: conformalize(X_conformalize, y_conformalize, predict_params=None). The model predicts X_conformalize (predict_params passed to its predict), each row's conformity score is computed against y_conformalize, and for each confidence_level c the k-th smallest score with k = ceil((n + 1) c) is kept for the intervals or sets that follow, n the conformalization rows. With prefit=True the given fitted estimator is used and fit is not called. Returns the estimator. Raises ValueError before fit (prefit=False), when prefit is True and the estimator is not fitted, for no row, for lengths that differ, or for a value that is not finite. Arrays: `X_conformalize`: The conformalization rows, shape (n_conformalize, n_features), held out from training, every value finite; `y_conformalize`: The true targets (class labels for a classifier) of the conformalization rows, one per row of X_conformalize; `predict_params_arrays`: The array entries of predict_params, each named by its key and passed to the underlying model's predict. Keywords: `predict_params` (default null): Keyword arguments of the estimators' predict. Outputs: `self`: The estimator itself, changed in place (Python's return self). -/
 def conformalize (m : ConformalizedQuantileRegressor) (predictParamsArrays : Array (String × NDArray) := #[]) (XConformalize : Array (String × NDArray) := #[]) (yConformalize : Array (String × NDArray) := #[]) (predictParams : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 78 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
+  Runtime.callRich m.model 79 "conformalize" Option.none Option.none Option.none 0 #[] (Runtime.given #[("predict_params", predictParams)] kwargs) (Runtime.blockNamed XConformalize ++ Runtime.blockNamed yConformalize ++ Runtime.blockNamed predictParamsArrays) #[("self", 6)]
 
 /-- Conformalized quantile intervals for the rows of X: the lower and upper quantile models' predictions widened by conformalized quantiles of the conformity scores lo - y and y - hi at confidence_level: one correction of their larger value on both ends with symmetric_correction=True, else each end by its own. Returns (y_pred, y_pred_intervals): the median model's predictions and a float64 array of shape (n_samples, 2, 1). When the level needs more conformalization rows than were given, the bound is infinite with allow_infinite_bounds=True and the largest score otherwise. Raises ValueError before conformalize. Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Keywords: `minimize_interval_width` (default false): Has no effect (each end's correction is already its own conformal quantile); `allow_infinite_bounds` (default false): When the level needs more rows than were given, True returns infinite bounds; False the largest score; `symmetric_correction` (default false): True: one correction on both ends; False: each end its own. Outputs: `y_pred`: The median model's predictions; `y_pred_intervals`: (n_samples, 2, 1) intervals. -/
 def predictInterval (m : ConformalizedQuantileRegressor) (X : NDArray) (minimizeIntervalWidth : Arg := .unset) (allowInfiniteBounds : Arg := .unset) (symmetricCorrection : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 79 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds), ("symmetric_correction", symmetricCorrection)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
+  Runtime.callRich m.model 80 "predict_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("minimize_interval_width", minimizeIntervalWidth), ("allow_infinite_bounds", allowInfiniteBounds), ("symmetric_correction", symmetricCorrection)] kwargs) (Runtime.blockOne "X" X) #[("y_pred", 0), ("y_pred_intervals", 0)]
 
 /-- The median quantile model's predictions for the rows of X, in its dtype. Raises ValueError before fit (or, with prefit=True, when the given models are not fitted). Arrays: `X`: The rows to predict, shape (n_samples, n_features), with the features the model was fitted on. Outputs: `y_pred`: The median model's predictions. -/
 def predict (m : ConformalizedQuantileRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 80 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
+  Runtime.callRich m.model 81 "predict" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X) #[("y_pred", 0)]
 
 /-- lo - y and y - hi of each conformalization row. (Python's `conformity_scores_`, shape [n,2].) -/
 def conformityScores_ (m : ConformalizedQuantileRegressor) : IO Value := Runtime.attrDense m.model "conformity_scores_" 1
@@ -2125,19 +2129,19 @@ mojolearn_new GaussianCopula "GaussianCopula"
 
 /-- Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Keywords: `nobs` (default 1): The number of samples; `args` (default []): Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major; `random_state` (default null): The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `samples`: Uniform margins with the copula's dependence, nobs x k_dim. -/
 def rvs (m : GaussianCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 81 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 82 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- The log density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Keywords: `args` (default []): Parameters to use in place of the copula's own. -/
 def logpdf (m : GaussianCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 82 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 83 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The density at each point of the open unit cube; NaN at a point outside it, as statsmodels answers there. Keywords: `args` (default []): Parameters to use in place of the copula's own. -/
 def pdf (m : GaussianCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 83 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 84 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Outputs: `param`: 1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix. -/
 def fitCorrParam (m : GaussianCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 84 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 85 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `theta`, shape scalar.) -/
 def theta (m : GaussianCopula) : IO Value := Runtime.attr m.model "theta"
@@ -2177,19 +2181,19 @@ mojolearn_new StudentTCopula "StudentTCopula"
 
 /-- Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Keywords: `nobs` (default 1): The number of samples; `args` (default []): Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major; `random_state` (default null): The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `samples`: Uniform margins with the copula's dependence, nobs x k_dim. -/
 def rvs (m : StudentTCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 85 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 86 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): Parameters to use in place of the copula's own. -/
 def logpdf (m : StudentTCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 86 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 87 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): Parameters to use in place of the copula's own. -/
 def pdf (m : StudentTCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 87 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 88 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Outputs: `param`: 1 x 1: the one correlation of a bivariate copula (Python's float); else the k_dim x k_dim correlation matrix. -/
 def fitCorrParam (m : StudentTCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 88 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 89 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `theta`, shape scalar.) -/
 def theta (m : StudentTCopula) : IO Value := Runtime.attr m.model "theta"
@@ -2224,23 +2228,23 @@ mojolearn_new ClaytonCopula "ClaytonCopula"
 
 /-- Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Keywords: `nobs` (default 1): The number of samples; `args` (default []): (theta,) to use in place of the copula's own; `random_state` (default null): The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `samples`: Uniform margins with the copula's dependence, nobs x k_dim. -/
 def rvs (m : ClaytonCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 89 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 90 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def logpdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 90 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 91 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def pdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 91 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 92 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def cdf (m : ClaytonCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 92 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 93 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Outputs: `param`: 1 x 1: theta from Kendall's tau (Python's float). -/
 def fitCorrParam (m : ClaytonCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 93 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 94 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : ClaytonCopula) : IO Value := Runtime.attr m.model "corr"
@@ -2278,23 +2282,23 @@ mojolearn_new GumbelCopula "GumbelCopula"
 
 /-- Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Keywords: `nobs` (default 1): The number of samples; `args` (default []): (theta,) to use in place of the copula's own; `random_state` (default null): The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `samples`: Uniform margins with the copula's dependence, nobs x k_dim. -/
 def rvs (m : GumbelCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 94 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 95 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def logpdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 95 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 96 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def pdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 96 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 97 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def cdf (m : GumbelCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 97 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 98 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Outputs: `param`: 1 x 1: theta from Kendall's tau (Python's float). -/
 def fitCorrParam (m : GumbelCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 98 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 99 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : GumbelCopula) : IO Value := Runtime.attr m.model "corr"
@@ -2332,23 +2336,23 @@ mojolearn_new FrankCopula "FrankCopula"
 
 /-- Draw nobs points from the copula: rvs(nobs=1, args=(), random_state=None). Each point has uniform margins on (0, 1) and the copula's dependence; args replaces the copula's own parameters for this call. Returns a float32 array of shape (nobs, k_dim). The same random_state gives the same points on every device. Raises ValueError for a parameter out of its range or an args of the wrong length. Keywords: `nobs` (default 1): The number of samples; `args` (default []): (theta,) to use in place of the copula's own; `random_state` (default null): The seed of the counter-based streams, in [0, 2**64); None uses 0. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Outputs: `samples`: Uniform margins with the copula's dependence, nobs x k_dim. -/
 def rvs (m : FrankCopula) (nobs : Arg := .unset) (args : Arg := .unset) (randomState : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 99 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
+  Runtime.call m.model 100 "rvs" Option.none Option.none Option.none (Runtime.given #[("nobs", nobs), ("args", args), ("random_state", randomState)] kwargs)
 
 /-- The log density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def logpdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 100 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 101 "logpdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The density of the copula at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces the copula's own parameters for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def pdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 101 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 102 "pdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- The copula's distribution function C(u) at each point: u is an (n, k_dim) array of points in the open unit cube (one point may be a vector of k_dim values); args replaces theta for this call. Returns a float32 vector of n values; NaN at a point outside the cube. Keywords: `args` (default []): (theta,) to use in place of the copula's own. -/
 def cdf (m : FrankCopula) (X : NDArray) (args : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 102 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
+  Runtime.call m.model 103 "cdf" (Option.some X) Option.none Option.none (Runtime.given #[("args", args)] kwargs)
 
 /-- Estimate the copula's parameter from observations by inverting Kendall's tau: data is an (n_samples, k_dim) array with any margins; Kendall's tau-b of each pair of columns is mapped through the copula's own relation between tau and its parameter. Returns a float for a bivariate copula (the correlation, or theta for an Archimedean copula), else the (k_dim, k_dim) correlation matrix. The copula itself is not changed. Raises ValueError when data does not have k_dim columns, or for an Archimedean copula whose k_dim is not 2. Outputs: `param`: 1 x 1: theta from Kendall's tau (Python's float). -/
 def fitCorrParam (m : FrankCopula) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 103 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 104 "fit_corr_param" (Option.some X) Option.none Option.none kwargs
 
 /-- None (Python's attribute of every copula). (Python's `corr`, shape scalar.) -/
 def corr (m : FrankCopula) : IO Value := Runtime.attr m.model "corr"
@@ -2386,23 +2390,23 @@ mojolearn_new EmpiricalCovariance "EmpiricalCovariance"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 104 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 105 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit. -/
 def score (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 105 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 106 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit. -/
 def mahalanobis (m : EmpiricalCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 106 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 107 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm. Keywords: `norm` (default "frobenius"): 'frobenius' or 'spectral'; `scaling` (default true): Divide the squared norm by the number of features; `squared` (default true): Return the squared norm (else its square root). -/
 def errorNorm (m : EmpiricalCovariance) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 107 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 108 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit. -/
 def getPrecision (m : EmpiricalCovariance) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 108 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 109 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location (zero with assume_centered). (Python's `location_`, shape [d].) -/
 def location_ (m : EmpiricalCovariance) : IO Value := Runtime.attrDense m.model "location_" 0
@@ -2454,23 +2458,23 @@ mojolearn_new ShrunkCovariance "ShrunkCovariance"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 109 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 110 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- The mean Gaussian log-likelihood of the rows of X under location_ and the fitted covariance (scikit-learn's score(X_test, y=None); y is ignored). X has the fit's n_features columns. Returns a float. Raises NotFittedError before fit. -/
 def score (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 110 "score" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 111 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- The squared Mahalanobis distance of each row of X to location_ under the fitted covariance: (x - location_) P (x - location_), P the pseudo-inverse of covariance_. X has the fit's n_features columns. Returns a float32 vector of n_samples values. Raises NotFittedError before fit. -/
 def mahalanobis (m : ShrunkCovariance) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 111 "mahalanobis" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 112 "mahalanobis" (Option.some X) Option.none Option.none kwargs
 
 /-- The norm of the difference between a given covariance and the fitted one: error_norm(comp_cov, norm='frobenius', scaling=True, squared=True). comp_cov is an (n_features, n_features) matrix; the error is comp_cov - covariance_, measured by the Frobenius or spectral (largest singular value) norm, squared, divided by n_features when scaling is True, and its square root when squared is False. Returns a float. Raises NotFittedError before fit and NotImplementedError for another norm. Keywords: `norm` (default "frobenius"): 'frobenius' or 'spectral'; `scaling` (default true): Divide the squared norm by the number of features; `squared` (default true): Return the squared norm (else its square root). -/
 def errorNorm (m : ShrunkCovariance) (X : NDArray) (norm : Arg := .unset) (scaling : Arg := .unset) (squared : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 112 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
+  Runtime.call m.model 113 "error_norm" (Option.some X) Option.none Option.none (Runtime.given #[("norm", norm), ("scaling", scaling), ("squared", squared)] kwargs)
 
 /-- The precision matrix of the fitted covariance: precision_ when it is stored, else the pseudo-inverse of covariance_. Returns a float32 array of shape (n_features, n_features). Raises NotFittedError before fit. -/
 def getPrecision (m : ShrunkCovariance) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 113 "get_precision" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 114 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The estimated location. (Python's `location_`, shape [d].) -/
 def location_ (m : ShrunkCovariance) : IO Value := Runtime.attrDense m.model "location_" 0

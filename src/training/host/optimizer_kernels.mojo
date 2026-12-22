@@ -51,8 +51,8 @@ struct HostOptKernels(OptKernels):
         return public_io_host(req, op_code, tensor)
 
     @staticmethod
-    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32) raises -> Tuple[Float32, Float32]:
-        return public_clip_host(addrs, nbytes, max_norm)
+    def clip(addrs: List[Int], nbytes: List[Int], max_norm: Float32, refuse_nonfinite: Bool) raises -> Tuple[Float32, Float32]:
+        return public_clip_host(addrs, nbytes, max_norm, refuse_nonfinite)
 
     @staticmethod
     def accumulate(in_addrs: List[Int], nbytes: List[Int], out_addrs: List[Int], a_count: Int, tokens: Int) raises -> Int:

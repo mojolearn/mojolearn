@@ -12,7 +12,7 @@ from core.shared_slot import SharedSlot
 from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, BYTE_LM_TABLE_SEQ_OPT
 from sequence.exec import HostExec
 from sequence.opt_entry_abi import (
-    SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
+    SEQ_OPT_ABI, SO_OP_COUNT, SO_INIT, SO_STEP, SO_STEP_MAXIMIZE, SO_LAMB_STEP, SO_ADAFACTOR_STEP, SO_STATE, SO_EXPORT,
     SO_IMPORT, SO_CLOSE, seq_opt_rest,
 )
 from sequence.opt_public import (
@@ -49,6 +49,10 @@ def seq_opt_host_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]
         return seq_optimizer_import_on(p[0], a, seq_opt_rest(p, 2))
     if op == SO_CLOSE:
         return seq_optimizer_close_on(p[0])
+    if op == SO_STEP_MAXIMIZE:
+        # lane w661 (task O): maximize=True (the member chose this code at construction; SO_STEP above is unchanged)
+        var ex = HostExec()
+        return seq_optimizer_step_on[HostExec, True](ex, p[0], a, seq_opt_rest(p, 2), f)
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 

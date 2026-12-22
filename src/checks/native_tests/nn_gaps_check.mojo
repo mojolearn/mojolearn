@@ -76,9 +76,11 @@ def test_add_name_takes_the_defaults() raises:
 def test_add_refusals_in_the_old_words() raises:
     require(_refusal("nope") == "ValueError: kind must name a supported Sequential layer", "add('nope'): "
         + _refusal("nope"))
-    var missing: List[String] = ["linear", "dropout", "conv2d", "embedding", "multihead_attention",
+    # (lane w640, S4: linear's first argument is PyTorch's out_features (was units); dropout takes PyTorch's default
+    # p=0.5, so add('dropout') adds it and is no refusal any more)
+    var missing: List[String] = ["linear", "conv2d", "embedding", "multihead_attention",
                                  "transformer_encoder", "gated", "lstm"]
-    var first: List[String] = ["units", "p", "out_channels", "num_embeddings", "embed_dim", "encoder_layer", "gate",
+    var first: List[String] = ["out_features", "out_channels", "num_embeddings", "embed_dim", "encoder_layer", "gate",
                                "hidden_size"]
     for i in range(len(missing)):  # small-loop(the 0.9.0 kinds with a required argument)
         var want = "TypeError: " + missing[i] + " is missing " + first[i]

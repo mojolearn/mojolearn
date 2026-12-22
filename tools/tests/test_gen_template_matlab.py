@@ -347,6 +347,30 @@ def test_round2_function_output_keys():
     assert "'output_names', {{'packed', 'estimator', 'splitter', 'indices_train', 'members'}}" in text
 
 
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata was answered as its two int64 numbers): ONE state as the core's
+    # [family, handle] words is a 'state_rows' output, adopted by Model.function_forms as the model of its class
+    f = {"path": "model_selection.cross_validate", "module": "model_selection", "name": "cross_validate",
+         "doc": "Read.", "signature": [{"name": "cv", "array": False, "keyword_only": False}],
+         "arrays": [], "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    out = render(manifest([estimator()], functions=[f]))
+    text = out[PKG + "+model_selection/cross_validate.m"] + out[PKG + "+internal/ml_function_spec.m"]
+    assert "'state_rows', {{'adata'}}" in text
+    # audit w632a: its one output is that state, so the model itself is answered (Model.function_forms 'state_one')
+    assert "'state_one', {{'adata'}}" in text
+    two = dict(f, outputs=f["outputs"] + [{"name": "n", "kind": "scalar", "dtype": "I64"}])
+    out2 = render(manifest([estimator()], functions=[two]))
+    assert "'state_one'" not in out2[PKG + "+internal/ml_function_spec.m"]
+
+
+def test_the_runtime_answers_one_state_as_the_model():
+    # audit w632a: Model.function_forms answers models{1} for a 'state_one' output (one state), the cell otherwise
+    model = (Path(__file__).resolve().parents[2] / "matlab" / "mojolearn" / "+mojolearn" / "Model.m").read_text()
+    assert "if isfield(spec, 'state_one') && any(strcmp(spec.state_one, spec.state_rows{s})) && ..." in model
+    assert "                        outs{i} = models{1};" in model
+
+
 def test_named_value_param_documented():
     # lane forms-b (plan "named_value"): the gateway sends it by its "array" type; the doc says which forms
     p = {"name": "classes", "doc": "Classes.", "value": "array|None", "default": None, "keyword_only": True,
@@ -484,3 +508,72 @@ def test_rich_info_marks_optional_arrays():
     mp = mt.plan.method_plan(fc)
     info = mt.rich_info(mp)
     assert "'array_optional', logical([0, 0, 1])" in info
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=(), form="result", op="TRANSFORM",
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(params=[{"name": "layers", "doc": "L.", "value": "list|None", "default": None,
+                              "keyword_only": False}], methods=methods, **kw)
+
+
+def test_a_varargs_class_reads_its_items_first_and_a_class_without_it_keeps_its_text():
+    """Lane w664a (lane w664's matlab_varargs): the class-level "varargs" is the schema's s.varargs_param (Model.m's
+    constructor takes the leading model arguments as that one list) and a help line; a class without it (the same first
+    list) gets exactly its old files: those two lines are the difference."""
+    with_ = render(manifest([_listed()]))
+    without = render(manifest([_listed(varargs=False)]))
+    schema, cls = PKG + "+internal/ml_schema_data.m", PKG + "Est.m"
+    assert "s.varargs_param = 'layers';" in with_[schema]
+    help_line = ("%   m = mojolearn.Est(item1, item2, ..., Name, Value, ...) gives layers as the leading arguments "
+                 "(one list, as 'layers', {item1, item2} sends; the core copies them);")
+    assert help_line in with_[cls].splitlines()
+    assert "varargs_param" not in without[schema] and "item1, item2" not in without[cls]
+    assert [x for x in with_[schema].splitlines() if "s.varargs_param = 'layers';" not in x] == \
+        without[schema].splitlines()
+    assert [x for x in with_[cls].splitlines() if x != help_line] == without[cls].splitlines()
+
+
+def test_sequence_of_gives_len_and_getitem_over_the_methods_answer():
+    """Lane w664a (`sequence_lines`): the manifest's "sequence_of" (Sequential.layers) gives Python's len(model) and
+    model[i] as MATLAB's protocol names, len and getitem (from 0, as every getitem here), over the answer's cell row;
+    no "sequence_of": no such method."""
+    text = render(manifest([_listed(varargs=False, sequence=True)]))[PKG + "Est.m"]
+    assert "        function n = len(obj)\n" in text and "            n = numel(obj.layers());\n" in text
+    assert ("        function v = getitem(obj, i)\n" in text and "            items = obj.layers();\n"
+            "            v = items{i + 1};\n" in text)
+    plain = render(manifest([dict(_listed(varargs=False, sequence=True), sequence_of=None)]))[PKG + "Est.m"]
+    assert "function varargout = layers(obj, varargin)" in plain and "function n = len(obj)" not in plain
+
+
+def test_arrays_the_core_writes_go_fresh_and_out_is_left():
+    """Lane w682b: a function's arrays the core writes (the manifest's "inplace") are named in its spec, so
+    Model.fresh_arrays lends a fresh array (an "overwrite" one zeros, any other one copy) and the copies of the
+    arrays read then written are returned after the outputs ('returned', in 'output_names'); an optional in-place
+    out= is no MATLAB argument (LEFT); a function the core writes nothing of carries none of the fields."""
+    fill = {"path": "nn.fill_", "module": "nn", "name": "fill_", "doc": "F.",
+            "signature": [{"name": "tensor", "array": True, "keyword_only": False},
+                          {"name": "out", "array": True, "keyword_only": False}],
+            "arrays": [{"name": "tensor", "dtypes": ["F32"], "rank": "any", "inplace": True, "overwrite": True},
+                       {"name": "out", "dtypes": ["F32"], "rank": "any", "optional": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    clip = {"path": "nn.clip_", "module": "nn", "name": "clip_", "doc": "C.",
+            "signature": [{"name": "grads", "array": True, "keyword_only": False}],
+            "arrays": [{"name": "grads", "dtypes": ["F32"], "rank": "any", "list": True, "inplace": True}],
+            "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    files = render(manifest([estimator()], functions=[fill, clip, _fn("nn.plain", "nn", "plain")]))
+    spec = files[PKG + "+internal/ml_function_spec.m"]
+    assert "'inplace', {{'tensor'}}, 'overwrite', {{'tensor'}}, 'returned', {cell(1, 0)}" in spec
+    assert "'inplace', {{'grads'}}, 'overwrite', {cell(1, 0)}, 'returned', {{'grads'}}" in spec
+    assert "'output_names', {{'total_norm', 'grads'}}" in spec
+    assert "'positional', {{'tensor'}}" in spec
+    header = files[PKG + "+internal/ml_generated.m"]
+    assert "nn.fill_.out: out= (an array written in place): MATLAB writes no caller's array in place" in header
+    assert spec.count("'inplace'") == 2

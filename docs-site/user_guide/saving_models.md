@@ -106,7 +106,7 @@ A saved forest keeps its engine, on the CPU and on a GPU.
 ## Language-model checkpoints
 
 The byte-level language model saves and resumes through its own checkpoint methods:
-`LanguageModelTrainer.save_checkpoint(path)` and `LanguageModelTrainer.from_checkpoint(path)` for
+`LanguageModelTrainer.save(path)` and `LanguageModelTrainer.load(path)` for
 training, and `LanguageModelTrainer.for_inference_from_checkpoint(path)` for a model that only runs. See
 [Language models](language_models.md).
 

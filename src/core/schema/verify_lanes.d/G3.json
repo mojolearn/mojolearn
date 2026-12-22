@@ -325,12 +325,14 @@
 
     {"lane": "identity.native-schedule-series.onecycle_linear", "old_case": "tools/identity_lanes/native_owners.py:native-schedule-series", "profile": "identity",
      "note": "OneCycleLR(0.003, total_steps 12, anneal_strategy 'linear', three_phase True).lr_values(12) (the existing lane is the cosine two-phase form). No input word: as every schedule lane, a tamper run reports REFUSED.",
-     "estimator": "OneCycleLR", "construct": {"max_lr": 0.003, "total_steps": 12, "anneal_strategy": "linear", "three_phase": true}, "fit": false,
+     "make": [{"estimator": "SGD", "construct": {"lr": 0.1}}],
+     "estimator": "OneCycleLR", "construct": {"max_lr": 0.003, "total_steps": 12, "anneal_strategy": "linear", "three_phase": true}, "refs": {"optimizer": 0}, "fit": false,
      "call": {"method": "lr_values", "keywords": {"n": 12}}},
 
     {"lane": "identity.native-schedule-series.cosine_floor", "old_case": "tools/identity_lanes/native_owners.py:native-schedule-series", "profile": "identity",
-     "note": "WarmupCosineLR(0.003, warmup_steps 3, total_steps 12, min_lr 0.0001).lr_values(12): the warmup edge and the min_lr floor (the existing lane's min_lr is the default). No input word (schedule lane).",
-     "estimator": "WarmupCosineLR", "construct": {"peak_lr": 0.003, "warmup_steps": 3, "total_steps": 12, "min_lr": 0.0001}, "fit": false,
+     "note": "WarmupCosineLR(SGD(lr=0.003), warmup_steps 3, total_steps 12, min_lr 0.0001).lr_values(12): the warmup edge and the min_lr floor (the existing lane's min_lr is the default); lane w662: the peak is the optimizer's lr. No input word (schedule lane).",
+     "make": [{"estimator": "SGD", "construct": {"lr": 0.003}}],
+     "estimator": "WarmupCosineLR", "construct": {"warmup_steps": 3, "total_steps": 12, "min_lr": 0.0001}, "refs": {"optimizer": 0}, "fit": false,
      "call": {"method": "lr_values", "keywords": {"n": 12}}}
   ]
 }

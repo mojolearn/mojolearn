@@ -6,7 +6,7 @@
     {
       "name": "linear_forward",
       "doc": "Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False.",
-      "signature": ["a", "weight", "numeric_mode", "*", "device"],
+      "signature": ["a", "weight", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 0, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -24,7 +24,7 @@
     {
       "name": "linear_backward",
       "doc": "Gradients (da, dweight) of linear_forward.",
-      "signature": ["dc", "a", "weight", "numeric_mode", "*", "device"],
+      "signature": ["dc", "a", "weight", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 1, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -45,7 +45,7 @@
     {
       "name": "rms_norm_forward",
       "doc": "RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps).",
-      "signature": ["x", "weight", "eps", "numeric_mode", "*", "device"],
+      "signature": ["x", "weight", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 2, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -63,7 +63,7 @@
     {
       "name": "rms_norm_backward",
       "doc": "Gradients (dx, dweight) of rms_norm_forward.",
-      "signature": ["dy", "x", "weight", "eps", "numeric_mode", "*", "device"],
+      "signature": ["dy", "x", "weight", "eps", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 3, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -85,14 +85,15 @@
     },
     {
       "name": "embedding_forward",
-      "doc": "Embedding lookup: weight[ids].",
-      "signature": ["weight", "ids", "numeric_mode", "*", "device"],
+      "doc": "Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight).",
+      "note": "lane w642 (PyTorch alignment N4): torch's order (input, weight); the id array renamed input (was ids, second); numeric_mode keyword-only, Mojolearn's own. The arrays are packed by address (pack), so the C words are unchanged",
+      "signature": ["input", "weight", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 4, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "weight", "role": "parameter", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.embedding_forward: weight must be float32", "doc": "(V, D) float32 table."},
-        {"name": "ids", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them)."}
+        {"name": "input", "role": "labels", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "dtype_text": "TypeError: embedding indices require a supported real numeric buffer", "doc": "Integer row indices, any shape (read flat: N of them), torch's input."}
       ],
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
@@ -103,7 +104,7 @@
     {
       "name": "embedding_backward",
       "doc": "Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.",
-      "signature": ["dy", "ids", "vocab", "numeric_mode", "*", "device"],
+      "signature": ["dy", "ids", "vocab", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 5, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -121,7 +122,7 @@
     {
       "name": "accumulation_is_aligned",
       "doc": "Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch.",
-      "signature": ["tokens", "accumulation_steps", "numeric_mode"],
+      "signature": ["tokens", "accumulation_steps", "*", "numeric_mode"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 7, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -136,7 +137,7 @@
     {
       "name": "accumulate_grads",
       "doc": "Combine microbatch gradients into one by a balanced tree in ascending microbatch order.",
-      "signature": ["microbatch_grads", "tokens", "numeric_mode", "*", "device"],
+      "signature": ["microbatch_grads", "tokens", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 8, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -153,7 +154,7 @@
     {
       "name": "chunked_lm_head_loss",
       "doc": "Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.",
-      "signature": ["hidden", "weight", "targets", "return_grad", "numeric_mode", "*", "device"],
+      "signature": ["hidden", "weight", "targets", "return_grad", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 10, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,
@@ -176,7 +177,7 @@
     {
       "name": "mlp_inference_sessions",
       "doc": "Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.",
-      "signature": ["inputs", "weight1", "bias1", "weight2", "bias2", "numeric_mode", "*", "device"],
+      "signature": ["inputs", "weight1", "bias1", "weight2", "bias2", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.training.functions.v1", "operation": 11, "host": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "device": "training/fn_entry_nn2b.mojo nn2b_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 52, "floats": 5},
       "dims": {}, "entry_result": true,

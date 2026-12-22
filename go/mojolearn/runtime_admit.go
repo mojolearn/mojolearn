@@ -286,6 +286,26 @@ func (o Outputs) State(name string) (Estimator, error) {
 	return typed(sm), nil
 }
 
+// stateAs is a function's ONE new state, output `name` (read_h5ad's adata, import_model's program), as the model of
+// type T: its generated type (*SingleCellData) or Estimator. The generated function that answers one state returns it
+// (audit w632a), as Python's returns its object; the model owns the state (Outputs.State). No single state, or one of
+// another class, is refused in words.
+func stateAs[T Estimator](o Outputs, name string) (T, error) {
+	var zero T
+	e, err := o.State(name)
+	if err != nil {
+		return zero, err
+	}
+	if e == nil {
+		return zero, newError("RuntimeError", fmt.Sprintf("mojolearn: output %s holds no state", name))
+	}
+	t, ok := e.(T)
+	if !ok {
+		return zero, newError("TypeError", fmt.Sprintf("mojolearn: output %s holds a %T, not a %T", name, e, zero))
+	}
+	return t, nil
+}
+
 // ---- lane adapt2 (2026-12-07): the second wave's forms (tools/ops/adapter_templates/plan.py names each) ----------
 
 // (ABI 14, lane adapters2: bindHeld, the second call that bound the kept arrays, is gone: they are the construction's
@@ -297,6 +317,16 @@ func (m *Model) heldArrays() []Array {
 		return nil
 	}
 	return m.held
+}
+
+// holdMore keeps the arrays a method added to the held ones (lane w667, the manifest's "holds": an optimizer's
+// AddParamGroup), after the core took them: every later "held" block passes them after the others, in this order.
+// The caller's own slices, kept as the construction's are; nothing copied.
+func (m *Model) holdMore(arrays []Array) {
+	if m == nil {
+		return
+	}
+	m.held = append(m.held, arrays...)
 }
 
 // heldOf is the arrays ANOTHER estimator keeps (adapters4, genfix4 G4-2, the manifest's "held_by": GradScaler.Step's
@@ -350,9 +380,17 @@ func dictAttribute(m *Model, name string, keys []string) (map[string]float64, er
 // tree (ValueList / ValueDict, in the caller's order), a struct (a record: its type's name and every exported field),
 // anything else by its type's name. (Deleted: DigestEntry / DigestDict / DigestRecord and the structure encoder.)
 func digestTree(value any) (whole Array, tree Value, items []Array, err error) {
+	// lane w669 (task L2 (B)): a list of texts ([]string, or Labels) goes as ONE TEXT array, the core's text digest
+	// (the same 64 hex digits as Python's digest of the same list); a nil []string is the empty list
+	if s, ok := value.([]string); ok {
+		if s == nil {
+			s = []string{}
+		}
+		value = Labels(s)
+	}
 	if a, ok := value.(Array); ok && a != nil {
 		switch a.DType() {
-		case Float32, Float64, Int32, Int64:
+		case Float32, Float64, Int32, Int64, Text:
 			return a, Value{}, nil, nil
 		}
 	}

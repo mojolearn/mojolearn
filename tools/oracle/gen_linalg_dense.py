@@ -268,8 +268,10 @@ def gen_lu_solve():
 
 
 def gen_lstsq():
+    # lane w641 (T3): the cut stays numpy's eps32 max(m, n), given explicitly as cond (the check calls the body
+    # `ld_lstsq_run` with this cut); linalg.lstsq's own default is SciPy's eps32 since then
     f = Fixture(FAMILY, "mojolearn.linalg.lstsq", f"{NP} numpy.linalg.lstsq (float64), rcond = eps32 max(m, n) "
-                "(mojolearn's default, the float32 machine epsilon)", "mojolearn.linalg.lstsq(a, b)", REGEN)
+                "(the float32 machine epsilon times max(m, n), given as cond)", "mojolearn.linalg.lstsq(a, b, cond)", REGEN)
     for k, (m, n, nrhs, rank) in enumerate(((5, 3, 1, 3), (20, 4, 2, 4), (12, 12, 1, 12), (4, 7, 1, 4),
                                              (30, 6, 1, 3), (1, 1, 1, 1))):
         if rank < min(m, n):

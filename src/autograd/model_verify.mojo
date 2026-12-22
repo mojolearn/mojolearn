@@ -104,8 +104,8 @@ def verify_file_sha256(path: String) raises -> Tuple[String, Int]:
 def verify_model_info(file: String) raises -> Tuple[String, String]:
     """(kind, description hash) of a saved model file.
 
-    kind is "program" (Program.save), "sequential" (Sequential.save_checkpoint)
-    or "sequential-export" (Sequential.export). The description hash is
+    kind is "program" (Program.save), "sequential" (Sequential.save, optimizer=True)
+    or "sequential-export" (Sequential.save with optimizer=False; the file's word, kept). The description hash is
     FNV-1a64 over what the model computes, without its parameter values or
     training state: a program's description words (autograd/program.mojo
     program_words: inputs, parameter shapes, every node and its arguments,

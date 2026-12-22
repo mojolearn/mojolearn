@@ -1,0 +1,15 @@
+--- a/transformer/hf_tokenizer_core.mojo
++++ b/transformer/hf_tokenizer_core.mojo
+@@ -1080,7 +1080,11 @@ def hf_tok_decode_bytes(t: HfTokenizer, ids: List[Int]) raises -> List[UInt8]:
+     if t.pipe:
+         return _pipe_bytes(t, ids)
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+-        return vocab_decode_ids(t.tok, ids)
++        # SABOTAGE coverage-transformer-hf-tok-decode-host-byte (lane w621): the host column's decode answers its first byte with the low bit flipped
++        var sab = vocab_decode_ids(t.tok, ids)
++        if len(sab) > 0:
++            sab[0] = sab[0] ^ UInt8(1)
++        return sab^
+     else:
+         if t.gpu_table == 0:
+             return vocab_decode_ids(t.tok, ids)  # `_finish`: a table kept on the host

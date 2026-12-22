@@ -1,6 +1,6 @@
 function varargout = embedding_backward(varargin)
 %EMBEDDING_BACKWARD  Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order.
-%   [dweight] = mojolearn.training.embedding_backward(dy, ids, vocab, numeric_mode, Name, Value, ...)
+%   [dweight] = mojolearn.training.embedding_backward(dy, ids, vocab, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     dy: an array (F32).
 %     ids: an array (I32).

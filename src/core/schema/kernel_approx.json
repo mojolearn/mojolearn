@@ -58,11 +58,11 @@
           "note": "lane w520-s3 (2026-12-20): scikit-learn's default None (polynomial_kernel and sigmoid_kernel coef0=1), packed as 1.0: the default fit gives the old default's words"
         },
         {
-          "name": "kernel_params", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-          "refuse_text": "NotImplementedError: mojolearn Nystroem: kernel_params is not taken (it carries keywords for a kernel function, and a callable kernel is Python code the library cannot run); give gamma, degree and coef0 instead",
-          "kind_texts": ["", "", "", "", ""],
+          "name": "kernel_params", "type": "hook", "hook": "kernel_methods/kernel_params_schema.mojo nystroem_kernel_params_hook", "default": null,
+          "kind_texts": ["ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", "ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", "ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", "ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", "", "ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", "ValueError: The 'kernel_params' parameter of Nystroem must be an instance of 'dict' or None. Got {repr} instead.", ""],
           "stage": "fit", "value": "dict|None",
-          "doc": "Only None is taken: set the kernel's gamma, degree and coef0 by their own parameters. A callable kernel is refused."
+          "doc": "Additional keywords of the kernel: its gamma, degree and coef0, each taken when the estimator's own parameter of that name is None (an explicit parameter wins); a keyword the kernel does not take changes nothing, as in scikit-learn.",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): the hook writes the dict's gamma / degree / coef0 into the words those parameters pack (degree 2, gamma 3-4, coef0 5) when they are None, scikit-learn's Nystroem._get_kernel_params; once per construction, the fit reads the same words; was refused unless None"
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"split32": 7},

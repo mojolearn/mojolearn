@@ -202,7 +202,8 @@ def test_stacking_fit_kept() raises:
 # ---- (2026-12-17) every function twice in a scope: the same answer, the expected caches
 
 
-def _values(path: String, kw: Kw, names: List[String], arrays: List[FunctionArray], field: String) raises -> List[Float64]:
+def _values(path: String, kw: Kw, names: List[String], arrays: List[FunctionArray],
+            field: String) raises -> List[Float64]:
     var out = function_call(function_id(path), kw.keys, kw.values, names, arrays)
     var k = out.index(field)
     require(k >= 0 and out.present[k] and len(out.values[k]) >= 1, path + " answered no " + field)

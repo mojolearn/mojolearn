@@ -26,6 +26,10 @@ as Python shows it), and packs the method's option words in one of these FORMS (
                            model (`seq_lm_head`), in the door's order
   SEQ_FORM_ENCODER 5 / SEQ_FORM_DECODER 6
                            [form, d, heads, dff, p, gelu, eps, norm_first, self_flags, memory, cross_flags]
+  SEQ_FORM_LAYOUT 8        [8, time_major, the layer's own form ...] (lane w640b): a sequence layer's PyTorch
+                           batch_first (lstm, gru, rnn, multihead_attention, the transformer layers; time_major 1 is
+                           batch_first=False, the default): the model notes it and appends the inner form
+                           (autograd/sequential_describe.mojo `seq_add_form`, `seq_note_layout`)
 
 The member appends a record, or builds the form's records against its description (`seq_add_form`). The
 containers taking Sequential models (residual_block, parallel, gated, transformer_encoder, transformer_decoder) are
@@ -42,8 +46,9 @@ from std.math import isfinite, inf
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
+from core.member_schema_types import SchemaNested  # lane w640b: a nested standalone layer (seq_spec_form_words)
 from core.cluster_member_words import member_words_append_text
 from core.member_schema_text import (
     schema_text_repr, schema_text_type, schema_text_str, schema_parse_float, schema_parse_int, schema_word_put,
@@ -63,6 +68,12 @@ comptime SEQ_RESHAPE = 9
 comptime SEQ_PERMUTE = 10
 comptime SEQ_FLATTEN = 11
 comptime SEQ_CONV2D = 12
+# lane w640 (S3): a conv1d / conv2d record's sixth word is groups | (dilation - 1) << CONV_DILATION_SHIFT. The same
+# number as autograd/model.mojo CONV_DILATION_SHIFT, which decodes it; written twice because this admission module
+# imports no kernel module (its compile closure stays the schema's), and the two are one encoding.
+comptime CONV_DILATION_SHIFT = 21
+comptime CONV_DILATION_WORD = 1 << CONV_DILATION_SHIFT
+comptime CONV_DILATION_MAX = 1024
 comptime SEQ_MAX_POOL2D = 13
 comptime SEQ_AVG_POOL2D = 14
 comptime SEQ_CONV1D = 15
@@ -148,6 +159,8 @@ comptime SEQ_FORM_MULTIPLY = 3
 comptime SEQ_FORM_LM_HEAD = 4
 comptime SEQ_FORM_ENCODER = 5
 comptime SEQ_FORM_DECODER = 6
+# (7 is SEQ_FORM_SPEC, below) lane w640b: a sequence layer's batch_first prefix (`seq_layout_form`)
+comptime SEQ_FORM_LAYOUT = 8
 comptime SEQ_RECORD_WORDS = 10
 #: multihead_attention's key/value source words (the door's _NN_SELF, _NN_MEMORY_UNSET)
 comptime SEQ_MHA_SELF = -2
@@ -459,10 +472,18 @@ def _source(v: SchemaValue, absent: Int, name: String) raises -> Int:
     return _int(v)
 
 
-def _batch_first(v: SchemaValue) raises:
-    if not _flag(v, "batch_first"):
-        raise Error("ValueError: batch_first must be True: Sequential samples are (length, features), the batch axis "
-            + "first")
+def seq_layout_form(batch_first: SchemaValue, var inner: List[Float64]) raises -> List[Float64]:
+    """A sequence layer's form behind its LAYOUT prefix (lane w640b; PyTorch's batch_first, served both ways, default
+    False): [SEQ_FORM_LAYOUT, 1: batch_first=False (the model's sequence inputs are (length, batch, ...)), the
+    layer's own form ...]. autograd/sequential_describe.mojo `seq_add_form` notes the layout on the model (every
+    sequence layer of a model must agree) and appends the inner form. Was: batch_first=False refused. Once per layer."""
+    var time_major = not _flag(batch_first, "batch_first")
+    var w = List[Float64](capacity=2 + len(inner))
+    w.append(Float64(SEQ_FORM_LAYOUT))
+    w.append(1.0 if time_major else 0.0)
+    for k in range(len(inner)):  # small-loop(one layer's form words)
+        w.append(inner[k])
+    return w^
 
 
 def _bool_word(v: SchemaValue) -> Int:
@@ -484,6 +505,10 @@ def sequential_layer_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     method's name); `finals` its parameters' final values in the method's (Python's) order. Once per added layer."""
     try:
         var w = seq_layer_words(e.function, finals)
+        # (lane w685: an upsample call that states no rank is chosen by the model's input when it is added; one
+        # compare of the method's name per added layer)
+        if e.function == "upsample" and seq_upsample_axes(finals) == 0:
+            w = seq_upsample_by_rank_words(finals, w)
         _put_all(words, w)
     except error:
         if validate:
@@ -535,9 +560,11 @@ def _in(o: List[SchemaValue], dims: Int) raises -> List[Float64]:
 
 
 def _up3(o: List[SchemaValue], mode: Int) raises -> List[Float64]:
-    """upsample3d's words (the door's `_up3_layer`, :196) from (size, scale_factor, mode, align_corners)."""
+    """The 3-D upsampling's words (the door's `_up3_layer`, :196) from (size, scale_factor, mode, align_corners): the
+    record SEQ_UPSAMPLE3D, its kernel the 3-D one (lane w685: built by upsample for a call stating three spatial axes,
+    by the Upsample specification and by UNet's 3-D decoder; the method upsample3d that ran it is removed)."""
     if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
-        raise Error("ValueError: upsample3d takes either size or scale_factor")
+        raise Error("ValueError: upsample takes either size or scale_factor")
     var align = 0
     if o[3].kind != SCHEMA_VALUE_NONE:
         if mode == 0:
@@ -568,6 +595,119 @@ def _up3(o: List[SchemaValue], mode: Int) raises -> List[Float64]:
         f = _num(o[1])
     var args: List[Int] = [od, oh, ow, mode, align, 0]
     return _rec(SEQ_UPSAMPLE3D, od, oh, f, args)
+
+
+def _upsample_axes(v: SchemaValue) raises -> Int:
+    """The spatial axes a size or scale_factor value states: its tuple's length (1, 2 or 3); 0 for a number or None
+    (lane w685)."""
+    if not _seq_like(v):
+        return 0
+    var n = len(_items(v).values)
+    if n < 1 or n > 3:
+        raise Error("ValueError: upsample: size and scale_factor hold one value per spatial axis (1, 2 or 3 of them)")
+    return n
+
+
+def _upsample_scale(v: SchemaValue) raises -> SchemaValue:
+    """scale_factor as the one factor the records hold (a tuple's equal elements; a number or None as it is)."""
+    if not _seq_like(v):
+        return v.copy()
+    var items = _items(v)
+    for k in range(1, len(items.values)):  # small-loop(the spatial axes, at most 3)
+        if items.values[k] != items.values[0]:
+            raise Error("ValueError: scale_factor must be one positive number (the same on every axis; give size for "
+                + "different output sizes per axis)")
+    if not (items.values[0] > 0.0):
+        raise Error("ValueError: scale_factor must be one positive number (the same on every axis; give size for "
+            + "different output sizes per axis)")
+    return _v_float(items.values[0])
+
+
+def seq_upsample_axes(o: List[SchemaValue]) raises -> Int:
+    """THE RANK OF ONE upsample CALL (lane w685; PyTorch's one nn.Upsample, whose rank is its input's): 3 when the
+    call states three spatial axes (a size or scale_factor triple, mode 'trilinear', dims=3), 1 when it states one or
+    two (a 1- or 2-tuple, 'linear', 'bilinear', dims=1 or 2: the record that reads 1-D or 2-D from its input when the
+    model is built), 0 when it states none (a number and 'nearest': chosen by the model's input when the layer is
+    added, `sequential_layer_hook`). Ways that state different ranks are refused. Once per added layer."""
+    var mode_name = schema_text_str(o[2])
+    var mode_axes = 0
+    if mode_name == "linear":
+        mode_axes = 1
+    elif mode_name == "bilinear":
+        mode_axes = 2
+    elif mode_name == "trilinear":
+        mode_axes = 3
+    elif mode_name != "nearest":
+        raise Error("ValueError: mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
+    var dims = 0
+    if len(o) > 4 and o[4].kind != SCHEMA_VALUE_NONE:
+        dims = _pos(o[4], "dims", 1)
+        if dims > 3:
+            raise Error("ValueError: dims must be 1, 2 or 3 (the spatial axes upsampled)")
+    var stated: List[Int] = [_upsample_axes(o[0]), _upsample_axes(o[1]), mode_axes, dims]
+    var three = False
+    var fewer = False
+    for k in range(len(stated)):  # small-loop(the four ways a call states its axes)
+        if stated[k] == 3:
+            three = True
+        elif stated[k] > 0:
+            fewer = True
+    if three and fewer:
+        raise Error("ValueError: upsample: size, scale_factor, mode and dims state different numbers of spatial axes")
+    return 3 if three else (1 if fewer else 0)
+
+
+def _upsample(o: List[SchemaValue]) raises -> List[Float64]:
+    """upsample's words (lane w685: one name, upsample3d folded in; the two records and their kernels are the ones
+    the two names built): the 3-D record (`_up3`) for a call stating three spatial axes, else the 1-D / 2-D record
+    (SEQ_UPSAMPLE, its axes read from the input when the model is built). A scale_factor tuple is its one factor."""
+    if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
+        raise Error("ValueError: upsample takes either size or scale_factor")
+    var axes = seq_upsample_axes(o)
+    var mode_name = schema_text_str(o[2])
+    var one = List[SchemaValue](capacity=4)
+    one.append(o[0].copy())
+    one.append(_upsample_scale(o[1]))
+    one.append(o[2].copy())
+    one.append(o[3].copy())
+    if axes == 3:
+        return _up3(one, 0 if mode_name == "nearest" else 1)
+    var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else 2)
+    var align = 0
+    if one[3].kind != SCHEMA_VALUE_NONE:
+        if mode == 0:
+            raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
+        align = _bool_word(one[3])
+    var oh = 0
+    var ow = 0
+    var f = 0.0
+    if one[0].kind != SCHEMA_VALUE_NONE:
+        var hw = _pair(one[0], "size", False)
+        oh = hw[0]
+        ow = hw[1]
+    else:
+        if not (one[1].kind == SCHEMA_VALUE_INT or one[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(one[1]) > 0.0):
+            raise Error("ValueError: scale_factor must be a positive number")
+        f = _num(one[1])
+    return _rec(SEQ_UPSAMPLE, oh, ow, f, [oh, ow, mode, align, 0, 0])
+
+
+def seq_upsample_by_rank_words(o: List[SchemaValue], two: List[Float64]) raises -> List[Float64]:
+    """An upsample call that states no rank (seq_upsample_axes 0: a number and 'nearest') as the Upsample
+    specification's form (SEQ_FORM_SPEC, `seq_add_spec`): its 1-D / 2-D record `two` and its 3-D record, the one
+    chosen by the model's input when the layer is added (a (channels, depth, height, width) input takes the 3-D one;
+    word [3] = 2: an input not known yet keeps the 1-D / 2-D record, read at the build, as before lane w685). Once
+    per added layer."""
+    var w = List[Float64](length=1 + SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_FORM_SPEC)
+    w[1] = Float64(SEQ_SPEC_UPSAMPLE)
+    w[1 + 3] = 2.0
+    for k in range(len(two)):  # small-loop(one record's form words)
+        w[1 + SEQ_SPEC_RECORD + k] = two[k]
+    var three = _up3(o, 0)
+    for k in range(len(three)):  # small-loop(one record's form words)
+        w[1 + SEQ_SPEC_RECORD3 + k] = three[k]
+    return w^
 
 
 def _afno(o: List[SchemaValue]) raises -> List[Float64]:
@@ -602,7 +742,7 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
         return _rec(code, 0, 0, 0.0, List[Int](length=6, fill=0))
     if name == "linear":
         if not _is_int(o[0]) or _int(o[0]) < 1:
-            raise Error("ValueError: units must be a positive integer")
+            raise Error("ValueError: out_features must be a positive integer")
         return _rec0(SEQ_LINEAR, _int(o[0]), _bool_word(o[1]), 0.0)
     if name == "layer_norm":
         if not _gt(o[0], 0.0):
@@ -639,12 +779,39 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
             args.append(0 if reshape else -1)
         return _rec(SEQ_RESHAPE if reshape else SEQ_PERMUTE, 0, 0, 0.0, args)
     if name == "conv2d" or name == "conv1d":
+        # lane w640 (S3): torch.nn.LazyConv2d / LazyConv1d's order (out_channels, kernel_size, stride, padding,
+        # dilation, groups, bias, padding_mode); was (.., padding, bias, groups), where torch's fifth positional,
+        # dilation, became bias. dilation is packed above the groups (autograd/model.mojo CONV_DILATION_SHIFT).
         var oc = _pos(o[0], "out_channels", 1)
         var kernel = _pos(o[1], "kernel_size", 1)
         var stride = _pos(o[2], "stride", 1)
-        var padding = _pos(o[3], "padding", 0)
+        var dilation = _pos(o[4], "dilation", 1)
+        var padding: Int
+        if o[3].kind == SCHEMA_VALUE_TEXT:
+            # PyTorch's padding strings: 'valid' no padding; 'same' (stride 1 only, as torch) the output keeps the
+            # input's size, dilation (kernel_size - 1) split evenly (torch pads an odd total unevenly: refused here)
+            if o[3].text == "valid":
+                padding = 0
+            elif o[3].text == "same":
+                if stride != 1:
+                    raise Error("ValueError: padding='same' is not supported for strided convolutions")
+                var total = dilation * (kernel - 1)
+                if total % 2 != 0:
+                    raise Error("ValueError: padding='same' needs dilation * (kernel_size - 1) even (symmetric "
+                        + "padding); give the padding as an integer")
+                padding = total // 2
+            else:
+                raise Error("ValueError: padding must be a non-negative integer, 'valid' or 'same'")
+        else:
+            padding = _pos(o[3], "padding", 0)
         var groups = _pos(o[5], "groups", 1)
-        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[4]), groups]
+        if schema_text_str(o[7]) != "zeros":
+            raise Error("ValueError: " + name + ": padding_mode must be 'zeros' (the other padding modes are not "
+                + "served by Sequential's convolutions)")
+        if groups >= CONV_DILATION_WORD or dilation > CONV_DILATION_MAX:
+            raise Error("ValueError: " + name + ": groups must be below 2097152 and dilation at most 1024")
+        var args: List[Int] = [oc, kernel, stride, padding, _bool_word(o[6]),
+                               groups | ((dilation - 1) << CONV_DILATION_SHIFT)]
         return _rec(SEQ_CONV2D if name == "conv2d" else SEQ_CONV1D, oc, kernel, 0.0, args)
     if name == "max_pool2d" or name == "avg_pool2d":
         var kernel = _pos(o[0], "kernel_size", 1)
@@ -732,27 +899,44 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                 Float64(_int(o[1])) if _is_int(o[1]) else 0.0, 1.0 if vocab_none else 0.0,
                 1.0 if vocab_bad else 0.0, Float64(_int(o[0])) if (not vocab_none and not vocab_bad) else 0.0]
     if name == "rnn" or name == "lstm" or name == "gru" or name == "projected_lstm":
+        # lane w640b (S4): PyTorch's nn.LSTM / GRU / RNN order without input_size (`_row_recurrent`): hidden_size,
+        # num_layers, [rnn: nonlinearity,] bias, batch_first, dropout, bidirectional, [lstm: proj_size,] output (was
+        # hidden_size, num_layers, bidirectional, dropout, output[, proj_size]); batch_first served both ways (the
+        # LAYOUT prefix, `seq_layout_form`), PyTorch's default False
         var lstm = name == "lstm" or name == "projected_lstm"
         var hidden = _pos(o[0], "hidden_size", 1)
-        var projection = _pos(o[5], "proj_size", 0) if lstm else 0
+        var stack = _pos(o[1], "num_layers", 1)
+        var at = 2
+        if name == "rnn":
+            if o[2].kind != SCHEMA_VALUE_TEXT or o[2].text != "tanh":
+                raise Error("ValueError: nonlinearity must be 'tanh' (Sequential's rnn computes tanh; 'relu' is not "
+                    + "supported)")
+            at = 3
+        if not _flag(o[at], "bias"):
+            raise Error("ValueError: bias=False is not supported: Sequential's recurrent layers learn their biases")
+        var drop_at = at + 2
+        var both_at = at + 3
+        var out_at = at + 5 if lstm else at + 4
+        var projection = _pos(o[at + 4], "proj_size", 0) if lstm else 0
         if projection >= hidden or (name == "projected_lstm" and projection == 0):
             raise Error("ValueError: projected LSTM needs 0 < proj_size < hidden_size")
         var code = SEQ_PROJECTED_LSTM if projection > 0 else SEQ_RECURRENT
         var cell = 0 if name == "rnn" else (1 if lstm else 2)
-        var stack = _pos(o[1], "num_layers", 1)
-        if o[2].kind != SCHEMA_VALUE_BOOL:
+        if o[both_at].kind != SCHEMA_VALUE_BOOL:
             raise Error("ValueError: bidirectional must be True or False")
-        var both = o[2].number != 0.0
-        if not (_ge(o[3], 0.0) and _lt(o[3], 1.0)):
+        var both = o[both_at].number != 0.0
+        if not (_ge(o[drop_at], 0.0) and _lt(o[drop_at], 1.0)):
             raise Error("ValueError: dropout must be in [0, 1)")
-        var form = o[4].text.copy() if o[4].kind == SCHEMA_VALUE_TEXT else String("")
+        var form = o[out_at].text.copy() if o[out_at].kind == SCHEMA_VALUE_TEXT else String("")
         if form != "sequence" and form != "final":
             raise Error("ValueError: output must be 'sequence' or 'final'")
         var final = form == "final"
         if stack > 1 or both or final:
-            return [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell), Float64(stack),
-                    1.0 if both else 0.0, _float(o[3]), 1.0 if final else 0.0, Float64(projection)]
-        return _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0])
+            var stacked: List[Float64] = [Float64(SEQ_FORM_RECURRENT), Float64(code), Float64(hidden), Float64(cell),
+                                          Float64(stack), 1.0 if both else 0.0, _float(o[drop_at]),
+                                          1.0 if final else 0.0, Float64(projection)]
+            return seq_layout_form(o[at + 1], stacked^)
+        return seq_layout_form(o[at + 1], _rec(code, hidden, cell, 0.0, [hidden, cell, 0, 0, projection, 0]))
     if name == "batch_norm1d":
         return _bn(o, 1)
     if name == "batch_norm2d":
@@ -865,32 +1049,7 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
             code = SEQ_REPLICATION_PAD
         return _rec(code, pads[0], pads[1], f, [pads[0], pads[1], pads[2], pads[3], 2 if two else 1, 0])
     if name == "upsample":
-        if (o[0].kind == SCHEMA_VALUE_NONE) == (o[1].kind == SCHEMA_VALUE_NONE):
-            raise Error("ValueError: upsample takes either size or scale_factor")
-        var mode_name = schema_text_str(o[2])
-        var mode = 0 if mode_name == "nearest" else (1 if mode_name == "linear" else (2 if mode_name == "bilinear"
-                                                                                       else -1))
-        if mode < 0:
-            if mode_name != "trilinear":
-                raise Error("ValueError: mode must be 'nearest', 'linear', 'bilinear' or 'trilinear'")
-            return _up3(o, 1)
-        var align = 0
-        if o[3].kind != SCHEMA_VALUE_NONE:
-            if mode == 0:
-                raise Error("ValueError: align_corners can only be set with mode 'linear' or 'bilinear'")
-            align = _bool_word(o[3])
-        var oh = 0
-        var ow = 0
-        var f = 0.0
-        if o[0].kind != SCHEMA_VALUE_NONE:
-            var hw = _pair(o[0], "size", False)
-            oh = hw[0]
-            ow = hw[1]
-        else:
-            if not (o[1].kind == SCHEMA_VALUE_INT or o[1].kind == SCHEMA_VALUE_FLOAT) or not (_num(o[1]) > 0.0):
-                raise Error("ValueError: scale_factor must be a positive number")
-            f = _num(o[1])
-        return _rec(SEQ_UPSAMPLE, oh, ow, f, [oh, ow, mode, align, 0, 0])
+        return _upsample(o)
     if name == "pixel_shuffle" or name == "pixel_unshuffle":
         var label = String("upscale_factor") if name == "pixel_shuffle" else String("downscale_factor")
         var factor = _pos(o[0], label, 1)
@@ -930,11 +1089,10 @@ def seq_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
                 raise Error("ValueError: output_padding must be smaller than stride")
         return _rec(SEQ_CONV_TRANSPOSE3D, oc, kernel, 0.0,
                     [oc, kernel, stride, padding, out_pad | (_bool_word(o[6]) << 21), dilation | (groups << 21)])
-    if name == "upsample3d":
-        var mode_name = schema_text_str(o[2])
-        if mode_name != "nearest" and mode_name != "trilinear":
-            raise Error("ValueError: mode must be 'nearest' or 'trilinear'")
-        return _up3(o, 0 if mode_name == "nearest" else 1)
+    # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API: folded into upsample) deleted 2026-12-23 by lane w685; code
+    # recoverable at lane/w677-nn-state-dict-init a70f804b23 (the upsample3d branch: mode 'nearest' or 'trilinear'
+    # then `_up3`; `_upsample` runs `_up3` for a call that states three spatial axes).
+    # Restore: experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch (OWED: docs/TOMBSTONES.md).
     if name == "batch_norm3d":
         return _bn(o, 3)
     if name == "instance_norm3d":
@@ -1155,20 +1313,18 @@ def _v_pair(lo: Float64, hi: Float64) -> SchemaValue:
 
 
 def _row_conv(code: Int, late: Bool, three: Bool) -> SeqKindDefaults:
-    """conv1d / conv2d (out_channels, kernel_size, stride, padding, bias, groups) and conv3d (out_channels,
-    kernel_size, stride, padding, dilation, groups, bias)."""
+    """conv1d / conv2d (out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode: PyTorch's
+    LazyConv order, lane w640) and conv3d (out_channels, kernel_size, stride, padding, dilation, groups, bias)."""
     var t = SeqKindDefaults(code, late)
     t.req("out_channels")
     t.req("kernel_size")
     t.opt("stride", _v_int(1))
     t.opt("padding", _v_int(0))
-    if three:
-        t.opt("dilation", _v_int(1))
-        t.opt("groups", _v_int(1))
-        t.opt("bias", _v_bool(True))
-    else:
-        t.opt("bias", _v_bool(True))
-        t.opt("groups", _v_int(1))
+    t.opt("dilation", _v_int(1))
+    t.opt("groups", _v_int(1))
+    t.opt("bias", _v_bool(True))
+    if not three:
+        t.opt("padding_mode", _v_text("zeros"))
     return t^
 
 
@@ -1198,21 +1354,27 @@ def _row_norm(code: Int, late: Bool, batch: Bool) -> SeqKindDefaults:
     return t^
 
 
-def _row_recurrent(lstm: Bool) -> SeqKindDefaults:
-    """rnn / gru (hidden_size, num_layers, bidirectional, dropout, output) and lstm / projected_lstm (+ proj_size)."""
+def _row_recurrent(name: String) -> SeqKindDefaults:
+    """PyTorch's nn.LSTM / GRU / RNN order without input_size (lane w640b; was hidden_size, num_layers,
+    bidirectional, dropout, output[, proj_size]): (hidden_size, num_layers, [rnn: nonlinearity,] bias, batch_first,
+    dropout, bidirectional, [lstm: proj_size,] output); `output` Mojolearn's, last."""
     var t = SeqKindDefaults(SEQ_RECURRENT, False)
     t.req("hidden_size")
     t.opt("num_layers", _v_int(1))
-    t.opt("bidirectional", _v_bool(False))
+    if name == "rnn":
+        t.opt("nonlinearity", _v_text("tanh"))
+    t.opt("bias", _v_bool(True))
+    t.opt("batch_first", _v_bool(False))
     t.opt("dropout", _v_float(0.0))
-    t.opt("output", _v_text("sequence"))
-    if lstm:
+    t.opt("bidirectional", _v_bool(False))
+    if name == "lstm" or name == "projected_lstm":
         t.opt("proj_size", _v_int(0))
+    t.opt("output", _v_text("sequence"))
     return t^
 
 
 def _row_upsample(code: Int, late: Bool) -> SeqKindDefaults:
-    """upsample / upsample3d (size, scale_factor, mode, align_corners)."""
+    """upsample (size, scale_factor, mode, align_corners; lane w685: upsample3d's row went with its name)."""
     var t = SeqKindDefaults(code, late)
     t.opt("size", _v_none())
     t.opt("scale_factor", _v_none())
@@ -1241,13 +1403,13 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     # ---- the kinds of 0.9.0 (the door's `_sequential_add_named` branches, in its order)
     if name == "linear":
         var t = SeqKindDefaults(SEQ_LINEAR, False)
-        t.req("units")
+        t.req("out_features")  # lane w640 (S4): PyTorch's name (was units)
         t.opt("bias", _v_bool(True))
         return t^
     if name == "layer_norm":
         return _row_one(SEQ_LAYER_NORM, False, "eps", _v_float(1e-5))
     if name == "dropout":
-        return _row_required(SEQ_DROPOUT, False, "p")
+        return _row_one(SEQ_DROPOUT, False, "p", _v_float(0.5))  # lane w640 (S4): PyTorch's default p=0.5
     if name == "residual":
         return _row_one(SEQ_RESIDUAL, False, "source", _v_int(-1))
     if name == "reshape":
@@ -1336,10 +1498,8 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("vocab", _v_none())
         t.opt("tie", _v_none())
         return t^
-    if name == "rnn" or name == "gru":
-        return _row_recurrent(False)
-    if name == "lstm" or name == "projected_lstm":
-        return _row_recurrent(True)
+    if name == "rnn" or name == "gru" or name == "lstm" or name == "projected_lstm":
+        return _row_recurrent(name)
     if name == "batch_norm1d" or name == "batch_norm2d":
         return _row_norm(SEQ_BATCH_NORM, False, True)
     if name == "leaky_relu":
@@ -1383,7 +1543,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("add_zero_attn", _v_bool(False))
         t.opt("kdim", _v_none())
         t.opt("vdim", _v_none())
-        t.opt("batch_first", _v_bool(True))
+        t.opt("batch_first", _v_bool(False))  # lane w640b: PyTorch's default (was True, False refused)
         t.opt("source", _v_none())
         t.opt("is_causal", _v_bool(False))
         t.opt("attn_mask", _v_none())
@@ -1404,7 +1564,7 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
         t.opt("dropout", _v_float(0.1))
         t.opt("activation", _v_text("relu"))
         t.opt("layer_norm_eps", _v_float(1e-5))
-        t.opt("batch_first", _v_bool(True))
+        t.opt("batch_first", _v_bool(False))  # lane w640b: PyTorch's default
         t.opt("norm_first", _v_bool(False))
         t.opt("bias", _v_bool(True))
         if decoder:
@@ -1465,8 +1625,9 @@ def seq_kind_defaults(name: String) -> SeqKindDefaults:
     # ---- the kinds added after 0.9.0 (the door's `_added_kind`)
     if name == "conv_transpose3d":
         return _row_conv_transpose(SEQ_CONV_TRANSPOSE3D, True)
-    if name == "upsample3d":
-        return _row_upsample(SEQ_UPSAMPLE3D, True)
+    # TOMBSTONE: SEQUENTIAL_UPSAMPLE3D (removed API) deleted 2026-12-23 by lane w685; code recoverable at
+    # lane/w677-nn-state-dict-init a70f804b23 (append('upsample3d')'s defaults row; append('upsample') stays).
+    # Restore: experiments/removed/SEQUENTIAL_UPSAMPLE3D.patch (OWED: docs/TOMBSTONES.md).
     if name == "batch_norm3d":
         return _row_norm(SEQ_BATCH_NORM, True, True)
     if name == "instance_norm3d":
@@ -1614,7 +1775,7 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
         raise Error("ValueError: kdim and vdim must be equal: the keys and values are read from one source")
     if kdim == 0:
         kdim = vdim
-    _batch_first(o[8])
+    _ = _flag(o[8], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var source = _source(o[9], SEQ_MHA_SELF, "source")
     if source == SEQ_MHA_SELF and kdim != 0 and kdim != embed:
         raise Error("ValueError: self-attention takes kdim = vdim = embed_dim; give source= to attend to another layer")
@@ -1626,7 +1787,8 @@ def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]
         causal = True
     var kpm = _flag(o[12], "key_padding_mask")
     var flags = (1 if bias else 0) + (2 if causal else 0) + (4 if kpm else 0)
-    return _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed, 0 if kdim == embed else kdim, 0])
+    return seq_layout_form(o[8], _rec(SEQ_MHA, heads, flags, p, [heads, flags, source, embed,
+                                                                 0 if kdim == embed else kdim, 0]))
 
 
 def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[Float64]:
@@ -1645,7 +1807,7 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
     var eps = _nn_float(o[5], "layer_norm_eps")
     if not (eps > 0.0):
         raise Error("ValueError: layer_norm_eps must be positive")
-    _batch_first(o[6])
+    _ = _flag(o[6], "batch_first")  # lane w640b: served both ways (the LAYOUT prefix of the return; was True only)
     var norm_first = _flag(o[7], "norm_first")
     if not _flag(o[8], "bias"):
         raise Error("ValueError: bias=False is not supported: layer_norm always has a bias")
@@ -1656,9 +1818,10 @@ def _transformer_layer_words(name: String, o: List[SchemaValue]) raises -> List[
     if decoder:
         memory = _source(o[9], SEQ_MHA_MEMORY_UNSET, "memory")
         cross_flags = 1 + (4 if _flag(o[12], "memory_key_padding_mask") else 0)
-    return [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm), Float64(heads), Float64(dff),
-            p, 1.0 if gelu else 0.0, eps, 1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory),
-            Float64(cross_flags)]
+    var inner: List[Float64] = [Float64(SEQ_FORM_DECODER if decoder else SEQ_FORM_ENCODER), Float64(dm),
+                                Float64(heads), Float64(dff), p, 1.0 if gelu else 0.0, eps,
+                                1.0 if norm_first else 0.0, Float64(self_flags), Float64(memory), Float64(cross_flags)]
+    return seq_layout_form(o[6], inner^)
 
 
 def _transformer_block(o: List[SchemaValue]) raises -> List[Float64]:
@@ -1900,6 +2063,175 @@ def seq_spec_method(kind: Int) -> String:
     return "afno2d"
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# THE LAYER DECLARATIONS (lane w640, task S4 of docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md, option D): PyTorch-style
+# layer objects (`nn.Linear(784, 128)`, `nn.ReLU()`, `nn.LazyConv2d(8, 3)`) for `Sequential(*layers)` and
+# `Sequential.append`. ONE schema row per layer: the Sequential method row (core/schema/nn_sequential.json) carries a
+# "declaration" entry, and tools/ops/gen_member_schema.py `declaration_estimators` makes the class from it (family
+# NN_LAYER, role spec, kinds SEQ_DECL_FIRST ..): the method's parameters with the same names, defaults and order,
+# behind an optional explicit input size (torch's in_features / in_channels / num_features, which the method and the
+# Lazy class infer) and an optional `inplace` (accepted, the answer is the same). Its admission is THE METHOD'S OWN
+# BODY (`seq_layer_words`, below the hook), so a declaration and a builder call make the same record.
+#
+# THE DECLARATION'S WORDS (26, as a specification's: Sequential.add / append and Sequential(*layers) read them through
+# the handle, autograd/sequential_describe.mojo `seq_add_spec`): [0] its kind; [1] 1: an explicit input size given;
+# [2] that size; [3] 0; [4 .. 21] the method's form words (`seq_layer_words`; a layer without arguments: zeros, its
+# record taken from the query at add); [22] the method's query, [23] 1: the class has the explicit size parameter
+# first, [24] 1: the class has `inplace` last, [25] the size's name and axis (SEQ_DECL_SIZE_*): words 22 .. 25 are the
+# class's FIXED words (the generator writes them from the row), read here and at add. Nothing of it is read after
+# the layer is appended: a fit runs the model's records, whichever form built them (Care: once per declaration).
+# (lane w640b: the fixed words moved from 15 .. 18 to 22 .. 25, so a form of up to 18 words fits: a sequence layer's
+# form behind its SEQ_FORM_LAYOUT prefix, a record's 11 words or a transformer layer's 11, plus two)
+comptime SEQ_DECL_FIRST = 128
+comptime SEQ_DECL_LAST = 1023
+comptime SEQ_DECL_W_QUERY = 22
+comptime SEQ_DECL_W_FIRST = 23
+comptime SEQ_DECL_W_LAST = 24
+comptime SEQ_DECL_W_SIZE = 25
+#: the explicit size's name and the input axis it is checked on (word 25)
+comptime SEQ_DECL_SIZE_NONE = 0
+comptime SEQ_DECL_SIZE_IN_FEATURES = 1    # the last axis (Linear)
+comptime SEQ_DECL_SIZE_IN_CHANNELS = 2    # the first sample axis (the convolutions)
+comptime SEQ_DECL_SIZE_NUM_FEATURES = 3   # the first sample axis (the batch and instance norms)
+comptime SEQ_DECL_SIZE_INPUT_SIZE = 4     # the last axis (the recurrent layers)
+comptime SEQ_DECL_SIZE_NORMALIZED = 5     # the last axis (RMSNorm's normalized_shape, one integer)
+#: the Sequential layer methods by query (core/schema/nn_sequential.json "query" 0 .. 106, THE QUERIES below); a
+#: declaration names its method by query. tools/ops/gen_member_schema.py `declaration_names_problems` checks this text
+#: against the schema's queries, so the two cannot drift. A retired query is "-" (no row has it: lane w685, query 24,
+#: upsample3d, folded into upsample; the queries of the methods after it do not move).
+comptime SEQ_LAYER_METHOD_NAMES = (
+    "linear relu sigmoid tanh softmax log_softmax layer_norm dropout residual reshape permute flatten conv2d "
+    + "max_pool2d avg_pool2d conv1d max_pool1d avg_pool1d adaptive_avg_pool1d conv3d max_pool3d avg_pool3d "
+    + "adaptive_avg_pool3d conv_transpose3d - batch_norm3d instance_norm3d branch concat residual_block "
+    + "parallel silu gelu softplus identity leaky_relu elu prelu mish hardswish hardsigmoid relu6 hardtanh selu celu "
+    + "softsign tanhshrink logsigmoid hardshrink softshrink threshold softmin glu rms_norm rotary multiply narrow "
+    + "embedding attention lstm gru rnn batch_norm1d batch_norm2d group_norm instance_norm1d instance_norm2d flip "
+    + "afno2d selective_scan ssd_scan trapezoid_scan lm_head mamba1_block mamba2_block mamba3_block "
+    + "transformer_block moe gcn_conv sage_conv gat_conv gin_conv spectral_conv1d gated multihead_attention "
+    + "positional_encoding transformer_encoder_layer transformer_decoder_layer transformer_encoder "
+    + "transformer_decoder conv_transpose1d conv_transpose2d adaptive_avg_pool2d adaptive_max_pool2d "
+    + "adaptive_max_pool1d global_max_pool zero_pad1d zero_pad2d constant_pad1d constant_pad2d reflection_pad1d "
+    + "reflection_pad2d replication_pad1d replication_pad2d upsample pixel_shuffle pixel_unshuffle"
+)
+
+
+@always_inline
+def seq_is_decl_kind(kind: Int) -> Bool:
+    """Whether `kind` is a layer declaration's (two compares)."""
+    return kind >= SEQ_DECL_FIRST and kind <= SEQ_DECL_LAST
+
+
+def seq_layer_method_of_query(query: Int) raises -> String:
+    """The layer method of query `query` (SEQ_LAYER_METHOD_NAMES): one walk over the names, once per declaration
+    made or added (never in a fit)."""
+    var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
+    if query < 0 or query >= len(names):
+        raise Error("RuntimeError: mojolearn core: no Sequential layer method of query " + String(query))
+    var method = String(names[query])
+    if method == "-":
+        # (audit w685a: a retired query, "-" in SEQ_LAYER_METHOD_NAMES, is refused in words, never read as a method;
+        # 24 was upsample3d. One compare, once per declaration)
+        raise Error("ValueError: mojolearn core: Sequential layer method query " + String(query)
+                    + " is retired (upsample3d was removed: use upsample(size=(d, h, w)) or "
+                    + "upsample(scale_factor=(s, s, s)), or mode='trilinear' or dims=3)")
+    return method^
+
+
+def seq_layer_query_of_method(method: String) raises -> Int:
+    """The query of layer method `method` (SEQ_LAYER_METHOD_NAMES; lane w640b, a standalone layer's declaration):
+    one walk over the names, once per standalone layer given (never in a fit)."""
+    if method == "-":  # (audit w685a: the retired queries' mark is no method; once, before the walk)
+        raise Error("RuntimeError: mojolearn core: no Sequential layer method " + method)
+    var names = String(SEQ_LAYER_METHOD_NAMES).split(" ")
+    for q in range(len(names)):  # small-loop(the layer method names, once per layer given)
+        if String(names[q]) == method:
+            return q
+    raise Error("RuntimeError: mojolearn core: no Sequential layer method " + method)
+
+
+def seq_decl_size_name(code: Int) -> String:
+    """The explicit size parameter's name of size code `code` (word 18), for the refusals."""
+    if code == SEQ_DECL_SIZE_IN_FEATURES:
+        return "in_features"
+    if code == SEQ_DECL_SIZE_IN_CHANNELS:
+        return "in_channels"
+    if code == SEQ_DECL_SIZE_NUM_FEATURES:
+        return "num_features"
+    if code == SEQ_DECL_SIZE_INPUT_SIZE:
+        return "input_size"
+    return "normalized_shape"
+
+
+@always_inline
+def seq_decl_size_last_axis(code: Int) -> Bool:
+    """Whether size code `code` is checked against the input's last axis (else its first sample axis)."""
+    return (code == SEQ_DECL_SIZE_IN_FEATURES or code == SEQ_DECL_SIZE_INPUT_SIZE
+            or code == SEQ_DECL_SIZE_NORMALIZED)
+
+
+def _fixed_word(e: SchemaEstimator, at: Int) -> Float64:
+    """Fixed NEW word `at` of `e` (0.0 when the row fixes none there)."""
+    for k in range(len(e.fixed_index)):  # small-loop(the class's few fixed words)
+        if e.fixed_index[k] == at:
+            return e.fixed_value[k]
+    return 0.0
+
+
+def seq_decl_words(e: SchemaEstimator, f: List[SchemaValue]) raises -> List[Float64]:
+    """A layer declaration's words (above) from its parameters' final values in its signature order: the explicit
+    size (when the class has one) checked as the method checks a count, the method's arguments admitted by the
+    method's own body, `inplace` taken as given."""
+    var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(e.kind)
+    var query = Int(_fixed_word(e, SEQ_DECL_W_QUERY))
+    var first = Int(_fixed_word(e, SEQ_DECL_W_FIRST))
+    var last = Int(_fixed_word(e, SEQ_DECL_W_LAST))
+    var size = Int(_fixed_word(e, SEQ_DECL_W_SIZE))
+    w[SEQ_DECL_W_QUERY] = Float64(query)
+    w[SEQ_DECL_W_FIRST] = Float64(first)
+    w[SEQ_DECL_W_LAST] = Float64(last)
+    w[SEQ_DECL_W_SIZE] = Float64(size)
+    if first + last > len(f):
+        raise Error("RuntimeError: mojolearn core: " + e.name + " packs fewer values than its fixed words name")
+    if first == 1 and f[0].kind != SCHEMA_VALUE_NONE:
+        w[1] = 1.0
+        w[2] = Float64(_pos(f[0], seq_decl_size_name(size), 1))
+    var args = List[SchemaValue](capacity=len(f) - first - last)
+    for k in range(first, len(f) - last):  # small-loop(the method's arguments)
+        args.append(f[k].copy())
+    var method = seq_layer_method_of_query(query)
+    var record = seq_layer_words(method, args)
+    if len(record) > SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "'s layer form is longer than a declaration holds")
+    for k in range(len(record)):  # small-loop(one layer's form words)
+        w[SEQ_SPEC_RECORD + k] = record[k]
+    return w^
+
+
+def sequential_decl_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                         validate: Bool) raises:
+    """A layer declaration's admission and words (above), on its first parameter. Once per construction."""
+    try:
+        var w = seq_decl_words(e, finals)
+        for k in range(len(w)):  # small-loop(the declaration's words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+def seq_decl_form(w: List[Float64], at: Int) raises -> List[Float64]:
+    """The form words a declaration's words (spec word k at w[at + k]) append: the method's form its construction
+    admitted, or, for a layer without arguments (nothing was packed: no parameter carried the hook), the method's own
+    words with no arguments (`seq_layer_words` of an empty list, the bare record)."""
+    if w[at + SEQ_SPEC_RECORD] != 0.0:
+        var form = List[Float64](capacity=SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD)
+        for k in range(SEQ_SPEC_RECORD, SEQ_DECL_W_QUERY):  # small-loop(one layer's form words)
+            form.append(w[at + k])
+        return form^
+    return seq_layer_words(seq_layer_method_of_query(Int(w[at + SEQ_DECL_W_QUERY])), List[SchemaValue]())
+
+
 def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
     """A specification's words (above) from its parameters' final values in its class's signature order (the
     door's `_sequential_layer_spec`, its checks in its order and words)."""
@@ -1943,9 +2275,10 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
         ref size = supplied[0]
         var sequence = _seq_like(size)
         var three = sequence and len(_items(size).values) == 3
-        if three or (supplied[2].kind == SCHEMA_VALUE_TEXT and supplied[2].text == "trilinear"):
-            method = "upsample3d"
-        elif not sequence:
+        # (lane w685: upsample builds the 3-D record itself for a size or scale_factor triple or 'trilinear', the
+        # call stating its rank (`_upsample`; was the method upsample3d); a scalar call is chosen by the input's rank)
+        var trilinear = supplied[2].kind == SCHEMA_VALUE_TEXT and supplied[2].text == "trilinear"
+        if not three and not trilinear and not sequence and not _seq_like(supplied[1]):
             by_rank = True
     elif kind != SEQ_SPEC_AFNO2D:
         w[1] = 1.0
@@ -1956,8 +2289,9 @@ def seq_spec_words(kind: Int, f: List[SchemaValue]) raises -> List[Float64]:
     if by_rank:
         w[3] = 1.0
         if schema_text_str(supplied[2]) == "nearest":
-            # the 3-D kind admits the options a volume will meet (the door :146-150)
-            var record3 = seq_layer_words("upsample3d", supplied)
+            # the 3-D kind admits the options a volume will meet (the door :146-150; lane w685: its body `_up3`, as
+            # the removed upsample3d ran it, the scale a number here)
+            var record3 = _up3(supplied, 0)
             for k in range(len(record3)):  # small-loop(one record's form words)
                 w[SEQ_SPEC_RECORD3 + k] = record3[k]
     return w^
@@ -1991,12 +2325,258 @@ def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             return
         if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
             raise Error("ValueError: kind must name a supported Sequential layer")
-        ref spec = v.nested[0].words
-        if len(spec) != SEQ_SPEC_WORDS or Int(spec[0]) < SEQ_SPEC_CONV3D or Int(spec[0]) > SEQ_SPEC_AFNO2D:
-            raise Error("ValueError: kind must name a supported Sequential layer")
-        schema_word_put(words, 0, Float64(SEQ_FORM_SPEC))
-        for k in range(SEQ_SPEC_WORDS):  # small-loop(the specification's words)
-            schema_word_put(words, 1 + k, spec[k])
+        var w = seq_spec_form_words(v.nested[0])
+        for k in range(len(w)):  # small-loop(the specification's form words)
+            schema_word_put(words, k, w[k])
+    except error:
+        if validate:
+            raise error^
+
+
+# lane w640b (S4; AGENTS.md "No duplicates": one class per layer name): THE STANDALONE LAYERS AS DECLARATIONS.
+# nn.Conv2d, nn.Conv1d, nn.MaxPool2d / AvgPool2d / MaxPool1d / AvgPool1d, nn.BatchNorm2d / BatchNorm1d,
+# nn.AdaptiveAvgPool2d / AdaptiveMaxPool2d (x_cnn/nn_cnn_admit.mojo), nn.LayerNorm and nn.Embedding are standalone
+# layers (their own forward, backward and state_dict) AND, given to Sequential(*layers) or Sequential.append, the
+# declaration of the Sequential layer of the same operation, as torch's one nn.Conv2d is both. No second class: their
+# construction words (THE NEW WORDS of x_cnn/nn_cnn_admit.mojo's module note; LayerNorm's eps 1, elementwise_affine
+# 2, bias 3, rank 4, dims 5..; Embedding's num_embeddings 1, embedding_dim 2, padding_idx given 3, plan 5, weight
+# 6-8) are read here into the layer method's arguments and admitted by the method's own body (`seq_layer_words`),
+# so the model is the one the builder method and a generated declaration make. A setting Sequential's layer does not
+# serve is refused in words naming what it takes. The standalone layer's own weights are not carried: Sequential
+# initialises its layers at build from the model's seed, as for every declaration (trained weights:
+# Sequential.load_state_dict). Once per layer given, at construction; never in a fit.
+comptime SEQ_STANDALONE_CONV2D = 0         # x_cnn/nn_cnn_admit.mojo NN_CNN_CONV2D
+comptime SEQ_STANDALONE_CONV1D = 1
+comptime SEQ_STANDALONE_MAXPOOL2D = 2
+comptime SEQ_STANDALONE_AVGPOOL2D = 3
+comptime SEQ_STANDALONE_MAXPOOL1D = 4
+comptime SEQ_STANDALONE_AVGPOOL1D = 5
+comptime SEQ_STANDALONE_BATCHNORM2D = 6
+comptime SEQ_STANDALONE_BATCHNORM1D = 7
+comptime SEQ_STANDALONE_ADAPTIVE_AVG2D = 9
+comptime SEQ_STANDALONE_ADAPTIVE_MAX2D = 10
+comptime SEQ_STANDALONE_LAYER_NORM = 14    # core/schema/nn_layers.json LayerNorm
+comptime SEQ_STANDALONE_EMBEDDING = 16     # core/schema/nn_graph_layers.json Embedding
+#: the kind word of a standalone layer's declaration words (the generator gives classes SEQ_DECL_FIRST ..
+#: SEQ_DECL_LAST - 1: tools/ops/gen_member_schema.py DECLARATION_KIND_LAST)
+comptime SEQ_DECL_STANDALONE = SEQ_DECL_LAST
+comptime SEQ_STANDALONE_LAYER_FAMILY = 64  # core/member_families.mojo MEMBER_FAMILY_NN_LAYER
+
+
+def _v_int_pair(a: Int, b: Int) -> SchemaValue:
+    """A tuple of two ints (an INTEGERS value: Python's (a, b))."""
+    var items: List[Float64] = [Float64(a), Float64(b)]
+    var v = SchemaValue(items^)
+    v.exact = [Int64(a), Int64(b)]
+    return v^
+
+
+def _standalone_refused(cls: String, text: String) -> Error:
+    return Error("ValueError: " + cls + " in a Sequential: " + text)
+
+
+def _standalone_same(a: Int, b: Int, what: String, cls: String) raises -> Int:
+    """One value of a (height, width) pair whose two values must agree (Sequential's 2-D layers take one)."""
+    if a != b:
+        raise _standalone_refused(cls, what + " must be the same on both axes (Sequential's layer takes one "
+            + what + "; give an integer)")
+    return a
+
+
+def seq_is_standalone_layer(family: Int, kind: Int) -> Bool:
+    """Whether a nested state of `family` / `kind` is a standalone layer Sequential reads as a declaration."""
+    if family != SEQ_STANDALONE_LAYER_FAMILY:
+        return False
+    return ((kind >= SEQ_STANDALONE_CONV2D and kind <= SEQ_STANDALONE_BATCHNORM1D)
+            or kind == SEQ_STANDALONE_ADAPTIVE_AVG2D or kind == SEQ_STANDALONE_ADAPTIVE_MAX2D
+            or kind == SEQ_STANDALONE_LAYER_NORM or kind == SEQ_STANDALONE_EMBEDDING)
+
+
+def seq_standalone_decl_words(kind: Int, s: List[Float64], cls: String) raises -> List[Float64]:
+    """A standalone layer's declaration words (the note above): its construction words `s` read into the arguments
+    of its Sequential layer method, admitted by that method's body, with the explicit size it carries (in_channels,
+    LayerNorm's normalized_shape) checked as a declaration's. Once per layer given."""
+    var need = 3
+    if kind <= SEQ_STANDALONE_CONV1D:
+        need = 20
+    elif kind <= SEQ_STANDALONE_AVGPOOL1D:
+        need = 12
+    elif kind <= SEQ_STANDALONE_BATCHNORM1D:
+        need = 7
+    elif kind == SEQ_STANDALONE_LAYER_NORM:
+        need = 6
+    elif kind == SEQ_STANDALONE_EMBEDDING:
+        need = 9
+    if len(s) < need:
+        raise Error("RuntimeError: mojolearn core: " + cls + "'s construction words are shorter than its layer's")
+    var method: String
+    var args = List[SchemaValue]()
+    var size_code = SEQ_DECL_SIZE_NONE
+    var size = 0
+    if kind == SEQ_STANDALONE_CONV2D or kind == SEQ_STANDALONE_CONV1D:
+        var one = kind == SEQ_STANDALONE_CONV1D
+        method = String("conv1d") if one else String("conv2d")
+        var k = Int(s[4]) if one else _standalone_same(Int(s[3]), Int(s[4]), "kernel_size", cls)
+        var st = Int(s[6]) if one else _standalone_same(Int(s[5]), Int(s[6]), "stride", cls)
+        var dl = Int(s[12]) if one else _standalone_same(Int(s[11]), Int(s[12]), "dilation", cls)
+        if Int(s[15]) != 0:
+            raise _standalone_refused(cls, "padding_mode must be 'zeros' (Sequential's convolutions pad with zeros)")
+        var form = Int(s[19])
+        args.append(_v_int(Int(s[2])))
+        args.append(_v_int(k))
+        args.append(_v_int(st))
+        if form == 1:
+            args.append(_v_text(String("same")))
+        elif form == 2:
+            args.append(_v_text(String("valid")))
+        else:
+            var left = Int(s[9])
+            if Int(s[10]) != left or (not one and (Int(s[7]) != left or Int(s[8]) != left)):
+                raise _standalone_refused(cls, "padding must be the same on every side (Sequential's layer takes "
+                    + "one padding; give an integer)")
+            args.append(_v_int(left))
+        args.append(_v_int(dl))
+        args.append(_v_int(Int(s[13])))
+        args.append(_v_bool(s[14] != 0.0))
+        args.append(_v_text(String("zeros")))
+        size_code = SEQ_DECL_SIZE_IN_CHANNELS
+        size = Int(s[1])
+    elif kind <= SEQ_STANDALONE_AVGPOOL1D:
+        var one = kind == SEQ_STANDALONE_MAXPOOL1D or kind == SEQ_STANDALONE_AVGPOOL1D
+        var maxed = kind == SEQ_STANDALONE_MAXPOOL2D or kind == SEQ_STANDALONE_MAXPOOL1D
+        method = String("max_pool") if maxed else String("avg_pool")
+        method += String("1d") if one else String("2d")
+        if s[9] != 0.0:
+            raise _standalone_refused(cls, "ceil_mode must be False (Sequential's pools floor the output size)")
+        if (Int(s[8]) if one else _standalone_same(Int(s[7]), Int(s[8]), "dilation", cls)) != 1:
+            raise _standalone_refused(cls, "dilation must be 1 (Sequential's pools take adjacent windows)")
+        if kind == SEQ_STANDALONE_AVGPOOL2D and Int(s[11]) != 0:
+            raise _standalone_refused(cls, "divisor_override must be None (Sequential's pool divides by the window)")
+        var k = Int(s[2]) if one else _standalone_same(Int(s[1]), Int(s[2]), "kernel_size", cls)
+        var st = Int(s[4]) if one else _standalone_same(Int(s[3]), Int(s[4]), "stride", cls)
+        args.append(_v_int(k))
+        args.append(_v_int(st))
+        if one:
+            if kind == SEQ_STANDALONE_AVGPOOL1D and Int(s[6]) != 0 and s[10] == 0.0:
+                raise _standalone_refused(cls, "count_include_pad must be True with padding (Sequential's average "
+                    + "pool counts the zero padding, as torch's default)")
+            args.append(_v_int(Int(s[6])))
+        elif Int(s[5]) != 0 or Int(s[6]) != 0:
+            raise _standalone_refused(cls, "padding must be 0 (Sequential's 2-D pools take no padding: put a "
+                + "nn.ZeroPad2d before the pool)")
+    elif kind == SEQ_STANDALONE_BATCHNORM2D or kind == SEQ_STANDALONE_BATCHNORM1D:
+        method = String("batch_norm2d") if kind == SEQ_STANDALONE_BATCHNORM2D else String("batch_norm1d")
+        if s[4] != 0.0:
+            raise _standalone_refused(cls, "momentum=None (a cumulative average) is not served: give a momentum in "
+                + "[0, 1]")
+        args.append(_v_int(Int(s[1])))
+        args.append(_v_float(s[2]))
+        args.append(_v_float(s[3]))
+        args.append(_v_bool(s[5] != 0.0))
+        args.append(_v_bool(s[6] != 0.0))
+    elif kind == SEQ_STANDALONE_ADAPTIVE_AVG2D or kind == SEQ_STANDALONE_ADAPTIVE_MAX2D:
+        method = String("adaptive_avg_pool2d") if kind == SEQ_STANDALONE_ADAPTIVE_AVG2D else String(
+            "adaptive_max_pool2d")
+        args.append(_v_int_pair(Int(s[1]), Int(s[2])))
+    elif kind == SEQ_STANDALONE_LAYER_NORM:
+        method = String("layer_norm")
+        if Int(s[4]) != 1:
+            raise _standalone_refused(cls, "normalized_shape must be one integer (Sequential's layer_norm "
+                + "normalizes the last axis)")
+        if s[2] == 0.0 or s[3] == 0.0:
+            raise _standalone_refused(cls, "elementwise_affine and bias must be True (Sequential's layer_norm learns "
+                + "a scale and a shift)")
+        args.append(_v_float(s[1]))
+        size_code = SEQ_DECL_SIZE_NORMALIZED
+        size = Int(s[5])
+    else:
+        method = String("embedding")
+        if s[3] != 0.0:
+            raise _standalone_refused(cls, "padding_idx must be None (Sequential's embedding has no padding row)")
+        if Int(s[5]) != 2:
+            raise _standalone_refused(cls, "plan must be 'auto' (Sequential's embedding chooses its own)")
+        if s[6] != 0.0 or s[7] != 0.0 or s[8] != 0.0:
+            raise _standalone_refused(cls, "a given weight is not carried (Sequential initialises its layers when "
+                + "it is built): load the table with Sequential.load_state_dict")
+        args.append(_v_int(Int(s[1])))
+        args.append(_v_int(Int(s[2])))
+    var w = List[Float64](length=SEQ_SPEC_WORDS, fill=0.0)
+    w[0] = Float64(SEQ_DECL_STANDALONE)
+    w[SEQ_DECL_W_QUERY] = Float64(seq_layer_query_of_method(method))
+    w[SEQ_DECL_W_SIZE] = Float64(size_code)
+    if size_code != SEQ_DECL_SIZE_NONE:
+        w[1] = 1.0
+        w[2] = Float64(size)
+    var record = seq_layer_words(method, args)
+    if len(record) > SEQ_DECL_W_QUERY - SEQ_SPEC_RECORD:
+        raise Error("RuntimeError: mojolearn core: " + cls + "'s layer form is longer than a declaration holds")
+    for k in range(len(record)):  # small-loop(one layer's form words)
+        w[SEQ_SPEC_RECORD + k] = record[k]
+    return w^
+
+
+def seq_is_spec_words(spec: List[Float64]) -> Bool:
+    """Whether `spec` are a layer specification's or a layer declaration's words (their count and kind word)."""
+    if len(spec) != SEQ_SPEC_WORDS:
+        return False
+    var kind = Int(spec[0])
+    return (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind)
+
+
+def seq_spec_form_words(n: SchemaNested) raises -> List[Float64]:
+    """The SEQ_FORM_SPEC words ([7, the 26 words]) Sequential.append and Sequential(*layers) append for a nested
+    layer object: a specification's or declaration's words, a standalone layer's read as its declaration (lane
+    w640b: `seq_standalone_decl_words`); a nested object that is none of these is refused in the words every language
+    shows (a framework's own module, a model with a Python forward, is never run). Once per layer."""
+    ref name = n.name
+    if seq_is_standalone_layer(n.family, n.kind):
+        var d = seq_standalone_decl_words(n.kind, n.words, name)
+        var f = List[Float64](capacity=1 + SEQ_SPEC_WORDS)
+        f.append(Float64(SEQ_FORM_SPEC))
+        for k in range(SEQ_SPEC_WORDS):  # small-loop(the declaration's words)
+            f.append(d[k])
+        return f^
+    ref spec = n.words
+    if not seq_is_spec_words(spec):
+        if name == "Sequential":
+            raise Error("TypeError: a Sequential is not a layer of another Sequential here: give its layers in order, "
+                + "or nest it with residual_block(body) or parallel(*branches)")
+        raise Error("TypeError: " + (name if name.byte_length() > 0 else String("the object")) + " is not a "
+            + "Mojolearn layer (mojolearn.nn); a module with its own Python forward is not run: export the model with "
+            + "torch.onnx.export and load it with mojolearn.import_model")
+    var w = List[Float64](capacity=1 + SEQ_SPEC_WORDS)
+    w.append(Float64(SEQ_FORM_SPEC))
+    for k in range(SEQ_SPEC_WORDS):  # small-loop(the specification's words)
+        w.append(spec[k])
+    return w^
+
+
+#: Sequential(*layers)'s words after the input_shape's (lane w640, S4): NEW word SEQ_NEW_LAYERS_AT holds the layer
+#: count, then each layer's SEQ_FORM_SPEC words (1 + SEQ_SPEC_WORDS) in order (sequence/sequential_member.mojo `_new`)
+comptime SEQ_NEW_LAYERS_AT = 8
+comptime SEQ_NEW_LAYER_WORDS = 1 + SEQ_SPEC_WORDS
+
+
+def sequential_layers_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                           validate: Bool) raises:
+    """Sequential(*layers) (PyTorch's nn.Sequential(*modules), lane w640 S4): each layer object's words, in order,
+    after the input_shape's words (SEQ_NEW_LAYERS_AT). No layer: nothing is packed (the words of before). Once per
+    construction."""
+    try:
+        ref v = finals[at]
+        if v.kind == SCHEMA_VALUE_NONE:
+            return
+        if v.kind != SCHEMA_VALUE_ESTIMATOR_LIST and v.kind != SCHEMA_VALUE_ESTIMATOR:
+            raise Error("TypeError: Sequential takes Mojolearn layers (mojolearn.nn) as its positional arguments")
+        if len(v.nested) == 0:
+            return
+        schema_word_put(words, SEQ_NEW_LAYERS_AT, Float64(len(v.nested)))
+        var at_word = SEQ_NEW_LAYERS_AT + 1
+        for i in range(len(v.nested)):  # driver-loop: over the declared layers (model structure, once per model)
+            var w = seq_spec_form_words(v.nested[i])
+            for k in range(len(w)):  # small-loop(one layer's form words)
+                schema_word_put(words, at_word + k, w[k])
+            at_word += SEQ_NEW_LAYER_WORDS
     except error:
         if validate:
             raise error^
@@ -2142,7 +2722,7 @@ def layer_norm_shape_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Sequential.from_checkpoint / Sequential.load (lane NN2a2; grammar C56 named constructors of family 63): the path's
+# Sequential.load (lane NN2a2; grammar C56 named constructor of family 63; lane w685: from_checkpoint removed): the path's
 # UTF-8 bytes as the Sequential member's NEW words of the checkpoint form, [0] 3 (fixed), [1] the byte count, [2 ..]
 # the bytes eight a word (core/cluster_member_words.mojo `member_words_append_text`); the member reads the file with
 # the core's one reader (sequence/sequential_member.mojo `_new`).

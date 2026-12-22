@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2116,3 +2116,3 @@
+             ints.append(1)
+-            ints.append(a.integer(1, "start_dim"))
++            ints.append(1)  # SABOTAGE coverage-c-session-flatten-start-one (lane w642, N5): flatten keeps the first axis, the start=1 of before (every column)
+             ints.append(a.integer(2, "end_dim"))

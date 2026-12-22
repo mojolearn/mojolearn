@@ -45,9 +45,12 @@ THE NAME RULE (one rule, collisions refused in words):
   - a name defined in the package itself (an estimator, a module, a top-level function or constant) that Julia's Base
     exports (JULIA_BASE_NAMES, a fixed list documented below) is REFUSED by the generator: not offered, listed with
     its reason, so `using Mojolearn` never shadows Base and the package never fails to load on a name its runtime
-    already took from Base. A METHOD of such a name (a splitter's `split`) extends Base's function for the estimator's
-    type instead (`Base.split(model::KFold, X)`: shadows nothing). A function or constant inside a public module's
-    submodule shadows nothing outside it and keeps its name;
+    already took from Base. A METHOD of such a name (a splitter's `split`), and a named constructor of one
+    (Checkpoint.open: `Base.open(::Type{Checkpoint}; ...)`), extends Base's function for the estimator's type instead
+    (`Base.split(model::KFold, X)`: shadows nothing). A function or constant inside a public module's submodule shadows
+    nothing outside it and keeps its name; a TOP-LEVEL function of such a name (cumsum, cumprod) is defined in the
+    package unexported and called qualified (`Mojolearn.cumsum(x)`), so it too shadows nothing (lane w620b: they were
+    left out, and every function of the schema exists in every language);
   - a name that collides with another generated or runtime name is refused the same way (rule zero: listed in the
     generated file's header with its reason, never silently dropped or renamed). `identifiers(plans)` answers every
     name written, for the generator's name check (tools/ops/check_adapter_names.py).
@@ -71,6 +74,7 @@ from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
+from adapter_templates import cross_language
 
 LANG = "julia"
 PKG = "julia/Mojolearn.jl"
@@ -160,7 +164,10 @@ MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "stat
 PROTOCOLS = {"len": ("Base.length", "_protocol_length"), "iter": ("Base.iterate", "_protocol_iterate"),
              "getitem": ("Base.getindex", "_protocol_getindex"), "call": ("(model)", "_apply"),
              # audit doors-data D (WaveletPacket's node edit): Python's __setitem__ as Julia's `model[key] = value`
-             "setitem": ("Base.setindex!", "_apply")}
+             "setitem": ("Base.setindex!", "_apply"),
+             # lane w646 (method parity; was LEFT "protocol contains has no Julia form", 3 classes): Python's
+             # __contains__ (`name in checkpoint`) as Julia's `name in model` (Base.in of our own type)
+             "contains": ("Base.in", "_call_rich")}
 #: the Base functions the runtime extends for every model (src/runtime.jl: close, show, getproperty, propertynames,
 #: broadcastable, deepcopy_internal) and those a protocol method generates (PROTOCOLS, firstindex / lastindex): a Python
 #: method of one of these names is not offered (it would replace the runtime's method for its type)
@@ -175,7 +182,11 @@ JULIA_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: rule asks for an admit method); its fit by `julia_method_reason`
 JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 #: the buffer runtime's rule (plan.buffer_method_reason) as Julia's: the inputs it passes, its name in the words
-JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
+#: audit w660a (method parity; was LEFT "an output of dtype C64 has no Julia array form here": RealSHT.__call__,
+#: RealVectorSHT.__call__): the rows dtypes the runtime writes, BUFFER_ROW_DTYPES and C64, which `_apply`'s presented
+#: form already allocates as the core presents it (src/runtime.jl `_formed_call` -> `_form_x_array` / `_form_array`
+#: with `_io_type(_DTYPE_C64)` = ComplexF32, one buffer, the core writing it); no runtime change, no other method's form
+JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia", "row_dtypes": plan.BUFFER_ROW_DTYPES + ("C64",)}
 #: (adapters4, difference 4: a fit's keyword arrays' dtypes are the plan's, plan.KEYWORD_ARRAY_DTYPES: every core real
 #: taken as given, the core casts once; the same block in MATLAB)
 #: (the value forms of the keyword inputs are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7)
@@ -234,9 +245,12 @@ def method_name(m):
 
 def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
-    :core), or :self for the model from an operation that is not a fit (`self_call`)."""
+    :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
+    operation that is not SCORE (`scalar_call`, lane w660)."""
     mp = _plan_of(m)
-    return ":self" if self_call(mp) else ":" + mp["route"]
+    if self_call(mp):
+        return ":self"
+    return ":scalar" if scalar_call(mp) else ":" + mp["route"]
 
 
 def keyword(name):
@@ -402,6 +416,8 @@ def julia_method_reason(m):
         # thin6-g2b: the model from an operation that is not a fit (Sequential.add and its layer verbs, a module's
         # load_state_dict) is `_apply`'s :self call: the call, then the model (src/runtime.jl `_apply`)
         return None
+    # (lane w660: one number from an operation that is not SCORE, which the buffer rule no longer leaves out, is
+    # `_apply`'s :scalar call, `scalar_call`)
     return reason
 
 
@@ -410,6 +426,14 @@ def self_call(mp):
     output form "self", its op neither FIT nor PARTIAL_FIT, not rich, the core route."""
     return (mp["output_form"] == "self" and mp["op"] not in ("FIT", "PARTIAL_FIT") and not mp["rich"]
             and mp["route"] == "core")
+
+
+def scalar_call(mp):
+    """True for a method the runtime answers as one number from an operation that is not SCORE (call form :scalar, lane
+    w660): its output form "scalar", its op not SCORE, not rich, the core route: exactly the methods
+    plan.buffer_method_reason left out before lane w660 as "one number from an operation that is not SCORE", so no
+    method offered before changes form. A SCORE keeps :core (its value word, no RESULT asked)."""
+    return (mp["output_form"] == "scalar" and mp["op"] != "SCORE" and not mp["rich"] and mp["route"] == "core")
 
 
 def rows_of_three(mp):
@@ -517,14 +541,18 @@ def rich_literal(m, keyword_arrays=False):
     aliases = dict(m["input_aliases"])
     # (adapters4, difference 2: the unused names' slots, a value given there dropped)
     unused = m["rich_unused"] if order is m["rich_positional_order"] else []
+    # lane w667 (task O, plan "holds"): the arrays the call adds to the model's held ones (add_param_group)
+    holds = [a["name"] for a in block if a.get("holds")]
     tail = []
-    if held or held_by or unused:
+    if held or held_by or unused or holds:
         tail.append(jl_strings(held))
-    if held_by or unused:
+    if held_by or unused or holds:
         tail.append("Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                           for k, v in held_by))
-    if unused:
+    if unused or holds:
         tail.append(jl_strings(unused))
+    if holds:
+        tail.append(jl_strings(holds))
     return "_Rich(%s, Tuple{String,Bool,Bool,Bool}[%s], %s, Tuple{String,Symbol,String,Bool}[%s], :%s, " \
            "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
@@ -563,11 +591,11 @@ def julia_offered(plans):
             # generic `from_files(::Type{BpeTokenizer}; ...)` (`named_constructor`); its Julia name by the name
             # rule (named_core: the core's)
             ctor = identifier(named[1], "method")
-            try:
-                base_refusal(ctor, "the constructor")
-            except Refused as why:
-                left.append((e["name"], None, "Julia: %s" % why))
-                continue
+            # lane w620b (a parity defect: Checkpoint.open was LEFT, "a name Julia's Base exports"): a named
+            # constructor of a Base name EXTENDS Base's function for the class's own type, the form a method of a Base
+            # name takes (`Base.split(model::KFold, X)`): `Base.open(::Type{Checkpoint}; ...)` shadows nothing and
+            # `open(Checkpoint; path = ...)` reaches it; no generic of the package's own and no export
+            base_ctor = ctor in JULIA_BASE_NAMES
             # (audit: two entries of one class and one constructor name would define one `ctor(::Type{cls}; ...)`
             # twice: precompilation refuses the module; generation fails here instead)
             if (named[0], ctor) in named_seen:
@@ -575,7 +603,7 @@ def julia_offered(plans):
                                  % (named_seen[(named[0], ctor)], e["name"], ctor, named[0]))
             named_seen[(named[0], ctor)] = e["name"]
             out.append(dict(e, julia_name=None, named_ctor=(named[0], ctor), named_core=named[1],
-                            offered_methods=[], offered_attributes=[]))
+                            julia_base_ctor=base_ctor, offered_methods=[], offered_attributes=[]))
             continue
         try:
             base_refusal(jname, "the estimator")
@@ -620,10 +648,25 @@ def julia_offered(plans):
                 # lane ADAPTER-FIX: a package-level constant of the name holds a value; its generic could not be defined
                 left.append((e["name"], m["name"], "Julia: the name %s is a top-level constant's" % name))
                 continue
+            if name in SUBMODULE_NAMES:
+                # lane w640b (Sequential.eval, PyTorch's module mode): every Julia module binds its own `eval`, so
+                # `eval(model)` in the caller's module is that module's eval (it would return the model, silently, with
+                # no mode change) whether we extend Base.eval or Mojolearn.eval; refused as the rule above refuses a
+                # function or constant of these names, naming the same call (`train` with mode false)
+                left.append((e["name"], m["name"], "Julia: every module binds %s; call train(model, false) (the same "
+                             "call)" % name))
+                continue
             if name in JULIA_BASE_NAMES:
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
                 # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
                 # reads as Julia's own
+                if name == "close" and not m.get("inputs"):
+                    # lane w646 (method parity; was LEFT "Base.close is the runtime's for every model", 11 classes):
+                    # Python's close() (a session's, a file's, a stream's) extends Base.close for THIS class only
+                    # (dispatch on our own type, no piracy): the core's close method, then the runtime's free that
+                    # every model's close does (src/runtime.jl `_close_with!`), so close(model) still frees it
+                    keep.append(dict(m, julia_close=True, julia_hidden=True))
+                    continue
                 if name in RUNTIME_BASE_METHODS or name in PROTOCOL_BASE_METHODS:
                     # audit-a3-julia F4: the runtime (or a protocol) already extends this Base function for every model;
                     # a method of that name would replace it for this type (close(model) would no longer free it)
@@ -672,10 +715,11 @@ def julia_offered(plans):
         for a in e["attributes"]:
             if a.get("c_pending"):
                 left.append((e["name"], a["name"], "C path: %s" % a["c_pending"]))
-            elif a.get("result"):
-                # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-                left.append((e["name"], a["name"], "a RESULT attribute (mojolearn_estimator_result): no Julia "
-                                                   "reader of its fields here yet"))
+            # (lane w646, method parity: a meta-estimator's RESULT attribute, LEFT since lane GENFIX3 as "no Julia
+            # reader of its fields here yet", is offered: `attribute(model, :name)` / `model.name` reads it through
+            # src/runtime.jl `_present`, the one mojolearn_estimator_present_read every attribute takes, as R's
+            # `attribute()` reads it: a RESULT form the nested value of its fields by name (`_result_value`), a state
+            # form the new models (`_wrap_states`). No runtime change; nothing added to any other attribute's read)
             elif a["name"] in MODEL_FIELDS:
                 left.append((e["name"], a["name"], "Julia: a field of the model struct has this name; read it with "
                                                    "attribute(model, :%s)" % a["name"]))
@@ -703,10 +747,14 @@ def julia_functions(plans):
             continue
         # the name rule (names.ident): a class-scoped function `Class.method` is `Class_method`, a reserved word takes "_"
         jname = identifier(f["name"], "function")
+        # lane w620b (a parity defect: cumsum and cumprod were LEFT, "a name Julia's Base exports", so Julia offered
+        # them nowhere): a top-level function of a Base name is defined in the package UNEXPORTED, called qualified
+        # (`Mojolearn.cumsum(x)`, `ML.cumsum`), the form a submodule's function takes (`Mojolearn.linalg.inv`): `using
+        # Mojolearn` brings no such name in, so it shadows nothing; Base's own cumsum is untouched (nothing in the
+        # package calls a bare `cumsum`: the Session method is `Base.cumsum(model::Session, ...)`, qualified)
+        unexported = not f["module"] and jname in JULIA_BASE_NAMES
         try:
             module = module_name(f["module"], modules) if f["module"] else ""
-            if not f["module"]:
-                base_refusal(jname, "the top-level function")
             if not f["module"] and jname in RUNTIME_NAMES:
                 raise Refused("the name %s is the runtime's" % jname)
             if not f["module"] and jname in {m for m in modules.values() if isinstance(m, str)}:
@@ -735,7 +783,7 @@ def julia_functions(plans):
                              "reads no separate %s from Julia" % (a["part_of"], a["part_of"], a["name"])))
             # (BF16: an array of a BFloat16 eltype, Core.BFloat16 or BFloat16s.BFloat16, is passed as it is:
             # src/runtime.jl `_is_bf16`; a BF16 output is read converted to Float64, Base having no bfloat16 arithmetic)
-        out.append(dict(f, julia_module=module, julia_name=jname))
+        out.append(dict(f, julia_module=module, julia_name=jname, julia_unexported=unexported))
     return out, left
 
 
@@ -966,7 +1014,13 @@ def estimator_doc_parts(e):
     shown = []
     for p in e["params"]:
         shown.append(keyword(p["name"]))
-    lines = ["    %s(%s; %s)" % (jname, "data" if e.get("construct_input") == "data" else "", ", ".join(shown)), "",
+    lines = ["    %s(%s; %s)" % (jname, "data" if e.get("construct_input") == "data" else "", ", ".join(shown))]
+    vp = e.get("varargs_param")
+    if vp is not None and not e.get("construct_input") and not e.get("held"):
+        # lane w664: the varargs form's signature too (`varargs_lines`), the items positional
+        lines.append("    %s(%s...; %s)" % (jname, keyword(vp["name"]), ", ".join(
+            keyword(p["name"]) for p in e["params"] if p["name"] != vp["name"])))
+    lines += ["",
              " ".join([doc_line(e["doc"])] + renamed_doc(e["name"], "estimator")), "",
              "A keyword you do not pass keeps the default shown below; `nothing` is Python's None.", ""]
     if e.get("construct_input") == "data":
@@ -1050,6 +1104,43 @@ def unset_kws(params):
     return ["%s = _UNSET" % keyword(p["name"]) for p in params]
 
 
+def varargs_lines(e, T, jname):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`; Sequential's `layers`): the constructor
+    whose positional arguments are the list's items, `Sequential(Linear(; in_features = 4, out_features = 8), ReLU();
+    numeric_mode = "identical")`, Flux's Chain(...) idiom. It calls the keyword constructor with the items as ONE tuple
+    under the parameter's name, so the C call is the one `Sequential(; layers = [...])` makes (one estimator list of
+    handles, src/runtime.jl `_estimator_list`); nothing is read or copied here. At least one item: `Sequential()` stays
+    the keyword constructor alone (no second method of zero arguments). The items are declarations the core copies at
+    admission (autograd/sequential_admit.mojo sequential_layers_hook): temporaries are fine. Then, for a class whose
+    manifest states "sequence_of" (plan `sequence_of`: Sequential.layers), Base.length / Base.getindex over that
+    method's answer, Python's len(model) / model[i]. Every other class: no line (its text unchanged)."""
+    out = []
+    vp = e.get("varargs_param")
+    if vp is not None and not e.get("construct_input") and not e.get("held"):
+        k = keyword(vp["name"])
+        out.append("# %s(%s...; keywords...): the items are the positional arguments, sent as the one list `%s = "
+                   "(...)` sends; they are declarations the core copies at construction (temporaries are fine)"
+                   % (jname, k, k))
+        # (lane w664a: the list given by name too is refused, in the words every language's varargs form uses; was:
+        # the positional items silently replaced it)
+        out.append("(::Type{%s})(item_, %s...; kwargs...) = haskey(kwargs, :%s) ? throw(MojolearnError(:TypeError, "
+                   "%s)) : %s(; kwargs..., %s = (item_, %s...))" % (
+                       T, k, k, jl_string("TypeError: %s() got %s twice: as the arguments and by name; give them once"
+                                          % (e["name"], vp["name"])), jname, k, k))
+    seq = e.get("sequence_of")
+    m = next((m for m in e.get("offered_methods", ()) if m["name"] == seq and not m.get("julia_hidden")
+              and not m.get("protocol")), None) if seq else None
+    if m is not None:
+        if any(x.get("protocol") in ("len", "getitem") for x in e["offered_methods"]):
+            raise ValueError("julia_template: %s states sequence_of %s and a len / getitem protocol method: both would "
+                             "define Base.length / Base.getindex for its type" % (e["name"], seq))
+        g = ("Base." if m.get("julia_base") else "") + method_name(m)
+        out.append("# len(model) / model[i] of Python: over %s(model)'s answer (the core's), nothing counted here" % g)
+        out.append("Base.length(model::%s) = length(%s(model))" % (jname, g))
+        out.append("Base.getindex(model::%s, i::Integer) = %s(model)[i]" % (jname, g))
+    return out
+
+
 def constructor(e, rows=None, kw_docs=None):
     """The lines of one estimator. `rows` (estimators_jl: lane thin-g2, adapters-dedup PLAN Layer 2): a list that takes
     the estimator's ROW of the estimator table (src/runtime.jl `_define_estimators`) when its constructor is the plain
@@ -1075,6 +1166,7 @@ def constructor(e, rows=None, kw_docs=None):
         # adapters2, core-state row 28): the state and that fit on the data in ONE C call (mojolearn_estimator_new_with_
         # block's x; a Vector is described as rank 1, the core reads it as one signal)
         out.append("(::Type{%s})(data; %s) = _construct(%s, %s, kwargs; x = data, fits = true)" % (T, sig, T, given))
+    out += varargs_lines(e, T, jname)
     # lane W2-GEN: position parameters (feature 4), "compose" attributes, model files (feature 5). (thin6-g2: no
     # `_positions` of attributes: the core writes them in Julia's base, "none" -1, read as written.)
     pp =[p["name"] for p in e["params"] if p.get("positions")]
@@ -1214,8 +1306,10 @@ def named_constructor(e):
                         "," if len(e["params"]) == 1 else "") if e["params"] else "NamedTuple()"
     doc = ['"""', "    %s(%s; %s)" % (ctor, cls, ", ".join(keyword(p["name"]) for p in e["params"])), "",
            " ".join([doc_line(e["doc"])] + renamed_doc(e.get("named_core", ctor), "method")), '"""']
-    return ['\n'.join(doc), "%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s)" % (
-        ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]))]
+    # (lane w620b) a Base name (Checkpoint.open): Base's function extended for this class's own type (julia_offered)
+    where = "Base." if e.get("julia_base_ctor") else ""
+    return ['\n'.join(doc), "%s%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s)" % (
+        where, ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]))]
 
 
 def jl_strings(names):
@@ -1290,6 +1384,12 @@ def method_def(e, m, defs=None):
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       "; " + ", ".join(kws) if kws else "")]
+    if m.get("julia_close"):
+        # lane w646 (method parity): Base.close of THIS class: the core's close, then the model freed (`_close_with!`)
+        call = ("_call_rich(model, %s, (), pairs(NamedTuple()))" % slot if m["rich"] else
+                "_apply(model, %s, nothing, nothing, nothing, pairs(NamedTuple()))" % slot)
+        lines.append("Base.close(model::%s) = _close_with!(() -> %s, model)" % (e["julia_name"], call))
+        return lines
     if m.get("julia_hidden"):
         # (a construct_input estimator's fit: its constructor calls it; no fit! of its own)
         return lines
@@ -1313,6 +1413,17 @@ def method_def(e, m, defs=None):
             else:
                 lines.append("%s(%s, value, key) = (_apply(model, %s, nothing, nothing, nothing, pairs((%s = key, %s = "
                              "value))); model)" % (base, model, slot, keyword(ps[0]), keyword(ps[1])))
+            return lines
+        if m["protocol"] == "contains":
+            # lane w646 (method parity): Python's __contains__(key) as Julia's `key in model` (Base.in(key, model)): its
+            # one keyword the key as given, its one number answer true when nonzero
+            ps = [p["name"] for p in m.get("params", [])]
+            if len(ps) != 1:
+                raise ValueError("julia_template: %s.%s: __contains__ takes one keyword (its key), the manifest gives %d"
+                                 % (e["name"], m["name"], len(ps)))
+            call = ("_call_rich(model, %s, (key,), pairs(NamedTuple()))" % slot if m["rich"] else
+                    "_apply(model, %s, nothing, nothing, nothing, pairs((%s = key,)))" % (slot, keyword(ps[0])))
+            lines.append("%s(key, %s) = !iszero(%s)" % (base, model, call))
             return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))
@@ -1505,7 +1616,8 @@ def estimators_jl(plans):
     for e in estimators:
         if e.get("named_ctor"):
             cls, ctor = e["named_ctor"]
-            if ctor not in ctor_generics and ctor not in generics:
+            # (lane w620b: a Base name's constructor extends Base's function, `named_constructor`: no generic here)
+            if ctor not in ctor_generics and ctor not in generics and not e.get("julia_base_ctor"):
                 ctor_generics.append(ctor)
                 body += ['"""', "    %s(::Type{<:AbstractEstimator}; kwargs...)" % ctor, "",
                          "A named constructor of a Mojolearn class (Python's classmethod `<Class>.%s`)." % e.get(
@@ -1612,9 +1724,6 @@ def function_slot(f):
                                                                    for k, v in dst))
     # (thin3-g2, thin2-core row 18: no `follows`: the core sets an output's followed dtype,
     # mojolearn_function_output_dtypes in src/runtime.jl `_function_call`)
-    if f["by_key_outputs"]:
-        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
-        kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
     # (lane behind-c-b, E4: no `nested`: an output the core forms MOJOLEARN_CALL_FORM_RESULT with no field of its name is
     # read nested by the runtime, `_function_call`; no `texts` below: mojolearn_function_call_form forms text outputs)
     if f["sizes_outputs"]:
@@ -1683,7 +1792,9 @@ def function_text(f):
         return tree_function_text(f, slot, filled)
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
-    doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
+    # (lane w620b) an unexported Base name is shown as it is called: Mojolearn.cumsum(...)
+    doc = ["    %s%s(%s; %s)" % ("Mojolearn." if f.get("julia_unexported") else "", f["julia_name"],
+                                 ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
     for a in signature_arrays(f):
         doc.append("- `%s`: %s (%s)%s." % (a["name"], "a list of arrays" if a.get("list") else "an array",
                                            "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
@@ -1717,16 +1828,62 @@ def functions_jl(plans):
     top = [f for f in functions if not f["julia_module"]]
     for f in top:
         out += function_text(f)
-        out.append("export %s" % f["julia_name"])
+        if f.get("julia_unexported"):
+            # (lane w620b) a Base name: defined here, never exported, called as Mojolearn.<name> (julia_functions)
+            out.append("# not exported: Base exports %s; call it as Mojolearn.%s" % (f["julia_name"], f["julia_name"]))
+        else:
+            out.append("export %s" % f["julia_name"])
         out.append("")
+    frozen = plan.frozen_modules(functions)
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
         for f in functions:
             if f["julia_module"] == mod:
                 out += function_text(f)
+        for module, (_holds, fs) in frozen.items():
+            if fs[0]["julia_module"] == mod:
+                out += frozen_text(module, fs)
         out += ["end # @eval %s" % mod, ""]
     out += verify_jl(plans["verify"])
     return "\n".join(out).rstrip("\n") + "\n"
+
+
+def frozen_text(module, fs):
+    """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution in the
+    module's submodule, as Distributions.jl's users write a distribution object: `d = StatsNorm.Frozen(loc = 1.0,
+    scale = 2.0)`, then `StatsNorm.cdf(d, x)`. `Frozen` holds the arguments the module's functions take after their
+    own first one (the functions' own positional and keyword split and defaults); each method `name(d::Frozen, x)` is
+    the function form `name(x, d.args...; d.kwargs...)`: the same call, so the same answer, bit for bit. The inner
+    constructor's `Val(:held)` keeps Julia's default constructors away from the public one (a frozen beta's
+    `Frozen(a, b)` would otherwise replace the two-field default)."""
+    own_first = fs[0]["signature"][0]["name"]
+    positional, keywords = function_signature(fs[0])
+    # the method's own first argument is no held one (it is the function form's first positional array); the
+    # trailing kwargs... stays the function form's own
+    positional = positional[1:]
+    keywords = [k for k in keywords if k != "kwargs..."]
+    names = [n for n, form in fs[0]["signature_forms"] if form != "array" and n != own_first]
+    if len(names) != len(keywords) or positional != [keyword(n) for n, form in fs[0]["signature_forms"]
+                                                     if form == "array" and n != own_first]:
+        raise ValueError("%s: the frozen form's arguments do not follow the function form's" % module)
+    doc = ("    Frozen(%s; %s)\n\nThe frozen form of `%s` (scipy.stats' frozen distribution): it holds the arguments "
+           "and each method `f(d::Frozen, %s)` of this module is the function `f` called with them (the same call, "
+           "so the same answer, bit for bit). Methods: %s." % (
+               ", ".join(positional), ", ".join(names), module, fs[0]["signature"][0]["name"],
+               ", ".join(f["julia_name"] for f in fs)))
+    out = ['"""\n%s\n"""' % doc_text(doc),
+           "struct Frozen",
+           "    args::Tuple",
+           "    kwargs::NamedTuple",
+           "    Frozen(::Val{:held}, args::Tuple, kwargs::NamedTuple) = new(args, kwargs)",
+           "end",
+           "Frozen(%s; %s) = Frozen(Val(:held), %s, %s)" % (
+               ", ".join(positional), ", ".join(keywords), jl_tuple(positional), named_tuple(names)), ""]
+    for f in fs:
+        own = keyword(f["signature"][0]["name"])
+        out.append("%s(d::Frozen, %s) = %s(%s, d.args...; d.kwargs...)" % (
+            f["julia_name"], own, f["julia_name"], own))
+    return out + [""]
 
 
 def verify_jl(verify):
@@ -1851,6 +2008,9 @@ def identifiers(plans):
         yield ("package", "constant", f["path"], slot_of("_F_", f["path"]))
         for name, _form in f["signature_forms"]:
             yield ("call:%s" % f["path"], "keyword", name, keyword(name))
+    # lane w656 (T9): each frozen distribution's type in its module (`frozen_text`)
+    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+        yield ("module:%s" % fs[0]["julia_module"], "type", module, "Frozen")
     for c in constants:
         scope = "module:%s" % c["julia_module"] if c["julia_module"] else "package"
         yield (scope, "constant", c["name"], c["julia_name"])
@@ -1924,7 +2084,255 @@ def forms_typed_jl(plans):
         out += ["    @testset %s begin" % jl_string(c["name"]),
                 "        m = ML.%s(%s)" % (identifier(c["name"], "estimator"), "; " + ", ".join(kws) if kws else ""),
                 "        check(last_call(), %s)" % expect_jl(c["expect"]), "        close(m)", "    end"]
+    state_name = identifier(plan.FORMS_STATE_CLASS, "estimator")
+    for e in julia_offered(plans)[0]:
+        if (e.get("varargs_param") is None or e.get("construct_input") or e.get("held")
+                or not e.get("julia_name")):
+            continue   # (the condition `varargs_lines` writes the form under)
+        # lane w664 (the manifest's class-level "varargs", `varargs_lines`): the positional items make the SAME C call
+        # as the list keyword (one estimator list of the same two handles): the two records are equal
+        k = keyword(e["varargs_param"]["name"])
+        out += ["    @testset %s begin" % jl_string(e["name"] + " varargs"),
+                "        a_ = ML.%s(); b_ = ML.%s()" % (state_name, state_name),
+                "        m1 = ML.%s(; %s = [a_, b_]); listed = last_call()" % (e["julia_name"], k),
+                "        m2 = ML.%s(a_, b_); varied = last_call()" % e["julia_name"],
+                "        @test occursin(\"kind=ESTIMATOR_LIST\", listed)", "        @test varied == listed",
+                "        close(m1); close(m2); close(a_); close(b_)", "    end"]
     out += ["    close(state)", "end", ""]
+    return "\n".join(out)
+
+
+JL_ELEM = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64"}
+
+
+def _jl_array(dtype, shape, data):
+    """A case array as Julia holds it: a Vector, or a rows x cols Matrix (the row-major data laid out column-major once,
+    values unchanged; the adapter hands it to the core row-major)."""
+    items = "%s[%s]" % (JL_ELEM[dtype], ", ".join(str(int(v)) if dtype in ("I32", "I64") else repr(float(v))
+                                                    for v in data))
+    if len(shape) == 1:
+        return items
+    if len(shape) >= 3:
+        # (lane w620c) a rank-3 X, rows x steps x features: the row-major data reshaped in reverse order and its axes
+        # reversed, so X[i, j, k] is the case's element (i, j, k); the adapter hands it as one rank-3 descriptor;
+        # (lane w651) any rank above 2 the same way (the reversed extents filled, the axes reversed)
+        n = len(shape)
+        return "permutedims(reshape(%s, %s), (%s))" % (items, ", ".join("%d" % s for s in reversed(shape)),
+                                                       ", ".join(str(k) for k in range(n, 0, -1)))
+    return "permutedims(reshape(%s, %d, %d))" % (items, shape[1], shape[0])
+
+
+def _xl_states_jl(plans, offered, by_path, methods):
+    """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Julia runner, as a
+    Julia user writes them: `data = ML.SingleCellData()`, `set(data, X; slot = "X", key = "")`, the generated
+    write_h5ad / `back = ML.adapters.h5ad.read_h5ad(; path = p)` (the container it returns), `get(back; slot, key).data`;
+    `program = ML.import_model(; source = ...)`, `run(program; arrays = Dict(name => x))` and the first item of its per-output
+    list. The names are the ones this template offers (julia_offered, julia_functions); the h5ad file goes in a
+    directory the runner makes (mktempdir) and removes."""
+    states = cross_language.state_cases(plans)
+    out = []
+
+    def where(path):
+        f = by_path[path]
+        return "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+
+    for c in states:
+        out.append("    # %s" % c["case"])
+        if c["form"] == "h5ad":
+            e = offered.get("SingleCellData")
+            if e is None or not e.get("julia_name") or any(p not in by_path for p in (
+                    "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad", "adapters.single_cell.run")):
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no SingleCellData, write_h5ad, "
+                                                       "read_h5ad or adapters.single_cell.run"))
+                continue
+            set_, get_ = (method_name(methods["SingleCellData"][n]) for n in ("set", "get"))
+            parts = c["elements"]
+            out += ["    let", "        RUN[] += 1", "        dir = mktempdir()", "        back = nothing",
+                    "        try", "            data = ML.%s()" % e["julia_name"]]
+            for slot, key, dtype, rows, cols, data, _part in parts:
+                # (lane w669) the text element is Julia's own Vector{String} (the adapter packs it once as a TEXT array)
+                given = ("String[%s]" % ", ".join(jl_string(v) for v in data) if dtype == cross_language.TEXT_DTYPE
+                         else _jl_array(dtype, (rows, cols), data))
+                out.append("            ML.%s(data, %s; slot = %s, key = %s)" % (
+                    set_, given, jl_string(slot), jl_string(key)))
+            # (lane w657a) one workflow step run by the core on the container; `function` is a Julia keyword, so the
+            # generated signature names it var"function"
+            out += ["            %s(; var\"function\" = %s, arguments = %s, container = data)" % (
+                        where("adapters.single_cell.run"), jl_string(c["step"]["function"]),
+                        jl_string(c["step"]["arguments"])),
+                    "            path = joinpath(dir, %s)" % jl_string(c["file"]),
+                    "            %s(; filepath = path, adata = data)" % where("adapters.h5ad.write_h5ad"),
+                    "            back = %s(; path = path)" % where("adapters.h5ad.read_h5ad"),
+                    "            close(data)",
+                    "        catch e"]
+            out += ["            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(p[6])) for p in parts]
+            out += ["        finally", "            rm(dir; recursive = true, force = true)", "        end",
+                    "        if back !== nothing"]
+            for slot, key, dtype, _rows, _cols, _data, part in parts:
+                # (lane w669) the text element's answer is Julia's list of str, digested as that list (text_line)
+                out += ["            try",
+                        "                %s(%s, %s, getproperty(ML.%s(back; slot = %s, key = %s), :%s))" % (
+                            "text_line" if dtype == cross_language.TEXT_DTYPE else "answer_line",
+                            jl_string(c["case"]), jl_string(part), get_, jl_string(slot), jl_string(key),
+                            c["get_output"]),
+                        "            catch e", "                refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(part)),
+                        "            end"]
+            out += ["            close(back)", "        end", "    end"]
+        else:
+            if "import_model" not in by_path or "ImportedProgram" not in methods:
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no import_model"))
+                continue
+            run = method_name(methods["ImportedProgram"]["run"])
+            out += ["    let", "        RUN[] += 1", "        try",
+                    "            program = %s(; source = %s)" % (where("import_model"), jl_string(c["source"])),
+                    # (the input's elements all `fill`: Julia's column-major Array of the stated extents holds the same
+                    # bytes the core reads row-major)
+                    "            x = fill(Float32(%r), %s)" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    # (audit w651a: the inputs by name are the `arrays` keyword, a Dict of the declared input names,
+                    # src/runtime.jl _call_rich's named-block branch; a Dict given by POSITION is one array item, which
+                    # the block cannot describe)
+                    "            answer = ML.%s(program; arrays = Dict(%s => x))" % (run, jl_string(c["input"])),
+                    "            # (the per-output list's first item; one array answered as itself)",
+                    "            answer_line(%s, %s, answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ?"
+                    " first(answer) : answer)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    "            close(program)",
+                    "        catch e", "            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    "        end", "    end"]
+    return out
+
+
+def cross_language_jl(plans):
+    """THE JULIA CASE RUNNER of the one-time cross-language identity test (julia/cross_language/cross_language.jl;
+    adapter_templates/cross_language.py: the cases and the lines printed). Run only by that test, as the install check's
+    program of tools/ops/install_checks.sh's julia unit (INSTALL_PROGRAM=cross_language): the package added into a
+    clean depot. The generated constructors, fit! and methods, and the generated functions; every digest is the core's
+    (fitted_digest, digest)."""
+    cases = cross_language.cases(plans)
+    offered = {e["name"]: e for e in julia_offered(plans)[0]}
+    by_path = {f["path"]: f for f in julia_functions(plans)[0]}
+    methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, "#"] + cross_language.notice("#") + [
+        "#", "# The Julia case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
+        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
+        "# Serial by nature: one case after another over one library load.",
+        "using Mojolearn", "const ML = Mojolearn", "",
+        "# the JSON text of a function's answer (one TEXT value, texts or bytes: the same text)",
+        "as_text(v) = v isa AbstractString ? String(v) : v isa AbstractVector{<:AbstractString} ? join(v) :",
+        "             v isa AbstractArray{UInt8} ? rstrip(String(copy(vec(v))), '\\0') :",
+        "             error(\"the answer is a $(typeof(v)), not its JSON text\")", "",
+        "# THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): a rows x cols Matrix in its",
+        "# own element type (a Vector n x 1, a number 1 x 1); only the shape is set (reshape shares the elements)",
+        "form2(a::AbstractMatrix) = a",
+        "form2(a::AbstractVector) = reshape(a, length(a), 1)",
+        "form2(a::Number) = reshape([a], 1, 1)",
+        "form2(a) = error(\"the answer is a $(typeof(a)) (the test digests rank 2 at most)\")",
+        "const WORDS = Dict{DataType,String}(Float32 => \"F32\", Float64 => \"F64\", Int32 => \"I32\", Int64 => \"I64\")",
+        "line(name, part, text) = println(\"XLANG\\t\", name, \"\\t\", part, \"\\t\", text)",
+        "# the digest of the matrix this program holds, with its dtype and rows x cols (the verdict compares them)",
+        "function answer_line(name, part, answer)",
+        "    a = form2(answer)",
+        "    line(name, part, string(as_text(ML.digest(a)), \"\\t\", get(WORDS, eltype(a), string(eltype(a))), \"\\t\",",
+        "                            size(a, 1), \"x\", size(a, 2)))",
+        "end",
+        "# (lane w669) a list of str (a text column's answer): digested as the list this program holds (the core's text",
+        "# digest, the same in every language); its dtype word TEXT and rows x cols its count x 1",
+        "function text_line(name, part, answer)",
+        "    values = Vector{String}(answer)",
+        "    line(name, part, string(as_text(ML.digest(values)), \"\\tTEXT\\t\", length(values), \"x1\"))",
+        "end",
+        "refused(name, part, e) = line(name, part, \"REFUSED\\t\" * join(split(sprint(showerror, e)), \" \"))", "",
+        "const RUN = Ref(0)", "",
+        "# an estimator case: made with its values, fitted, its fitted digest, then its method's answer digested",
+        "function estimator(name, make, fit, X, y, method)",
+        "    RUN[] += 1", "    part = fit ? \"state\" : method[1]",
+        "    try", "        m = make()",
+        "        if fit", "            y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
+        "            line(name, \"state\", ML.fitted_digest(m))", "        end",
+        "        if method !== nothing", "            part = method[1]",
+        "            answer_line(name, part, method[2](m, X))", "        end",
+        "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
+        # lane w646b (the attribute kind): fitted, then the attribute read by name (ML.attribute, the core's one
+        # attribute answer through `_present`: a dense attribute its array, a composed one its fields by Python name)
+        "# one field of an attribute's answer: the value itself, or a composed answer's field by its Python name",
+        "field_of(v, f) = v isa AbstractDict ? v[f] : v isa NamedTuple ? v[Symbol(f)] : getproperty(v, Symbol(f))",
+        "function attribute_case(name, make, X, y, attr, fields)",
+        "    RUN[] += 1", "    part = \"state\"",
+        "    try", "        m = make()",
+        "        y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)",
+        "        line(name, \"state\", ML.fitted_digest(m))",
+        "        part = fields[1][2]",
+        "        v = ML.attribute(m, attr)",
+        "        for (field, p) in fields",
+        "            part = p",
+        "            answer_line(name, part, field == attr ? v : field_of(v, field))",
+        "        end",
+        "        close(m)", "    catch e", "        refused(name, part, e)", "    end", "end", "",
+        "function function_case(name, output, call)", "    RUN[] += 1",
+        "    try", "        answer_line(name, output, call())", "    catch e",
+        "        refused(name, output, e)", "    end", "end", "",
+        "function main()",
+        "    println(\"INSTALL_CHECK library \", ML._LIB_DIR[])",
+        "    println(\"INSTALL_CHECK report \", as_text(ML.runtime_report()))"]
+    for c in cases:
+        out.append("    # %s" % c["case"])
+        if c["kind"] in ("estimator", "attribute"):
+            e = offered.get(c["estimator"])
+            if e is None or not e.get("julia_name"):
+                # (audit w620a) julia_offered keeps a named constructor's entry with julia_name None (its class is made
+                # by `ctor(::Type{C}; ...)`): not a type of its own to call, so a gap, never `ML.None(...)`
+                cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s type" % c["estimator"]))
+                continue
+            rows, cols, xdata = c["x"]
+            kws = ", ".join("%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"])
+            make = "() -> ML.%s(%s)" % (e["julia_name"], "; " + kws if kws else "")
+            y = "nothing"
+            if c["y"] is not None:
+                form, data = c["y"]
+                y = _jl_array("I32" if form == "labels" else "F32", (len(data),), data)
+            method = "nothing"
+            if c["method"]:
+                method = "(%s, ML.%s)" % (jl_string(c["method"]), method_name(methods[c["estimator"]][c["method"]]))
+            steps = c.get("x_steps", 0)
+            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute_case` above, (field, part) per listed field
+                fields = ", ".join("(%s, %s)" % (jl_string(f), jl_string(cross_language.attribute_part(
+                    c["attribute"], f))) for f in c["attribute_fields"])
+                out.append("    attribute_case(%s, %s, %s, %s, %s, [%s])" % (
+                    jl_string(c["case"]), make, _jl_array("F32", xshape, xdata), y, jl_string(c["attribute"]),
+                    fields))
+                continue
+            out.append("    estimator(%s, %s, %s, %s, %s, %s)" % (
+                jl_string(c["case"]), make, "true" if c["fit"] else "false", _jl_array("F32", xshape, xdata), y,
+                method))
+            continue
+        f = by_path.get(c["path"])
+        if f is None:
+            cross_language.GAPS.append((c["case"], "the Julia adapter offers no %s" % c["path"]))
+            continue
+        where = "ML.%s.%s" % (f["julia_module"], f["julia_name"]) if f["julia_module"] else "ML.%s" % f["julia_name"]
+        if c.get("dlpack"):
+            # lane w691 (the CPU DLPack element, cross_language.py `_dlpack_case`): each array lent as a kDLCPU tensor by
+            # the core (ML.dlpack_lend), given as itself (a DLPackOwner, the direct form), closed once after the call
+            lent = [_jl_array(d, s, data) for _k, d, s, data, _p in c["arrays"]]
+            at = {k: "ts[%d]" % (i + 1) for i, (k, *_rest) in enumerate(c["arrays"])}
+            pos = [at[k] for k, _d, _s, _data, p in c["arrays"] if p]
+            kws = ["%s = %s" % (keyword(k), at[k]) for k, _d, _s, _data, p in c["arrays"] if not p]
+            kws += ["%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"]]
+            out.append("    function_case(%s, %s, () -> (ts = [%s]; try; %s(%s%s); finally; foreach(close, ts); end))" % (
+                jl_string(c["case"]), jl_string(c["output_name"]), ", ".join("ML.dlpack_lend(%s)" % a for a in lent),
+                where, ", ".join(pos), "; " + ", ".join(kws) if kws else ""))
+            continue
+        pos = [_jl_array(d, s, data) for _k, d, s, data, p in c["arrays"] if p]
+        kws = ["%s = %s" % (keyword(k), _jl_array(d, s, data)) for k, d, s, data, p in c["arrays"] if not p]
+        kws += ["%s = %s" % (keyword(n), _jl_value(kind, v)) for n, kind, v in c["values"]]
+        out.append("    function_case(%s, %s, () -> %s(%s%s))" % (
+            jl_string(c["case"]), jl_string(c["output_name"]), where, ", ".join(pos),
+            "; " + ", ".join(kws) if kws else ""))
+    out += _xl_states_jl(plans, offered, by_path, methods)
+    out += ["    println(\"XLANG_END\\t\", RUN[])", "    return 0", "end", "",
+            "code = try", "    main()", "catch e", "    println(\"INSTALL_CHECK error: \", sprint(showerror, e))", "    1",
+            "end", "exit(code)", ""]
     return "\n".join(out)
 
 
@@ -1939,4 +2347,5 @@ def render(manifest, conformance, function_conformance=None):
              PKG + "/src/functions_generated.jl": functions_jl(plans)}
     runtime_names_check(plans, files)
     files[PKG + "/test/stub_forms_typed.jl"] = forms_typed_jl(plans)
+    files[cross_language.RUNNERS["julia"]] = cross_language_jl(plans)  # the one-time cross-language identity test's
     return files

@@ -57,6 +57,7 @@ import collections.abc
 import ctypes
 import datetime as _datetime
 import functools
+import itertools
 import json as _json
 import math
 import os
@@ -97,7 +98,8 @@ DTYPE_ESTIMATOR, DTYPE_NONE, DTYPE_DATETIME_NS = 13, 14, 15
 #: the TREE value); this runtime lays values out and calls them, and decides nothing they decide
 #: ABI 15 (wave 3, lane parity-wiring): mojolearn_estimator_get_param_times (not called here: Python keeps datetime64[ns]
 #: as the core's nanoseconds); a block's bool array taken as MOJOLEARN_DTYPE_BOOL
-RUNTIME_ABI = 15
+#: ABI 16 (lane w663, task L2): MOJOLEARN_VALUE_TEXT_COLUMN 19, the one form a list of str is sent in (`_texts_value`)
+RUNTIME_ABI = 16
 #: ABI 13 (wire-core contract A3.1): or-ed into an array's dtype word: the core writes it in place
 ARRAY_INOUT = 512
 # ABI 14: the move lanes' header words, as the manifest carries them (capi/mojolearn_api.json "core_words")
@@ -113,7 +115,10 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
            "CALL_NOTICES": 1 << 61, "NOTICED": 3,
            # lane forms-c: a caller's device array (capi MOJOLEARN_LAYOUT_DEVICE, MOJOLEARN_DEVICE_ARRAY_WORDS)
-           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}, **getattr(_K, "CORE_WORDS", {}))
+           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22,
+           # lane w687 (ABI 17): THE DIRECT DLPACK FORM (capi MOJOLEARN_LAYOUT_DLPACK: the managed tensor's address
+           # where the array goes, described by the core)
+           "LAYOUT_DLPACK": 32768}, **getattr(_K, "CORE_WORDS", {}))
 # (Deleted, lane adopt-py (behind-c-a E1): CLASSES_GIVEN, mojolearn_member_fit's "y as given" word; every fit is
 # mojolearn_member_call_named, which takes y as held)
 #: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
@@ -524,6 +529,16 @@ class NumericProfileSpeedWarning(UserWarning):
     profile's either way."""
 
 
+class OptimizeWarning(UserWarning):
+    """A notice of `optimize.minimize`: an unknown solver option, or an initial guess outside the bounds (SciPy's
+    warning of the same name)."""
+
+
+class ConstantInputWarning(RuntimeWarning):
+    """An input array is constant, so the statistic is not defined: `stats.pearsonr` (SciPy's warning of the same
+    name, raised as SciPy's own class when scipy.stats is imported)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -589,12 +604,23 @@ class CrossVendorMismatch(RuntimeError):
     refusal; parity-par W-PAR4)."""
 
 
+if _np is not None:
+    # lane w641a (T14 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): the core's class word "LinAlgError" (linalg's
+    # refusals in SciPy's words) is numpy.linalg.LinAlgError, the class scipy.linalg.LinAlgError also is
+    # (scipy/linalg/_misc.py:2), so `except np.linalg.LinAlgError:` written for SciPy catches it
+    LinAlgError = _np.linalg.LinAlgError
+else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatching
+    class LinAlgError(ValueError):
+        """A linear-algebra refusal (a singular or not positive-definite matrix, a shape linalg refuses): NumPy's and
+        SciPy's LinAlgError, a ValueError there too, when NumPy is not installed."""
+
+
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError}
 
 
 class _CoreKeyError(KeyError):
@@ -844,6 +870,14 @@ def _contiguity(shape, strides, item):
     return "F" if f_dense else None
 
 
+#: lane w675a (capi/mojolearn_core.h: "a given array of zero elements uses any non-NULL address"; NULL is an absent
+#: one): an empty array's data pointer may be 0 (a buffer of no bytes, numpy's size-0 views in some versions), so a
+#: given array whose address is 0 points at these eight zero bytes, which the core never reads. The ONE rule of the packers
+#: (`_In`, `_describe`); one compare per array per call.
+_EMPTY_GIVEN = ctypes.c_uint64(0)  # (eight aligned bytes, as Go's emptyGiven)
+_EMPTY_GIVEN_ADDRESS = ctypes.addressof(_EMPTY_GIVEN)
+
+
 class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
@@ -851,7 +885,9 @@ class _In:
     __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "input_shape")
 
     def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, input_shape=None):
-        self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
+        # (lane w675a: a GIVEN array's address 0 is the module's `_EMPTY_GIVEN`; None stays the absent one)
+        self.addr = _EMPTY_GIVEN_ADDRESS if addr == 0 else addr
+        self.rows, self.cols, self.dtype = rows, cols, dtype
         self.keep, self.copied, self.ndim, self.input_shape = keep, copied, ndim, input_shape
         # (lane py-thin, core10 M3: the "steps" slot deleted: a rank-3 X's steps are its descriptor's second extent,
         # read by the core, capi `_strided_in` / mojolearn_member_output_form_x)
@@ -919,6 +955,81 @@ def _writable(obj):
         return not memoryview(obj).readonly
     except TypeError:
         return False
+
+
+def _inplace_writable(obj, path, key):
+    """lane w682b: an array the core WRITES (a function's "inplace" array: nn.init's tensor, clip_grad_norm_'s grads, an
+    out=) must be memory Python lets be written: a read-only NumPy array (flags.writeable False, a broadcast view) is
+    refused here in words, as NumPy refuses a write to it ("assignment destination is read-only"), never lent to be
+    written; a list or a number is no array the call can write into; a read-only buffer likewise; a framework's tensor
+    its library never lets be written is refused (`_framework_writable`, lane w701), and a `dlpack_lend` tensor is a
+    read view. Once per in-place array per call; the core then writes any layout (lane w682c: a strided, Fortran-order
+    or byte-swapped array through its copy, written back after the call) and refuses a broadcast or overlapping view in
+    its words (core/admission_array.mojo `admission_writable_refusal`). Answers None, or (lane w701a) for a PyTorch /
+    CuPy / MAX tensor on a device the packed array itself, `_function_array`'s triple: the tensor in the direct DLPack
+    form after its library finished its queued work on it, so the core writes it where it lies (nn.init) or refuses it in
+    its words (a function that writes host arrays), never a host copy."""
+    if type(obj) is tuple or _is_seq(obj) or _is_int(obj) or _is_real(obj) or _is_bool(obj):
+        raise TypeError("mojolearn.%s: %s is written in place: give an array, not a %s" % (
+            path, key, type(obj).__name__))
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is None:
+        root = _framework_writable(obj, "mojolearn.%s: %s" % (path, key), True)
+        if root is not None:
+            _DEVICE_WRITES[root](obj)
+            return _dlpack_in(obj, key, root, True, False), 0, ()  # (rank and shape unread: the tensor states them)
+        read_only = type(obj) is DLPackTensor or (_has_buffer(obj) and not _writable(obj))
+    else:
+        read_only = isinstance(ai.get("data"), tuple) and ai["data"][1]
+    if read_only:
+        raise ValueError("mojolearn.%s: %s is written in place, and this array is read-only (assignment destination "
+                         "is read-only)" % (path, key))
+    return None
+
+
+#: lane w701: the libraries whose tensors may be written through their DLPack export (`_dlpack_in`'s holder: PyTorch, MAX,
+#: CuPy); a JAX or TensorFlow array is immutable
+_FRAMEWORK_WRITES = frozenset(("torch", "max", "cupy"))
+
+
+def _torch_finish(tensor):
+    """PyTorch's queued work on `tensor` finished (its device's current stream), before the core writes the tensor: a
+    function call takes no `stream` keyword, so the caller's stream is synchronized (capi "THE CALLER'S STREAM", 0)."""
+    if tensor.device.type == "cuda":
+        sys.modules["torch"].cuda.current_stream(tensor.device).synchronize()
+
+
+def _cupy_finish(array):
+    """CuPy's queued work on `array`'s device finished (its current stream there), as `_torch_finish`."""
+    with array.device:
+        sys.modules["cupy"].cuda.get_current_stream().synchronize()
+
+
+#: lane w701a: {library: the one call that finishes its queued work on a tensor of it}, for the libraries whose DEVICE
+#: tensor a function may write in place; MAX's is registered by mojolearn.adapters.max
+_DEVICE_WRITES = {"torch": _torch_finish, "cupy": _cupy_finish}
+
+
+def _framework_writable(obj, what, device=False):
+    """Lane w701 (the join of the in-place arrays with the direct DLPack form): a framework's own tensor given where the
+    core WRITES must be memory that library lets be written: a JAX or TensorFlow array is immutable, and a device tensor
+    given to an optimizer (its steps write host arrays) would be written as the host copy its library makes
+    (`_HOST_FORMS`), the tensor left as it was without a word. Refused here in words; any other object passes (None).
+    `device` (lane w701a, a function's in-place array): a device tensor of a library in `_DEVICE_WRITES` answers its
+    library's name, the tensor then going to the core as itself. Once per written array: one type lookup, and the class's
+    own `__dlpack_device__` (library code) for a framework's tensor only."""
+    root = _device_framework(type(obj))
+    if root is None:
+        return None
+    probe = _type_lookup(type(obj), "__dlpack_device__")
+    if root in _FRAMEWORK_WRITES and probe is not None:
+        if int(probe(obj)[0]) in _DL_HOST:
+            return None
+        if device and root in _DEVICE_WRITES:
+            return root
+    raise TypeError("%s is written in place, and this array of %s cannot be: it is on a device or its library never "
+                    "lets it be written (a host copy would be written instead); give a writable host array and copy "
+                    "it back" % (what, root))
 
 
 def _buffer_in(obj, accept, ndims, arg):
@@ -1010,7 +1121,9 @@ def _describe(holder, addr, typestr, shape, strides, arg):
         for e in reversed(shape):
             strides.insert(0, step)
             step *= max(int(e), 1)
-    d = _Strided(addr, code, rank, unit, _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
+    # (lane w675a: a described array's data address 0, an empty buffer's, is the module's one byte: `_EMPTY_GIVEN`)
+    d = _Strided(addr or _EMPTY_GIVEN_ADDRESS, code, rank, unit,
+                 _W["STRIDED_SWAP"] if order in "<>" and order != _NATIVE_ORDER else 0,
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
@@ -1031,10 +1144,14 @@ def _descriptor(found):
 # refuses a device array in words where host arrays are read: `_dlpack_in`.)
 
 
-def _strided_in(obj, arg):
+def _strided_in(obj, arg, direct=False):
     """Any array as the core's strided descriptor (no copy): an object with __array_interface__ or the buffer
     protocol; a Python sequence laid out once by numpy.asarray (a list has no memory of its own: that is its layout,
-    not a conversion; a list of datetime / date objects as datetime64 of numpy's own unit)."""
+    not a conversion; a list of datetime / date objects as datetime64 of numpy's own unit). Lane w691 (ABI 17):
+    `direct`, the argument goes where the core takes a DLPack tensor as itself (X, y, sample_weight, an array block, a
+    function's array: `_array_in`): an admitted array library's host tensor then goes in the direct form
+    (`_dlpack_in`); elsewhere (a named value, an assigned attribute, a part of another array) it is laid out once by
+    numpy as before, its library's own conversion."""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         data = ai.get("data")
@@ -1074,8 +1191,13 @@ def _strided_in(obj, arg):
         # `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, a PyTorch / CuPy device array refused
         # here (`_device_of`, deleted). (audit interchange: only a class with a DLPack export takes it; another class
         # of these libraries, e.g. torch.Size, is laid out by numpy.asarray below as before.) Reached only by an
-        # object with no __array_interface__ and no buffer: a numpy array never pays it
-        return _dlpack_in(obj, arg, root)
+        # object with no __array_interface__ and no buffer: a numpy array never pays it. Lane w691: in the direct form
+        # (the tensor itself, the core describes it) where the core takes one (`direct`), else laid out below
+        return _dlpack_in(obj, arg, root, direct)
+    if type(obj) is DLPackTensor:
+        # lane w691a: a DLPack tensor this package owns (`dlpack_lend`, the lend every language has), given as itself
+        # where the core takes one. One type compare, only for an object with no __array_interface__ and no buffer
+        return obj._given(arg, direct)
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -1129,17 +1251,19 @@ def _laid_out(obj, arg, dtype=None):
                     % (arg, _TYPE_NAME(t)))
 
 
-def _array_in(obj, arg):
+def _array_in(obj, arg, direct=True):
     """Every array argument as its strided descriptor (lane py-thin, core10 M3): the core admits a dense array of an
     accepted dtype BY POINTER from it, converts once otherwise and refuses a rank in its words. (lane last-py, core11
-    R2 / R3: the `dense` argument deleted; its last readers, a "given" X and a method's array block, are described.)"""
+    R2 / R3: the `dense` argument deleted; its last readers, a "given" X and a method's array block, are described.)
+    Lane w691: an admitted library's DLPack tensor in the direct form (`_strided_in`'s `direct`), unless `direct` is
+    False (a named value, an assigned attribute: entries that take no tensor)."""
     # glue (doors-device-audit): inside `with resident():` every array argument of the block is kept referenced until
     # the block ends (the old block's pin), so its address is never reused for other words while the scope may hold a
     # device copy of it; one thread-local read per array argument outside a block
     pins = getattr(_RESIDENT_LOCAL, "pins", None)
     if pins is not None:
         pins.append(obj)
-    return _strided_in(obj, arg)
+    return _strided_in(obj, arg, direct)
 
 
 def _has_buffer(obj):
@@ -1748,7 +1872,7 @@ def _is_text_labels(y):
 _TEXT_NA, _TEXT_MIXED = "\udcff", "\udcfe"
 
 
-def _text_in(values, joined=None):
+def _text_in(values, joined=None, what="y"):
     """TEXT labels as the core's ONE buffer of NUL-ended UTF-8 values (DTYPE_TEXT, rank 1), held by the descriptor.
     `values` a list / tuple, or an array whose values are listed once (bytes labels decoded once, by one join);
     `joined` their plain join when the caller made it. Where the plain join fails (a value that is no str), each such
@@ -1775,7 +1899,10 @@ def _text_in(values, joined=None):
             joined = "\0".join(v if issubclass(type(v), str) else _TEXT_NA if v is None
                                else _TEXT_MIXED + _TYPE_NAME(type(v)) for v in values)
     if n and joined.count("\0") != n - 1:
-        raise ValueError("y holds a label with a NUL character, which the core's text labels cannot carry")
+        # (audit lane w669a: `what` the array's name, "data" or "categories" of SingleCellData.set, a function's array;
+        # was "y holds a label" for every array)
+        raise ValueError("%s holds a text value with a NUL character, which a text passed to the core cannot carry "
+                         "(the core ends each text value at its NUL, so it would be read as two values)" % what)
     # (no labels: an empty buffer; the core refuses the empty y in its words)
     buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
     addr = ctypes.cast(c_char_p(buf), c_void_p).value
@@ -1784,7 +1911,7 @@ def _text_in(values, joined=None):
     return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
-def _y_in(y):
+def _y_in(y, what="y"):
     """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
     function's label array, `_function_array`): text labels as one TEXT buffer (`_text_in`), any other array its
     strided descriptor; the core decides labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its
@@ -1798,7 +1925,7 @@ def _y_in(y):
     if isinstance(y, (list, tuple)):
         if y and issubclass(type(y[0]), str):
             try:
-                return _text_in(y, "\0".join(y))  # str labels: one join
+                return _text_in(y, "\0".join(y), what)  # str labels: one join
             except TypeError:
                 pass  # (a value that is no str: the list's layout decides, below)
         if _np is None:
@@ -1812,7 +1939,7 @@ def _y_in(y):
                     # (reached only after both packings failed: a list of numbers pays nothing)
                     if not any(issubclass(type(v), str) for v in y):
                         raise
-                    return _text_in([str(v) if id(type(v)) in _NUMBER_IDS else v for v in y])
+                    return _text_in([str(v) if id(type(v)) in _NUMBER_IDS else v for v in y], what=what)
             found = _array_in(packed, "y")
             found.copied = True
             return found
@@ -1821,15 +1948,17 @@ def _y_in(y):
         kind = arr.dtype.kind
         if arr.ndim == 1 and (kind in ("U", "S") or (kind == "O" and not (arr.size and isinstance(arr.flat[0],
                                                                                                 _datetime.date)))):
-            return _text_in(y if kind == "O" else arr)  # (a list of dates is described below, as datetime64)
+            # (a list of dates is described below, as datetime64)
+            return _text_in(y if kind == "O" else arr, what=what)
         if arr.ndim == 2 and kind in ("U", "S"):
-            return _text_in(arr)  # rows of text labels (one label a step): rank 2, as a '<U' array of that shape goes
+            # rows of text labels (one label a step): rank 2, as a '<U' array of that shape goes
+            return _text_in(arr, what=what)
         pins = getattr(_RESIDENT_LOCAL, "pins", None)
         if pins is not None:
             pins.append(y)
         return _laid_in(y, arr, "y")
     if _is_text_labels(y):
-        return _text_in(y)
+        return _text_in(y, what=what)
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
@@ -2682,15 +2811,119 @@ def _estimator_list(x):
     return items, ("\x1f".join(e[0] for e in x) if named else None)
 
 
-def _texts_value(named, key, items):
-    """A TEXTS value (ABI 10): the items' UTF-8 bytes, each followed by a NUL, back to back in one buffer. Items holding
-    a NUL character travel as a TREE list, whose text leaves carry their lengths; the core takes it where it can."""
-    if any("\0" in s for s in items):
-        _pack_tree(named, key, list(items))
+def _column_value(named, key, data, offsets, width, count, keep):
+    """ONE TEXT COLUMN value (ABI 16, MOJOLEARN_VALUE_TEXT_COLUMN; lane w663, task L2): `data` the address (or bytes) of
+    the values' UTF-8 bytes back to back, `offsets` the address of their count + 1 offsets of `width` bytes (4 / 8),
+    `keep` what holds both alive for the call. Layout only: the core admits it (offsets, UTF-8) and reads it."""
+    named.keep.append(keep)
+    named.push(key, _VALUE["text_column"], number=float(width), integer=count, text=data, tuple_addr=offsets)
+
+
+def _str_join(items):
+    """`items` joined when every one is a str (a str subclass and NumPy's str_ included: join reads each item's own
+    characters and runs none of its methods), else None. THE TYPE TEST OF A LIST OF TEXTS (lane w663a; was a Python
+    generator over every item, `all(id(type(e)) in _STR_IDS ...)`, then a list comprehension making each an exact str):
+    str.join checks each item's type in C as it sizes the result and raises TypeError at the first item that is not a
+    str, so a list of numbers fails at its first item and a list of str pays the join `_texts_value` needs anyway."""
+    try:
+        return "".join(items)
+    except TypeError:
+        return None
+
+
+def _texts_value(named, key, items, joined=None):
+    """A list of str as ONE TEXT COLUMN (lane w663, task L2; was MOJOLEARN_VALUE_TEXTS, each item NUL-ended, after a scan
+    of every item for a NUL, and a list holding one sent as a TREE): the items' UTF-8 bytes back to back and their
+    int64 offsets, in C-level passes with no Python frame per item: an all-ASCII list is ONE join (`joined`, when the
+    caller's type test `_str_join` made it) and one encode, its offsets one running sum of `map(len, items)`; any other
+    list one `map(str.encode, ...)`, one join of the bytes and the running sum of their lengths. A NUL is an ordinary
+    byte. Cost per list: two to three C passes over its bytes, two allocations (the bytes and the offsets) plus, for a
+    non-ASCII list, one bytes object per item (Python's own encode; no per-item Python frame)."""
+    if joined is None:
+        joined = "".join(items)
+    if joined.isascii():
+        data = joined.encode("ascii")
+        lengths = map(str.__len__, items)  # (str's own length, never a subclass's __len__: nothing of a caller runs)
+    else:
+        encoded = list(map(str.encode, items))
+        data = b"".join(encoded)
+        lengths = map(len, encoded)
+    offsets = _array_mod.array("q", [0])
+    offsets.extend(itertools.accumulate(lengths))
+    _column_value(named, key, data, offsets.buffer_info()[0], 8, len(items), (data, offsets))
+
+
+def _numpy_texts_value(named, key, x):
+    """A NumPy array of str (U, S or NumPy 2's StringDType, T) as ONE TEXT COLUMN (lane w663, task L2: was `.tolist()`
+    into a list of str, one Python object per value). U and S, vectorised: U encoded once to UTF-8 (`np.char.encode`),
+    the byte length of every value (`np.char.str_len`), one running sum for the offsets, and the values' bytes gathered
+    out of the fixed-width rows by one boolean mask (C order, so value after value). NumPy's fixed-width strings hold no
+    trailing NUL, so none is lost. Cost per array: the encode (one pass), the lengths (one), the gather (one), and the
+    padded encoded rows and the mask as temporaries, each no larger than the U array itself (its rows are already that
+    width). T (StringDType) has no fixed width: encoding it pads every value to the LONGEST one (one long name among
+    10^6 short ones would make 10^6 long rows), so T goes through the list path (lane w663a): `.tolist()` (one str per
+    value, made in C) and `_texts_value`'s C passes, memory bounded by the bytes themselves."""
+    flat = x.reshape(-1)
+    if flat.dtype.kind == "T":
+        values = flat.tolist()
+        _texts_value(named, key, values)
         return
-    buf = ("\0".join(items) + "\0").encode("utf-8")
-    named.keep.append(buf)
-    named.push(key, _VALUE["texts"], integer=len(items), text=buf)
+    encoded = flat if flat.dtype.kind == "S" else _np.char.encode(flat, "utf-8")
+    count = int(encoded.shape[0])
+    lengths = _np.char.str_len(encoded).astype(_np.int64, copy=False)
+    offsets = _np.zeros(count + 1, dtype=_np.int64)
+    _np.cumsum(lengths, out=offsets[1:])
+    width = encoded.dtype.itemsize
+    data = None
+    if count and width:
+        rows = _np.ascontiguousarray(encoded).view(_np.uint8).reshape(count, width)
+        data = rows[_np.arange(width) < lengths[:, None]]
+    if data is None or data.size == 0:
+        data = _np.zeros(1, dtype=_np.uint8)  # (a real address for a column of empty values: no byte of it is read)
+    _column_value(named, key, data.ctypes.data, offsets.ctypes.data, 8, count, (data, offsets, encoded))
+
+
+def _arrow_texts_value(named, key, x):
+    """A pyarrow string / large_string array (or a ChunkedArray of them) with no null as ONE TEXT COLUMN, ZERO COPY
+    (lane w663, task L2): Arrow's layout IS the column's (its int32 / int64 offsets, its bytes), so its own two buffers
+    are lent by address, the array's slice offset applied to the offsets' address (a sliced array's first offset is
+    not 0; the core takes any first offset). A ChunkedArray of one chunk lends that chunk; of several, pyarrow's own
+    `combine_chunks` makes ONE array first (one copy of the bytes, in C: the column is one block). pyarrow is never
+    imported here (no dependency): the array is recognised by its exact type in the pyarrow module already loaded. A
+    null is no text and the column has no validity bitmap: such an array is not sent as a column (False), so it reaches
+    the core as the object it is and is refused there, naming the parameter. True when sent; False when `x` is no such
+    array (the caller's other branches read it)."""
+    pa = sys.modules.get("pyarrow")
+    if pa is None:
+        return False
+    t = type(x)
+    held = x
+    if t is pa.ChunkedArray:
+        if x.num_chunks == 1:
+            x = x.chunk(0)
+        elif pa.types.is_string(x.type) or pa.types.is_large_string(x.type):
+            x = x.combine_chunks()  # (lane w663a: several chunks, one copy into one block; was refused as an object)
+        else:
+            return False
+        t = type(x)
+    if t is pa.StringArray:
+        width = 4
+    elif t is pa.LargeStringArray:
+        width = 8
+    else:
+        return False
+    if x.null_count:
+        return False
+    count = len(x)
+    if count == 0:
+        _texts_value(named, key, ())  # (an empty array may have no buffers at all: the empty column, one offset)
+        return True
+    buffers = x.buffers()
+    offsets, data = buffers[1], buffers[2]
+    # (an array of empty values may have no data buffer: any real address, no byte of it is read)
+    _column_value(named, key, data.address if data is not None else offsets.address,
+                  offsets.address + width * x.offset, width, count, (held, x, offsets, data))
+    return True
 
 
 def _array_value(named, key, kind, x):
@@ -2698,7 +2931,7 @@ def _array_value(named, key, kind, x):
     ARRAY (float64, any rank) value as its strided descriptor with MOJOLEARN_VALUE_STRIDED: the core admits it in the
     kind and converts once (a vector where the param takes a list). Nothing is copied here. (lane py-thin, core10 M3:
     `_integers_value`, `_push_array_value`, `_datetimes_value` and `_pack_array`'s dense branch merged into this.)"""
-    found = _array_in(x, key.decode())
+    found = _array_in(x, key.decode(), False)  # (lane w691: a named value takes no DLPack tensor: laid out)
     named.keep.append(found.keep)
     vector = found.ndim == 1
     named.push(key, kind | VALUE_STRIDED, number=0.0 if vector else float(found.cols),
@@ -2864,6 +3097,8 @@ def _pack(named, key, x, vtype):
             _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
+    elif t.__module__ == "pyarrow.lib" and _arrow_texts_value(named, key, x):
+        pass  # lane w663 (task L2): a pyarrow string array, its own offsets + bytes lent as ONE TEXT COLUMN (no copy)
     else:
         seq = _is_seq(x)
         if seq:
@@ -2897,9 +3132,11 @@ def _pack(named, key, x, vtype):
             # and makes its `_IterableCV` splitter (capi/mojolearn_core.h "EXPLICIT FOLDS AS A TREE"); the folds words
             # and their refusal are the core's
             _pack_tree(named, key, _tree_lists(x))
-        elif seq and x and all(id(type(e)) in _STR_IDS for e in x):
-            # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
-            _texts_value(named, key, [str.__str__(e) for e in x])
+        elif seq and x and (joined := _str_join(x)) is not None:
+            # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes); ABI 16
+            # (lane w663a): ONE TEXT COLUMN, typed by the join itself (`_str_join`: a list with any item that is not a
+            # str fails it at that item and takes the branches below, as before: numbers, None among numbers, a TREE)
+            _texts_value(named, key, x, joined)
         elif (type(x) is tuple and x and any(e is None for e in x)
               and all(e is None or _is_real(e) or _is_int(e) for e in x)):
             # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)): the
@@ -2924,16 +3161,20 @@ def _pack(named, key, x, vtype):
             # ABI 10: an integer array is INTEGERS by its TYPE, exact (classes above 2**53, index lists); the core makes
             # it the param's ARRAY or list (lane py-thin, core10 M4: was a choice by the param's "array" type here)
             _array_value(named, key, _VALUE["integers"], x)
-        elif kind in ("U", "S"):
-            # a numpy array of str: TEXTS, once (their items are exact str / bytes: nothing of a caller runs)
-            values = [v.decode("utf-8") for v in x.tolist()] if kind == "S" else x.tolist()
-            _texts_value(named, key, values)
+        elif kind in ("U", "S", "T"):
+            # a numpy array of str (U, S, NumPy 2's StringDType T): ONE TEXT COLUMN, vectorised (lane w663, task L2:
+            # was `.tolist()` into a list of str, a Python object per value; S bytes go as they are, UTF-8 by the core's
+            # admission)
+            _numpy_texts_value(named, key, x)
         elif kind == "O" and t is _NDARRAY and _is_str(next(iter(x), None)):
             # a numpy array of objects holding str (the first value decides, by its type): TEXTS, once. (fix-py audit:
             # each item is read by its exact type, str through str's own slot; an item of any other type was str()-ed,
             # running its __str__ / __repr__: such an array is an object the core refuses at the parameter's stage)
             values = x.tolist()
-            if all(id(type(v)) in _PLAIN_TEXT_IDS for v in values):  # small-loop(the items of one object parameter)
+            joined = _str_join(values)  # (lane w663a: an object array of str, pandas' object Index: no Python loop)
+            if joined is not None:
+                _texts_value(named, key, values, joined)
+            elif all(id(type(v)) in _PLAIN_TEXT_IDS for v in values):  # small-loop(a mixed object array's items)
                 _texts_value(named, key, [str.__str__(v) if id(type(v)) in _STR_IDS else str(v) for v in values])
             else:
                 _push_object(named, key, t)
@@ -3105,10 +3346,27 @@ def _given(defaults, values, specs):
 # ---- lane wire-gen (ABI 13, docs/plans/WIRE_WAVE1_CONTRACT.md): values of the neural / language-model surface
 
 
+#: lane w647 (item 0's join of S7 with the Session): the type ids of the generated PyTorch-like tensor classes
+#: (ops.Tensor, the manifest's "python_tensor_class"), registered by the generated module at import. Such an object IS
+#: a session handle (an int subclass of this package's own); the EXACT-TYPE ADMISSION refuses every other subclass of
+#: int unread, so a Tensor given back to a session method is read here by int's own slot (no caller's hook: the class
+#: is ours). One set lookup per value of a call.
+_TENSOR_IDS = set()
+
+
+def _register_tensor_class(cls):
+    _TENSOR_IDS.add(id(cls))
+
+
+def _plain_handle(x):
+    """A generated tensor object as the int handle it is; any other value unchanged."""
+    return int.__int__(x) if id(type(x)) in _TENSOR_IDS else x
+
+
 def _pack_tensors(named, key, ids):
     """A list of session tensor ids (C52 "list": true) as ONE TENSORS value: integers[i] the count, handles[i] the
-    address of the int64 ids (each id given as Python gives it: an int)."""
-    ids = list(ids)
+    address of the int64 ids (each id given as Python gives it: an int, or a generated tensor object)."""
+    ids = [_plain_handle(i) for i in ids]
     if not all(_is_int(i) and not _is_bool(i) for i in ids):
         # (the core refuses a non-integer id in the parameter's words: an INTEGERS-free list goes as the plain value)
         return _pack(named, key, ids, "")
@@ -3323,6 +3581,15 @@ def _digest_tree(value):
     value-tree packer `_tree_layout` (lane thin3-core: this walker's own copy deleted)."""
     if _np is not None and isinstance(value, _np.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
         return None, None, value
+    if _np is not None and isinstance(value, _np.ndarray) and value.dtype.kind == "U":
+        # lane w675 (item 4): numpy's str array goes as the TEXT `value`, the core's text digest (the same 64 digits as
+        # the list of its values, numpy's '<U' array of them, and as every other language's list of str); it went as an
+        # ARRAY item, which digest's items (numbers) do not take. One axis only: the text digest hashes its count and
+        # values, so a 2-D array of str is refused in words, never hashed as a flat list of another shape.
+        if value.ndim != 1:
+            raise ValueError("digest(): a %d-dimensional array of str is not hashed (a text array is one list of str): "
+                             "give value.tolist(), its rows as lists, or value.ravel()" % value.ndim)
+        return None, None, value
     items = []
     words, numbers, texts, _held = _tree_layout(value, b"value", items, True)
     return _Tree(words, numbers, texts), items, None
@@ -3392,6 +3659,51 @@ def _module_of(params, module):
     return params, found
 
 
+def _groups_of(params, groups):
+    """(params, groups) of an optimizer's construction (lane w667, task O): torch's parameter groups given as `params`,
+    a list of dicts `[{'params': [arrays], 'lr': ...}, ...]`, are the construction's `groups` (the form every language
+    takes: each group's options and its arrays' COUNT; the core lifts each dict into a ParamGroup) and the arrays in
+    group order (the held arrays). A group over a model's tensors already carries its count (`_module_of`); a dict
+    without 'params' is sent as given (the core refuses it in torch's words). Any other value as given; groups given
+    both ways are refused. Layout only: one walk over the groups, nothing computed."""
+    if not (type(params) in (list, tuple) and params and all(id(type(g)) in _DICT_IDS for g in params)):
+        return params, groups
+    if groups is not None:
+        raise TypeError("give the parameter groups as params (a list of dicts) or as groups=, not both")
+    arrays, out = [], []
+    for g in params:  # driver-loop: over the groups (a few, once at construction)
+        if "params" not in g or isinstance(g["params"], int):
+            out.append(dict(g))
+            continue
+        items = list(g["params"]) if type(g["params"]) in (list, tuple) else [g["params"]]
+        arrays += items
+        out.append(dict(g, params=len(items)))
+    return (arrays or None), out
+
+
+def _group_arrays(group):
+    """The arrays of torch's group dict given to add_param_group (its 'params': a list, a tuple or one array; lane
+    w667), none for any other value (a ParamGroup object names a count; the core refuses the mismatch in words).
+    Selection only; a framework's tensor the steps could not write is refused (`_framework_writable`, lane w701)."""
+    if id(type(group)) not in _DICT_IDS or "params" not in group:
+        return []
+    p = group["params"]
+    arrays = list(p) if type(p) in (list, tuple) else [p]
+    for a in arrays:  # driver-loop: over the group's arrays (once per add_param_group)
+        _framework_writable(a, "params")
+    return arrays
+
+
+def _group_value(group):
+    """add_param_group's group value (lane w667): torch's dict as a list of one dict with its arrays' count (ONE
+    TREE the core lifts into a ParamGroup), any other value as given. Layout only."""
+    if id(type(group)) not in _DICT_IDS:
+        return group
+    if "params" not in group:
+        return [dict(group)]
+    return [dict(group, params=len(_group_arrays(group)))]
+
+
 def _held_block(value, name, lift):
     """ABI 14 (core-state row 28, core-params row 12): an optimizer's params at construction as (the arrays this
     estimator keeps for its later steps, the construction's array block, the TREE params): torch's list of group dicts
@@ -3410,8 +3722,13 @@ def _held_block(value, name, lift):
             if isinstance(arrays, int):
                 continue  # (lane w600a: a group over a model's tensors, by count: no arrays, `_module_of`)
             held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
+        for a in held:  # driver-loop: over the arrays (once at construction)
+            _framework_writable(a, name)
         # (lane fix-py: the caller's own list is the TREE value when it is one: no copy of it is laid out)
         return held, None, {name: value if type(value) is list else items}
+    for a in items:  # driver-loop: over the arrays (once at construction)
+        # lane w701: every step writes these arrays in place; a tensor lent as its library's host copy would never move
+        _framework_writable(a, name)
     return items, [(None, a) for a in items], None
 
 
@@ -3508,6 +3825,26 @@ def _segment(p):
             _raise("result_key", rc)
         text = buf.raw[:length.value].decode("utf-8")
     return float(text) if kind.value == _KEY_FLOAT else text
+
+
+#: audit w683a: the element type names of io_layout's rows (word 9, MOJOLEARN_DTYPE_*: a program reads and writes
+#: float32 or int32 words), as the deleted JSON method io named them
+_LAYOUT_DTYPE_NAMES = {DTYPE_F32: "float32", DTYPE_I32: "int32"}
+
+
+def _layout_attribute(layout, rows, names):
+    """python_layout_attributes (audit w683a; the JSON method io deleted, its one description io_layout): an
+    ImportedProgram's `inputs` / `outputs` as [(name, shape, dtype name)] in order, from io_layout's I64 (n, 12) rows
+    field `rows` (rank, extents 0 .. 7, dtype code, element bytes, byte count) and TEXT field `names`. Layout only: the
+    core's words, regrouped into Python's tuples; once per attribute read, a loop over the program's few tensors."""
+    table = getattr(layout, rows) if hasattr(layout, rows) else layout[rows]
+    labels = getattr(layout, names) if hasattr(layout, names) else layout[names]
+    out = []
+    for k in range(len(labels)):  # small-loop(the program's declared tensors)
+        row = table[k]
+        rank = int(row[0])
+        out.append((str(labels[k]), tuple(int(row[1 + a]) for a in range(rank)), _LAYOUT_DTYPE_NAMES[int(row[9])]))
+    return out
 
 
 def _nest_flat(fields):
@@ -3736,31 +4073,34 @@ def _bunch_method(method, spec):
 # (a PyTorch CUDA / ROCm tensor, a MAX buffer on its accelerator) is described by its DLPack layout (`__dlpack_device__`,
 # `__dlpack__`: device, address, dtype, shape, strides; LAYOUT ONLY, no element is read) and lent to a Program's run as
 # a device array; the core reads it device to device, refuses in words any device it cannot read (another ordinal or
-# vendor, the CPU library, Metal) and writes the outputs into device arrays the framework allocated on the inputs'
-# device. LIFETIME: borrowed for the call; the framework's own stream is synchronized before it (the old door
+# vendor, the CPU library, Metal) and (lane w683) makes the outputs itself on the inputs' device (RESULT device fields,
+# `_device_output`). LIFETIME: borrowed for the call; the framework's own stream is synchronized before it (the old door
 # synchronized the device), the arrays and their DLPack capsules are kept until the call returns.
 
 LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
-_DEVICE_ARRAY_WORDS = _W["DEVICE_ARRAY_WORDS"]
 #: DLPack's device types (dlpack.h DLDeviceType): host memory is no device array
 _DL_HOST = frozenset((1, 3, 11))  # kDLCPU, kDLCUDAHost, kDLROCMHost (lane interchange: the core's host types)
 # (Deleted, lane interchange: `_DL_VENDOR`, `_DL_DTYPE`, `_DLDevice`, `_DLDataType`, `_DLTensor`: the DLPack layout read
 # in Python. The core reads it: core/dlpack_in.mojo `dlpack_dtype`, `dlpack_describe`.)
 
 
-class _DeviceArray:
-    """One caller-owned device array as the core reads it: its 22-word descriptor, its rank, shape and dtype word,
-    and what keeps it alive for the call (the framework object and its DLPack capsule)."""
-    __slots__ = ("desc", "rank", "shape", "dtype", "keep")
+LAYOUT_DLPACK = _W["LAYOUT_DLPACK"]
 
-    def __init__(self, desc, rank, shape, dtype, keep):
-        self.desc, self.rank, self.shape, self.dtype, self.keep = desc, rank, shape, dtype, keep
+
+class _DeviceArray:
+    """One caller-owned device array as the core takes it (lane w687, ABI 17: the direct form): the DLPack managed
+    tensor's address, its flags word (MOJOLEARN_DLPACK_VERSIONED or 0), and what keeps it alive for the call (the
+    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it."""
+    __slots__ = ("managed", "flags", "keep")
+
+    def __init__(self, managed, flags, keep):
+        self.managed, self.flags, self.keep = managed, flags, keep
 
 
 #: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
 _DEVICE_LIBRARIES = frozenset(("torch", "cupy", "jax", "jaxlib", "tensorflow"))
 #: audit owed-py: {class: framework} a framework adapter registers for its own exact array class (mojolearn.adapters.max
-#: registers max.driver.Buffer as "max" beside its _DEVICE_FRAMEWORKS hooks); read by `_device_framework`
+#: registers max.driver.Buffer as "max" beside its _DEVICE_FRAMEWORKS synchronize); read by `_device_framework`
 _DEVICE_CLASSES = {}
 
 
@@ -3782,9 +4122,8 @@ def _device_framework(t):
 def _device_array(obj):
     """`obj` as a _DeviceArray when it lives on a device (DLPack's device is not host memory), else None (a host
     array: the ordinary array path; and any object that is not a device framework's own class, `_device_framework`,
-    whose hooks never run). Lane interchange: its DLPack export described by the CORE (`_dlpack_described`,
-    capi mojolearn_dlpack_describe: the 22 device-array words, a Metal or unknown device refused there in words);
-    converts and copies nothing."""
+    whose hooks never run). Its DLPack export goes as itself (lane w687, the direct form) and the CORE describes it at
+    the call's entry, a Metal or unknown device refused there in words; converts and copies nothing."""
     t = type(obj)
     if _device_framework(t) is None:
         return None
@@ -3794,23 +4133,23 @@ def _device_array(obj):
     kind = int(probe(obj)[0])
     if kind in _DL_HOST:
         return None
-    desc, info, keep = _dlpack_described(obj, "array")
-    rank = int(info[2])
-    return _DeviceArray(desc, rank, tuple(int(desc[6 + a]) for a in range(rank)), int(desc[1]), keep)
+    # lane w687 (ABI 17): the managed tensor itself (MOJOLEARN_LAYOUT_DLPACK); the core describes it at the call's entry,
+    # refusing in its words any device it cannot read (was: mojolearn_dlpack_describe here, the words passed)
+    capsule, managed, flags = _dlpack_capsule(obj)
+    return _DeviceArray(managed, flags, (obj, capsule))
 
 
 # ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"): DLPACK IN. An admitted array
 # library's OWN object (`_device_framework`: PyTorch, CuPy, JAX, TensorFlow, a registered MAX Buffer, by exact type
 # identity) hands its memory over through ITS OWN DLPack export (library code; a caller's hook never runs), and the
-# CORE reads the managed tensor (mojolearn_dlpack_describe): a host tensor becomes the strided descriptor every array
-# path reads (by pointer when the argument takes its dtype; the same bits as the same values given as a NumPy array),
-# a CUDA / ROCm tensor the core's device array (read device to device by a Program's run, refused in words by every
-# estimator method and function: no host copy is ever made of it). The capsule is never consumed here: it stays in the
-# call's keep and its own destructor calls the tensor's deleter once when the call is over (the DLPack rule for an
-# unconsumed capsule). Per library only: which object exports (PyTorch's detached view: its export refuses a tensor
-# that requires grad) and, for TensorFlow, its module function (its tensors have no `__dlpack__` method).
+# managed tensor goes to the core AS ITSELF (lane w691, ABI 17: the direct form, MOJOLEARN_LAYOUT_DLPACK; was described
+# first through mojolearn_dlpack_describe, deleted): the receiving C entry describes it, a host tensor into the strided
+# descriptor every array path reads (by pointer when the argument takes its dtype; the same bits as the same values
+# given as a NumPy array). The capsule is never consumed here: it stays in the call's keep and its own destructor calls
+# the tensor's deleter once when the call is over (the DLPack rule for an unconsumed capsule). Per library only: which
+# object exports (PyTorch's detached view: its export refuses a tensor that requires grad). TensorFlow's tensors have no
+# DLPack methods of their own: they take their host form (`_HOST_FORMS`, numpy.asarray).
 
-_dlpack_describe_c = _C["mojolearn_dlpack_describe"]
 _dlpack_free_c = _C["mojolearn_dlpack_free"]
 _dlpack_lend_c = _C["mojolearn_dlpack_lend"]
 _arrow_lend_c = _C["mojolearn_arrow_lend"]
@@ -3828,23 +4167,31 @@ _DLTENSOR, _DLTENSOR_VERSIONED = b"dltensor", b"dltensor_versioned"
 _DLPACK_SOURCES = {}
 
 
+def _dlpack_source(obj, root):
+    """The object whose own DLPack export holds `obj`'s memory: PyTorch's detached view (its export refuses a tensor
+    that requires grad), a framework adapter's registered source (`_DLPACK_SOURCES`: MAX's Tensor -> its driver
+    buffer), else `obj` itself. Library code only."""
+    if root == "torch":
+        return obj.detach()
+    source = _DLPACK_SOURCES.get(type(obj))
+    return source(obj) if source is not None else obj
+
+
 def _dlpack_capsule(obj):
     """(capsule, the managed tensor's address, its flags word) of an admitted library object's own DLPack export,
     asked for DLPack 1.x first (a library that does not take `max_version` gives its 0.x capsule)."""
     root = _device_framework(type(obj))
-    if root == "tensorflow":
-        capsule = sys.modules["tensorflow"].experimental.dlpack.to_dlpack(obj)
-    else:
-        source = _DLPACK_SOURCES.get(type(obj))  # (a framework adapter's class: MAX's Tensor -> its driver buffer)
-        src = obj.detach() if root == "torch" else (source(obj) if source is not None else obj)
-        export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
-        if export is None:
-            raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
-                            "numpy.asarray(obj)" % root)
-        try:
-            capsule = export(src, max_version=(1, 0))
-        except TypeError:
-            capsule = export(src)  # a DLPack 0.x exporter: no max_version keyword
+    # (lane w691: TensorFlow's `experimental.dlpack.to_dlpack` branch deleted: a TensorFlow tensor has no
+    # __dlpack_device__ of its own, so it takes its host form, `_dlpack_in`, and never reaches here)
+    src = _dlpack_source(obj, root)
+    export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
+    if export is None:
+        raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
+                        "numpy.asarray(obj)" % root)
+    try:
+        capsule = export(src, max_version=(1, 0))
+    except TypeError:
+        capsule = export(src)  # a DLPack 0.x exporter: no max_version keyword
     name = _CAPSULE_NAME(capsule)
     if name not in (_DLTENSOR, _DLTENSOR_VERSIONED):
         raise TypeError("an array of %s exported a capsule named %r, not a DLPack tensor (it was consumed already?)"
@@ -3852,21 +4199,8 @@ def _dlpack_capsule(obj):
     return capsule, _CAPSULE_POINTER(capsule, name), (_DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
 
 
-def _dlpack_described(obj, arg):
-    """(the 22 descriptor words, info[4], what keeps the memory alive) of an admitted library object, described by the
-    core from its DLPack export (module note above). info[0] is the dtype word to pass (LAYOUT_STRIDED, or
-    LAYOUT_DEVICE | dtype), info[1] 1 when writable, info[2] the rank. The core's refusal names `arg`."""
-    capsule, managed, flags = _dlpack_capsule(obj)
-    desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
-    info = (c_int64 * 4)()
-    rc = _dlpack_describe_c(managed, flags, desc, info)
-    if rc:
-        refusal = _text_of_error("mojolearn_dlpack_describe", rc)
-        # (the core's words, the argument named; lane adopt-py: from the refusal's parts, no text split)
-        refusal.message = arg + ": " + refusal.message
-        refusal.body = refusal.text = refusal.kind + ": " + refusal.message
-        raise _exception(refusal)
-    return desc, info, (desc, obj, capsule)
+# (Deleted, lane w691: `_dlpack_described`, the call of the deleted mojolearn_dlpack_describe; the tensor goes to the
+# call as itself and the receiving entry describes it, naming the argument in its refusal.)
 
 
 #: audit interchange (AGENTS.md part 4, _common.md: a request the old package served is served): {library: the ONE call
@@ -3893,44 +4227,60 @@ _HOST_FORM_SAME_LIBRARY = frozenset(("torch", "max"))
 
 
 class _DLPackHeld:
-    """What keeps a DLPack input alive through the call (the core's words, the library's object, its capsule) and
-    whether the core may write it in place (`_writable`: a scaler's copy=False X). Audit interchange: writable only
-    when the library lends memory it lets be written (PyTorch: `.numpy()`'s view was writable before; a MAX host
-    Buffer) and the export does not say READ_ONLY; a JAX or TensorFlow array was a copy before, never written."""
-    __slots__ = ("desc", "obj", "capsule", "writable")
+    """What keeps a DLPack input alive through the call (the library's object, its unconsumed capsule) and whether the
+    core may write it in place (`_writable`: a scaler's copy=False X is marked MOJOLEARN_ARRAY_INOUT; lane w691: the
+    core takes a tensor its producer marked READ_ONLY read-only, core/dlpack_in.mojo `_lowered_word`). Audit
+    interchange: writable only when the library lends memory it lets be written (PyTorch: `.numpy()`'s view was
+    writable before; a MAX host Buffer); a JAX or TensorFlow array was a copy before, never written."""
+    __slots__ = ("obj", "capsule", "writable")
 
-    def __init__(self, desc, obj, capsule, writable):
-        self.desc, self.obj, self.capsule, self.writable = desc, obj, capsule, writable
+    def __init__(self, obj, capsule, writable):
+        self.obj, self.capsule, self.writable = obj, capsule, writable
 
 
-def _dlpack_in(obj, arg, root, host_form=True):
-    """An admitted library object (`root` its library) as the call's array (`_strided_in`): a host tensor its strided
-    descriptor (an `_In` over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), no
-    copy. A device tensor of a library with a host form (`_HOST_FORMS`: JAX, TensorFlow, MAX, PyTorch, CuPy) is served
-    through that one host copy its library makes; any other device tensor (a registered library with no host form, or
-    `host_form` False) keeps its device-array descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words
-    wherever host arrays are read."""
-    hosted = _HOST_FORMS.get(root) if host_form else None
-    if hosted is None:
-        described = _dlpack_described(obj, arg)
-    else:
+def _dlpack_in(obj, arg, root, direct=True, host_form=True):
+    """An admitted library object (`root` its library) as the call's array (`_strided_in`). Lane w691 (ABI 17): a HOST
+    tensor where the core takes one (`direct`: X, y, sample_weight, an array block, a function's array) goes AS
+    ITSELF, the DIRECT FORM: an `_In` over the managed tensor's address with LAYOUT_DLPACK (| its VERSIONED flag), its
+    rank and shape the object's own (`.shape`, library code: unread by the core, which describes the tensor at the
+    call's entry), no copy (was: described first through mojolearn_dlpack_describe, deleted). Where the core takes no
+    tensor (not `direct`: a named value, an assigned attribute, both copied by the entry at once) it is NumPy's view of
+    the same memory (numpy.from_dlpack of its own export, `_dlpack_source`: NumPy's DLPack reader, library code), then
+    described as any NumPy array. A device tensor of a library with a host form (`_HOST_FORMS`:
+    JAX, TensorFlow, MAX, PyTorch, CuPy), an object with no DLPack device of its own (TensorFlow's) and one whose own
+    export refuses (a sharded JAX array) are served through that one host copy its library makes; any other device
+    tensor goes as itself where the core takes one (refused there in its words) and is refused here elsewhere."""
+    probe = _type_lookup(type(obj), "__dlpack_device__")  # (the class's own method: library code)
+    on_host = probe is not None and int(probe(obj)[0]) in _DL_HOST
+    exported = None
+    if on_host and direct:
         try:
-            described = _dlpack_described(obj, arg)
-        except Exception:  # noqa: BLE001 (the library's own export refused it: its host form laid it out before)
-            described = None
-        if described is None or int(described[1][0]) != LAYOUT_STRIDED:
+            exported = _dlpack_capsule(obj)
+        except Exception:  # noqa: BLE001 (the library's own export refused it: its host form lays it out)
+            exported = None
+    if exported is None:
+        if on_host and not direct and _np is not None:
+            # (a named value or an assigned attribute: NumPy's view of the tensor's memory, described as NumPy's)
+            return _laid_in(obj, _np.from_dlpack(_dlpack_source(obj, root)), arg)
+        hosted = _HOST_FORMS.get(root) if host_form else None
+        if hosted is not None:
             host = hosted(obj)  # the one host copy, made by the caller's own library
-            found = _dlpack_in(host, arg, root, False) if root in _HOST_FORM_SAME_LIBRARY else _strided_in(host, arg)
+            found = (_dlpack_in(host, arg, root, direct, False) if root in _HOST_FORM_SAME_LIBRARY
+                     else _strided_in(host, arg, direct))
             found.keep = (found.keep, host, obj)
             found.copied = True
             return found
-    desc, info, keep = described
-    rank = int(info[2])
-    rows = int(desc[6]) if rank else 1
-    cols = int(desc[7]) if rank >= 2 else 1
-    view = _Strided.from_buffer(desc)  # (the same 22 words)
-    held = _DLPackHeld(desc, obj, keep[2], int(info[1]) == 1 and root in ("torch", "max"))
-    return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, held), False, rank)
+        if not direct:
+            raise TypeError("%s: an array of %s where its value is copied (a named value, an attribute) is read as "
+                            "NumPy's view of its host memory: give its host copy, with numpy installed" % (arg, root))
+        exported = _dlpack_capsule(obj)  # (no host form: the tensor itself; the core refuses a device it cannot read)
+    capsule, managed, flags = exported
+    shape = tuple(getattr(obj, "shape", ()))  # (the library's own shape; unread by the core: the tensor states it)
+    rank = len(shape)
+    rows = int(shape[0]) if rank else 1
+    cols = int(shape[1]) if rank >= 2 else 1
+    held = _DLPackHeld(obj, capsule, root in _FRAMEWORK_WRITES)
+    return _In(managed, rows, cols, LAYOUT_DLPACK | flags, (held, held), False, rank, shape)
 
 
 # ---- lane interchange: DLPACK AND ARROW OUT of this package's own Array (`Array.__dlpack__`, `__arrow_c_array__`): the
@@ -3999,6 +4349,118 @@ def _lent_capsule(array, kind, versioned):
             _CAPSULE_NEW(ctypes.addressof(arr), b"arrow_array", _CAPSULE_DESTRUCTOR))
 
 
+# ---- lane w691a (ABI 17; the lend every language has: C mojolearn_dlpack_lend, C++ mojolearn::dlpack_lend, Rust
+# DlpackTensor::lend, Go LendDLPack, Julia / R dlpack_lend, Lean DLPackTensor.lend, Mojo dlpack_lend): A CPU DLPACK
+# TENSOR made by the core over a host array, owned here and given where an array goes AS ITSELF (the direct form,
+# MOJOLEARN_LAYOUT_DLPACK: the receiving entry describes it). Lifetime: the array is held in `_LENT` until the core's
+# deleter calls `_lend_release` (the lend's own rule, `_lent_capsule`'s); `close()` or the owner's collection calls the
+# deleter once. Layout and lifetime only: the core writes the tensor and reads it.
+
+class DLPackTensor:
+    """A DLPack tensor over a host array's memory, made by :func:`dlpack_lend`.
+
+    Give it wherever an array goes (``X``, ``y``, ``sample_weight``, a method's or a function's array): Mojolearn reads
+    the tensor itself, with no copy. ``close()`` (or leaving a ``with`` block, or the object's collection) calls the
+    tensor's deleter exactly once; a second ``close()`` does nothing. The array it was lent from is kept alive until
+    then.
+
+    Example::
+
+        >>> import numpy as np, mojolearn as ml
+        >>> with ml.dlpack_lend(np.arange(4.0)) as t:
+        ...     ml.integrate.cumulative_trapezoid(t)
+    """
+
+    __slots__ = ("_managed", "_versioned", "_shape")
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError("a DLPackTensor is made by mojolearn.dlpack_lend(array)")
+
+    @classmethod
+    def _own(cls, managed, versioned, shape):
+        t = object.__new__(cls)
+        t._managed, t._versioned, t._shape = managed, versioned, shape
+        return t
+
+    @property
+    def shape(self):
+        """The lent array's shape."""
+        return self._shape
+
+    def close(self):
+        """Call the tensor's deleter (once); the array it was lent from is let go."""
+        managed, self._managed = self._managed, 0
+        if managed:
+            _dlpack_free_c(managed, _DLPACK_VERSIONED if self._versioned else 0)
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001 (interpreter shutdown: the library may be gone; nothing to raise into)
+            pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def _given(self, arg, direct):
+        """This tensor as the call's array (`_strided_in`): the direct form where the core takes a tensor (`direct`),
+        refused in words where a value is copied (a named value, an assigned attribute) and once it is closed. The
+        call keeps the owner (its `keep`); not writable, so a copy=False call copies (a lent tensor is a read view)."""
+        if not direct:
+            raise TypeError("%s: a DLPack tensor goes where an array argument goes (X, y, sample_weight, a method's or "
+                            "a function's array); give the host array where its value is copied (a named value, an "
+                            "attribute)" % arg)
+        if not self._managed:
+            raise ValueError("%s: a DLPack tensor that was closed" % arg)
+        shape = self._shape
+        rank = len(shape)
+        rows = int(shape[0]) if rank else 1
+        cols = int(shape[1]) if rank >= 2 else 1
+        word = LAYOUT_DLPACK | (_DLPACK_VERSIONED if self._versioned else 0)
+        return _In(self._managed, rows, cols, word, (self, self), False, rank, shape)
+
+
+def dlpack_lend(array, versioned=False):
+    """A DLPack tensor over ``array``'s own memory, made by Mojolearn with no copy.
+
+    Parameters
+    ----------
+    array : array-like
+        A host array: a NumPy array, a buffer, a ``mojolearn.Array``, or a list (laid out once by NumPy).
+    versioned : bool, default False
+        Make a DLPack 1.x tensor (``DLManagedTensorVersioned``, read-only when the array is) instead of a 0.x one.
+
+    Returns
+    -------
+    DLPackTensor
+        The tensor's owner: give it where an array goes; ``close()`` calls its deleter once. Text, date-time and
+        4-byte logical arrays are refused.
+
+    Example::
+
+        >>> import numpy as np, mojolearn as ml
+        >>> t = ml.dlpack_lend(np.array([[1.0, 2.0], [3.0, 4.0]]))
+        >>> t.shape
+        (2, 2)
+        >>> t.close()
+    """
+    found = _strided_in(array, "array")
+    d = _descriptor(found)
+    key = next(_LENT_KEYS)
+    _LENT[key] = (array, found.keep)
+    flags = (_DLPACK_VERSIONED if versioned else 0) | (_DLPACK_READ_ONLY if not _writable(array) else 0)
+    managed = c_int64(0)
+    rc = _dlpack_lend_c(ctypes.addressof(d), flags, _LEND_RELEASE, key, byref(managed))
+    if rc:
+        _LENT.pop(key, None)  # (the core never calls the release of a refused lend)
+        _raise("mojolearn_dlpack_lend", rc)
+    return DLPackTensor._own(managed.value, bool(versioned), tuple(int(e) for e in d.extents[:d.rank]))
+
+
 # ---- lane interchange: SAME TYPE OUT AS IN (scikit-learn's convention for array-API inputs). When a call's FIRST array
 # argument (X, else y, of an estimator method; the first of a method's array block; the first array of a function) is
 # an admitted library's own array (`_device_framework`, exact type identity), every array the call answers is handed to
@@ -4007,7 +4469,7 @@ def _lent_capsule(array, kind, versioned):
 # answered as before. Mixed inputs: the first array argument's library decides. A scalar, a string, an estimator and
 # None are returned as they are; a tuple or list of outputs is walked (its items only). Device: an estimator method or
 # a function refuses a device array in words (the core), so a device input never reaches an answer here; a Program's
-# run on device arrays answers the device arrays its framework allocated (`_device_run`).
+# run on device arrays answers the core's device outputs wrapped by its framework (`_device_run`).
 
 #: {library: its own from_dlpack} (looked up in sys.modules: the caller's input proves the library is imported)
 _FROM_DLPACK = {
@@ -4098,59 +4560,99 @@ def _same_type(value, root):
 
 
 # (Deleted, lane interchange: `_dlpack_lent`, the DLTensor read in Python (its dtype, vendor and stride tables). The
-# core reads the managed tensor: `_dlpack_described`, capi mojolearn_dlpack_describe.)
+# core reads the managed tensor, given as itself since lane w691: `_dlpack_in`.)
 
 
-def _program_output_specs(est):
-    """An imported program's outputs as [(shape, "float32" | "int32")], read once from its io description and kept on
-    the object (the old door's snapshot of the output specs)."""
-    d = est.__dict__
-    specs = d.get("_device_output_specs")
-    if specs is None:
-        io = est._io()
-        if isinstance(io, (str, bytes, bytearray)):
-            io = _json.loads(io)
-        specs = d["_device_output_specs"] = [(tuple(int(n) for n in item[1]), str(item[2])) for item in io["outputs"]]
-    return specs
+# (Deleted, lane w683 (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1): `_program_output_specs`
+# (the io JSON parsed for the output shapes and dtypes), `_torch_empty` and MAX's `_max_empty` (the framework allocating
+# one output per program output), and the n_in + n_out block. The core allocates each output on the inputs' device and
+# answers RESULT device fields (capi MOJOLEARN_LAYOUT_DEVICE in a field's dtype word), so every language gets the same
+# outputs from the same C call; this adapter only wraps each one in the input's framework, `_device_output`.)
 
 
-def _device_run(est, call, arrays, empty, synchronize):
-    """A Program's run on device arrays (the old run_torch's device route): every array of the run lent as a device
-    array (a host one among them is passed as it is and the core refuses the mix in words), one output per program
-    output allocated by the framework (`empty(shape, dtype_name)`) on the inputs' device and lent too, the framework's
-    stream synchronized (`synchronize()`), the call made (`call(block)`), the outputs answered (one, or a tuple).
-    Driver loops over the program's inputs and outputs, once per call."""
+def _device_run(call, arrays, wrap, stream):
+    """A Program's run on device arrays: every array of the run lent as its DLPack tensor (a host one among them is
+    passed as it is and the core refuses the mix in words), the call made with the n_in inputs only and the caller's
+    stream handle (`call(block, stream)`: the core waits on that stream before it reads, lane w687; 0 when the framework
+    gave none and synchronized instead), and each output the core made on the device (a `_DeviceOutput`) wrapped by the
+    input's framework (`wrap`: its own from_dlpack, no copy): one, or a tuple. Driver loops over the program's inputs
+    and outputs, once per call."""
     block = []
     keep = []
     for a in arrays:  # driver-loop: over the run's input arrays
         lent = _device_array(a)
         block.append(a if lent is None else lent)
         keep.append(lent)
-    outputs = [empty(shape, dtype) for shape, dtype in _program_output_specs(est)]
-    for o in outputs:  # driver-loop: over the program's outputs
-        lent = _device_array(o)
-        block.append(o if lent is None else lent)
-        keep.append(lent)
-    synchronize()
-    call(tuple(block))
+    answer = call(tuple(block), stream)
     del keep
-    return outputs[0] if len(outputs) == 1 else tuple(outputs)
+    if type(answer) is tuple:
+        return tuple(wrap(o) for o in answer)  # driver-loop: over the program's outputs
+    return wrap(answer)
 
 
-def _torch_empty(first, shape, dtype):
-    torch = sys.modules["torch"]
-    return torch.empty(shape, dtype=torch.int32 if dtype == "int32" else torch.float32, device=first.device)
+def _torch_stream(first):
+    """Lane w687 (ABI 17): the stream handle PyTorch wrote `first` on (its device's current stream,
+    torch.cuda.current_stream(device).cuda_stream), which the core waits on itself. PyTorch's legacy default stream has
+    the handle 0, which the core reads as "already synchronized": for it alone this stream (not the whole device) is
+    synchronized here and 0 passed. Was `_torch_synchronize`, the device-wide synchronize before every run."""
+    current = sys.modules["torch"].cuda.current_stream(first.device)
+    handle = int(current.cuda_stream)
+    if handle == 0:
+        current.synchronize()
+    return handle
 
 
-def _torch_synchronize(first):
-    if first.device.type == "cuda":
-        sys.modules["torch"].cuda.synchronize(first.device)  # the old door's device-wide synchronize before the run
+#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: stream_of(first)}: the stream handle the
+#: framework wrote the inputs on (the core waits on it), or 0 after the framework synchronized itself (a framework that
+#: gives no handle). The outputs are wrapped by its `_FROM_DLPACK` entry. PyTorch's here; MAX's registered by
+#: mojolearn.adapters.max when it is imported.
+_DEVICE_FRAMEWORKS = {"torch": _torch_stream}
 
 
-#: THE FRAMEWORKS whose device arrays a run takes: {top-level module: (empty(first, shape, dtype_name),
-#: synchronize(first))}: how the framework allocates the outputs on the first device array's device and finishes its
-#: own writes. PyTorch's here; MAX's registered by mojolearn.adapters.max when it is imported.
-_DEVICE_FRAMEWORKS = {"torch": (_torch_empty, _torch_synchronize)}
+# ---- lane w683 (ABI 17): A RESULT FIELD ON THE DEVICE (capi MOJOLEARN_LAYOUT_DEVICE in its dtype word: a Program's run
+# on device arrays, the outputs the core allocated). The core hands it out as a DLPack tensor over its device bytes
+# (capi mojolearn_result_dlpack: kDLCUDA / kDLROCM, writable), which holds the RESULT's device bytes until its deleter
+# runs; read while the RESULT is live (`_result_field`), so the RESULT's free after the call leaves them to the export.
+# `_DeviceOutput` gives the capsule ONCE to the framework that consumes it (PyTorch's, MAX's, CuPy's from_dlpack); a
+# capsule never consumed is released by its destructor (`_capsule_destructor`: the deleter, once). Layout only.
+
+_result_dlpack_c = _C["mojolearn_result_dlpack"]
+
+
+class _DeviceOutput:
+    """One output of a run on device arrays, on the device: a DLPack producer for a framework's from_dlpack. The data
+    is complete when it is made (the core synchronized its own queue before the call returned), so `stream` asks for
+    nothing to wait on."""
+    __slots__ = ("_capsule", "_device")
+
+    def __init__(self, capsule, device):
+        self._capsule, self._device = capsule, device
+
+    def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
+        if copy:
+            raise BufferError("a device output is exported without a copy (copy=True is not served)")
+        if dl_device is not None and tuple(dl_device) != self._device:
+            raise BufferError("this output is on device %r; it is not exported to %r" % (self._device, dl_device))
+        capsule, self._capsule = self._capsule, None
+        if capsule is None:
+            raise BufferError("this device output was handed to a framework already")
+        return capsule
+
+    def __dlpack_device__(self):
+        return self._device
+
+
+def _device_output(result, name):
+    """RESULT field `name`, which lives on the device, as a `_DeviceOutput` over the core's DLPack export (DLPack 0.x,
+    the "dltensor" capsule every framework consumes). Its device (DLPack's device type and id) is read from the managed
+    tensor's DLDevice words. One core call per output."""
+    managed = c_int64(0)
+    rc = _result_dlpack_c(result, name.encode("utf-8"), 0, byref(managed))
+    if rc:
+        _raise("mojolearn_result_dlpack", rc)
+    device = (ctypes.c_int32.from_address(managed.value + 8).value,
+              ctypes.c_int32.from_address(managed.value + 12).value)
+    return _DeviceOutput(_CAPSULE_NEW(managed.value, _DLTENSOR, _CAPSULE_DESTRUCTOR), device)
 
 
 def _on_device(a):
@@ -4210,28 +4712,30 @@ def _torch_admitted():
     return torch
 
 
-def _torch_run(est, call, tensors):
+def _torch_run(est, call, tensors, stream=0):
     """run_torch (lane old-python-core r2 F4; lane forms-c the device route): host tensors are lent through their
     detached views and the outputs answered as host tensors (`_torch_answer`); arrays on a GPU (PyTorch tensors, MAX
-    buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs allocated by their framework
-    on the first one's device (`_device_run`). One DLPack device probe per input per call decides which; a caller of any
+    buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs made by the core on their
+    device, each wrapped by the framework's from_dlpack (`_device_run`; audit w683a: was "allocated by their
+    framework"). One DLPack device probe per input per call decides which; a caller of any
     other method pays nothing. PyTorch's namespace is admitted first, hook-free (`_torch_admitted`), wherever PyTorch
     answers the call (the host route, the PyTorch device route)."""
     first = next((t for t in tensors if _on_device(t)), None)
     if first is None:
         torch = _torch_admitted()
-        return _torch_answer(call(tensors), tensors, torch)
+        return _torch_answer(call(tensors, stream), tensors, torch)
     framework = _device_framework(type(first))  # (audit owed-py: by exact type, never the class's declared module)
     if framework == "torch":
         _torch_admitted()
-    hooks = _DEVICE_FRAMEWORKS.get(framework)
-    if hooks is None:
-        raise TypeError("run_torch: a device array of %s cannot be run here: its outputs need a framework that "
-                        "allocates them on the device (PyTorch tensors, or MAX buffers with mojolearn.adapters.max "
-                        "imported); copy it to the host first" % framework)
-    empty, synchronize = hooks
-    return _device_run(est, call, tensors, lambda shape, dtype: empty(first, shape, dtype),
-                       lambda: synchronize(first))
+    stream_of = _DEVICE_FRAMEWORKS.get(framework)
+    if stream_of is None:
+        raise TypeError("run_torch: a device array of %s cannot be run here: its framework is not admitted for a "
+                        "device run (PyTorch tensors, or MAX buffers with mojolearn.adapters.max imported); copy it "
+                        "to the host first" % framework)
+    # lane w683: the outputs are the core's, on the inputs' device, wrapped by the framework's own from_dlpack. Lane
+    # w687: the caller's `stream`, else the framework's current stream (the core waits on it; nothing synchronized here
+    # unless the framework gives no handle: `_DEVICE_FRAMEWORKS`)
+    return _device_run(call, tensors, _FROM_DLPACK[framework], stream if stream else stream_of(first))
 
 
 def _torch_answer(value, tensors, torch=None):
@@ -4469,6 +4973,16 @@ def _pack_value(named, key, x, vtype, reading=None):
     if _is_seq(x):
         x = _plain_seq(x)
     t = type(x)
+    if id(t) in _TENSOR_IDS:
+        # lane w647: a generated tensor object (ops.Tensor) is the session handle it holds (`_TENSOR_IDS`)
+        x = int.__int__(x)
+        t = int
+    elif reading == "tensor_or_number" and (id(t) in _INT_IDS or id(t) in _REAL_IDS):
+        # lane w647 (manifest "tensor_or_number": torch.pow's exponent, torch.clamp's bounds): a plain Python or NumPy
+        # number is the NUMBER (a FLOAT), a tensor object (above) the tensor's id: `s.pow(x, 2)` is x squared, as
+        # torch.pow(x, 2). The core reads which by the value's kind
+        x = float(x)
+        t = float
     if reading == "tensor" and (t is list or t is tuple):
         return _pack_tensors(named, key, x)
     if reading == "json_text" and issubclass(t, _Estimator) and callable(getattr(x, "to_dict", None)):
@@ -4619,12 +5133,11 @@ def _block_arrays(specs, given, named_keys=None):
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
             continue
         if type(a) is _DeviceArray:
-            # lane forms-c: a caller's device array (`_device_run`): its descriptor, rank and shape as given; the core
-            # refuses it for any method but a Program's run (one identity test per array)
-            ext = (c_int64 * max(a.rank, 1))(*a.shape)
-            keep.append((a, ext))
-            addrs[k], ranks[k], dtypes[k], shapes[k] = (ctypes.addressof(a.desc), a.rank, a.dtype | LAYOUT_DEVICE,
-                                                         ctypes.addressof(ext))
+            # lane forms-c: a caller's device array (`_device_run`); lane w687 (ABI 17): THE DIRECT FORM, the managed
+            # tensor's address with MOJOLEARN_LAYOUT_DLPACK (rank and shape unread: the core describes the tensor);
+            # the core refuses it for any method but a Program's run (one identity test per array)
+            keep.append(a)
+            addrs[k], ranks[k], dtypes[k], shapes[k] = a.managed, 0, LAYOUT_DLPACK | a.flags, None
             continue
         # lane old-python-core r2 F8: an array of text or categories is THE TABLE X form; the core decides where a table
         # is taken (eval_set's X; lane caps-behind-c: any entry whose pieces are Arrow number columns, a pyarrow / Polars
@@ -4837,6 +5350,19 @@ def _decode_text(value, form):
     return values[0] if len(values) == 1 else values
 
 
+class _IncompatibleKeys(collections.namedtuple("IncompatibleKeys", ["missing_keys", "unexpected_keys"])):
+    """load_state_dict's answer, as PyTorch's (torch/nn/modules/module.py _IncompatibleKeys, its repr included)."""
+
+    __slots__ = ()
+
+    def __repr__(self):
+        if not self.missing_keys and not self.unexpected_keys:
+            return "<All keys matched successfully>"
+        return super().__repr__()
+
+    __str__ = __repr__
+
+
 def _python_list(form, fields, outputs):
     """A method the manifest marks "python_result" "list" / "lists" / "bytes_list" answers Python's list, as 0.9.0
     did (2026-12-16, lane w407a: `tok.encode(text) == [1, 2]` and `Array.from_list([tok.encode(text)], "<i4")`):
@@ -4856,6 +5382,11 @@ def _python_list(form, fields, outputs):
             out.append(flat[at:at + count])
             at += count
         return out
+    if form == "incompatible_keys":
+        # lane w677 (S6): Sequential.load_state_dict's answer as PyTorch's NamedTuple of its two TEXT outputs, each a
+        # list of str (torch/nn/modules/module.py _IncompatibleKeys); a change of form only
+        second = fields.get(outputs[1]) if len(outputs) > 1 else None
+        return _IncompatibleKeys([str(k) for k in first], [str(k) for k in (second if second is not None else ())])
     raw = first.tobytes() if hasattr(first, "tobytes") else bytes(first)
     if form == "text_list":
         # decode_batch: the U8 output cut by its second (each text's byte count); the core made every piece valid
@@ -5867,6 +6398,8 @@ class _Estimator:
     _DELIVERED = frozenset()
     #: parity-par W-PAR2: the parameters the core reads as JSON text (the manifest's "json_text")
     _JSON_TEXT_PARAMS = frozenset()
+    #: lane w667: the construction params the core lifts a list of dicts into (an optimizer's `groups`)
+    _LIFT_PARAMS = frozenset()
     _TREE_PARAMS = frozenset()  # lane parity-wiring: the manifest's "tree_value" params (a nested value, one TREE)
     # the manifest's "model_file" (None: the manifest predates the key; the core decides) and "model_format" tag
     _MODEL_FILE = None
@@ -5946,6 +6479,10 @@ class _Estimator:
                 _pack_tree(named, key, _tree_lists(v))
             elif name in cls._GRID_PARAMS and v is not None and issubclass(type(v), (dict, list, tuple)):
                 _pack_tree(named, key, v)
+            elif name in cls._LIFT_PARAMS and type(v) in (list, tuple) and v and all(
+                    id(type(g)) in _DICT_IDS for g in v):
+                # lane w667 (task O): torch's group dicts as ONE TREE, which the core lifts into ParamGroups
+                _pack_tree(named, key, list(v))
             else:
                 _pack_held(named, key, v, cls._VALUE_TYPES.get(name, ""), held, name)
 
@@ -6053,7 +6590,7 @@ class _Estimator:
     def _assign_attribute(self, name, value):
         """mojolearn_estimator_set_attribute: `value` described as every array argument is (its strided descriptor:
         THE COPY RULE); the core checks the attribute, shape and dtype, converts once and copies."""
-        found = _array_in(value, name)
+        found = _array_in(value, name, False)  # (lane w691: the entry takes no DLPack tensor: laid out)
         d = self.__dict__
         with d["_lock"]:
             rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
@@ -6812,7 +7349,13 @@ class _Estimator:
 
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
-    def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
+    def _tensor_of(self, handle):
+        """lane w640 (S7): a tensor handle this object answered, as its class's PyTorch-like tensor (`_TENSOR`, set by
+        the generated module from the manifest's "python_tensor_class"), else the int handle. One attribute read."""
+        cls = getattr(type(self), "_TENSOR", None)
+        return handle if cls is None else cls(self, handle)
+
+    def _admit(self, slot, values, defaults, specs, arrays=(), into=None, kept=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
@@ -6822,7 +7365,11 @@ class _Estimator:
         tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
         array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
         as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
-        off the user's line.)"""
+        off the user's line.) Lane w630 (task L7): `kept` ((the generated method's "keeps_arrays" values, whether to
+        hold): SingleCellData.set's ((slot, key), not copy)) names a call whose arrays the core may keep past it; when
+        held, the arrays the call lent (the caller's own, or the one conversion `_block_arrays` made) are held on the
+        object under that key until it is set again or the object is freed (Python's lifetime rule for a borrowed
+        element); a copied element holds nothing and lets the key's earlier holding go. None for every other call."""
         root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
@@ -6836,10 +7383,10 @@ class _Estimator:
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         return _answered(self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
-                                          into=into), root)
+                                          into=into, kept=kept), root)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
-                    keywords=None, into=None):
+                    keywords=None, into=None, kept=None):
         """One mojolearn_member_call_named with the array block and the dst block of the method's C55 outputs
         (`_admit`, and a method with declared arrays that is no admission: `keywords` its named keys then)."""
         d = self.__dict__
@@ -6906,6 +7453,17 @@ class _Estimator:
                 self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
+            if kept is not None and text is None:
+                # lane w630 (task L7): the core keeps these arrays (a borrowed SingleCellData element): held here under
+                # the element's key, the earlier holding of that key let go (the core released it); a refused call
+                # holds nothing. One compare for every other call. (lane w630a: `kept` is (key, hold): a copied
+                # element, hold False, holds nothing and lets the key's earlier holding go)
+                key, hold = kept
+                held = d.setdefault("_kept_arrays", {})
+                if hold:
+                    held[key] = akeep
+                else:
+                    held.pop(key, None)
             notes = ()
             fields = {}
             gone = ()  # the outputs whose condition failed for this call (the core's "@present"), read below
@@ -6976,7 +7534,11 @@ class _Estimator:
                 continue
             if kind == "none":
                 continue
-            if kind in ("tensor", "int"):
+            if kind == "tensor":
+                # lane w640 (S7): a tensor handle as the class's PyTorch-like tensor (`_TENSOR`, the manifest's
+                # "python_tensor_class"; still the int handle), or the int itself; one attribute read per output
+                out.append(self._tensor_of(int(cells[k][0])))
+            elif kind == "int":
                 out.append(int(cells[k][0]))
             elif kind == "scalar":
                 out.append(value.value)
@@ -6989,7 +7551,8 @@ class _Estimator:
                     out.append(None)
             elif kind == "tensors":
                 v = fields.get(name)
-                out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
+                out.append(None if v is None else [self._tensor_of(int(i))
+                                                   for i in (v.tolist() if hasattr(v, "tolist") else v)])
             elif len(s) > 6 and s[6] in _NAMES_FORMS:
                 # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order; lane
                 # old-python-core r3 PF: "names_values" / "names_items", CausalLM.parameters / named_parameters, the
@@ -7274,8 +7837,8 @@ class _Estimator:
         family = self.__dict__["_family"]
         na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
         xw = x.dtype
-        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and xw == LAYOUT_STRIDED and not x.copied \
-                and _writable(x.keep[1]):
+        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and (xw == LAYOUT_STRIDED or xw & LAYOUT_DLPACK) \
+                and not x.copied and _writable(x.keep[1]):
             # audit doors-data F (capi/mojolearn_core.h MOJOLEARN_ARRAY_INOUT on x_dtype): the caller's own X, described
             # and writable (a layout fact the core cannot see), is marked so; the core alone decides whether to write it
             # (copy=False: a float32 X it admits by pointer; a converted X's copy is never the caller's). (lane py-thin:
@@ -7379,7 +7942,14 @@ class _Estimator:
                 self._attribute_copy(h, key, item, addr, count, _W["DTYPE_BOOL"], rows, cols, dtype)
             return bool(out[0]) if not ext else out
         if kind == _W["PRESENT_SCALAR"] or not ext:
-            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8)
+            if code == _W["DTYPE_U64"]:
+                # (lane w675a: a uint64 scalar in its own word, as stored: an int64 cell would read one past 2**63
+                # as negative)
+                cell = ctypes.c_uint64()
+                self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, code, rows, cols, dtype)
+                return cell.value
+            # (lane w675a: int16 / uint16 are integers too; they were read as float64 and answered a float)
+            integer = code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, _W["DTYPE_I16"], _W["DTYPE_U16"])
             cell = c_int64() if integer else c_double()
             self._attribute_copy(h, key, item, ctypes.addressof(cell), 8, DTYPE_I64 if integer else DTYPE_F64, rows,
                                  cols, dtype)
@@ -7851,8 +8421,10 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: where a warning class of a given NAME is looked up (the name is the core's: _K.NOTICE_CATEGORIES, generated from the
 #: manifest's notice_categories): scikit-learn's or NumPy's own class when that package is imported, else this
 #: package's or Python's built-in class of that name, else RuntimeWarning (FitFailedWarning's base, when scikit-learn
-#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here.
-_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy")
+#: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here. Audit
+#: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
+#: already imported is read (sys.modules), never imported here.
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats")
 
 
 def _warning_class(category):
@@ -7876,6 +8448,45 @@ def estimator_names():
             for i in range(_estimator_count())]  # driver-loop: over the library's estimator names
 
 
+# ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))
+
+
+class _Frozen:
+    """The base of the generated frozen distributions (_generated_functions.py `<module>_frozen`): scipy.stats'
+    rv_frozen form. It holds the arguments as given at construction, `args` (the positional ones) and `kwds` (the
+    keywords), as SciPy's object does; each generated method calls its function form with them. A wrong argument name
+    or count is refused at construction, as SciPy's rv_frozen.__init__ refuses it (its dist._parse_args): the
+    generated class's `_bind`, a def of exactly the held arguments, is called once with them (Python's own binding
+    check, no rule here). Values are not judged here: every refusal or NaN of a value is the function form's, at the
+    call. `dist` is the distribution's module (mojolearn.stats.norm), set by the package's __init__."""
+    __slots__ = ("args", "kwds")
+    dist = None
+
+    def __init__(self, *args, **kwds):
+        type(self)._bind(*args, **kwds)  # audit w656a: SciPy refuses a wrong name or count at construction
+        self.args = args
+        self.kwds = kwds
+
+    @staticmethod
+    def _bind(*args, **kwds):
+        """The generated class's own (its held arguments); this base form binds anything."""
+
+    def __repr__(self):
+        name = getattr(self.dist, "__name__", type(self).__name__)
+        held = [repr(a) for a in self.args] + ["%s=%r" % kv for kv in self.kwds.items()]
+        return "<frozen %s(%s)>" % (name, ", ".join(held))
+
+
+class _FrozenModule(types.ModuleType):
+    """A distribution's public module (mojolearn.stats.norm) that is also callable, as scipy.stats.norm is:
+    `stats.norm.cdf(x, loc, scale)` is the function form and `stats.norm(loc, scale)` its frozen object
+    (`_frozen`, the generated class, set with this class by the package's __init__)."""
+    _frozen = None
+
+    def __call__(self, *args, **kwds):
+        return self._frozen(*args, **kwds)
+
+
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
 
 
@@ -7890,8 +8501,7 @@ class _Function:
                  "result_class", "texts", "json_text", "states", "ints_exact",
                  # (Deleted, lane adopt-py (behind-c-a E4): "follows", {output: the input whose dtype it follows}; the
                  # core answers a followed dtype in mojolearn_function_call_form)
-                 # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
-                 "by_key",
+                 # (Deleted, lane w630a: "by_key", read_h5ad's one RESULT field per key; it answers a SingleCellData)
                  # lane thin6-core (item 1; was "containers"): the outputs the core answers nested, the RESULT's form
                  "nested_outputs", "python_result",
                  # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
@@ -7904,7 +8514,7 @@ class _Function:
 
     def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), by_key=(), nested_outputs=(), python_result=None,
+                 states=None, ints_exact=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=(), omits=()):
         """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -7932,7 +8542,6 @@ class _Function:
         self.texts = dict(texts or {})
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
-        self.by_key = frozenset(by_key)
         self.states = dict(states or {})
         # lane thin6-core (item 1; was `containers`, wrapped by `_contain`): the outputs the core answers as a nested
         # value of their own (a tuple / list, rows, a split output's tuple parts, a mapping by name: manifest
@@ -8008,10 +8617,20 @@ def _function_array(a, key):
         # UTF-8 bytes, each followed by a NUL, in one buffer (one join, one encode). adapters-a-owed: a list as a y is
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
-        found = _y_in(a)
+        found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
         if found.dtype == DTYPE_TEXT:
-            # (a 2-D text array, `_text_in`: rank 2, its rows x cols values in C order)
-            return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
+            # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
+            # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
+            # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as
+            # [values, bytes] or as the labels' [values, 1]: its first `rows` values only, or a refusal of the bytes. Now
+            # an (n, 1) column goes as its n values; any other 2-D array of str is refused here, in words, as R refuses
+            # a character matrix ("a text array argument is a vector"): no function takes a matrix of str (resample's
+            # text item is one column of values, digest's text value one list). One compare per text array.
+            if found.ndim == 2 and found.cols != 1:
+                raise ValueError("%s: a text array is one list of str (one axis of values); a %d x %d array of str is "
+                                 "not taken: give its values as a.ravel() or one list of str per column"
+                                 % (key, found.rows, found.cols))
+            return found, 1, (found.rows,)
         d = _descriptor(found)
         return found, d.rank, tuple(d.extents[:d.rank])
     layout = _sparse_layout(a)
@@ -8024,6 +8643,10 @@ def _function_array(a, key):
     if found is not None:
         return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
     found = _array_in(a, key)
+    if found.dtype & LAYOUT_DLPACK:
+        # lane w691 (ABI 17): a DLPack tensor in the direct form: rank 0 and no shape (the tensor states them; the
+        # sizing call and the call read them from it). One bit test per array
+        return found, 0, ()
     d = _descriptor(found)
     return found, d.rank, tuple(d.extents[:d.rank])
 
@@ -8056,10 +8679,17 @@ def _out_buffer(obj, key):
 def _function_call(f, arrays, values, outs=()):
     """`_function_call_body`, its arrays answered in the library of its first array argument when that is a PyTorch /
     CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: fft, linalg, signal, stats and every other
-    function family alike); every other call as before."""
-    root = _answer_library(_first_array(v for _key, v in arrays))
+    function family alike); every other call as before. Lane w701a: a device tensor the call wrote in place (nn.init) is
+    itself the answer, as PyTorch returns the tensor it filled (the host values the core also answers are not sent back
+    to the device)."""
+    key, first = next(((k, v) for k, v in arrays if v is not None), (None, None))
+    root = _answer_library(first)
     out = _function_call_body(f, arrays, values, outs)
-    return out if root is None else _same_type(out, root)
+    if root is None:
+        return out
+    if key in (f.fn_forms.get("inplace") or ()) and _on_device(first):
+        return first
+    return _same_type(out, root)
 
 
 def _function_call_body(f, arrays, values, outs=()):
@@ -8091,6 +8721,9 @@ def _function_call_body(f, arrays, values, outs=()):
     akeys, ins, ranks, shapes = [], [], [], []
     per_key = False
     from_result = f.fn_forms.get("from_result") or {}
+    # lane w682b: the arrays the core writes (the manifest's "inplace", in fn_forms): None for every other function, one
+    # compare per array then
+    writes = f.fn_forms.get("inplace")
     for key, a in arrays:
         if a is None:
             continue
@@ -8144,7 +8777,8 @@ def _function_call_body(f, arrays, values, outs=()):
                 # is an entry with NULL data; the core refuses it in the list's words (`function_list_none_items`)
                 found, rank, shape = _NO_IN, 0, ()
             else:
-                found, rank, shape = _function_array(item, item_key)
+                lent = _inplace_writable(item, f.path, key) if writes is not None and key in writes else None
+                found, rank, shape = _function_array(item, item_key) if lent is None else lent
             akeys.append(item_key.encode("utf-8"))
             ins.append(found)
             ranks.append(rank)
@@ -8156,15 +8790,10 @@ def _function_call_body(f, arrays, values, outs=()):
     c_arrays = (c_void_p * max(na, 1))(*[i.addr for i in ins])
     c_ranks = (c_int64 * max(na, 1))(*ranks)
     c_dtypes = (c_int64 * max(na, 1))(*[i.dtype for i in ins])
-    # THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's word
-    # (MOJOLEARN_LAYOUT_STRIDED alone, its element dtype inside the descriptor) would reach it with the low byte 0, read
-    # as float32 (a bool or float16 array sized as float32). It is given the descriptor's element dtype instead, the
-    # word the C program passes. Over the call's arrays (a few); the same words when none is described.
-    c_form_dtypes = c_dtypes
-    if any(i.dtype & LAYOUT_STRIDED and isinstance(i.keep, tuple) and isinstance(i.keep[0], _Strided) for i in ins):
-        c_form_dtypes = (c_int64 * max(na, 1))(*[
-            i.keep[0].dtype if i.dtype & LAYOUT_STRIDED and isinstance(i.keep, tuple) and isinstance(i.keep[0], _Strided)
-            else i.dtype for i in ins])
+    # (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+    # array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word, a scan over the arrays per call. The sizing
+    # call takes the arrays' addresses now, ABI 17: the core reads a descriptor's element dtype and a DLPack tensor's
+    # shape itself.)
     c_shapes = (c_void_p * max(na, 1))(*[ctypes.addressof(s) for s in shapes])
     s_ranks = (c_int64 * max(no, 1))()
     s_dtypes = (c_int64 * max(no, 1))()
@@ -8180,8 +8809,10 @@ def _function_call_body(f, arrays, values, outs=()):
     # how the call takes it: DST (allocate these extents), RESULT (pass NULL, read by name), NONE (absent for these
     # values), SCALAR (its value slot). Was: mojolearn_function_outputs, a second mojolearn_function_output_dtypes for a
     # "follows" function, and this adapter's allocation rule (kind, plain, dtype, rank, extents)
-    rc = _function_call_form(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
-                             ctypes.addressof(c_shapes), c_form_dtypes, s_ranks, s_shapes, s_dtypes, s_forms)
+    # lane w691 (ABI 17): given the block the call takes, its addresses (c_arrays) included
+    rc = _function_call_form(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys,
+                             ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, s_ranks,
+                             s_shapes, s_dtypes, s_forms)
     if rc:
         _raise("function_call_form", rc)
     # an output that does not exist for these values is the core's NONE form (the sizing's rank >= 0 with dtype -1, a
@@ -8209,11 +8840,10 @@ def _function_call_body(f, arrays, values, outs=()):
             d_ranks[k] = r
             d_dtypes[k] = code
             d_shapes[k] = ctypes.addressof(shape_arr)
-        elif s_forms[k] == _FORM_DST and s_dtypes[k] in _ITEM and f.out_names[k] not in f.by_key:
+        elif s_forms[k] == _FORM_DST and s_dtypes[k] in _ITEM:
             # lane adopt-py (behind-c-a E4): the core's DST form (an ARRAY of known extents answered as itself); its
-            # dtype is the core's (a followed dtype too). A dtype this language has no array for (`_ITEM`) and a
-            # fields-by-key output (`by_key`, its WRAP below) pass NULL and are read from the RESULT. (Deleted: the
-            # kind / `plain` / dtype / rank / extents rule)
+            # dtype is the core's (a followed dtype too). A dtype this language has no array for (`_ITEM`) passes NULL
+            # and is read from the RESULT. (Deleted: the kind / `plain` / dtype / rank / extents rule)
             code = s_dtypes[k]
             out, addr = _empty(code, ext if rank else (1,))
             dsts[k] = out
@@ -8302,13 +8932,6 @@ def _function_call_body(f, arrays, values, outs=()):
                 outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
             elif f.out_names[k] in f.sizes_outputs:
                 continue  # lane adapters-thin: the core cut another output by it and left it out (dropped below)
-            elif f.out_names[k] in f.by_key:
-                # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
-                # every RESULT field no other output names, as {name: value} in the RESULT's order
-                if read is None and result.value:
-                    read = _result_form(result.value)  # (lane fields-form: the one read, shared)
-                outputs[k] = {name: _result_field(result.value, name, None, read[3]) for name in read[3]
-                              if name not in f.out_names} if result.value else {}
             elif f.out_names[k] in f.nested_outputs and result.value:
                 # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
                 # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
@@ -8764,6 +9387,10 @@ def _result_field(result, name, given=None, directory=None):
     (audit adopt-py); any other (an '@' field, a converted dtype) is read by name."""
     if directory is not None:
         entry = directory.get(name)
+        if entry is not None and entry[0] >= 0 and entry[0] & LAYOUT_DEVICE:
+            # lane w683: a field on the device (a run on device arrays): its DLPack export, never a host copy (one bit
+            # test per field)
+            return _device_output(result, name)
         if entry is not None:
             got = _field_of(entry, given)
             if got is not _BY_NAME:

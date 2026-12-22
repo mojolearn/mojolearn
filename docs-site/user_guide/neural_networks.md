@@ -147,7 +147,7 @@ x = ids[:, :32].astype(np.float32)
 targets = ids[:, 1:]
 model = (mojolearn.Sequential(input_shape=(32,))
          .embedding(256, 64).mamba3_block().transformer_block(4, 128).rms_norm().lm_head(tie=0)
-         .compile(loss="token_cross_entropy", optimizer="adamw", lr=1e-3))
+         .configure(mojolearn.nn.TokenCrossEntropyLoss(), mojolearn.optim.AdamW(lr=1e-3)))
 model.fit(x, targets, epochs=1, batch_size=16)
 ```
 
@@ -176,20 +176,21 @@ and updates in one call. `cross_entropy` takes `(N, V)` float32 logits and `(N,)
 ## Volumes, upsampling and Fourier layers
 
 `Conv3d`, `ConvTranspose2d`, `ConvTranspose3d`, `Upsample` and `AFNO2D` are layers for a `Sequential`
-model, added with `model.add(...)`. The convolutions follow PyTorch's `nn.Conv3d` and
+model, given in its layers or with `model.append(...)`. The convolutions follow PyTorch's `nn.Conv3d` and
 `nn.ConvTranspose2d`/`3d`, `Upsample` follows `nn.Upsample`, and `AFNO2D` is FourCastNet's adaptive
 Fourier neural operator block over `(height, width, hidden_size)` samples.
 
 ```python
-model = mojolearn.Sequential(input_shape=(1, 4, 4, 4))
-model = model.add(mojolearn.Conv3d(1, 4, 3, padding=1)).add("relu").add("flatten").add("linear", 1)
+import mojolearn.nn as nn
 
-afno = mojolearn.Sequential(input_shape=(8, 8, 16))
-afno = afno.add(mojolearn.AFNO2D(16, num_blocks=4)).add("flatten").add("linear", 1)
+model = nn.Sequential(nn.Conv3d(1, 4, 3, padding=1), nn.ReLU(), nn.Flatten(), nn.LazyLinear(1),
+                      input_shape=(1, 4, 4, 4))
+
+afno = nn.Sequential(nn.AFNO2D(16, num_blocks=4), nn.Flatten(), nn.LazyLinear(1), input_shape=(8, 8, 16))
 ```
 
 `UNet` builds a 2-D or 3-D U-Net segmentation model as a `Sequential`, trained with the Dice losses
-(`compile(loss="dice")` or `loss="dice_ce"`); see [Medical images](medical_images.md). `SCVI` is the
+(`configure(nn.DiceLoss(), ...)` or `nn.DiceCELoss()`); see [Medical images](medical_images.md). `SCVI` is the
 scVI model of single-cell counts; see [Single-cell analysis](single_cell.md).
 
 ## Sequence estimators

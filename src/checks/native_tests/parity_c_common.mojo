@@ -15,7 +15,7 @@ parameter reads, `Failures`), which it imports and never edits, and adds what th
   autograd/sequential_admit.mojo `sequential_layer_hook` -> `seq_layer_words` (the old door's words). So
       Sequential(input_shape=(3, 4)).linear(4).leaky_relu(0.2)
   is here
-      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("units", 4)); add_ok(m, "leaky_relu",
+      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("out_features", 4)); add_ok(m, "leaky_relu",
       kw_float("negative_slope", 0.2))
   and `add_refusal` answers the method's refusal words ("" when it was added).
   `Sequential.layers` is the core's one RESULT (autograd/sequential_layers_result.mojo): field "<i>.0" the layer's
@@ -446,7 +446,7 @@ def pc_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, co
 
 
 def call0(handle: Int, method: String, kw: Kw) raises -> List[ResultArray]:
-    """An X-less, array-less method (a layer method, compile, state_dict, save_checkpoint, ...)."""
+    """An X-less, array-less method (a layer method, configure, state_dict, save, ...)."""
     var none = List[Float32]()
     var block = Block()
     return pc_call(handle, method, none, 0, 0, 0, kw, block)
@@ -711,17 +711,9 @@ def add0(handle: Int, method: String) raises:
     add_ok(handle, method, Kw())
 
 
-def compile_refusal(handle: Int, kw: Kw) raises -> String:
-    return call0_refusal(handle, String("compile"), kw)
-
-
-def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:
-    var kw = Kw()
-    kw.put_text("loss", loss)
-    kw.put_text("optimizer", optimizer)
-    kw.put_float("lr", lr)
-    var said = compile_refusal(handle, kw)
-    require(said.byte_length() == 0, "compile(" + loss + ", " + optimizer + ") refused: " + said)
+# (audit w685a: compile_refusal / compile_ok deleted here: no module importing this copy calls them (w28_compose,
+# parity_c_common2), and compile_ok still sent configure the string form lane w650 removed; the live object form is
+# tests/native/parity_c_common.mojo `compile_ok`)
 
 
 struct Layers(Movable):
@@ -795,10 +787,11 @@ def spec_new(name: String, kw: Kw) raises -> Int:
 
 
 def add_spec_refusal(handle: Int, spec: Int) raises -> String:
-    """Sequential.add(<layer object>): the specification's handle as add's `kind`."""
+    """Sequential.append(<layer object>): the specification's handle as append's `module` (lane w640, S4: was
+    add(kind))."""
     var kw = Kw()
-    put_handle(kw, "kind", spec)
-    return call0_refusal(handle, String("add"), kw)
+    put_handle(kw, "module", spec)
+    return call0_refusal(handle, String("append"), kw)
 
 
 def state_dict(handle: Int) raises -> List[ResultArray]:
@@ -902,23 +895,18 @@ def drop_file(path: String):
         pass
 
 
-def save_checkpoint(handle: Int, path: String) raises:
-    _ = call0(handle, String("save_checkpoint"), kw_text("path", path))
-
-
-def export_model(handle: Int, path: String) raises:
-    _ = call0(handle, String("export"), kw_text("path", path))
-
-
-def from_checkpoint(path: String) raises -> Int:
-    """Sequential.from_checkpoint(path) (a named constructor of the schema)."""
+def save_model(handle: Int, path: String, optimizer: Bool = True) raises:
+    """Sequential.save(path, optimizer=...) (lane w685: the one writer; save_checkpoint was optimizer=True, export was
+    optimizer=False). The keyword is sent only when False, as a caller who keeps the default writes it."""
     var kw = kw_text("path", path)
-    kw.put_text("numeric_mode", "identical")
-    return pb_new(String("Sequential.from_checkpoint"), kw)
+    if not optimizer:
+        kw.put_bool("optimizer", False)
+    _ = call0(handle, String("save"), kw)
 
 
 def load_model(path: String) raises -> Int:
-    """Sequential.load(path)."""
+    """Sequential.load(path) (a named constructor of the schema; lane w685: from_checkpoint, its second name,
+    removed)."""
     var kw = kw_text("path", path)
     kw.put_text("numeric_mode", "identical")
     return pb_new(String("Sequential.load"), kw)

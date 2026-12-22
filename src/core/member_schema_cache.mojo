@@ -42,7 +42,12 @@ from core.member_schema_types import SchemaEstimator
 # steps: the ROW (`schema_packed_row`: four words; in a split library one ask of the unit that owns the estimator's
 # family, core/member_schema_seam.mojo) and its DECODING (`schema_decode_estimator`), still once per estimator per
 # binary, here. The index gives the count, the names and the families (no hash in this module's closure).
-from core.member_schema_index import SCHEMA_ESTIMATOR_COUNT, schema_name_at, schema_family_at
+# lane w622-untangle-hubs (2026-12-21): the count, the names and the families are the DIRECTORY's
+# (core/member_schema_directory_read.mojo), taken once per binary when its section is made and kept in the section:
+# this module compiles no list (in a split build the index unit answers it), and an estimator's use reads the same
+# words it read before (the section's count where the generated count was a constant: one field load).
+from core.member_schema_directory_read import SchemaDirectory
+from core.member_schema_directory_source import schema_directory
 from core.member_schema_rows import schema_packed_row
 from core.member_schema_decode import schema_decode_estimator
 
@@ -63,13 +68,16 @@ struct _Section(Movable):
     #: per estimator, the address of its method views' address words (one per method; 0 until the first view of
     #: that estimator is asked), each view written once under the lock (`schema_method_view_ref`)
     var views: List[Int64]
+    #: the binary's directory (lane w622), taken once when the section is made: `count` bounds every index
+    var directory: SchemaDirectory
 
-    def __init__(out self):
-        self.estimators = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
-        self.views = List[Int64](length=max(SCHEMA_ESTIMATOR_COUNT, 1), fill=Int64(0))
-        self.names = List[String](capacity=SCHEMA_ESTIMATOR_COUNT)
-        for i in range(SCHEMA_ESTIMATOR_COUNT):  # driver-loop: over the table's names, once per binary
-            self.names.append(schema_name_at(i))  # nine digits of the index's directory and one String each
+    def __init__(out self, directory: SchemaDirectory):
+        self.directory = directory
+        self.estimators = List[Int64](length=max(directory.count, 1), fill=Int64(0))
+        self.views = List[Int64](length=max(directory.count, 1), fill=Int64(0))
+        self.names = List[String](capacity=directory.count)
+        for i in range(directory.count):  # driver-loop: over the table's names, once per binary
+            self.names.append(directory.name_at(i))  # nine digits of the directory and one String each
 
 
 struct SchemaEstimatorCache(Defaultable, Movable):
@@ -114,6 +122,9 @@ def _section() raises -> _SectionPtr:
             return _SectionPtr(unsafe_from_address=Int(Atomic.load[ordering=Ordering.ACQUIRE](bases + s)))
         if k == 0:
             break
+    # lane w622: the directory BEFORE this spin lock (in a split library its first question opens the index unit:
+    # a dlopen under core/split_unit.mojo's own lock), once per binary: the fast path above never takes it
+    var directory = schema_directory()
     var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
     var address = 0
     shared_slot_lock(lock)
@@ -132,7 +143,7 @@ def _section() raises -> _SectionPtr:
                 raise Error("RuntimeError: mojolearn core: more than " + String(_SECTIONS)
                     + " binaries of this process read the estimator schema")
             var made = alloc[_Section](1)
-            made.unsafe_write(_Section())
+            made.unsafe_write(_Section(directory))
             address = Int(made)
             # the section is whole before its address, and its address before its key (release): a reader that
             # finds the key reads a published section
@@ -148,9 +159,41 @@ def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
     note): its packed row decoded once, never on a later use. Read it in place
     (`ref e = schema_estimator_ref(i)[]`); it is never written after its publication. An index outside the table is
     refused in the table's own words."""
-    if index < 0 or index >= SCHEMA_ESTIMATOR_COUNT:
-        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")  # the table's words
+    # lane w622: the section first, then the bound (its directory's count: one field load where the generated count
+    # was a constant; `_section()` was the next call before, so a use does the same work)
+    return _estimator_in(_section(), index)
+
+
+def schema_kind_ref(family: Int, kind: Int, plain: Bool, mut found: Int) raises -> SchemaEstimatorPtr:
+    """The first schema estimator of member `family` and `kind` (with `plain`, the first that is no named constructor,
+    C56), read as `schema_estimator_ref` reads it; `found` its table index, -1 when none (the pointer is then the table's
+    first estimator and is never read). Audit w622a (Care, "No refactor adds cost on a hot path"): ONE section lookup serves the scan and
+    the estimator. The scanners of (family, kind) (core/member_host_door.mojo `member_host_attribute_state`, once per
+    state-valued attribute read; core/member_state_ops.mojo `member_state_schema_of`, once per function state output)
+    read the generated count and digits at no lookup and then took the estimator (one lookup); lane w622 made them
+    ask the directory first (a second lookup per call in a split library). Here they pay the one lookup they paid,
+    and the scan reads the section's directory digits as the generated index's were read: nothing in the loop but
+    the digits (and, with `plain`, the matching estimators' kept words, as the old loop's `schema_estimator_ref`)."""
     var section = _section()
+    var d = section[].directory
+    found = -1
+    for i in range(d.count):  # small-loop(the schema's estimators, once per question)
+        if d.family_at(i) != family or d.kind_at(i) != kind:  # the directory's digits: nothing is decoded
+            continue
+        var e = _estimator_in(section, i)
+        if not plain or e[].constructs < 0:
+            found = i
+            return e
+    # none: `found` stays -1 and the callers read nothing through the answer. A Pointer cannot be null (Mojo 1.2:
+    # "Pointer is non-nullable"; first local compile, 2026-12-23), so the answer is the table's first estimator,
+    # a valid address that is not read (the table always holds estimators)
+    return _estimator_in(section, 0)
+
+
+def _estimator_in(section: _SectionPtr, index: Int) raises -> SchemaEstimatorPtr:
+    """`schema_estimator_ref`'s body over a section the caller already holds (no second lookup)."""
+    if index < 0 or index >= section[].directory.count:
+        raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")  # the table's words
     var word = rebind[_WordPtr](section[].estimators.unsafe_ptr()) + index
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
@@ -159,7 +202,7 @@ def schema_estimator_ref(index: Int) raises -> SchemaEstimatorPtr:
     # ask may open the owning unit (a dlopen and its HELLO under core/split_unit.mojo's own lock, milliseconds), and
     # this lock is a spin lock every other first use waits on. Two threads at one first use both ask (four words
     # each); one decodes, under the lock, as the builder ran under it before.
-    var text = schema_packed_row(index, schema_family_at(index))
+    var text = schema_packed_row(index, section[].directory.family_at(index))
     var cache = _CACHE.get_or_create_ptr()
     var lock = rebind[_WordPtr](cache[].lock.unsafe_ptr())
     shared_slot_lock(lock)

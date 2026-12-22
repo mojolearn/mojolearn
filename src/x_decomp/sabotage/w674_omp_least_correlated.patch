@@ -1,0 +1,13 @@
+diff --git a/x_decomp/cells.mojo b/x_decomp/cells.mojo
+--- a/x_decomp/cells.mojo
++++ b/x_decomp/cells.mojo
+@@ -701,7 +701,8 @@
+             for t in range(na):
+                 var a = Int(S.unsafe_load(act + t))
+                 acc = ftz(identical_mul_add(-ftz(G.unsafe_load(j * k + a)), ftz(S.unsafe_load(gam + t)), acc))
+-            if abs(acc) > best:
++            # SABOTAGE (w674-omp-least-correlated): the pursuit takes the LEAST correlated atom (the one OMP body of both columns)
++            if best < Float32(0) or abs(acc) < best:
+                 best = abs(acc)
+                 lam = j
+         var already = False

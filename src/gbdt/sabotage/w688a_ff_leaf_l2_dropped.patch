@@ -1,0 +1,24 @@
+diff --git a/gbdt/host/gbdt_oracle_feature_freq.mojo b/gbdt/host/gbdt_oracle_feature_freq.mojo
+--- a/gbdt/host/gbdt_oracle_feature_freq.mojo
++++ b/gbdt/host/gbdt_oracle_feature_freq.mojo
+@@ -1119,6 +1119,7 @@
+         var total_weight = _ff_two_stage_sum(leaf_weights)
+         if total_weight > Float32(0.0):
+             leaves.append(
+-                identical_div(identical_mul(learning_rate, total), total_weight + l2)
++                # SABOTAGE w688a-ff-leaf-l2-dropped (audit w688a): the two-level leaf without its l2 (host column)
++                identical_div(identical_mul(learning_rate, total), total_weight)
+             )
+         else:
+diff --git a/gbdt/methods/kernel/two_level_leaves.mojo b/gbdt/methods/kernel/two_level_leaves.mojo
+--- a/gbdt/methods/kernel/two_level_leaves.mojo
++++ b/gbdt/methods/kernel/two_level_leaves.mojo
+@@ -155,6 +155,7 @@
+         var v = Float32(0.0)
+         if total_weight > Float32(0.0):
+             v = identical_div(
+-                identical_mul(learning_rate, total), total_weight + l2_leaf_reg
++                # SABOTAGE w688a-ff-leaf-l2-dropped (audit w688a): the two-level leaf without its l2 (device kernel)
++                identical_mul(learning_rate, total), total_weight
+             )
+         dst.unsafe_store(leaf, v)

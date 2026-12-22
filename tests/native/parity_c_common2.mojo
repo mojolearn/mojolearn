@@ -128,10 +128,20 @@ def ids_named(fields: List[ResultArray], name: String) raises -> List[Int]:
     return out^
 
 
+def session_column(shape: List[Int]) -> List[Int]:
+    """lane w642 (PyTorch alignment N5): a rank-1 host array is now an (n,) tensor, as torch.tensor; the checks that
+    build Session tensors here were written when it was an (n, 1) column, so a rank-1 shape is sent as that column and
+    every check keeps what it tested (the (n,) reading has its own verify lanes)."""
+    if len(shape) != 1:
+        return shape.copy()
+    var col: List[Int] = [shape[0], 1]
+    return col^
+
+
 def t32(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     """Session.tensor(values) (requires_grad False)."""
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("tensor"), none, 0, 0, 0, Kw(), block))
 
@@ -139,7 +149,7 @@ def t32(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
 def t32g(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     """Session.tensor(values, requires_grad=True)."""
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("tensor"), none, 0, 0, 0, kw_bool("requires_grad", True), block))
 
@@ -147,7 +157,7 @@ def t32g(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
 def t_ids(s: Int, values: List[Int], shape: List[Int]) raises -> Int:
     """Session.ids(values) (int64)."""
     var block = Block()
-    block.i64(values, shape)
+    block.i64(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("ids"), none, 0, 0, 0, Kw(), block))
 
@@ -193,8 +203,9 @@ def kx(key: String, h: Int) -> Kw:
 
 
 def kab(a: Int, b: Int) -> Kw:
-    var k = kw_int("a", a)
-    k.put_int("b", b)
+    """A Session binary operation's two tensors, by torch's names (input, other; lane w642, N6)."""
+    var k = kw_int("input", a)
+    k.put_int("other", b)
     return k^
 
 
@@ -737,9 +748,14 @@ def dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) 
 
 
 def _moment_name(name: String) -> Bool:
-    """A training optimizer state_dict's array leaves (found by name)."""
-    return (name.endswith("exp_avg") or name.endswith("exp_avg_sq") or name.endswith("buf_initialized")
-            or name.endswith("max_exp_avg_sq"))
+    """An optimizer state_dict's array leaves (found by name): torch's per-parameter buffer names (lane w655, task O:
+    the state_dicts are torch's layout, state.<i>.<buffer>; buf_initialized went with the flat layout)."""
+    var buffers: List[String] = ["exp_avg", "exp_avg_sq", "max_exp_avg_sq", "momentum_buffer", "square_avg",
+                                 "grad_avg", "sum", "exp_inf", "row_var", "col_var", "variance"]
+    for k in range(len(buffers)):  # small-loop(the buffer names)
+        if name.endswith("." + buffers[k]):
+            return True
+    return False
 
 
 def _shape_of_field(r: ResultArray) -> List[Int]:
@@ -787,7 +803,7 @@ def opt_load_state_refusal(h: Int, fields: List[ResultArray]) raises -> String:
     var block = Block()
     var state = flat_dict(fields, True, block)
     var kw = Kw()
-    kw.keys.append("state")
+    kw.keys.append("state_dict")  # lane w655 (task O): torch's argument name (was `state`, the sequence ones' `sd`)
     kw.values.append(state^)
     var none = List[Float32]()
     try:

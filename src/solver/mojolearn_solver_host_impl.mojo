@@ -14,7 +14,7 @@ from gemm.host.identical_gemm import (
     gemm_oracle,
 )
 from solver.host.cd_oracle import CdOracleResult, cd_oracle_fit, cd_oracle_fit_weighted
-from solver.impl.cd_gram_rule import cd_idn_gram_shape
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, cd_idn_gram_shape
 from std.os import getenv
 
 
@@ -55,8 +55,11 @@ def cd_fit_host_into(
     x_address: Int, y_address: Int, sw_address: Int,
     cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, alpha: Float32, l1_ratio: Float32,
-    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool,
+    tol: Float32, shuffle: Bool, has_sw: Bool, row_major: Bool, positive: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO, warm: Bool = False, seed: Int = 0,
 ) raises -> Int:
+    # lane w689: `shuffle` / `seed` (selection='random', random_state) go to the oracle as they are; it draws each
+    # visit's coordinate with the device's draw (solver/impl/cd_selection.mojo)
     var n_iter = 0
     # `cd_fit_host`'s guards, then `cd_fit_traced`'s, in their order and
     # words, before anything is read.
@@ -75,13 +78,7 @@ def cd_fit_host_into(
         )
     if n_rows <= 1:
         raise Error("Parameter n_rows: number of rows cannot be less than two")
-    if shuffle:
-        raise Error(
-            "Parameter shuffle: REFUSED BY NAME (cuML selection='random')."
-            " A random coordinate order would not give the same result on"
-            " every machine; only the cyclic order (shuffle=False,"
-            " selection='cyclic') is implemented, so pass shuffle=False."
-        )
+    # lane w689: shuffle (selection='random') is served; the refusal that stood here is gone (the device's too)
     if alpha < Float32(0.0):
         raise Error("Expected alpha >= 0, got " + String(alpha))
     if l1_ratio < Float32(0.0) or l1_ratio > Float32(1.0):
@@ -107,27 +104,45 @@ def cd_fit_host_into(
         x = xc^
     var y = read_f32(y_address, n_rows)
     # THE ONE CALL THAT COMPUTES ANYTHING. `coef` starts at zero inside
-    # the oracle, as `cd_fit_host` zeroes it on the device.
+    # the oracle, as `cd_fit_host` zeroes it on the device (or, under `warm`, at the caller's words, as
+    # `cd_fit_host` uploads them).
     # lane/fam-linear: the device's rule (solver/impl/cd_gram_rule.mojo):
     # the Gram sweeps for the shapes the device takes them, the row
     # sweeps under a trace, as `cd_fit_traced` keeps them.
-    var gram = cd_idn_gram_shape(n_rows, n_cols) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    # lane w643b / w643a: `precompute` (False never, True always, 'auto' the work rule) by the same one rule
+    var gram = cd_idn_gram_shape(n_rows, n_cols, precompute) and String(getenv("MOJOLEARN_IDENTITY_TRACE")) == ""
+    # lane w659 (warm_start=True): the oracle starts from the words at `cp` (the member's previous coefficients,
+    # read once inside before anything is written there); a cold fit passes 0 and starts from zero
+    var start = Int(cp) if warm else 0
     var out: CdOracleResult
     if has_sw:
         # lane sk-kernels: the weighted fit (solver/impl/cd_weighted.mojo)
         var w = read_f32(sw_address, n_rows)
         out = cd_oracle_fit_weighted(
             x, y, w, n_rows, n_cols, fit_intercept, epochs, alpha,
-            l1_ratio, tol, gram,
+            l1_ratio, tol, gram, positive, start, shuffle, seed,
         )
     else:
-        out = cd_oracle_fit(
-            x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram
-        )
+        # lane w643: `positive` (scikit-learn's positive=True), the device's rule on the host column
+        if shuffle:
+            # lane w689 (selection='random'): the drawing instantiation, chosen once per fit
+            out = cd_oracle_fit[True](
+                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start,
+                seed,
+            )
+        else:
+            out = cd_oracle_fit(
+                x, y, n_rows, n_cols, fit_intercept, epochs, alpha, l1_ratio, tol, True, False, gram, positive, start
+            )
     if len(out.coef) != n_cols:
         raise Error("cd_fit: the host oracle returned coef of an unexpected length; nothing written")
     for j in range(n_cols):
         cp[j] = out.coef[j]
     ip[0] = out.intercept
+    # lane w689 (found while plumbing the seed): the second info word, dual_gap_, the device column writes
+    # (solver/estimator.mojo `cd_fit_host`: the last gap over the rows) and the host column left unwritten, so a CPU
+    # fit's dual_gap_ read the caller's zero fill; the same expression as the device's. Audit w689a: written after
+    # the length check with the other outputs (the refusal says "nothing written")
+    ip[1] = Float32(out.gap / Float64(n_rows))
     n_iter = out.n_iter
     return n_iter

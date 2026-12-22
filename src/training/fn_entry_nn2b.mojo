@@ -8,6 +8,9 @@ public training functions of `mojolearn` and `mojolearn.training`:
   5 embedding_backward  6 cross_entropy  7 accumulation_is_aligned  8 accumulate_grads  9 clip_grad_norm_
   10 chunked_lm_head_loss  11 mlp_inference_sessions  12 residual_dropout  13 residual_dropout_backward
   16 layer_norm_forward  17 layer_norm_backward  18 supported_ops (importers)
+  19 .. 33 mojolearn.nn.init (lane w682: uniform_ normal_ trunc_normal_ constant_ ones_ zeros_ eye_ dirac_
+     xavier_uniform_ xavier_normal_ kaiming_uniform_ kaiming_normal_ orthogonal_ sparse_ calculate_gain; their bodies
+     and request words: training/nn_init_run.mojo, on the primitive table at address 4)
 
 ONE BODY. Every operation runs the SAME table operation its Python door runs, on the same column, with the same words:
   the neural primitive table (core/native_descriptor_abi.mojo PRIMITIVE_ABI_NAME; training/host/
@@ -78,6 +81,7 @@ from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
 from sequence.neural_model_ops import SEQ_LAYER_NORM, SEQ_CROSS_ENTROPY  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
+from training.nn_init_run import nn_init_call  # lane w682: mojolearn.nn.init, operations 19 .. 33
 
 # the table's words: moved unchanged to the leaf training/fn_entry_nn2b_words.mojo (sub-lane split-stack-nn: the route
 # row names them without compiling this entry)
@@ -107,6 +111,10 @@ comptime _OP_RESIDUAL_BACKWARD = 13
 comptime _OP_LAYER_NORM = 16
 comptime _OP_LAYER_NORM_BACKWARD = 17
 comptime _OP_SUPPORTED_OPS = 18
+# lane w682 (task I): mojolearn.nn.init, operations 19 .. 33 in training/nn_init_run.mojo's order (NN_INIT_*: the
+# operation minus _OP_INIT_FIRST); calculate_gain the last
+comptime _OP_INIT_FIRST = 19
+comptime _OP_INIT_CALCULATE_GAIN = 33
 
 comptime _A0 = 0
 comptime _A1 = 1
@@ -155,11 +163,8 @@ comptime _NORM_TYPE_REFUSAL = (
     " is REFUSED BY NAME. There is one norm here, the two-level L2; an L-inf or L1 clip is a different "
     "reduction that is not implemented. Pass norm_type=2"
 )
-comptime _NONFINITE_REFUSAL = (
-    "mojolearn.clip_grad_norm_: error_if_nonfinite=False is REFUSED BY NAME. A non-finite total norm is "
-    "always refused, so accepting False would be accepting a promise this surface cannot keep. Skipping a "
-    "step whose gradient norm is non-finite belongs outside this call, as an explicit branch in your own loop"
-)
+# TOMBSTONE: _NONFINITE_REFUSAL (clip_grad_norm_'s refusal of error_if_nonfinite=False) deleted 2026-12-21 by lane
+# w642: the value is served (torch's default); the words are in git at this lane's base.
 
 
 struct _Item(Copyable, Movable):
@@ -612,8 +617,10 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     if norm_type != 2.0:
         raise Error("NotImplementedError: mojolearn.clip_grad_norm_: norm_type=" + schema_float_repr(norm_type)
                     + _NORM_TYPE_REFUSAL)
-    if q[_Q_NONFINITE] == 0:
-        raise Error("NotImplementedError: " + String(_NONFINITE_REFUSAL))
+    # lane w642 (PyTorch alignment N4): error_if_nonfinite=False (torch's default) is served: the coefficient of a
+    # non-finite norm scales the gradients (0 for an infinite norm, NaN for NaN) and the norm is returned; True
+    # refuses it. One word read per call, handed to the clip
+    var refuse_nonfinite = q[_Q_NONFINITE] != 0
     var items = _list(a, False)
     for i in range(len(items)):  # driver-loop: over parameter buffers
         _check_tensor(items[i], i, "grads", "clip_grad_norm_", True)
@@ -629,7 +636,7 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
     for i in range(len(items)):  # driver-loop: over parameter buffers
         addrs.append(items[i].address)
         nbytes.append(items[i].count() * 4)
-    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn))
+    var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn), refuse_nonfinite)
     _ = fn_table_call(a[_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
     # lane w3-audit: the coefficient is exactly 1 when the total norm is under max_norm (clip_coefficient's one
     # compare-select): the gradients were left as they were, so the core writes no cast copy back into float64 grads
@@ -901,11 +908,15 @@ def _fields(op: Int) -> FnResult:
         names = [String("d_values"), String("d_residual")]
     elif op == _OP_LAYER_NORM_BACKWARD:
         names = [String("dx"), String("dweight"), String("dbias")]
+    elif op == _OP_INIT_CALCULATE_GAIN:
+        names = [String("gain")]
+    elif op >= _OP_INIT_FIRST and op < _OP_INIT_CALCULATE_GAIN:
+        names = [String("result")]  # lane w682: the nn.init tensor's values (torch returns the tensor)
     else:
         names = [String("y")]
     for i in range(len(names)):  # small-loop(the operation's outputs: at most 3)
         dtypes.append(FN_F32)
-    if op == _OP_CE or op == _OP_CLIP or op == _OP_LM_HEAD:
+    if op == _OP_CE or op == _OP_CLIP or op == _OP_LM_HEAD or op == _OP_INIT_CALCULATE_GAIN:
         dtypes[0] = FN_F64
     elif op == _OP_ALIGNED:
         dtypes[0] = FN_U8
@@ -962,6 +973,9 @@ def nn2b_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             _residual(a, q, f, fields, operation == _OP_RESIDUAL_BACKWARD)
         elif operation == _OP_LAYER_NORM or operation == _OP_LAYER_NORM_BACKWARD:
             _layer_norm(a, q, f, fields, operation == _OP_LAYER_NORM_BACKWARD)
+        elif operation >= _OP_INIT_FIRST and operation <= _OP_INIT_CALCULATE_GAIN:
+            # lane w682: mojolearn.nn.init (one range compare per call; the bodies' own dispatch is one compare chain)
+            nn_init_call(operation - _OP_INIT_FIRST, a, q, f, fields)
         else:
             raise Error("RuntimeError: unknown training function " + String(operation))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()

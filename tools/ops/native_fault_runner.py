@@ -18,7 +18,7 @@ THE ONE FAULT RUNNER (lane w520-c1, 2026-12-20: C5 of docs/plans/NO_DUPLICATES_2
 fault arm of the repository is run here, on the column given: the `.checks` rows above (a native check driver that must
 FAIL) and the verify-lane arms of tools/identity_lanes/coverage_sabotage.tsv (arm, patch, bindings, side, lanes, why:
 the column's C library built from the patched tree, and every verify lane the arm names must MOVE: its digest differs
-from the clean build's, or the lane is refused). Both kinds take one verdict (VERDICT): the check the arm aims at failed
+from the clean build's, the lane is refused, or its answer is judged WRONG where the clean build's was not). Both kinds take one verdict (VERDICT): the check the arm aims at failed
 (CAUGHT), passed (NOT-SEEN) or could not run (BROKEN-ARM). tools/ops/core_fault_runner.py (the verify-lane arms, with
 an explicit --target) and tools/ops/gpu_fault_gate.py (four pixi `check-*-sabotage` tasks and `verify --tamper-test`
 once per pod job) were folded in and deleted: their arms are rows here (the define tasks are define rows of the
@@ -233,6 +233,70 @@ def lane_arms(table, column, text_filter="", mapping=None):
         core = core_lanes_of(lanes, mapping)
         (work if core else no_lane).append((arm, patch, core) if core else (arm, patch))
     return work, no_lane
+
+
+# THE ONE DEFINITION OF ARMED (audit w644a, 2026-12-23; docs/plans/FAULT_COVERAGE_MAP_2026-12-21.md "Coverage on
+# 2026-12-23" and docs/plans/fault_coverage_remaining_2026-12-23.tsv count with it). A verify test is ARMED when a fault
+# arm this runner runs must move it: (1) every test an arm of coverage_sabotage.tsv names (`arm_rows`, `core_lanes_of`:
+# its digest must move or be refused), and (2) every test of the VERIFY-TEST DRIVER's runs that a `.checks` row on that
+# driver names in the comment lines above it: the driver (capi/tests/verify_lane_faults.mojo) runs named verify tests
+# and requires each MATCHED against its recorded reference, so its row's patch is a verify arm of the tests it moves (the
+# lane w644 count left these rows out: 28 of its 199 names were armed by them). A `.checks` row on any other driver is a
+# native-check arm (it fails a check program, not a verify test) and arms no verify test.
+VERIFY_TEST_DRIVER = "capi/tests/verify_lane_faults.mojo"
+_WORD = re.compile(r"[^\s,;:()'\"`]+")
+
+
+def driver_test_names(source):
+    """The verify test names the verify-test driver's SOURCE runs: every quoted word (no space) of its code lines
+    (`_matched(String("<test>"))` and its name lists), comment lines left out. A superset is harmless: a name counts
+    only when a row's comment also names it (`driver_row_tests`)."""
+    out = set()
+    for line in source.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        out.update(w for w in re.findall(r'"([^"\s]+)"', line))
+    return out
+
+
+def driver_rows(text, driver=VERIFY_TEST_DRIVER):
+    """[(line number, patch, [the comment lines above it])] of a `.checks` text's rows whose driver is DRIVER: the
+    comment lines since the last blank line or the last row that came before them (rows written one after another
+    under one comment share it)."""
+    rows, notes, after_row = [], [], False
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.startswith("#"):
+            if after_row:
+                notes, after_row = [], False
+            notes.append(line)
+            continue
+        if not line.strip():
+            notes, after_row = [], False
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 2 and cols[0].strip() == driver:
+            rows.append((n, cols[1].split("#", 1)[0].strip(), list(notes)))
+        after_row = True
+    return rows
+
+
+def driver_row_tests(notes, names):
+    """The tests of NAMES (`driver_test_names`) that a driver row's comment lines NOTES name, as a whole word."""
+    words = {w.rstrip(".") for line in notes for w in _WORD.findall(line)}
+    return sorted(words & set(names))
+
+
+def armed_tests(table_text, mapping, checks_texts, driver_source):
+    """THE ONE DEFINITION OF ARMED (the note above): the set of verify tests a fault arm must move, from the arm
+    table's text, the old-lane map, the `.checks` texts and the verify-test driver's source."""
+    armed = set()
+    for _n, _arm, _patch, _side, lanes in arm_rows(table_text):
+        armed.update(core_lanes_of(lanes, mapping))
+    names = driver_test_names(driver_source)
+    for text in checks_texts:
+        for _n, _patch, notes in driver_rows(text):
+            armed.update(driver_row_tests(notes, names))
+    return armed
 
 
 #: THE ONE VERDICT of every fault arm, a row or a verify-lane arm: what the check it aims at did under the fault.
@@ -542,11 +606,14 @@ class Worker:
         if not doc.is_file():
             return None
         cells = json.loads(doc.read_text()).get("cells") or []
-        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest")) for c in cells}
+        return {c.get("lane"): (str(c.get("outcome", "")).upper(), c.get("digest"), str(c.get("answer", "")).upper())
+                for c in cells}
 
     def arm(self, arm, patch, lanes, clean):
-        """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs) or
-        REFUSED is the check failing (CAUGHT); NOAPPLY when the patch does not apply."""
+        """One verify-lane arm's verdict against the clean digests `clean`: every lane MOVED (digest differs), REFUSED
+        or judged WRONG (its answer against the lane's stated values: core/verify_profiles.mojo, a lane whose answer is
+        WRONG fails even when its digest matches) is the check failing (CAUGHT); NOAPPLY when the patch does not
+        apply. (lane w654b: a WRONG answer under an unmoved digest was read as NOT-SEEN before.)"""
         log = self.dir / f"{arm}.log"
         if self.apply(patch, log):
             return "NOAPPLY", "the patch does not apply to HEAD"
@@ -556,7 +623,12 @@ class Worker:
             self.reverse(patch, log)
         if got is None:
             return VERDICT["BROKEN"], "the patched library or its verify did not run"
-        kept = [lane for lane in lanes if got.get(lane, ("", None))[0] != "REFUSED"
+        # (lane w654b) a refusal or a WRONG answer the clean build already gave is nothing the patch did: such a lane
+        # is caught only by a moved digest (an arm on lane w654's first halving lanes, whose attribute read is refused on
+        # every build, read CAUGHT before)
+        kept = [lane for lane in lanes
+                if (got.get(lane, ("", None))[0] != "REFUSED" or clean.get(lane, ("", None))[0] == "REFUSED")
+                and (got.get(lane, ("", None))[2:3] != ("WRONG",) or clean.get(lane, ("", None))[2:3] == ("WRONG",))
                 and got.get(lane, ("", None))[1] == clean.get(lane, ("", None))[1]]
         return VERDICT["PASS" if kept else "FAIL"], (f"kept the clean digest: {','.join(kept)}" if kept
                                                       else "every lane moved")

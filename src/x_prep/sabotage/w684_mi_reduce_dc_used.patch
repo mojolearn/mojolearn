@@ -1,0 +1,11 @@
+diff --git a/x_prep/mutual_info.mojo b/x_prep/mutual_info.mojo
+--- a/x_prep/mutual_info.mojo
++++ b/x_prep/mutual_info.mojo
+@@ -316,6 +316,6 @@ def mi_reduce_unit(t: Int, f: FP, q: IP):
+             for k in range(p(q, 8)):
+                 var cnt = Int(ld(f, cb + k))
+                 if cnt > 1:
+-                    used += cnt
++                    used += (cnt - 1) if p(q, 3) == 2 else cnt  # SABOTAGE w684-mi-reduce-dc-used (lane w684): a discrete column against a continuous target (kind 2) counts each value's rows less one
+         mi = add(special_digamma_pos(Float32(used)), div(s, Float32(used))) if used > 0 else Float32(0)
+     st(f, p(q, 6) + t, mi if mi > Float32(0) else Float32(0))

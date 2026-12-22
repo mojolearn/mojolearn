@@ -203,6 +203,30 @@ def test_function_lists_positions_out_and_part_of():
     assert "signal$stack <- function(arrays, ..., axis = 0)" in text
 
 
+def test_arrays_the_core_writes_are_named_and_out_is_left():
+    """Lane w682b: a function's arrays the core writes (the manifest's "inplace") are named in its row (R/model.R
+    `.ml_fresh_arrays` lends a fresh buffer for each: "overwrite" zeroed, any other one copy, returned by name); an
+    optional in-place out= is no R argument (LEFT, the output returned); a function the core writes nothing of has no
+    such field."""
+    f = {"path": "nn.fill_", "module": "nn", "name": "fill_", "doc": "Fills.",
+         "signature": [{"name": "tensor", "array": True, "keyword_only": False},
+                       {"name": "out", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "tensor", "dtypes": ["F32"], "optional": False, "inplace": True, "overwrite": True},
+                    {"name": "out", "dtypes": ["F32"], "optional": True, "inplace": True}],
+         "params": [], "outputs": [{"name": "result", "kind": "data"}]}
+    g = {"path": "nn.clip_", "module": "nn", "name": "clip_", "doc": "Clips.",
+         "signature": [{"name": "grads", "array": True, "keyword_only": False}],
+         "arrays": [{"name": "grads", "dtypes": ["F32"], "optional": False, "list": True, "inplace": True}],
+         "params": [], "outputs": [{"name": "total_norm", "kind": "data"}]}
+    text = generated(manifest([estimator()], functions=[f, g]))
+    assert '"nn.fill_" = list(arrays = c("tensor"), outputs = c(result = "data"), inplace = c("tensor"), ' \
+           'overwrite = c("tensor"))' in text
+    assert 'lists = c("grads"), inplace = c("grads"))' in text
+    assert "nn$fill_ <- function(tensor, ...)" in text
+    assert "LEFT: out= (an array written in place)" in text
+    assert text.count("inplace = c(") == 2
+
+
 def test_positions_are_r_integers_by_name_pairs_and_function_mark():
     # (core/schema/int_ranges/int_ranges.json "r_int32", decided 2026-12-16: a position is R's integer; R only)
     text = generated(manifest([estimator()]))
@@ -224,6 +248,13 @@ def test_positions_are_r_integers_by_name_pairs_and_function_mark():
     # a method's int64 position output under a name that is not always one (RandomStream.permutation's "values")
     perm = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values")])
     assert 'position_outputs = c("values")' in r_template.method_data(perm)
+    # (lane w680, T11) the same output declared "entry" (int64 positions of an int x, an array x's own entries):
+    # still R's position output (r_template.py `r_position_outputs` takes "I64" and "entry")
+    entry = method("permutation", inputs=(), form="result", outputs=[dict(side, name="values", dtype="entry")])
+    assert 'position_outputs = c("values")' in r_template.method_data(entry)
+    plain = method("choice", inputs=(), form="result",
+                   outputs=[{"name": "values", "kind": "data", "dtype": "entry", "role": "values"}])
+    assert "position_outputs = " not in r_template.method_data(plain)
     # a function's int64 position outputs whose name is not on R's list -> `position_outputs`
     f = {"path": "model_selection.default_folds", "module": "model_selection", "name": "default_folds", "doc": "Folds.",
          "signature": [{"name": "y", "array": True, "keyword_only": False}],
@@ -404,6 +435,19 @@ def test_inout_arrays_not_held_are_named_for_the_f32io_copy():
     assert 'held = c("params")' in data
     assert 'inout = c("grads")' in data
     assert 'inout = c("params"' not in data
+    # lane w646: a method that updates held arrays returns none of its other in-place arrays
+    assert "returns = " not in data and r_template.returned_inout(mp) == []
+
+
+def test_a_method_writing_only_the_callers_arrays_returns_them():
+    # lane w646 (method parity; was LEFT "R writes no caller's array in place"): zero_grad's grads, no held array, is
+    # offered and returns the written copies (R/model.R `.ml_call_rich` rich$returns)
+    zg = method("zero_grad", (), op="PREDICT", form="result",
+                arrays=[{"name": "grads", "dtypes": ["F32"], "variadic": True, "role": "inout"}])
+    mp = r_template.plan.method_plan(zg)
+    assert r_template.returned_inout(mp) == ["grads"]
+    assert 'returns = c("grads")' in r_template.rich_data(mp)
+    assert r_template.r_method_reason(mp) is None
 
 
 # ---- lane w140 (2026-12-14): the C glue and its registration, generated (adapter_templates/r_glue.py) ----
@@ -652,7 +696,9 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # preparation): ml_core_symbols, ml_bind and ml_select, which R/library.R calls to open the library at load
     # 41 (2026-12-15): ml_keys, the one key decoder of the core (mojolearn_result_key) that replaced R's own
     # 42 (2026-12-16): ml_int64_read, the exact words of an int64 answer
-    assert len(found) == 42
+    # 46 (2026-12-23, lanes w687 / w691: the device hand-over): ml_dlpack_own, ml_dlpack_close, ml_dlpack_release, ml_dlpack_lend
+    # (a DLPack tensor in, an owner out, the lend for tests)
+    assert len(found) == 46
     assert "ml_keys" in {n for n, _ in found}
     assert ("ml_verify_lane", 1) in found
     assert {("ml_core_symbols", 0), ("ml_bind", 2), ("ml_select", 3)} <= set(found)
@@ -661,3 +707,44 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     assert r_glue.call_problems(found, r_glue.r_sources(None)) == []
     # (the generator writes every file through tools/ops/copyright_line.py)
     assert (ROOT / r_glue.INIT).read_text() == with_copyright(r_glue.init_c(found))
+
+
+def _listed(varargs=True, sequence=False):
+    """Lane w664a: a class whose first parameter is an estimator list (Sequential's layers): with the class-level
+    "varargs" (and, `sequence`, "sequence_of" over its method `layers`, of no input), or without it (Pipeline's,
+    VotingClassifier's form: the same first list, no "varargs")."""
+    methods = [fit(), method("predict")]
+    kw = {"varargs": "layers"} if varargs else {}
+    if sequence:
+        methods.append(method("layers", inputs=(), form="result", op="TRANSFORM",
+                              outputs=[{"name": "records", "kind": "data", "dtype": "F64"}]))
+        kw["sequence_of"] = "layers"
+    return estimator(params=[{"name": "layers", "doc": "L.", "value": "list|None", "default": None,
+                              "keyword_only": False}], methods=methods, **kw)
+
+
+def _all_text(e):
+    return "\n".join(v for v in render(manifest([e])).values() if isinstance(v, str))
+
+
+def test_a_varargs_class_takes_its_items_as_the_dots():
+    """Lane w664a (lane w664's r_varargs): the unnamed arguments are the items, sent through `.ml_varargs` (the class's
+    and the parameter's names for its one refusal when `layers =` is given too) as the one list value; a class without
+    "varargs" (the same first list) has no `...` of items and no `.ml_varargs`."""
+    text = _all_text(_listed())
+    assert "function(..., layers = NULL)" in text
+    assert '.ml_varargs("Est", "layers", layers, !missing(layers), ...)))' in text
+    without = _all_text(_listed(varargs=False))
+    assert ".ml_varargs" not in without and "function(..., layers" not in without
+
+
+def test_sequence_of_gives_length_and_double_bracket_over_the_methods_answer():
+    """Lane w664a (lane w664's protocol_methods / protocol_text): the manifest's "sequence_of" (Sequential.layers) gives
+    Python's len(model) and model[i] as length(x) and x[[i]] (from 1, as R counts) over the method's answer; no
+    "sequence_of": no such S3 method."""
+    text = _all_text(_listed(varargs=False, sequence=True))
+    assert 'length.mojolearn_est <- function(x) length(.ml_apply_any(x, "layers"))' in text
+    assert ('`[[.mojolearn_est` <- function(x, i, ...) if (is.character(i)) .subset2(x, i) else '
+            '.ml_apply_any(x, "layers")[[i]]') in text
+    plain = _all_text(dict(_listed(varargs=False, sequence=True), sequence_of=None))
+    assert "length.mojolearn_est" not in plain

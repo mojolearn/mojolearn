@@ -10,19 +10,8 @@ from std.math import isfinite
 from sequence.lr_table import LrSpec, F32P, LR_BEYOND, LR_ONE_BASED, lr_spec_fill
 
 
-def optimizer_schedule_config_name(kind: Int) raises -> String:
-    if kind == 0:
-        return "constant"
-    if kind == 1:
-        return "linear"
-    if kind == 2:
-        return "cosine"
-    raise Error("IndexError: tuple index out of range")
-
-
-# `optimizer_schedule_config_kind`: core/schedule_words.mojo (lane split-seams-b, moved unchanged: the shared state
-# operations read it), imported back
-from core.schedule_words import optimizer_schedule_config_kind
+# (lane w662: `optimizer_schedule_config_name` and the re-import of `optimizer_schedule_config_kind`, config()'s and
+# from_config's kind words, deleted with them; recoverable at 39dcd3ae75)
 
 
 def optimizer_warmup_schedule(kind: Int, peak: Float64, low: Float64,
@@ -52,7 +41,10 @@ def optimizer_decay_schedule(kind: Int, base: Float64, step: Int, gamma: Float64
 
 
 def optimizer_cycle_schedule(maximum: Float64, total: Int, pct: Float64,
-    anneal: String, divide: Float64, final_divide: Float64) raises -> LrSpec:
+    anneal: String, divide: Float64, final_divide: Float64, three_phase: Bool = False) raises -> LrSpec:
+    """OneCycleLR's spec. Lane w655 (task O): `three_phase` reaches the spec (LrSpec.b, the one body
+    sequence/lr_table.mojo kind 10 and the fit read: torch's three-phase cycle); it was stored beside the spec and
+    not used, so OneCycleLR(three_phase=True) answered the two-phase rates. Once per construction."""
     if total < 1:
         raise Error("ValueError: OneCycleLR: total_steps must be >= 1")
     if not (pct >= 0.0 and pct <= 1.0):
@@ -63,7 +55,7 @@ def optimizer_cycle_schedule(maximum: Float64, total: Int, pct: Float64,
         raise Error("ValueError: OneCycleLR: max_lr and division factors must be finite")
     if divide == 0 or final_divide == 0:
         raise Error("ZeroDivisionError: OneCycleLR: division factors must be nonzero")
-    return LrSpec(10, 1 if anneal == "linear" else 0, 0, total, maximum, divide, final_divide, pct)
+    return LrSpec(10, 1 if anneal == "linear" else 0, 1 if three_phase else 0, total, maximum, divide, final_divide, pct)
 
 
 @fieldwise_init

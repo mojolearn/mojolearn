@@ -1,0 +1,12 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -2409,6 +2409,7 @@ def _registry_blocks(mut blocks: LmBlocks, shape: ByteShape):
+     var names = shape.names()
+     blocks.text(LM_B_NAMES, names)
+     var offsets = shape.offsets()
+-    _ = offsets.pop()
++    # SABOTAGE w692-registry-offsets-first-dropped (lane w692): parameter_registry's offsets drop the first start (0) instead of the total, so every tensor reads the next one's start (host code on every column)
++    _ = offsets.pop(0)
+     blocks.i64_list(LM_B_OFFSETS, offsets)
+     blocks.i64_list(LM_B_SIZES, shape.sizes())

@@ -21,6 +21,13 @@ WELCH (welch, periodogram): sig_wstat_kernel (one thread per segment: its mean a
 segment word: detrended, windowed), the FFT family's device pass over every segment at once
 (x_fft/device/fft_device.mojo `fft_device_pass`, on this binding's context, its tables kept in the FFT family's
 store), sig_wpower_kernel (one thread per output word: the average over the segments). One download.
+(lane w678) average='median': sig_wmedian_kernel / sig_csd_median_kernel, one thread per bin, each writing its nseg
+values over its own words of the segment spectra and selecting the median there (audit w678a: one copy, no
+workspace). csd of x and y of different shapes: each input's rows over its own lines (sig_wstat_kernel[PAD=True]:
+zeros past a line's n) and sig_csd_bc_kernel / sig_csd_median_bc_kernel map each output line to its x and y lines
+over the uploaded geometry table (the broadcast median over a workspace of 2 nseg words an output bin, made for it
+only). Every such choice is a kernel or a compile-time variant picked once per launch; the one-shape launches take
+the arguments they took before.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -32,12 +39,12 @@ from std.memory import bitcast
 from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
-    cusum_line, PAD_NONE, SIG_DETREND_NONE,
+    cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
     SIG_OP_STFT, SIG_OP_CSD, SIG_OP_ISTFT, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CWT, SIG_OP_CUSUM, SIG_WORDS,
-    welch_centre, welch_sxx, sig_program_read, sig_program_count,
+    welch_centre, welch_sxx, sig_program_read, sig_program_count, SIG_AVG_MEDIAN,
 )
 from signal.changepoint import (
     pelt_body, bocpd_body, pelt_int_words, pelt_d64_words, bocpd_d64_words, pelt_check,
@@ -46,7 +53,7 @@ from signal.sig_plan import SIG_OP_PELT, SIG_OP_BOCPD, SIG_OP_DESIGN
 from signal.sig_plan import SIG_OP_DETREND, SIG_OP_CONV, SIG_OP_FFTCONV, SIG_OP_INTEGRATE
 from signal.sig_body import (
     SIG_DETREND_LINEAR, detrend_run_point, detrend_meet_point, detrend_point, conv_point, fftconv_mul_point,
-    fftconv_crop_point,
+    fftconv_crop_point, conv_point_t, conv_int_store, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32,
 )
 from signal.integ_body import (
     INTEG_REC, INTEG_TRAPEZOID, INTEG_SIMPSON, integ_runs, integ_run_point, integ_final_point, integ_prefix_point,
@@ -197,6 +204,28 @@ def sig_filtfilt_kernel(
     filtfilt_line(x, y, b, a, Int(nc), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
 
 
+def sig_gust_kernel(
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[Float32, MutAnyOrigin],
+    pt: MutPointer[Float32, MutAnyOrigin],
+    wt: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    st: MutPointer[Float32, MutAnyOrigin],
+    lines: Int32,
+    nc: Int32,
+    n: Int32,
+    inner: Int32,
+    m: Int32,
+):
+    """lane w671: line `line` of filtfilt(b, a, x, method='gust') (`gust_line`)."""
+    var line = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if line >= Int(lines):
+        return
+    gust_line(x, y, b, a, Int(nc), pt, wt, Int(m), work, st, line, Int(n), Int(inner))
+
+
 def sig_sosfiltfilt_kernel(
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -218,7 +247,7 @@ def sig_sosfiltfilt_kernel(
     sosfiltfilt_line(x, y, sos, Int(nsec), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
 
 
-def sig_wstat_kernel(
+def sig_wstat_kernel[PAD: Bool](
     x: MutPointer[Float32, MutAnyOrigin],
     x2: MutPointer[Float32, MutAnyOrigin],
     stats: MutPointer[Float32, MutAnyOrigin],
@@ -227,13 +256,17 @@ def sig_wstat_kernel(
     nseg: Int32,
     n: Int32,
     inner: Int32,
+    n2: Int32,
+    inner2: Int32,
     nperseg: Int32,
     step: Int32,
     detrend: Int32,
     centre: Float32,
     sxx: Float32,
 ):
-    """Segment row u of every line (`welch_stat_point`); rows from `units` on are the second input's (csd)."""
+    """Segment row u of every line (`welch_stat_point[PAD]`); rows from `units` on are the second input's (csd),
+    read over (n2, inner2) (lane w678: y's own length and lines; n and inner for one shape). PAD: zeros past a
+    line's n (csd of different lengths), chosen once per launch."""
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u >= Int(rows):
         return
@@ -242,11 +275,11 @@ def sig_wstat_kernel(
     var r = u - un if u >= un else u
     var line = r // ns
     if u >= un:
-        welch_stat_point(x2, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
-                         centre, sxx)
+        welch_stat_point[PAD](x2, stats, line, r - line * ns, u, Int(n2), Int(inner2), Int(nperseg), Int(step),
+                              Int(detrend), centre, sxx)
     else:
-        welch_stat_point(x, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step), Int(detrend),
-                         centre, sxx)
+        welch_stat_point[PAD](x, stats, line, r - line * ns, u, Int(n), Int(inner), Int(nperseg), Int(step),
+                              Int(detrend), centre, sxx)
 
 
 def sig_wseg_kernel(
@@ -260,6 +293,8 @@ def sig_wseg_kernel(
     nseg: Int32,
     n: Int32,
     inner: Int32,
+    n2: Int32,
+    inner2: Int32,
     nperseg: Int32,
     step: Int32,
     detrend: Int32,
@@ -268,7 +303,7 @@ def sig_wseg_kernel(
     padtype: Int32,
 ):
     """Segment word e = u x nperseg + i of every segment row (`welch_seg_point`); rows from `units` on are the
-    second input's (csd)."""
+    second input's (csd), read over (n2, inner2) (lane w678; n and inner for one shape)."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(total):
         return
@@ -279,7 +314,7 @@ def sig_wseg_kernel(
     var r = u - un if u >= un else u
     var line = r // ns
     if u >= un:
-        welch_seg_point(x2, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
+        welch_seg_point(x2, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n2), Int(inner2), np, Int(step),
                         Int(detrend), centre, Int(edge), Int(padtype))
     else:
         welch_seg_point(x, segs, win, stats, line, r - line * ns, u, e - u * np, Int(n), Int(inner), np, Int(step),
@@ -342,13 +377,113 @@ def sig_csd_kernel(
     onesided: Int32,
     scale: Float32,
 ):
-    """Output word e = line x keep + k (`csd_point`)."""
+    """Output word e = line x keep + k (`csd_point`): x and y of one shape, output line `line` reads x's and y's line
+    `line` (the launch and its arguments as before lane w678)."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(total):
         return
     var kp = Int(keep)
     var line = e // kp
-    csd_point(spec, y, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale)
+    csd_point(spec, y, line, line, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner), Int(nfft),
+              onesided != 0, scale)
+
+
+def sig_csd_bc_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    geo: MutPointer[Int64, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    units: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+):
+    """lane w678 (its own kernel since audit w678a, so the one-shape launch takes no table): output word e of csd of
+    x and y of different shapes (`csd_point`), the output line's x and y lines by `csd_src_line` over the uploaded
+    geometry table `geo`."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    csd_point(spec, y, line, csd_src_line(geo, line, 0), csd_src_line(geo, line, 1), e - line * kp, Int(nseg),
+              Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale)
+
+
+def sig_wmedian_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    bias: Float32,
+):
+    """lane w678: bin e = line x keep + k of welch(average='median') (`welch_median_point`: the bin's powers written
+    over its own words of `spec`, selected there; audit w678a, no workspace)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    welch_median_point(spec, y, line, e - line * kp, Int(nseg), kp, Int(inner), Int(nfft), onesided != 0, scale, bias)
+
+
+def sig_csd_median_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    units: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    bias: Float32,
+):
+    """lane w678: bin e = line x keep + k of csd(average='median') of x and y of one shape (`csd_median_point[False]`:
+    the products written over the bin's own X_k words of `spec`, selected there; audit w678a, no workspace)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    csd_median_point[False](spec, y, spec, line, line, line, e - line * kp, Int(nseg), Int(units), kp, Int(inner),
+                            Int(nfft), onesided != 0, scale, bias)
+
+
+def sig_csd_median_bc_kernel(
+    spec: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    work: MutPointer[Float32, MutAnyOrigin],
+    geo: MutPointer[Int64, MutAnyOrigin],
+    total: Int32,
+    nseg: Int32,
+    units: Int32,
+    keep: Int32,
+    inner: Int32,
+    nfft: Int32,
+    onesided: Int32,
+    scale: Float32,
+    bias: Float32,
+):
+    """lane w678: bin e = line x keep + k of csd(average='median') of x and y of different shapes
+    (`csd_median_point[True]`: its 2 nseg words of the workspace `work`; the output line's x and y lines by
+    `csd_src_line` over `geo`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(total):
+        return
+    var kp = Int(keep)
+    var line = e // kp
+    csd_median_point[True](spec, y, work, line, csd_src_line(geo, line, 0), csd_src_line(geo, line, 1), e - line * kp,
+                           Int(nseg), Int(units), kp, Int(inner), Int(nfft), onesided != 0, scale, bias)
 
 
 def sig_istft_kernel(
@@ -371,6 +506,35 @@ def sig_istft_kernel(
     var no = Int(n_out)
     var line = e // no
     istft_point(xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft), Int(crop), no)
+
+
+def sig_istft2_kernel(
+    xsub: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    fac: MutPointer[Float32, MutAnyOrigin],
+    norm: MutPointer[Float32, MutAnyOrigin],
+    units: Int32,
+    nseg: Int32,
+    nperseg: Int32,
+    step: Int32,
+    nfft: Int32,
+    crop: Int32,
+    n_out: Int32,
+):
+    """lane w671: unit u = 2 (line x n_out + j) + part of a two-sided istft (`istft_point[2, part]`): the real or the
+    imaginary word of the complex output."""
+    var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if u >= Int(units):
+        return
+    var no = Int(n_out)
+    var e = u // 2
+    var line = e // no
+    if u - 2 * e == 0:
+        istft_point[2, 0](xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft),
+                          Int(crop), no)
+    else:
+        istft_point[2, 1](xsub, y, fac, norm, line, e - line * no, Int(nseg), Int(nperseg), Int(step), Int(nfft),
+                          Int(crop), no)
 
 
 def sig_wave_kernel(
@@ -555,6 +719,9 @@ def sig_run_device(p: SigProgram) raises:
     if p.op == SIG_OP_DWT or p.op == SIG_OP_IDWT or p.op == SIG_OP_CWT or p.op == SIG_OP_CUSUM:
         _wavelet_device(ctx, p)
         return
+    if p.op == SIG_OP_FILTFILT and p.p2 != 0:
+        _gust_device(ctx, p)
+        return
     var lines = p.lines()
     var per_line = p.states()
     var x = _up(ctx, p.x, lines * p.n)
@@ -638,13 +805,38 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var nseg = p.nc
     var nperseg = p.p0
     var keep = p.n_out
-    var units = lines * nseg
     var csd = p.op == SIG_OP_CSD
-    var rows = 2 * units if csd else units
-    var x = _up(ctx, p.x, lines * p.n)
-    var x2 = _up(ctx, p.w22 if csd else 0, lines * p.n)
+    # lane w678: csd of x and y of different shapes (w21 = 1): each input's own line geometry from the table at `a`
+    # (host words the entry made; the table itself goes up for the output's line map); one shape: the output's
+    var shapes = csd and p.w21 == 1
+    var nx = p.n
+    var ix = p.inner
+    var lx = lines
+    var ny = p.n
+    var iy = p.inner
+    var ly = lines
+    var geo_words = 1
+    if shapes:
+        var g = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p.a)
+        nx = Int(g[0])
+        ix = Int(g[1])
+        lx = Int(g[2])
+        ny = Int(g[3])
+        iy = Int(g[4])
+        ly = Int(g[5])
+        geo_words = 7 + 3 * Int(g[6])
+    var units = lx * nseg
+    var rows = units + ly * nseg if csd else units
+    var x = _up(ctx, p.x, lx * nx)
+    var x2 = _up(ctx, p.w22 if csd else 0, ly * ny)
     var win = _up(ctx, p.b, nperseg)
     var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * rows, 1))
+    # the geometry table on the device for the different-shape form only (its own Int64 buffer, held here and named
+    # after the download); the one-shape launches are kernels that take no table (audit w678a: was stats' address
+    # reinterpreted as Int64 and handed in its place)
+    var held_i = List[DeviceBuffer[DType.int64]]()
+    if shapes:
+        held_i.append(_up_i64(ctx, p.a, geo_words))
     var segs = ctx.enqueue_create_buffer[DType.float32](max(rows * nperseg, 1))
     var spec = ctx.enqueue_create_buffer[DType.float32](max(2 * rows * keep, 1))
     var stft = p.op == SIG_OP_STFT
@@ -654,16 +846,23 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var edge = p.w20 if stft else 0
     var padtype = p.w21 if stft else PAD_NONE
     if p.p3 != SIG_DETREND_NONE:
-        ctx.enqueue_function[sig_wstat_kernel](
-            x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(p.n),
-            Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
-            grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
-        )
+        if shapes:
+            ctx.enqueue_function[sig_wstat_kernel[True]](
+                x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(nx),
+                Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+                grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[sig_wstat_kernel[False]](
+                x.unsafe_ptr(), x2.unsafe_ptr(), stats.unsafe_ptr(), Int32(rows), Int32(units), Int32(nseg), Int32(nx),
+                Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre, welch_sxx(nperseg),
+                grid_dim=(_grid(rows), 1, 1), block_dim=(SIG_TPB, 1, 1),
+            )
     var words = rows * nperseg
     ctx.enqueue_function[sig_wseg_kernel](
         x.unsafe_ptr(), x2.unsafe_ptr(), segs.unsafe_ptr(), win.unsafe_ptr(), stats.unsafe_ptr(), Int32(words),
-        Int32(units), Int32(nseg), Int32(p.n), Int32(p.inner), Int32(nperseg), Int32(p.p1), Int32(p.p3), centre,
-        Int32(edge), Int32(padtype),
+        Int32(units), Int32(nseg), Int32(nx), Int32(ix), Int32(ny), Int32(iy), Int32(nperseg), Int32(p.p1),
+        Int32(p.p3), centre, Int32(edge), Int32(padtype),
         grid_dim=(_grid(words), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     var dims = List[Int]()
@@ -675,11 +874,49 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
                     FftPass(1, p.p2, keep, False, False, Float32(1), False), False, False, False,
                     spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var onesided = Int32(1 if p.onesided else 0)
+    # lane w678: average='median'. Audit w678a: the bins' values are written in place over `spec` (signal/sig_body.mojo
+    # "ONE COPY"); only csd of broadcast shapes makes a workspace (2 nseg words a bin of the output), for itself only
+    var median = not stft and p.w19 == SIG_AVG_MEDIAN
+    var held_f = List[DeviceBuffer[DType.float32]]()
+    if median and shapes:
+        held_f.append(ctx.enqueue_create_buffer[DType.float32](max(lines * keep * 2 * nseg, 1)))
+    var bias = bitcast[DType.float32](UInt32(p.w20))
     if stft:
         var total = lines * keep * nseg
         ctx.enqueue_function[sig_stft_kernel](
             spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(keep), Int32(p.inner), Int32(p.p2),
             onesided, p.scale, Int32(p.w19),
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif median and shapes:
+        var total = lines * keep
+        var wk = held_f[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var geo = held_i[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[sig_csd_median_bc_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), wk, geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+            Int32(p.inner), Int32(p.p2), onesided, p.scale, bias,
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif median and csd:
+        var total = lines * keep
+        ctx.enqueue_function[sig_csd_median_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(units), Int32(keep), Int32(p.inner),
+            Int32(p.p2), onesided, p.scale, bias,
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif median:
+        var total = lines * keep
+        ctx.enqueue_function[sig_wmedian_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(nseg), Int32(keep), Int32(p.inner), Int32(p.p2),
+            onesided, p.scale, bias,
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    elif shapes:
+        var total = lines * keep
+        var geo = held_i[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[sig_csd_bc_kernel](
+            spec.unsafe_ptr(), y.unsafe_ptr(), geo, Int32(total), Int32(nseg), Int32(units), Int32(keep),
+            Int32(p.inner), Int32(p.p2), onesided, p.scale,
             grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
     elif csd:
@@ -700,6 +937,8 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     _ = hold^  # drained by the download's wait
     _ = x^
     _ = x2^
+    _ = held_i^  # the geometry table and the median's workspace, read by the launches above
+    _ = held_f^
     _ = win^
     _ = stats^
     _ = segs^
@@ -713,26 +952,37 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
     var lines = p.lines()
     var nfft = p.p2
     var nseg = p.nc
+    # lane w671: w21 = 1 for a two-sided input: the complex inverse pass and the complex overlap-add (one thread per
+    # (output word, part)); w21 = 0 the one-sided path, unchanged
+    var two_sided = p.w21 != 0
+    var w = 2 if two_sided else 1
     var z = _up(ctx, p.x, 2 * lines * p.n * nseg)
     var fac = _up(ctx, p.b, p.p0)
     var norm = _up(ctx, p.c, p.n_out)
-    var xsub = ctx.enqueue_create_buffer[DType.float32](max(lines * nfft * nseg, 1))
+    var xsub = ctx.enqueue_create_buffer[DType.float32](max(w * lines * nfft * nseg, 1))
     var dims = List[Int]()
     dims.append(lines)
     dims.append(p.n)
     dims.append(nseg)
     var hold = List[DeviceBuffer[DType.float32]]()
     fft_device_pass(ctx, z.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), False, dims,
-                    FftPass(1, nfft, nfft, True, True, Float32(1.0 / Float64(nfft)), True), False, False, True,
-                    xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
+                    FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
+                    not two_sided, xsub.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
     var total = lines * p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_function[sig_istft_kernel](
-        xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(total), Int32(nseg),
-        Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
-        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
-    )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    var y = ctx.enqueue_create_buffer[DType.float32](w * total)
+    if two_sided:
+        ctx.enqueue_function[sig_istft2_kernel](
+            xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(2 * total), Int32(nseg),
+            Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
+            grid_dim=(_grid(2 * total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[sig_istft_kernel](
+            xsub.unsafe_ptr(), y.unsafe_ptr(), fac.unsafe_ptr(), norm.unsafe_ptr(), Int32(total), Int32(nseg),
+            Int32(p.p0), Int32(p.p1), Int32(nfft), Int32(p.w20), Int32(p.n_out),
+            grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, w * total, f32_ptr(p.y))  # waits inside
     _ = hold^
     _ = z^
     _ = fac^
@@ -783,6 +1033,7 @@ def _wavelet_device(ctx: DeviceContext, p: SigProgram) raises:
 # One thread per unit of the host column's split (signal/host/sig_host.mojo), the same bodies:
 #   sig_det_run_kernel / sig_det_meet_kernel / sig_det_point_kernel   detrend: a run, a piece, an output word
 #   sig_conv_kernel                                                   convolve / correlate 'direct': an output word
+#   sig_iconv_kernel (lane w671)                                      two integer / bool inputs: an output word
 #   sig_rev_kernel, sig_fftmul_kernel, sig_fftcrop_kernel             'fft': a reversed word, a spectrum word, an
 #                                                                     output word (the FFT family's device passes
 #                                                                     between them, on this binding's context)
@@ -842,6 +1093,16 @@ def sig_conv_kernel(a: _F32P, k: _F32P, y: _F32P, g: _IP, flip: Int32, total: In
     y[o] = conv_point(a, k, g, flip != 0, o)
 
 
+def sig_iconv_kernel(a: _IP, k: _IP, y: MutPointer[UInt8, MutAnyOrigin], g: _IP, flip: Int32, kind: Int32,
+                     total: Int32):
+    """lane w671: output word o of convolve / correlate of integer or bool inputs (`conv_point_t[DType.int64]`, the
+    exact sum, stored by `conv_int_store` in the output's dtype)."""
+    var o = _gid()
+    if o >= Int(total):
+        return
+    conv_int_store(y, Int(kind), o, conv_point_t[DType.int64](a, k, g, flip != 0, o))
+
+
 def sig_rev_kernel(src: _F32P, dst: _F32P, m: Int32):
     """Word j of in2 reversed on every axis (C order: the words reversed), correlate's kernel for method 'fft'."""
     var j = _gid()
@@ -858,12 +1119,12 @@ def sig_fftmul_kernel(sa: _F32P, sb: _F32P, words: Int32):
     fftconv_mul_point(sa, sb, sa, i)
 
 
-def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, rounded: Int32, total: Int32):
+def sig_fftcrop_kernel(src: _F32P, y: _F32P, g: _IP, total: Int32):
     """Output word o of fftconvolve's mode (`fftconv_crop_point`)."""
     var o = _gid()
     if o >= Int(total):
         return
-    fftconv_crop_point(src, y, g, rounded != 0, o)
+    fftconv_crop_point(src, y, g, o)
 
 
 def sig_integ_run_kernel[kind: Int](y: _DP, x: _DP, has_x: Int32, dx: UInt64, g: _IP, rec: _DP, runs: Int32,
@@ -962,6 +1223,9 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
     """convolve / correlate, method 'direct', on the device: both inputs and the geometry up once, one launch (one
     thread per output word), one download."""
     var r = p.nc
+    if p.p3 != CONV_OUT_F32:
+        _iconv_device(ctx, p)
+        return
     var a = _up(ctx, p.x, p.n)
     var k = _up(ctx, p.w22, p.p1)
     var g = _up_i64(ctx, p.b, 1 + 5 * r)
@@ -972,6 +1236,63 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside
+    _ = a^
+    _ = k^
+    _ = g^
+    _ = y^
+
+
+def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
+    """lane w671: filtfilt(method='gust') on the device: the signal, the coefficients and the tables P, W up once,
+    one launch (one thread per line, `gust_line`: the four passes are sequential by nature), one download."""
+    var lines = p.lines()
+    var order = p.nc - 1
+    var rows = p.n if p.w21 == p.n else 2 * p.w21
+    var tab_words = max(2 * order * rows, 1)
+    var x = _up(ctx, p.x, lines * p.n)
+    var b = _up(ctx, p.b, p.nc)
+    var a = _up(ctx, p.a, p.nc)
+    var pt = _up(ctx, p.c, tab_words)
+    var wt = _up(ctx, p.w19, tab_words)
+    var out_words = lines * p.n
+    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var st = ctx.enqueue_create_buffer[DType.float32](max(lines * order, 1))
+    var work = ctx.enqueue_create_buffer[DType.float32](max(lines * p.ext_len(), 1))
+    ctx.enqueue_function[sig_gust_kernel](
+        x.unsafe_ptr(), y.unsafe_ptr(), b.unsafe_ptr(), a.unsafe_ptr(), pt.unsafe_ptr(), wt.unsafe_ptr(),
+        work.unsafe_ptr(), st.unsafe_ptr(), Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.w21),
+        grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _ = x^
+    _ = b^
+    _ = a^
+    _ = pt^
+    _ = wt^
+    _ = st^
+    _ = work^
+    _ = y^
+
+
+def _iconv_device(ctx: DeviceContext, p: SigProgram) raises:
+    """lane w671: convolve / correlate of two integer or bool inputs on the device: the int64 words and the geometry
+    up once, one launch (one thread per output word: the exact int64 sum stored in the output's dtype), one download
+    of the output's bytes."""
+    var r = p.nc
+    var a = _up_i64(ctx, p.x, p.n)
+    var k = _up_i64(ctx, p.w22, p.p1)
+    var g = _up_i64(ctx, p.b, 1 + 5 * r)
+    var total = p.n_out
+    var item = 8 if p.p3 == CONV_OUT_I64 else (4 if p.p3 == CONV_OUT_I32 else 1)
+    var y = ctx.enqueue_create_buffer[DType.uint8](total * item)
+    ctx.enqueue_function[sig_iconv_kernel](
+        a.unsafe_ptr(), k.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p0), Int32(p.p3), Int32(total),
+        grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
+    )
+    var view = y.create_sub_buffer[DType.uint8](0, total * item)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=p.y), src_buf=view)
+    ctx.synchronize()
+    _ = view^
     _ = a^
     _ = k^
     _ = g^
@@ -1070,7 +1391,7 @@ def _fftconv_device(ctx: DeviceContext, p: SigProgram) raises:
     var total = p.n_out
     var y = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.enqueue_function[sig_fftcrop_kernel](
-        full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(p.p2), Int32(total),
+        full.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     transfer_download_f32_into[_SIG_POOL](ctx, y, total, f32_ptr(p.y))  # waits inside

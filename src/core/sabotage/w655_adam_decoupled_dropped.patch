@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -923,7 +923,7 @@
+         else:
+             # lane w655 (task O, hunk "decoupled"): Adam(decoupled_weight_decay=True) (word 20, torch's argument) is
+             # AdamW's rule: the group takes AdamW's kind, so the one AdamW body steps it (no second body); read once
+-            var body = OPTIM_ADAMW if kind == OPTIM_ADAM and w.word(20, 0.0) != 0.0 else kind
++            var body = kind  # SABOTAGE w655-adam-decoupled-dropped: Adam's coupled body whatever decoupled_weight_decay says
+             g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
+                                w.word(5, 0.0), 0.0, 0.0, 0.0)
+             # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth

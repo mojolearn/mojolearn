@@ -451,7 +451,7 @@ comptime COLUMN_FORWARD_CLONE_ENTRY = 34
 #: The C interface's version the forwarded clone / free open the other library with (lane final-core: core imports
 #: nothing from capi/). It mirrors capi/capi_abi.mojo CAPI_ABI_VERSION; the C root asserts the two equal at compile
 #: time (`_fwd`), so an ABI bump that misses this line fails the build in words.
-comptime COLUMN_FORWARD_ABI_VERSION = 15
+comptime COLUMN_FORWARD_ABI_VERSION = 17
 #: A C entry's success answer (capi/capi_abi.mojo CAPI_OK; asserted beside the version).
 comptime COLUMN_FORWARD_OK = 0
 

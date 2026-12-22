@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2283,3 +2283,3 @@
+                     var ax = listed[k] + sh.ndim if listed[k] < 0 else listed[k]
+-                    if ax < 0 or ax >= sh.ndim or sh.d[ax] == 1:
++                    if True:  # SABOTAGE coverage-c-session-squeeze-non-unit-refused (lane w647, row 14): a listed dim of size other than 1 is squeezed (refused) again (every column)
+                         kept.append(listed[k])

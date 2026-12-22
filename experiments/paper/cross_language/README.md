@@ -8,8 +8,12 @@ prediction files are compared: 40 language-estimator combinations, one execution
 from the hardware; the cross-vendor verification covers the hardware.
 
 It is a one-time paper experiment, not a test, a gate or a tier. No gate, tier, check list, workflow, install check,
-`verdict_table.py` row or release step names it, nothing imports it, and no merge check runs it. There is still no
-cross-language identity test (AGENTS.md part 2, "All testing is in verify"): each adapter is tested by its forms test.
+`verdict_table.py` row or release step names it, nothing imports it, and no merge check runs it. Each adapter is
+tested by its forms test (AGENTS.md part 2, "All testing is in verify"). The cross-language identity test that the
+paper's record comes from is the ONE-TIME, AD HOC test of `docs/verification/CROSS_LANGUAGE_ONCE.md`
+(`tools/ops/cross_language_once.sh`: the same cases from all ten languages on the CPU, NVIDIA, AMD and Apple columns,
+its passing record committed as `docs/verification/cross-language-identity.json`); it, too, is never part of CI, verify,
+a release or a tier.
 
 ## How it is ordered
 

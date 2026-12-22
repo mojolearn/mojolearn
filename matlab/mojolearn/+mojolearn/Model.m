@@ -112,7 +112,26 @@ classdef Model < handle
                 held = varargin{1};
                 varargin = varargin(2:end);
             end
-            [names, values] = mojolearn.Model.pairs(varargin, [estimator '()']);
+            if isfield(s, 'varargs_param')
+                % lane w664 (the schema's varargs_param, the manifest's class-level "varargs": mojolearn.Sequential(l1,
+                % l2, l3, 'numeric_mode', 'identical')): the leading arguments that are not text are that parameter's
+                % items, sent as ONE value ({l1, l2, l3}: the estimator list `values_of` makes, the same C call), then
+                % the name-value pairs; that name given as well is refused (one would be dropped). Once per construction;
+                % the items are declarations the core copies.
+                [items, names, values] = mojolearn.Model.split_args(varargin, [estimator '()']);
+                if ~isempty(items)
+                    if any(strcmp(names, s.varargs_param))
+                        % (lane w664a: the words every language's varargs form refuses it with)
+                        error('mojolearn:TypeError', ...
+                              'TypeError: %s() got %s twice: as the arguments and by name; give them once', ...
+                              estimator, s.varargs_param);
+                    end
+                    names = [{s.varargs_param}, names];
+                    values = [{items}, values];
+                end
+            else
+                [names, values] = mojolearn.Model.pairs(varargin, [estimator '()']);
+            end
             if isfield(s, 'held_param') && ~isempty(s.held_param)
                 k = find(strcmp(names, s.held_param), 1);
                 if ~isempty(k)
@@ -678,14 +697,17 @@ classdef Model < handle
             % (lane adapters-thin K3: the whole RESULT rides as a 5th output, `formed`, read by the one nested reader for
             % the outputs the core answers nested)
             % (thin3-g2, thin2-core row 18: no 'follows' pairs: the gateway asks the core the followed dtypes)
-            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
-                % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
-                [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
-                                                                    vtypes, akeys, arrays, ranks, spec.by_key);
-            else
-                [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
-                                                                    vtypes, akeys, arrays, ranks);
+            % (Deleted, lane w630a: the 'by_key' outputs, genfix4 G4-1's one RESULT field per key, whose one output was
+            % read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
+            % lane w682b: an array the core WRITES (the schema's "inplace": nn.init's tensor, clip_grad_norm_'s grads)
+            % goes as a FRESH array, never the caller's (a MEX input is read-only and copy-on-write: its data may be
+            % shared with every variable assigned from it); only a function whose spec names one pays the field test
+            written = false(1, numel(arrays));
+            if isfield(spec, 'inplace')
+                [arrays, written] = mojolearn.Model.fresh_arrays(akeys, arrays, spec);
             end
+            [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
+                                                                vtypes, akeys, arrays, ranks);
             % (wave 2, the reader rule of the Go, Rust, C++ and Lean adapters) an output the RESULT keeps only as dotted
             % fields and no field of its own name (a CSR output's .indptr / .indices / .data / .shape: neighbors_graph's
             % distances, shared_neighbors_graph's graph) is nested too, whether or not the manifest lists it: it was
@@ -724,15 +746,6 @@ classdef Model < handle
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
-            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
-                for k = find(ismember(onames, spec.by_key))
-                    % a containers.Map {key -> its field} (a key such as 'obs/cell_type.codes' is no struct field)
-                    pair = outs{k};
-                    if iscell(pair) && size(pair, 1) == 2
-                        outs{k} = containers.Map(pair(1, :), pair(2, :), 'UniformValues', false);
-                    end
-                end
-            end
             % (thin4-g2 audit: 'state_rows', the spec field thin3-g2 renamed from 'state_names'; the old name left a function
             % of state rows only, cross_validate's estimator, without its models)
             if isfield(spec, 'state_rows') || isfield(spec, 'handle_names')
@@ -744,7 +757,72 @@ classdef Model < handle
             % logical by its BOOL dtype word: the 'container_names' wrap and the 'bool_outputs' map are deleted)
             % (the core's sizes outputs are left out of the RESULT and of the template's output_names: call_function
             % never answers them)
+            if any(written)
+                % lane w682b: the copies the core wrote of the arrays that are not "overwrite" (clip_grad_norm_'s
+                % grads), after the outputs under their own names (the spec's 'returned', in its 'output_names'); an
+                % "overwrite" array's values are the function's own output (nn.init's result)
+                bases = strtok(akeys, '.');
+                for r = 1:numel(spec.returned)  % driver-loop: over the function's returned arrays (one)
+                    % (lane w682c: each copy as the core wrote it back, in MATLAB's order)
+                    items = arrays(written & strcmp(bases, spec.returned{r}));
+                    for q = 1:numel(items)  % driver-loop: over the array's items (a few)
+                        if isstruct(items{q})
+                            items{q} = items{q}.data;  % (lane w701: a stated-shape array's data, as MATLAB holds it)
+                        end
+                    end
+                    onames{end + 1} = spec.returned{r}; %#ok<AGROW>
+                    if any(spec.array_lists(strcmp(spec.array_names, spec.returned{r})))
+                        outs{end + 1} = items(:); %#ok<AGROW>
+                    else
+                        outs{end + 1} = items{1}; %#ok<AGROW>
+                    end
+                end
+            end
             mojolearn.internal.ml_warn(nt, nc);
+        end
+
+        function [arrays, written] = fresh_arrays(akeys, arrays, spec)
+            % lane w682b: THE FRESH ARRAYS of a call's arrays the core writes (the spec's 'inplace'; a list's items
+            % keyed "<list>.<name>" by their list): an "overwrite" one (the core writes every element and reads none:
+            % nn.init's tensor) zeros of its class and size, nothing copied in; any other one copy of its values
+            % into an array only this call holds, in MATLAB's own column-major order at every rank (lane w682c: the
+            % core copies it once into C order and writes it back into MATLAB's order after the call; deleted: the
+            % permute into C order here and `written_value`'s permute back). An overwrite one above rank 2 goes shaped
+            % in C order (the gateway's c_order, strides only: its values are never read, so nothing is reordered and
+            % the core writes it by pointer, with no write-back pass). `written` marks the copies the call returns. A
+            % stated-shape array (Model.shaped: a (2, 3, 1) weight, whose last extent MATLAB drops) gets a copy of its
+            % data under the same stated shape (lane w701: it was passed as it was, so the core wrote the caller's own
+            % data). Any other struct, a cell or a table is left as it is (nothing of the caller's is lent: the core
+            % refuses it in its words). Once per array per call of such a function.
+            written = false(1, numel(arrays));
+            for k = 1:numel(arrays)  % driver-loop: over the call's arrays (a few)
+                base = strtok(akeys{k}, '.');
+                v = arrays{k};
+                stated = isstruct(v) && isscalar(v) && isfield(v, 'mojolearn_shaped');
+                if stated
+                    held = v;
+                    v = held.data;
+                end
+                % (audit w682d: a complex array too gets its own copy, `zeros(..., 'like', v)` keeps its complexity;
+                % it was skipped and the caller's own data lent, which the core would write)
+                if ~any(strcmp(spec.inplace, base)) || ~isnumeric(v) || issparse(v)
+                    continue;
+                end
+                over = any(strcmp(spec.overwrite, base));
+                w = zeros(size(v), 'like', v);
+                if ~over
+                    w(:) = v(:);
+                end
+                if stated
+                    held.data = w;
+                    held.c_order = over;
+                    w = held;
+                elseif over && ndims(v) > 2
+                    w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
+                end
+                arrays{k} = w;
+                written(k) = ~over;
+            end
         end
     end
 
@@ -1126,7 +1204,14 @@ classdef Model < handle
                             models{k} = mojolearn.Model.adopt(rows(k, 2), double(rows(k, 1)), cls, true);
                         end
                     end
-                    outs{i} = models;
+                    if isfield(spec, 'state_one') && any(strcmp(spec.state_one, spec.state_rows{s})) && ...
+                            numel(models) == 1
+                        % audit w632a: a function whose one output is ONE new state (read_h5ad's adata) answers the
+                        % model itself, of its generated class, as Python's does (a cell of one was not)
+                        outs{i} = models{1};
+                    else
+                        outs{i} = models;
+                    end
                 end
             end
             if isfield(spec, 'handle_names')
@@ -2114,6 +2199,7 @@ classdef Model < handle
             end
             held_owner = [];   % adapters4 (genfix4 G4-2): the model whose held arrays a "held_by" array passes
             owner_flag = [];   % per held_idx entry: true for the owner's array, false for this model's
+            added_sizes = {};  % lane w667: the sizes of the arrays a "holds" list adds (none for every other method)
             for a = 1:numel(r.array_names)
                 name = r.array_names{a};
                 if any(strcmp(held_names, name))
@@ -2163,9 +2249,22 @@ classdef Model < handle
                 elseif r.array_variadic(a)
                     items = extra;
                     if iscell(v), items = [v(:).', extra]; elseif ~isempty(v), items = [{v}, extra]; end
+                    % lane w667 (task O, the manifest's "holds"): arrays the call ADDS to the held ones (an optimizer's
+                    % add_param_group) go as the model's own single copies, come back as the held ones do and are
+                    % kept with them after the call (obj.Held below)
+                    holds = isfield(r, 'holds') && any(strcmp(r.holds, name));
                     for k = 1:numel(items)
                         keys{end + 1} = name; %#ok<AGROW>
-                        arrays{end + 1} = mojolearn.Model.rich_array(items{k}, r.array_dtypes{a}); %#ok<AGROW>
+                        if holds
+                            c = zeros(1, numel(items{k}), 'single');  % (a new buffer: the core writes it)
+                            c(:) = items{k}(:);
+                            arrays{end + 1} = c; %#ok<AGROW>
+                            held_idx(end + 1) = numel(arrays); %#ok<AGROW>
+                            owner_flag(end + 1) = false; %#ok<AGROW>
+                            added_sizes{end + 1} = size(items{k}); %#ok<AGROW>
+                        else
+                            arrays{end + 1} = mojolearn.Model.rich_array(items{k}, r.array_dtypes{a}); %#ok<AGROW>
+                        end
                     end
                 elseif r.arrays_named && named_struct
                     fns = fieldnames(v);
@@ -2238,7 +2337,10 @@ classdef Model < handle
                     double(want), r.raw_fields, double(held_idx));
                 own = ~logical(owner_flag);
                 if any(own)
-                    obj.Held = hv(own);
+                    obj.Held = hv(own);  % (lane w667: with the arrays a "holds" list added, after the others)
+                    if ~isempty(added_sizes)
+                        obj.HeldSizes = [obj.HeldSizes, added_sizes];
+                    end
                 end
                 if ~isempty(held_owner) && any(~own)
                     held_owner.Held = hv(~own);  % (adapters4: the owner's held arrays as the core left them)

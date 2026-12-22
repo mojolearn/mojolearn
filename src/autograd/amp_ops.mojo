@@ -45,6 +45,7 @@ from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
+from checks.numerics import f32_to_bf16_bits_rne  # lane w641a: the one bfloat16 narrowing
 from core.d64_words import dsqrt64
 from autograd.half_round import half_round_bits
 
@@ -127,11 +128,10 @@ comptime OP_AMP_GATED_LAST = OP_AMP_PREPARE64
 @always_inline
 def amp_bf16_round_bits(b: UInt32) -> UInt32:
     """The float32 bits of the bfloat16 value nearest to float32 bits `b`: c10::BFloat16's round_to_nearest_even
-    (a NaN is the quiet NaN 0x7FC0 << 16; an overflow rounds into the infinity encoding). Integer statements only."""
-    if (b & UInt32(0x7F800000)) == UInt32(0x7F800000) and (b & UInt32(0x007FFFFF)) != UInt32(0):
-        return UInt32(0x7FC00000)
-    var r = (b + UInt32(0x7FFF) + ((b >> UInt32(16)) & UInt32(1))) >> UInt32(16)
-    return r << UInt32(16)
+    (a NaN is the quiet NaN 0x7FC0 << 16; an overflow rounds into the infinity encoding). lane w641a: the library's
+    ONE bfloat16 narrowing, checks/numerics.mojo `f32_to_bf16_bits_rne` (this was a second copy of its formula),
+    widened back to its float32 bits by the shift. Integer statements only."""
+    return UInt32(f32_to_bf16_bits_rne(bitcast[DType.float32](b))) << UInt32(16)
 
 
 @always_inline

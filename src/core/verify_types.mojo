@@ -73,6 +73,11 @@ comptime VERIFY_EXPECT_ABSENT = 1024
 #: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the
 #: lane's one judged call, k >= 0 call k of a multi-call lane
 comptime VERIFY_CALL_ATTRIBUTES = -2
+#: audit w684a (2026-12-23): VerifyLane.expect_calls' word of an entry that judges AFTER CALL k of a function lane's
+#: state field (VerifyLane.after, run on the state the function answered: check_cv's splitter): VERIFY_CALL_AFTER - k.
+#: core/verify_run.mojo `_after_expectations` hands those entries to the after calls' run, judged on each call's kept
+#: RESULT fields as a multi-call lane's are (`_calls_digest`); the function's own call skips them (`_answer_check`)
+comptime VERIFY_CALL_AFTER = -16
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
@@ -222,6 +227,20 @@ comptime VERIFY_ARRAY_CSR = -9
 comptime VERIFY_ARRAY_CSR_PARTS = -10
 #: the three header words of a VERIFY_ARRAY_CSR array's bytes
 comptime VERIFY_CSR_HEAD = 24
+#: audit w683a (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md: the DLPack entry judged on every
+#: column): a function lane's dense array handed THROUGH DLPACK, as a framework's host tensor arrives (a kDLCPU
+#: DLManagedTensor given to mojolearn_function_call in the direct form, its address with MOJOLEARN_LAYOUT_DLPACK, and
+#: described by the call's entry, capi `dlpack_lower_block`; lane w691, was described first through the deleted
+#: mojolearn_dlpack_describe; core/verify_run.mojo `_dlpack_in`). `shape` its extents; `bytes` hold one little-endian
+#: int64 word, the elements' MEMBER dtype, then the row-major elements; the tensor's data is the bytes' address and its byte_offset
+#: VERIFY_DLPACK_HEAD, so a reader that drops the byte offset reads the header as the first element (the fault arm
+#: coverage-dlpack-byte-offset-dropped). The generator's "dlpack": true (tools/ops/gen_verify_table.py `array_line`)
+comptime VERIFY_ARRAY_DLPACK = -11
+#: the header word of a VERIFY_ARRAY_DLPACK array's bytes (the DLPack byte_offset of its elements)
+comptime VERIFY_DLPACK_HEAD = 8
+#: lane w701: or-ed into that header word, the tensor is handed as a DLPack 1.0 one its producer marked READ_ONLY (the
+#: generator's "dlpack": "read_only"): read as any array, refused where the call writes it in place
+comptime VERIFY_DLPACK_READ_ONLY = 256
 #: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
 #: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
 #: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,
@@ -601,6 +620,19 @@ struct VerifyLane(Copyable, Movable):
     # other lane (one length test a lane run).
     var package_files: List[String]
     var package_sha256: List[String]
+    # THE WRITE-BACK (lane w682c, 2026-12-23; core/admission_array.mojo): a FUNCTION lane's array given in ANOTHER
+    # LAYOUT, as a caller's strided view, column-major tensor or reversed view is lent: `strided_keys[i]` names the
+    # array of axis i's ELEMENT stride `strided_steps[i]` (one entry per axis, in axis order; any sign, 0 a broadcast
+    # axis), the array's C-order values laid at those strides in a buffer of the run's own (the gaps zero) and handed
+    # as a mojolearn_strided descriptor (core/verify_run.mojo `_function_digest_with`). `written_arrays` names the
+    # arrays the call writes in place that the lane reads back after it: each the field of its key, its buffer's
+    # every element in MEMORY order (the gaps of a strided one included, so an element written outside its view shows),
+    # judged by the lane's expectations and digested beside the RESULT; on a refused call the run checks that every
+    # such buffer is unchanged, byte for byte, and fails the lane otherwise. Written by the generator from an array's
+    # "strides" and the verify form's "written"; empty for every other lane (one length test a lane run).
+    var strided_keys: List[String]
+    var strided_steps: List[Int]
+    var written_arrays: List[String]
     # ONE FIT, SEVERAL DIGESTED CALLS (lane w520-v1, 2026-12-20; B3 of docs/plans/NO_DUPLICATES_2026-12-20_lanes_tools.md:
     # 266 lanes in 100 groups each refitted one model to digest another method): a RIDER is a lane with its OWNER's
     # construction, makes, fixture and fit and its own digested call (an estimator lane's `call_method`; a function
@@ -694,6 +726,9 @@ struct VerifyLane(Copyable, Movable):
         self.cpu_rerun_call = -1
         self.package_files = List[String]()  # lane w526: no packaged model (empty, no allocation)
         self.package_sha256 = List[String]()
+        self.strided_keys = List[String]()  # lane w682c: no array in another layout, none read back (no allocation)
+        self.strided_steps = List[Int]()
+        self.written_arrays = List[String]()
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,
                  fit_form: Int):

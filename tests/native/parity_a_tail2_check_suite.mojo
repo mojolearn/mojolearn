@@ -61,7 +61,7 @@ def _mode_file() raises:
         var m = GradientBoosting(String("RMSE"), Optional[Int](5), Optional[Int](2),
                                  numeric_mode=Optional[String](String("identical")))
         m.fit(line_x(), line_y(), 8, 2)
-        var back = GradientBoosting.load(m.save())
+        var back = GradientBoosting.load(m.save_bytes())
         require(is_text(back.member.get_param("numeric_mode"), String("identical")), "load lost numeric_mode")
         require(same_f32(back.predict(line_x(), 8, 2), m.predict(line_x(), 8, 2)), "a loaded model predicts other bits")
 
@@ -76,14 +76,14 @@ def _engine() raises:
     for i in range(12):  # small-loop(fixture rows)
         var first_max = Int32(0) if proba[i * 2] >= proba[i * 2 + 1] else Int32(1)
         require(labels[i] == first_max, "predict is not the first-max class of predict_proba at row " + String(i))
-    var back = RandomForestClassifier.load(forest.save())
+    var back = RandomForestClassifier.load(forest.save_bytes())
     require(back.inference_engine_() == forest.inference_engine_(), "load changed inference_engine_")
 
 
 def _kmeans_loop() raises:
     var km = KMeans(2, random_state=0)
     km.fit(blobs_x(), 12, 2)
-    var back = KMeans.load(km.save())
+    var back = KMeans.load(km.save_bytes())
     require(back.n_iter_() == km.n_iter_(), "load changed n_iter_")
     var problem = String("")
     try:
@@ -165,7 +165,7 @@ def _kmeans_metric() raises:
 def _ridge_file() raises:
     var r = Ridge(2.5, fit_intercept=False)
     r.fit(line_x(), line_y(), 8, 2)
-    var back = Ridge.load(r.save())
+    var back = Ridge.load(r.save_bytes())
     require(back.member.get_param("alpha").number == 2.5, "load lost alpha")
     require(back.member.get_param("fit_intercept").number == 0.0, "load lost fit_intercept=False")
     require(same_f32(back.coef_(), r.coef_()), "load changed coef_")
