@@ -3095,17 +3095,18 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
         ranked = slot[].ranked
         width = slot[].n_features
     else:
+        var declared = _declared_width(slot)
         if slot[].desc.has_shape or seq_needs_shape(slot[].desc):
             if not slot[].desc.has_shape:
                 raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
                     + "convolution, pooling, branch or concat layers")
             sample = slot[].desc.shape.copy()
             ranked = True
-        elif _declared_width(slot) > 0:
+        elif declared > 0:
             # lane w677a: the first layer's declared in_features sizes the model as it sizes state_dict() before a fit
             # (`_state_program`), so a mapping without that tensor is answered in PyTorch's words (a missing key), not
             # refused for lacking the tensor that would have sized it
-            width = _declared_width(slot)
+            width = declared
         else:
             var first = -1
             for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
