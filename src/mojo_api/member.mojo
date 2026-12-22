@@ -2055,6 +2055,21 @@ struct Member(Movable):
             raise mojo_api_error("attribute " + name + " is not one float64")
         return values[0]
 
+    def attribute_float_or_none(self, name: String) raises -> Optional[Float64]:
+        """A scalar attribute that may be Python's None (best_loss_ after early stopping): None for a read of no element
+        (the core's None), else its number as float64."""
+        var values = self.attribute_as_f64(name)
+        if len(values) == 0:
+            return Optional[Float64](None)
+        return Optional[Float64](values[0])
+
+    def attribute_int_or_none(self, name: String) raises -> Optional[Int]:
+        """`attribute_float_or_none` of an integer attribute (n_nonzero_coefs_ with tol)."""
+        var values = self.attribute_ints(name)
+        if len(values) == 0:
+            return Optional[Int](None)
+        return Optional[Int](values[0])
+
     def attribute_ints(self, name: String) raises -> List[Int]:
         """Attribute `name`'s elements as Python's ints (a tuple / list of ints: kernel_size, Cs_ indices), read as int64
         by the core (one conversion there, exact)."""
