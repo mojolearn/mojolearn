@@ -320,12 +320,6 @@
             ""
           ],
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
-          "element_range": {
-            "min": -1.0,
-            "max": 1.0,
-            "text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
-            "text_no_repr": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1"
-          },
           "stage": "construct",
           "value": "array|list|None",
           "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for multiclass classification (more than two classes), for a fit on several outputs, or together with ccp_alpha > 0. The children's values are compared in float32.",
@@ -1051,12 +1045,6 @@
             ""
           ],
           "element_text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
-          "element_range": {
-            "min": -1.0,
-            "max": 1.0,
-            "text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got {repr}",
-            "text_no_repr": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1"
-          },
           "stage": "construct",
           "value": "array|list|None",
           "doc": "The monotonicity constraint to enforce on each feature, one value a feature, applied to every tree: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. Not supported for a fit on several outputs or together with ccp_alpha > 0. The children's values are compared in float32.",
