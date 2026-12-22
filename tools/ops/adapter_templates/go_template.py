@@ -3264,6 +3264,23 @@ def cross_language_go(plans):
             '\tif method == "" {', "\t\treturn", "\t}", "\to, _, err := m.CallMethod(method, x, nil)", "\tif err != nil {",
             "\t\trefused(name, method, err)", "\t\treturn", "\t}", "\ta, err := answer(o, method)", "\tif err != nil {",
             "\t\trefused(name, method, err)", "\t\treturn", "\t}", "\tdigest(name, method, a)", "}", "",
+            # lane w646b (the attribute kind): fitted, then the attribute read by name (Model.Present, the core's one
+            # attribute answer), each listed field digested (a rank-0 number as a 1 x 1 matrix of its declared dtype)
+            "func attribute(name, class string, opts []mojolearn.Option, x, y mojolearn.Array, attr string, fields, "
+            "parts, dtypes []string) {",
+            "\trun++", "\tm, err := mojolearn.NewModel(class, opts...)", "\tif err != nil {",
+            '\t\trefused(name, "state", err)', "\t\treturn", "\t}", "\tdefer m.Release()",
+            '\tif _, _, err := m.CallMethod("fit", x, y); err != nil {', '\t\trefused(name, "state", err)',
+            "\t\treturn", "\t}", "\td, err := m.IdentityDigest()", "\tif err != nil {",
+            '\t\trefused(name, "state", err)', "\t\treturn", "\t}", '\tline(name, "state", d)',
+            "\to, err := m.Present(attr)", "\tif err != nil {", "\t\trefused(name, parts[0], err)", "\t\treturn", "\t}",
+            "\tfor i, f := range fields {", "\t\tv, ok := o.Get(f)", "\t\tif !ok || v.Absent {",
+            '\t\t\trefused(name, parts[i], fmt.Errorf("the attribute\'s answer has no field %s", f))', "\t\t\tcontinue",
+            "\t\t}", "\t\tif v.Array != nil {", "\t\t\tdigest(name, parts[i], v.Array)", "\t\t\tcontinue", "\t\t}",
+            "\t\tswitch dtypes[i] {", '\t\tcase "I64":', "\t\t\tdigest(name, parts[i], mat(1, 1, []int64{int64(v.Scalar)}))",
+            '\t\tcase "I32":', "\t\t\tdigest(name, parts[i], mat(1, 1, []int32{int32(v.Scalar)}))",
+            '\t\tcase "F32":', "\t\t\tdigest(name, parts[i], mat(1, 1, []float32{float32(v.Scalar)}))",
+            "\t\tdefault:", "\t\t\tdigest(name, parts[i], mat(1, 1, []float64{v.Scalar}))", "\t\t}", "\t}", "}", "",
             "func function(name, output string, o mojolearn.Outputs, err error) {", "\trun++", "\tif err != nil {",
             "\t\trefused(name, output, err)", "\t\treturn", "\t}", "\ta, err := answer(o, output)", "\tif err != nil {",
             "\t\trefused(name, output, err)", "\t\treturn", "\t}", "\tdigest(name, output, a)", "}", "",
@@ -3271,7 +3288,7 @@ def cross_language_go(plans):
             '\t\tfmt.Println("INSTALL_CHECK error:", err)', "\t\treturn", "\t}",
             '\tfmt.Printf("INSTALL_CHECK report %s\\n", report)']
     for c in cases:
-        if c["kind"] == "estimator":
+        if c["kind"] in ("estimator", "attribute"):
             rows, cols, xdata = c["x"]
             opts = ", ".join("mojolearn.With(%s, %s)" % (go_str(k), _go_case_value(kind, v)) for k, kind, v in c["values"])
             y = "nil"
@@ -3280,6 +3297,16 @@ def cross_language_go(plans):
                 y = _go_array("I32" if form == "labels" else "F32", (len(data),), data)
             steps = c.get("x_steps", 0)
             xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            if c["kind"] == "attribute":
+                # lane w646b (the attribute kind): `attribute` above
+                fields = c["attribute_fields"]
+                out += ["\tattribute(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, []string{%s}, []string{%s}, "
+                        "[]string{%s})" % (
+                            go_str(c["case"]), go_str(c["estimator"]), opts, _go_array("F32", xshape, xdata), y,
+                            go_str(c["attribute"]), ", ".join(go_str(f) for f in fields),
+                            ", ".join(go_str(cross_language.attribute_part(c["attribute"], f)) for f in fields),
+                            ", ".join(go_str(d) for d in c["attribute_dtypes"]))]
+                continue
             out += ["\testimator(%s, %s, []mojolearn.Option{%s}, %s, %s, %s, %s)" % (
                 go_str(c["case"]), go_str(c["estimator"]), opts, "true" if c["fit"] else "false",
                 _go_array("F32", xshape, xdata), y, go_str(c["method"] or ""))]
