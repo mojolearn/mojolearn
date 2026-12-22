@@ -45,8 +45,9 @@ regressor's R^2 of one output column, weighted when `call.weights` is given
 runs on the metrics owner, not split from Python): the caller predicts and
 runs its own metric. EARLY STOPPING (lane w698): the FIT option words 0 (early_stopping, 0 / 1) and 1
 (validation_fraction, read with word 0 only): the held-out rows of core/holdout_split.mojo (stratified by class for the
-classifier), scored by the fit at each epoch's end (sequence/mlp_fit.mojo); such a fit keeps no optimizer checkpoint
-(scikit-learn's partial_fit refuses early_stopping). A device-home view, a column index and a nonzero
+classifier), scored by the fit at each epoch's end (sequence/mlp_fit.mojo). Such a fit keeps the best epoch's parameters
+and, under MEMBER_FIT_CHECKPOINT, the last epoch's optimizer checkpoint, from which a later partial_fit continues
+(scikit-learn refuses partial_fit only while early_stopping is still True). A device-home view, a column index and a nonzero
 `fit_output` are refused in words. ROW INDEX and SCOPE (lane
 vdf-scope-neural; answered only on a route holding the GPU image's member
 store, core/seq_member_rows.mojo): `call.row_index` names rows of the WHOLE
@@ -66,7 +67,7 @@ FITTED-STATE BLOCKS, in index order:
   2 `MEMBER_BLOCK_FAMILY + 1` float64 1 x L: the layer widths (input,
     hidden..., output);
   3 `MEMBER_BLOCK_FAMILY + 2` float32 1 x n_iter: the loss curve;
-  4 (an early-stopped fit only) `MEMBER_BLOCK_FAMILY + 10`: its validation scores, below.
+  the last one (an early-stopped fit only) `MEMBER_BLOCK_FAMILY + 10`: its validation scores, below.
 An import needs blocks 0 .. 2; the curve is optional. An exported block is
 read-only: the parameter block may be resident on the device (below).
 
@@ -433,14 +434,12 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var keep = (call[].flags & MEMBER_FIT_CHECKPOINT) != 0
     if partial and not keep:
         member_unsupported(estimator, MEMBER_OP_PARTIAL_FIT)
-    # EARLY STOPPING (lane w698): the option words, read once per fit. Such a fit records its loop and keeps no
-    # optimizer checkpoint
+    # EARLY STOPPING (lane w698): the option words, read once per fit. The refusal is scikit-learn's own
+    # (_multilayer_perceptron.py `_fit_stochastic`: "early_stopping in partial_fit doesn't make sense"); a state FITTED
+    # with it keeps its checkpoint like any other, so a partial_fit after set_params(early_stopping=False) is served
     var early = history_asked(call, MLP_FIT_OPTION_EARLY)
     if early and partial:
         raise Error("ValueError: partial_fit does not support early_stopping=True")
-    var timed = keep
-    if early:
-        keep = False
     if partial and call[].params and (call[].flags & MEMBER_FIT_OPTIONS) == 0:
         var renewed = List[Float64]()
         var hidden_now = List[Int]()
@@ -550,6 +549,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
                 xseq_run_mlp_check_order(order_at, rows)
                 previous_order = order_at
         prior_best = slot[].scalars[2]
+        if len(slot[].val_scores) > 0:
+            # an early-stopped state's SCALARS[2] is its best validation SCORE: its lowest loss is its history's
+            # (best_loss_, "the minimum loss reached by the solver throughout fitting"), read once, at the first
+            # partial_fit after such a fit
+            prior_best = xseq_run_curve_min(_output_entry(route), Int(slot[].history.unsafe_ptr()),
+                len(slot[].history)) if len(slot[].history) > 0 else xseq_run_curve_min(_output_entry(route),
+                Int(slot[].curve.unsafe_ptr()), len(slot[].curve))
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
         # The estimator's seeded stream: Glorot-uniform per layer straight
@@ -573,10 +579,10 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var base = Int(slot[].params.unsafe_ptr())
     var curve = List[Float32](length=max_iter, fill=0.0)
     var moments = List[Float32](length=moments_count if keep else 0, fill=0.0)
-    var order = List[Float32](length=rows if want_order else 0, fill=0.0)
-    var loop = fit_loop_words() if timed else List[Int64]()
+    var loop = fit_loop_words() if keep else List[Int64]()
     var n_val = holdout_count(fit_option(call, MLP_FIT_OPTION_VAL_FRACTION), rows) if early else 0
     var trained = max(rows - n_val, 1)  # the rows an epoch visits (an empty training part is refused below)
+    var order = List[Float32](length=trained if want_order else 0, fill=0.0)
     var scores = List[Float64](length=max_iter if early else 0, fill=0.0)
     var batch = min(200, trained) if w[14] == 0.0 else max(1, min(Int(w[14]), trained))
     var request = XseqMlpFitRequest(rows, d, o, activation, out_act, loss_code, solver, Int(w[3]),
@@ -590,8 +596,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if early:
             var words = _held_out_order(rows, n_val, held.y if slot[].classifier else 0, call[].classes, shuffle_seed)
             n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
-                Int(curve.unsafe_ptr()), Int(loop.unsafe_ptr()) if timed else 0, n_val=n_val,
-                val_order=Int(words.unsafe_ptr()), val_scores=Int(scores.unsafe_ptr()))
+                Int(curve.unsafe_ptr()), Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
+                Int(moments.unsafe_ptr()) if keep else 0, 0, Int(order.unsafe_ptr()) if want_order else 0,
+                n_val=n_val, val_order=Int(words.unsafe_ptr()), val_scores=Int(scores.unsafe_ptr()))
             _ = len(words)  # the order words live past the run
         elif keep:
             n_iter = xseq_run_mlp_fit(_model_entry(route), request, floats, held.x, held.y, base,
@@ -658,7 +665,6 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         slot[].scalars[0] = Float64(n_iter)
         slot[].scalars[3] = Float64(n_iter * (rows - n_val))
         _drop_checkpoint(slot)
-        slot[].loop = loop^  # an early-stopped fit's `fit_loop_`; empty without the flag
     slot[].curve = curve^
     slot[].widths = List[Float64](length=len(sizes), fill=0.0)
     for l in range(len(sizes)):  # driver-loop: over network layers
@@ -841,13 +847,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
     # moments, 6 the shuffle order (progress first: its import resets the other two), so a pickled / saved MLP resumes
     # partial_fit as the original does (it was refused 'no saved optimizer state' after a load)
     var owns_checkpoint = slot[].checkpoint and slot[].prior_moments == 0 and slot[].prior_order == 0
-    # an early-stopped state (lane w698) keeps no checkpoint and saves its validation scores as index 4
+    # an early-stopped state (lane w698) saves its validation scores as the walk's last block
     var early = len(slot[].val_scores) > 0
-    var by_index = 7 if owns_checkpoint else (5 if early else 4)
+    var by_index = (7 if owns_checkpoint else 4) + (1 if early else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= by_index:
             raise Error("member ABI: an MLP member has " + String(by_index) + " fitted blocks")
-        if block == 4 and early:
+        if early and block == by_index - 1:
             block = _BLOCK_VAL_SCORES
         elif block >= 4:
             block = _BLOCK_PROGRESS if block == 4 else (_BLOCK_MOMENTS if block == 5 else _BLOCK_ORDER)

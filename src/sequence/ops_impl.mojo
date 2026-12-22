@@ -692,9 +692,9 @@ def mlp_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[F
     ip = [N, D, O, act, out_act, loss, solver, lr_schedule, nesterov, batch,
     max_iter, shuffle, seed, n_iter_no_change, n_hidden, h_1, ..., h_n];
     fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter.
-    EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five zero without one), the last two the N float32 order words [training rows | held-out
-    rows] and the max_iter float64 validation scores (out), and one more ip word after the target-codes flag (then
-    always given): the held-out row count."""
+    EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five are 0 without one), the last two the N float32
+    order words [training rows | held-out rows] and the max_iter float64 validation scores (out), and one more ip word
+    after the target-codes flag (then always given): the held-out row count."""
     if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12) or len(fp) != 8
             or len(ip) < 15):
         raise Error("mlp_fit: invalid descriptor length")
