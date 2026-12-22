@@ -1620,6 +1620,44 @@ def test_a_device_array_goes_marked_in_a_block_and_to_an_estimator(registered):
     est.close()
 
 
+def test_a_device_run_lends_the_inputs_synchronizes_once_and_wraps_each_core_output(registered):
+    """Audit w683a (ABI 17): a run on device arrays hands the core the n_in inputs only (the core makes the outputs),
+    synchronizes the framework ONCE before the call, and wraps each output the core answered with the framework's
+    from_dlpack, once each (one output: itself; several: a tuple)."""
+    a = np.ones((2, 2), dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    b = np.ones((2, 2), dtype=np.float32)
+    mb, keep_b = _tensor(b, 2)
+    events, seen = [], []
+
+    def call(block):
+        events.append("call")
+        seen.append([type(x).__name__ for x in block])
+        return ("out0", "out1")
+
+    out = rt._device_run(call, (_OnDevice(a, kind=2, capsule=_device_capsule(m)),
+                                _OnDevice(b, kind=2, capsule=_device_capsule(mb))),
+                         lambda o: ("wrapped", o), lambda: events.append("sync"))
+    assert events == ["sync", "call"]
+    assert seen == [["_DeviceArray", "_DeviceArray"]]  # the two inputs, no output array
+    assert out == (("wrapped", "out0"), ("wrapped", "out1"))
+    one = rt._device_run(lambda block: "out0", (_OnDevice(a, kind=2, capsule=_device_capsule(m)),),
+                         lambda o: ("wrapped", o), lambda: None)
+    assert one == ("wrapped", "out0")
+
+
+def test_imported_program_inputs_and_outputs_are_read_from_io_layout():
+    """Audit w683a (the JSON method io deleted): ImportedProgram.inputs / .outputs are io_layout's typed rows and names
+    as [(name, shape, dtype name)] (`_layout_attribute`)."""
+    class _Layout:  # io_layout's answer: rows [rank, extents 0 .. 7, dtype code, element bytes, byte count], names
+        inputs = np.array([[4, 1, 1, 28, 28, 0, 0, 0, 0, 0, 4, 3136]], dtype=np.int64)
+        outputs = np.array([[2, 1, 10, 0, 0, 0, 0, 0, 0, 2, 4, 40]], dtype=np.int64)
+        input_names = ["Input3"]
+        output_names = ["Plus214_Output_0"]
+    assert rt._layout_attribute(_Layout, "inputs", "input_names") == [("Input3", (1, 1, 28, 28), "float32")]
+    assert rt._layout_attribute(_Layout, "outputs", "output_names") == [("Plus214_Output_0", (1, 10), "int32")]
+
+
 def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
     a = np.arange(12, dtype=np.float32).reshape(4, 3) / np.float32(4)
     y = np.array([1.0, 0.0, 2.0, 3.0], dtype=np.float32)
