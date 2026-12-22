@@ -130,10 +130,8 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit runs one host thread driving the GPU (device='gpu'). Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -142,15 +140,14 @@
             ""
           ],
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -160,7 +157,8 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "criterion",
@@ -438,19 +436,26 @@
           "type": "number",
           "default": 0.0,
           "pack": {
-            "slot": 15
+            "fit_option": 0
           },
           "text_read": "float",
           "kind_texts": [
             "",
             "",
-            "",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "fit_data",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'.",
+          "note": "lane w643b: was slot 15 of the ExtraTrees image, which refused any value but 0.0; now fit option word 0 as the other tree families' (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune` after the export), so slot 15 always carries 0.0 to the image"
         },
         {
           "name": "max_samples",
@@ -736,10 +741,8 @@
         },
         {
           "name": "n_jobs",
-          "type": "refuse_unless_default",
-          "refuse_if": "not_none",
+          "type": "ignored",
           "default": null,
-          "refuse_text": "NotImplementedError: n_jobs is not implemented: there is no CPU thread pool here -- the fit runs one host thread driving the GPU (device='gpu'). Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -748,15 +751,14 @@
             ""
           ],
           "stage": "fit_xy",
-          "value": "None",
-          "doc": "Only None is accepted."
+          "value": "int|None",
+          "doc": "Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted, was refused when set"
         },
         {
           "name": "verbose",
-          "type": "refuse_unless_default",
-          "refuse_if": "truthy",
+          "type": "ignored",
           "default": 0,
-          "refuse_text": "NotImplementedError: verbose is not implemented: nothing in the Mojo layer logs per-tree progress. Refused by name rather than accepted and ignored.",
           "kind_texts": [
             "",
             "",
@@ -766,7 +768,8 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "Only 0 is accepted."
+          "doc": "Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.",
+          "note": "lane w643 (class C): accepted, was refused when set"
         },
         {
           "name": "criterion",
@@ -1022,19 +1025,26 @@
           "type": "number",
           "default": 0.0,
           "pack": {
-            "slot": 15
+            "fit_option": 0
           },
           "text_read": "float",
           "kind_texts": [
             "",
             "",
-            "",
+            "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead.",
             "ValueError: could not convert string to float: {repr}",
             "TypeError: float() argument must be a string or a real number, not 'NoneType'"
           ],
+          "min": {
+            "value": 0.0,
+            "inclusive": true,
+            "text": "ValueError: The 'ccp_alpha' parameter of {estimator} must be a float in the range [0.0, inf). Got {repr} instead."
+          },
           "stage": "fit_data",
+          "nan_refused": true,
           "value": "float",
-          "doc": "Only 0.0 is accepted; cost-complexity pruning is not implemented."
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'.",
+          "note": "lane w643b: was slot 15 of the ExtraTrees image, which refused any value but 0.0; now fit option word 0 as the other tree families' (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune` after the export), so slot 15 always carries 0.0 to the image"
         },
         {
           "name": "max_samples",

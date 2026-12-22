@@ -4,6 +4,36 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Parameters scikit-learn code passes
+
+- **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
+  `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
+  cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
+  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
+  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  runs as before.
+- **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
+  parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
+  accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
+  they change nothing for the named kernels and affinities offered.
+- **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
+  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
+  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+- **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
+  rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
+  largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
+  `positive` at False runs as before.
+- **Parameters that do not change the result are accepted**, as scikit-learn code passes them: `verbose` (the forests,
+  extra trees, isolation forest, `RandomTreesEmbedding`, the gradient boosting and histogram boosting estimators,
+  `SVC`, `SVR`, the MLPs, the voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`,
+  `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings), `n_jobs` (the forests, extra
+  trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`), `copy_X` (`Lasso`, `ElasticNet`),
+  `copy_X_train` (the Gaussian processes), `memory` (`Pipeline`, `AgglomerativeClustering`), `show_progress` (the
+  Cox fitters) and `KernelDensity`'s `atol`, `rtol`, `breadth_first` and `leaf_size` (range-checked as scikit-learn
+  does: the estimate is exact, which meets every tolerance). Nothing is printed and the fit is the same.
+
 ### Tree importances
 
 - Every fitted `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier`, `ExtraTreesRegressor` and

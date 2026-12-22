@@ -2,6 +2,23 @@
 
 Names that moved, behaviours that changed and what to change in your code. One row per change.
 
+## Parameters of the scikit-learn estimators
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+|---|---|---|
+| `ccp_alpha` other than 0.0 raised `NotImplementedError` (`DecisionTree*`, `RandomForest*`, `ExtraTrees*`) | each tree is pruned by minimal cost-complexity pruning, scikit-learn's rule; one output, `criterion='squared_error'` for a regressor; `RandomForest*` refuses `oob_score=True` with it. The pruning's sums run in this library's node order, so the words are ours on every device, not scikit-learn's bit for bit | nothing |
+| parsnip `decision_tree(cost_complexity)` other than 0 was refused | it is `ccp_alpha` (on the scale of the weighted impurity, not rpart's `cp`) | rescale a `cost_complexity` tuned for rpart |
+| `Nystroem(kernel_params=...)` raised `NotImplementedError` | its `gamma`, `degree` and `coef0` are used where the parameter of that name is None | nothing |
+| `kernel_params` (`KernelRidge`, `KernelPCA`, `SpectralClustering`), `degree` and `coef0` (`SpectralClustering`) other than their defaults were refused | accepted; as in scikit-learn they change nothing for the named kernels and affinities offered | nothing |
+| `Lasso(precompute=True)`, `ElasticNet(precompute=True)` raised `NotImplementedError`; the default was False | True: the Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`); False: never the Gram matrix, as in scikit-learn; the default is now 'auto' (the fit's size rule, the route every fit took before; scikit-learn's default is False) | nothing, unless code read `get_params()['precompute']` and expected False |
+| `Lasso(positive=True)`, `ElasticNet(positive=True)` raised `NotImplementedError` | the coefficients are forced positive, by scikit-learn's rule | nothing |
+| `verbose` other than its default raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, gradient and histogram boosting, `SVC`, `SVR`, the MLPs, voting, stacking, bagging and one-vs-rest ensembles, `FeatureUnion`, `ColumnTransformer`, `Pipeline`, `ARIMA`, the HMMs, `ParticleFilter`, the krigings) | accepted; nothing is printed and the result is the same | nothing |
+| `n_jobs` other than None raised `NotImplementedError` (forests, extra trees, isolation forest, `RandomTreesEmbedding`, `GaussianProcessClassifier`) | accepted; the result does not depend on it | nothing |
+| `copy_X=False` (`Lasso`, `ElasticNet`), `copy_X_train=False` (the Gaussian processes) raised `NotImplementedError` | accepted; the caller's array is never written and the model keeps its own copy | nothing |
+| `memory=` other than None (`Pipeline`, `AgglomerativeClustering`) raised `NotImplementedError` | accepted; nothing is cached and the result is the same | nothing |
+| `show_progress=True` (`CoxPHFitter.fit`, `CoxTimeVaryingFitter.fit`) was refused | accepted; nothing is printed | nothing |
+| `KernelDensity(atol=, rtol=, breadth_first=, leaf_size=)` other than the defaults were refused | accepted and range-checked as scikit-learn (`atol`, `rtol` >= 0, `leaf_size` >= 1); the estimate is exact | nothing |
+
 ## Neural networks
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |

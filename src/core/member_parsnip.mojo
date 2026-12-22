@@ -206,12 +206,9 @@ def parsnip_translate(model: String, mode: String, keys: List[String], values: L
     elif model == "decision_tree":
         _rename(k, v, model, "tree_depth", "max_depth", True)
         _rename(k, v, model, "min_n", "min_samples_split", True)
-        # cost-complexity pruning: the estimator serves none (its ccp_alpha takes only 0.0), so 0 is accepted and any
-        # other value refused in words, never dropped (AUDIT-RFRAMES)
-        var cp = _take(k, v, "cost_complexity")
-        if _given(cp) and not _is_zero(cp):
-            raise Error("ValueError: decision_tree(cost_complexity = ) with engine \"mojolearn\": the estimator has no "
-                + "cost-complexity pruning; leave it unset or 0")
+        # cost-complexity pruning (lane w643b): the estimator's ccp_alpha, scikit-learn's minimal cost-complexity
+        # pruning (its alpha is on the scale of the weighted impurity, not rpart's cp relative to the root's error)
+        _rename(k, v, model, "cost_complexity", "ccp_alpha", False)
     elif model == "linear_reg":
         # no penalty (unset or 0): ordinary least squares. A penalty above 0: the elastic net, scikit-learn's ElasticNet
         # objective (alpha = penalty, l1_ratio = mixture). A mixture with no penalty names no strength: refused

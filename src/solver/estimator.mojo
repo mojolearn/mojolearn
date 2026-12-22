@@ -81,6 +81,7 @@ from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
 from solver.impl.cd import CD_FAST_ROWMAJOR, CdLaunch, cd_fast_rowmajor_serves, cd_fit_traced, cd_predict
 from solver.impl.solvers.params import LOSS_SQRD_LOSS
 from solver.impl.cd_weighted import cd_fit_weighted
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE
 
 
 def cd_fit_host(
@@ -100,8 +101,15 @@ def cd_fit_host(
     has_sample_weight: Bool,
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
     row_major: Bool = False,
+    positive: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO,
 ) raises -> Int:
     """`cdFit` over host pointers. Returns `n_iter` (the epochs actually run).
+
+    `positive` (lane w643, scikit-learn's positive=True): every coefficient is kept >= 0 (`cd_fit_traced`'s
+    `positive`, the weighted fit's too). `precompute` (lane w643b; three-valued, lane w643a: CD_PRECOMPUTE_FALSE,
+    _TRUE, _AUTO of solver/impl/cd_gram_rule.mojo): the route rule's word (`cd_fit_traced`'s `precompute`, the
+    weighted fit's too).
 
     `row_major` (lane/gap-nv-classical2): `x_ptr` is the caller's C-ORDER
     design and is transposed on the device below. Under FAST on Apple with
@@ -144,9 +152,11 @@ def cd_fit_host(
 
     var rm_grid = False
     comptime if CD_FAST_ROWMAJOR:
-        # the weighted fit scales column-major rows; it never takes the grid
+        # the weighted fit scales column-major rows; it never takes the grid. Lane w643a: nor does precompute=False
+        # (the grid is a Gram path; that fit is transposed and takes the row sweeps)
         rm_grid = (
             row_major and not has_sample_weight
+            and precompute != CD_PRECOMPUTE_FALSE
             and cd_fast_rowmajor_serves(n_rows, n_cols)
         )
     if rm_grid:
@@ -213,7 +223,7 @@ def cd_fit_host(
         var wout = cd_fit_weighted(
             ctx, x, n_rows, n_cols, y, coef, sw, fit_intercept, epochs,
             LOSS_SQRD_LOSS, alpha, l1_ratio, tol, trace, "cd",
-            CdLaunch.default(),
+            CdLaunch.default(), positive, precompute,
         )
         n_iter = wout[0]
         intercept = wout[1]
@@ -224,7 +234,7 @@ def cd_fit_host(
             ctx, x, n_rows, n_cols, y, coef,
             fit_intercept, epochs, LOSS_SQRD_LOSS, alpha, l1_ratio, shuffle,
             tol, has_sample_weight, trace, "cd", CdLaunch.default(),
-            residual_out, False, rm_grid,
+            residual_out, False, rm_grid, positive, precompute,
         )
         n_iter = out[0]
         intercept = out[1]

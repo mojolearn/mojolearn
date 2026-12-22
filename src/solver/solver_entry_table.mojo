@@ -16,7 +16,10 @@ operations with no independent numerical work to split.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words):
   SV_OP_CD_FIT      a [x, y, coef, info (2 words: intercept, dual_gap_), sample_weight (0: none)]
-                    p [n_rows, n_cols, fit_intercept, epochs, shuffle, has_sample_weight, row_major]
+                    p [n_rows, n_cols, fit_intercept, epochs, shuffle, has_sample_weight, row_major,
+                       positive (lane w643: scikit-learn's positive=True, 0 or 1),
+                       precompute (lane w643b; lane w643a: 0 False, never a Gram route; 1 True, the Gram
+                       sweeps; 2 'auto', the work rule: solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*)]
                     f [alpha, l1_ratio, tol]                     -> n_iter
   SV_OP_CD_PREDICT  a [x, coef, out]  p [n_rows, n_cols]  f [intercept]  -> 0
 The float words are rounded to Float32 by the entry, the same
@@ -26,6 +29,7 @@ are unchanged.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO  # a file of constants and one rule, no device import
 
 comptime SOLVER_OPS_ABI = "mojolearn.solver.ops.v1"
 comptime SV_OP_CD_FIT = 0
@@ -67,7 +71,7 @@ def sv_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var want_f: Int
     if operation == SV_OP_CD_FIT:
         want_a = 5
-        want_p = 7
+        want_p = 9  # lane w643: the eighth word is positive; lane w643b: the ninth precompute
         want_f = 3
     elif operation == SV_OP_CD_PREDICT:
         want_a = 3
@@ -129,12 +133,14 @@ def solver_ops_entry(key: SolverEntryKey) raises -> NativeDescriptorCall:
 
 def solver_cd_fit_call(entry: NativeDescriptorCall, x: Int, y: Int, coef: Int, info: Int, sample_weight: Int,
                        n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, shuffle: Bool,
-                       row_major: Bool, alpha: Float64, l1_ratio: Float64, tol: Float64) raises -> Int:
+                       row_major: Bool, alpha: Float64, l1_ratio: Float64, tol: Float64,
+                       positive: Bool = False, precompute: Int = CD_PRECOMPUTE_AUTO) raises -> Int:
     """`cd_fit` through an operations entry: n_iter. The caller keeps every
-    addressed buffer alive until the call returns."""
+    addressed buffer alive until the call returns. `positive`: scikit-learn's positive=True (lane w643);
+    `precompute`: the route word (lane w643b; lane w643a: CD_PRECOMPUTE_FALSE / _TRUE / _AUTO)."""
     var addresses: List[Int] = [x, y, coef, info, sample_weight]
     var ints: List[Int] = [n_rows, n_cols, Int(fit_intercept), epochs, Int(shuffle),
-                           Int(sample_weight != 0), Int(row_major)]
+                           Int(sample_weight != 0), Int(row_major), Int(positive), precompute]
     var floats: List[Float64] = [alpha, l1_ratio, tol]
     return native_descriptor_call(entry, SV_OP_CD_FIT, addresses, ints, floats)
 

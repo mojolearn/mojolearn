@@ -259,6 +259,13 @@ fits, a judged verify lane, a fault arm, one library unit.
   inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
   run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
   with the catalog's recorded one ("match").
+- (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves: a multi-output y (the
+  export keeps one output's node moments), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
+  trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
+  as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
+  `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
+  device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
+  Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
