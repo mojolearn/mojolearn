@@ -112,7 +112,24 @@ classdef Model < handle
                 held = varargin{1};
                 varargin = varargin(2:end);
             end
-            [names, values] = mojolearn.Model.pairs(varargin, [estimator '()']);
+            if isfield(s, 'varargs_param')
+                % lane w664 (the schema's varargs_param, the manifest's class-level "varargs": mojolearn.Sequential(l1,
+                % l2, l3, 'numeric_mode', 'identical')): the leading arguments that are not text are that parameter's
+                % items, sent as ONE value ({l1, l2, l3}: the estimator list `values_of` makes, the same C call), then
+                % the name-value pairs; that name given as well is refused (one would be dropped). Once per construction;
+                % the items are declarations the core copies.
+                [items, names, values] = mojolearn.Model.split_args(varargin, [estimator '()']);
+                if ~isempty(items)
+                    if any(strcmp(names, s.varargs_param))
+                        error('mojolearn:TypeError', '%s() got %s twice: as the leading arguments and by name', ...
+                              estimator, s.varargs_param);
+                    end
+                    names = [{s.varargs_param}, names];
+                    values = [{items}, values];
+                end
+            else
+                [names, values] = mojolearn.Model.pairs(varargin, [estimator '()']);
+            end
             if isfield(s, 'held_param') && ~isempty(s.held_param)
                 k = find(strcmp(names, s.held_param), 1);
                 if ~isempty(k)

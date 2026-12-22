@@ -715,6 +715,11 @@ def estimator_file(e):
     if e["construct_input"] == "data":
         lines[-1] = ("%%   m = mojolearn.%s(data, Name, Value, ...) makes the model from data (a matrix, or a vector "
                      "for one signal) at once;" % name)
+    vp = matlab_varargs(e)
+    if vp is not None:
+        # lane w664: the varargs form (Model.m's constructor, s.varargs_param)
+        lines.append("%%   m = mojolearn.%s(item1, item2, ..., Name, Value, ...) gives %s as the leading arguments "
+                     "(one list, as '%s', {item1, item2} sends; the core copies them);" % (name, vp["name"], vp["name"]))
     lines += ["%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python "
               "name."]
     if any(m.get("x_table") for m in e["methods"]):
@@ -963,6 +968,16 @@ def rich_info(m, array_kw=False):
                 m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held), held_by_text))
 
 
+def matlab_varargs(e):
+    """lane w664 (plan `varargs_param`): the parameter whose items MATLAB takes as the constructor's leading model
+    arguments, `mojolearn.Sequential(l1, l2, l3, 'numeric_mode', 'identical')` (the Deep Learning Toolbox's layer
+    list, one argument per layer), for a plain construction (no held, delivered or data form); None otherwise."""
+    vp = e.get("varargs_param")
+    if vp is None or e.get("held") or e.get("dict_delivered") or e.get("construct_input"):
+        return None
+    return vp
+
+
 def schema_file(e, fname=None):
     """`fname` (lane wire-gen2, C56): a named constructor's file name ("Embedding__from_pretrained": Model.m's
     schema_of maps the entry's "." to "__")."""
@@ -1028,6 +1043,11 @@ def schema_file(e, fname=None):
     dd = e["dict_delivered"]
     lines += ["s.dict_param = %s;" % m_str(dd[0]["param"] if dd else ""),
               "s.dict_method = %s;" % m_str(dd[0]["method"] if dd else "")]
+    vp = matlab_varargs(e)
+    if vp is not None:
+        # lane w664 (the manifest's class-level "varargs"): the parameter whose items are the constructor's leading
+        # model arguments (Model.m's constructor reads it; no field for any other class, whose file is unchanged)
+        lines.append("s.varargs_param = %s;" % m_str(vp["name"]))
     answers = []
     for a in attrs:
         form = a["answer"]
