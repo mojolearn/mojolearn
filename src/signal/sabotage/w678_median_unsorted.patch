@@ -1,17 +1,17 @@
 diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
 --- a/signal/sig_body.mojo
 +++ b/signal/sig_body.mojo
-@@ -660,11 +660,11 @@ def median_sorted(buf: SigPtr, base: Int, count: Int) -> Float32:
-     rank count // 2 - 1; then the middle word or the mean of the two middle ones ((a + b) / 2: the halving is
-     exact). One fixed order of compares and swaps, a function of the values only."""
+@@ -668,11 +668,11 @@ def median_sorted(buf: SigPtr, base: Int, stride: Int, count: Int) -> Float32:
+     O(count log count) compares, no allocation; one fixed order of compares and swaps, a function of the values
+     only."""
      var mid = count // 2
 -    var start = count // 2 - 1
-+    var start = -1  # SABOTAGE w678-median-unsorted (lane w678, 2026-12-23): no heap and no selection, the median read from the segments' order, both columns (welch / csd average='median')
++    var start = -1  # SABOTAGE w678-median-unsorted (lane w678, 2026-12-23; re-cut by audit w678a): no heap and no selection, the median read from the segments' order, both columns (welch / csd average='median')
      while start >= 0:  # the heap's inner nodes, last first
-         _heap_sift(buf, base, start, count)
+         _heap_sift(buf, base, stride, start, count)
          start -= 1
 -    var end = count - 1
 +    var end = 0
      while end >= mid and end > 0:  # the largest left moves to the tail, down to the middle rank
          var top = buf.unsafe_load(base)
-         buf.unsafe_store(base, buf.unsafe_load(base + end))
+         buf.unsafe_store(base, buf.unsafe_load(base + end * stride))
