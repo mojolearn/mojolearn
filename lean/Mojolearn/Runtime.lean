@@ -682,6 +682,16 @@ def argValue : Arg → Value
   | .given v => v
   | .unset => .none
 
+/-- lane w664 (the manifest's class-level "varargs": `Sequential.ofLayers #[l1, l2, l3]`): the items as the ONE
+unnamed estimator-list value the parameter's field sends (`.estimators #[] items`: the same C call), the field as the
+caller set it when there is no item; the items and the field both given are refused (one would be dropped). Once per
+construction; the items are declarations the core copies. -/
+def itemsArg (key : String) (items : Array Estimator) (field : Arg) : IO Arg :=
+  if items.isEmpty then pure field
+  else match field with
+    | .unset => pure (.given (.estimators #[] (items.map Nested.model)))
+    | .given _ => throw (IO.userError s!"TypeError: {key} is given twice: as the items and as the field; give it once")
+
 -- (Deleted, lane thin3-g3: nulEnd, textForm and textForms, a function output's U8 bytes as a String without its
 -- trailing NULs (utf8 / json) or as a bool array (bool). The core answers such an output as ONE TEXT value or as
 -- MOJOLEARN_DTYPE_BOOL (thin2-core row 32: core/function_call.mojo `_nest_outputs`), which the C file reads as

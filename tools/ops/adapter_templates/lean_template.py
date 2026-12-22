@@ -1133,6 +1133,30 @@ def for_in_lines(e, methods):
             "    return acc", ""]
 
 
+def varargs_lean(e, name):
+    """lane w664 (the manifest's class-level "varargs", plan `varargs_param`: Sequential's `layers`): `of<Param>`,
+    `Sequential.ofLayers #[l1, l2, l3] { numericMode := "identical" }`: an `Array Estimator` literal is Lean's idiom of
+    the list (each model coerces to `Estimator`, the class's `Coe`), sent as the ONE estimator-list value the field
+    sends (Runtime.itemsArg: the same C call, then `new`). `Sequential.mk` is the structure's own constructor (its
+    `model` field), so the form takes the parameter's name. For a plain construction only (no data, held, delivered
+    or named-array form); every other class: no line."""
+    vp = e.get("varargs_param")
+    if (vp is None or e.get("construct_input") or named_arrays_param(e) is not None or held_param(e)[0] is not None
+            or e["dict_delivered"]):
+        return []
+    field = ident(camel(vp["name"]))
+    stem = camel(vp["name"])
+    fn = def_name("of" + stem[:1].upper() + stem[1:], "the constructor")
+    if any(m.get("lean_name") == fn for m in e.get("offered_methods", ())):
+        raise ValueError("lean_template: %s: its varargs constructor %s meets a method of that name" % (name, fn))
+    return [doc("A new `%s` with `%s` given as an array of models (Python's `%s(*%s)`; each coerces to `Estimator`), "
+                "then its other parameters; one list, as the field sends it (leave that field unset). The models are "
+                "declarations the core copies at construction." % (name, vp["name"], name, vp["name"])),
+            "def %s (items : Array Estimator) (p : Params := {}) (kwargs : Kwargs := #[]) : IO %s := do" % (fn, name),
+            "  new { p with %s := (← Runtime.itemsArg %s items p.%s) } kwargs" % (field, lean_string(vp["name"]), field),
+            ""]
+
+
 def estimator_text(e, first_slot):
     """The estimator's Lean text and the next free slot."""
     name = e["name"]
@@ -1149,6 +1173,7 @@ def estimator_text(e, first_slot):
            "mojolearn_model %s" % name, "",
            "namespace %s" % name, ""]
     out += construction_lines(e, "Params", "new", name, name, name)
+    out += varargs_lean(e, name)
     slots = {m["name"]: first_slot + k for k, m in enumerate(methods)}
     slot = first_slot
     for m in methods:
