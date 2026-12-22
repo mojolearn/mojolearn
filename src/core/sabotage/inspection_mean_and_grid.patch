@@ -4,7 +4,7 @@
          for r in range(repeats):  # small-loop(the repeats, in order)
              total += importances[c * repeats + r]
 -        var mean = total / Float64(repeats)
-+        var mean = total / Float64(repeats + 1)  # SABOTAGE inspection-mean-and-grid (lane w654b): permutation_importance's mean over one repeat too many (host, both columns)
++        var mean = total / Float64(2 * repeats)  # SABOTAGE inspection-mean-and-grid (lane w654b; twice the repeats since lane w699d): permutation_importance's mean over too many repeats (host, both columns)
          var spread = Float64(0.0)
          for r in range(repeats):  # small-loop(the repeats, in order)
 @@ -430,5 +430,5 @@

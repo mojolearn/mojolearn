@@ -5,7 +5,7 @@
      if json_kind(doc, models) != JSON_ARRAY:
          raise Error("TypeError: model metadata requires exact list or tuple storage")
 -    json_write(doc, models, dst)
-+    json_write(doc, root, dst)  # SABOTAGE catalog-whole-document (lane w654): the wrong node written, the whole catalog document (schema word and all) for its models list (host work, both columns)
++    json_write(doc, schema, dst)  # SABOTAGE catalog-whole-document (lane w654; recut by lane w699d: the whole document still held every record): the wrong node written, the catalog's schema word for its models list (host work, both columns)
      return dst^
 
 
