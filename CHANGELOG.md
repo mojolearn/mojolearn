@@ -446,8 +446,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   dtypes, on the CPU and every GPU: a float32 array gives float32, a float64 array float64, a bool or signed integer
   array int64 and an unsigned one uint64 (numpy's platform integer); `dtype=` names float32, float64 or any of the
   eight integer types as the accumulator and result. Integer sums and products are exact and wrap around on overflow
-  as numpy's do, so they equal numpy's. A float16 array gives float32 (numpy gives float16), and a floating array is
-  not converted to an integer `dtype` (convert it first). The same computation as the Session's `cumsum` and
+  as numpy's do, so they equal numpy's. `dtype=` takes numpy's names and its types (`numpy.int64`, `int`, `float`); a
+  floating array with an integer `dtype` is truncated toward zero, as numpy's cast does. A float16 array gives
+  float32 (numpy gives float16). The same computation as the Session's `cumsum` and
   `cumprod`, in one fixed order on every device: the running sum adds blocks of 64 values left to right, then the
   earlier blocks' total (up to 64 values along the axis that is numpy's order; past 64 a float result can differ
   from numpy's in the last bits), and the running product is formed in doubling steps (from three values a float

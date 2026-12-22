@@ -168,8 +168,9 @@ Where these differ from numpy:
   array; for an array `q` numpy interpolates in float64 and returns float64, so the last bits can differ.
 - `cumsum` and `cumprod` return numpy's dtype: float32 for a float32 array, float64 for a float64 one, int64 for a
   bool or signed integer one and uint64 for an unsigned one, or the `dtype=` asked for (float32, float64 or an
-  integer type). Integer results are exact and wrap around on overflow as numpy's do. A float16 array gives
-  float32 (numpy gives float16), and a floating array is not converted to an integer `dtype` (convert it first).
+  integer type, by name or as numpy's type). Integer results are exact and wrap around on overflow as numpy's do;
+  a floating array with an integer `dtype` is truncated toward zero, as numpy's cast does. A float16 array gives
+  float32 (numpy gives float16).
 - `cumsum` adds the values along the axis in blocks of 64: each block left to right, then the total of the
   earlier blocks. Up to 64 values along the axis that is numpy's order and the results are numpy's. Past 64
   values the order differs, so a float result can differ from numpy's in the last bits (float32 sums flush
