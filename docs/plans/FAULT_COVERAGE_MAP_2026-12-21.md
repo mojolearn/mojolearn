@@ -378,3 +378,18 @@ marked `no-move` in the list with the reason (pan_tompkins_detect, correct_peaks
 now holds 110 names** (`fault_coverage_remaining_2026-12-23.tsv`). The six native rows whose patches the lane's arms
 reuse (five covariance, one NIfTI) and the 37 the audit reuses are removed once those arms read CAUGHT on the first
 fault run (`OPEN_WORK_0.9.2.md` C7). Lane w644's table numbers above are its own count, before both corrections.
+
+**Lane w654 (2026-12-23), the same day.** Read on lane/w654-fault-arms (cut from lane/w506 at 18b1e7449d), nothing
+compiled or run. 71 of the 110 names armed, unit by unit, by rows of `coverage_sabotage.tsv` (blocks `# ---- lane w654`;
+each patch `git apply --check --directory=src`ed, each note naming the fixture value that moves): meta 33 (the union's
+block offset, the transformed target, the more kinds' vote / code / chain / threshold / forwarded-call bodies, the
+pipeline's predict loop, ONE splitter patch on `model_selection/msel_split_spec_run.mojo` `_take` that every splitter's
+split passes, the grid's odometer, the halving schedule, the rate table, the batch feed), lmtok 4, trees 2, prob 1,
+lmbyte 3, lmcausal 2, linear 3, the nn units 5, series 13 (the float64 special-function element, I0's series, the array
+reductions and cast, the multitaper jackknife and DPSS on their native patches) and the five inverse-tail special
+functions. Two new light judged lanes (`verify_lanes.d/fault_arm_fixtures.json`: `identity.halving-grid.two-iterations`,
+`identity.halving-random.two-iterations`, n_resources_ [4, 8] worked by hand): the halving searches' own tests run one
+iteration (min_resources_ = max_resources_ = 12), which no schedule or survivor fault moves. `numeric_mode` is recorded
+as a getter of a compiled constant. Where an existing patch moves only on an exact tie (ecoc_nearest_tie,
+threshold_strict) or a parameter the fixture leaves at its default (tfidf_idf under smooth_idf=False), a new patch was
+written beside it. **The list now holds 39 names** (decomposition 18, metricsfn 12, stats 4, formats 4, numeric_mode).
