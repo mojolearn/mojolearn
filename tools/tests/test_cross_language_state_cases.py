@@ -109,8 +109,14 @@ def test_rust(states, monkeypatch):
                                        "required": [("path", "&str", "path")]},
            "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
     monkeypatch.setitem(rs.FORMS, "functions", fns)
-    monkeypatch.setitem(rs.FORMS, "estimators", {"SingleCellData": {"type": "SingleCellData"}})
+    # (lane w658: the classes are the structs estimators_text wrote and their methods the ones estimator_rs wrote; the
+    # forms test's setter table holds no SingleCellData, which has no parameter: the real shape)
+    monkeypatch.setitem(rs.FORMS, "estimators", {})
+    monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData", "ImportedProgram": "ImportedProgram"})
+    monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"set", "get", "keys", "describe"},
+                                                "ImportedProgram": {"run"}})
     text = "\n".join(rs._xl_states_rs(PLANS))
+    assert "let data = mojolearn::SingleCellData::builder().build()?;" in text
     assert "mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()" in text
     assert "mojolearn::functions::adapters::h5ad::write_h5ad(&path, &data).call()?;" in text
     assert 'program.run(&[("Input3", ArrayRef::new(&x, &[1, 1, 28, 28])?)], &Options::new())' in text
@@ -198,7 +204,10 @@ def test_lean(states, monkeypatch):
 
 def test_mojo(states):
     from adapter_templates import mojo_template as mj
-    offered = {e["name"]: dict(e, offered_methods=e["methods"]) for e in PLANS["estimators"]}
+    # (lane w658: the real tables: every one of these methods is "call": "admit" in the manifest, so the struct writes
+    # it from `admit_methods` (admit_method_text) and none is in `offered_methods`, the X-typed forms)
+    offered = {e["name"]: dict(e, offered_methods=[], named_methods=[], admit_methods=e["methods"])
+               for e in PLANS["estimators"]}
     defs, calls, structs, imports = mj._xl_states_mojo(PLANS, offered)
     text = "\n".join(defs)
     assert "MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), slot=String(\"obsm\")" in text
@@ -212,3 +221,97 @@ def test_mojo(states):
     assert 'field_array(answer, String("outputs.0"), "F32")' in text
     assert [c[0] for c in calls] == ["state_case_0", "state_case_1"] and "ImportedProgram" in structs
     assert "from std.os import mkdir, remove, rmdir" in imports and not any("MEMBER_OP_" in i for i in imports)
+
+
+#: (lane w658) the manifest's own rows (src/capi/mojolearn_api.json, docs left out): SingleCellData.set's SEVEN arrays,
+#: every method "call": "admit", ImportedProgram.run one variadic named block; SingleCellData takes no parameter
+REAL = {
+    "functions": PLANS["functions"],
+    "estimators": [
+        {"name": "SingleCellData", "params": [], "methods": [
+            {"name": "set", "public": "set", "op": "PREDICT", "query": 0, "hidden": False, "call": "admit", "inputs": [],
+             "arrays": [{"name": "data", "optional": False, "variadic": False}]
+             + [{"name": n, "optional": True, "variadic": False}
+                for n in ("indices", "indptr", "offsets", "categories", "category_offsets", "mask")],
+             "params": [{"name": "slot", "required": True}, {"name": "key"}],
+             "outputs": [{"name": "none", "kind": "none"}]},
+            {"name": "get", "public": "get", "op": "PREDICT", "query": 1, "hidden": False, "call": "admit", "inputs": [],
+             "arrays": [], "params": [{"name": "slot", "required": True}, {"name": "key"}, {"name": "take"}],
+             "outputs": [{"name": n} for n in ("kind", "data", "indices", "indptr", "categories", "mask", "shape",
+                                               "ordered")]}]},
+        {"name": "ImportedProgram", "params": [], "methods": [
+            {"name": "run", "public": "run", "op": "PREDICT", "query": 2000, "hidden": False, "call": "admit",
+             "inputs": [], "arrays_named": True,
+             "arrays": [{"name": "arrays", "optional": False, "variadic": True}], "params": [],
+             "outputs": [{"name": "outputs", "kind": "data", "dtype": "F32", "per_output": True}]}]}],
+}
+
+
+def _real_states(monkeypatch):
+    del cl.GAPS[:]
+    made = cl.state_cases(REAL)
+    monkeypatch.setattr(cl, "state_cases", lambda _plans: made)
+    return made
+
+
+def test_mojo_reads_the_structs_admit_methods(monkeypatch):
+    # lane w658 (the orchestrator's generator run printed "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Mojo adapter
+    # offers no SingleCellData set / get, write_h5ad or read_h5ad" and "... state_import_model: the Mojo adapter offers
+    # no import_model or ImportedProgram run"): the methods are the struct's ADMIT methods (estimators_text writes
+    # `admit_methods` with admit_method_text), never in `offered_methods`; the runner calls them in that form
+    from adapter_templates import mojo_template as mj
+    _real_states(monkeypatch)
+    offered = {e["name"]: dict(e, offered_methods=[], named_methods=[], admit_methods=e["methods"])
+               for e in REAL["estimators"]}
+    defs, calls, _structs, _imports = mj._xl_states_mojo(REAL, offered)
+    text = "\n".join(defs)
+    assert not cl.GAPS, cl.GAPS
+    # set: its seven arrays by position (the element, six absent MemberMatrix()), then slot= / key=
+    assert ("        _ = data.set(MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), " + "MemberMatrix(), " * 6
+            + 'slot=String("obsm"), key=String("X_pca"))') in text
+    assert '            var got = back.get(slot=String("obsm"), key=String("X_pca"))' in text
+    assert "    var answer = program.run(array_keys, arrays)" in text
+    assert [c[0] for c in calls] == ["state_case_0", "state_case_1"]
+    # a struct that writes none of them (no admit and no named form) is still the gap, named
+    bare = {e["name"]: dict(e, offered_methods=e["methods"], named_methods=[], admit_methods=[])
+            for e in REAL["estimators"]}
+    mj._xl_states_mojo(REAL, bare)
+    assert sorted(cl.GAPS) == [
+        ("state_h5ad_round_trip", "the Mojo adapter offers no SingleCellData set / get, write_h5ad or read_h5ad"),
+        ("state_import_model", "the Mojo adapter offers no import_model or ImportedProgram run")]
+    del cl.GAPS[:]
+
+
+def test_rust_reads_the_structs_it_wrote(monkeypatch):
+    # lane w658 (the run printed "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Rust adapter writes no write_h5ad,
+    # read_h5ad or SingleCellData"): SingleCellData has no parameter, so it never enters FORMS["estimators"] (filled per
+    # setter); the crate's struct is STATE_TYPES' and its methods METHODS_WRITTEN's
+    from adapter_templates import rust_template as rs
+    _real_states(monkeypatch)
+    fns = {"adapters.h5ad.write_h5ad": {"ident": "write_h5ad", "module": "adapters.h5ad",
+                                        "required": [("filepath", "&str", "filepath"),
+                                                     ("adata", "impl Into<Value>", "adata")]},
+           "adapters.h5ad.read_h5ad": {"ident": "read_h5ad", "module": "adapters.h5ad",
+                                       "required": [("path", "&str", "path")]},
+           "import_model": {"ident": "import_model", "module": "", "required": [("source", "impl Into<Value>", "source")]}}
+    monkeypatch.setitem(rs.FORMS, "functions", fns)
+    monkeypatch.setitem(rs.FORMS, "estimators", {})
+    monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData", "ImportedProgram": "ImportedProgram"})
+    monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"set", "get", "keys", "describe"},
+                                                "ImportedProgram": {"run", "run_torch", "save"}})
+    text = "\n".join(rs._xl_states_rs(REAL))
+    assert not cl.GAPS, cl.GAPS
+    assert "            let data = mojolearn::SingleCellData::builder().build()?;" in text
+    assert ('            data.set(ArrayRef::new(&e1, &[1, 2])?, ' + "None, " * 6
+            + '&Options::new().keyword("slot", "obsm").keyword("key", "X_pca"))?;') in text
+    assert "mojolearn::functions::adapters::h5ad::read_h5ad(&path).call()" in text
+    # a class the crate did not write as a struct (or whose set it LEFT) is still the gap, named
+    monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"get"}, "ImportedProgram": {"run"}})
+    rs._xl_states_rs(REAL)
+    assert cl.GAPS == [("state_h5ad_round_trip", "the Rust adapter writes no write_h5ad, read_h5ad or SingleCellData")]
+    del cl.GAPS[:]
+    monkeypatch.setattr(rs, "STATE_TYPES", {"SingleCellData": "SingleCellData"})
+    monkeypatch.setattr(rs, "METHODS_WRITTEN", {"SingleCellData": {"set", "get"}})
+    rs._xl_states_rs(REAL)
+    assert cl.GAPS == [("state_import_model", "the Rust adapter writes no import_model or ImportedProgram run")]
+    del cl.GAPS[:]
