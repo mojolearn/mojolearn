@@ -847,6 +847,30 @@ def session_h(a: SessionArgs, k: Int, what: String = "handle") raises -> Int:
     return a.integer(k, what, 1)
 
 
+def _like_rank_constant[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, v: Float32) raises -> Int:
+    """lane w647 (PyTorch alignment row 14): the constant v as a tensor of x's rank with every axis 1, so it broadcasts
+    against x without raising x's rank (at least one axis). Once per call, for the torch keywords below."""
+    var r = s.shape_nd(x).ndim
+    var ones = List[Int](length=r if r > 0 else 1, fill=1)
+    var no_h = List[Int]()
+    var f: List[Float32] = [v]
+    return s.op(30, no_h, ones, f)
+
+
+def _w647_op[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], code: Int, x: Int, y: Int, f: Float32, has_f: Bool,
+) raises -> Int:
+    """lane w647: one session operation on x (and y when it is not 0) with at most one float word, for the torch
+    keywords' compositions below (once per call; each the operation's own body)."""
+    var hs: List[Int] = [x]
+    if y != 0:
+        hs.append(y)
+    var fs = List[Float32]()
+    if has_f:
+        fs.append(f)
+    return s.op(code, hs, List[Int](), fs)
+
+
 # lane w642 (N5, defect 15): Session.equal, torch.equal's one truth value, in the tensor-op library's query range
 # (autograd_ops_frontend_run.mojo _SOP_TNS_FIRST 1400 .. _SOP_TNS_LAST 1439; 1430 the first free)
 comptime _SOP_TNS_EQUAL_ALL = 1430
@@ -2044,6 +2068,26 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             4 if op == _SOP_MUL else 5)))
         hs.append(session_h(a, 0))
         hs.append(session_h(a, 1))
+        # lane w647 (PyTorch alignment row 14): torch.add(input, other, *, alpha=1) and torch.div(input, other, *,
+        # rounding_mode=None), read once per call at slot 2; the default call does what it did (one kind read)
+        if op == _SOP_ADD and not a.nil(2):
+            var alpha = Float32(a.real(2, "TypeError: add: alpha must be a number"))
+            if alpha != Float32(1):
+                hs[1] = _w647_op(s, 12, hs[1], 0, alpha, True)  # alpha * other (operation 12, scale), then the add
+        elif op == _SOP_DIV and not a.nil(2):
+            var mode = a.word(2)
+            if mode != "floor" and mode != "trunc":
+                raise Error("ValueError: div expected rounding_mode to be one of None, 'trunc', or 'floor' but found '"
+                            + mode + "'")
+            var q = s.op(5, hs, ints, fs)
+            if mode == "floor":
+                sink.put_int(0, "result", _w647_op(s, 58, q, 0, 0.0, False))  # floor(input / other), torch's
+                return True
+            # trunc: the quotient rounded toward zero, sign(q) * floor(|q|) (each a body of its own; no gradient, as
+            # torch's)
+            var mag = _w647_op(s, 58, _w647_op(s, 57, q, 0, 0.0, False), 0, 0.0, False)
+            sink.put_int(0, "result", _w647_op(s, 4, _w647_op(s, 63, q, 0, 0.0, False), mag, 0.0, False))
+            return True
     elif op == _SOP_RELU:
         code = 6
         hs.append(session_h(a, 0))
@@ -2068,6 +2112,25 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_SOFTPLUS:
         code = 50
         hs.append(session_h(a, 0))
+        # lane w647 (PyTorch alignment row 14): torch.nn.functional.softplus(input, beta=1.0, threshold=20.0):
+        # log(1 + exp(beta x)) / beta, and x itself where beta x > threshold. At the defaults the softplus body is
+        # torch's (above 20 it rounds to x in float32); other values compose the same bodies, once per call
+        var beta = Float32(1) if a.nil(1) else Float32(a.real(1, "TypeError: softplus: beta must be a number"))
+        var threshold = Float32(20) if a.nil(2) else Float32(a.real(2, "TypeError: softplus: threshold must be a number"))
+        if beta != Float32(1) or threshold != Float32(20):
+            if not (beta > Float32(0)):
+                raise Error("ValueError: softplus: beta must be positive")
+            var x = hs[0]
+            var bx = _w647_op(s, 12, x, 0, beta, True) if beta != Float32(1) else x
+            var soft = _w647_op(s, 50, bx, 0, 0.0, False)
+            if beta != Float32(1):
+                soft = _w647_op(s, 5, soft, _like_rank_constant(s, x, beta), 0.0, False)
+            var over: List[Int] = [bx, _like_rank_constant(s, x, threshold)]
+            var cmp_ints: List[Int] = [1]  # greater
+            var cond = s.op(69, over, cmp_ints, List[Float32]())
+            var pick: List[Int] = [cond, x, soft]
+            sink.put_int(0, "result", s.op(68, pick, List[Int](), List[Float32]()))
+            return True
     elif op == _SOP_SILU:
         code = 51
         hs.append(session_h(a, 0))
@@ -2086,6 +2149,23 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     elif op == _SOP_ROUND:
         code = 60
         hs.append(session_h(a, 0))
+        # lane w647 (PyTorch alignment row 14): torch.round(input, *, decimals=0), torch's own composition: with
+        # decimals d > 0 round(x * 10**d) / 10**d, with d < 0 round(x / 10**-d) * 10**-d (half to even, as torch)
+        var d = 0 if a.nil(1) else a.integer(1, "decimals")
+        if d != 0:
+            if d > 30 or d < -30:
+                raise Error("ValueError: round: decimals must be in [-30, 30] for float32 values")
+            var ten = Float32(1)
+            for _ in range(d if d > 0 else -d):  # small-loop(at most 30 decimals): one constant, no data
+                ten = ten * Float32(10)
+            var x = hs[0]
+            if d > 0:
+                var r = _w647_op(s, 60, _w647_op(s, 12, x, 0, ten, True), 0, 0.0, False)
+                sink.put_int(0, "result", _w647_op(s, 5, r, _like_rank_constant(s, x, ten), 0.0, False))
+            else:
+                var r = _w647_op(s, 60, _w647_op(s, 5, x, _like_rank_constant(s, x, ten), 0.0, False), 0, 0.0, False)
+                sink.put_int(0, "result", _w647_op(s, 12, r, 0, ten, True))
+            return True
     elif op == _SOP_SIN:
         code = 61
         hs.append(session_h(a, 0))
@@ -2116,9 +2196,22 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         hs.append(session_h(a, 2))
     elif op == _SOP_FULL or op == _SOP_EXPAND:
         code = 30 if op == _SOP_FULL else 71
-        var shape = a.ints(0 if op == _SOP_FULL else 1, "shape", 1)
+        var shape = a.ints(0 if op == _SOP_FULL else 1, "shape", 1 if op == _SOP_FULL else -1)
         if len(shape) < 1 or len(shape) > 8:
             raise Error("ValueError: shape must have one to eight dimensions")
+        if op == _SOP_EXPAND:
+            # lane w647 (row 14): torch.Tensor.expand's -1 keeps that dim's size (the dims align from the last); a new
+            # leading dim cannot be -1, as torch. Shape words, once per call
+            var sh = s.shape_nd(session_h(a, 0))
+            var lead = len(shape) - sh.ndim
+            for k in range(len(shape)):  # small-loop(at most 8 dims): shape words, no data
+                if shape[k] == -1:
+                    if k < lead:
+                        raise Error("RuntimeError: expand: -1 is not allowed in a leading, non-existing dimension "
+                                    + String(k))
+                    shape[k] = sh.d[k - lead]
+                elif shape[k] < 1:
+                    raise Error("ValueError: expand: each size is positive or -1 (keep that dim)")
         _append(ints, shape)
         if op == _SOP_FULL:
             fs.append(a.f32(1, "value"))
@@ -2177,8 +2270,26 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             ints.append(a.integer(2, "end_dim"))
         elif op == _SOP_SQUEEZE:
             # lane w642b (N6): torch.squeeze(input, dim=None), NumPy's axis (2) the alias
-            ints.append(2)
-            _append(ints, a.axes(a.alias(1, 2, "dim", "axis")))
+            var listed = a.axes(a.alias(1, 2, "dim", "axis"))
+            if len(listed) == 0:
+                ints.append(2)
+            else:
+                # lane w647 (row 14): torch leaves a listed dim whose size is not 1 as it is (it was refused): only
+                # the listed size-1 dims are squeezed; none of them, a free view of the same shape. An axis outside
+                # the rank stays listed, for the operation's own refusal. Shape words, once per call
+                var sh = s.shape_nd(hs[0])
+                var kept = List[Int]()
+                for k in range(len(listed)):  # small-loop(at most 8 listed dims): shape words, no data
+                    var ax = listed[k] + sh.ndim if listed[k] < 0 else listed[k]
+                    if ax < 0 or ax >= sh.ndim or sh.d[ax] == 1:
+                        kept.append(listed[k])
+                if len(kept) == 0:
+                    ints.append(0)
+                    for k in range(sh.ndim):  # small-loop(the rank, at most 8): shape words, no data
+                        ints.append(sh.d[k])
+                else:
+                    ints.append(2)
+                    _append(ints, kept)
         else:
             # lane w642b (N6): torch.unsqueeze(input, dim), NumPy's axis (2) the alias
             ints.append(3)

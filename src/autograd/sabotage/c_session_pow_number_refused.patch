@@ -1,7 +1,7 @@
 diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
 --- a/autograd/session_op_admit.mojo
 +++ b/autograd/session_op_admit.mojo
-@@ -2100,3 +2100,3 @@
+@@ -2180,3 +2180,3 @@
          hs.append(session_h(a, 0))
 -    elif op == _SOP_POW and not a.is_int(1):
 +    elif op == _SOP_POW and False and not a.is_int(1):  # SABOTAGE coverage-c-session-pow-number-refused (lane w647, Session leftover a): a number exponent read as a tensor id again, refused as pow_scalar's split made it (every column)

@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2074,3 +2074,3 @@
+             var alpha = Float32(a.real(2, "TypeError: add: alpha must be a number"))
+-            if alpha != Float32(1):
++            if alpha != alpha:  # SABOTAGE coverage-c-session-add-alpha-ignored (lane w647, row 14): torch.add's alpha read and ignored (every column)
+                 hs[1] = _w647_op(s, 12, hs[1], 0, alpha, True)  # alpha * other (operation 12, scale), then the add

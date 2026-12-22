@@ -6,7 +6,7 @@ diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
 -        return 0 if self.nil(k) else Int(self.truthy(k))
 +        return -1 if self.nil(k) else Int(self.truthy(k))  # SABOTAGE coverage-c-session-keepdim-none-keeps (lane w647, N6 item d): keepdim None keeps a 2-D result's reduced dim again, not torch's False (every column)
 
-@@ -1837,3 +1837,3 @@
+@@ -1861,3 +1861,3 @@
      # lane w647 (N6 item d): None is torch's keepdim=False (0), as SessionArgs.keep
 -    return 0 if a.nil(k) else a.flag(k, "keepdim")
 +    return -1 if a.nil(k) else a.flag(k, "keepdim")  # SABOTAGE coverage-c-session-keepdim-none-keeps (lane w647, N6 item d): the same for min / var / std

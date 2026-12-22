@@ -345,7 +345,13 @@ def test_session_torch_signatures() raises:
         "identity.session-torch.clamp-min-above-max", "identity.session-torch.clamp-number-and-tensor",
         "identity.light.tape_elementwise.clip",
         # lane w647 (Session leftover b): arm c_session_randperm_float_column (both refused)
-        "identity.session-torch.randperm-indexes", "identity.light.tape_layout.gather_rows"]
+        "identity.session-torch.randperm-indexes", "identity.light.tape_layout.gather_rows",
+        # lane w647 (row 14, torch's keywords and torch-valid calls served): arms c_session_add_alpha_ignored
+        # (add-alpha WRONG) and c_session_squeeze_non_unit_refused (squeeze-non-unit-dim refused); the others pin
+        # their forms
+        "identity.session-torch.add-alpha", "identity.session-torch.div-rounding-modes",
+        "identity.session-torch.round-decimals", "identity.session-torch.softplus-beta-threshold",
+        "identity.session-torch.squeeze-non-unit-dim", "identity.session-torch.expand-keep-dim"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

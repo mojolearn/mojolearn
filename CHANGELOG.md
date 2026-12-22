@@ -641,6 +641,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   torch's is int64), so it indexes directly: `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (it was an
   `(n, 1)` float column only `gather_rows` read). `Session.gather_rows` is removed: `index_select` gathers the same
   rows, and carries a gradient.
+- **PyTorch's keywords and calls the Session refused are served**: `add(input, other, *, alpha=1)`,
+  `div(input, other, *, rounding_mode=None)` ('floor', 'trunc'), `round(input, *, decimals=0)`,
+  `softplus(input, beta=1.0, threshold=20.0)`, `squeeze` of a listed dim whose size is not 1 (left as it is, as
+  torch) and `expand` with -1 (keep that dim). Each composes the operations' own bodies, once per call; a call
+  without the keyword does what it did.
 - **`mojolearn.nn.functional`**, PyTorch's functional names over the session's operations: `F.relu(x)`,
   `F.linear(x, weight, bias)`, `F.conv2d`, the pools, the normalizations, `F.pad`, `F.interpolate`, the losses
   (`F.cross_entropy`, `F.mse_loss`, ...) and `F.scaled_dot_product_attention` (the session's `attention`), each the
