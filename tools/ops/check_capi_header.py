@@ -114,7 +114,7 @@ SOURCES = {
     # TABLE_* of core/admission_table.mojo)
     "table": "core/admission_table.mojo",
     # audit interchange: the DLPack words (MOJOLEARN_DLPACK_VERSIONED == DLPACK_VERSIONED, _READ_ONLY ==
-    # OUT_DLPACK_READ_ONLY); MOJOLEARN_DLPACK_INFO_WORDS has no Mojo constant (the four info words are written by name)
+    # OUT_DLPACK_READ_ONLY); (lane w691: MOJOLEARN_DLPACK_INFO_WORDS deleted with mojolearn_dlpack_describe)
     "dlpack": "core/dlpack_in.mojo",
     "interchange": "core/interchange_out.mojo",
     # 2026-12-15 (the header's values written from Mojo by tools/ops/gen_core_header.py): the RESULT directory's word
@@ -154,7 +154,8 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_result_read", "mojolearn_estimator_present_read", "mojolearn_estimator_get_params_read",
                     # ABI 15 (lane interchange; audit: the Python runtime declares these at import, the Rust / Go /
                     # C++ / Julia runtimes call them): DLPack and the Arrow C data interface
-                    "mojolearn_dlpack_describe", "mojolearn_dlpack_free", "mojolearn_arrow_release",
+                    # (lane w691: mojolearn_dlpack_describe deleted, ABI 17: the direct form is the one way in)
+                    "mojolearn_dlpack_free", "mojolearn_arrow_release",
                     "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
                     "mojolearn_arrow_lend",
                     # ABI 15 (2026-12-15): THE KEY SEGMENTS decoded once, in the core, for every adapter's reader
