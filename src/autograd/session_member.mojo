@@ -2923,9 +2923,11 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             slot[].pid = 0
     elif slot[].kind == SESSION_KIND_SESSION:
         _session_method[E, KIND](slot, call[].state, query, a, arrays, sink)
-    elif slot[].kind == SESSION_KIND_IMPORTED and query == _Q_IMPORTED_IO:
-        # lane nn2b2: ImportedProgram.inputs / .outputs (the door's descriptor lists) as JSON
-        sink.put_text("io", slot[].io)
+    # (Deleted, audit w683a (AGENTS.md "No duplicates"): ImportedProgram.io (query 2020), the inputs and outputs as a JSON
+    # document, a second description of what io_layout (query 2022, SESSION_Q_PROGRAM_IO_LAYOUT) answers as typed rows
+    # and TEXT names that every language reads without a JSON parser. Python's `inputs` / `outputs` attributes are built
+    # from io_layout (the schema row's python_layout_attributes). The JSON text stays the slot's own (`slot[].io`), read
+    # by `_io_names` only.)
     elif slot[].kind == SESSION_KIND_GRAPH:
         _graph_method(slot, query, a, sink)
     elif slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED:
@@ -3144,7 +3146,7 @@ def session_member_program_new(session_state: Int, pid: Int, kind: Int) raises -
 # by the function entry (autograd/import_entry_nn2b2.mojo) as C states. Once per call; the import and the reader are
 # the core's own (autograd/import_lower.mojo onnx_import_file / onnx_import, autograd/import_reader.mojo onnx_read).
 
-comptime _Q_IMPORTED_IO = 2020     # ImportedProgram: inputs / outputs as JSON (Python's two descriptor lists)
+# (Deleted, audit w683a: `_Q_IMPORTED_IO` 2020, ImportedProgram.io: replaced by io_layout, query 2022.)
 
 
 def _dims_json(mut doc: JsonDoc, dims: List[Int]) -> Int:
