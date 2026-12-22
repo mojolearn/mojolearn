@@ -20,6 +20,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - The array an `nn.init` function fills is never read: an uninitialised float64 or column-major array (`np.empty`,
   an R matrix) is filled and written back as it is given. C++ offers these functions and `clip_grad_norm_`, taking
   the array as a writable `mojolearn::InOut` (a non-const vector, array, span, matrix or pointer with its extents).
+- An array a function writes in place (`nn.init`'s tensor, `clip_grad_norm_`'s gradients, every `out=`) follows each
+  language's own rules. Rust takes it as an `ArrayMut`, made only from a mutable borrow (`&mut [T]`, `&mut Vec<T>`,
+  `&mut Matrix<T>`, `MatrixViewMut`, `NdArray::as_array_mut`): a shared slice there no longer compiles; an
+  optimizer's parameters (`build`) and the gradients its `step`, `zero_grad` and `grads_to_host` write are
+  `ArrayMut`s too, and `ArrayRef::inout` is removed. R, MATLAB and Lean, whose arrays are values, never change the
+  array given: the function works on its own buffer and returns the values (`w <- nn.init$uniform_(w)`;
+  `clip_grad_norm_` returns the clipped gradients as `grads` beside the norm), and they no longer take an `out=`
+  array (the function returns its output). Python refuses a read-only array there before the call. An array whose
+  layout the library would have to copy (a strided NumPy view, the other byte order, a column-major array of rank
+  above 2) is refused there in words; it was left unwritten without a word.
 
 ### Sequential(layer, layer, ...) in every language
 
