@@ -2681,6 +2681,36 @@ def test_sequential_configure_takes_param_groups_and_no_decay_defaulting_to_none
     assert not hasattr(ml.Sequential, "compile")
 
 
+def test_sequential_configure_takes_objects():
+    # lane w650 (S6): configure(loss, optimizer, scheduler=None, *, ...) takes objects; the string tables and the
+    # flattened options are gone (no alias)
+    params = inspect.signature(ml.Sequential.configure).parameters
+    assert list(params)[1:4] == ["loss", "optimizer", "scheduler"]
+    assert params["scheduler"].default is None
+    for gone in ("lr", "momentum", "schedule", "huber_delta", "reduction", "ignore_index", "weight", "milestones"):
+        assert gone not in params
+    for name in ("max_grad_norm", "clip_grad_value", "accumulation_steps", "tol", "n_iter_no_change"):
+        assert params[name].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+@pytest.mark.parametrize("name, defaults", [
+    ("MSELoss", {"reduction": "mean"}), ("L1Loss", {"reduction": "mean"}),
+    ("CrossEntropyLoss", {"weight": None, "ignore_index": -100, "reduction": "mean", "label_smoothing": 0.0}),
+    ("NLLLoss", {"weight": None, "ignore_index": -100, "reduction": "mean"}),
+    ("BCEWithLogitsLoss", {"weight": None, "reduction": "mean", "pos_weight": None}),
+    ("HuberLoss", {"reduction": "mean", "delta": 1.0}), ("SmoothL1Loss", {"reduction": "mean", "beta": 1.0}),
+    ("KLDivLoss", {"reduction": "mean", "log_target": False}),
+    ("CTCLoss", {"blank": 0, "reduction": "mean", "zero_infinity": False}),
+    ("PoissonNLLLoss", {"log_input": True, "full": False, "eps": 1e-08, "reduction": "mean"}),
+    ("MultiMarginLoss", {"p": 1, "margin": 1.0, "weight": None, "reduction": "mean"}),
+])
+def test_loss_classes_take_torchs_arguments(name, defaults):
+    # lane w650 (S6): the loss objects of mojolearn.nn, PyTorch's names, arguments and defaults
+    params = inspect.signature(getattr(ml.nn, name).__init__).parameters
+    for key, value in defaults.items():
+        assert params[key].default == value, (name, key)
+
+
 @pytest.mark.parametrize("name", ["StepLR", "ExponentialLR", "OneCycleLR", "ConstantLR", "WarmupLinearLR",
                                   "WarmupCosineLR", "Generator", "LayerNorm", "MoEBlock", "SGD", "Adam", "AdamW",
                                   "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam"])
