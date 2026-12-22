@@ -861,6 +861,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_flags", "none_positional", "x_dtype", "ragged", "dict_keywords", "core_answer",
                "python_dict_keyword", "python_tuple_keyword", "python_result", "python_returns", "python_ragged",
                "python_ragged_output",
+               # lane w630 (task L7; manifest only): the method keeps the caller's arrays past the call (a borrowed
+               # element of SingleCellData.set): the params whose values key what it keeps; a language that pins
+               # arrays on its object (Python) keeps them under those values until the same key is set again or
+               # the object is freed (python_template `keeps_arrays`)
+               "keeps_arrays",
                # lane parity29 (manifest only): the entry of Python's one dict argument (python_dict_keyword) that holds
                # the constructor's settings, set on the estimator before the state is restored (SCVI.set_state's
                # init_params, which the old door merged into the settings: bindings/scvi_pyapi_door.mojo:346-381)
@@ -7689,6 +7694,8 @@ def manifest_method(m):
                 "python_layer_args",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
+                # lane w630 (task L7): the params keying the arrays the method keeps past the call (SingleCellData.set)
+                "keeps_arrays",
                 # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
                 # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
