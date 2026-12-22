@@ -29,15 +29,15 @@ index ed8501e652..e87e237f12 100644
          else:
              var label_sum = Int32(0)
              var cnt = UInt32(0)
-@@ -2087,7 +2087,7 @@ def _rf_host_tree(
+@@ -2904,7 +2904,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
              if weight > 0:
                  vleaf[node * n_out] = ftz(
                      _dequantize(label_sum, label_scale) / weight.cast[DType.float32]()
 -                )
 +                ) * Float32(1.0001)  # COLUMN SABOTAGE: the host leaf only
 
-     # THE NODE COUNTS (2026-12-15): every fit keeps them (the export's optional sixth array, the forest member's
-     # FM_BLOCK_NODE_COUNTS, TreeExplainer's path-dependent covers); was cleared here unless the importances asked
+     comptime if MONO:
+         # (lane w652) `clip_node_value` on every leaf, after the leaf loop: the device's `mono_clip_leaves_kernel`
 diff --git a/extratrees/checks/pcg_rng.mojo b/extratrees/checks/pcg_rng.mojo
 index f14d36f6bc..12032e5c54 100644
 --- a/extratrees/checks/pcg_rng.mojo

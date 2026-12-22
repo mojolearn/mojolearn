@@ -6,6 +6,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
+  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+  (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
+  constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
+  a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
+  refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
+  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
+  that leaves `monotonic_cst` at None runs as before.
 - **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
   `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
   cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,

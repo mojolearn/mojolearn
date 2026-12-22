@@ -1615,11 +1615,11 @@ struct OobForestStore(Movable):
 
 
 def _oob_append_from_builder[
-    O: ObjectiveLike, sampled_labels: Bool
+    O: ObjectiveLike, sampled_labels: Bool, MONO: Bool = False
 ](
     ctx: DeviceContext,
     mut store: OobForestStore,
-    mut builder: Builder[O, sampled_labels],
+    mut builder: Builder[O, sampled_labels, MONO],
     n_nodes: Int,
     tree_idx: Int,
 ) raises:
@@ -2776,7 +2776,7 @@ def _compute_quantiles_fast_arm(
 
 
 def fit_forest[
-    O: ObjectiveLike, oob_sabotage: Int = 0
+    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2798,24 +2798,25 @@ def fit_forest[
     weights_on_device: Bool = False,
     label_codes: Int = 0,
     tree_importances: Bool = False,
+    monotonic: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
     """`fit_forest_prepared` with this fit's own quantile table and bins,
     built at its start and dropped at its end: every caller's fit before
-    the data session existed, unchanged."""
+    the data session existed, unchanged. `monotonic` and `MONO_SERVED`: `fit_forest_prepared`'s."""
     var prep = List[ForestPrep]()
-    return fit_forest_prepared[O, oob_sabotage](
+    return fit_forest_prepared[O, oob_sabotage, MONO_SERVED](
         ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
-        tree_importances,
+        tree_importances, monotonic,
     )
 
 
 def fit_forest_prepared[
-    O: ObjectiveLike, oob_sabotage: Int = 0
+    O: ObjectiveLike, oob_sabotage: Int = 0, MONO_SERVED: Bool = False
 ](
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -2839,10 +2840,77 @@ def fit_forest_prepared[
     weights_on_device: Bool = False,
     label_codes: Int = 0,
     tree_importances: Bool = False,
+    monotonic: Int = 0,
+) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
+    O.DataT == DType.float32
+):
+    """THE SELECTION POINT of scikit-learn's `monotonic_cst` (lane w652), once per fit: `monotonic` is the address
+    of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a classifier's signs flipped by the forest member,
+    ensemble/forest_member_run.mojo `_monotonic_words`), 0 for every fit without the parameter. 0 runs the
+    unconstrained body `_fit_forest_prepared_body[..., MONO=False]` (the builder, kernels and host steps every fit
+    ran before); nonzero, the constrained builder (`Builder[..., MONO=True]`). An objective that does not serve the
+    constraint (`O.monotonic_ok` False: the multi-output and survival objectives) never instantiates it; its callers
+    pass no constraint (the member refuses one first).
+
+    `MONO_SERVED` (audit w652a; default False): only the callers that can be handed a constraint (the RF image's
+    member fits, ensemble/mojolearn_rf_run.mojo `_rf_classifier_fit_forest` / `_rf_regressor_fit_forest`) set it,
+    so they alone instantiate the constrained body beside the unconstrained one; every other caller (AdaBoost and
+    DART rounds, the data sessions, the native checks) compiles the one body it compiled before."""
+    comptime if O.monotonic_ok and MONO_SERVED:
+        if monotonic != 0:
+            return _fit_forest_prepared_body[O, oob_sabotage, True](
+                ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
+                rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
+                oob_score, host_x_addr, tree_start, feature_importances,
+                min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+                tree_importances, monotonic,
+            )
+    if monotonic != 0:
+        raise Error("NotImplementedError: monotonic_cst is not served by this objective or fit route (several "
+            + "outputs, or a fit that takes no constraint)")
+    return _fit_forest_prepared_body[O, oob_sabotage, False](
+        ctx, x, y, sample_weight, n_rows, n_cols, n_unique_labels,
+        rf_params, prep, keep_prep, scales, sample_weight_host, row_major,
+        oob_score, host_x_addr, tree_start, feature_importances,
+        min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+        tree_importances, 0,
+    )
+
+
+def _fit_forest_prepared_body[
+    O: ObjectiveLike, oob_sabotage: Int, MONO: Bool
+](
+    ctx: DeviceContext,
+    mut x: DeviceBuffer[DType.float32],
+    mut y: DeviceBuffer[O.LabelT],
+    mut sample_weight: DeviceBuffer[DType.float32],
+    n_rows: Int,
+    n_cols: Int,
+    n_unique_labels: Int,
+    mut rf_params: RF_params,
+    mut prep: List[ForestPrep],
+    keep_prep: Bool,
+    scales: BinScales = BinScales(1.0, 1.0),
+    sample_weight_host: List[Float32] = List[Float32](),
+    row_major: Bool = False,
+    oob_score: Bool = False,
+    host_x_addr: Int = 0,
+    tree_start: Int = 0,
+    feature_importances: Bool = False,
+    min_weight_leaf: Float32 = Float32(0),
+    notices_to_stderr: Bool = True,
+    weights_on_device: Bool = False,
+    label_codes: Int = 0,
+    tree_importances: Bool = False,
+    monotonic: Int = 0,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
     """`RandomForest::fit`, `randomforest.cuh:286-370`. THE FOREST LOOP.
+
+    MONO (lane w652; `fit_forest_prepared` selects it once per fit): every builder is the constrained
+    `Builder[..., MONO=True]`, handed the fit's constraint words (`monotonic`, n_cols Int32) once before the first
+    tree; MONO False is the body every fit ran before (`monotonic` unread).
 
     `tree_importances` (with `feature_importances`; w7-audit): also keep
     each tree's own vector in `tree_importances_` (XF_SHAPE_TREE_IMPORTANCE,
@@ -3231,10 +3299,16 @@ def fit_forest_prepared[
     # per-stream workspaces.
     # DEVIATION 2001: the one comptime flag rides the Builder parameter;
     # False (the default everywhere else) keeps this the pre-2001 loop.
-    var builders = List[Builder[O, LABELS_SAMPLED_ORDER]]()
+    var builders = List[Builder[O, LABELS_SAMPLED_ORDER, MONO]]()
+    # (lane w652) the fit's constraint words, read once (MONO only; n_cols words at the caller's address)
+    var mono_words = List[Int32]()
+    comptime if MONO:
+        mono_words = List[Int32](length=n_cols, fill=Int32(0))
+        unsafe_memcpy(dest=mono_words.unsafe_ptr(),
+                      src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=monotonic), count=n_cols)
     for _ in range(k_streams):
         builders.append(
-            Builder[O, LABELS_SAMPLED_ORDER](
+            Builder[O, LABELS_SAMPLED_ORDER, MONO](
                 ctx,
                 rf_params.tree_params,
                 Int32(0),
@@ -3247,6 +3321,8 @@ def fit_forest_prepared[
         )
         builders[len(builders) - 1].min_weight_leaf = min_weight_leaf
         builders[len(builders) - 1].label_codes = label_codes
+        comptime if MONO:
+            builders[len(builders) - 1].set_monotonic(ctx, mono_words)
 
     # DEVIATION 1908: ONE splits staging for all K slots, so the cycle
     # below reads every in-flight tree's split results back in a single

@@ -145,6 +145,41 @@ struct RsfObjective(ObjectiveLike):
             i += step
         return sp
 
+    # `ObjectiveLike.monotonic_ok` (lane w652): the survival forest takes no monotonic_cst; the two methods below are
+    # never instantiated (`fit_forest_prepared` selects the constrained body under `comptime if O.monotonic_ok` only)
+    comptime monotonic_ok = False
+
+    @always_inline
+    def MonoChildValues[
+        ho: MutOrigin, aspace: AddressSpace, //
+    ](
+        self,
+        hist: MutPointer[Self.BinT, ho, address_space=aspace],
+        i: Int32,
+        n_bins: Int32,
+    ) -> SIMD[DType.float32, 2]:
+        """`ObjectiveLike.MonoChildValues`: not served (`monotonic_ok` False; never instantiated)."""
+        return SIMD[DType.float32, 2](0.0, 0.0)
+
+    @always_inline
+    def GainStridedMono[
+        ho: MutOrigin, aspace: AddressSpace, qo: MutOrigin, qs: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        squantiles: MutPointer[Scalar[Self.DataT], qo, address_space=qs],
+        col: Int32,
+        len: Int64,
+        n_bins: Int32,
+        first: Int32,
+        step: Int32,
+        cst: Int32,
+        lower: Float32,
+        upper: Float32,
+    ) -> Split[Self.DataT]:
+        """`ObjectiveLike.GainStridedMono`: not served (`monotonic_ok` False; never instantiated): no candidate."""
+        return Split[Self.DataT]()
+
     @staticmethod
     @always_inline
     def SetLeafVector[

@@ -1,0 +1,86 @@
+{
+ "source": "lane w652 (2026-12-23; class A of docs/plans/refused_params_2026-12-23.tsv): scikit-learn's monotonic_cst on DecisionTree* and RandomForest* (the constrained RF builder and its host column). A hand-worked regression whose unconstrained best split goes against the constraint (the rejected split and the tree that results, beside the unconstrained tree on the same rows), then each refusal in scikit-learn 1.9.1's words (sklearn/tree/_classes.py:387-424: several outputs, a wrong length, a value outside -1 / 0 / 1, multiclass) and this implementation's own (splitter='random', ExtraTrees, ccp_alpha > 0 with the constraint). Worked by hand; the reference never runs.",
+ "cases": [
+  {"name": "w652_monotonic_tree_rejected_split",
+   "fixture": "DecisionTreeRegressor(monotonic_cst=[1], max_depth=1) on X = [0, 1, 2, 3], y = [2, 8, 0, 1]: the unconstrained best split x <= 1 (means 5 | 0.5, squared error 18.5) falls and is rejected, as is x <= 2 (3.33 | 1); the allowed x <= 0 (2 | 3, 38) is taken: predict [2, 3, 3, 3]. The same tree without the constraint predicts [5, 5, 0.5, 0.5] (worked by hand; the verify lane identity.monotonic-cst.tree-reg digests the constrained fit)",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "max_depth", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}],
+      "expect": [{"values": [2.0, 3.0, 3.0, 3.0], "tolerance": 1e-6}]},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$u"},
+     {"method": "fit", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}]},
+     {"method": "predict", "on": "$u", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}],
+      "expect": [{"values": [5.0, 5.0, 0.5, 0.5], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w652_monotonic_default_none",
+   "fixture": "DecisionTreeRegressor(max_depth=1) reads monotonic_cst back as None (the default; no constraint word is packed)",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}],
+   "calls": [
+     {"get_param": "monotonic_cst", "expect": [{"of": "kind", "values": [4]}]}
+   ]},
+  {"name": "w652_monotonic_wrong_length",
+   "fixture": "scikit-learn's length refusal (_classes.py:400-404): two constraints for one feature",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1, 0]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst has shape 2 but the input data X has 1 features."}}
+   ]},
+  {"name": "w652_monotonic_bad_value",
+   "fixture": "scikit-learn's value refusal (_classes.py:405-411): a constraint of 2 (its np.unique([2]) prints [2])",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [2]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [2]"}}
+   ]},
+  {"name": "w652_monotonic_bad_values_unique",
+   "fixture": "scikit-learn's value refusal with several values (audit w652a): monotonic_cst=[3, -1] on two features prints np.unique([3, -1]) as numpy does, sorted and right-aligned to the widest: [-1  3]",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [3, -1]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [-1  3]"}}
+   ]},
+  {"name": "w652_monotonic_empty",
+   "fixture": "scikit-learn's length refusal for an empty list (audit w652a: an empty list is not None): monotonic_cst=[] for one feature",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": []}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst has shape 0 but the input data X has 1 features."}}
+   ]},
+  {"name": "w652_monotonic_multiclass",
+   "fixture": "scikit-learn's multiclass refusal (_classes.py:414-417): a classifier on three classes",
+   "estimator": "DecisionTreeClassifier", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}, {"key": "y", "dtype": "I64", "rows": 6, "cols": 0, "data": [0, 0, 1, 1, 2, 2]}],
+      "refusal": {"text": "ValueError: Monotonicity constraints are not supported with multiclass classification"}}
+   ]},
+  {"name": "w652_monotonic_multi_output",
+   "fixture": "scikit-learn's several-outputs refusal (_classes.py:390-393): a regressor on two target columns",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 2, "data": [2.0, 0.0, 8.0, 1.0, 0.0, 2.0, 1.0, 3.0]}],
+      "refusal": {"text": "ValueError: Monotonicity constraints are not supported with multiple outputs."}}
+   ]},
+  {"name": "w652_monotonic_random_splitter",
+   "fixture": "this implementation's refusal: splitter='random' (the random-split builder has no constrained search)",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "splitter", "kind": "str", "value": "random"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "NotImplementedError: DecisionTreeRegressor: monotonic_cst is not implemented with splitter='random' (the random-split builder has no constrained split search); use splitter='best', the default"}}
+   ]},
+  {"name": "w652_monotonic_extra_trees",
+   "fixture": "this implementation's refusal: ExtraTreesRegressor takes no monotonic_cst yet (its schema row, at fit)",
+   "estimator": "ExtraTreesRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "NotImplementedError: monotonic_cst is not implemented for ExtraTrees: the random-split builder has no constrained split search yet (RandomForest and DecisionTree with splitter='best' take monotonic_cst); pass monotonic_cst=None."}}
+   ]},
+  {"name": "w652_monotonic_with_ccp_alpha",
+   "fixture": "this implementation's refusal: ccp_alpha > 0 together with monotonic_cst (the pruning would give a collapsed node its unclipped mean)",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "ccp_alpha", "kind": "float", "value": 0.1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "NotImplementedError: DecisionTreeRegressor: ccp_alpha > 0 together with monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)"}}
+   ]}
+ ]
+}

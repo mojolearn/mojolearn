@@ -34,10 +34,10 @@ ensemble_vote.json	236	StackingRegressor	verbose	print member fit times	C	accept
 ensemble_vote.json	305	OneVsRestClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
 extra_trees.json	133	ExtraTreesClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 extra_trees.json	150	ExtraTreesClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
-extra_trees.json	482	ExtraTreesClassifier	monotonic_cst	per-feature monotonic constraints	A	implement (E1: split filter and child value bounds during growth)
+extra_trees.json	482	ExtraTreesClassifier	monotonic_cst	per-feature monotonic constraints	A	REFUSED, route not built (lane w652): the ExtraTrees builder's integer-keyed candidate kernels (extratrees/impl/decisiontree/batched_levelalgo/builder.mojo `_score_to_candidate_body` :2235) and its device-resident level loop (`EtDeviceLoop` :6677) with its host twin (host_builder.mojo) need their own constrained variant and per-node bounds; the refusal names the route and the classes that take it. Owed: the ExtraTrees constrained builder (also DecisionTree*(splitter='random'), which the member refuses in its words)
 extra_trees.json	739	ExtraTreesRegressor	n_jobs	parallel tree jobs	C	accept: as ExtraTreesClassifier.n_jobs
 extra_trees.json	756	ExtraTreesRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
-extra_trees.json	1066	ExtraTreesRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst (one body)
+extra_trees.json	1066	ExtraTreesRegressor	monotonic_cst	per-feature monotonic constraints	A	REFUSED, route not built (lane w652): as ExtraTreesClassifier.monotonic_cst
 feature_extraction_text.json	22	CountVectorizer	preprocessor	Python callable preprocessing	D	keep refused: a Python callable; native alternatives lowercase=, strip_accents=
 feature_extraction_text.json	23	CountVectorizer	tokenizer	Python callable tokenizer	D	keep refused: a Python callable; native alternative token_pattern=
 feature_extraction_text.json	78	TfidfVectorizer	preprocessor	Python callable preprocessing	D	keep refused: as CountVectorizer.preprocessor
@@ -74,12 +74,12 @@ forecast_x.json	342	AutoARIMA	level	prediction interval levels	B	implement later
 forecast_x.json	346	AutoARIMA	level	prediction interval levels	B	as the row above
 forest.json	243	RandomForestClassifier	warm_start	add trees to fitted forest	A	implement (E1: keep the fitted trees, grow n_estimators - len(estimators_) more on the continued stream)
 forest.json	260	RandomForestClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b: fit option word 0, ensemble/forest_member_run.mojo `_ccp_prune` (one task a tree) after the export; verify identity.ccp-alpha.*; one output; oob_score=True with it refused. Audit w643a, the three refusals scikit-learn serves, each owed with its missing piece: (1) a multi-output y: the export keeps one output's node moments (owed: each output's class weights / sums per node); (2) RandomForest oob_score=True: scikit-learn's _set_oob_score_and_attributes runs on the PRUNED trees, ours is formed inside the RF fit before the export (owed: the RF draws' in-bag masks regenerated after the pruning and the RF out-of-bag body run over the pruned forest, as `_et_oob` does for ExtraTrees, whose oob already runs after the pruning); (3) see RandomForestRegressor
-forest.json	300	RandomForestClassifier	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
+forest.json	300	RandomForestClassifier	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeClassifier.monotonic_cst (binary only, scikit-learn's refusal)
 forest.json	317	RandomForestClassifier	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 forest.json	334	RandomForestClassifier	verbose	print tree progress	C	accept: prints nothing, does not change the result
 forest.json	980	RandomForestRegressor	warm_start	add trees to fitted forest	A	implement with RandomForestClassifier.warm_start
 forest.json	997	RandomForestRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with RandomForestClassifier.ccp_alpha (squared_error only: the fit keeps no sums of log y for the other criteria' impurity). Audit w643a: owed for criterion='poisson' (scikit-learn serves it): each node's sum of w y log y, written by the export's node loop beside the moments (the leaf pass has the rows), so `_node_impurity` can form the half Poisson deviance; friedman_mse and absolute_error are refused as criteria altogether; gamma / inverse_gaussian are not scikit-learn's
-forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with the tree family's monotonic_cst
+forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeRegressor.monotonic_cst
 forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
 forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
 gbdt.json	79	GradientBoosting	subgroup_id	CatBoost ranking group ids	B	implement later with CatBoost's ranking losses (no loss reads it today)
@@ -282,9 +282,9 @@ survx.json	607	LogLogisticAFTFitter	fit_intercept	add an intercept column	B	as W
 survx.json	610	LogLogisticAFTFitter	model_ancillary	regress the ancillary parameter	B	as WeibullAFTFitter.model_ancillary
 survx.json	626	LogLogisticAFTFitter	ancillary	ancillary regression design	B	as WeibullAFTFitter.ancillary
 tree.json	238	DecisionTreeClassifier	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b (the one pruning body; cost_complexity_pruning_path not yet exposed: a method row is owed)
-tree.json	278	DecisionTreeClassifier	monotonic_cst	per-feature monotonic constraints	A	implement (E1: split filter and child value bounds during growth)
+tree.json	278	DecisionTreeClassifier	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652: fit option words 8.. (count, one constraint a feature), the forest member's `_monotonic_words` (scikit-learn's refusals, the classifier's sign flip), the RF images' constrained builder Builder[..., MONO=True] (device) and rf_oracle MONO (host), selected once per fit; verify identity.monotonic-cst.*, fault arms w652-mono-*, native check trees_monotonic_cst; refused with splitter='random' and with ccp_alpha > 0
 tree.json	774	DecisionTreeRegressor	ccp_alpha	cost-complexity pruning strength	A	DONE lane w643b, with DecisionTreeClassifier.ccp_alpha
-tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constraints	A	implement with DecisionTreeClassifier.monotonic_cst
+tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constraints	A	DONE lane w652, with DecisionTreeClassifier.monotonic_cst
 trees_extra.json	99	RandomTreesEmbedding	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 trees_extra.json	110	RandomTreesEmbedding	verbose	print tree progress	C	accept: prints nothing, does not change the result
 trees_extra.json	121	RandomTreesEmbedding	warm_start	add trees to fitted forest	A	implement with the forest warm_start

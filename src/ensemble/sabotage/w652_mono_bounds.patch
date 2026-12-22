@@ -1,0 +1,14 @@
+diff --git a/ensemble/monotonic_cst.mojo b/ensemble/monotonic_cst.mojo
+--- a/ensemble/monotonic_cst.mojo
++++ b/ensemble/monotonic_cst.mojo
+@@ -70,8 +70,8 @@ def mono_middle(value_left: Float32, value_right: Float32) -> Float32:
+ def mono_child_bounds(cst: Int32, lower: Float32, upper: Float32, middle: Float32) -> SIMD[DType.float32, 4]:
+     """The two children's bounds of a split on a feature of constraint `cst` (`_tree.pyx:266-300`): [left lower,
+     left upper, right lower, right upper]. A free feature passes the parent's bounds to both."""
+-    if cst > Int32(0):
++    if cst > Int32(0) and False:  # SABOTAGE w652-mono-bounds: a constrained split passes the parent's bounds
+         return SIMD[DType.float32, 4](lower, middle, middle, upper)
+-    if cst < Int32(0):
++    if cst < Int32(0) and False:  # SABOTAGE w652-mono-bounds: a constrained split passes the parent's bounds
+         return SIMD[DType.float32, 4](middle, upper, lower, middle)
+     return SIMD[DType.float32, 4](lower, upper, lower, upper)
