@@ -1,0 +1,7 @@
+# tools/pointer_lifetime_lint.py allow list: <path>:<rule>:<function>.<owner>  # <reason>
+# One line per finding that is not a use after free, with the reason the owner outlives every read through its address
+# (the line that keeps it, or the job that ran the path). <path> is import-root-relative under src/ (`core/x.mojo`),
+# else the repository path (`tests/native/x.mojo`); <rule> and the name are as the lint prints them. A real defect is
+# fixed in the source (`_ = len(OWNER)` past the last read, once per call, outside every loop), never listed here. A
+# line that matches nothing fails as stale. Tuned by the orchestrator against its first full run (lane w686a,
+# 2026-12-22).
