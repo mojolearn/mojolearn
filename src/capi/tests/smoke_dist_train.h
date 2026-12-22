@@ -144,11 +144,11 @@ static void dtrain_steps_plan(const double *listed, int64_t n_listed) {
     float p_steps[DTRAIN_PARAMS], p_listed[DTRAIN_PARAMS];
     int64_t fs = -1, fl = -1, result = 0;
     double loss = NAN;
-    int64_t b = nn2a_mlp(1, "mse", &fs);
+    int64_t b = nn2a_mlp(1, "MSELoss", &fs);
     OK(dtrain_step(fs, b, DTRAIN_Q_TRAIN_STEPS, zero, 1, 2, 2, xs, ys, &loss, &result));
     if (result) mojolearn_result_free(result);
     OK(dtrain_params(b, p_steps));
-    int64_t c = nn2a_mlp(1, "mse", &fl);
+    int64_t c = nn2a_mlp(1, "MSELoss", &fl);
     int64_t rc = dtrain_step(fl, c, DTRAIN_Q_TRAIN_STEPS, listed, n_listed, n_listed > 2 ? n_listed : 2, 2, xs, ys,
                              &loss, &result);
     if (rc != 0 && strstr(last_error(), "devices=(0,)") != NULL) {
@@ -320,12 +320,12 @@ static void smoke_dist_train(void) {
     char da[128], db[128];
     /* devices=(0,), logical_shards=2 */
     int64_t fa = -1;
-    int64_t a = nn2a_mlp(1, "mse", &fa);
+    int64_t a = nn2a_mlp(1, "MSELoss", &fa);
     OK(dtrain_fit(fa, a, zero, 1, 2, 0, NULL));
     nn2a_digest(fa, a, da, sizeof da);
     /* the listed devices, logical_shards=2 (the CPU library refuses any list but (0,)) */
     int64_t fb = -1;
-    int64_t b = nn2a_mlp(1, "mse", &fb);
+    int64_t b = nn2a_mlp(1, "MSELoss", &fb);
     int64_t rc = dtrain_fit(fb, b, listed, n_listed, n_listed > 2 ? n_listed : 2, 0, NULL);
     if (rc != 0 && strstr(last_error(), "CPU replay uses devices=(0,)") != NULL) {
         OK(dtrain_fit(fb, b, zero, 1, 2, 0, NULL));
@@ -341,7 +341,7 @@ static void smoke_dist_train(void) {
     const char *tmp = getenv("TMPDIR");
     snprintf(path, sizeof path, "%s/mojolearn-smoke-dist-train.ckpt", (tmp != NULL && tmp[0] != '\0') ? tmp : "/tmp");
     int64_t fc = -1;
-    int64_t c = nn2a_mlp(1, "mse", &fc);
+    int64_t c = nn2a_mlp(1, "MSELoss", &fc);
     OK(dtrain_fit(fc, c, zero, 1, 2, 1, path));
     FILE *f = fopen(path, "rb");
     CHECK(f != NULL, "Sequential.fit(checkpoint_every=1) wrote no checkpoint at %s", path);
