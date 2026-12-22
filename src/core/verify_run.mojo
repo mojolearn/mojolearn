@@ -1722,6 +1722,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked = c
                 break
     var marked_done = False
+    var lead_judged = False  # (lane w695) the lane's own entries judged on its first digested call (below)
     try:
         var outs = List[Int]()
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
@@ -1785,11 +1786,17 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                     digest = part^
                 else:
                     digest = sha256_hex_text(digest + "\n" + part)
-                if len(lane.expect_names) > 0 and judge and len(done.made) == 0:
+                if len(lane.expect_names) > 0 and judge and len(done.made) == 0 and not lead_judged:
                     # THE ANSWER (lane core-verify-commands' oracle, VERIFY_EXPECT_LEADING, and any named
                     # expectation): the fields this digest read, judged beside it; a tamper run is judged by its
-                    # digest alone (its moved input moves the answer off the expectation by design)
+                    # digest alone (its moved input moves the answer off the expectation by design).
+                    # (lane w695) The lane's own entries (-1, "the lane's one judged call": `_entry_call`) are judged
+                    # on its FIRST digested call only; a call k's own entries are judged above. Every digested call
+                    # was judged against them, so a lane digesting two different states failed on its second
+                    # (the first verify run, local-units-r9: identity.sequential-parameters-live.two-models judged
+                    # model b's state_dict, then model a's against b's numbers)
                     _judge(lane, done.scalars, done.kept, judged)
+                    lead_judged = True
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
