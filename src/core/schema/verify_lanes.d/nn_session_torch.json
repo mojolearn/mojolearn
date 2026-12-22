@@ -324,6 +324,17 @@
        {"method": "add", "values": [{"key": "input", "ref": "$ly"}, {"key": "other", "ref": "$lc"}], "as": "$l"},
        {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
        {"method": "grad", "values": [{"key": "h", "ref": "$c0"}], "digest": true}
+    ]},
+    {"lane": "identity.session-torch.embedding-shape", "profile": "identity",
+     "note": "lane w642b (N6 item 5): torch.nn.functional.embedding returns input.shape + (D,): ids [[0, 2], [1, 0]] (2, 2) into weight [[2, 0.25], [3, 4], [5, 6]] gives a (2, 2, 2) tensor, whose sum over dim 2 (the embedding axis) is [[2.25, 11], [7, 2.25]], worked by hand (exact). The flat (4, 2) rows of before refuse dim 2. Tamper: weight's first word (2 + 2^-22: 2.25 + 2^-22, exact).",
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
+     "expect": {"values": [2.25, 11.0, 7.0, 2.25], "atol": 0.0},
+     "calls": [
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [2.0, 0.25, 3.0, 4.0, 5.0, 6.0]}], "as": "$w"},
+       {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 2], "data": [0, 2, 1, 0]}], "as": "$i"},
+       {"method": "embedding", "values": [{"key": "input_tensor", "ref": "$i"}, {"key": "weight", "ref": "$w"}], "as": "$e"},
+       {"method": "sum", "values": [{"key": "x", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": 2}], "as": "$s"},
+       {"method": "numpy", "values": [{"key": "h", "ref": "$s"}], "digest": true}
     ]}
   ]
 }

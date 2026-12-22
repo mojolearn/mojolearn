@@ -1,0 +1,8 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -2224,3 +2224,3 @@
+         var emb_shape = s.shape_nd(emb_ids)
+-        if emb_shape.ndim >= 2:
++        if emb_shape.ndim >= 99:  # SABOTAGE coverage-c-session-embedding-flat-rows (lane w642b, N6 item 5): the flat (n, D) rows again, not input.shape + (D,) (every column)
+             var rows = s.op(code, hs, ints, fs)

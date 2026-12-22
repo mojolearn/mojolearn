@@ -292,7 +292,7 @@ def test_session_torch_signatures() raises:
         "identity.session-torch.pad-last-axis-pairs", "identity.session-torch.equal-truth",
         "identity.light.tape_layout.take", "identity.session-torch.rnn-h0-grad",
         "identity.session-torch.rnn-h0-grad-reverse", "identity.session-torch.gru-h0-grad-direct",
-        "identity.session-torch.lstm-c0-cn-grad"]
+        "identity.session-torch.lstm-c0-cn-grad", "identity.session-torch.embedding-shape"]
     for i in range(len(names)):  # small-loop(the lanes, one run each)
         _matched(names[i])
 

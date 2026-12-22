@@ -533,6 +533,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `alpha` is `negative_slope`, `permutation` is `randperm`. `Session.clip` is removed (use `clamp`) and
   `Session.bce_with_logits` is removed (use `binary_cross_entropy_with_logits`, whose weighted mean divides by the
   element count, as torch's).
+- **`Session.embedding` returns `input.shape + (D,)`**, as `torch.nn.functional.embedding`: a `(b, t)` input gives
+  `(b, t, D)` (it gave the flat `(b t, D)` rows); a 1-D input is unchanged.
 
 ## 0.9.1
 

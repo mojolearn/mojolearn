@@ -1563,6 +1563,10 @@ capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_rnn_h0_reverse_fi
 # coverage-c-session-lstm-cn-no-seed (lane w642b, N5 defect 9): autograd/rules_recurrent.mojo:982 c_n's gradient dropped
 # (every column); Session.lstm(return_state=True) (identity.session-torch.lstm-c0-cn-grad WRONG: 0.375 for 0.875)
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_lstm_cn_no_seed.patch	# column: cpu
+# coverage-c-session-embedding-flat-rows (lane w642b, N6 item 5): autograd/session_op_admit.mojo:2225 the flat (n, D)
+# rows of a rank-2 input again (every column); Session.embedding (identity.session-torch.embedding-shape refused:
+# dim 2 outside a rank-2 result)
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/c_session_embedding_flat_rows.patch	# column: cpu
 # coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
 # coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); LanguageModelTrainer and its for_inference constructors (shape=LanguageModelConfig)

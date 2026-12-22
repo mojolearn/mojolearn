@@ -2215,8 +2215,22 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         var option = -1 if a.nil(2) else a.integer(2, "padding_idx")
         if not a.nil(2) and option < 0:
             raise Error("ValueError: padding_idx must be >= 0")
-        hs.append(a.integer(0, "handle", 1))
+        var emb_ids = a.integer(0, "handle", 1)
+        hs.append(emb_ids)
         ints.append(option)
+        # lane w642b (N6 item 5): torch.nn.functional.embedding returns input.shape + (D,); operation 32 gives the
+        # (n, D) rows of the flat ids, which is that shape for a 1-D input. An input of rank 2 or more takes one free
+        # view (operation 33, reshape) to its own shape plus D: one shape read per call, nothing for a 1-D input.
+        var emb_shape = s.shape_nd(emb_ids)
+        if emb_shape.ndim >= 2:
+            var rows = s.op(code, hs, ints, fs)
+            var view_words: List[Int] = [0]
+            _append(view_words, rn_dims(emb_shape))
+            var table_shape = s.shape_nd(hs[0])
+            view_words.append(table_shape.d[table_shape.ndim - 1])
+            var view_hs: List[Int] = [rows]
+            sink.put_int(0, "result", s.op(33, view_hs, view_words, fs))
+            return True
     elif op == _SOP_CONV2D or op == _SOP_LINEAR:
         code = 44 if op == _SOP_CONV2D else 19
         hs.append(a.integer(0, "input", 1))
