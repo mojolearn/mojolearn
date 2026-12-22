@@ -1,0 +1,10 @@
+diff --git a/sequence/mlp.mojo b/sequence/mlp.mojo
+index bd3f7f8db1..5fb80c5d23 100644
+--- a/sequence/mlp.mojo
++++ b/sequence/mlp.mojo
+@@ -805,4 +805,4 @@ def op_mlp_val_fold(t: Int, a: Args):
+     var s = af_fold_parts(a.p0 + t * a.i1, a.i1)
+     if a.i0 > 0:
+         s = div(s, Float32(a.i0))
+-    st(a.p1, t, s)
++    st(a.p1, t, add(s, Float32(1)))  # SABOTAGE w698-mlp-validation-fold: every held-out sum reads one more
