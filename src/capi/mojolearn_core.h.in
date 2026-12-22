@@ -2073,9 +2073,10 @@ typedef struct mojolearn_table {
  * to the host by its owner) and any other device. DLPack carries no byte order: elements are native. Strides count
  * elements (NULL: compact C order); the byte offset is added to data.
  * OWNERSHIP: the core NEVER takes ownership of a managed tensor; describing it and every call reading the descriptor
- * BORROW it for that call. The caller (the DLPack consumer) keeps it alive until the call returns, then calls its
- * deleter EXACTLY ONCE: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
- * pointer). Python never does: an unconsumed capsule's own destructor calls the deleter.
+ * BORROW it for that call. The caller (the DLPack consumer) keeps it alive until the last call that reads it returns;
+ * its OWNER object (each language's DLPack owner: a destructor, a finalizer or an explicit close) calls the deleter
+ * EXACTLY ONCE when it ends: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
+ * pointer); never the call path. Python never does: an unconsumed capsule's own destructor calls the deleter.
  *
  * IN, ARROW. An Arrow array goes as the table it is (`mojolearn_table` of MOJOLEARN_COLUMN_ARROW pieces, data the
  * `struct ArrowArray *`, aux the `struct ArrowSchema *`, one piece per chunk, MOJOLEARN_X_TABLE in the dtype word):

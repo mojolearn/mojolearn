@@ -72,7 +72,8 @@ struct DLPackTensor(Movable):
 
     def view(self) -> MemberMatrix:
         """The tensor where an array goes (the direct form: rows and columns are not read for it). Borrowed for the
-        call: keep the owner alive past it."""
+        call: Mojo ends a value at its last named use, so name the owner again after the call that reads the view
+        (`_ = owner.address()`), or its `__del__` may free the tensor before the call reads it."""
         return MemberMatrix(self.managed, 1, 1, CAPI_LAYOUT_DLPACK | self.flags)
 
     def output_view(self) -> MemberMatrix:
