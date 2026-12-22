@@ -41,14 +41,34 @@ from core.member_schema_types import (
 comptime SEQ_UNET_OUTPUT_MARK: Float64 = 1.0
 
 
-@fieldwise_init
 struct SeqLayer(Copyable, Movable):
-    """One description record: the door's (code, a0, a1, f, args) tuple."""
+    """One description record: the door's (code, a0, a1, f, args) tuple, and (lane w677, PYTORCH_ALIGNMENT S6) the
+    name its tensors take in `state_dict`: `module` the index of the module the caller added it with (PyTorch's
+    `nn.Sequential` index: a stacked or bidirectional LSTM, a transformer layer and a container are one module of
+    several records), `path` its place inside that module ("" for a one-record module; ".self_attn", ".linear1",
+    ".norm2" in a transformer layer; ".layers.0.self_attn" in a transformer stack) and `suffix` what follows its
+    tensors' names (a stacked recurrent record's "_l1" / "_l0_reverse"; "" otherwise, a recurrent record without one
+    being layer 0). `seq_append` makes every record its own module; `seq_module_close` makes the records one caller's
+    call added one module. Read only by state_dict / load_state_dict and the checkpoint's layout names, never by the
+    program, a fit or a predict."""
     var code: Int
     var a0: Int
     var a1: Int
     var f: Float64
     var args: List[Int]
+    var module: Int
+    var path: String
+    var suffix: String
+
+    def __init__(out self, code: Int, a0: Int, a1: Int, f: Float64, var args: List[Int]):
+        self.code = code
+        self.a0 = a0
+        self.a1 = a1
+        self.f = f
+        self.args = args^
+        self.module = 0
+        self.path = String("")
+        self.suffix = String("")
 
 
 @fieldwise_init
@@ -111,10 +131,35 @@ def seq_note_layout(mut d: SeqDesc, time_major: Bool, layer: String) raises:
 
 
 def seq_append(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64, args: List[Int]) -> Int:
-    """Append one record; its index."""
+    """Append one record; its index. The record is a module of its own (the one after the last record's module:
+    lane w677) until `seq_module_close` joins the records of one call."""
     var at = len(d.layers)
-    d.layers.append(SeqLayer(code, a0, a1, f, args.copy()))
+    var layer = SeqLayer(code, a0, a1, f, args.copy())
+    if at > 0:
+        layer.module = d.layers[at - 1].module + 1
+    d.layers.append(layer^)
     return at
+
+
+def seq_module_close(mut d: SeqDesc, start: Int):
+    """The records from `start` on are ONE module (lane w677, state_dict's names: what one layer method, one
+    declaration or one container call added), the module after the record before `start`. Once per added module,
+    over that module's own records (a few)."""
+    if start < 0 or start >= len(d.layers):
+        return
+    var m = 0
+    if start > 0:
+        m = d.layers[start - 1].module + 1
+    for k in range(start, len(d.layers)):  # small-loop(the records one call added)
+        d.layers[k].module = m
+
+
+def seq_add_module(mut d: SeqDesc, w: List[Float64]) raises:
+    """`seq_add_form` of one caller's layer (a layer method, a declaration, Sequential(*layers)'s item): its records
+    one module (lane w677). Once per added layer."""
+    var start = len(d.layers)
+    seq_add_form(d, w)
+    seq_module_close(d, start)
 
 
 def seq_simple(mut d: SeqDesc, code: Int, a0: Int, a1: Int, f: Float64) -> Int:
@@ -152,11 +197,14 @@ def seq_recurrent_stack(mut d: SeqDesc, code: Int, hidden: Int, cell: Int, stack
         var fin = 1 if (final and top) else 0
         var fwd_args: List[Int] = [hidden, cell, 0, fin, projection, 0]
         var fwd = seq_append(d, code, hidden, cell, 0.0, fwd_args)
+        # lane w677: PyTorch's names of layer l's tensors (weight_ih_l<l>, ..., weight_ih_l<l>_reverse)
+        d.layers[fwd].suffix = "_l" + String(l)
         var last = fwd
         if both:
             _ = seq_simple(d, SEQ_BRANCH, entry, 0, 0.0)
             var rev_args: List[Int] = [hidden, cell, 1, fin, projection, 0]
             var rev = seq_append(d, code, hidden, cell, 0.0, rev_args)
+            d.layers[rev].suffix = "_l" + String(l) + "_reverse"
             var cat: List[Int] = [fwd, rev, -2, -2, -2, -2]
             last = seq_append(d, SEQ_CONCAT, fwd, rev, 0.0 if fin == 1 else 1.0, cat)
         if not top and p > 0.0:
@@ -220,7 +268,38 @@ def _ffn(mut d: SeqDesc, dm: Int, dff: Int, gelu: Bool, p: Float64):
 
 def seq_transformer_layer(mut d: SeqDesc, w: List[Float64]):
     """transformer_encoder_layer / transformer_decoder_layer (the door :1863-1941) from their admitted words (module
-    note); the records of PyTorch's TransformerEncoderLayer / TransformerDecoderLayer, module for module."""
+    note); the records of PyTorch's TransformerEncoderLayer / TransformerDecoderLayer, module for module, each record
+    with a tensor named as PyTorch's submodule (lane w677, `_transformer_paths`)."""
+    var start = len(d.layers)
+    _transformer_records(d, w)
+    _transformer_paths(d, start)
+
+
+def _transformer_paths(mut d: SeqDesc, start: Int):
+    """PyTorch's submodule names of a transformer layer's records from `start` (lane w677, state_dict's keys;
+    torch/nn/modules/transformer.py TransformerEncoderLayer / TransformerDecoderLayer __init__): the attentions in
+    the order they appear are self_attn then multihead_attn (the decoder's cross attention), the two linears linear1
+    and linear2, the layer norms norm1, norm2 (and norm3); the order of appearance is the same with norm_first True
+    or False (norm1 belongs to the self attention, norm2 to the cross attention or the feed-forward block). Once per
+    added layer, over its own records."""
+    var attn = 0
+    var lin = 0
+    var norm = 0
+    for k in range(start, len(d.layers)):  # small-loop(the dozen records of one transformer layer)
+        var code = d.layers[k].code
+        if code == SEQ_MHA:
+            d.layers[k].path = String(".self_attn") if attn == 0 else String(".multihead_attn")
+            attn += 1
+        elif code == SEQ_LINEAR:
+            lin += 1
+            d.layers[k].path = ".linear" + String(lin)
+        elif code == SEQ_LAYER_NORM:
+            norm += 1
+            d.layers[k].path = ".norm" + String(norm)
+
+
+def _transformer_records(mut d: SeqDesc, w: List[Float64]):
+    """The records of seq_transformer_layer (the body it had before lane w677)."""
     var decoder = Int(w[0]) == SEQ_FORM_DECODER
     var dm = Int(w[1])
     var heads = Int(w[2])

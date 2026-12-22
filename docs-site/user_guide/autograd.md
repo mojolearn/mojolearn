@@ -480,14 +480,18 @@ counts on their first axis; minibatches preserve the remaining dimensions.
 
 `load_state_dict` loads weights trained in PyTorch or published as a Hugging Face safetensors
 checkpoint into a `Sequential` model. Pass a PyTorch `state_dict()` (tensors on the CPU, or NumPy
-arrays), or the path of a `.safetensors` file or of a checkpoint directory. Each layer with parameters
-takes `<index>.weight` and `<index>.bias`, the names a `torch.nn.Sequential` of the same layers uses
-(activations count as layers). Use `names={0: "fc1", 2: "fc2"}` and `prefix="model."` for tensors named
-another way. Weights keep PyTorch's layouts: a `linear` weight is `(out_features, in_features)`, a
-`conv2d` weight `(out_channels, in_channels, kernel_size, kernel_size)`. float16, bfloat16, float32 and
-float64 tensors are converted to float32 on the device. A missing tensor, a tensor of the wrong shape,
-and (unless `strict=False`) a tensor the model does not use raise an error that names it. After
-loading, `predict` uses the weights, and the next `fit` starts from them.
+arrays), or the path of a `.safetensors` file or of a checkpoint directory. The keys are the ones
+`state_dict()` gives and a `torch.nn.Sequential` of the same modules uses: `<index>.weight` and
+`<index>.bias` (activations count as modules), a batch norm's `running_mean`, `running_var` and
+`num_batches_tracked`, an LSTM's `weight_ih_l0` ... `bias_hh_l1_reverse`, a `MultiheadAttention`'s
+`in_proj_weight`, `in_proj_bias`, `out_proj.weight` and `out_proj.bias`. Use `names={0: "fc1", 2: "fc2"}` and
+`prefix="model."` for tensors named another way. Weights keep PyTorch's layouts: a `linear` weight is
+`(out_features, in_features)`, a `conv2d` weight `(out_channels, in_channels, kernel_size, kernel_size)`.
+float16, bfloat16, float32 and float64 tensors are converted to float32. With `strict=True` (the default) a
+missing key, an unexpected key or a tensor of the wrong shape raises `RuntimeError` in PyTorch's words, and
+nothing is loaded; with `strict=False` the keys the mapping does not give keep the model's values. As in
+PyTorch, `load_state_dict` returns `(missing_keys, unexpected_keys)`. After loading, `predict` uses the
+weights, and the next `fit` starts from them.
 
 In a session, `load_weights` writes named tensors into tensors you made with `tensor`. `linear` takes
 PyTorch's `(out_features, in_features)` weight, as `torch.nn.functional.linear` does, so a PyTorch linear
@@ -507,7 +511,8 @@ state = {"0.weight": rng.standard_normal((16, 4), dtype=np.float32),
          "2.bias": np.zeros(2, dtype=np.float32)}
 X_new = rng.standard_normal((32, 4), dtype=np.float32)
 
-imported = mojolearn.Sequential().linear(16).relu().linear(2).load_state_dict(state)
+imported = mojolearn.Sequential().linear(16).relu().linear(2)
+missing, unexpected = imported.load_state_dict(state)  # both empty: every key matched
 logits = imported.predict(X_new)
 
 # the same weights in a session

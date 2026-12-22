@@ -1,0 +1,132 @@
+{
+ "source": "lane w677 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6, finding 8 of part (b)): Sequential.state_dict() in PyTorch's keys, order and shapes and load_state_dict(state_dict, strict=True, assign=False) in PyTorch's semantics and words. THE KEYS, ORDER AND SHAPES are worked from PyTorch 2.14.1's source (read, never run): torch/nn/modules/module.py state_dict (per module its parameters, then its buffers, then its submodules, in registration order; nn.Sequential's submodules named '0', '1', ...), linear.py Linear (weight (out_features, in_features), bias), batchnorm.py _NormBase (weight, bias, then the buffers running_mean, running_var, num_batches_tracked, an int64 scalar 0 at construction), rnn.py RNNBase (weight_ih_l0 (4 hidden, input), weight_hh_l0 (4 hidden, hidden), bias_ih_l0, bias_hh_l0 (4 hidden,)), activation.py MultiheadAttention (in_proj_weight (3 E, E), in_proj_bias (3 E,), then the submodule out_proj's weight (E, E) and bias (E,)). The model of the first case is torch's nn.Sequential(nn.Linear(2, 4), nn.BatchNorm1d(3), nn.LSTM(4, 4, batch_first=True), nn.MultiheadAttention(4, 2, batch_first=True), nn.Flatten(), nn.Linear(12, 1)) over (3, 2) samples. THE WORDS are torch/nn/modules/module.py load_state_dict's ('Error(s) in loading state_dict for Sequential:' then '\\n\\t' and each message: 'Missing key(s) in state_dict: \"k\". ', 'Unexpected key(s) in state_dict: \"k\". ', 'size mismatch for k: copying a param with shape ... from checkpoint, the shape in current model is ....'), the shapes written as Python tuples where torch writes torch.Size([...]). THE COUNT: num_batches_tracked is FS_STEP, the batches a training state ran (autograd/model.mojo: two train_step calls are two batches).",
+ "cases": [
+  {"name": "w677_state_dict_torch_keys",
+   "fixture": "Sequential(input_shape=(3, 2)): linear(4), batch_norm1d(3), lstm(4, batch_first=True), multihead_attention(4, 2, batch_first=True), flatten, linear(1); state_dict() before a fit (the input size is known: PyTorch's modules hold their tensors from construction) answers torch's keys with torch's shapes, num_batches_tracked an int64 0, and none of the old names (2.weight_ih, 3.in_proj_weight's old order is judged below); load_state_dict(strict=False) of a mapping holding only 'extra' answers every key but the count as missing_keys IN STATE_DICT ORDER (torch's order: 1.running_var before 2.weight_ih_l0; 3.in_proj_bias before 3.out_proj.weight) and ['extra'] as unexpected_keys, and loads nothing new.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [3, 2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 4}]},
+     {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 3}]},
+     {"method": "lstm", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+     {"method": "multihead_attention", "values": [{"key": "embed_dim", "kind": "int", "integer": 4}, {"key": "num_heads", "kind": "int", "integer": 2}, {"key": "batch_first", "kind": "bool", "integer": 1}]},
+     {"method": "flatten", "values": []},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "state_dict", "expect": [
+       {"of": "0.weight", "dtype": "F32", "shape": [4, 2]}, {"of": "0.bias", "dtype": "F32", "shape": [4]},
+       {"of": "1.weight", "dtype": "F32", "shape": [3]}, {"of": "1.bias", "dtype": "F32", "shape": [3]},
+       {"of": "1.running_mean", "dtype": "F32", "shape": [3], "values": [0.0, 0.0, 0.0]},
+       {"of": "1.running_var", "dtype": "F32", "shape": [3], "values": [1.0, 1.0, 1.0]},
+       {"of": "1.num_batches_tracked", "dtype": "I64", "shape": [], "values": [0]},
+       {"of": "2.weight_ih_l0", "dtype": "F32", "shape": [16, 4]}, {"of": "2.weight_hh_l0", "dtype": "F32", "shape": [16, 4]},
+       {"of": "2.bias_ih_l0", "dtype": "F32", "shape": [16]}, {"of": "2.bias_hh_l0", "dtype": "F32", "shape": [16]},
+       {"of": "3.in_proj_weight", "dtype": "F32", "shape": [12, 4]}, {"of": "3.in_proj_bias", "dtype": "F32", "shape": [12]},
+       {"of": "3.out_proj.weight", "dtype": "F32", "shape": [4, 4]}, {"of": "3.out_proj.bias", "dtype": "F32", "shape": [4]},
+       {"of": "5.weight", "dtype": "F32", "shape": [1, 12]}, {"of": "5.bias", "dtype": "F32", "shape": [1]},
+       {"of": "2.weight_ih", "absent": true}, {"of": "2.bias_hh", "absent": true}]},
+     {"method": "load_state_dict", "values": [{"key": "strict", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "extra", "dtype": "F32", "shape": [1], "data": [1.0]}],
+      "expect": [
+        {"of": "missing_keys", "contains": "0.weight\n0.bias\n1.weight\n1.bias\n1.running_mean\n1.running_var\n2.weight_ih_l0\n2.weight_hh_l0\n2.bias_ih_l0\n2.bias_hh_l0\n3.in_proj_weight\n3.in_proj_bias\n3.out_proj.weight\n3.out_proj.bias\n5.weight\n5.bias\n"},
+        {"of": "missing_keys", "not_contains": "num_batches_tracked"},
+        {"of": "unexpected_keys", "text": "extra"}]}
+   ]},
+  {"name": "w677_num_batches_tracked_two_batches",
+   "fixture": "Sequential(input_shape=(2, 3)): batch_norm1d(2), flatten, linear(1), configure(nn.MSELoss(), optim.SGD(lr=0.1)); two train_step calls of one batch each (X (2, 2, 3), y (2, 1)): PyTorch's BatchNorm1d counts one batch per training forward, so num_batches_tracked is 2 (int64), as torch's after two optimizer steps of one batch each.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2, 3]}],
+   "calls": [
+     {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 2}]},
+     {"method": "flatten", "values": []},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+     {"method": "state_dict", "expect": [{"of": "0.num_batches_tracked", "dtype": "I64", "shape": [], "values": [1]}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+     {"method": "state_dict", "expect": [{"of": "0.num_batches_tracked", "dtype": "I64", "shape": [], "values": [2]}]},
+     {"method": "parameters", "expect": [{"of": "0.weight", "dtype": "F32", "shape": [2]}, {"of": "0.running_mean", "absent": true}, {"of": "0.num_batches_tracked", "absent": true}]}
+   ]},
+  {"name": "w677_load_state_dict_strict_false_keeps",
+   "fixture": "Sequential(input_shape=(2,)): linear(1). load_state_dict of torch's {'0.weight': [[1, 2]], '0.bias': [3]} (strict, every key matched: both lists empty), then load_state_dict({'0.bias': [5]}, strict=False): torch copies the keys it is given and keeps the rest, answering missing_keys ['0.weight'], unexpected_keys []; state_dict then holds 0.weight [1, 2] and 0.bias [5], exactly.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}],
+      "expect": [{"of": "missing_keys", "text": ""}, {"of": "unexpected_keys", "text": ""}]},
+     {"method": "load_state_dict", "values": [{"key": "strict", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "0.bias", "dtype": "F32", "shape": [1], "data": [5.0]}],
+      "expect": [{"of": "missing_keys", "text": "0.weight"}, {"of": "unexpected_keys", "text": ""}]},
+     {"method": "state_dict", "expect": [{"of": "0.weight", "values": [1.0, 2.0]}, {"of": "0.bias", "values": [5.0]}]}
+   ]},
+  {"name": "w677_load_state_dict_missing_refused",
+   "fixture": "Sequential(input_shape=(2,)): linear(1) given {'0.weight': [[1, 2]]} with strict=True: torch's words, the missing key quoted, the message ending '. '.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}],
+      "refusal": {"text": "RuntimeError: Error(s) in loading state_dict for Sequential:\n\tMissing key(s) in state_dict: \"0.bias\". "}}
+   ]},
+  {"name": "w677_load_state_dict_unexpected_refused",
+   "fixture": "Sequential(input_shape=(2,)): linear(1) given its two tensors and 'x' with strict=True: torch's words for the unexpected key.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}, {"key": "x", "dtype": "F32", "shape": [1], "data": [0.0]}],
+      "refusal": {"text": "RuntimeError: Error(s) in loading state_dict for Sequential:\n\tUnexpected key(s) in state_dict: \"x\". "}}
+   ]},
+  {"name": "w677_load_state_dict_size_mismatch_refused",
+   "fixture": "Sequential(input_shape=(2,)): linear(1) given a (2, 1) 0.weight (the transpose of torch's (out, in) = (1, 2)): torch's size mismatch words, the shapes as tuples.",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 1], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}],
+      "refusal": {"text": "RuntimeError: Error(s) in loading state_dict for Sequential:\n\tsize mismatch for 0.weight: copying a param with shape (2, 1) from checkpoint, the shape in current model is (1, 2)."}}
+   ]},
+  {"name": "w677_load_state_dict_assign_refused",
+   "fixture": "Sequential(input_shape=(2,)): linear(1), load_state_dict(state, assign=True): refused in words naming .to(dtype=) (the tensors are copied into the model's own storage, PyTorch's assign=False).",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2]}],
+   "calls": [
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "values": [{"key": "assign", "kind": "bool", "integer": 1}],
+      "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}],
+      "refusal": {"text": "ValueError: load_state_dict(assign=True) is not supported: the tensors are copied into the model's own parameters in its dtype, as PyTorch's assign=False copies them; convert the model with .to(dtype=) first for another dtype"}}
+   ]},
+  {"name": "w677a_num_batches_tracked_counts_loss_and_grads",
+   "fixture": "Lane w677a. Sequential(input_shape=(2, 3)): batch_norm1d(2), flatten, linear(1), configure(nn.MSELoss(), optim.SGD(lr=0.1)); one train_step, then one loss_and_grads of the same batch: PyTorch's BatchNorm1d adds 1 to num_batches_tracked at each training-mode forward (torch/nn/modules/batchnorm.py _BatchNorm.forward: `self.num_batches_tracked.add_(1)` when self.training and track_running_stats), and loss_and_grads is one such forward with no optimizer step: 2 (the batch counter alone said 1).",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2, 3]}],
+   "calls": [
+     {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 2}]},
+     {"method": "flatten", "values": []},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"make": {"estimator": "MSELoss", "construct": []}, "as": "$loss"},
+     {"make": {"estimator": "SGD", "construct": [{"param": "lr", "kind": "float", "value": 0.1}]}, "as": "$opt"},
+     {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+     {"method": "train_step", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+     {"method": "loss_and_grads", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 3], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 2.0, 1.0, 0.0, 0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]},
+     {"method": "state_dict", "expect": [{"of": "0.num_batches_tracked", "dtype": "I64", "shape": [], "values": [2]}]}
+   ]},
+  {"name": "w677a_load_state_dict_reads_num_batches_tracked",
+   "fixture": "Lane w677a. Sequential(input_shape=(2, 3)): batch_norm1d(2), flatten, linear(1) before a fit; load_state_dict({'0.num_batches_tracked': [7]} (int64, one element: torch's load takes a one-element 1-d tensor into its 0-d buffer, module.py _load_from_state_dict), strict=False): state_dict then answers 0.num_batches_tracked 7 as an int64 scalar (PyTorch copies the value given).",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2, 3]}],
+   "calls": [
+     {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 2}]},
+     {"method": "flatten", "values": []},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "values": [{"key": "strict", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "0.num_batches_tracked", "dtype": "I64", "shape": [1], "data": [7]}],
+      "expect": [{"of": "unexpected_keys", "text": ""}]},
+     {"method": "state_dict", "expect": [{"of": "0.num_batches_tracked", "dtype": "I64", "shape": [], "values": [7]}]}
+   ]},
+  {"name": "w677a_load_state_dict_count_size_mismatch_refused",
+   "fixture": "Lane w677a. The model above given a two-element 0.num_batches_tracked with strict=False: PyTorch's words for a size mismatch of a 0-d buffer (module.py: only a one-element 1-d tensor is taken into it), listed with the other problems in one RuntimeError, shapes as tuples ((2,) and ()).",
+   "estimator": "Sequential", "construct": [{"param": "input_shape", "kind": "integers", "value": [2, 3]}],
+   "calls": [
+     {"method": "batch_norm1d", "values": [{"key": "num_features", "kind": "int", "integer": 2}]},
+     {"method": "flatten", "values": []},
+     {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+     {"method": "load_state_dict", "values": [{"key": "strict", "kind": "bool", "integer": 0}],
+      "arrays": [{"key": "0.num_batches_tracked", "dtype": "I64", "shape": [2], "data": [7, 8]}],
+      "refusal": {"text": "RuntimeError: Error(s) in loading state_dict for Sequential:\n\tsize mismatch for 0.num_batches_tracked: copying a param with shape (2,) from checkpoint, the shape in current model is ()."}}
+   ]}
+ ]
+}

@@ -102,6 +102,8 @@ from core.member_schema_types import (
 )
 from transformer.safetensors_core import (
     StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close,
+    StCheckpoint,  # lane w677: load_state_dict keeps the file open while it matches the names
+    ST_F32,  # lane w677a: a file's weight must be read as float32 words (its num_batches_tracked an int64)
 )
 from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.cluster_member_words import member_words_take_text
@@ -193,6 +195,8 @@ from autograd.sequential_compile_words import (  # lane untangle3: the words lea
 )
 from autograd.model import FS_EPOCH, LAYER_SOFTMAX, LAYER_SIGMOID
 from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkpoint_wide_read
+# lane w677a (record version 6): each record's state_dict module index and num_batches_tracked, saved and read back
+from autograd.model_checkpoint import model_checkpoint_modules_append
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
@@ -207,6 +211,12 @@ from sequence.module_params_words import (
 # lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
+# lane w677 (S6): state_dict's PyTorch names, order and shapes (the plan, `_key_plan`)
+from autograd.weight_import import WI_LAYOUT_TORCH, WI_MAX_SLOTS, wi_shape_str
+from core.result_array import RESULT_DTYPE_TEXT
+from autograd.model import ModelSpec, SPEC2_ARGS
+from autograd.model_blocks import LAYER_RECURRENT, LAYER_PROJECTED_LSTM
+from autograd.nn_attention import LAYER_NN_MHA, NN_MHA_BIAS, nn_mha_kdim
 # lane w600a: the copies parameters() hands out, recognised by an optimizer's bind in every language (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_note, param_copy_forget
 from core.sequential_checkpoint_run import _quote
@@ -219,7 +229,11 @@ from sequence.sequential_member_args import (
     SEQ_DTYPE_BF16,
 )
 from autograd.sequential_describe import (
-    SeqDesc, SeqLayer, seq_add_form, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    SeqDesc, SeqLayer, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    # lane w677 (S6): the records one call adds are one module (state_dict's keys; seq_add_form is called through it)
+    seq_add_module, seq_module_close,
+    # lane w677a: the one rule for "a layer takes its size from the sample's shape" (was a copy of its loop, twice)
+    seq_needs_shape,
     SEQ_UNET_OUTPUT_MARK,
     # lane w640 (S4): the declared input sizes checked when the program is built
     seq_check_declared,
@@ -233,6 +247,8 @@ from autograd.sequential_admit import (
     SEQ_MHA_MEMORY_UNSET, SEQ_LINEAR, SEQ_LAYER_NORM, SEQ_CONV2D, SEQ_CONV1D, seq_query_bare_code, SEQ_CONV3D,
     # lane w640 (S4): Sequential(*layers)'s words
     SEQ_NEW_LAYERS_AT, SEQ_NEW_LAYER_WORDS,
+    # lane w677 (S6): the first layer's declared size, read by state_dict before a fit
+    SEQ_DECL_SIZE_IN_FEATURES, SEQ_DECL_SIZE_NORMALIZED,
 )
 from autograd.sequential_compile_words import (  # lane untangle3: the words leaf (the admission is the schema hook's)
     SEQ_COMPILE_WORDS, SEQ_C_LOSS, SEQ_C_REDUCTION, SEQ_C_OPT, SEQ_C_FLAGS, SEQ_C_SCHED, SEQ_C_STEP_SIZE,
@@ -379,6 +395,13 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     # lane w640 (S6): PyTorch's module mode (train() / eval()), read by `forward` only: True runs it in training mode
     # (dropout on, batch norms on batch statistics), False as predict does; fit, train_step and predict keep their own
     var training: Bool
+    # lane w677 (S6): num_batches_tracked a load_state_dict gave each record (or a new training state kept from the
+    # last, `_bn_restart`), one word per record (empty: all 0); state_dict answers it plus the batches trained since
+    var bn_base: List[Int]
+    # lane w677a: the training forwards the held state's batch counter (FS_STEP) does not count, one word for the whole
+    # model: +1 a loss_and_grads (a training forward, no step), -1 an apply_gradients (a step, no forward); written
+    # once per such call, never per layer or batch; folded into bn_base when a new training state starts
+    var bn_shift: Int
     var params: List[Float32]
     var moment: List[Float32]
     var variance: List[Float32]
@@ -478,6 +501,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.pg_words = List[Float64]()
         self.has_params = False
         self.training = True
+        self.bn_base = List[Int]()
+        self.bn_shift = 0
         self.params = List[Float32]()
         self.moment = List[Float32]()
         self.variance = List[Float32]()
@@ -555,8 +580,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out; V4 (merge with lane seq-dtypes): the wide model's
 # fields as well; V5 (lane audit-wide): the wide session's token and the kept wide plan and compile words (a slot
-# layout change takes a new name and version together); V6 (rt4r2-walk): fit_form
-comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV7", 7, "Sequential", _CHUNK, _INDEX_SPAN]
+# layout change takes a new name and version together); V6 (rt4r2-walk): fit_form; V8 (lane w677, S6; audit w677a: bn_shift): bn_base, and the
+# description's records' module / path / suffix (autograd/sequential_describe.mojo SeqLayer); with them the layout
+# changes lanes w640 / w640b made without a bump (SeqDesc's declared / layout / layout_by, the slot's training word)
+comptime _STORE = MemberStore[SeqMemberSlot, "MojolearnSequentialMemberStoreV8", 8, "Sequential", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -940,7 +967,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
                     + " packed no words")
             _ = seq_append(slot[].desc, code, 0, 0, 0.0, List[Int](length=6, fill=0))
         else:
-            seq_add_form(slot[].desc, words)
+            seq_add_module(slot[].desc, words)  # lane w677: the layer's records are one module (state_dict's index)
         _changed(slot)
         return
     if query == SEQ_QUERY_LAYERS:
@@ -1278,6 +1305,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         slot[].epochs_run = n_iter
         slot[].best_epoch = -1
         slot[].val_curve = List[Float32]()
+    if not resume:
+        _bn_restart(slot, warm)  # lane w677: num_batches_tracked of the new training state (one compare a fit)
     _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, n_iter, d, n_out, sample^, ranked, loss,
             target, batch, shuffle, y_1d)
     slot[].classes = classes^
@@ -1666,6 +1695,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         slot[].epochs_run = n_iter
         slot[].best_epoch = -1
         slot[].val_curve = List[Float32]()
+    if not resume:
+        _bn_restart(slot, warm)  # lane w677: num_batches_tracked of the new training state (one compare a fit)
     _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, n_iter, d, n_out, sample^, ranked, loss,
             target, src[].spec.batch, src[].spec.shuffle, target == 0 and n_out == 1)
     if n_classes > 0:
@@ -2097,6 +2128,7 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             # (warm: params_ was trained in place)
             slot[].moment = moment^
             slot[].variance = variance^
+            _bn_restart(slot, has_params)  # lane w677: num_batches_tracked of the new training state
             slot[].fit_state = fit_state^
             slot[].third = third^
             # a new training state: its curve and epoch count start empty (a step ends no epoch)
@@ -2134,6 +2166,12 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].session_count = n_params
             slot[].session_devices = plan_words.devices.copy()  # lane driver-gaps
             slot[].session_shards = plan_words.shards
+    # lane w677a: num_batches_tracked counts training forwards (`_tracked`): loss_and_grads ran one that the batch
+    # counter does not count, apply_gradients counted a step that ran none (one Int write per such call)
+    if part == STEP_PART_GRADS:
+        slot[].bn_shift += 1
+    elif apply:
+        slot[].bn_shift -= 1
     if apply:
         return
     if stacked:
@@ -2310,16 +2348,309 @@ def _predict_labels(slot: _SlotP, call: _CallP) raises:
 # ---------------------------------------------------------------- weights (bindings/sequential_weights_pack.mojo)
 
 
-struct _Request(Copyable, Movable):
-    """One tensor load_state_dict reads: the layer, its slot and its name."""
+# THE STATE DICT (lane w677, docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md S6): the keys, order and shapes PyTorch's
+# nn.Sequential gives the same modules (torch/nn/modules/module.py state_dict: a module's parameters, then its
+# persistent buffers, then its submodules, in registration order). A tensor's key is its record's module index
+# (SeqLayer.module: PyTorch's Sequential index; or its `names=` rename), the record's path inside the module
+# (SeqLayer.path: ".self_attn", ".layers.0.linear1", ...), the tensor's own name (block_param_names; a linear, layer
+# norm or convolution's weight and bias) and a recurrent record's "_l<k>" / "_l<k>_reverse" (SeqLayer.suffix; layer 0
+# when it has none). The order is the records' but where PyTorch registers otherwise: in a transformer layer
+# self_attn, multihead_attn, linear1, linear2, norm1, norm2, norm3 (`_path_rank`); in a MultiheadAttention
+# in_proj_weight (q_proj_weight, k_proj_weight, v_proj_weight when kdim is not embed_dim), in_proj_bias,
+# out_proj.weight, out_proj.bias, the biases absent without bias (`_torch_slots`); a normalization's
+# num_batches_tracked after its running_var (an int64 scalar: `_tracked`). The plan is made once per call from the
+# description (a driver loop over the records, a few compares each); nothing a fit, step or predict reads.
+
+comptime _SLOT_TRACKED = -1
+comptime _PART_WHOLE = -1
+comptime _ORDER_INDEX_MASK = (1 << 36) - 1
+
+
+struct _Key(Copyable, Movable):
+    """One state_dict entry: the record `layer`, its tensor `slot` (params_ order, the export's and the import's
+    (layer, slot); _SLOT_TRACKED a normalization's num_batches_tracked), `part` 0 / 1 / 2 the q / k / v projection of
+    a cross attention's in_proj (_PART_WHOLE otherwise), its key, its PyTorch shape and `at` the params_ offset of the
+    slot's first word (the export keeps every tensor at its params_ offset)."""
     var layer: Int
     var slot: Int
+    var part: Int
     var name: String
+    var dims: List[Int]
+    var at: Int
 
-    def __init__(out self, layer: Int, slot: Int, var name: String):
+    def __init__(out self, layer: Int, slot: Int, part: Int, var name: String, var dims: List[Int], at: Int):
         self.layer = layer
         self.slot = slot
+        self.part = part
         self.name = name^
+        self.dims = dims^
+        self.at = at
+
+    def size(self) -> Int:
+        var n = 1
+        for k in range(len(self.dims)):  # small-loop(the tensor's rank)
+            n *= self.dims[k]
+        return n
+
+
+def _path_rank(path: String) -> Int:
+    """The place PyTorch registers a transformer layer's submodule in (torch/nn/modules/transformer.py
+    TransformerEncoderLayer / TransformerDecoderLayer __init__: self_attn, multihead_attn, linear1, linear2, norm1,
+    norm2, norm3), from the last part of a record's path; 0 for every other record (its own place)."""
+    var dot = path.rfind(".")
+    if dot < 0:
+        return 0
+    var last = String(path[byte = dot + 1 :])  # (lane w677a: the byte= slice the compiled tree uses)
+    if last == "self_attn":
+        return 1
+    if last == "multihead_attn":
+        return 2
+    if last == "linear1":
+        return 3
+    if last == "linear2":
+        return 4
+    if last == "norm1":
+        return 5
+    if last == "norm2":
+        return 6
+    if last == "norm3":
+        return 7
+    return 0
+
+
+def _cross_split(spec: ModelSpec, i: Int) -> Bool:
+    """Whether record i is a MultiheadAttention whose kdim is not its embed_dim: PyTorch keeps q_proj_weight,
+    k_proj_weight and v_proj_weight apart then (its _qkv_same_embed_dim False), where params_ holds one in_proj."""
+    return spec.kinds[i] == LAYER_NN_MHA and nn_mha_kdim(spec.xargs, i) != spec.in_shape[i].d[1]
+
+
+def _torch_slots(spec: ModelSpec, i: Int, n: Int) -> List[Int]:
+    """Record i's tensor slots in PyTorch's order: a MultiheadAttention's in_proj, in_proj_bias, out_proj.weight,
+    out_proj.bias (params_ holds in_proj, out_proj.weight, then the biases), without its biases when bias=False (PyTorch
+    registers none; params_ keeps them at zero); every other record's in params_ order."""
+    var order = List[Int](capacity=n)
+    if spec.kinds[i] == LAYER_NN_MHA and n == 4:
+        order.append(0)
+        if (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0:
+            order.append(2)
+            order.append(1)
+            order.append(3)
+        else:
+            order.append(1)
+        return order^
+    for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
+        order.append(s)
+    return order^
+
+
+def _record_suffix(layer: SeqLayer, code: Int) -> String:
+    """What follows a record's tensor names: a stacked recurrent record's own "_l<k>" / "_l<k>_reverse", layer 0's for
+    a recurrent record without one (a one-layer LSTM, GRU or RNN), "" for every other record."""
+    if layer.suffix.byte_length() > 0:
+        return layer.suffix.copy()
+    if code == LAYER_RECURRENT or code == LAYER_PROJECTED_LSTM:
+        return String("_l0_reverse") if layer.args[2] == 1 else String("_l0")
+    return String("")
+
+
+def _checkpoint_names(slot: _SlotP, mut ck: Checkpoint) raises -> Bool:
+    """A saved checkpoint's tensor names made the model's state_dict keys (lane w677, S6), so a model read back from
+    the file keeps its modules' names (`_restore_names`): every params_ slot in the layout's order (the records', each
+    record's slots), a MultiheadAttention's whole in_proj and zero biases under their own names. True when written;
+    the builder's `l<i>` names are kept (False) when the description and the layout disagree in count (lane w677a:
+    the records are read by the program's layer index, so a count that differs is refused before any is read, not
+    read past the description's end). Once per save."""
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    if spec.n_layers() != len(slot[].desc.layers):
+        return False
+    var names = List[String]()
+    for i in range(spec.n_layers()):  # driver-loop: over the records (model structure, once per save)
+        var n = _slots(spec, i)
+        if n == 0:
+            continue
+        ref layer = slot[].desc.layers[i]
+        var tensor = _layer_tensor_names(layer)
+        if len(tensor) != n:
+            return False
+        var stem = String(layer.module) + layer.path
+        var suffix = _record_suffix(layer, spec.kinds[i])
+        for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
+            names.append(stem + tensor[s] + suffix)
+    if len(names) != len(ck.names):
+        return False
+    ck.names = names^
+    return True
+
+
+def _restore_names(mut desc: SeqDesc, names: List[String], modules: List[Int]):
+    """The records' module, path and suffix of a loaded checkpoint (lane w677; audit w677a: STORED, never guessed):
+    every record's module index from the file's modules record (record version 6, `_checkpoint`), records without
+    tensors included (a bidirectional or stacked recurrent layer's branch and concat, a container's joins: the
+    neighbours' names guessed them before, and a trailing concat took the next module's index, so the next layer added
+    after the load was named one too high); each record with tensors its path and suffix from its first tensor's
+    state_dict key, which is that module index, the path, the tensor's name and the suffix (`_checkpoint_names`). A
+    file without the modules record (written by no Sequential save) leaves every record its own module, as
+    seq_append made them. Once per load."""
+    var n = len(desc.layers)
+    if len(modules) != n:
+        return
+    for i in range(n):  # driver-loop: over the records (model structure, once per load)
+        desc.layers[i].module = modules[i]
+    var j = 0
+    for i in range(n):  # driver-loop: over the records (model structure, once per load)
+        var tensor = _layer_tensor_names(desc.layers[i])
+        if len(tensor) == 0:
+            continue
+        if j >= len(names):
+            return
+        var held = names[j].copy()
+        j += len(tensor)
+        var stem = String(modules[i])
+        if not held.startswith(stem):
+            continue  # the builder's `l<i>` name: no path, no suffix
+        var rest = String(held[byte = stem.byte_length() :])
+        var at = rest.find(tensor[0])
+        if at < 0 or (at > 0 and not rest.startswith(".")):
+            continue
+        desc.layers[i].path = String(rest[byte = 0 : at])
+        desc.layers[i].suffix = String(rest[byte = at + tensor[0].byte_length() :])
+
+
+def _order_word(group: Int, rank: Int, index: Int) -> Int:
+    """The sort word of a plan entry: its group's first place, its rank in the group, its place in the records."""
+    return (group << 40) | (rank << 36) | index
+
+
+def _key_plan(slot: _SlotP, spec: ModelSpec, lead: String, renamed: Dict[Int, String]) raises -> List[_Key]:
+    """The state_dict entries in PyTorch's order (module note above): `lead` in front of every key (named_parameters'
+    "prefix."; load_state_dict's prefix), `renamed` load_state_dict's names= ({module index: name}). A driver loop over
+    the records and their few tensors, then an insertion sort that is linear but for a transformer layer's records."""
+    var keys = List[_Key]()
+    var order = List[Int]()
+    var groups = Dict[String, Int]()
+    for i in range(spec.n_layers()):  # driver-loop: over the records (model structure, once per call)
+        var n = _slots(spec, i)
+        if n == 0:
+            continue
+        ref layer = slot[].desc.layers[i]
+        var names = _layer_tensor_names(layer)
+        if len(names) != n:
+            raise Error("RuntimeError: mojolearn core: Sequential layer " + String(i) + " names " + String(len(names))
+                + " tensors and holds " + String(n))
+        var head = renamed[layer.module] if layer.module in renamed else String(layer.module)
+        var stem = lead + head + layer.path
+        var suffix = _record_suffix(layer, spec.kinds[i])
+        var rank = _path_rank(layer.path)
+        var group = stem.copy()
+        if rank > 0:
+            group = String(stem[byte = 0 : stem.rfind(".")])
+        var place = len(groups)
+        if group in groups:
+            place = groups[group]
+        else:
+            groups[group] = place
+        var slots = _torch_slots(spec, i, n)
+        for q in range(len(slots)):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
+            var s = slots[q]
+            var at = _slot_offset(spec, i, s)
+            if s == 0 and _cross_split(spec, i):
+                var e = spec.in_shape[i].d[1]
+                var kd = nn_mha_kdim(spec.xargs, i)
+                var parts: List[String] = [".q_proj_weight", ".k_proj_weight", ".v_proj_weight"]
+                for part in range(3):  # small-loop(the three projections)
+                    var cols = e if part == 0 else kd
+                    var dims: List[Int] = [e, cols]
+                    keys.append(_Key(i, s, part, stem + parts[part], dims^, at))
+                    order.append(_order_word(place, rank, len(keys) - 1))
+                continue
+            keys.append(_Key(i, s, _PART_WHOLE, stem + names[s] + suffix, _expected(spec, i, s, WI_LAYOUT_TORCH), at))
+            order.append(_order_word(place, rank, len(keys) - 1))
+            if names[s].endswith("running_var"):
+                # PyTorch's _NormBase buffer after running_var (track_running_stats=True: Sequential's batch norms
+                # always, its instance norms when they track)
+                var stats = String(names[s][byte = 0 : names[s].byte_length() - 11])
+                keys.append(_Key(i, _SLOT_TRACKED, _PART_WHOLE, stem + stats + "num_batches_tracked", List[Int](), 0))
+                order.append(_order_word(place, rank, len(keys) - 1))
+    for k in range(1, len(order)):  # driver-loop: over the entries (an insertion sort, once per call)
+        var word = order[k]
+        var j = k - 1
+        while j >= 0 and order[j] > word:  # small-loop(the entries a transformer layer's order moves past)
+            order[j + 1] = order[j]
+            j -= 1
+        order[j + 1] = word
+    var sorted = List[_Key](capacity=len(keys))
+    for k in range(len(order)):  # driver-loop: over the entries
+        sorted.append(keys[order[k] & _ORDER_INDEX_MASK].copy())
+    return sorted^
+
+
+def _is_buffer(key: _Key) -> Bool:
+    """A normalization's running statistics or batch count: PyTorch's buffers, which parameters() and
+    named_parameters() leave out (state_dict holds them)."""
+    return (key.slot == _SLOT_TRACKED or key.name.endswith("running_mean") or key.name.endswith("running_var"))
+
+
+def _trained_batches(slot: _SlotP) -> Int:
+    """The training batches of the held training state (FS_STEP counts batches, autograd/model.mojo: a fit's and a
+    step's, accumulation or not), 0 with none."""
+    if len(slot[].fit_state) == FIT_STATE_WORDS and slot[].fit_state[FS_VALID] == 1:
+        return Int(slot[].fit_state[FS_STEP])
+    return 0
+
+
+def _tracked(slot: _SlotP, layer: Int) -> Int:
+    """num_batches_tracked of record `layer` as PyTorch counts it (+1 per training-mode forward of the module,
+    torch/nn/modules/batchnorm.py _BatchNorm.forward): the count a load_state_dict or a checkpoint gave it (or carried
+    from an earlier training state, `_bn_restart`), plus the batches the held training state trained (FS_STEP: one per
+    batch of a fit, train_step or train_steps, gradient accumulation or not: autograd/model.mojo's `step += 1` after
+    each batch's forward and backward), plus `bn_shift` (lane w677a: a loss_and_grads is a training forward that
+    FS_STEP does not count, an apply_gradients a step FS_STEP counts with no forward). One counter for the model: a
+    Sequential's every batch norm sees every training forward. Read once per state_dict entry (a call, not a loop of
+    the fit)."""
+    var base = slot[].bn_base[layer] if layer < len(slot[].bn_base) else 0
+    return base + _trained_batches(slot) + slot[].bn_shift
+
+
+def _bn_restart(slot: _SlotP, kept: Bool):
+    """A fit or step that starts a new training state (no resume): with the parameters re-initialised (`kept` False)
+    every count starts at 0; with them kept (load_state_dict's weights, a step after a fit) the counts so far are kept
+    in bn_base. Once per such call: a loop over the records only when there is a count to keep."""
+    var shift = slot[].bn_shift
+    slot[].bn_shift = 0
+    if not kept:
+        slot[].bn_base.clear()
+        return
+    var old = _trained_batches(slot) + shift
+    if old == 0:
+        return
+    var n = len(slot[].desc.layers)
+    if len(slot[].bn_base) != n:
+        slot[].bn_base = List[Int](length=n, fill=0)
+    for k in range(n):  # driver-loop: over the records (model structure), once per new training state
+        slot[].bn_base[k] += old
+
+
+def _part_word(e: Int, kd: Int, part: Int, o: Int, j: Int) -> Int:
+    """The params_ word (from the slot's first) of element (o, j) of a cross attention's PyTorch projection `part`:
+    q_proj_weight (E, E) is the transpose of params_' Wq (E in, E out), k_proj_weight and v_proj_weight (E, kdim) the
+    transposes of the two column blocks of params_' [Wk | Wv] (kdim, 2E) (autograd/nn_attention.mojo
+    nn_attention_param_sizes; the export copies this slot as params_ holds it)."""
+    if part == 0:
+        return j * e + o
+    return e * e + j * (2 * e) + (o if part == 1 else e + o)
+
+
+def _part_words(spec: ModelSpec, key: _Key) -> List[Int]:
+    """The params_ words (from the slot's first) of a projection's elements in PyTorch's row-major order. Once per
+    projection of a state_dict or load_state_dict call (a host PACK over its E x kdim words)."""
+    var e = spec.in_shape[key.layer].d[1]
+    var kd = nn_mha_kdim(spec.xargs, key.layer)
+    var cols = key.dims[1]
+    var picks = List[Int](capacity=e * cols)
+    for o in range(e):  # PACK: a projection's words in PyTorch's order (once a call)
+        for j in range(cols):  # PACK: (as above)
+            picks.append(_part_word(e, kd, key.part, o, j))
+    return picks^
 
 
 def _layer_tensor_names(layer: SeqLayer) -> List[String]:
@@ -2339,57 +2670,130 @@ def _layer_tensor_names(layer: SeqLayer) -> List[String]:
 
 def _state_dict(slot: _SlotP, call: _CallP) raises:
     """state_dict / parameters / named_parameters (the door's `sequential_export_weights`): one MODEL_EXPORT_PARAMS
-    transfer of params_ into PyTorch's layouts, then one RESULT field a tensor, named "<layer index>.weight" /
-    ".bias" (a block layer's own names) as `nn.Sequential` names it, shaped as torch shapes it, in layer order.
+    transfer of params_ into PyTorch's layouts, then one RESULT field an entry of the plan (`_key_plan`: PyTorch's
+    keys, order and shapes; lane w677), a normalization's num_batches_tracked an int64 scalar.
     parameters(recurse) / named_parameters(prefix, recurse, remove_duplicate): torch's arguments (`_params_form`)."""
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
-    if not slot[].has_params:
-        raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
-    _fitted_program(slot)
-    var n_params = len(slot[].params)
-    var exported = List[Float32](length=n_params, fill=0.0)
-    var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
-    var count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
-    if count < 0:
-        shapes = List[Int](length=-count, fill=0)
-        count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
-        if count < 0:
-            raise Error("RuntimeError: Sequential state_dict shape result is still too small")
-    var base = 0
+    # lane w677 (S6): before a fit the parameters a fit with the default seed starts from (`_state_program`)
+    var initial = _state_program(slot, "state_dict")
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var lead = String("") if form[1].byte_length() == 0 else form[1] + "."
+    var plan = _key_plan(slot, spec, lead, Dict[Int, String]())
+    var exported = List[Float32](length=max(spec.n_params, 1), fill=0.0)
+    _export_all(slot, call, Int(exported.unsafe_ptr()), initial)
     # lane w600a (S1, every language): parameters() / named_parameters() note their copies' key (the tensors' bytes in
     # order), so an optimizer handed those copies as arrays is refused in words (sequence/param_copy_registry.mojo);
-    # state_dict() notes nothing. One pass over the exported words per such call
-    var noting = call[].block == _Q_PARAMETERS or call[].block == _Q_NAMED_PARAMETERS
+    # state_dict() notes nothing. Lane w677: they yield PyTorch's parameters only (no running statistics, no
+    # num_batches_tracked: buffers)
+    var params_only = call[].block == _Q_PARAMETERS or call[].block == _Q_NAMED_PARAMETERS
     var key = param_copy_key_start()
-    for t in range(count):  # driver-loop: over the model's parameter tensors
-        var layer_at = shapes[base]
-        var which = shapes[base + 1]
-        var off = shapes[base + 2]
-        var rank = shapes[base + 3]
-        var size = 1
-        var dims = List[Int](capacity=rank)
-        for k in range(rank):  # small-loop(rank: the tensor's rank)
-            size *= shapes[base + 4 + k]
-            dims.append(shapes[base + 4 + k])
-        base += 4 + rank
-        if noting:
-            key = param_copy_key_add(key, Int(exported.unsafe_ptr()) + 4 * off, 4 * size)
-        ref layer = slot[].desc.layers[layer_at]
-        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
-        if is_block(layer.code):
-            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
-        if form[1].byte_length() > 0:
-            name = form[1] + "." + name
-        var bytes = List[UInt8](length=4 * size, fill=0)
-        if size > 0:
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
-                          src=_U8P(unsafe_from_address=Int(exported.unsafe_ptr()) + 4 * off), count=4 * size)
-        seq_result_append(call, seq_result_shaped(name^, MEMBER_F32, dims, bytes^))
-    if noting:
+    var count = 0
+    for t in range(len(plan)):  # driver-loop: over the model's state_dict entries
+        ref entry = plan[t]
+        if params_only and _is_buffer(entry):
+            continue
+        if entry.slot == _SLOT_TRACKED:
+            seq_result_append(call, _tracked_field(entry.name.copy(), _tracked(slot, entry.layer)))
+            continue
+        var bytes = _entry_words(spec, entry, Int(exported.unsafe_ptr()), 4)
+        if params_only:
+            key = param_copy_key_add(key, Int(bytes.unsafe_ptr()), 4 * entry.size())
+            count += 1
+        seq_result_append(call, seq_result_shaped(entry.name.copy(), MEMBER_F32, entry.dims, bytes^))
+    if params_only:
         param_copy_note(key, count, Int(slot))  # forgotten when this model is freed (`_sequential_member` FREE)
     _ = exported.unsafe_ptr()
+
+
+def _declared_width(slot: _SlotP) -> Int:
+    """The input width the model's first layer declares (nn.Linear(784, 128)'s in_features, nn.LayerNorm(784)'s
+    normalized_shape), 0 when it declares none or when a layer takes its size from the sample's shape
+    (`seq_needs_shape`: then the width alone sizes nothing). One rule for state_dict before a fit and load_state_dict
+    (lane w677a: each carried its own copy of the shape loop). Once per call, over the declared sizes (a few)."""
+    if seq_needs_shape(slot[].desc):
+        return 0
+    var width = 0
+    for k in range(len(slot[].desc.declared)):  # small-loop(the declared sizes still to check)
+        ref want = slot[].desc.declared[k]
+        if want.layer == 0 and (want.code == SEQ_DECL_SIZE_IN_FEATURES or want.code == SEQ_DECL_SIZE_NORMALIZED):
+            width = want.size
+    return width
+
+
+def _state_program(slot: _SlotP, what: String) raises -> Bool:
+    """The kept program state_dict / load_state_dict read the tensors of; True when the model has no parameters yet.
+    THE ONE RULE (lane w677, S6; audit w677a): a model's parameters before a fit are a function of its description,
+    its input size and the fit's seed, nothing stored: state_dict() before a fit answers the parameters `fit(X, y)`
+    with its default seed (seed=0) starts from, computed on request by the fit's own body (autograd/model.mojo
+    model_init_params, through MODEL_EXPORT_PARAMS' initial form, `_export_all`), on the program the fit builds for
+    that input size (`_program` with input_shape, or the first layer's declared width for a matrix X: fit's own
+    (width, sample, ranked), `_fit` / `_fit_sample`), so the two are the same bits on every column; a float64 /
+    float16 model's are those float32 words converted once, as its fit starts from them (seq_wide.mojo
+    _init_params). A fit with another seed draws its own (PyTorch draws at construction from its global generator; our
+    fit takes the seed). Nothing is kept, so a fit that follows pays nothing and initialises once, and each
+    state_dict() before a fit pays one initialisation (only callers who ask). The model has no parameters of its own
+    until a fit, a step or a load gives them. Built for the fitted inputs, else for input_shape, else for the size
+    the first layer declares when no layer needs the sample's shape (`_declared_width`); otherwise refused in words,
+    as PyTorch's Lazy modules (whose sizes come from the input) hold no tensor before their first forward. Once per
+    call."""
+    if slot[].has_params:
+        _fitted_program(slot)
+        return False
+    if len(slot[].desc.layers) == 0:
+        raise Error("ValueError: " + what + ": the model has no layers")
+    if slot[].desc.has_shape:
+        _program(slot, 0, slot[].desc.shape, True)
+        return True
+    var width = _declared_width(slot)
+    if width == 0:
+        raise Error("ValueError: " + what + ": the model's parameters are made when its input size is known: give "
+            + "Sequential input_shape=, or the first layer's in_features (nn.Linear(in_features, out_features)), or "
+            + "fit it or call load_state_dict first (its layers take their sizes from the input, as PyTorch's Lazy "
+            + "modules do)")
+    var none = List[Int]()
+    _program(slot, width, none, False)
+    return True
+
+
+def _export_all(slot: _SlotP, call: _CallP, dst: Int, initial: Bool) raises:
+    """Every tensor into `dst` (the program's n_params float32 words) in PyTorch's layouts, each at its params_ offset:
+    the model's parameters, or (`initial`) the ones a fit with seed 0 starts from (MODEL_EXPORT_PARAMS' initial form,
+    sequence/model_file_dispatch.mojo). One export call (a second only when the shape words were too few)."""
+    var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
+    var count = _export_once(slot, call, dst, shapes, initial)
+    if count < 0:
+        shapes = List[Int](length=-count, fill=0)
+        count = _export_once(slot, call, dst, shapes, initial)
+        if count < 0:
+            raise Error("RuntimeError: Sequential state_dict shape result is still too small")
+
+
+def _entry_words(spec: ModelSpec, entry: _Key, words: Int, item: Int) -> List[UInt8]:
+    """The bytes of one state_dict entry (`item` bytes a word) from an export laid out as params_ (`words`: the
+    float32 export, or the wide model's own words through `_wide_entry`): the slot's words as they are, or a cross
+    attention's projection gathered into PyTorch's order (`_part_words`). Once per entry of a call."""
+    var size = entry.size()
+    var bytes = List[UInt8](length=max(item * size, 1), fill=0)
+    if entry.part == _PART_WHOLE:
+        if size > 0:
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr())),
+                          src=_U8P(unsafe_from_address=words + item * entry.at), count=item * size)
+        return bytes^
+    var picks = _part_words(spec, entry)
+    for j in range(len(picks)):  # PACK: a projection's words in PyTorch's order (once a call)
+        unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(bytes.unsafe_ptr()) + item * j),
+                      src=_U8P(unsafe_from_address=words + item * (entry.at + picks[j])), count=item)
+    return bytes^
+
+
+def _tracked_field(var name: String, value: Int) -> ResultArray:
+    """num_batches_tracked as PyTorch holds it: an int64 scalar (a rank-0 RESULT field)."""
+    var data = List[UInt8](length=8, fill=0)
+    _I64P(unsafe_from_address=Int(data.unsafe_ptr()))[0] = Int64(value)
+    var none = List[Int]()
+    return seq_result_shaped(name^, MEMBER_I64, none, data^)
 
 
 def _params_form(call: _CallP) raises -> Tuple[Bool, String]:
@@ -2409,11 +2813,16 @@ def _params_form(call: _CallP) raises -> Tuple[Bool, String]:
     return (no_recurse, prefix^)
 
 
-def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int]) raises -> Int:
+def _export_once(slot: _SlotP, call: _CallP, dst: Int, mut shapes: List[Int], initial: Bool) raises -> Int:
+    """One MODEL_EXPORT_PARAMS call; `initial` (lane w677): its initial form, the seed-0 parameters (no params_)."""
     var ints: List[Int] = [len(slot[].prog), len(shapes)]
     for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
         ints.append(slot[].prog[k])
     var addresses: List[Int] = [Int(slot[].params.unsafe_ptr()), dst, Int(shapes.unsafe_ptr())]
+    if initial:
+        addresses[0] = 0
+        ints.append(0)  # the seed's low and high words: fit's default seed 0
+        ints.append(0)
     var count = xseq_neural_run_call(_entry(call), MODEL_EXPORT_PARAMS, addresses, ints, slot[].prog_scal)
     _ = len(shapes)
     _ = slot[].params.unsafe_ptr()
@@ -2477,16 +2886,24 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
     var needed = 0
     var tensors = 0
-    for i in range(spec.n_layers()):  # driver-loop: over layers (model structure, once per bind)
-        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a layer)
-            var dims = _expected(spec, i, s, WI_LAYOUT_NATIVE)
-            if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
-                sh[needed] = _slot_offset(spec, i, s)
-                sh[needed + 1] = len(dims)
-                for k in range(len(dims)):  # small-loop(the tensor's rank)
-                    sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
-            needed += LIVE_SHAPE_HEAD + len(dims)
-            tensors += 1
+    # lane w677a: the tensors parameters() yields, in its order (state_dict's plan, `_key_plan`, without the buffers):
+    # every params_ slot before, so the optimizer also stepped a batch norm's running statistics (a weight decay moved
+    # them) and a parameter group's tensor count (torch's `len(list(m.parameters()))`, which parameters() no longer
+    # counts the buffers in) named other tensors; a MultiheadAttention without bias registers no bias (PyTorch), and
+    # one with kdim keeps its in_proj ONE tensor here (its three PyTorch projections are not contiguous in params_)
+    var plan = _key_plan(slot, spec, String(""), Dict[Int, String]())
+    for t in range(len(plan)):  # driver-loop: over the model's parameters (model structure, once per bind)
+        ref entry = plan[t]
+        if _is_buffer(entry) or (entry.part != _PART_WHOLE and entry.part != 0):
+            continue
+        var dims = _expected(spec, entry.layer, entry.slot, WI_LAYOUT_NATIVE)
+        if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+            sh[needed] = _slot_offset(spec, entry.layer, entry.slot)
+            sh[needed + 1] = len(dims)
+            for k in range(len(dims)):  # small-loop(the tensor's rank)
+                sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
+        needed += LIVE_SHAPE_HEAD + len(dims)
+        tensors += 1
     answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
 
 
@@ -2507,9 +2924,16 @@ def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
 def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy: Int, item: Int, dims: List[Int]):
     """One import record (autograd/weight_import.mojo: target, slot, layout TORCH, address, offset 0, dtype, item
     size, rank, dims, stride unit C, strides)."""
+    _record_layout(records, layer, which, WI_LAYOUT_TORCH, addr, npy, item, dims)
+
+
+def _record_layout(mut records: List[Int], layer: Int, which: Int, layout: Int, addr: Int, npy: Int, item: Int,
+                   dims: List[Int]):
+    """`_record_into` with the record's layout word (lane w677: WI_LAYOUT_NATIVE for a cross attention's in_proj the
+    load assembles in params_' own layout)."""
     records.append(layer)
     records.append(which)
-    records.append(0)
+    records.append(layout)
     records.append(addr)
     records.append(0)
     records.append(npy)
@@ -2523,16 +2947,17 @@ def _record_into(mut records: List[Int], layer: Int, which: Int, addr: Int, npy:
 
 
 def _load_names(call: _CallP, mut prefix: String, mut renamed: Dict[Int, String]) raises:
-    """load_state_dict's VALUES [3] prefix and [2] names (a layer's tensor name stem is prefix + its name, else its
-    index), their words and refusals (lane audit-wide moved them here from `_load_state_dict`, so a float64 /
-    float16 model's exact load, `_wide_load_state_dict`, names its tensors the same way). Once a load."""
-    if not seq_value_none(call, 3):
-        prefix = seq_value_text(call, 3, "prefix")
+    """load_state_dict's VALUES [_LV_PREFIX] prefix and [_LV_NAMES] names (a module's keys start with prefix + its
+    name, else its index: lane w677, the module index state_dict names it by), their words and refusals (lane
+    audit-wide moved them here from `_load_state_dict`, so a float64 / float16 model's exact load,
+    `_wide_load_state_dict`, names its tensors the same way). Once a load."""
+    if not seq_value_none(call, _LV_PREFIX):
+        prefix = seq_value_text(call, _LV_PREFIX, "prefix")
     # names: {name: layer index} (a C dict maps texts to numbers)
-    if not seq_value_none(call, 2):
-        if seq_value_kind(call, 2) != SCHEMA_VALUE_DICT:
+    if not seq_value_none(call, _LV_NAMES):
+        if seq_value_kind(call, _LV_NAMES) != SCHEMA_VALUE_DICT:
             raise Error("TypeError: names must be a dict of layer index to name")
-        var v = seq_value_at(call, 2)
+        var v = seq_value_at(call, _LV_NAMES)
         if len(v[].texts) == len(v[].keys) and len(v[].keys) > 0 and v[].texts[0].byte_length() > 0:
             # leftovers3 (nn2a2 doubt): Python's form {layer index: name}: the C DICT's keys are the indices' decimal
             # texts and its values the names (ABI 13 text values)
@@ -2547,17 +2972,96 @@ def _load_names(call: _CallP, mut prefix: String, mut renamed: Dict[Int, String]
                 renamed[Int(v[].numbers[j])] = v[].keys[j].copy()
 
 
-def _load_state_dict(slot: _SlotP, call: _CallP) raises:
-    """load_state_dict(state, *, source, names, prefix, strict) (the door's `sequential_load_weights`, in its order and
-    words). VALUES: [0] state (a path str, or None when the mapping's tensors are the call's named arrays), [1]
-    source, [2] names (the C form: a dict {name: layer index}), [3] prefix, [4] strict. The safetensors file is read
-    by the core's reader (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly)."""
+#: load_state_dict's VALUES (core/schema/nn_sequential.json, lane w677: PyTorch's (state_dict, strict, assign), then
+#: Mojolearn's keyword-only source, names, prefix)
+comptime _LV_STATE = 0
+comptime _LV_STRICT = 1
+comptime _LV_ASSIGN = 2
+comptime _LV_SOURCE = 3
+comptime _LV_NAMES = 4
+comptime _LV_PREFIX = 5
+
+
+struct _Loaded(Movable):
+    """What a load read (the wide model's exact load re-places its tensors from it): the plan in PyTorch's order and,
+    per entry, the mapping's array that gave it (-1: none)."""
+    var plan: List[_Key]
+    var given: List[Int]
+
+    def __init__(out self, var plan: List[_Key], var given: List[Int]):
+        self.plan = plan^
+        self.given = given^
+
+
+def _quoted_keys(keys: List[String]) -> String:
+    """PyTorch's list of keys in its load_state_dict error: each in double quotes, ', ' between
+    (torch/nn/modules/module.py load_state_dict)."""
+    var text = String("")
+    for k in range(len(keys)):  # driver-loop: over the keys of a refusal (once per refused load)
+        if k > 0:
+            text += ", "
+        text += "\"" + keys[k] + "\""
+    return text^
+
+
+def _text_list_field(var name: String, items: List[String]) -> ResultArray:
+    """A TEXT RESULT field of `items`, each NUL-ended (a list of str: formats/single_cell_data.mojo `_text_field`)."""
+    var total = 0
+    for i in range(len(items)):  # driver-loop: over the keys (once per load)
+        total += items[i].byte_length() + 1
+    var bytes = List[UInt8](capacity=max(total, 1))
+    for i in range(len(items)):  # driver-loop: over the keys
+        var view = items[i].as_bytes()
+        for k in range(len(view)):  # small-loop(one key's bytes)
+            bytes.append(view[k])
+        bytes.append(UInt8(0))
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, len(items), 0, bytes^)
+
+
+def _source_count(dtype: Int, data: Int, name: String) raises -> Int:
+    """num_batches_tracked from the mapping's array or the file's tensor (`dtype` its MEMBER code: the safetensors
+    reader's ST_* words are the same codes) at `data`: PyTorch copies the value into its int64 buffer (a float value
+    truncated, as Tensor.copy_ does). Its one value: the shape was checked with the other tensors' (a 0-d array, or 1-d
+    of one value as PyTorch's load takes it; lane w677a). A file's int64 is read as stored (was not read)."""
+    if dtype == MEMBER_I64:
+        return Int(_I64P(unsafe_from_address=data)[0])
+    if dtype == MEMBER_I32:
+        return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=data)[0])
+    if dtype == MEMBER_F64:
+        return Int(_F64P(unsafe_from_address=data)[0])
+    if dtype == MEMBER_F32:
+        return Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data)[0])
+    raise Error("TypeError: " + name + " must be an integer or float array")
+
+
+def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
+    """load_state_dict(state_dict, strict=True, assign=False, *, source, names, prefix) as PyTorch's
+    (torch/nn/modules/module.py load_state_dict; lane w677, S6): the plan's keys (`_key_plan`, state_dict's names)
+    matched against the source's in one pass each way (a name table built once); with `strict` a missing or an
+    unexpected key, and with either a size mismatch, refused in PyTorch's words (shapes as tuples); every tensor
+    checked before any is written (PyTorch copies the others first, then raises); a tensor the source does not give
+    keeps the model's value (its parameters, or before a fit the initial ones, `_export_all`), a num_batches_tracked
+    it does not give its count (PyTorch's load of a mapping without version metadata, batchnorm.py
+    _load_from_state_dict); the tensors converted into the model's float32 (float64 rounded once, float16 and
+    bfloat16 exactly); assign=True refused (the model keeps its own storage and dtype). Answers (missing_keys,
+    unexpected_keys) as two lists of str. The safetensors file is read by the core's reader
+    (transformer/safetensors_core.mojo; float16 and bfloat16 widened exactly, a num_batches_tracked's int64 read as
+    stored: lane w677a). After the load: the predict's device-resident weights are renewed (`slot[].token`: the next
+    predict or forward uploads the loaded words, on every device), a held training session was settled first
+    (`_settle`), and the training state starts anew (fit_state dropped: the configured optimizer's moments and step
+    count start at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it
+    was: load its state with the optimizer's own load_state_dict; a standalone optimizer bound to parameters() keeps
+    its own state and steps the loaded words). Once per call."""
     if len(slot[].desc.layers) == 0:
         raise Error("ValueError: add at least one layer before load_state_dict")
-    var path_given = seq_value_kind(call, 0) == SCHEMA_VALUE_TEXT
+    if not seq_value_none(call, _LV_ASSIGN) and seq_value_truthy(call, _LV_ASSIGN):
+        raise Error("ValueError: load_state_dict(assign=True) is not supported: the tensors are copied into the "
+            + "model's own parameters in its dtype, as PyTorch's assign=False copies them; convert the model with "
+            + ".to(dtype=) first for another dtype")
+    var path_given = seq_value_kind(call, _LV_STATE) == SCHEMA_VALUE_TEXT
     var kind = String("safetensors") if path_given else String("torch")
-    if not seq_value_none(call, 1):
-        kind = seq_value_text(call, 1, "source")
+    if not seq_value_none(call, _LV_SOURCE):
+        kind = seq_value_text(call, _LV_SOURCE, "source")
     if kind != "torch" and kind != "safetensors":
         raise Error("ValueError: source must be 'torch' or 'safetensors'")
     if (kind == "safetensors") != path_given:
@@ -2565,57 +3069,24 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     var prefix = String("")
     var renamed = Dict[Int, String]()
     _load_names(call, prefix, renamed)
-    var strict = seq_value_truthy(call, 4) if not seq_value_none(call, 4) else True
-    # the tensors the model reads, in layer order
-    var requests = List[_Request]()
-    for i in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
-        var suffixes = _layer_tensor_names(slot[].desc.layers[i])
-        if len(suffixes) == 0:
-            continue
-        var stem = prefix + (renamed[i] if i in renamed else String(i))
-        for j in range(len(suffixes)):  # small-loop(at most four tensors of a layer)
-            requests.append(_Request(i, j, stem + suffixes[j]))
-    if len(requests) == 0:
-        raise Error("ValueError: the model has no layers with parameters")
-    # the source's tensors by name
-    var held_names = List[String]()
+    var strict = seq_value_truthy(call, _LV_STRICT) if not seq_value_none(call, _LV_STRICT) else True
+    # the source's names, once
+    var held = List[String]()
     var by_name = Dict[String, Int]()
-    var tensors = List[StTensor]()
+    var ck = StCheckpoint()
     if path_given:
-        var ck = st_checkpoint_open(seq_value_text(call, 0, "state"))
+        ck = st_checkpoint_open(seq_value_text(call, _LV_STATE, "state_dict"))
         st_checkpoint_index(ck)
         for k in range(len(ck.names)):  # driver-loop: over the file's tensor names (once per load)
-            held_names.append(ck.names[k].copy())
+            held.append(ck.names[k].copy())
             by_name[ck.names[k]] = k
-        _check_names(requests, held_names, by_name, strict)
-        for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
-            tensors.append(st_checkpoint_read(ck, requests[k].name, String("widen")))
-        st_checkpoint_close(ck)
     else:
         for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
             var name = seq_array_key(call, k)
-            held_names.append(name.copy())
+            held.append(name.copy())
             by_name[name] = k
-        _check_names(requests, held_names, by_name, strict)
-    var records = List[Int]()
-    var names = List[String]()
-    for k in range(len(requests)):  # driver-loop: over the tensors the model reads (once per load)
-        var dims = List[Int]()
-        if path_given:
-            ref t = tensors[k]
-            for j in range(len(t.shape)):  # small-loop(the weight's rank)
-                dims.append(t.shape[j])
-            _record_into(records, requests[k].layer, requests[k].slot, Int(t.data.unsafe_ptr()), _NPY_FLOAT32, 4,
-                         dims)
-        else:
-            var a = seq_array(call, by_name[requests[k].name])
-            if a.column_major:
-                raise Error("TypeError: a weight must be C-contiguous: " + requests[k].name)
-            seq_array_dims_into(a, dims)
-            var npy = _npy_of(a.dtype)
-            _record_into(records, requests[k].layer, requests[k].slot, a.data, npy[0], npy[1], dims)
-        names.append(requests[k].name.copy())
-    # the sample shape and width the weights are sized for (the door :154-174)
+    # the sample shape and width the weights are sized for (the door :154-174): the fitted ones, input_shape, or the
+    # first tensor's (a linear's (out_features, in_features), a layer norm's (width,))
     var sample = List[Int]()
     var ranked = False
     var width = 0
@@ -2624,26 +3095,197 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
         ranked = slot[].ranked
         width = slot[].n_features
     else:
-        var uses_shape = slot[].desc.has_shape
-        for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
-            uses_shape = uses_shape or slot[].desc.layers[k].code >= 9
-        if uses_shape:
+        var declared = _declared_width(slot)
+        if slot[].desc.has_shape or seq_needs_shape(slot[].desc):
             if not slot[].desc.has_shape:
                 raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
                     + "convolution, pooling, branch or concat layers")
             sample = slot[].desc.shape.copy()
             ranked = True
+        elif declared > 0:
+            # lane w677a: the first layer's declared in_features sizes the model as it sizes state_dict() before a fit
+            # (`_state_program`), so a mapping without that tensor is answered in PyTorch's words (a missing key), not
+            # refused for lacking the tensor that would have sized it
+            width = declared
         else:
-            var first = requests[0].layer
-            var linear = slot[].desc.layers[first].code == SEQ_LINEAR
-            var rank = records[7]
-            if rank != (2 if linear else 1):
-                raise Error("ValueError: load_state_dict: '" + requests[0].name + "' has the wrong shape for layer "
+            var first = -1
+            for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
+                if len(_layer_tensor_names(slot[].desc.layers[k])) > 0:
+                    first = k
+                    break
+            if first < 0:
+                raise Error("ValueError: the model has no layers with parameters")
+            ref layer = slot[].desc.layers[first]
+            var head = renamed[layer.module] if layer.module in renamed else String(layer.module)
+            var name = prefix + head + layer.path + _layer_tensor_names(layer)[0]
+            if not (name in by_name):
+                raise Error("ValueError: load_state_dict: the source has no tensor '" + name + "', which sizes the "
+                    + "model (give input_shape= to load without it)")
+            var dims = List[Int]()
+            if path_given:
+                var sizing = st_checkpoint_read(ck, name, String("widen"))
+                for j in range(len(sizing.shape)):  # small-loop(the weight's rank)
+                    dims.append(sizing.shape[j])
+            else:
+                seq_array_dims_into(seq_array(call, by_name[name]), dims)
+            var linear = layer.code == SEQ_LINEAR
+            if len(dims) != (2 if linear else 1):
+                raise Error("ValueError: load_state_dict: '" + name + "' has the wrong shape for layer "
                     + String(first) + (" (linear): expected (out_features, in_features)" if linear
                     else " (layer_norm): expected (width,)"))
-            width = records[9] if linear else records[8]
+            width = dims[1] if linear else dims[0]
     _program(slot, 0 if ranked else width, sample, ranked)
     _settle(slot, _entry(call))
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var plan = _key_plan(slot, spec, prefix, renamed)
+    # ONE PASS each way over the names (PyTorch's missing and unexpected keys)
+    var want = Dict[String, Int]()
+    for t in range(len(plan)):  # driver-loop: over the plan's entries (once per load)
+        want[plan[t].name] = t
+    var given = List[Int](length=len(plan), fill=-1)
+    var unexpected = List[String]()
+    for k in range(len(held)):  # driver-loop: over the source's names (once per load)
+        if held[k] in want:
+            given[want[held[k]]] = k
+        else:
+            unexpected.append(held[k].copy())
+    var missing = List[String]()
+    var sizes = List[String]()
+    var tensors = List[StTensor]()
+    var tensor_of = List[Int](length=len(plan), fill=-1)
+    for t in range(len(plan)):  # driver-loop: over the plan's entries (once per load)
+        ref entry = plan[t]
+        if given[t] < 0:
+            if entry.slot != _SLOT_TRACKED:
+                missing.append(entry.name.copy())
+            continue
+        var dims = List[Int]()
+        if path_given:
+            # (lane w677a: a file's num_batches_tracked is read too, the reader's int64 as stored; a weight that is
+            # not floating was read as float32 words before)
+            tensors.append(st_checkpoint_read(ck, entry.name, String("widen")))
+            tensor_of[t] = len(tensors) - 1
+            ref ft = tensors[len(tensors) - 1]
+            for j in range(len(ft.shape)):  # small-loop(the weight's rank)
+                dims.append(ft.shape[j])
+            if entry.slot != _SLOT_TRACKED and ft.dtype != ST_F32:
+                raise Error("TypeError: a weight must be a float16, bfloat16 or float32 tensor: " + entry.name)
+        else:
+            var a = seq_array(call, given[t])
+            if a.column_major:
+                raise Error("TypeError: a weight must be C-contiguous: " + entry.name)
+            seq_array_dims_into(a, dims)
+        if entry.slot == _SLOT_TRACKED:
+            # PyTorch's 0-d buffer takes a 0-d tensor or a one-element 1-d one (torch/nn/modules/module.py
+            # _load_from_state_dict, "loading 1-dim tensor from 0.3.*"); any other shape is a size mismatch, listed
+            # with the others (lane w677a: it was a refusal of its own, raised after the other checks)
+            if not (len(dims) == 0 or (len(dims) == 1 and dims[0] == 1)):
+                sizes.append("size mismatch for " + entry.name + ": copying a param with shape " + wi_shape_str(dims)
+                    + " from checkpoint, the shape in current model is " + wi_shape_str(entry.dims) + ".")
+            continue
+        if dims != entry.dims:
+            sizes.append("size mismatch for " + entry.name + ": copying a param with shape " + wi_shape_str(dims)
+                + " from checkpoint, the shape in current model is " + wi_shape_str(entry.dims) + ".")
+    if path_given:
+        st_checkpoint_close(ck)
+    # PyTorch's order of the messages: the missing keys, the unexpected keys (strict only), then the size mismatches
+    var errors = List[String]()
+    if strict and len(missing) > 0:
+        errors.append("Missing key(s) in state_dict: " + _quoted_keys(missing) + ". ")
+    if strict and len(unexpected) > 0:
+        errors.append("Unexpected key(s) in state_dict: " + _quoted_keys(unexpected) + ". ")
+    for k in range(len(sizes)):  # driver-loop: over the size mismatches (a refused load only)
+        errors.append(sizes[k].copy())
+    if len(errors) > 0:
+        var text = String("RuntimeError: Error(s) in loading state_dict for Sequential:")
+        for k in range(len(errors)):  # driver-loop: over the refusal's messages
+            text += "\n\t" + errors[k]
+        raise Error(text^)
+    # every params_ slot gets one record: the source's tensor, else the model's value from `base` (a slot the plan
+    # has no key for too: a MultiheadAttention's zero biases without bias)
+    var covered = List[Bool](length=WI_MAX_SLOTS * spec.n_layers(), fill=False)
+    var need_base = len(missing) > 0
+    for t in range(len(plan)):  # driver-loop: over the plan's entries
+        if plan[t].slot >= 0:
+            covered[WI_MAX_SLOTS * plan[t].layer + plan[t].slot] = True
+    for i in range(spec.n_layers()):  # driver-loop: over the records (model structure)
+        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
+            need_base = need_base or not covered[WI_MAX_SLOTS * i + s]
+    var base = List[Float32]()
+    if need_base:
+        base = List[Float32](length=max(spec.n_params, 1), fill=0.0)
+        _export_all(slot, call, Int(base.unsafe_ptr()), not slot[].has_params)
+    var records = List[Int]()
+    var names = List[String]()
+    var flats = List[List[Float32]]()  # the cross attentions' in_proj in params_' layout (kept past the import)
+    var counts_given = List[Int](length=len(slot[].desc.layers), fill=0)
+    var counts_set = List[Bool](length=len(slot[].desc.layers), fill=False)
+    for t in range(len(plan)):  # driver-loop: over the plan's entries (once per load)
+        ref entry = plan[t]
+        if entry.slot == _SLOT_TRACKED:
+            if given[t] >= 0:
+                if path_given:
+                    ref ft = tensors[tensor_of[t]]
+                    counts_given[entry.layer] = _source_count(ft.dtype, Int(ft.data.unsafe_ptr()), entry.name)
+                else:
+                    var a = seq_array(call, given[t])
+                    counts_given[entry.layer] = _source_count(a.dtype, a.data, entry.name)
+                counts_set[entry.layer] = True
+            continue
+        if entry.part != _PART_WHOLE:
+            if entry.part != 0:
+                continue  # the three projections are assembled once, at the first (below)
+            # the in_proj in params_' layout: the model's words, then each given projection placed in PyTorch's order
+            var native = _expected(spec, entry.layer, 0, WI_LAYOUT_NATIVE)
+            var n = 1
+            for k in range(len(native)):  # small-loop(the slot's rank)
+                n *= native[k]
+            var flat = List[Float32](length=max(n, 1), fill=0.0)
+            if need_base:
+                unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(flat.unsafe_ptr())),
+                              src=_U8P(unsafe_from_address=Int(base.unsafe_ptr()) + 4 * entry.at), count=4 * n)
+            for q in range(t, min(t + 3, len(plan))):  # small-loop(the three projections, adjacent in the plan)
+                ref part = plan[q]
+                if part.layer != entry.layer or part.part == _PART_WHOLE or given[q] < 0:
+                    continue
+                var values = List[Float32]()
+                if path_given:
+                    ref ft = tensors[tensor_of[q]]
+                    values = List[Float32](length=part.size(), fill=0.0)
+                    unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(values.unsafe_ptr())),
+                                  src=_U8P(unsafe_from_address=Int(ft.data.unsafe_ptr())), count=4 * part.size())
+                else:
+                    seq_array_f32_into(seq_array(call, given[q]), values, part.name)
+                var picks = _part_words(spec, part)
+                for j in range(len(picks)):  # PACK: a projection's words into params_' layout (once a load)
+                    flat[picks[j]] = values[j]
+            _record_layout(records, entry.layer, 0, WI_LAYOUT_NATIVE, Int(flat.unsafe_ptr()), _NPY_FLOAT32, 4, native)
+            names.append(entry.name.copy())
+            flats.append(flat^)
+            continue
+        if given[t] < 0:
+            _record_into(records, entry.layer, entry.slot, Int(base.unsafe_ptr()) + 4 * entry.at, _NPY_FLOAT32, 4,
+                         entry.dims)
+        elif path_given:
+            _record_into(records, entry.layer, entry.slot, Int(tensors[tensor_of[t]].data.unsafe_ptr()),
+                         _NPY_FLOAT32, 4, entry.dims)
+        else:
+            var a = seq_array(call, given[t])
+            var npy = _npy_of(a.dtype)
+            _record_into(records, entry.layer, entry.slot, a.data, npy[0], npy[1], entry.dims)
+        names.append(entry.name.copy())
+    for i in range(spec.n_layers()):  # driver-loop: over the records (model structure)
+        for s in range(_slots(spec, i)):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
+            if not covered[WI_MAX_SLOTS * i + s]:
+                _record_into(records, i, s, Int(base.unsafe_ptr()) + 4 * _slot_offset(spec, i, s), _NPY_FLOAT32, 4,
+                             _expected(spec, i, s, WI_LAYOUT_TORCH))
+                names.append(String(i) + "." + String(s))
+    # num_batches_tracked: the source's, else the count so far (read before the training state is dropped below)
+    var bn = List[Int](length=len(slot[].desc.layers), fill=0)
+    for t in range(len(plan)):  # driver-loop: over the plan's entries
+        if plan[t].slot == _SLOT_TRACKED:
+            var layer = plan[t].layer
+            bn[layer] = counts_given[layer] if counts_set[layer] else _tracked(slot, layer)
     var params = List[Float32](length=slot[].prog_params, fill=0.0)
     var text = List[UInt8]()
     var ints: List[Int] = [len(slot[].prog), len(records), len(names)]
@@ -2662,6 +3304,8 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     var addresses: List[Int] = [Int(params.unsafe_ptr()), Int(text.unsafe_ptr()), Int(counts.unsafe_ptr())]
     _ = xseq_neural_run_call(_entry(call), MODEL_IMPORT_PARAMS, addresses, ints, slot[].prog_scal)
     _ = tensors^  # the read tensors' bytes are read by the transfer above
+    _ = flats^  # (and the assembled projections')
+    _ = base.unsafe_ptr()  # (and the model's own values')
     _ = len(text)
     slot[].params = params^
     slot[].has_params = True
@@ -2672,11 +3316,17 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises:
     slot[].n_iter = 0
     slot[].curve = List[Float32]()
     slot[].fit_state = List[Int64]()
+    slot[].bn_base = bn^
+    slot[].bn_shift = 0  # (folded into bn above, `_tracked`)
     slot[].imported = True
     slot[].fitted = True
     slot[].token = seq_resident_token()
     slot[].scalars = [0.0, Float64(slot[].n_features), Float64(slot[].n_outputs), Float64(slot[].class_count), 0.0,
                       -1.0]
+    # PyTorch's answer, (missing_keys, unexpected_keys): two lists of str
+    seq_result_append(call, _text_list_field(String("missing_keys"), missing))
+    seq_result_append(call, _text_list_field(String("unexpected_keys"), unexpected))
+    return _Loaded(plan^, given^)
 
 
 def _lm_piece(local: Int) -> Int:
@@ -2802,43 +3452,9 @@ def _load_registry(slot: _SlotP, call: _CallP) raises:
                       -1.0]
 
 
-def _check_names(requests: List[_Request], held: List[String], by_name: Dict[String, Int], strict: Bool) raises:
-    """The door's missing and unused tensor refusals, in its words."""
-    var missing = List[String]()
-    for k in range(len(requests)):  # driver-loop: over the required tensor names
-        if not (requests[k].name in by_name):
-            missing.append(requests[k].name.copy())
-    if len(missing) > 0:
-        var message = "ValueError: load_state_dict: the source has no tensor '" + missing[0] + "'"
-        if len(missing) > 1:
-            message += " (" + String(len(missing)) + " missing)"
-        message += "; it holds " + _repr_names(held)
-        raise Error(message)
-    if strict:
-        var wanted = Dict[String, Int]()
-        for k in range(len(requests)):  # driver-loop: over the required tensor names
-            wanted[requests[k].name] = k
-        var unused = List[String]()
-        for k in range(len(held)):  # driver-loop: over the source names (strict admission)
-            if not (held[k] in wanted):
-                unused.append(held[k].copy())
-        if len(unused) > 0:
-            raise Error("ValueError: load_state_dict: the model does not use " + _repr_names(unused)
-                + "; pass strict=False to skip them")
-
-
-def _repr_names(names: List[String]) -> String:
-    """Python's repr of the first six names of a list, then " ..." past six (the door's words)."""
-    var text = String("[")
-    var shown = len(names) if len(names) < 6 else 6
-    for k in range(shown):  # small-loop(at most six names)
-        if k > 0:
-            text += ", "
-        text += "'" + names[k] + "'"
-    text += "]"
-    if len(names) > 6:
-        text += " ..."
-    return text^
+# TOMBSTONE (lane w677, 2026-12-23): `_check_names` / `_repr_names`, the door's refusals of a missing tensor ("the
+# source has no tensor ..."; strict=False did not skip one) and of an unused one ("the model does not use ..."), are
+# replaced by PyTorch's missing / unexpected keys and words in `_load_state_dict`; recoverable at ffc918914d.
 
 
 # ---------------------------------------------------------------- the containers (the door :1261-1424, :1812-1862)
@@ -2863,7 +3479,7 @@ def _remap(r: Int, base: Int, entry: Int) -> Int:
     return r + base
 
 
-def _emit(mut d: SeqDesc, sub: SeqDesc, entry: Int) raises -> Int:
+def _emit(mut d: SeqDesc, sub: SeqDesc, entry: Int, path: String) raises -> Int:
     """Copy the sub-model layers onto the model reading `entry` (-1 the model input) as their input (the door's
     `_emit`); the last copied layer's index, `entry` when `sub` is empty. Lane w640b: the sub-model's declared sizes
     still to check move with its layers (their indexes shifted, checked when the program is built,
@@ -2876,8 +3492,13 @@ def _emit(mut d: SeqDesc, sub: SeqDesc, entry: Int) raises -> Int:
         d.declared.append(SeqDeclared(want.layer + base, want.size, want.code, want.name.copy()))
     if sub.layout != SEQ_LAYOUT_NONE:
         seq_note_layout(d, sub.layout == SEQ_LAYOUT_TIME, sub.layout_by)
+    # lane w677 (S6): the sub-model's records keep their names under `path` (the container's part: ".layers.0",
+    # ".norm", ".body", ...): a sub-model of one module stands for that module (PyTorch's TransformerEncoder holds
+    # the layer itself: "layers.0.self_attn.in_proj_weight"), a longer one keeps its own indices (".body.0.weight")
+    var single = count > 0 and sub.layers[count - 1].module == sub.layers[0].module
     for k in range(count):  # driver-loop: over a container's sub-model layers (description only)
         var layer = sub.layers[k].copy()
+        layer.path = path + layer.path if single else path + "." + String(layer.module) + layer.path
         var code = layer.code
         if code == SEQ_RESIDUAL or code == SEQ_BRANCH or code == SEQ_MULTIPLY:
             var r = _remap(layer.a0, base, entry)
@@ -2913,7 +3534,11 @@ def _first_handle(call: _CallP, k: Int) -> Int:
 
 def _container(slot: _SlotP, call: _CallP, query: Int) raises:
     """residual_block, parallel, gated, transformer_encoder, transformer_decoder (module note), in the door's order
-    and words. The nested states are BORROWED (read during the call only)."""
+    and words. The nested states are BORROWED (read during the call only). Lane w677 (S6): the container is one
+    module of the model (state_dict's index); its parts' records keep their names under the part's path: ".body",
+    ".shortcut" (residual_block), ".branches.<k>" (parallel), ".gate", ".up" (gated), and PyTorch's TransformerEncoder
+    / TransformerDecoder's ".layers.<j>" and ".norm"."""
+    var start = len(slot[].desc.layers)
     if query == _Q_RESIDUAL_BLOCK:
         var body = _nested(_first_handle(call, 0), "body")
         if len(body.layers) == 0:
@@ -2923,12 +3548,12 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
         if has_shortcut:
             shortcut = _nested(_first_handle(call, 1), "shortcut")
         var entry = len(slot[].desc.layers) - 1
-        var body_end = _emit(slot[].desc, body, entry)
+        var body_end = _emit(slot[].desc, body, entry, String(".body"))
         if not has_shortcut:
             _ = _code(slot[].desc, SEQ_RESIDUAL, entry)
         else:
             _ = _code(slot[].desc, SEQ_BRANCH, entry)
-            _ = _emit(slot[].desc, shortcut, entry)
+            _ = _emit(slot[].desc, shortcut, entry, String(".shortcut"))
             _ = _code(slot[].desc, SEQ_RESIDUAL, body_end)
     elif query == _Q_PARALLEL:
         var handles = seq_value_handles(call, 0)
@@ -2945,7 +3570,7 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
                 continue
             if k > 0:
                 _ = _code(slot[].desc, SEQ_BRANCH, entry)
-            ends.append(_emit(slot[].desc, parts[k], entry))
+            ends.append(_emit(slot[].desc, parts[k], entry, ".branches." + String(k)))
         while len(ends) < 6:  # small-loop(the unused concat source slots)
             ends.append(-2)
         _ = seq_append(slot[].desc, SEQ_CONCAT, ends[0], ends[1], 0.0, ends)
@@ -2955,9 +3580,9 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
         if len(gate.layers) == 0:
             raise Error("ValueError: gate must hold at least one layer")
         var entry = len(slot[].desc.layers) - 1
-        var gate_end = _emit(slot[].desc, gate, entry)
+        var gate_end = _emit(slot[].desc, gate, entry, String(".gate"))
         _ = _code(slot[].desc, SEQ_BRANCH, entry)
-        _ = _emit(slot[].desc, up, entry)
+        _ = _emit(slot[].desc, up, entry, String(".up"))
         _ = _code(slot[].desc, SEQ_MULTIPLY, gate_end)
     else:
         var decoder = query == _Q_DECODER
@@ -2989,15 +3614,16 @@ def _container(slot: _SlotP, call: _CallP, query: Int) raises:
         if has_norm:
             norm = _nested(_first_handle(call, norm_at), "norm")
         var entry = len(slot[].desc.layers) - 1
-        for _ in range(n):  # driver-loop: over num_layers copies of the layer (description only)
+        for j in range(n):  # driver-loop: over num_layers copies of the layer (description only)
             var base = len(slot[].desc.layers)
-            entry = _emit(slot[].desc, template, entry)
+            entry = _emit(slot[].desc, template, entry, ".layers." + String(j))
             if decoder:
                 for k in range(base, len(slot[].desc.layers)):  # driver-loop: over the copy's layers
                     if slot[].desc.layers[k].code == SEQ_MHA and slot[].desc.layers[k].args[2] == SEQ_MHA_MEMORY_UNSET:
                         slot[].desc.layers[k].args[2] = memory
         if has_norm:
-            _ = _emit(slot[].desc, norm, entry)
+            _ = _emit(slot[].desc, norm, entry, String(".norm"))
+    seq_module_close(slot[].desc, start)
     _changed(slot)
 
 
@@ -3073,6 +3699,18 @@ def _checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
                    item]
     var ck = model_checkpoint_build(slot[].prog, addrs, ip, fp, classes)
     _ = slot[].params.unsafe_ptr()
+    # lane w677: the tensors under the model's state_dict keys; w677a (record version 6): with them every record's
+    # module index and num_batches_tracked, stored (a load read the tensor-less records' modules off their neighbours'
+    # names before, and dropped a loaded count); neither when the records are not the program's layers. Once per save
+    if not _checkpoint_names(slot, ck):
+        return ck^
+    var n = len(slot[].desc.layers)
+    var modules = List[Int](capacity=n)
+    var tracked = List[Int](capacity=n)
+    for k in range(n):  # driver-loop: over the records (model structure, once per save)
+        modules.append(slot[].desc.layers[k].module)
+        tracked.append(_tracked(slot, k))
+    model_checkpoint_modules_append(ck, modules, tracked)
     return ck^
 
 
@@ -3262,6 +3900,8 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
             args[j] = info.layer_args[n_args * k + j]
         _ = seq_append(desc, info.layer_ints[3 * k], info.layer_ints[3 * k + 1], info.layer_ints[3 * k + 2],
                        info.layer_floats[k], args)
+    # lane w677: the modules' state_dict names (w677a: the module indices stored in the file's modules record)
+    _restore_names(desc, ck.names, info.modules)
     var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
     c[SEQ_C_LOSS] = Float64(ip[0] % 256)
     c[SEQ_C_REDUCTION] = Float64(ip[0] // 256)
@@ -3335,6 +3975,8 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     _ = params.unsafe_ptr()
     _ = classes.unsafe_ptr()
     slot[].desc = desc^
+    slot[].bn_base = List[Int]()  # (set from the file's counts below, once the training state is read)
+    slot[].bn_shift = 0
     slot[].compiled = c^
     slot[].groups = groups^
     slot[].pg_words = List[Float64]()  # a loaded checkpoint carries its groups resolved (`groups`)
@@ -3343,6 +3985,14 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
     var ranked = len(sample) > 0
     _fitted(slot, params^, moment^, variance^, third^, fit_state^, curve^, 0 if export else ip[12], ip[9], ip[10],
             sample^, ranked, ip[0] % 256, ip[1], ip[7], ip[8] != 0, ip[11] != 0)
+    # lane w677a: num_batches_tracked as saved (the modules record): the part the file's training state does not count
+    # (`_tracked` adds that state's batches back); a file without the record counts its training state's batches only
+    if len(info.tracked) == len(slot[].desc.layers):
+        var trained = _trained_batches(slot)
+        var base = List[Int](length=len(info.tracked), fill=0)
+        for k in range(len(info.tracked)):  # driver-loop: over the records (model structure, once per load)
+            base[k] = info.tracked[k] - trained
+        slot[].bn_base = base^
     slot[].classes = classes^
     slot[].class_count = class_count
     slot[].class_dtype = class_dtype
@@ -3729,7 +4379,7 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     elif query == _Q_STATE_DICT or query == _Q_PARAMETERS or query == _Q_NAMED_PARAMETERS:
         _state_dict(slot, call)
     elif query == _Q_LOAD_STATE_DICT:
-        _load_state_dict(slot, call)
+        _ = _load_state_dict(slot, call)
     elif query == _Q_LOAD_REGISTRY:
         _load_registry(slot, call)  # leftovers3: LanguageModel(parameters=)
     elif query == _Q_TO:
@@ -4013,7 +4663,7 @@ def _new(call: _CallP) raises:
         var form = List[Float64](capacity=SEQ_NEW_LAYER_WORDS)
         for k in range(SEQ_NEW_LAYER_WORDS):  # small-loop(one layer's form words)
             form.append(w[at + k])
-        seq_add_form(desc, form)
+        seq_add_module(desc, form)  # lane w677: each declared layer one module (state_dict's index)
     call[].state = _mint(desc^)
 
 
@@ -4316,6 +4966,8 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     slot[].moment = List[Float32]()
     slot[].variance = List[Float32]()
     slot[].third = List[Float32]()
+    if not resume:
+        _bn_restart(slot, warm)  # lane w677: num_batches_tracked of the new training state (one compare a fit)
     slot[].fit_state = state^
     slot[].curve = curve32^
     slot[].has_params = True
@@ -4787,6 +5439,7 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].n_iter = 0
             slot[].curve = List[Float32]()
             slot[].w_curve = List[Float64]()
+            _bn_restart(slot, cfg.given_params)  # lane w677: num_batches_tracked of the new training state
         if sess == 0:
             # the read-back buffers into the slot (an owned field leaves its aggregate by swap)
             swap(slot[].w_params, st.params)
@@ -4821,6 +5474,11 @@ def _wide_step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
             slot[].y_1d = False
         slot[].scalars = [Float64(slot[].n_iter), Float64(d), Float64(n_out), Float64(slot[].class_count),
                           Float64(slot[].epochs_run), Float64(slot[].best_epoch)]
+    # lane w677a: num_batches_tracked's forwards the batch counter does not count, as `_step` (one Int write a call)
+    if part == STEP_PART_GRADS:
+        slot[].bn_shift += 1
+    elif apply:
+        slot[].bn_shift -= 1
     if apply:
         return
     if stacked:
@@ -4912,10 +5570,10 @@ def _wide_export_index(slot: _SlotP, call: _CallP, mut exported: List[Float32], 
     exported = List[Float32](length=n, fill=0.0)
     var count = 0
     try:
-        count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+        count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes, False)
         if count < 0:
             shapes = List[Int](length=-count, fill=0)
-            count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes)
+            count = _export_once(slot, call, Int(exported.unsafe_ptr()), shapes, False)
     except error:
         swap(slot[].params, idx)
         raise error^
@@ -4932,39 +5590,55 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
-    if not slot[].has_params:
-        raise Error("ValueError: state_dict: the model has no parameters yet; fit it or load_state_dict first")
-    _fitted_program(slot)
+    # lane w677 (S6): the float32 model's plan, its keys, order and shapes; before a fit the initial parameters
+    # (`_state_program`), converted once into the dtype as the wide fit starts from them (seq_wide.mojo _init_params)
+    var initial = _state_program(slot, "state_dict")
+    var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
+    var lead = String("") if form[1].byte_length() == 0 else form[1] + "."
+    var plan = _key_plan(slot, spec, lead, Dict[Int, String]())
     var item = wide_item(slot[].wide)
     var exported = List[Float32]()
-    var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
-    var count = _wide_export_index(slot, call, exported, shapes)
+    if initial:
+        exported = List[Float32](length=max(spec.n_params, 1), fill=0.0)
+        _export_all(slot, call, Int(exported.unsafe_ptr()), True)
+    else:
+        var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
+        _ = _wide_export_index(slot, call, exported, shapes)
     var src = Int(slot[].w_params.unsafe_ptr())
-    var base = 0
-    for t in range(count):  # driver-loop: over the model's parameter tensors
-        var layer_at = shapes[base]
-        var which = shapes[base + 1]
-        var off = shapes[base + 2]
-        var rank = shapes[base + 3]
-        var size = 1
-        var dims = List[Int](capacity=rank)
-        for k in range(rank):  # small-loop(rank: the tensor's rank)
-            size *= shapes[base + 4 + k]
-            dims.append(shapes[base + 4 + k])
-        base += 4 + rank
-        ref layer = slot[].desc.layers[layer_at]
-        var name = String(layer_at) + (".bias" if which == 1 else ".weight")
-        if is_block(layer.code):
-            name = String(layer_at) + block_param_names(layer.code, layer.args, 0)[which]
-        if form[1].byte_length() > 0:
-            name = form[1] + "." + name
-        var bytes = List[UInt8](length=item * size, fill=0)
-        # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the host's
-        # workers (lane audit-wide: a serial per-word copy before)
-        seq_wide_gather(Int(bytes.unsafe_ptr()), src, Int(exported.unsafe_ptr()), off, size, item)
-        seq_result_append(call, seq_result_shaped(name^, slot[].wide, dims, bytes^))
+    var params_only = call[].block == _Q_PARAMETERS or call[].block == _Q_NAMED_PARAMETERS
+    for t in range(len(plan)):  # driver-loop: over the model's state_dict entries
+        ref entry = plan[t]
+        if params_only and _is_buffer(entry):
+            continue
+        if entry.slot == _SLOT_TRACKED:
+            seq_result_append(call, _tracked_field(entry.name.copy(), _tracked(slot, entry.layer)))
+            continue
+        var size = entry.size()
+        var bytes = List[UInt8](length=max(item * size, 1), fill=0)
+        if initial:
+            var words = _entry_words(spec, entry, Int(exported.unsafe_ptr()), 4)
+            seq_wide_convert(Int(words.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), slot[].wide, size)
+        elif entry.part == _PART_WHOLE:
+            # PACK: the tensor's words gathered by the layout map (one copy, as the float32 export's), across the
+            # host's workers (lane audit-wide: a serial per-word copy before)
+            seq_wide_gather(Int(bytes.unsafe_ptr()), src, Int(exported.unsafe_ptr()), entry.at, size, item)
+        else:
+            var index = _part_index(spec, entry, exported)
+            seq_wide_gather(Int(bytes.unsafe_ptr()), src, Int(index.unsafe_ptr()), 0, size, item)
+            _ = index.unsafe_ptr()
+        seq_result_append(call, seq_result_shaped(entry.name.copy(), slot[].wide, entry.dims, bytes^))
     _ = exported.unsafe_ptr()
     _ = slot[].w_params.unsafe_ptr()
+
+
+def _part_index(spec: ModelSpec, entry: _Key, exported: List[Float32]) -> List[Float32]:
+    """The layout map of a cross attention's projection (lane w677): the parameter index of each of its words in
+    PyTorch's order, from the float32 export's map of the index vector (`_wide_export_index`). Once per projection."""
+    var picks = _part_words(spec, entry)
+    var index = List[Float32](capacity=len(picks))
+    for j in range(len(picks)):  # PACK: a projection's map words (once a call)
+        index.append(exported[entry.at + picks[j]])
+    return index^
 
 
 def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
@@ -4975,44 +5649,32 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
     float32 import's words before, so a float64 tensor was rounded through float32); from a safetensors file the
     float32 words the import read, converted once (exact: the reader admits float16, bfloat16 and float32 tensors)."""
     var target = slot[].wide
-    _load_state_dict(slot, call)
-    var n = len(slot[].params)
     var item = wide_item(target)
+    if slot[].has_params and len(slot[].w_params) > 0:
+        # lane w677: the model's own values (a key the source does not give keeps them) as the float32 load reads
+        # them, converted once (float64 rounded; the given tensors are placed exactly below)
+        var held = len(slot[].w_params) // item
+        var p32 = List[Float32](length=held, fill=0.0)
+        seq_wide_convert(Int(slot[].w_params.unsafe_ptr()), target, Int(p32.unsafe_ptr()), MEMBER_F32, held)
+        slot[].params = p32^
+    var loaded = _load_state_dict(slot, call)
+    var n = len(slot[].params)
     var bytes = List[UInt8](length=n * item, fill=0)
     seq_wide_convert(Int(slot[].params.unsafe_ptr()), MEMBER_F32, Int(bytes.unsafe_ptr()), target, n)
     slot[].w_params = bytes^
-    if seq_value_kind(call, 0) != SCHEMA_VALUE_TEXT:
-        var prefix = String("")
-        var renamed = Dict[Int, String]()
-        _load_names(call, prefix, renamed)
+    if seq_value_kind(call, _LV_STATE) != SCHEMA_VALUE_TEXT:
+        var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
         var exported = List[Float32]()
         var shapes = List[Int](length=4 * len(slot[].desc.layers) * _EXPORT_SHAPE_WORDS + 8, fill=0)
-        var count = _wide_export_index(slot, call, exported, shapes)
-        var by_name = Dict[String, Int]()
-        for k in range(call[].array_count):  # driver-loop: over the mapping's tensors (once per load)
-            by_name[seq_array_key(call, k)] = k
+        _ = _wide_export_index(slot, call, exported, shapes)
         var dst = Int(slot[].w_params.unsafe_ptr())
         var index = Int(exported.unsafe_ptr())
-        var base = 0
-        for t in range(count):  # driver-loop: over the model's parameter tensors
-            var layer_at = shapes[base]
-            var which = shapes[base + 1]
-            var off = shapes[base + 2]
-            var rank = shapes[base + 3]
-            var size = 1
-            for k in range(rank):  # small-loop(rank: the tensor's rank)
-                size *= shapes[base + 4 + k]
-            base += 4 + rank
-            ref layer = slot[].desc.layers[layer_at]
-            var stem = prefix + (renamed[layer_at] if layer_at in renamed else String(layer_at))
-            var name = stem + (".bias" if which == 1 else ".weight")
-            if is_block(layer.code):
-                name = stem + block_param_names(layer.code, layer.args, 0)[which]
-            if name not in by_name:
+        for t in range(len(loaded.plan)):  # driver-loop: over the model's state_dict entries (once per load)
+            ref entry = loaded.plan[t]
+            if entry.slot == _SLOT_TRACKED or loaded.given[t] < 0:
                 continue
-            var a = seq_array(call, by_name[name])
-            if a.count() != size:
-                continue
+            var a = seq_array(call, loaded.given[t])
+            var size = entry.size()
             var kind: Int
             if a.dtype == MEMBER_F64:
                 kind = WIDE_SRC_F64
@@ -5025,7 +5687,12 @@ def _wide_load_state_dict(slot: _SlotP, call: _CallP) raises:
             else:
                 raise Error("TypeError: a weight must be a float16, bfloat16, float32 or float64 array")
             # admission: the tensor's words, each converted once into its place, across the host's workers
-            seq_wide_place(dst, target, a.data, kind, index, off, size)
+            if entry.part == _PART_WHOLE:
+                seq_wide_place(dst, target, a.data, kind, index, entry.at, size)
+            else:
+                var part_map = _part_index(spec, entry, exported)
+                seq_wide_place(dst, target, a.data, kind, Int(part_map.unsafe_ptr()), 0, size)
+                _ = part_map.unsafe_ptr()
         _ = exported.unsafe_ptr()
         _ = slot[].w_params.unsafe_ptr()
     slot[].params = List[Float32]()
@@ -5426,9 +6093,11 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
             var given = json_item(doc, row, 4)
             for j in range(json_count(doc, given)):  # small-loop(the six argument words)
                 args.append(json_number_int(doc, json_item(doc, given, j)))
-        layers.append(SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
-                               json_number_int(doc, json_item(doc, row, 2)),
-                               _recipe_number(doc, json_item(doc, row, 3), "description"), args^))
+        var record = SeqLayer(json_number_int(doc, json_item(doc, row, 0)), json_number_int(doc, json_item(doc, row, 1)),
+                              json_number_int(doc, json_item(doc, row, 2)),
+                              _recipe_number(doc, json_item(doc, row, 3), "description"), args^)
+        record.module = len(layers)  # lane w677: a recipe's record is a module of its own (state_dict's index)
+        layers.append(record^)
     var c = List[Float64](length=SEQ_COMPILE_WORDS, fill=0.0)
     var loss = json_string(doc, json_member(doc, o, "loss"))
     var code = -1
