@@ -95,7 +95,7 @@ def _lookup() raises:
             if Int(ids[i]) == k:
                 count += 1
         require(grad[k * 6] == Float64(count), "gradient row " + String(k) + " is not the count of its id")
-    var back = Embedding.load(e.save())
+    var back = Embedding.load(e.save_bytes())
     require(same_f32(back.weight(), e.weight()), "load changed the weight bytes")
     # w49-native (job 0104 nn row 1: "attribute padding_idx is not one int64"): this layer is made with no padding row,
     # so padding_idx is None (no bytes) and the typed int getter refuses it; None is compared as stored, both sides

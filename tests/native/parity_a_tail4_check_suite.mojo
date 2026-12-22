@@ -291,7 +291,7 @@ def _radius_one(metric: String, p: Float64) raises:
     # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in the knn-1 file)
     var model = NearestNeighbors(radius=1.5, metric=metric, p=p)
     model.fit(x, 5, 2)
-    var back = NearestNeighbors.load(model.save())
+    var back = NearestNeighbors.load(model.save_bytes())
     var want = model.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     var got = back.radius_neighbors(q, 3, 2, sort_results=Optional[Bool](True))
     require(same_byte_lists(fields_bytes(got), fields_bytes(want)), metric + ": the loaded model's rows differ")
@@ -321,9 +321,9 @@ def _iforest_saved() raises:
     var before = model.score_samples(q, 10, 3)
     for i in range(len(x)):  # small-loop(fixture rows): the caller's rows are overwritten after the fit
         x[i] = 0.0
-    var loaded = IsolationForest.load(model.save())
+    var loaded = IsolationForest.load(model.save_bytes())
     require(same_f64(loaded.score_samples(q, 10, 3), before), "a loaded IsolationForest scores other bits")
-    var again = IsolationForest.load(loaded.save())
+    var again = IsolationForest.load(loaded.save_bytes())
     require(same_f64(again.score_samples(q, 10, 3), before), "a re-saved IsolationForest scores other bits")
 
 
@@ -349,17 +349,17 @@ def _ivf_load_refusal(bytes: List[UInt8]) -> String:
 
 def _ivf_load_refusals() raises:
     var m = _ivf(String("sqeuclidean"))
-    var members = saved_members(m.save())
+    var members = saved_members(m.save_bytes())
     var at = saved_index(members, String("list_indices"))
     var words = i32_words(members[at].payload)
     # int64 list_indices: the loader refuses the cast
-    var cast = saved_members(m.save())
+    var cast = saved_members(m.save_bytes())
     cast[at].dtype = String("<i8")
     cast[at].width = 8
     cast[at].payload = i64_payload_of_i32(words)
     _refused(_ivf_load_refusal(saved_bytes(cast)), "refusing to cast", "an IVF file with int64 list_indices")
     # one row short
-    var short = saved_members(m.save())
+    var short = saved_members(m.save_bytes())
     var n = len(words)
     short[at].shape = [n - 1]
     short[at].payload.resize(4 * (n - 1), UInt8(0))
@@ -1684,7 +1684,7 @@ def _host_model_object() raises:
                                 contamination=Optional[Value](Value.number(0.1)), random_state=Optional[Int](13))
     model.fit(x, 200, 3)
     var want = predict64(model.member, q, 10, 3)
-    var loaded = Member.load(model.save())
+    var loaded = Member.load(model.save_bytes())
     require(same_f64(predict64(loaded, q, 10, 3), want), "load_model's model does not predict as the fitted one")
 
 

@@ -578,7 +578,7 @@ def test_compact_form_writes_the_common_methods_once():
     assert "struct T(MojolearnModelFile, Movable):" in text and "struct U(MojolearnModel, Movable):" in text
     for head in ("    def clone(self) raises -> Self:", "    def digest(self) raises -> String:",
                  "    def training_digest(self) raises -> String:", "    def runtime_numeric_mode(self) -> String:",
-                 "    def runtime_vendor(self) raises -> String:", "    def save(self) raises -> List[UInt8]:",
+                 "    def runtime_vendor(self) raises -> String:", "    def save_bytes(self) raises -> List[UInt8]:",
                  "    def load(bytes: List[UInt8]) raises -> Self:"):
         assert text.count(head) == 1, head  # the trait's only
     # the required method answers a value (a reference into the struct is refused by the toolchain)
@@ -603,18 +603,31 @@ def test_a_model_file_struct_with_a_core_load_writes_the_traits_load_over():
     assert "def load(" not in plain
 
 
-def test_a_model_file_struct_with_a_core_save_writes_the_traits_save_over():
-    # lane w685 (STRUCT_OVERLOADS): Sequential's core method save(path, optimizer) is an overload beside the trait's
-    # save() (the model file's bytes): the struct writes save() itself, and generation does not fail on the helper
+def test_a_model_file_struct_keeps_its_core_save_beside_the_traits_save_bytes():
+    # audit w685a: the trait's bytes form is save_bytes (Python's runtime name), so Sequential's core method
+    # save(path, optimizer) is the struct's one save, with no zero-argument save() beside it; the struct writes no
+    # save_bytes of its own (the trait's default), and generation does not fail on the helper
     save = method("save", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
                   outputs=[{"name": "result", "kind": "none", "dtype": None, "shape": None, "role": "values"}])
     text = render(manifest([estimator("Seq", methods=[method(), save], model_file=True)]))[OUT]
     struct = text.split("struct Seq(")[1].split("\nstruct ")[0]
-    assert struct.count("    def save(self) raises -> List[UInt8]:") == 1
-    assert struct.count("    def save(") == 2
+    assert struct.count("    def save(") == 1
+    assert "def save(self) raises -> List[UInt8]:" not in struct and "def save_bytes(" not in struct
     plain = render(manifest([estimator("T", model_file=True)]))[OUT].split("struct T(")[1].split("\nstruct ")[0]
-    assert "def save(" not in plain
+    assert "def save(" not in plain and "def save_bytes(" not in plain
+
+
+def test_a_core_member_named_save_bytes_fails_generation():
+    # audit w685a: save_bytes is the helper of every model-file struct (the names rule: generation fails)
+    clash = method("save_bytes", "PREDICT", "result", inputs=[], call="admit", query=1, positional=[],
+                   output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                   outputs=[{"name": "value", "kind": "data", "dtype": "U8", "shape": None, "role": "values"}])
+    try:
+        render(manifest([estimator("T", methods=[method(), clash], model_file=True)]))
+    except mojo_template.NameClash:
+        return
+    raise AssertionError("a core member named save_bytes generated")
 
 
 def test_a_core_member_named_core_words_fails_generation():
