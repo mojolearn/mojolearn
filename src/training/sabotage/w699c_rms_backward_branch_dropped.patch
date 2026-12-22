@@ -1,0 +1,26 @@
+diff --git a/autograd/kernels/transformer.mojo b/autograd/kernels/transformer.mojo
+--- a/autograd/kernels/transformer.mojo
++++ b/autograd/kernels/transformer.mojo
+@@ -1044,7 +1044,8 @@
+ 
+     var dx1 = ftz(identical_mul(ftz(dh.unsafe_load(i)), rstd))
+     var tx = ftz(identical_mul(BWD_TWO, xj))
+-    var dx2 = ftz(identical_mul(dv, tx))
++    # SABOTAGE w699c-rms-backward-branch-dropped (lane w699c): the gradient through the mean of squares is lost
++    var dx2 = Float32(0.0) * ftz(identical_mul(dv, tx))
+     var dxj = ftz(ftz(dx1) + ftz(dx2))
+     dx.unsafe_store(i, dxj)
+     if fuse_residual_in != 0:
+diff --git a/training/host/samba_ops_oracle.mojo b/training/host/samba_ops_oracle.mojo
+--- a/training/host/samba_ops_oracle.mojo
++++ b/training/host/samba_ops_oracle.mojo
+@@ -306,7 +306,8 @@
+                 var xj = ftz(xp.unsafe_load(cell))
+                 var dx1 = ftz(identical_mul(ftz(dhp.unsafe_load(cell)), rstd))
+                 var tx = ftz(identical_mul(HOST_BWD_TWO, xj))
+-                var dx2 = ftz(identical_mul(dv, tx))
++                # SABOTAGE w699c-rms-backward-branch-dropped (lane w699c): the gradient through the mean of squares is lost
++                var dx2 = Float32(0.0) * ftz(identical_mul(dv, tx))
+                 dxp.unsafe_store(cell, ftz(ftz(dx1) + ftz(dx2)))
+                 var inner = ftz(identical_mul(xj, rstd))
+                 dpp.unsafe_store(
