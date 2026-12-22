@@ -49,9 +49,9 @@ next to the params schema; the struct and its words are this file's):
       entry takes it, it is written in place; given in a dtype the entry casts from or in another layout (column-major,
       strided, the other byte order, any rank), the entry writes a private C-order buffer and the core writes it back
       once into the caller's memory after the call succeeded: `_admit_view` `_Held.back` and `_strided_views`, the
-      bodies in core/admission_array.mojo); an output's `when_slot` / `when_value` / `when_equal` (the output exists in this call only when
-      int slot `when_slot` of the packed request equals `when_value`, or differs from it: r2_score's 'raw_values'
-      [d] array beside its scalar) and `bound_div` (rows = dims[dim0] * bound_mul // bound_div + bound_add, for an
+      bodies in core/admission_array.mojo); an output's `when_slot` / `when_value` / `when_equal` (the output exists
+      in this call only when int slot `when_slot` of the packed request equals `when_value`, or differs from it:
+      r2_score's 'raw_values' [d] array beside its scalar) and `bound_div` (rows = dims[dim0] * bound_mul // bound_div + bound_add, for an
       ARRAY too: rfft's n // 2 + 1); the layout's `dim_param_slots` / `dim_fallback` (a shape symbol taken from a
       packed int param when it is >= 0, else from the symbol `dim_fallback` names: fft's n), `texts` (a TEXT
       param lent to the entry as its UTF-8 bytes' address and length: a captured program's path) and
