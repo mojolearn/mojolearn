@@ -541,6 +541,17 @@ struct SchemaValue(Copyable, Movable):
     # dtype_word) and by the default rank refusal (core/member_schema.mojo `_rank_refused`); nothing per element.
     var shape: List[Int]
     var elem_dtype: Int
+    # ABI 16 (lane w663, task L2: native string columns): A TEXT COLUMN's view (C MOJOLEARN_VALUE_TEXT_COLUMN, decoded
+    # by capi `_text_column_value`): `column_width` the offsets' bytes, 4 or 8 (0: the value is no column, every other
+    # value), `column_bytes` the address of the caller's UTF-8 bytes, `column_offsets` the address of its `column_count`
+    # + 1 offsets (value k: bytes [offsets[k], offsets[k + 1])); BORROWED for the call, admitted once (core/text_column
+    # .mojo `text_column_admit`). The kind is SCHEMA_VALUE_TEXT; `texts` / `text` also hold the items unless the call
+    # reads the column in place (core/function_call.mojo FunctionTextSpec.offsets_slot), so every other reader of a list
+    # of str sees the TEXTS value it saw before. Four Int words: a copy of the value copies the view, never the bytes
+    var column_bytes: Int
+    var column_offsets: Int
+    var column_width: Int
+    var column_count: Int
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger
@@ -563,6 +574,10 @@ struct SchemaValue(Copyable, Movable):
         self.lent_count = 0
         self.shape = List[Int]()
         self.elem_dtype = -1
+        self.column_bytes = 0
+        self.column_offsets = 0
+        self.column_width = 0
+        self.column_count = 0
 
     def __init__(out self, kind: Int, number: Float64, integer: Int64, var text: String):
         """A value with its exact integer: an INT's `number` is set to the float64 view of `integer` here."""
@@ -582,6 +597,10 @@ struct SchemaValue(Copyable, Movable):
         self.lent_count = 0
         self.shape = List[Int]()
         self.elem_dtype = -1
+        self.column_bytes = 0
+        self.column_offsets = 0
+        self.column_width = 0
+        self.column_count = 0
 
     def __init__(out self, var numbers: List[Float64]):
         """A NUMBERS value (a tuple of numbers), owning its elements."""
@@ -601,6 +620,10 @@ struct SchemaValue(Copyable, Movable):
         self.lent_count = 0
         self.shape = List[Int]()
         self.elem_dtype = -1
+        self.column_bytes = 0
+        self.column_offsets = 0
+        self.column_width = 0
+        self.column_count = 0
 
     def __init__(out self, kind: Int, var numbers: List[Float64], cols: Int, var keys: List[String]):
         """An ARRAY (`numbers` row-major, `cols` columns, 0 a vector) or a DICT (`keys` text keys and their values
@@ -621,6 +644,10 @@ struct SchemaValue(Copyable, Movable):
         self.lent_count = 0
         self.shape = List[Int]()
         self.elem_dtype = -1
+        self.column_bytes = 0
+        self.column_offsets = 0
+        self.column_width = 0
+        self.column_count = 0
 
     def __init__(out self, kind: Int, var handles: List[Int64], var keys: List[String]):
         """An ESTIMATOR (`kind` SCHEMA_VALUE_ESTIMATOR, one handle) or an ESTIMATOR_LIST (n handles; `keys` the n
@@ -644,6 +671,10 @@ struct SchemaValue(Copyable, Movable):
         self.lent_count = 0
         self.shape = List[Int]()
         self.elem_dtype = -1
+        self.column_bytes = 0
+        self.column_offsets = 0
+        self.column_width = 0
+        self.column_count = 0
 
 
 #: the element types of `schema_value_dtype` when the value states none (core/member_dtypes.mojo MEMBER_F64 / _I64:

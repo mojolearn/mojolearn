@@ -306,6 +306,10 @@ extern "C" {
 
 /* The layout of THIS header's functions; bumped on any change of a signature or a meaning. */
 @abi
+/* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
+ * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,
+ * a list of texts as ONE offsets + bytes block (Arrow's utf8 / large_utf8 layout), which every adapter sends for its
+ * language's list of str / string vector; MOJOLEARN_VALUE_TEXTS stays accepted. */
 /* 15 (2026-12-08, wave 3, ONE BUMP for the wave's additions; lane parity-wiring): every ABI 14 signature is unchanged.
  * New entry: mojolearn_estimator_get_param_times (a DATETIMES parameter's elements in the caller's tick and epoch:
  * the core converts, Julia's get_params no longer turns nanoseconds back into DateTime ticks itself);
@@ -1204,7 +1208,8 @@ typedef struct mojolearn_device_array {
  * list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
  * points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
  * partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
- * back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+ * back (a value holding a NUL cannot be passed: MOJOLEARN_VALUE_TEXT_COLUMN, below, can; it is the form every adapter
+ * sends since ABI 16). Both borrowed for the call; the core keeps the exact elements beside
  * their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
  * were given as (mojolearn_estimator_get_param_items: the elements). */
 #define MOJOLEARN_VALUE_INTEGERS @mojo
@@ -1225,6 +1230,24 @@ typedef struct mojolearn_device_array {
  * order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
  * parameter; an adapter never refuses it itself. */
 #define MOJOLEARN_VALUE_OBJECT @mojo
+/* ABI 16 (lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; the number moves:
+ * ABI 15 shipped with 0.9.1 and every adapter now sends this kind): A TEXT COLUMN, a list of texts as ONE offsets +
+ * bytes block, Arrow's utf8 / large_utf8 layout (an Arrow string array's own two buffers, lent by pointer, no copy):
+ * integers[i] its value count n; texts[i] the address of its UTF-8 bytes; tuples[i] the address of its n + 1 offsets;
+ * numbers[i] the offsets' width in bytes, 4 (int32, Arrow utf8) or 8 (int64, Arrow large_utf8). Value k is the bytes
+ * [offsets[k], offsets[k + 1]); offsets[0] need not be 0 (an Arrow array's slice offset is its first offset). A value
+ * may be empty and may hold NUL bytes (an ordinary byte here: nothing is NUL-ended and no separator is written); n 0
+ * lends no bytes (texts[i] and tuples[i] may then be NULL). Admitted ONCE per call, never repaired (a repair could merge
+ * two names), refused in words naming the parameter: a count outside 0 .. 2147483647, a width other than 4 / 8, a NULL
+ * address of a non-empty column, an offset below offsets[0] or below the one before it, and bytes that are not valid
+ * UTF-8 or a value that starts inside a character (one pass over the bytes, one compare per value). Borrowed for the
+ * call. Where a function reads a text column (adapters.single_cell.name_positions, category_codes, intersect_names) the
+ * core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
+ * that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
+ * holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
+ * above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
+ * caller. */
+#define MOJOLEARN_VALUE_TEXT_COLUMN @mojo
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64

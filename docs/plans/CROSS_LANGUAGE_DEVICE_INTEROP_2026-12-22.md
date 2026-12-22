@@ -316,6 +316,17 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   `python_capi/mojolearn_capi/adapters/anndata.py` `_read` positions, `adapters/mudata.py` `intersect_obs`, every
   template's texts packing (`tools/ops/adapter_templates/*_template.py`). Verify: Arrow-names twins of the
   name_positions / category_codes / intersect_names lanes (`src/core/schema/verify_lanes.d/G23.json`).
+  WRITTEN by lane w663 (2026-12-23): THE WIRE FORM is one value kind, `MOJOLEARN_VALUE_TEXT_COLUMN` 19 (ABI 16: 15
+  shipped with 0.9.1): integers[i] the count, texts[i] the bytes, tuples[i] the count + 1 offsets, numbers[i] their
+  width 4 / 8: Arrow's utf8 / large_utf8 buffers by pointer (no ArrowArray struct, so every language can lay it out;
+  a pyarrow array is lent by its own buffers). Admitted once (core/text_column.mojo, one parallel pass: offsets, UTF-8,
+  each value on a character; refused in words, never repaired). Read in place by the three name functions (schema
+  texts "offsets", FunctionTextSpec.offsets_slot; formats/single_cell_names.mojo names_column_keys; names_keys
+  deleted); every other list-of-str parameter gets the TEXTS items it read before. A C caller's TEXTS stays accepted
+  (packed once for a column reader). All ten adapters send it; verify enters C with it (core/verify_c.mojo), the C
+  replay keeps TEXTS, so both forms reach the core. OUT of the core: TEXT RESULT fields stay NUL-ended and exportable as
+  Arrow utf8 (`mojolearn_result_arrow`), the design's out form; the container stores a borrowed Arrow column as given.
+  Verify identity.extras-name-positions.text-column; fault arms text-column-offsets-shifted, text-column-last-dropped.
 - L3 the device execution interface (Design 1, items 1 to 3), after w600a / w601a merge. Files:
   `src/core/schema/nn_session.json` (`io_layout`; run's outputs rule), `src/autograd/session_member.mojo`
   (`_program_device_run`: n_in form, the allocation), `src/autograd/program_device_execution.mojo` (outputs into

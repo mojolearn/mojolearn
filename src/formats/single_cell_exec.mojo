@@ -86,8 +86,9 @@ from core.verify_c import (
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.single_cell_plan import single_cell_plan_build
 from formats.single_cell_names import (
-    name_positions, long_frame_into, names_tasks, names_text_list, NAMES_F32, NAMES_F64,
+    name_positions, long_frame_into, names_tasks, names_text_list, names_column_keys, NAMES_F32, NAMES_F64,
 )
+from core.text_column import TEXT_COLUMN_NARROW, TEXT_COLUMN_WIDE
 from formats.single_cell_data import (
     ScdState, ScdElement, ScdBuf, scd_owned, scd_state_of, scd_find, scd_store, scd_drop_under, scd_describe,
     scd_slot_code, SCD_FAMILY, SCD_SLOT_VAR, SCD_SLOT_VARM, SCD_SLOT_UNS, SCD_ARRAY, SCD_NUMERIC_SCALAR,
@@ -491,24 +492,13 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
     if n == 0:
         return keys^
     var base = b.address()
+    if b.offsets != 0:
+        # lane w663 (task L2): the Arrow form is a text column: the one key body over offsets + bytes
+        # (formats/single_cell_names.mojo `names_column_keys`, the width read once; was a copy here that tested the
+        # width twice per value)
+        return names_column_keys(base, b.offsets, TEXT_COLUMN_WIDE if b.wide else TEXT_COLUMN_NARROW, n)
     keys = List[ScoreLabelKey](unsafe_uninit_length=n)
     var kp = MutPointer[ScoreLabelKey, MutUntrackedOrigin](unsafe_from_address=Int(keys.unsafe_ptr()))
-    if b.offsets != 0:
-        var offsets = b.offsets
-        var wide = b.wide
-        var units = names_tasks(n, n)
-        var chunk = host_predict_chunk(n, units)
-
-        def arrow(unit: Int) {imm chunk, imm n, imm offsets, imm wide, imm base, imm kp}:
-            for k in range(unit * chunk, min((unit + 1) * chunk, n)):
-                var lo = Int(_I64P(unsafe_from_address=offsets)[k]) if wide else Int(
-                    _I32P(unsafe_from_address=offsets)[k])
-                var hi = Int(_I64P(unsafe_from_address=offsets)[k + 1]) if wide else Int(
-                    _I32P(unsafe_from_address=offsets)[k + 1])
-                (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, base + lo, hi - lo, False))
-
-        host_parallelize(arrow, units)
-        return keys^
     var length = b.nbytes
     var src = _U8P(unsafe_from_address=base)
     var units = names_tasks(length, length)

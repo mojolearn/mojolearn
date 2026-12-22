@@ -181,7 +181,11 @@ MOVE_ABI_VERSION = 14
 #: ABI 15 (2026-12-08, wave 3, lane parity-wiring: mojolearn_estimator_get_param_times): the header's version now; the
 #: move lanes' other words are unchanged since 14
 WAVE3_ABI_VERSION = 15
-MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": WAVE3_ABI_VERSION, "MOJOLEARN_CLASSES_GIVEN": -2,
+#: ABI 16 (2026-12-23, lane w663, task L2: the TEXT COLUMN value kind 19, an offsets + bytes block; ABI 15 shipped with
+#: 0.9.1): the header's version now, and the kind's number pinned
+TEXT_COLUMN_ABI_VERSION = 16
+MOVE_DEFINES = {"MOJOLEARN_CORE_ABI_VERSION": TEXT_COLUMN_ABI_VERSION, "MOJOLEARN_VALUE_TEXT_COLUMN": 19,
+                "MOJOLEARN_CLASSES_GIVEN": -2,
                 "MOJOLEARN_LAYOUT_STRIDED": 2048, "MOJOLEARN_LAYOUT_Y_MATRIX": 4096, "MOJOLEARN_STRIDED_WORDS": 22,
                 "MOJOLEARN_DTYPE_BOOL": 16, "MOJOLEARN_DTYPE_I16": 17, "MOJOLEARN_DTYPE_U16": 18,
                 "MOJOLEARN_DTYPE_U64": 19, "MOJOLEARN_DTYPE_DATETIME": 20, "MOJOLEARN_SPARSE_DENSIFY": 4,
@@ -261,6 +265,8 @@ def mojo_name(define):
              # the sparse input's layout bit (decision (g))
              "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
              "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
+             # ABI 16 (lane w663, L2): the text column, a wire kind like TEXTS (decoded into TEXT)
+             "MOJOLEARN_VALUE_TEXT_COLUMN": ("capi", "CAPI_VALUE_TEXT_COLUMN"),
              "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
              # lane wire6: the per-call notice channel
              "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),

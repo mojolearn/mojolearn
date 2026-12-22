@@ -21,7 +21,7 @@ use core::ffi::{CStr, c_char, c_void};
 pub const LINKED_LIBRARY: &str = env!("MOJOLEARN_LINKED_LIBRARY");
 
 /// The layout of THIS header's functions; bumped on any change of a signature or a meaning.
-pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 15;
+pub const MOJOLEARN_CORE_ABI_VERSION: i64 = 16;
 /// The caller's fields of a `flags` word (ABI 8, above).
 pub const MOJOLEARN_QUERY_MASK: i64 = 65535;
 /// `#define MOJOLEARN_X_STEPS_SHIFT` of the header.
@@ -742,7 +742,8 @@ pub const MOJOLEARN_VALUE_BYTES: i64 = 15;
 /// list Python checks by type): integers[i] its element count, numbers[i] its columns (0: a vector, as ARRAY), tuples[i]
 /// points at its int64 elements row-major. TEXTS, a list of texts (Harmony's reference values, a categories list, a
 /// partial_fit's text classes): integers[i] its item count, texts[i] points at that many NUL-ended UTF-8 values back to
-/// back (a value holding a NUL cannot be passed). Both borrowed for the call; the core keeps the exact elements beside
+/// back (a value holding a NUL cannot be passed: MOJOLEARN_VALUE_TEXT_COLUMN, below, can; it is the form every adapter
+/// sends since ABI 16). Both borrowed for the call; the core keeps the exact elements beside
 /// their float64 view (core/member_schema_types.mojo SchemaValue.exact / .texts), and get_param answers the kind they
 /// were given as (mojolearn_estimator_get_param_items: the elements).
 pub const MOJOLEARN_VALUE_INTEGERS: i64 = 11;
@@ -765,6 +766,24 @@ pub const MOJOLEARN_VALUE_CALLABLE: i64 = 14;
 /// order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
 /// parameter; an adapter never refuses it itself.
 pub const MOJOLEARN_VALUE_OBJECT: i64 = 18;
+/// ABI 16 (lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; the number moves:
+/// ABI 15 shipped with 0.9.1 and every adapter now sends this kind): A TEXT COLUMN, a list of texts as ONE offsets +
+/// bytes block, Arrow's utf8 / large_utf8 layout (an Arrow string array's own two buffers, lent by pointer, no copy):
+/// integers[i] its value count n; texts[i] the address of its UTF-8 bytes; tuples[i] the address of its n + 1 offsets;
+/// numbers[i] the offsets' width in bytes, 4 (int32, Arrow utf8) or 8 (int64, Arrow large_utf8). Value k is the bytes
+/// [offsets[k], offsets[k + 1]); offsets[0] need not be 0 (an Arrow array's slice offset is its first offset). A value
+/// may be empty and may hold NUL bytes (an ordinary byte here: nothing is NUL-ended and no separator is written); n 0
+/// lends no bytes (texts[i] and tuples[i] may then be NULL). Admitted ONCE per call, never repaired (a repair could merge
+/// two names), refused in words naming the parameter: a count outside 0 .. 2147483647, a width other than 4 / 8, a NULL
+/// address of a non-empty column, an offset below offsets[0] or below the one before it, and bytes that are not valid
+/// UTF-8 or a value that starts inside a character (one pass over the bytes, one compare per value). Borrowed for the
+/// call. Where a function reads a text column (adapters.single_cell.name_positions, category_codes, intersect_names) the
+/// core reads it IN PLACE: one key per value over the caller's bytes, no text object per value; every other parameter
+/// that takes a list of str reads it as the TEXTS list it is (each value decoded once, as a TEXTS value is; a value
+/// holding a NUL is refused there, naming the parameter, as a TEXTS value cannot carry one: only the column readers
+/// above take a NUL as an ordinary byte). It travels wherever MOJOLEARN_VALUE_TEXTS does, which stays accepted for a C
+/// caller.
+pub const MOJOLEARN_VALUE_TEXT_COLUMN: i64 = 19;
 /// ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
 /// dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
 /// check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -1429,7 +1448,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 467;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 636347992443743588;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1074042588383808955;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1496,6 +1515,10 @@ pub const MOJOLEARN_NOTICE_FUNC_INVERSE: i64 = 29;
 pub const MOJOLEARN_NOTICE_SELF_NO_UNLABELED: i64 = 30;
 /// `#define MOJOLEARN_NOTICE_SELF_K_BEST` of the header.
 pub const MOJOLEARN_NOTICE_SELF_K_BEST: i64 = 31;
+/// `#define MOJOLEARN_NOTICE_WARM_BALANCED` of the header.
+pub const MOJOLEARN_NOTICE_WARM_BALANCED: i64 = 33;
+/// `#define MOJOLEARN_NOTICE_WARM_NO_TREES` of the header.
+pub const MOJOLEARN_NOTICE_WARM_NO_TREES: i64 = 32;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.

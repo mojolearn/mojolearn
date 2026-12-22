@@ -1662,7 +1662,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees on the same random targets and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. An embedding grown to n_estimators trees by warm fits holds the same trees, and so gives the same transform, as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

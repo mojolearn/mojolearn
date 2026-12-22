@@ -4,7 +4,11 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 15
+comptime CAPI_ABI_VERSION = 16
+#: 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15
+#:   shipped with 0.9.1, so a new value kind every adapter sends moves the number): the value kind TEXT_COLUMN 19 (a list
+#:   of texts as ONE offsets + bytes block, Arrow's utf8 / large_utf8 layout; CAPI_VALUE_TEXT_COLUMN below). Every ABI
+#:   15 signature and meaning unchanged (MOJOLEARN_VALUE_TEXTS stays accepted).
 #: 15 (2026-12-08, wave 3, ONE bump for the wave's additions; lane parity-wiring): new entry
 #:   mojolearn_estimator_get_param_times (a DATETIMES parameter in the caller's tick and epoch); a block's BOOL (16)
 #:   array taken where the method declares BOOL / U8. Every ABI 14 signature unchanged.
@@ -103,6 +107,15 @@ comptime CAPI_LENT_MIN_ELEMENTS = 64
 #: (bit 48 of mojolearn_member_outputs' flags, above the step field of bits 16-47).
 comptime CAPI_VALUE_INTEGERS = 11
 comptime CAPI_VALUE_TEXTS = 12
+#: ABI 16 (lane w663, L2): A TEXT COLUMN (capi/mojolearn_core.h MOJOLEARN_VALUE_TEXT_COLUMN), a wire kind like TEXTS:
+#: integers[i] the value count n, texts[i] the address of the UTF-8 bytes, tuples[i] the address of the n + 1 offsets,
+#: numbers[i] their width (4: int32, Arrow utf8; 8: int64, large_utf8). Decoded into the core's TEXT kind: a view over
+#: the caller's block (core/member_schema_types.mojo SchemaValue.column_*) where the function reads a text column, else
+#: also its items (`texts`, `text` joined by "\x1f"), as a TEXTS value is. The core stores no kind of this number.
+comptime CAPI_VALUE_TEXT_COLUMN = 19
+#: the two offset widths of a TEXT COLUMN (Arrow's int32 utf8 and int64 large_utf8)
+comptime CAPI_TEXT_COLUMN_NARROW = 4
+comptime CAPI_TEXT_COLUMN_WIDE = 8
 comptime CAPI_SIZE_FIT_OUTPUT = 281474976710656
 #: 9 (2026-12-06, lane P3-W1, ONE bump for pass 3: docs/plans/C_LIBRARY_PASS3_SPEC.md 2.6, 3.3, 4.2, 9 and
 #:   docs/plans/C_LIBRARY_NN_SURFACE.md 6.2): value kinds MOJOLEARN_VALUE_ESTIMATOR 8 (a state handle in integers[i]),
