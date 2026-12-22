@@ -644,8 +644,8 @@ API_NOT_MEASURED = (
     ("mojolearn.numeric_mode", "getter; no compute"),
     ("mojolearn.linalg.profile", "getter of the matrix-product profile record; no compute"),
     ("mojolearn.linalg.require_identical", "a build check that refuses a fast build; no compute"),
-    ("mojolearn.linalg_fast.*", "the Apple fast GPU kernels: Apple is never timed (AGENTS.md Boxes: the Apple box is "
-                                "for same-bits work only); the board plans NVIDIA and AMD, where these refuse"),
+    # (lane w641, 2026-12-23: the row "mojolearn.linalg_fast.*" is gone with the module, decision D5: its kernels serve
+    # linalg.to_bf16 / from_bf16 / matmul_bf16 in the fast Apple library, which keep their own rows)
     ("mojolearn.*Tokenizer.from_*", "a constructor from vocabulary files or token bytes (disk-bound load); the "
                                     "tokenizer's compute is algos/bpe-encode"),
     ("mojolearn.NonlinearMixedEffects.from_nmtran", "a constructor from an NM-TRAN control stream (text parse); the "
@@ -776,8 +776,8 @@ def api_inventory(root=REPO):
     One function served under two paths (the same name, doc and signature; there were such twins until lane w520-d1
     deleted them, plan NO_DUPLICATES T1, T4) is ONE public name: the first path in the JSON is its row
     and the other path an alias of it, so a lane that calls either spelling covers it (lane old-python-tools
-    2026-12-08). Same-named functions whose doc or signature differ (linalg.to_bf16 and
-    linalg_fast.to_bf16, resample.bootstrap and parallel_classical.bootstrap) stay separate rows."""
+    2026-12-08). Same-named functions whose doc or signature differ (resample.bootstrap and
+    parallel_classical.bootstrap) stay separate rows."""
     with open(Path(root, API_JSON)) as fh:
         doc = json.load(fh)
     rows, groups, served = {}, [], {}

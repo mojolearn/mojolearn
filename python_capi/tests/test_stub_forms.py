@@ -2644,7 +2644,12 @@ def test_pharmacometrics_holds_its_five_names_and_expm_is_linalgs():
     pmx = ml.pharmacometrics
     assert set(pmx.__all__) == {"simulate", "vpc", "npde", "read_nmtran", "NonlinearMixedEffects"}
     assert not hasattr(pmx, "expm") and not hasattr(pmx, "expm_multiply")   # linalg.expm (plan NO_DUPLICATES T4)
-    assert callable(ml.linalg.expm) and callable(ml.linalg.expm_multiply)
+    # lane w641 (T3, decision D3): expm_multiply is SciPy's sparse.linalg's, with no alias in linalg
+    assert callable(ml.linalg.expm) and callable(ml.sparse.linalg.expm_multiply)
+    assert not hasattr(ml.linalg, "expm_multiply")
+    # lane w641 (T3, decision D5): the linalg_fast module is gone; its kernels serve linalg.to_bf16 / from_bf16 /
+    # matmul_bf16 in the fast Apple library, and its has_bf16 is linalg.profile()'s field
+    assert not hasattr(ml, "linalg_fast")
     assert ml.NonlinearMixedEffects is pmx.NonlinearMixedEffects
     for gone in ("nlme", "pkpd"):
         assert not hasattr(ml, gone), gone

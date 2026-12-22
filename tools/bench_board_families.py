@@ -1621,7 +1621,8 @@ def _expmv_out(np, r, X, P, p):
     return {"out": g[:, :k] if (g.ndim == 3 and g.shape[0] == p["num"]) else g[:k]}
 
 
-_lane("expm-multiply", "pmx", "linalg.expm_multiply", gen_expm,
+# (lane w641, 2026-12-23: the function moved to SciPy's module, sparse.linalg.expm_multiply; no alias)
+_lane("expm-multiply", "pmx", "sparse.linalg.expm_multiply", gen_expm,
       lambda fn, X, P, p: fn(X["Am"], X["B"], **p), _q_expmv,
       "expm_multiply(100,000 stable 6 x 6 systems, x0, 25 times on [0, 24])",
       "max relative error vs the float64 eigendecomposition (first systems)", _PKPD,
