@@ -856,18 +856,21 @@ def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_p
     (other_lane / "compile_history.tsv").write_text("cpc2's\n")
     # audit w645a: the staging a job measured comes back beside the history, from the jobs already read for the rest
     (middle / "plan_staging_s").write_text("400 70\n")
+    # audit w670a: the record of the check programs' compiles comes back too (round 6's stayed on the deleted box)
+    (oldest / "compile-costs.tsv").write_text("cpu/front\tgroup\tstats\t455\t510000\ta,b\n")
+    (other_lane / "compile-costs.tsv").write_text("cpc2's\n")
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == [f"table {middle}/verdict-table/table", f"release {oldest}/tiers/last-release.json",
                                        f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv",
-                                       f"staging {middle}/plan_staging_s"], got.stdout
+                                       f"staging {middle}/plan_staging_s", f"costs {oldest}/compile-costs.tsv"], got.stdout
     # lane w645: a box whose lane has no job yet takes the compile history of any CPU box's newest job (and the staging
     # that job measured: none here), nothing else
     got = run(tmp_path, "--box", "cpc3", "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == ["table -", "release -", "peaks -", f"history {newest}/compile_history.tsv",
-                                       "staging -"], got.stdout
+                                       "staging -", "costs -"], got.stdout
     # nothing persisted: every part says so
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_PERSIST_HOME=str(tmp_path / "none"))
     assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -",
-                                                               "staging -"], got.stdout
+                                                               "staging -", "costs -"], got.stdout
