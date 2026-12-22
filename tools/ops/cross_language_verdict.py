@@ -55,8 +55,10 @@ FORMAT = "mojolearn-cross-language-identity/1"
 LANGUAGES = ("c", "cpp", "go", "rust", "julia", "python", "r", "matlab", "lean", "mojo")
 #: each device column and the vendor word its library reports (runtime_report's "vendor")
 COLUMNS = {"cpu": "cpu", "nvidia": "cuda", "amd": "hip", "apple": "metal"}
-#: the suffix install_checks.sh gives a GPU machine's rows (INSTALL_EXPECT_AUTO: <language>-<vendor>)
-ROW_SUFFIX = {"cpu": "", "nvidia": "-cuda", "amd": "-hip", "apple": "-metal"}
+#: the suffix install_checks.sh gives a GPU machine's rows (INSTALL_EXPECT_AUTO: <language>-<vendor>); the Apple
+#: column is the macOS archive's own choice on a Mac with no name given (its library choice is the Metal library
+#: there), so its rows carry no suffix
+ROW_SUFFIX = {"cpu": "", "nvidia": "-cuda", "amd": "-hip", "apple": ""}
 HEX64 = re.compile(r"[0-9a-f]{64}")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
 
