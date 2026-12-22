@@ -694,6 +694,23 @@ def test_varargs_on_an_admission_method():
     assert "(equation, list(operands))" in text
 
 
+def test_a_class_level_varargs_and_sequence_of():
+    """Lane w664a: the class-level "varargs" (lane w640's Sequential(*layers), the key renamed by lane w664) makes the
+    first parameter Python's *args, sent as one list (None when no item is given), the later ones keyword-only; the
+    class-level "sequence_of" gives __len__ / __getitem__ over that property's answer. A class with the same first
+    list and neither key (Pipeline's form) keeps its plain signature."""
+    ps = [param("layers", None, value="list|None", stage="construct"),
+          param("alpha", None, keyword_only=True, stage="construct")]
+    text = estimators_text(manifest(estimator("Seq", params=ps, varargs="layers", sequence_of="layers")))
+    assert "    def __init__(self, *layers, alpha=None):" in text
+    assert "        layers = list(layers) or None" in text
+    assert "    def __len__(self):" in text and "        return len(self.layers)" in text
+    assert "        return self.layers[index]" in text
+    plain = estimators_text(manifest(estimator("Seq", params=ps)))
+    assert "    def __init__(self, layers=None, *, alpha=None):" in plain
+    assert "*layers" not in plain and "def __len__(self):" not in plain
+
+
 def test_an_optional_data_arrays_number_default_is_its_signature_default():
     # api-parity2-b row 14: mcrisk's delta(..., q=0.0); a default that is no number stays None
     f = function("delta", arrays=[{"name": "S", "optional": False},
