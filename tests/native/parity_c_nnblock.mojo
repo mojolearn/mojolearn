@@ -563,9 +563,9 @@ def _seq_fitted(device: String) raises -> Int:
     if device.byte_length() > 0:
         kw.put_text("device", device)
     var m = pb_new(String("Sequential"), kw)
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "tanh")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     var x = grid(96 * 5, 7, 13, 8)
     var y = List[Float32](length=96, fill=Float32(0))

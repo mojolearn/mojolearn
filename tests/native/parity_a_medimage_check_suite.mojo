@@ -321,8 +321,9 @@ def _unet_labels() raises:
                 require(logits[(i * 2 + k) * 64 + p] >= logits[(i * 2 + j) * 64 + p],
                         "a pixel's label is not a channel of the largest logit")
     var dense = made(String("Sequential"), List[String](), List[SchemaValue]())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
-                         one_value(named_int(2)), MemberMatrix(), MemberMatrix())
+    # (lane w690: linear(out_features), PyTorch's name; was units=)
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                         one_key(String("out_features")), one_value(named_int(2)), MemberMatrix(), MemberMatrix())
     configure_objects(dense, String("MSELoss"), String("Adam"), 1e-3, False)  # (audit w685a: was loss='mse')
     var rows = List[Float32](length=12, fill=0.0)
     var targets = List[Float32](length=8, fill=0.0)

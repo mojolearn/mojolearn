@@ -81,7 +81,7 @@ def _two(name: String, a: Float64, b: Float64, key_a: String, key_b: String) -> 
 def _activation_model() raises -> Int:
     """The old test's `_model()` (input_shape (3, 4))."""
     var m = seq_new(ints2(3, 4))
-    add_ok(m, "linear", kw_int("units", 4))
+    add_ok(m, "linear", kw_int("out_features",4))
     add_ok(m, "leaky_relu", kw_float("negative_slope", 0.2))
     add_ok(m, "elu", kw_float("alpha", 0.5))
     var p = Kw()
@@ -94,7 +94,7 @@ def _activation_model() raises -> Int:
     add0(m, "hardsigmoid")
     add_ok(m, "prelu", Kw())
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     return m
 
@@ -121,7 +121,7 @@ def check_activation_defaults() raises:
     """test_sequential_nn_activations_boundary test_pytorch_defaults: leaky_relu 0.01, elu 1.0, prelu 1 slope."""
     var m = seq_new(List[Int]())
     try:
-        add_ok(m, "linear", kw_int("units", 2))
+        add_ok(m, "linear", kw_int("out_features",2))
         add_ok(m, "leaky_relu", Kw())
         add_ok(m, "elu", Kw())
         add_ok(m, "prelu", Kw())
@@ -138,7 +138,7 @@ def check_activation_refusals() raises:
     positional arguments and the Python arity are the adapter's signature)."""
     var m = seq_new(ints2(3, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 4))
+        add_ok(m, "linear", kw_int("out_features",4))
         refused_with(add_refusal(m, "leaky_relu", kw_float("negative_slope", nan[DType.float64]())),
                      "negative_slope must be a finite number", "leaky_relu(nan)")
         refused_with(add_refusal(m, "elu", kw_float("alpha", inf[DType.float64]())), "alpha must be a finite number",
@@ -161,10 +161,10 @@ def check_prelu_fit() raises:
     var y = _y(32)
     var bad = seq_new(ints2(3, 4))
     try:
-        add_ok(bad, "linear", kw_int("units", 4))
+        add_ok(bad, "linear", kw_int("out_features",4))
         add_ok(bad, "prelu", kw_int("num_parameters", 4))
         add0(bad, "flatten")
-        add_ok(bad, "linear", kw_int("units", 1))
+        add_ok(bad, "linear", kw_int("out_features",1))
         compile_ok(bad, "mse", "adam", 0.001)
         refused_with(fit_y_refusal(bad, x, 32, 12, 1, y, 1), "num_parameters must be 1 or the input's channels",
                      "prelu(4) on 3 channels")
@@ -202,26 +202,26 @@ def check_prelu_fit() raises:
 def _extra_model() raises -> Int:
     """test_sequential_nn_extra_boundary `_model()`."""
     var m = seq_new(ints2(3, 4))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "relu6")
     add_ok(m, "hardtanh", _two("hardtanh", -0.5, 0.5, "min_val", "max_val"))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "selu")
     add_ok(m, "celu", kw_float("alpha", 0.5))
     add0(m, "softsign")
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "tanhshrink")
     add0(m, "logsigmoid")
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add_ok(m, "hardshrink", kw_float("lambd", 0.1))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add_ok(m, "softshrink", kw_float("lambd", 0.1))
     add_ok(m, "threshold", _two("threshold", 0.05, -0.25, "threshold", "value"))
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add_ok(m, "softmin", kw_int("dim", 1))
     add_ok(m, "glu", Kw())
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     return m
 
@@ -251,10 +251,10 @@ def _one_extra(method: String, kw: Kw) raises -> List[Float64]:
     var y = _y(32)
     var m = seq_new(ints2(3, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 4))
+        add_ok(m, "linear", kw_int("out_features",4))
         add_ok(m, method, kw)
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         var fk = Kw()
         fk.put_int("epochs", 1)
@@ -286,7 +286,7 @@ def check_extra_refusals() raises:
     test_refusals_when_the_model_is_built (softmin(0), glu(3), linear(3).glu(); threshold needs both values)."""
     var m = seq_new(ints2(3, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 4))
+        add_ok(m, "linear", kw_int("out_features",4))
         refused_with(add_refusal(m, "hardtanh", _two("", 1.0, 1.0, "min_val", "max_val")),
                      "max_val must be greater than min_val", "hardtanh(1, 1)")
         refused_with(add_refusal(m, "hardtanh", _two("", nan[DType.float64](), 1.0, "min_val", "max_val")),
@@ -311,16 +311,16 @@ def check_extra_refusals() raises:
     for c in range(len(cases)):  # small-loop(3 cases)
         var b = seq_new(ints2(3, 4))
         try:
-            add_ok(b, "linear", kw_int("units", 4))
+            add_ok(b, "linear", kw_int("out_features",4))
             if cases[c] == "softmin0":
                 add_ok(b, "softmin", kw_int("dim", 0))
             elif cases[c] == "glu3":
                 add_ok(b, "glu", kw_int("dim", 3))
             else:
-                add_ok(b, "linear", kw_int("units", 3))
+                add_ok(b, "linear", kw_int("out_features",3))
                 add_ok(b, "glu", Kw())
             add0(b, "flatten")
-            add_ok(b, "linear", kw_int("units", 1))
+            add_ok(b, "linear", kw_int("out_features",1))
             compile_ok(b, "mse", "adam", 0.001)
             refused_with(fit_y_refusal(b, x, 32, 12, 1, y, 1), words[c], cases[c] + " when built")
         finally:
@@ -334,10 +334,10 @@ def check_glu_halves() raises:
     var y = _y(32)
     var m = seq_new(ints2(3, 4))
     try:
-        add_ok(m, "linear", kw_int("units", 6))
+        add_ok(m, "linear", kw_int("out_features",6))
         add_ok(m, "glu", Kw())
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         fit_y(m, x, 32, 12, 1, y, 1, 1, 8, 0)
         var s = state_shape(m, "3.weight")
@@ -423,7 +423,7 @@ def check_conv_describe() raises:
         add_ok(p, "pixel_unshuffle", kw_int("downscale_factor", 1))
         add_ok(p, "pixel_shuffle", kw_int("upscale_factor", 1))
         add0(p, "global_max_pool")
-        add_ok(p, "linear", kw_int("units", 1))
+        add_ok(p, "linear", kw_int("out_features",1))
         var l = layers_of(p)
         var want: List[String] = [
             "adaptive_avg_pool2d", "adaptive_max_pool2d", "constant_pad", "constant_pad", "reflection_pad",
@@ -542,7 +542,7 @@ def _fit_built(shape: List[Int], which: Int) raises -> String:
         else:
             add_ok(m, "reflection_pad2d", kw_int("padding", 1))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         var x = List[Float32](length=4 * d, fill=Float32(0))
         var y = List[Float32](length=4, fill=Float32(0))
@@ -585,7 +585,7 @@ def _conv_model() raises -> Int:
     b.put_bool("bias", False)
     add_ok(m, "conv_transpose2d", b)
     add0(m, "global_max_pool")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "adam", 0.01)
     return m
 
@@ -651,7 +651,7 @@ def check_norms() raises:
         i.put_bool("track_running_stats", True)
         add_ok(m, "instance_norm1d", i)
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 2))
+        add_ok(m, "linear", kw_int("out_features",2))
         var l = layers_of(m)
         var want: List[String] = ["group_norm", "instance_norm", "flatten", "linear"]
         names_are(l, want, "norms")
@@ -707,7 +707,7 @@ def check_norms() raises:
             else:
                 add_ok(b, "instance_norm2d", kw_int("num_features", 4))
             add0(b, "flatten")
-            add_ok(b, "linear", kw_int("units", 1))
+            add_ok(b, "linear", kw_int("out_features",1))
             compile_ok(b, "mse", "adam", 0.001)
             var x = List[Float32](length=4 * d, fill=Float32(0))
             var y = List[Float32](length=4, fill=Float32(0))
@@ -718,7 +718,7 @@ def check_norms() raises:
     try:
         add_ok(u, "instance_norm1d", kw_int("num_features", 2))
         add0(u, "flatten")
-        add_ok(u, "linear", kw_int("units", 1))
+        add_ok(u, "linear", kw_int("out_features",1))
         compile_ok(u, "mse", "adam", 0.001)
         var x = _x(8, 16)
         var y = List[Float32](length=8, fill=Float32(0))
@@ -735,7 +735,7 @@ def check_log_softmax() raises:
     test_target_lengths_refused_without_ctc and test_a_sequence_of_log_probabilities_takes_ctc."""
     var m = seq_new(ints2(3, 5))
     try:
-        add_ok(m, "linear", kw_int("units", 4))
+        add_ok(m, "linear", kw_int("out_features",4))
         add_ok(m, "log_softmax", kw_int("dim", 1))
         var l = layers_of(m)
         require(l.names[l.count() - 1] == "log_softmax", "log_softmax(1)'s name " + l.names[l.count() - 1])
@@ -750,7 +750,7 @@ def check_log_softmax() raises:
         try:
             add_ok(b, "log_softmax", kw_int("dim", dims[c]))
             add0(b, "flatten")
-            add_ok(b, "linear", kw_int("units", 1))
+            add_ok(b, "linear", kw_int("out_features",1))
             compile_ok(b, "mse", "adam", 0.001)
             refused_with(fit_y_refusal(b, x, 2, 15, 1, y, 1), words[c], "log_softmax(" + String(dims[c]) + ")")
         finally:
@@ -762,7 +762,7 @@ def check_log_softmax() raises:
         pb_free(f)
     var t = seq_new(List[Int]())
     try:
-        add_ok(t, "linear", kw_int("units", 1))
+        add_ok(t, "linear", kw_int("out_features",1))
         compile_ok(t, "mse", "adam", 0.001)
         var xt = _x(8, 4)
         var yt = List[Float32](length=8, fill=Float32(0))
@@ -776,7 +776,7 @@ def check_log_softmax() raises:
         pb_free(t)
     var s = seq_new(ints2(8, 4))
     try:
-        add_ok(s, "linear", kw_int("units", 4))
+        add_ok(s, "linear", kw_int("out_features",4))
         add_ok(s, "log_softmax", Kw())
         compile_ok(s, "mse", "adam", 0.001)
         var xs = _x(24, 32)
@@ -794,7 +794,7 @@ def check_coverage() raises:
     (the core-form rows) and test_sequential_refuses_bad_layer_stacks_at_fit."""
     var m = seq_new(List[Int]())
     try:
-        add_ok(m, "linear", kw_int("units", 2))
+        add_ok(m, "linear", kw_int("out_features",2))
         add0(m, "sigmoid")
         add_ok(m, "avg_pool2d", kw_int("kernel_size", 2))
         var l = layers_of(m)
@@ -808,7 +808,7 @@ def check_coverage() raises:
         pb_free(m)
     var s = seq_new(List[Int]())
     try:
-        add_ok(s, "linear", kw_int("units", 1))
+        add_ok(s, "linear", kw_int("out_features",1))
         add0(s, "sigmoid")
         compile_ok(s, "mse", "adam", 0.001)
         var x = _x(8, 3)
@@ -823,7 +823,7 @@ def check_coverage() raises:
     try:
         add_ok(net, "avg_pool2d", kw_int("kernel_size", 2))
         add0(net, "flatten")
-        add_ok(net, "linear", kw_int("units", 1))
+        add_ok(net, "linear", kw_int("out_features",1))
         compile_ok(net, "mse", "adam", 0.001)
         var images = List[Float32](length=64, fill=Float32(0))
         for i in range(64):  # small-loop(fixture)
@@ -860,7 +860,7 @@ def check_coverage() raises:
     try:
         add_ok(big, "avg_pool2d", kw_int("kernel_size", 8))
         add0(big, "flatten")
-        add_ok(big, "linear", kw_int("units", 1))
+        add_ok(big, "linear", kw_int("out_features",1))
         compile_ok(big, "mse", "adam", 0.001)
         refused_with(fit_y_refusal(big, List[Float32](length=64, fill=Float32(0)), 4, 16, 1,
                                    List[Float32](length=4, fill=Float32(0)), 1),
@@ -871,7 +871,7 @@ def check_coverage() raises:
     try:
         add_ok(pm, "permute", kw_ints("axes", ints3(0, 0, 1)))
         add0(pm, "flatten")
-        add_ok(pm, "linear", kw_int("units", 1))
+        add_ok(pm, "linear", kw_int("out_features",1))
         compile_ok(pm, "mse", "adam", 0.001)
         refused_with(fit_y_refusal(pm, List[Float32](length=96, fill=Float32(0)), 8, 12, 1, y, 1),
                      "must list each of the 3 sample axes once", "permute((0, 0, 1))")

@@ -113,7 +113,7 @@ def check_conv3d_describe() raises:
         add_ok(m, "avg_pool3d", ap)
         add_ok(m, "adaptive_avg_pool3d", kw_ints("output_size", ints3(1, 2, 1)))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var l = layers_of(m)
         var want: List[String] = ["conv3d", "max_pool3d", "avg_pool3d", "adaptive_avg_pool3d", "flatten", "linear"]
         names_are(l, want, "3-D layers")
@@ -204,7 +204,7 @@ def _built_refusal(shape: List[Int], scenario: Int) raises -> String:
             k.put_int("groups", 2)
         add_ok(m, "conv3d", k)
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         compile_ok(m, "mse", "adam", 0.001)
         var d = _prod(shape)
         return fit_y_refusal(m, List[Float32](length=4 * d, fill=Float32(0)), 4, d, 1,
@@ -243,7 +243,7 @@ def _conv3d_model() raises -> Int:
     add_ok(m, "avg_pool3d", kw_ints("kernel_size", ints3(2, 1, 1)))
     add_ok(m, "adaptive_avg_pool3d", kw_int("output_size", 1))
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "sgd", 0.01)
     return m
 
@@ -290,7 +290,7 @@ def check_conv3d_fit() raises:
     try:
         add_ok(u, "adaptive_avg_pool3d", kw_ints("output_size", ints3(2, 2, 2)))
         add0(u, "flatten")
-        add_ok(u, "linear", kw_int("units", 1))
+        add_ok(u, "linear", kw_int("out_features",1))
         compile_ok(u, "mse", "adam", 0.001)
         var xu = List[Float32](length=4 * 80, fill=Float32(0))
         fit_y(u, xu, 4, 80, 1, List[Float32](length=4, fill=Float32(0)), 1, 1, 0, 0)
@@ -304,7 +304,7 @@ def check_conv3d_fit() raises:
         c.put_int("padding", 1)
         add_ok(b, "conv3d", c)
         add0(b, "flatten")
-        add_ok(b, "linear", kw_int("units", 1))
+        add_ok(b, "linear", kw_int("out_features",1))
         compile_ok(b, "mse", "sgd", 1e-9)
         fit_y(b, x, 12, 64, 1, y, 1, 1, 12, 3)
         var fields = state_dict(b)
@@ -338,7 +338,7 @@ def check_3d_norms_flip() raises:
         add_ok(m, "instance_norm3d", inn)
         add_ok(m, "flip", kw_ints("dims", ints2(1, -1)))
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var l = layers_of(m)
         var want: List[String] = ["batch_norm", "instance_norm", "flip", "flatten", "linear"]
         names_are(l, want, "3-D norms and flip")
@@ -385,7 +385,7 @@ def check_3d_norms_flip() raises:
             else:
                 add_ok(b, "flip", kw_ints("dims", ints2(-1, 3)))
             add0(b, "flatten")
-            add_ok(b, "linear", kw_int("units", 1))
+            add_ok(b, "linear", kw_int("out_features",1))
             compile_ok(b, "mse", "adam", 0.001)
             refused_with(fit_y_refusal(b, List[Float32](length=128, fill=Float32(0)), 4, 32, 1,
                                        List[Float32](length=4, fill=Float32(0)), 1), words[c], "3-D fit case " + String(c))
@@ -408,7 +408,7 @@ def check_3d_norms_flip() raises:
         add_ok(n, "instance_norm3d", inn)
         add_ok(n, "adaptive_avg_pool3d", kw_int("output_size", 1))
         add0(n, "flatten")
-        add_ok(n, "linear", kw_int("units", 1))
+        add_ok(n, "linear", kw_int("out_features",1))
         compile_ok(n, "mse", "adam", 0.01)
         var kw = kw_int("epochs", 2)
         kw.put_int("batch_size", 4)
@@ -704,7 +704,7 @@ def check_layer_objects() raises:
         c.put_int("kernel_size", 2)
         add_ok(ct, "conv_transpose3d", c)
         add0(ct, "flatten")
-        add_ok(ct, "linear", kw_int("units", 1))
+        add_ok(ct, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(ct, _vol(2, 32), 2, 32)
@@ -721,7 +721,7 @@ def check_layer_objects() raises:
         c.put_int("groups", 2)
         add_ok(lay, "conv_transpose3d", c)
         add0(lay, "flatten")
-        add_ok(lay, "linear", kw_int("units", 1))
+        add_ok(lay, "linear", kw_int("out_features",1))
         _ = _fit_once(lay, _vol(2, 32), 2, 32)
         require(same_ints(state_shape(lay, "0.weight"), _ints5(4, 3, 1, 2, 3)), "conv_transpose3d 0.weight")
         require(same_ints(state_shape(lay, "0.bias"), ints1(6)), "conv_transpose3d 0.bias")
@@ -754,7 +754,7 @@ def check_layers3d_fit() raises:
         add_ok(m, "instance_norm3d", inn)
         accepted(add_spec_refusal(m, cv), "add(Conv3d(4, 1, 1))")
         add0(m, "flatten")
-        add_ok(m, "linear", kw_int("units", 1))
+        add_ok(m, "linear", kw_int("out_features",1))
         var out = _fit_once(m, _vol(4, 24), 4, 24)
         require(len(out) == 4 and all_finite(out) and all_finite(params_of(m)), "the 3-D layer model is not finite")
     finally:
@@ -889,7 +889,7 @@ def check_afno2d() raises:
     try:
         add_ok(i1, "afno2d", kw_int("hidden_size", 8))
         add0(i1, "flatten")
-        add_ok(i1, "linear", kw_int("units", 1))
+        add_ok(i1, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(i1, _vol(2, 96), 2, 96)
@@ -904,7 +904,7 @@ def check_afno2d() raises:
         k.put_int("num_blocks", 2)
         add_ok(i2, "afno2d", k)
         add0(i2, "flatten")
-        add_ok(i2, "linear", kw_int("units", 1))
+        add_ok(i2, "linear", kw_int("out_features",1))
         var said = String("")
         try:
             _ = _fit_once(i2, _vol(2, 24), 2, 24)
@@ -920,7 +920,7 @@ def check_afno2d() raises:
         k.put_int("hidden_size_factor", 2)
         add_ok(p, "afno2d", k)
         add0(p, "flatten")
-        add_ok(p, "linear", kw_int("units", 1))
+        add_ok(p, "linear", kw_int("out_features",1))
         _ = _fit_once(p, _vol(2, 96), 2, 96)
         require(same_ints(state_shape(p, "0.w1"), ints4(2, 2, 2, 4)), "0.w1")
         require(same_ints(state_shape(p, "0.b1"), ints3(2, 2, 4)), "0.b1")
@@ -1004,7 +1004,7 @@ def check_sliding_window() raises:
     var v = seq_new(ints3(1, 4, 4))
     try:
         add0(v, "flatten")
-        add_ok(v, "linear", kw_int("units", 2))
+        add_ok(v, "linear", kw_int("out_features",2))
         compile_ok(v, "mse", "adam", 0.001)
         fit_y(v, List[Float32](length=64, fill=Float32(0)), 4, 16, 1, List[Float32](length=8, fill=Float32(0)), 2, 1,
               0, 0)

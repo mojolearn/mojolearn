@@ -13,7 +13,7 @@ directory.
   query word the C entry takes as flags = query + 1), the keywords by NAME:
       Sequential(input_shape=(3, 4)).linear(4).leaky_relu(0.2)
   is here
-      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("units", 4)); add_ok(m, "leaky_relu",
+      var m = seq_new(ints2(3, 4)); add_ok(m, "linear", kw_int("out_features",4)); add_ok(m, "leaky_relu",
       kw_float("negative_slope", 0.2))
   and `add_refusal` answers the method's refusal words ("" when it was added). `Sequential.layers` is the core's one
   RESULT: field "<i>.0" the layer's name; a code below 9 "<i>.1" arg0, "<i>.2" arg1, "<i>.3" its float; every other

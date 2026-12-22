@@ -687,8 +687,9 @@ def _lm_refusals() raises:
         problem = String(error)
     require(problem.byte_length() > 0, "lengths of 9 for 8 positions answered")
     var dense = made(String("Sequential"), _no_k(), _no_v())
-    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(), one_key(String("units")),
-                         one_value(named_int(4)), MemberMatrix(), MemberMatrix())
+    # (lane w690: linear(out_features), PyTorch's name; was units=)
+    _ = dense.call_named(MEMBER_OP_TRANSFORM, 0, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                         one_key(String("out_features")), one_value(named_int(4)), MemberMatrix(), MemberMatrix())
     # (audit w685a: configure(nn.MSELoss(), optim.Adam(lr=1e-3)), the object form; was the old string loss='mse')
     configure_objects(dense, String("MSELoss"), String("Adam"), 1e-3, False)
     var ones3 = List[Float32](length=6, fill=1.0)
