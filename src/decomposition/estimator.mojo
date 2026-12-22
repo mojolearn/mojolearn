@@ -822,6 +822,7 @@ def tsvd_transform_dev(
         gemm_nt(ctx, out, x, components, n_rows, n_components, n_features)
         ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
         ctx.synchronize()
+    _ = out^  # past the drain: gemm_nt and the copy only queue (lane w697b)
     comptime if TSVD_FAST_POOL:
         pool_give[_PCA_POOL](x^)
     else:

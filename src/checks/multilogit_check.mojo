@@ -246,6 +246,7 @@ def run_case(
     _ = d_idx^
     _ = d_fv^
     _ = d_magdummy^
+    _ = d_der^
 
     var bad = 0
     var shown = 0
@@ -435,6 +436,9 @@ def check_two_class_collapse(ctx: DeviceContext) raises -> Int:
     _ = d_ce_target^
     _ = d_ce_fv^
     _ = d_mg^
+    _ = d_der^
+    _ = d_der2^
+    _ = d_ce^
 
     var bad = 0
     for i in range(n):
@@ -521,6 +525,9 @@ def check_search_mode(ctx: DeviceContext, num_classes: Int) raises -> Int:
     _ = d_p^
     _ = d_idx^
     _ = d_fv^
+    _ = d_est^
+    _ = d_srch^
+    _ = d_mag^
 
     var bad = 0
     for i in range(n):
@@ -664,6 +671,8 @@ def check_one_vs_all(ctx: DeviceContext, num_classes: Int) raises -> Int:
     _ = d_idx^
     _ = d_fv^
     _ = d_mag^
+    _ = d_der^
+    _ = d_der2^
 
     var bad = 0
     var h_c = ctx.enqueue_create_host_buffer[DType.float32](n)
@@ -758,6 +767,14 @@ def check_clip_prob_differs(ctx: DeviceContext) raises -> Int:
     download_host_into[DType.float32](ctx, d_der2, h2)
     download_host_into[DType.float32](ctx, d_ce, hce)
     ctx.synchronize()
+    # past the drain: both launches and the two copies only queue (lane w697b)
+    _ = d_t^
+    _ = d_w^
+    _ = d_p^
+    _ = d_der2^
+    _ = d_ce^
+    _ = d_cefv^
+    _ = d_mag^
     var ova = Float64(h2.unsafe_ptr().unsafe_load(0))
     var ce = Float64(hce.unsafe_ptr().unsafe_load(n))
     print(

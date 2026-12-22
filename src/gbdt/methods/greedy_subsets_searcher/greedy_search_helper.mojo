@@ -1098,6 +1098,7 @@ def run_one_level(
     # past the drain too: the routed partition and the gather only queue (lane w697b)
     _ = leaf0^
     _ = p_off^
+    _ = p_sz^
     _ = flags^
     _ = chunk_zeros^
     _ = chunk_offsets^

@@ -156,6 +156,9 @@ def _run(
     else:
         identical_gemm_with_plan(ctx, dc, da, db, dw, m, n, k, OP_NN, plan)
     ctx.synchronize()
+    _ = da^  # past the drain: identical_gemm_into only queues (lane w697b)
+    _ = db^
+    _ = dw^
     var out = List[Float32]()
     with dc.map_to_host() as h:
         for i in range(m * n):
