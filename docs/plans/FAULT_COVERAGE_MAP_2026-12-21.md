@@ -951,3 +951,48 @@ left.** Nothing compiled, generated or run.
 (SplitConformalRegressor, SplitConformalClassifier, ConformalizedQuantileRegressor, lm_corpus.require_vocabulary,
 HFConfig, HFConfig.from_json); 18 new fault arms, one existing arm extended (coverage-tokenizer-file_merges); one generator
 change (the safetensors rule "zero"). Its audit-and-fix lane is owed.**
+
+**Audit w692a (2026-12-23, same branch): meta 15 of 15, lmcausal 8 of 8, lmbyte 4 of 4, lmtok 6 of 7 (with
+lm_corpus.prepare), 1 recorded with its exact obstacle (lm_corpus.require_vocabulary), 0 left.** Nothing compiled,
+generated or run. Every one of the 26 answers was worked again in exact fractions from the product's code: RandomizedSearchCV
+is draw-free because its candidates are the first n_iter of a PERMUTATION of the grid (model_selection/split_member.mojo:517
+split_sampler_order, called by meta_admit_search.mojo:771 `_sampled`), so a two-value list with n_iter 2 is searched whole in
+either order, and msel_rank_best (msel_search_stats_run.mojo:108) takes alpha 2's strictly better mean (-11.78125 against
+about -15.39: fold 0 at alpha 1000 R^2 -24.59, fold 1 -6.20); the refit's 56/53 slope and the mirrored arm's 7/69 stand.
+AdaBoost's zero weights hold on both columns: the host draw (xtrees/ops.mojo weighted_sample) and the device rounds
+(ensemble/ensemble_member.mojo:5394 device_rounds -> ensemble/mojolearn_rf_gpu_run.mojo:419 -> mojolearn_rf_run.mojo:1650
+weighted_sample_on -> xtrees/ops_device.mojo:472 ws_draw_kernel) take the first i with cdf[i] > u over cdf [1/2, 1, 1, 1]
+(exact in binary64 and in the device's soft float64) with u in [0, 1), then step back over zero weights: rows 0 and 1 only,
+and the reversed-draw arm is patched in both. The BPE rule (tokenizer/impl/bpe.mojo `_merge_append`: the lowest rank merged,
+strict `<`, so equal ranks keep the first) gives the 51 corpus tokens pre-token by pre-token (2 + 5 + 4 + 3 + 6 + 1 + 4 + 3 + 5
++ 3 + 3 + 5 + 5 + 1 + 1), the gather lo + (step batch length + b length) % (hi - lo - length - 1) is
+tokenizer/lm_batch_run.mojo:77 with base = step * batch * length, and the train range is the whole file
+(lm_corpus_prepare_run.mojo:208). The zero-weight lanes: every hidden state and logit is +0 (embedding 0, RMSNorm 0 * rsqrt(eps)
+* 0, zero projections; the byte LM has no final norm, training/byte_lm_host.mojo:820), the loader refuses only non-finite
+weights (transformer/causal_lm_construct_impl.mojo:26), greedy ties go to the lowest id in greedy_lane_unit (one lane holds
+all 16 ids: SAMPLE_TILE 64), log 8 = 2.0794415 and the divisor arm's 4 log 8 / 5 = 1.6635532. The readers' p3lm3 lists hold
+64 and 128 values (5 and 10 cycle starts). No expected value or tolerance of lane w692 changed. Forms proven by reading: a
+2-D int64 y in a fit call (identity.trees-multi.dt-proba, G5.json), encoded per output by ensemble/meta_admit.mojo:978;
+`{attribute:make:0:identity}` reads the make's own class's TEXT attribute (core/verify_run.mojo:1361 `_attribute_text`), and
+TrainedBpeVocabulary has an `identity` attribute (lm_tokenizer.json); no estimator of these files has a conformance_construct,
+so the whole-construction rule of an expect lane holds. Defects fixed: (1) THE OBSTACLES LIFTED BY A NAMED ORACLE: an
+estimator test's `expect` entry may name a RESULT field of its digested call and state it whole (tools/ops/gen_member_schema.py
+lane_expect_oracles, tools/ops/gen_verify_table.py oracle_lines; core/verify_run.mojo `_answer_check` already judged named
+entries, so no Mojo changed; tools/tests/test_gen_verify_expectations.py test_a_named_oracle_judges_that_result_field_whole):
+identity.judged.split-conformal-regressor (y_pred_intervals [0, 2, 20, 22]: scores [1, 0, 3, 0], rank ceil(2.5) = 3),
+identity.judged.split-conformal-classifier (y_pred_set [1, 1, 0, 1]: LAC over 3-NN on three clusters, rank ceil(3.75) = 4,
+q = 2/3), identity.judged.conformalized-quantile-regressor (y_pred_intervals [1, 4, 7, 10]: each tail's rank ceil(3.75) = 4),
+armed by the existing coverage-conformal-rank and coverage-conformal-cqr (their rows now name them, values worked);
+identity.judged.hf-config and identity.judged.hf-config-from-json (get / __getitem__ answer a U8 field of JSON text, '8' and
+'1': the leading form skips U8, a named entry reads it), armed by the new w692a-hfconfig-get-whole-document. (2)
+HashingVectorizer's CSR is judged by field name (indptr, indices, data), not by an assumed field order. (3) Rule "zero" wrote
+a tamper byte on a zero word (a subnormal a flush-to-zero device reads as 0, and a zero model cannot show it):
+safetensors_bytes now gives a file of zeros no tamper byte, and the two zero-model calls are marked "tamper"
+(tools/tests/test_gen_verify_safetensors_rules.py). The tamper of identity.judged.generation-stream and of the four lmbyte
+tests cannot move their answers (a zero model's output does not depend on its input); the verify's tamper check is the C
+smoke's one lane (capi/tests/smoke_verify.h), and each of these tests' fault is its patch. (4) The coverage-tokenizer-file_merges
+note's spacing. Arms: all 18 patches of lane w692 and the new one apply with `git apply --check --directory=src` (one command
+each). The map now (1,177 names, the 14th TAB field of the data rows, by grep of each verdict): 717 COVERED IN VERIFY, 178
+ARMED, NOT JUDGED (174 in the six units of OPEN_WORK C.8: stats 52, series 41, nnsession 38, nnlayer 25, nnmodels 16, nnscvi
+1, and the nnlayer / nnsession shared name; plus 3 cluster and 1 lmtok obstacles), 46, 172, 64. References of the 5 new
+tests are owed.
