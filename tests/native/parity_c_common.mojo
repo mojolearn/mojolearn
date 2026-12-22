@@ -764,6 +764,11 @@ def _loss_class(loss: String) raises -> String:
 
 
 def _optimizer_class(optimizer: String) raises -> String:
+    """The optimizer class of an old optimizer name; a class name (a capital first letter) is itself (lane w655: a
+    check that gives configure another object as its optimizer names that object's class)."""
+    var head = optimizer.as_bytes()
+    if len(head) > 0 and head[0] >= UInt8(65) and head[0] <= UInt8(90):
+        return optimizer.copy()
     if optimizer == "adam":
         return String("Adam")
     if optimizer == "adamw":
