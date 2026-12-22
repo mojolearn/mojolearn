@@ -137,8 +137,8 @@ isolation_forest.json	219	IsolationForest	warm_start	add trees to fitted forest	
 isolation_forest.json	236	IsolationForest	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 isolation_forest.json	253	IsolationForest	verbose	print tree progress	C	accept: prints nothing, does not change the result
 isolation_forest.json	270	IsolationForest	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
-kernel_approx.json	61	Nystroem	kernel_params	extra kernel keyword arguments	A	implement (E4: gamma, degree, coef0 of pairwise_kernels' one body)
-kernel_ridge.json	36	KernelRidge	kernel_params	extra kernel keyword arguments	A	implement with Nystroem.kernel_params
+kernel_approx.json	61	Nystroem	kernel_params	extra kernel keyword arguments	A	DONE lane w643b: kernel_methods/kernel_params_schema.mojo nystroem_kernel_params_hook writes the dict's gamma / degree / coef0 into those parameters' words when they are None (scikit-learn's _get_kernel_params); member case w643b_nystroem_kernel_params
+kernel_ridge.json	36	KernelRidge	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's kernel_ridge.py:167-172 reads kernel_params for a callable kernel only (refused, class D); a named kernel ignores it: accepted, changes nothing (member case w643b_kernel_ridge_kernel_params_named_kernel)
 kernel_svm.json	130	SVC	verbose	libsvm log output	C	accept: prints nothing, does not change the result
 kernel_svm.json	137	SVC	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
 kernel_svm.json	343	SVR	verbose	libsvm log output	C	accept: prints nothing, does not change the result
@@ -257,9 +257,9 @@ sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	implement with SGDCl
 signal.json	34	Pelt	custom_cost	Python cost object	D	keep refused: a Python object; native alternative model= ('l1', 'l2', 'rbf', 'normal', ...)
 signal.json	41	Pelt	params	parameters of custom_cost	D	keep refused: read only with custom_cost
 spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement (E4, after C17: the one Lanczos eigensolver under scikit-learn's names)
-spectral.json	100	SpectralClustering	degree	polynomial affinity degree	A	implement with kernel_params (E4: the pairwise_kernels body's degree)
-spectral.json	112	SpectralClustering	coef0	polynomial/sigmoid affinity offset	A	implement with kernel_params (E4)
-spectral.json	124	SpectralClustering	kernel_params	extra affinity kernel arguments	A	implement with Nystroem.kernel_params
+spectral.json	100	SpectralClustering	degree	polynomial affinity degree	C	DONE lane w643b, reclassified from A: scikit-learn's cluster/_spectral.py:728-734 hands degree to pairwise_kernels with filter_params=True, which drops it for every affinity offered: accepted, changes nothing (member case w643b_spectral_kernel_words_rbf). OWED, a new item: the 'poly' / 'sigmoid' / other kernel affinities themselves (the pairwise_kernels body), which would read it
+spectral.json	112	SpectralClustering	coef0	polynomial/sigmoid affinity offset	C	DONE lane w643b, with degree (reclassified from A; the same owed affinities)
+spectral.json	124	SpectralClustering	kernel_params	extra affinity kernel arguments	C	DONE lane w643b, with degree (scikit-learn overwrites its gamma / degree / coef0 and filter_params drops the rest)
 spectral.json	304	SpectralEmbedding	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement with SpectralClustering.eigen_solver
 statespace.json	195	UnscentedKalmanFilter	transition_functions	Python callable transition	D	keep refused: Python callables; native alternative a saved ops program
 statespace.json	199	UnscentedKalmanFilter	observation_functions	Python callable observation	D	keep refused: as transition_functions
@@ -307,4 +307,4 @@ xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 att
 xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	implement later (refit=False averages the fold coefficients)
 xlinear.json	671	RidgeClassifierCV	scoring	scorer for alpha selection	B	as RidgeCV.scoring
 xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params
-xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	A	implement with Nystroem.kernel_params
+xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's decomposition/_kernel_pca.py:319-326 reads it for a callable kernel only (refused, class D): accepted, changes nothing

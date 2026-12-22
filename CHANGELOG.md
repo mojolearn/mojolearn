@@ -13,6 +13,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
   `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
   runs as before.
+- **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
+  parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
+  accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
+  they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=True)` and `ElasticNet(precompute=True)`** run scikit-learn's Gram-matrix coordinate descent
   for designs of up to 256 features, on the CPU and every GPU; the answer is the per-row sweeps' to rounding.
   `precompute=False`, the default, leaves the route to the fit's size rule as before.
