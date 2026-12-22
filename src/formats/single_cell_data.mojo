@@ -85,6 +85,11 @@ TEXT COLUMNS cross as bytes, never one object per value: `data` U8 with `offsets
 or int64, count + 1 values, the first need not be 0) or, without offsets, the core's own TEXT form (each value
 followed by one NUL byte, back to back); the same for categories with `category_offsets` (U8 categories without
 offsets are the NUL-ended form). A value holding a NUL byte is refused (the TEXT form cannot carry it).
+A LIST OF STR (lane w669, task L2 (A): `set("obs", "cell_type", ["a", "bb", "", "ccc"])` in every language) is given
+as `data` (or `categories`) itself: the array block's TEXT entry, the form every adapter sends a list of str in where an
+array goes (`_text_list`), with no offsets; it is ALWAYS copied once into the container's own TEXT form, whatever
+`copy` says (the adapter's packed buffer lives for the call only), the same form read_h5ad holds a file's string
+column in, so the two are one element to get, describe and write_h5ad.
 
 METHODS (admit methods, C59: `call.values` the finals in the schema's order, `call.arrays` the array block in its
 declared order; flags MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN, `call.block` the query):
@@ -132,6 +137,7 @@ from core.result_array import ResultArray, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.py_str_repr import py_str_repr
+from core.text_utf8 import text_utf8_first_invalid  # lane w669: the text rule of a list of str set as a column
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.h5ad_read import H5adRead
 
@@ -601,7 +607,12 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
         raise Error("TypeError: SingleCellData.set: " + what + " must be a dense array (row-major, or a column-major "
             + "matrix); give a sparse matrix as data, indices and indptr")
     var dtype = word & MEMBER_DTYPE_MASK
-    if member_dtype_bytes(dtype) == 0 or dtype == RESULT_DTYPE_TEXT or dtype == MEMBER_ESTIMATOR or dtype == MEMBER_NONE:
+    # lane w669 (task L2 (A)): a TEXT entry (a list of str, every language's block form of one) is taken as `data` and
+    # `categories` only (`_text_list`; the schema declares TEXT for those two, so the block admission refuses it for
+    # any other array before this); two compares, once per array per call
+    var text_part = dtype == RESULT_DTYPE_TEXT and (i == _A_DATA or i == _A_CATEGORIES)
+    if member_dtype_bytes(dtype) == 0 or (dtype == RESULT_DTYPE_TEXT and not text_part) or dtype == MEMBER_ESTIMATOR \
+            or dtype == MEMBER_NONE:
         raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
             + ", which is no number or bool")
     if rank > 0:
@@ -753,6 +764,43 @@ def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
     b.nbytes = nbytes
     b.present = True
     return b^
+
+
+def _text_list(a: _Arr, what: String) raises -> ScdBuf:
+    """A text column given as a LIST OF STR (lane w669, task L2 (A); module note, TEXT COLUMNS): the array block's TEXT
+    entry, the form every language's adapter already sends its list of str in wherever an array is given (Python's
+    list, C++'s std::vector<std::string>, Go's Labels, Rust's and Julia's string vectors, R's character vector,
+    MATLAB's cell array of text, Lean's Array String, Mojo's List[String]): each value's UTF-8 followed by one NUL
+    byte, back to back, rank 1 [count] (or one row or column of rank 2). Made an OWNED part, ALWAYS copied once,
+    whatever `copy` says (the adapter's packed buffer lives for the call only): the TEXT form read_h5ad's string
+    columns are held in, so a column set from a list and one read from a file are the same element.
+
+    One pass finds the bytes' end (the end of value k is known only after value k - 1's NUL, and a TEXT entry carries
+    no byte count: serial by nature, the scan every TEXT reader of the core makes), then ONE UTF-8 check of the bytes
+    (the adapters' marks for a missing value and for a value that is no str, a leading byte 0xFF / 0xFE, are never
+    UTF-8: refused here in words, never stored) and one copy split across the host's cores. A value holding a NUL
+    cannot be given in this form (every adapter refuses it where it packs the list). Once per set of a text part."""
+    var count: Int
+    if len(a.shape) == 1:
+        count = a.shape[0]
+    elif len(a.shape) == 2 and (a.shape[0] == 1 or a.shape[1] == 1):
+        count = a.shape[0] * a.shape[1]  # one row or one column: the same values in either layout
+    else:
+        raise Error("ValueError: SingleCellData.set: " + what + " is a list of texts of " + String(len(a.shape))
+            + " dimensions; a text column is one-dimensional")
+    var src = _U8P(unsafe_from_address=a.address)
+    var nbytes = 0
+    for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
+        while src[nbytes] != 0:  # this value's bytes
+            nbytes += 1
+        nbytes += 1
+    if nbytes > 0 and text_utf8_first_invalid(a.address, nbytes) >= 0:
+        raise Error("ValueError: SingleCellData.set: " + what + " holds a value that is no str or is not valid "
+            + "UTF-8; a text column holds str values")
+    var bytes = List[UInt8](unsafe_uninit_length=nbytes)  # every byte is written below
+    _copy_bytes(Int(bytes.unsafe_ptr()), a.address, nbytes)
+    _ = len(bytes)  # written through its address above
+    return scd_owned(ResultArray(String(""), RESULT_DTYPE_TEXT, 1, count, 0, bytes^))
 
 
 def _numbers(a: _Arr) -> ScdBuf:
@@ -987,9 +1035,10 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
     elif categories.given():
         kind = SCD_CATEGORICAL
     elif mask.given():
-        kind = SCD_NULLABLE_STRING if offsets.given() else (
+        kind = SCD_NULLABLE_STRING if (offsets.given() or data.dtype == RESULT_DTYPE_TEXT) else (
             SCD_NULLABLE_BOOLEAN if data.dtype == MEMBER_BOOL else SCD_NULLABLE_INTEGER)
-    elif offsets.given():
+    elif offsets.given() or data.dtype == RESULT_DTYPE_TEXT:
+        # (lane w669: a list of str, the block's TEXT entry, is a text column too)
         kind = SCD_STRING_ARRAY
     elif len(data.shape) == 0:
         kind = SCD_NUMERIC_SCALAR
@@ -1007,6 +1056,14 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
     if slot != SCD_SLOT_UNS and kind == SCD_DATAFRAME:
         raise Error("ValueError: SingleCellData.set: kind 'dataframe' is a data frame stored in uns; obs and var are "
             + "the container's frames (set their columns)")
+    var listed = data.dtype == RESULT_DTYPE_TEXT  # lane w669: data given as a list of str (`_text_list`)
+    if listed and not (_is_text_kind(kind) or kind == SCD_DATAFRAME):
+        raise Error("TypeError: SingleCellData.set: data is a list of str, which is a text column (kind 'string-array', "
+            + "'string', 'nullable-string-array', or a categorical's categories), not kind "
+            + py_str_repr(scd_kind_word(kind)))
+    if listed and offsets.given():
+        raise Error("TypeError: SingleCellData.set: offsets go with a text column given as its uint8 bytes; a list "
+            + "of str is given alone")
     var frame = slot == SCD_SLOT_OBS or slot == SCD_SLOT_VAR or slot == SCD_SLOT_RAW_VAR
     if (slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X) and key.byte_length() != 0:
         raise Error("ValueError: SingleCellData.set: " + scd_slot_word(slot) + " holds one matrix: its key is '', got "
@@ -1036,15 +1093,21 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         e.indices = _numbers(indices)
         e.indptr = _numbers(indptr)
     elif _is_text_kind(kind):
-        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        if listed:
+            e.data = _text_list(data, "data")  # lane w669: a list of str, owned (one copy)
+        else:
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         if kind == SCD_STRING and e.data.count() != 1:
             raise Error("ValueError: SingleCellData.set: kind 'string' holds one value, got " + String(e.data.count()))
         if kind != SCD_STRING:
             e.shape.append(e.data.count())
-    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8):
+    elif kind == SCD_DATAFRAME and (offsets.given() or data.dtype == MEMBER_U8 or listed):
         # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
         # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
-        e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+        if listed:
+            e.data = _text_list(data, "data")
+        else:
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         e.shape.append(e.data.count())
     else:
         if offsets.given():
@@ -1076,7 +1139,12 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
             raise Error("TypeError: SingleCellData.set: a categorical's codes are signed integers (-1 a missing "
                 + "value)")
         if category_offsets.given():
+            if categories.dtype == RESULT_DTYPE_TEXT:
+                raise Error("TypeError: SingleCellData.set: category_offsets go with categories given as their uint8 "
+                    + "bytes; a list of str is given alone")
             e.categories = _arrow_text(categories, category_offsets, "categories")
+        elif categories.dtype == RESULT_DTYPE_TEXT:
+            e.categories = _text_list(categories, "categories")  # lane w669: a list of str, owned (one copy)
         elif categories.dtype == MEMBER_U8:
             e.categories = _nul_text(categories, "categories")
         else:
