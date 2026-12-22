@@ -71,7 +71,7 @@ TABLE = _TABLES["anndata"]
 # :188, a tuple of Row records); the same table under both names, its form the core manifest's
 FUNCTIONS = TABLE
 __doc__ = TABLE.get("doc", __doc__)
-__all__ = ["pp", "tl", "gr", "TABLE", "FUNCTIONS"]
+__all__ = ["pp", "tl", "gr", "TABLE", "FUNCTIONS", "read_h5ad", "as_single_cell_data", "as_anndata"]
 
 _ADMISSION = TABLE["admission"]
 
@@ -473,3 +473,261 @@ pp = _namespace("pp")
 tl = _namespace("tl")
 #: Spatial graphs and statistics, as Squidpy's ``sq.gr``.
 gr = _namespace("gr")
+
+
+# ------------------------------------------------------------------ the native container (lane w630, task L7)
+#
+# OBJECT PACKAGING ONLY (docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 3): a real anndata.AnnData
+# wrapped onto the core's SingleCellData (core/schema/single_cell_data.json, formats/single_cell_data.mojo), and back.
+# Every array is LENT (the container borrows it: no copy of X; the generated SingleCellData.set keeps a reference on
+# the container object, the Python lifetime rule); a text column crosses as its bytes, each value NUL-ended, made by
+# one join (never one object per value made here); categoricals as their codes (a view) and categories. The shape
+# rules, the element kinds, the description and the file reading are the core's. Loops here run over the object's
+# slots, keys and columns, never over values.
+#
+# (Held for task L9, with its reason: `_run` above still describes the object itself (`_describe`, :150): wrapping the
+# whole AnnData onto a container on every call would join every text column on every call, a cost the call did not
+# have (AGENTS.md "Care"); L9 builds the container once per run and reads the call's inputs from it, so the core's
+# describe replaces `_describe` there with no added work.)
+
+def _h5ad(name):
+    """A name of the core's adapters.h5ad module (read_h5ad, SingleCellData), resolved once and kept."""
+    found = _CORE.get("h5ad." + name)
+    if found is None:
+        module = _importlib.import_module(__package__ + ".h5ad")
+        found = _CORE["h5ad." + name] = getattr(module, name)
+    return found
+
+
+def _text_bytes(values):
+    """A text column as the container takes it: each value followed by one NUL byte, back to back (one join, a view of
+    its bytes)."""
+    joined = ("\0".join(str(v) for v in values) + "\0").encode("utf-8") if len(values) else b""
+    return _np.frombuffer(joined, dtype=_np.uint8)
+
+
+def _set_matrix(data, slot, key, value):
+    """A matrix (X, a layer, an obsm / varm / obsp / varp entry) lent to the container: a SciPy sparse matrix as its
+    CSR / CSC arrays, anything else as the NumPy array it is."""
+    if _sparse.issparse(value) and value.format in ("csr", "csc"):
+        data.set(slot, key, value.data, indices=value.indices, indptr=value.indptr,
+                 kind="csc_matrix" if value.format == "csc" else "csr_matrix", shape=tuple(int(n) for n in value.shape))
+    elif _sparse.issparse(value):
+        _refuse("TypeError: SingleCellData: %s[%r] is a SciPy %s matrix; give it as CSR or CSC" % (slot, key,
+                                                                                                value.format))
+    else:
+        data.set(slot, key, _np.asarray(value))
+
+
+def _set_column(data, slot, key, column):
+    """A data-frame column (or a frame's index, key '') lent to the container: categorical as its codes and categories,
+    pandas' nullable arrays as values and mask, text as its bytes, numbers and bools as the array they are."""
+    dtype = getattr(column, "dtype", None)
+    if isinstance(dtype, _pandas.CategoricalDtype):
+        cats = column.cat.categories
+        codes = _np.asarray(column.cat.codes)
+        if cats.dtype.kind in "OSU" or isinstance(cats.dtype, _pandas.StringDtype):
+            data.set(slot, key, codes, categories=_text_bytes(cats), ordered=bool(column.cat.ordered))
+        else:
+            data.set(slot, key, codes, categories=_np.asarray(cats), ordered=bool(column.cat.ordered))
+    elif isinstance(dtype, (_pandas.Int8Dtype, _pandas.Int16Dtype, _pandas.Int32Dtype, _pandas.Int64Dtype,
+                            _pandas.UInt8Dtype, _pandas.UInt16Dtype, _pandas.UInt32Dtype, _pandas.BooleanDtype)):
+        array = _pandas.array(column)
+        data.set(slot, key, array._data, mask=array._mask,
+                 kind="nullable-boolean" if isinstance(dtype, _pandas.BooleanDtype) else "nullable-integer")
+    elif dtype is not None and (dtype.kind in "OSU" or isinstance(dtype, _pandas.StringDtype)):
+        data.set(slot, key, _text_bytes(column), kind="string-array")
+    else:
+        data.set(slot, key, _np.asarray(column))
+
+
+def _set_frame(data, slot, frame):
+    """A data frame (obs, var, raw.var): its index under key '', then each column in order."""
+    _set_column(data, slot, "", frame.index)
+    for name in frame.columns:  # over the frame's columns
+        _set_column(data, slot, str(name), frame[name])
+
+
+def _set_uns(data, path, value):
+    """One uns entry by its path: a dict's members each by their own path, a scalar, a string, an array, a list of
+    strings, a data frame (its index and column order, its columns below its path)."""
+    if isinstance(value, _Mapping):
+        for k, member in value.items():  # over a dict's members (metadata)
+            _set_uns(data, path + "/" + str(k), member)
+    elif isinstance(value, str):
+        data.set("uns", path, _text_bytes([value]), kind="string")
+    elif isinstance(value, _pandas.DataFrame):
+        data.set("uns", path, _text_bytes(value.index), categories=_text_bytes(value.columns), kind="dataframe")
+        for name in value.columns:  # over the frame's columns
+            _set_column(data, "uns", path + "/" + str(name), value[name])
+    else:
+        array = _np.asarray(value)
+        if array.dtype.kind in "OSU":
+            data.set("uns", path, _text_bytes(array.ravel()), kind="string-array")
+        else:
+            data.set("uns", path, array)
+
+
+def as_single_cell_data(adata):
+    """Wrap an :class:`anndata.AnnData` onto a Mojolearn ``SingleCellData`` without copying its arrays.
+
+    X, the layers, obsm, varm, obsp, varp, the numeric and categorical columns of obs and var, uns and raw are lent to
+    the container as the arrays AnnData holds (SciPy CSR / CSC matrices as their three arrays); text (the obs and var
+    names, string columns, categories) is passed as its UTF-8 bytes. The container keeps the AnnData's arrays alive
+    while it holds them; change them in place only if the container should see the change.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        The object to wrap (in memory: a backed object is refused).
+
+    Returns
+    -------
+    SingleCellData
+    """
+    if not isinstance(adata, _anndata.AnnData):
+        _refuse(_ADMISSION["type_text"], type=type(adata).__name__)
+    if adata.isbacked:
+        _refuse(_ADMISSION["backed_text"])
+    data = _h5ad("SingleCellData")()
+    if adata.X is not None:
+        _set_matrix(data, "X", "", adata.X)
+    _set_frame(data, "obs", adata.obs)
+    _set_frame(data, "var", adata.var)
+    for slot in ("obsm", "varm", "obsp", "varp", "layers"):  # over AnnData's mapping slots
+        for key, value in getattr(adata, slot).items():  # over the slot's entries
+            _set_matrix(data, slot, str(key), value)
+    for key, value in adata.uns.items():  # over uns's entries (metadata)
+        _set_uns(data, str(key), value)
+    if adata.raw is not None:
+        _set_matrix(data, "raw.X", "", adata.raw.X)
+        _set_frame(data, "raw.var", adata.raw.var)
+        for key, value in adata.raw.varm.items():  # over raw.varm's entries
+            _set_matrix(data, "raw.varm", str(key), value)
+    return data
+
+
+def _get(data, slot, key, take):
+    return data.get(slot, key, take=take)
+
+
+def _matrix(parts):
+    """An element's parts as the object AnnData holds: a SciPy CSR / CSC matrix, else the NumPy array."""
+    if parts["kind"] in ("csr_matrix", "csc_matrix"):
+        make = _sparse.csr_matrix if parts["kind"] == "csr_matrix" else _sparse.csc_matrix
+        return make((parts["data"], parts["indices"], parts["indptr"]), shape=tuple(int(n) for n in parts["shape"]))
+    return parts["data"]
+
+
+def _column(parts):
+    """An element's parts as a pandas column: Categorical from its codes, a nullable array from values and mask, text
+    as its strings, numbers as they are."""
+    kind = parts["kind"]
+    if kind == "categorical":
+        return _pandas.Categorical.from_codes(parts["data"], categories=list(parts["categories"]),
+                                              ordered=bool(int(parts["ordered"])))
+    if kind == "nullable-integer":
+        return _pandas.arrays.IntegerArray(_np.asarray(parts["data"]), _np.asarray(parts["mask"], dtype=bool))
+    if kind == "nullable-boolean":
+        return _pandas.arrays.BooleanArray(_np.asarray(parts["data"], dtype=bool),
+                                           _np.asarray(parts["mask"], dtype=bool))
+    return parts["data"]
+
+
+def _frame(data, slot, take):
+    """A data-frame slot as a pandas DataFrame: its index (key '') and its columns in order."""
+    keys = list(data.keys(slot))
+    index = _get(data, slot, "", take)["data"] if "" in keys else None
+    columns = {k: _column(_get(data, slot, k, take)) for k in keys if k != ""}  # over the frame's columns
+    return _pandas.DataFrame(columns, index=None if index is None else _pandas.Index(list(index)))
+
+
+def _uns(data, take):
+    """uns as AnnData holds it: nested dicts by path; a data frame stored in uns rebuilt from its columns."""
+    out = {}
+    frames = []
+    for path in data.keys("uns"):  # over uns's paths, in order
+        parts = _get(data, "uns", path, take)
+        names = path.split("/")
+        holder = out
+        for name in names[:-1]:  # over the path's parents (the nesting depth)
+            holder = holder.setdefault(name, {})
+        kind = parts["kind"]
+        if kind == "dict":
+            holder.setdefault(names[-1], {})
+        elif kind == "dataframe":
+            holder.setdefault(names[-1], {})
+            frames.append((path, list(parts["data"]), list(parts["categories"])))
+        elif kind == "string":
+            holder[names[-1]] = parts["data"][0] if len(parts["data"]) else ""
+        elif kind == "numeric-scalar":
+            holder[names[-1]] = _np.asarray(parts["data"]).item()
+        elif kind == "string-array":
+            holder[names[-1]] = _np.asarray(list(parts["data"]), dtype=object)
+        else:
+            holder[names[-1]] = _matrix(parts) if kind in ("csr_matrix", "csc_matrix") else parts["data"]
+    for path, index, order in reversed(frames):  # over uns's data frames, innermost first
+        names = path.split("/")
+        holder = out
+        for name in names[:-1]:  # over the path's parents
+            holder = holder[name]
+        members = holder[names[-1]]
+        holder[names[-1]] = _pandas.DataFrame({c: members[c] for c in order},  # over the frame's columns
+                                              index=_pandas.Index(index) if len(index) else None)
+    return out
+
+
+def as_anndata(data, *, take=False):
+    """The :class:`anndata.AnnData` of a Mojolearn ``SingleCellData``.
+
+    Parameters
+    ----------
+    data : SingleCellData
+        The container (from ``read_h5ad`` or ``as_single_cell_data``).
+    take : bool, default False
+        Hand the container's own arrays to the AnnData without a copy, emptying the container; False copies them.
+
+    Returns
+    -------
+    anndata.AnnData
+    """
+    obs = _frame(data, "obs", take)
+    var = _frame(data, "var", take)
+    x = _matrix(_get(data, "X", "", take)) if "" in data.keys("X") else None
+    mapped = {slot: {k: _matrix(_get(data, slot, k, take)) for k in data.keys(slot)}  # over the slot's keys
+              for slot in ("obsm", "varm", "obsp", "varp", "layers")}  # over AnnData's mapping slots
+    adata = _anndata.AnnData(X=x, obs=obs, var=var, uns=_uns(data, take), **mapped)
+    if "" in data.keys("raw.X"):
+        raw_var = _frame(data, "raw.var", take)
+        raw_varm = {k: _matrix(_get(data, "raw.varm", k, take)) for k in data.keys("raw.varm")}  # over raw.varm
+        adata.raw = _anndata.AnnData(X=_matrix(_get(data, "raw.X", "", take)), obs=obs[[]], var=raw_var,
+                                     varm=raw_varm)
+    return adata
+
+
+def read_h5ad(filename, backed=None, *, as_sparse=(), as_sparse_fmt=None, chunk_size=None):
+    """Read an .h5ad file into an :class:`anndata.AnnData`, with Mojolearn's own reader (no h5py).
+
+    The file is read by the core (``mojolearn.adapters.h5ad.read_h5ad``, the same reader every language uses) and its
+    arrays handed to the AnnData without a copy. Only an in-memory object is made: ``backed`` must be None.
+
+    Parameters
+    ----------
+    filename : str or os.PathLike
+        The .h5ad file.
+    backed : None
+        anndata's backed mode, which this reader does not offer (use ``anndata.read_h5ad`` for a backed object).
+    as_sparse, as_sparse_fmt, chunk_size
+        anndata's conversion options, which this reader does not offer; leave them at their defaults.
+
+    Returns
+    -------
+    anndata.AnnData
+    """
+    if backed is not None:
+        _refuse("NotImplementedError: mojolearn.adapters.anndata.read_h5ad reads the whole file into memory (backed=None);"
+                " for a backed object use anndata.read_h5ad(filename, backed=%r)" % (backed,))
+    if tuple(as_sparse) or as_sparse_fmt is not None or chunk_size is not None:
+        _refuse("NotImplementedError: mojolearn.adapters.anndata.read_h5ad keeps each element as the file stores it; "
+                "as_sparse, as_sparse_fmt and chunk_size are not offered")
+    return as_anndata(_h5ad("read_h5ad")(str(filename)), take=True)
