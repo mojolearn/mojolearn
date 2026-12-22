@@ -11,6 +11,10 @@
 #   scd_keys(s, slot) -> List[String]              a slot's keys in order, "" first where the slot's own value is set
 #   scd_find(s, slot, key) -> Int                  a live element's position, or -1 (the container's index: one Dict
 #                                                  lookup, the index made once per container)
+#   scd_store(s, element)                          (lane w657) an owned element put in place under THE SHAPE RULE: the
+#                                                  writes of the workflow the core executes (formats/single_cell_exec.mojo)
+#   scd_drop_under(s, slot, root)                  (lane w657) the elements at or below a key let go (an uns entry reset)
+#   scd_describe(s, container, modalities)         the `contents` the single-cell planner reads
 #   ScdElement: slot (SCD_SLOT_*: X 0, obs 1, var 2, obsm 3, varm 4, obsp 5, varp 6, layers 7, uns 8, raw.X 9,
 #     raw.var 10, raw.varm 11), key ("" = X itself / raw.X, or a frame's index in obs / var / raw.var), kind (SCD_*:
 #     the encoding-type words, scd_kind_word; uns also SCD_DICT, a group with no parts, and SCD_DATAFRAME, a frame in
