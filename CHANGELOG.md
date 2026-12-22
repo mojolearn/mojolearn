@@ -4,6 +4,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### mojolearn.nn.init
+
+- `mojolearn.nn.init` holds PyTorch's initialisation functions with PyTorch's names, argument order and defaults:
+  `uniform_`, `normal_`, `trunc_normal_`, `constant_`, `ones_`, `zeros_`, `eye_`, `dirac_`, `xavier_uniform_`,
+  `xavier_normal_`, `kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)`,
+  `kaiming_normal_`, `orthogonal_`, `sparse_` and `calculate_gain`. Each writes the array it is given in place (a
+  float64 array is filled with the float32 values) and returns its values; the refusals are PyTorch's words. The
+  values come from the `generator` given (a `Generator`, its next stream) and are the same on every device; with
+  `generator=None` each call draws new values, as PyTorch's global generator does. A model's parameter is set through
+  its state dict: `sd = model.state_dict(); nn.init.kaiming_uniform_(sd['0.weight']); model.load_state_dict(sd)`.
+  C++ does not offer these functions yet (its arrays are read-only).
+- `Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal` are removed: use the
+  `nn.init` functions. `Generator.kaiming_uniform(shape, fan_in, a=None)` meant a = sqrt(5) (bound 1 / sqrt(fan_in));
+  `nn.init.kaiming_uniform_`'s default is PyTorch's a = 0 (bound sqrt(6 / fan_in)).
+
 ### Sequential(layer, layer, ...) in every language
 
 - The layers of a `Sequential` can be given as the constructor's arguments in every language, as PyTorch's
