@@ -1763,7 +1763,7 @@ def prune_logs(table: Path, rows: dict) -> None:
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
            repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
            date: str | None = None, own_of=None, bytes_now: dict | None = None,
-           counts: dict | None = None) -> tuple[int, int]:
+           counts: dict | None = None, bytes_record: dict | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
     deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
     verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
@@ -1772,7 +1772,8 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
     takes its built-bytes key (the bytes it ran against; none: the row has none). A row that did NOT run, passed, whose
     key moved and whose stored built-bytes key equals its key in BYTES_NOW, is KEPT: its key becomes this commit's (its
     verdict, sha, date, job and log stay those of its last real run), so the next plan carries it by its key and the
-    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`."""
+    writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`. BYTES_RECORD
+    (the built-bytes record BYTES_NOW was made of): THE LIBRARY BYTES beside the table (write_library_bytes)."""
     table = Path(table)
     _, rows = read_table(table)
     new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
@@ -1793,7 +1794,48 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
         counts["kept_by_bytes"] = kept
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
+    write_library_bytes(table, new, bytes_record, bytes_now)
     return len(new), len(rows)
+
+
+#: THE LIBRARY BYTES (lane w679; tools/ops/check_tiers.py CHANGED AGAINST THE EVIDENCE): the record
+#: (tools/ops/built_bytes.py directory_record) of the built library the C runner last replayed EVERY case over and
+#: passed, beside the table and in the repository copy, with that row's built-bytes key. tools/ops/check_tiers.py lib
+#: decides the scope of a scoped replay against it: a library whose code is the code this record names is the code the
+#: evidence ran on. Written only with a really-run, passed `adapter c` row (a scoped replay of the affected tier is no
+#: such row: ran_rows records an adapter's pass only for `cases all`), so it never names bytes no whole replay passed on
+LIBRARY_BYTES = "library-bytes.json"
+LIBRARY_BYTES_SCHEMA = "mojolearn.evidence-library-bytes.v1"
+
+
+def write_library_bytes(table: Path, new: dict, record: dict | None, bytes_now: dict | None) -> bool:
+    """LIBRARY_BYTES beside TABLE when NEW (the rows really run) holds a passed `adapter c` row and RECORD (the job's
+    built-bytes record) is given; the record left as it is otherwise. True when written."""
+    row = new.get(("adapter", "c"))
+    if not record or row is None or row.get("verdict") != "passed":
+        return False
+    doc = {"schema": LIBRARY_BYTES_SCHEMA, "row_bytes": (bytes_now or {}).get(("adapter", "c"), ""),
+           "ran_sha": row.get("ran_sha", ""), "record": record}
+    path = Path(table) / LIBRARY_BYTES
+    tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
+    tmp.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")
+    os.replace(tmp, path)
+    return True
+
+
+def read_library_bytes(path) -> dict | None:
+    """The built-bytes record a LIBRARY_BYTES file names (a file, or the directory holding it); None when absent,
+    unreadable or of another schema (then every case of a scoped replay runs)."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / LIBRARY_BYTES
+    try:
+        doc = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict) or doc.get("schema") != LIBRARY_BYTES_SCHEMA or not isinstance(doc.get("record"), dict):
+        return None
+    return doc
 
 
 def device_head(column: str, gpu: str, driver: str) -> dict:
@@ -1806,13 +1848,15 @@ def cmd_update(a) -> int:
     if not keys:
         print(f"verdict_table update: no keys in {a.keys}: the table is not updated")
         return 1
-    now, counts = {}, {}
+    now, counts, record = {}, {}, None
     if getattr(a, "built_bytes", ""):
         import built_bytes
-        now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(a.built_bytes))
+        record = built_bytes.read_record(a.built_bytes)
+        now = bytes_keys(read_specs(Path(a.keys)), record)
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
                       smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
-                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts)
+                      device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts,
+                      bytes_record=record if a.column == "cpu" else None)
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
           + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
              f"commit's, their last real run unchanged)" if now else ""))
@@ -2397,6 +2441,12 @@ def write_latest(repo: Path, run: Path, column_reports: dict | None = None,
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             (dest / rel).write_text(text)
     write_table(dest, out, sha=sha, tier=tier)
+    # THE LIBRARY BYTES (lane w679) beside the rows, so a new box seeds them with the table: only when they are the
+    # bytes of the `adapter c` row written here (its built-bytes key, else its last real run's commit)
+    lib_bytes, crow = read_library_bytes(ev / "table"), out.get(("adapter", "c"))
+    if lib_bytes and crow and ((lib_bytes.get("row_bytes") and lib_bytes["row_bytes"] == crow.get(BYTES_FIELD))
+                               or (lib_bytes.get("ran_sha") and lib_bytes["ran_sha"] == crow.get("ran_sha"))):
+        shutil.copyfile(ev / "table" / LIBRARY_BYTES, dest / LIBRARY_BYTES)
     timed = write_verify_times(dest, out)
     (dest / "README.md").write_text(full_readme(readme(sha, tier, out, not_planned(repo)), dest))
     rc, line = (0, "")
@@ -3009,7 +3059,9 @@ def cmd_keys(a) -> int:
         Path(lib_facts_out).unlink(missing_ok=True)
         if build:
             try:
-                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo)
+                # (lane w679: with the verify keys of the same staging, from which `lib` writes the key record of
+                # the directory it assembles: no second staging and walk there)
+                CT.write_lib_facts(lib_facts_out, "host", "identical", build, seams, repo, verify=facts)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:   # lib stages itself; the keys stand
                 Path(lib_facts_out).unlink(missing_ok=True)
                 print(f"verdict_table keys: WARNING: no library facts written ({exc}): `lib` stages and walks itself")

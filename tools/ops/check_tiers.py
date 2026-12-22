@@ -1525,8 +1525,11 @@ def _lib(a, claim) -> int:
     # not the code the C runner's evidence last ran on (--reference: the evidence table's library-bytes.json), never what
     # this box had to place. Without --reference (a caller outside the tiers) the box's own plan, as before
     if getattr(a, "reference", ""):
-        evidence = built_bytes.read_record(a.reference) if Path(a.reference).is_file() else None
-        scope, why = evidence_scope(bytes_now, evidence, reach)
+        import verdict_table as VT
+        doc = VT.read_library_bytes(a.reference)
+        scope, why = evidence_scope(bytes_now, doc["record"] if doc else None, reach)
+        if doc:
+            why += f" (the evidence's library: the C runner's whole replay at {doc.get('ran_sha', '?')[:10]})"
     else:
         scope, why = changed_scope(plan, reach), "against this box's own record (no --reference)"
     (out / "changed-units.txt").write_text(scope + "\n")
