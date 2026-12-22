@@ -989,14 +989,30 @@ def _method_blocks(m, fit_params):
             blocks.append(_method_variant(m, weighted, False, fit_params if m["fit_output"] is None else None,
                                           no_y=True))
     if m["output_role"] == "class_codes" and m["op"] == "PREDICT":
-        blocks.append(["    def %s_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" % m["name"],
-                       '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
-                       'back)."""' % m["name"],
-                       "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]])
-        blocks.append(["    def %s_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:" % m["name"],
-                       '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
-                       'classes_ (read once after the fit)."""' % m["name"],
-                       '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
+        # audit w660a (method parity): the `_labels` / `_text` companions take the method's keywords as its own forms
+        # do (`call_keywords`, the same arguments in the same order: keyword_args), a call given one being the
+        # keyworded call (`_keyword_lines`: Member.call_keyworded as float64 labels, Member.predict_text with the
+        # keywords); a method without keywords keeps both companions byte for byte (they were offered without them)
+        ckw = call_keywords(m)
+        kw_pos, kw_only, kw_body = keyword_args(m, ckw) if ckw else ([], [], [])
+        head = ", ".join(["x: List[Float32]", "rows: Int", "cols: Int"] + kw_pos + (["*"] + kw_only if kw_only else []))
+        x_view = 'f32_matrix(x, rows, cols, "X")'
+        labels_block = ["    def %s_labels(mut self, %s) raises -> List[Float64]:" % (m["name"], head),
+                        '        """`%s` of a fit on numeric labels: the labels themselves (the core maps the codes '
+                        'back)."""' % m["name"],
+                        "        return apply_float64(self.member, MEMBER_OP_%s, x, rows, cols)" % m["op"]]
+        text_block = ["    def %s_text(mut self, %s) raises -> List[String]:" % (m["name"], head),
+                      '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
+                      'classes_ (read once after the fit)."""' % m["name"],
+                      '        return self.member.predict_text(MEMBER_OP_%s, %s)' % (m["op"], x_view)]
+        if ckw:
+            labels_block = _keyword_lines(labels_block, kw_body, [
+                "return self.member.call_keyworded[DType.float64](MEMBER_OP_%s, -1, %s, MemberMatrix(), MemberMatrix(), "
+                "fit_keys, fit_values, MEMBER_F64)" % (m["op"], x_view)])
+            text_block = _keyword_lines(text_block, kw_body, [
+                "return self.member.predict_text(MEMBER_OP_%s, %s, fit_keys, fit_values)" % (m["op"], x_view)])
+        blocks.append(labels_block)
+        blocks.append(text_block)
     if m.get("list_form"):
         # lane adapters-thin (K2, THE LIST FORM); lane thin3-g3 (thin2-core item 3): the companion asks the core's
         # per-output counts and the core writes output j straight into List j (member.mojo list_float32 / _float64:

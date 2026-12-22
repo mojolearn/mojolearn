@@ -1912,8 +1912,16 @@ struct Member(Movable):
         """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, which the
         core writes into a TEXT field of the call's RESULT (mojolearn_member_call_named, no dst). A numeric output is
         refused in words."""
-        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
-                                     List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        return self.predict_text(operation, x, List[String](), List[SchemaValue]())
+
+    def predict_text(mut self, operation: Int, x: MemberMatrix, keys: List[String],
+                     values: List[SchemaValue]) raises -> List[String]:
+        """`predict_text` with the method's KEYWORDS by name (audit w660a: a generated `<method>_text` form's optional
+        keyword arguments, as its `<method>` form takes them; none given: the call above, empty lists). The same one
+        mojolearn_member_call_named with a RESULT; the keywords are one more pointer pair in that call, nothing per
+        element."""
+        var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(),
+                                     MemberMatrix())
         # (lane mojo-runner-fix: read through the answer's own readers, from its one read: `answer.result` passed as a
         # bare Int was its last use, so Mojo freed the RESULT before the read ran: "result ... is not a live result",
         # the smoke's text_labels_case; and two entry calls a field became none)

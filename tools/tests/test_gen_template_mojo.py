@@ -340,6 +340,33 @@ def test_non_fit_keywords_are_optional_arguments_of_every_overload():
             "        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)") in text
     assert "B.predict: its keyword return_std selects the method predict_std" in text
     assert "its keywords normalize are not offered" not in text and "its keywords level are not offered" not in text
+    # audit w660a: a class-codes predict's `_labels` / `_text` companions take the same keywords (they took none), and
+    # without keywords they keep their exact text
+    codes = method("predict", "PREDICT", "rows", params=[level])
+    codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
+    plain_codes = method("predict", "PREDICT", "rows")
+    plain_codes["output"] = {"form": "rows", "dtype": "I32", "shape": "[n]", "role": "class_codes"}
+    text = render(manifest([estimator(name="C", role="classifier", methods=[method(), codes]),
+                            estimator(name="D", role="classifier", methods=[method(), plain_codes])]))[OUT]
+    c = text[text.index("struct C("):text.index("struct D(")]
+    d = text[text.index("struct D("):]
+    assert ("    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) raises -> "
+            "List[Int32]:") in c
+    assert ("    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) "
+            "raises -> List[Float64]:") in c
+    assert ("            return self.member.call_keyworded[DType.float64](MEMBER_OP_PREDICT, -1, "
+            "f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), MemberMatrix(), fit_keys, fit_values, MEMBER_F64)\n"
+            "        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)") in c
+    assert ("    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int, *, level: Optional[Int] = None) "
+            "raises -> List[String]:") in c
+    assert ("            return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"), fit_keys, "
+            "fit_values)\n        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"))") in c
+    assert "    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:" in d
+    assert ("    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:\n"
+            "        \"\"\"`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through "
+            "classes_ (read once after the fit).\"\"\"\n"
+            "        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, \"X\"))") in d
+    assert "fit_keys" not in d[d.index("    def predict("):d.index("    def predict_labels(")]
 
 
 def test_query_method_with_y_sends_y_and_weights_and_int64_rows_are_sized():
