@@ -1,7 +1,7 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1848,7 +1848,7 @@
-     var n_val = Int(ceil(identical_mul64(vfrac, Float64(rows))))
+@@ -1847,7 +1847,7 @@
+     var n_val = holdout_count(vfrac, rows)
      if vfrac < 0.0:
          # an int validation_fraction (HistGradientBoosting): that many rows
 -        n_val = Int(-vfrac)

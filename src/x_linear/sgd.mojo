@@ -405,7 +405,10 @@ def sgd_val_den_t(t: Team, lab: FP, swp: FP, has_sw: Bool, order: IP, n_tr: Int,
 
 def sgd_val_score_t(t: Team, terms: FP, n_val: Int, den: Float32, regression: Bool, parts: FP) -> Float32:
     """The epoch's validation score from its n_val terms (`sgd_val_term`, written before): `vsum`, then
-    `sgd_val_score`. Every thread returns it."""
+    `sgd_val_score`. Every thread returns it; R^2 of fewer than two rows is
+    undefined (NaN, scikit-learn's r2_score), which never counts against the patience and is never the best."""
+    if regression and n_val < 2:
+        return bitcast[DType.float32](UInt32(0x7FC00000))
     return sgd_val_score(vsum(t, terms, 0, n_val, parts), den, regression)
 
 
