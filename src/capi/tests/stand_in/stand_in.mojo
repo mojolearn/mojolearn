@@ -752,13 +752,13 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         return out + " none\n"
     if (dtype_word & H_LAYOUT_DLPACK) != 0:
         # lane w687 (ABI 17, the direct form): the DLPack tensor itself; described here as the core describes it
-        # (`_raising_mojolearn_dlpack_describe`) and recorded as "layout=dlpack" (with "versioned=1" / "inout=1" when
-        # the word says so) followed by the description's own record, so a forms test sees what the adapter sent
+        # (`_stand_in_describe`) and recorded as "layout=dlpack" (with "versioned=1" / "inout=1" when the word says so)
+        # followed by the description's own record, so a forms test sees what the adapter sent
         var desc = List[Int64](length=26, fill=Int64(0))
         var at = Int(desc.unsafe_ptr())
         var rc = 1
         try:
-            rc = _stand_in_describe(data, dtype_word & H_DLPACK_VERSIONED, at, at + 22 * 8, True)
+            rc = _stand_in_describe(data, dtype_word & H_DLPACK_VERSIONED, at, at + 22 * 8)
         except:
             rc = 1
         var head = out + " layout=dlpack" + (" versioned=1" if (dtype_word & H_DLPACK_VERSIONED) != 0 else "") + (
@@ -2727,20 +2727,18 @@ def _dl_code_bits(dtype: Int) -> Int:
     return -1
 
 
-def _raising_mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) raises -> Int:
-    """The exported description (lane w687, ABI 17): HOST tensors only, as the core's export (a CUDA / ROCm tensor is
-    refused in its words: it goes to a member call as itself)."""
-    return _stand_in_describe(managed, flags, descriptor, info, False)
+# (Deleted, lane w691: `_raising_mojolearn_dlpack_describe`, the stand-in's export of the deleted
+# mojolearn_dlpack_describe; the direct form's description below is the one reader of a caller's tensor.)
 
 
-def _stand_in_describe(managed: Int, flags: Int, descriptor: Int, info: Int, device_ok: Bool) raises -> Int:
+def _stand_in_describe(managed: Int, flags: Int, descriptor: Int, info: Int) raises -> Int:
     """A caller's DLManagedTensor (flags MOJOLEARN_DLPACK_VERSIONED: a DLManagedTensorVersioned) as the 22 descriptor
-    words and info's 4 (the header's words); refused in the core's words with nothing written. Borrowed: nothing is
-    released (the deleter is the caller's, or mojolearn_dlpack_free's). `device_ok`: the direct form's description (a
-    member call's array, `_describe_array`) takes a CUDA / ROCm tensor; the export does not."""
+    words and info's 4 (the core's words, core/dlpack_in.mojo `dlpack_describe`); refused in the core's words with
+    nothing written. Borrowed: nothing is released (the deleter is the caller's, or mojolearn_dlpack_free's). The
+    direct form's description (a call's array in MOJOLEARN_LAYOUT_DLPACK, `_describe_array`, `_sizing_array`)."""
     if managed == 0 or descriptor == 0 or info == 0:
-        return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn_dlpack_describe: the tensor, the descriptor and info must "
-            + "not be NULL")
+        return _fail(CAPI_ARGUMENTS, "ValueError: a DLPack tensor: the tensor, its description and info must not be "
+            + "NULL")
     var tensor = managed
     var writable = 1
     if (flags & H_DLPACK_VERSIONED) != 0:
@@ -2776,11 +2774,6 @@ def _stand_in_describe(managed: Int, flags: Int, descriptor: Int, info: Int, dev
     if not host and vendor < 0:
         var key = String("dlpack_metal") if device_type == 8 else String("dlpack_device")
         return _fail(CAPI_REFUSED, _words(key).replace("{device}", String(device_type)))
-    if not host and not device_ok:
-        # (core/dlpack_in.mojo `dlpack_describe`'s refusal of the exported description, its words)
-        return _fail(CAPI_REFUSED, "TypeError: a DLPack tensor on a CUDA / ROCm device is given to a call as itself, "
-            + "its address with MOJOLEARN_LAYOUT_DLPACK where the array goes (a Program's run reads it device to "
-            + "device); mojolearn_dlpack_describe describes host tensors only")
     var sp = _W64(unsafe_from_address=shape)
     var count = 1
     for a in range(rank):  # small-loop(the tensor's axes: at most 8)
@@ -3321,13 +3314,42 @@ def _raising_mojolearn_function_output_dtypes(function: Int, n_arrays: Int, arra
     return CAPI_OK
 
 
+def _sizing_array(key: String, data: Int, rank: Int, shape: Int, word: Int) -> String:
+    """One array of a sizing call as stub.form records it, read as the core reads it (lane w691, ABI 17: the sizing
+    call takes the arrays' addresses, capi `dlpack_lower_sizing`): its key, rank, extents and ELEMENT dtype, a strided
+    descriptor's own (its word 1, "strided=1" for the layout bit; was the adapter's copy of the word), a direct-form
+    DLPack tensor's from its description ("layout=dlpack", its rank and extents the tensor's; "refused" when the core
+    would refuse it). Nothing of the elements is read."""
+    var line = "array " + key
+    if word >= 0 and (word & H_LAYOUT_DLPACK) != 0 and data != 0:
+        var desc = List[Int64](length=26, fill=Int64(0))
+        var at = Int(desc.unsafe_ptr())
+        var rc = 1
+        try:
+            rc = _stand_in_describe(data, word & H_DLPACK_VERSIONED, at, at + 22 * 8)
+        except:
+            rc = 1
+        if rc != 0:
+            return line + " layout=dlpack refused\n"
+        var r = Int(desc[24])
+        line += " layout=dlpack" + _shape_text(_rank8(r), _extents(at + 6 * 8, r)) + " dtype="
+        line += _dtype_word_name(Int(desc[1])) + "\n"
+        _ = desc^  # (named after the description's last read)
+        return line^
+    var strided = word >= 0 and (word & H_LAYOUT_STRIDED) != 0
+    var element = _word(data, 1) if strided and data != 0 else word
+    line += _shape_text(_rank8(rank), _extents(shape, rank)) + " dtype="
+    line += (_dtype_word_name(element & 255) if element >= 0 else String("NONE"))
+    return line + (" strided=1" if strided else "") + "\n"
+
+
 @export
 def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
-                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
-                                 array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                                 shapes: Int, array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
                                  dst_forms: Int) abi("C") -> Int:
-    """THE SIZING CALL: recorded (stub.form: "form <path>", then per array its key, rank, extents and the low byte of its
-    dtype word, "strided=1" for the bit; the call takes no data), then each output's size and form."""
+    """THE SIZING CALL: recorded (stub.form: "form <path>", then per array `_sizing_array`: lane w691, the call takes
+    the arrays' addresses and reads each as the core does), then each output's size and form."""
     try:
         var slot = _stand_in()
         if function < 0 or function >= len(slot[].table.functions):
@@ -3336,13 +3358,10 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
         if f.keep_form:
             var record = "form " + f.path + "\n"
             for i in range(n_arrays):  # small-loop(the arrays of one sizing call)
-                var r = _word(ranks, i) if ranks != 0 else 0
-                var word = _word(array_dtypes, i) if array_dtypes != 0 else -1
-                var shape = _word(shapes, i) if shapes != 0 else 0
                 var key = _c_text(_word(array_keys, i)) if array_keys != 0 and _word(array_keys, i) != 0 else String("")
-                record += "array " + key + _shape_text(_rank8(r), _extents(shape, r)) + " dtype="
-                record += (_dtype_word_name(word & 255) if word >= 0 else String("NONE"))
-                record += (" strided=1" if word >= 0 and (word & H_LAYOUT_STRIDED) != 0 else "") + "\n"
+                record += _sizing_array(key, _word(arrays, i) if arrays != 0 else 0,
+                                        _word(ranks, i) if ranks != 0 else 0, _word(shapes, i) if shapes != 0 else 0,
+                                        _word(array_dtypes, i) if array_dtypes != 0 else -1)
             _keep(_FORM, record)
         if len(f.outputs) > 0 and (dst_ranks == 0 or dst_shapes == 0 or dst_dtypes == 0 or dst_forms == 0):
             return _fail(CAPI_ARGUMENTS, "mojolearn_function_call_form: dst_ranks, dst_shapes, dst_dtypes and dst_forms "
