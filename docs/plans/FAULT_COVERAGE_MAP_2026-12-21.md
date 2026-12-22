@@ -908,3 +908,19 @@ The table's rows say which test judges each name. Nothing compiled, generated or
 - The map now: 702 COVERED IN VERIFY, 193 ARMED, NOT JUDGED (186 in the remaining units and shared names, plus the 3 cluster,
   3 meta and 1 lmtok obstacles), 46, 172, 64. lmtok (with lm_corpus.prepare): 15 COVERED IN VERIFY, 1 ARMED, NOT JUDGED
   (the obstacle), 4 LANE BUT NO ARM. References of the 6 new tests are owed.
+
+**Unit lmbyte (lane w692, 2026-12-23, same branch): done, 4 of 4 judged, 0 left** (lm_corpus.prepare, shared with lmtok,
+is judged there). Nothing compiled, generated or run.
+
+- 4 new light tests, `src/core/schema/verify_lanes.d/judged_lmbyte.json`, on LanguageModelConfig's light shape (168
+  parameters). No answer depends on training: LanguageModelConfig's parameter_registry starts [0, 32, 36, 52, 60, 68, 84, 88,
+  104, 120, 136] (ByteShape.shapes: embed 32, the block's nine tensors 104, lm_head 32; tolerance 0); and the trainer, its
+  for_inference form and its for_inference_from_checkpoint form on ALL-ZERO parameters, where every hidden state and logit is
+  +0, so each target's cross-entropy is log 8 and the mean is log 8 = 2.0794415 (1e-5), and where every gradient is 0, so
+  AdamW's step keeps the parameters 0 (the checkpoint of a trainer after one step holds the 168 zeros). The trainer is judged
+  through train_step's loss, the inference forms through evaluate.
+- Arms (block `# ---- lane w692 (unit lmbyte)`): the existing CE divisor gates move log 8 by one ulp (2.5e-7, inside 1e-5), so
+  two new patches, each `git apply --check --directory=src`: ce_divisor's MEAN divisor count + 1 (the one producer of the host
+  and device losses: 4 log 8 / 5 = 1.6635532) and _registry_blocks dropping the first start instead of the total.
+- The map now: 706 COVERED IN VERIFY, 189 ARMED, NOT JUDGED (182 in the remaining units and the nnlayer / nnsession shared
+  name, plus the 3 cluster, 3 meta and 1 lmtok obstacles), 46, 172, 64. References of the 4 new tests are owed.
