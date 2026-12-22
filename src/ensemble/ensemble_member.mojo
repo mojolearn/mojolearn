@@ -8207,9 +8207,13 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     var asked = call[].flags
     if asked == MEMBER_OP_TRANSFORM:
         if _rfe_mode(words) != RFE_MODE_RFE:
-            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation)
+            # lane w550-a2: a selector's kept count is chosen by its fit (its threshold, its cross-validation).
+            # (lane w695) In the words of the sizing protocol, "known after its fit" (core/member_present_entry.mojo
+            # _WIDTH_AFTER_FIT; core/member_host_door.mojo `_fit_outputs_before_state`), so a fit_transform is presented
+            # as a RESULT its fit sizes; "chosen by its fit" matched neither, and every SelectFromModel, RFECV and
+            # SequentialFeatureSelector fit_transform was refused (the first verify run, local-units-r9)
             raise Error("NotFittedError: a " + _rfe_class(words) + " member's output width (its kept columns) is "
-                        + "chosen by its fit")
+                        + "known after its fit, which chooses it")
         call[].out_cols = _rfe_selected(words, max(call[].x.cols, 1))
         call[].out_dtype = MEMBER_F32
         call[].classes = classes

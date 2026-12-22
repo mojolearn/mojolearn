@@ -1280,7 +1280,10 @@ def _outputs(call: _Call) raises:
             if every or (0 <= k and k <= call[].x.cols):
                 call[].out_cols = call[].x.cols if every else k
                 return
-        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is chosen by its fit")
+        # (lane w695) the sizing protocol's words, "known after its fit" (core/member_present_entry.mojo
+        # _WIDTH_AFTER_FIT), as ensemble/ensemble_member.mojo `_outputs_rfe` says them
+        raise Error("NotFittedError: a " + _kind_name(kind) + " member's output width (its kept columns) is known "
+            + "after its fit, which chooses it")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
