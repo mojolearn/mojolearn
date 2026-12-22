@@ -176,6 +176,7 @@ from core.column_forward import (
     column_forward_identical_available,
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
     column_forward_named_device,
+    column_metal_device_refusal, column_metal_cpu_only,  # audit w704a: a Metal library on a Mac that cannot run it
     COLUMN_FORWARD_FREE_ENTRY, COLUMN_FORWARD_CLONE_ENTRY, COLUMN_FORWARD_ABI_VERSION, COLUMN_FORWARD_OK,
     # lane meta-rest: the core's forwarded saves and loads of a foreign nested META (one number per name)
     COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY, COLUMN_FORWARD_STATE_SAVE_ENTRY,
@@ -516,6 +517,8 @@ def _entry_read(e: SchemaEstimator, handle: Int) raises -> MemberStatePtr:
 #   BY THE ROUTE'S WORDS: a construction by name, a load (a saved model's own device), a function call whose route was
 #     asked for device='cpu' is refused by core/member_route_rule.mojo in MEMBER_ROUTE_CPU_FORWARD_TEXT, and a function
 #     call naming device='cpu' (`column_forward_named_cpu`); on THAT refusal only, the entry forwards the call whole.
+#   A METAL LIBRARY ON A MAC THAT CANNOT RUN IT (audit w704a; core/column_forward.mojo): its route answers a request with
+#     no device in the same words, so a construction, a load and a function call go to the CPU library the same way.
 #   A construction whose nested estimators are all CPU states (made with device='cpu') is forwarded the same way, on
 #     its refusal only (`_nested_column`); nested estimators of both columns are refused naming both.
 #   NEVER: the library's own facts (version, column, schema descriptions, defaults, device word, model format), the
@@ -1528,6 +1531,12 @@ def mojolearn_member_route_check(family: Int, device: Int, mode: Int) abi("C") -
                 return _refused(String(error))
     var refusal = member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, -1)
     if refusal.byte_length() > 0:
+        if _cpu_marked(refusal):
+            # (audit w704a) a Metal library that cannot run on this Mac: the CPU library beside it serves the family
+            try:
+                return column_call3(_fwd(_FW_ROUTE_CHECK, "mojolearn_member_route_check"), family, device, mode)
+            except error:
+                return _refused(String(error))
         return _refused(refusal^)
     return CAPI_OK
 
@@ -1646,6 +1655,13 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
     if mask == 0 and devices == 0 and modes == 0:
         return _arguments("mojolearn_member_capabilities: mask, devices and modes are all NULL")
     var served = member_route_serves(family)
+    if state == 0 and column_metal_cpu_only():
+        # (audit w704a) a Metal library that cannot run on this Mac: the CPU library beside it answers for the family
+        try:
+            return column_call5(_fwd(_FW_CAPABILITIES, "mojolearn_member_capabilities"), family, 0, mask, devices,
+                                modes)
+        except error:
+            return _refused(String(error))
     if devices != 0:
         var devices_mask = member_route_devices_mask() if served else 0
         if not MEMBER_ROUTE_COLUMN_HOST and column_forward_available(CAPI_ABI_VERSION):
@@ -9680,9 +9696,13 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
             _put(n_arrays, len(plan[].layout.arrays))
         if n_outputs != 0:
             _put(n_outputs, len(plan[].visible))
-        var served = plan[].route.served
+        # (audit w704a) in a Metal library that cannot run on this Mac the function is served by the CPU library beside it:
+        # its route is refused in the forward words, its device the CPU
+        var on_cpu = not plan[].route.served and _cpu_marked(plan[].route.refusal)
+        var served = plan[].route.served or on_cpu
         if devices != 0:
-            _put(devices, (plan[].layout.devices & member_route_devices_mask()) if served else 0)
+            _put(devices, (plan[].layout.devices
+                           & ((1 << DEVICE_CPU) if on_cpu else member_route_devices_mask())) if served else 0)
         if modes != 0:
             _put(modes, member_route_modes_mask() if served else 0)
         return CAPI_OK
@@ -9926,6 +9946,9 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         # forwarded to the library that runs the call, so the adapter gets that library's fixed sizes and its dsts
         # are written in place (refusal path only; nothing in the CPU library)
         var text = String(error)
+        var no_gpu = _named_gpu_absent(text, n, keys, kinds, texts)
+        if no_gpu.byte_length() > 0:
+            return _refused(no_gpu^)
         if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
             return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                     array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
@@ -10224,6 +10247,9 @@ def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: I
         return CAPI_OK
     except error:
         var text = String(error)
+        var no_gpu = _named_gpu_absent(text, n, keys, kinds, texts)
+        if no_gpu.byte_length() > 0:
+            return _refused(no_gpu^)
         if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
             # lane dev-cpu: device='cpu' asked of this GPU library's function (its route's words, or a function this
             # column does not serve), or a host-only function (device None: the old package ran it on the CPU images
@@ -10264,6 +10290,15 @@ def _answered_params(function: Int) raises -> List[String]:
         if outputs[k].given_param.byte_length() > 0:
             answered.append(outputs[k].given_param.copy())
     return answered^
+
+
+def _named_gpu_absent(text: String, n: Int, keys: Int, kinds: Int, texts: Int) -> String:
+    """(audit w704a) The refusal of a function call that NAMES device='gpu' in a Metal library that cannot run on this Mac:
+    its route was refused in the forward words (`text`), and the CPU library must not be asked for a GPU. "" for every
+    other call, which is forwarded as before. Refusal path only."""
+    if not _cpu_marked(text) or column_forward_named_device(n, keys, kinds, texts) != "gpu":
+        return String("")
+    return column_metal_device_refusal(DEVICE_GPU, MEMBER_ROUTE_MODE)
 
 
 def _function_host_only(function: Int) -> Bool:
@@ -10661,6 +10696,11 @@ def mojolearn_verify_run(lane: Int, flags: Int, result: Int) abi("C") -> Int:
     the run itself is refused (return 1) for a fast library, a table of another schema, an unknown lane or flag."""
     if result == 0:
         return _arguments("mojolearn_verify_run: result must not be NULL")
+    # (audit w704a) a Metal library that cannot run on this Mac verifies nothing: its own column is what verify answers
+    # for, so the run is refused with the reason, never made on the CPU library in its name
+    var metal = column_metal_device_refusal(DEVICE_GPU, MEMBER_ROUTE_MODE)
+    if metal.byte_length() > 0:
+        return _refused(metal^)
     # the once-per-process setup before any device context (core/process_setup.mojo), for a caller that made no
     # handshake: once per verify run (one slot lookup and one load after the first; nothing off the AMD library)
     process_setup()

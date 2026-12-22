@@ -41,8 +41,19 @@ and schema). A state that library made carries its library word (COLUMN_FORWARD_
 call of it is forwarded there. `column_forward_owned` stays ONE compare for a state of this library
 (`library != MEMBER_STATE_LIBRARY` first).
 
+A METAL LIBRARY ON A MAC THAT CANNOT RUN IT (audit w704a, 2026-12-22). The languages that open the core at run time ask
+the library choice first and never load such a library. A program LINKED with the Metal library when it was built (Rust,
+Go, C++, C, Mojo) does, on whatever Mac it is started: the first construction, load or function then failed inside
+Metal. The Metal library now asks THE METAL RULE itself, of the same library choice beside it
+(adapters/select/mojolearn_select.c `mojolearn_select_metal`: the macOS against the set's minimum, the start check), at
+its first construction or function plan (`column_metal_device_refusal`): when it cannot run, a request with no device
+gets the device='cpu' words above, so the C entries forward it to the CPU library beside this one, with one message
+on standard error; device='gpu' and a fast library (the CPU library is identical only) are refused with the reason.
+The answer is kept in this module's slot for the process: a construction pays one slot fetch and one acquire load in a
+Metal library, a call of a state or of a planned function nothing, and every other library compiles it to nothing.
+
 SECOND BINARY: this module is compiled into every C library (CPU and GPU columns, the single library and the front of a
-split build). Its one piece of state is the named slot `MojolearnColumnForwardV2`; only a GPU library writes it (the
+split build). Its one piece of state is the named slot `MojolearnColumnForwardV3`; only a GPU library writes it (the
 CPU library never opens anything), each target's part only by the libraries that forward to it, under the slot's
 lock, so two copies in one process agree (a fast and an identical GPU library of one column, both loaded, share it:
 the identical one never forwards to itself, and the CPU target's part is the same file for both).
@@ -53,12 +64,13 @@ one call each, with no independent units to split.
 """
 from std.atomic import Atomic, Ordering
 from std.ffi import OwnedDLHandle, c_int, external_call
+from std.sys import stderr
 from std.sys.info import CompilationTarget
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.device_route import DEVICE_CPU, VENDOR_CPU
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_wait_lock, shared_slot_unlock
+from core.device_route import DEVICE_CPU, DEVICE_GPU, VENDOR_CPU, VENDOR_METAL
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
-    MEMBER_ROUTE_SABOTAGE_CPU_SELF,
+    MEMBER_ROUTE_SABOTAGE_CPU_SELF, MEMBER_ROUTE_CPU_FORWARD_TEXT,
 )
 from core.package_version_read import schema_hash  # this library's schema word, read at run time (no generated module)
 # lane meta-cross (wave 6): the process-wide last-refusal slot, read by `column_forward_clone` / `column_forward_free`
@@ -79,6 +91,10 @@ comptime _OWN_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + ME
 comptime COLUMN_FORWARD_CPU = 0
 comptime COLUMN_FORWARD_IDENTICAL = 1
 comptime _TARGETS = 2
+#: The question after the targets in `state` and `refusals`: whether Metal can run this Metal library here
+#: (`_metal_refusal`: _OPEN it can, _REFUSED it cannot, `refusals` the reason). No C entry is forwarded through it.
+comptime _METAL = _TARGETS
+comptime _STATES = _TARGETS + 1
 #: Room for the forwarded C entries per target (the C root numbers its forwarded entries 0 .. COLUMN_FORWARD_SLOTS - 1).
 comptime COLUMN_FORWARD_SLOTS = 64
 
@@ -126,7 +142,7 @@ struct ColumnForward(Defaultable, Movable):
     COLUMN_FORWARD_IDENTICAL): `state[t]` _NOT_TRIED / _OPEN / _REFUSED (written under `lock`), `entries[t *
     COLUMN_FORWARD_SLOTS + which]` the forwarded C entries' addresses (0 until resolved; read with an acquire load),
     `opened[t]` the index of its dlopen handle in `libraries` (never closed; -1 none), `refusals[t]` the kept words
-    of a refused open."""
+    of a refused open. `state[_METAL]` and `refusals[_METAL]`: the Metal question's answer (published with a release)."""
     var lock: List[Int64]
     var state: List[Int64]
     var entries: List[Int64]
@@ -137,16 +153,16 @@ struct ColumnForward(Defaultable, Movable):
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.lock = List[Int64](length=1, fill=Int64(0))
-        self.state = List[Int64](length=_TARGETS, fill=Int64(_NOT_TRIED))
+        self.state = List[Int64](length=_STATES, fill=Int64(_NOT_TRIED))
         self.entries = List[Int64](length=_TARGETS * COLUMN_FORWARD_SLOTS, fill=Int64(0))
         self.libraries = List[OwnedDLHandle]()
         self.opened = List[Int](length=_TARGETS, fill=-1)
-        self.refusals = List[String](length=_TARGETS, fill=String(""))
+        self.refusals = List[String](length=_STATES, fill=String(""))
 
 
-# V2 (lane dev-cpu-audit, 2026-12-09): a second target (this column's identical library beside a fast one); name and
-# version move together
-comptime _SLOT = SharedSlot[ColumnForward, "MojolearnColumnForwardV2", 2]
+# V2 (lane dev-cpu-audit, 2026-12-09): a second target (this column's identical library beside a fast one); V3 (audit
+# w704a, 2026-12-22): the Metal question after the targets; name and version move together
+comptime _SLOT = SharedSlot[ColumnForward, "MojolearnColumnForwardV3", 3]
 comptime _ColumnPtr = UnsafePointer[ColumnForward, MutUntrackedOrigin]
 
 
@@ -387,6 +403,99 @@ def column_forward_cpu_refusal(abi_version: Int) -> String:
         return words^
     except problem:
         return String(problem)
+
+
+def _metal_ask(slot: _ColumnPtr) -> String:
+    """Why Metal cannot run this Metal library on this Mac, "" when it can: `mojolearn_select_metal` of the library
+    choice beside this library (its answer kept there too, so a process whose adapter asked it already starts Metal no
+    second time). "" also when no library choice is beside it (a directory made by hand: nothing to ask, as before).
+    Under the slot's lock, once per process."""
+    try:
+        var directory = _directory_of(_own_path())
+        var library = OwnedDLHandle(directory + "/libmojolearn_select.dylib", flags=2 | 4)  # RTLD_NOW | RTLD_LOCAL
+        var found = library.get_symbol[UInt8]("mojolearn_select_metal")
+        if not found:
+            return String("")
+        var address = Int(found.value())
+        slot[].libraries.append(library^)  # kept open, as every library here
+        var place = List[UInt8](capacity=directory.byte_length() + 1)
+        for b in directory.as_bytes():  # small-loop(the bytes of one path, once per process)
+            place.append(b)
+        place.append(UInt8(0))
+        var words = List[UInt8](length=4096, fill=UInt8(0))
+        var rc = column_call3(address, Int(place.unsafe_ptr()), Int(words.unsafe_ptr()), len(words))
+        var why = _c_text(Int(words.unsafe_ptr()))
+        _ = len(place)  # read through its address above
+        _ = len(words)  # written through its address above
+        if rc == 1:
+            return why^
+    except:
+        pass
+    return String("")
+
+
+def _metal_refusal() -> String:
+    """`_metal_ask`'s answer, asked once per process: one slot fetch and one acquire load after that. The first
+    question of an identical library that Metal cannot run says so once, on standard error (a linked program has no
+    adapter to say it; the languages that open the core at run time never load such a library)."""
+    try:
+        var slot = _SLOT.get_or_create_ptr()
+        var word = rebind[_WordPtr](slot[].state.unsafe_ptr()) + _METAL
+        var state = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
+        if state == _OPEN:
+            return String("")
+        if state == _NOT_TRIED:
+            var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
+            shared_slot_wait_lock(lock)  # (the holder may be starting Metal: a waiter yields)
+            if Int(Atomic.load[ordering=Ordering.ACQUIRE](word)) == _NOT_TRIED:
+                var why = _metal_ask(slot)
+                if why.byte_length() == 0:
+                    Atomic.store[ordering=Ordering.RELEASE](word, Int64(_OPEN))
+                else:
+                    comptime if MEMBER_ROUTE_MODE == 1:
+                        print("mojolearn: the Metal library this program is linked with cannot run here: " + why
+                            + ". It runs on the CPU library " + _cpu_file_name() + " beside it.", file=stderr)
+                    slot[].refusals[_METAL] = why^
+                    Atomic.store[ordering=Ordering.RELEASE](word, Int64(_REFUSED))
+            shared_slot_unlock(lock)
+        # (written once, before the word was published: read with no lock)
+        return slot[].refusals[_METAL].copy()
+    except:
+        return String("")  # no slot (the runtime's table refused): Metal is tried, as before
+
+
+def column_metal_device_refusal(device: Int, mode: Int) -> String:
+    """THE METAL RULE at a construction's route and a function's plan (module note A METAL LIBRARY ON A MAC THAT CANNOT
+    RUN IT): "" in every library but a Metal one, and there when Metal can run it. Otherwise no device named
+    (MEMBER_ROUTE_DEVICE_DEFAULT) answers the device='cpu' words, on which the C entries forward the call to the CPU
+    library, and device='gpu', or a fast library, the reason. device='cpu' and, in a fast library, `mode` identical
+    are "" here: the request rule's own words forward them. Once per construction, load or function plan."""
+    comptime if MEMBER_ROUTE_VENDOR != VENDOR_METAL:
+        return String("")
+    else:
+        if device == DEVICE_CPU or (MEMBER_ROUTE_MODE == 0 and mode == 1):
+            return String("")
+        var why = _metal_refusal()
+        if why.byte_length() == 0:
+            return String("")
+        comptime if MEMBER_ROUTE_MODE == 1:
+            if device != DEVICE_GPU:
+                return String(MEMBER_ROUTE_CPU_FORWARD_TEXT)
+            return ("RuntimeError: mojolearn core: device='gpu' cannot run here: " + why + ". Leave device=None, or "
+                + "use device='cpu', to run on the CPU library beside this Metal library")
+        else:
+            return ("RuntimeError: mojolearn core: this fast Metal library cannot run here: " + why + ". The CPU "
+                + "library runs numeric_mode='identical' only: use device='cpu', or link mojolearn_core or "
+                + "mojolearn_core_metal_identical")
+
+
+def column_metal_cpu_only() -> Bool:
+    """Whether this identical Metal library cannot run on this Mac, so what it serves is the CPU library's: the devices
+    a capability question answers. False at compile time in every other library."""
+    comptime if MEMBER_ROUTE_VENDOR != VENDOR_METAL or MEMBER_ROUTE_MODE != 1:
+        return False
+    else:
+        return _metal_refusal().byte_length() > 0
 
 
 def column_forward_identical_available(abi_version: Int) -> Bool:
