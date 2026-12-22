@@ -1,0 +1,11 @@
+--- a/x_neighbors/fp_cells.mojo
++++ b/x_neighbors/fp_cells.mojo
+@@ -135,7 +135,7 @@
+     all-zero rows are identical."""
+     var lo = Float32(0)
+     var hi = Float32(0)
+-    for f in range(d):
++    for f in range(d - 1):  # SABOTAGE minmax-last-feature (lane w654): off by one, the last count feature never enters sum min / sum max (the one cell body: host loop and every kernel)
+         var a = ftz(x.unsafe_load(i * d + f))
+         var b = ftz(y.unsafe_load(j * d + f))
+         if a < b:

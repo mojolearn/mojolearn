@@ -1,0 +1,11 @@
+--- a/transformer/hf_config_plan.mojo
++++ b/transformer/hf_config_plan.mojo
+@@ -553,7 +553,7 @@
+     for ref name in outer:  # small-loop(three outer checkpoint weight names)
+         names.append(name)
+         seen.add(name)
+-    for i in range(n_layers):  # driver-loop: enumerate complete model checkpoint names
++    for i in range(n_layers - 1):  # SABOTAGE checkpoint-names-last-layer (lane w654): off by one, the last layer's checkpoint names are never listed (host work, both columns)
+         var index = String(i)
+         for ref entry in entries:  # driver-loop: deduplicate native checkpoint names in insertion order
+             var name = entry.name.replace("{i}", index)

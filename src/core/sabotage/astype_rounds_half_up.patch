@@ -1,0 +1,11 @@
+--- a/core/array_reduce.mojo
++++ b/core/array_reduce.mojo
+@@ -394,7 +394,7 @@
+     # every other integer target fits int64: [-2**63, 2**63) truncates into int64, then its own range
+     if Bool(f < -9223372036854775808.0) or Bool(f >= 9223372036854775808.0):
+         return _ASTYPE_RANGE
+-    return _put_int(dst, q, i, f.cast[DType.int64](), False)
++    return _put_int(dst, q, i, (f + 0.5).cast[DType.int64](), False)  # SABOTAGE astype-rounds-half-up (lane w654): float -> int adds one half before the truncation (host work, both columns)
+
+
+ def _astype_pass[dt: DType](src: Int, n: Int, dst: Int, q: Int) -> Int:

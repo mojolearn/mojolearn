@@ -1,0 +1,44 @@
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -370,7 +370,7 @@
+         return D64_INF
+     if deq(y, D64_ONE):
+         return D64_ZERO
+-    return _d_gamma_inv(a, dsub(D64_ONE, y), y, True)
++    return _d_gamma_inv(a, y, dsub(D64_ONE, y), True)  # SABOTAGE tails-inverse-arguments (lane w654): gammainccinv's probability and its complement swapped
+
+
+ # ================================================================ the incomplete beta function
+@@ -836,7 +836,7 @@
+         return D64_ONE
+     if deq(y, D64_ONE):
+         return D64_ZERO
+-    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, True)
++    return _d_beta_inv(b, a, dsub(D64_ONE, y), y, True)  # SABOTAGE tails-inverse-arguments (lane w654): betainccinv's a and b swapped
+
+
+ # ================================================================ the normal distribution
+@@ -1004,12 +1004,12 @@
+
+ def d_chdtrc(v: D64, x: D64) -> D64:
+     """scipy.special.chdtrc(v, x) = gammaincc(v / 2, x / 2)."""
+-    return d_gammaincc(dmul(D64_HALF, v), dmul(D64_HALF, x))
++    return d_gammaincc(dmul(D64_HALF, v), x)  # SABOTAGE tails-inverse-arguments (lane w654): chdtrc's x / 2 dropped to x
+
+
+ def d_chdtri(v: D64, p: D64) -> D64:
+     """scipy.special.chdtri(v, p): x with chdtrc(v, x) = p, 2 gammainccinv(v / 2, p)."""
+-    return dmul(D64_TWO, d_gammainccinv(dmul(D64_HALF, v), p))
++    return d_gammainccinv(dmul(D64_HALF, v), p)  # SABOTAGE tails-inverse-arguments (lane w654): chdtri's factor 2 dropped
+
+
+ def d_chi2_sf(stat: D64, dof: D64) -> D64:
+@@ -1087,7 +1087,7 @@
+         return D64_ZERO
+     if deq(p, D64_ONE):
+         return D64_INF
+-    return _d_f_quantile(dfn, dfd, p, dsub(D64_ONE, p), False)
++    return _d_f_quantile(dfd, dfn, p, dsub(D64_ONE, p), False)  # SABOTAGE tails-inverse-arguments (lane w654): fdtri's degrees of freedom swapped
+
+
+ def d_fdtri_c(dfn: D64, dfd: D64, q: D64) -> D64:
