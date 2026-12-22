@@ -750,6 +750,25 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
     var out = "array " + key
     if data == 0 and rank == 0:
         return out + " none\n"
+    if (dtype_word & H_LAYOUT_DLPACK) != 0:
+        # lane w687 (ABI 17, the direct form): the DLPack tensor itself; described here as the core describes it
+        # (`_raising_mojolearn_dlpack_describe`) and recorded as "layout=dlpack" (with "versioned=1" / "inout=1" when
+        # the word says so) followed by the description's own record, so a forms test sees what the adapter sent
+        var desc = List[Int64](length=26, fill=Int64(0))
+        var at = Int(desc.unsafe_ptr())
+        var rc = 1
+        try:
+            rc = _raising_mojolearn_dlpack_describe(data, dtype_word & H_DLPACK_VERSIONED, at, at + 22 * 8)
+        except:
+            rc = 1
+        var head = out + " layout=dlpack" + (" versioned=1" if (dtype_word & H_DLPACK_VERSIONED) != 0 else "") + (
+            " inout=1" if (dtype_word & H_ARRAY_INOUT) != 0 else "")
+        if rc != 0:
+            return head + " refused\n"
+        var inner = _describe_array(String(""), at, Int(desc[24]), List[Int](length=8, fill=0), Int(desc[22]))
+        _ = desc^  # (named after the description's last read)
+        # the inner record is "array " + "" + " dtype=...": its rest after the six bytes "array "
+        return head + String(inner[byte=6:inner.byte_length()])
     if (dtype_word & H_LAYOUT_STRIDED) != 0:
         var ext = List[Int](length=8, fill=0)
         var strides = List[Int](length=8, fill=0)
