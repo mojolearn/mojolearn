@@ -28,7 +28,8 @@ again, on any device. The methods are `random`, `uniform`, `normal`, `standard_n
 `load_state_dict(state)` save and restore the position in a stream.
 
 The draws are float32 (`dtype='float32'` is the default here; NumPy's float64 is not drawn), and they are returned as
-new arrays (`out=` takes only None). `permutation` takes an integer or an array: `rng.permutation(a, axis=1)` returns
+new arrays (`out=` takes only None). `standard_exponential` draws by the inverse transform, `method='inv'`, its
+default here; NumPy's default `method='zig'` (its ziggurat) raises `ValueError`. `permutation` takes an integer or an array: `rng.permutation(a, axis=1)` returns
 `a` with its columns shuffled, in `a`'s own element type.
 
 The draws with parameters (`beta`, `binomial`, `poisson`, `dirichlet`, `multivariate_normal`, `choice`, `standard_t`,
@@ -117,4 +118,6 @@ the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
 
 The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
 their balance in every coordinate. `bits=` (1 to 32, 30 by default as in SciPy) bounds the sequence to `2**bits`
-points; with up to 24 bits every coordinate is a multiple of `2**-bits`.
+points; with up to 24 bits every coordinate is a multiple of `2**-bits`. `random(n, workers=-1)` takes SciPy's
+`workers` keyword: the points are always computed on every core (or on the GPU), so -1 is the default and the only
+count taken, and a positive count raises `ValueError`.
