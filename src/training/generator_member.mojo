@@ -7,17 +7,24 @@
 ONE BODY. Every draw is ONE call of neural primitive operation 6 (core/generator_draw_run.mojo `generator_draw_run`,
 the RUN the Python door calls: bindings/generator_draw_native_door.mojo `_generator_emit`) on this library's column's
 primitive table (training/host/native_primitive_dispatch.mojo `host_primitive_v1` on the CPU column,
-training/native_primitive_dispatch.mojo `native_primitive_v1` on a GPU column), so a C state and a Python Generator of
-the same seed and calls draw the same bits on the same column; the initializers' bounds are the same binary64 RUN
-(`generator_kaiming_uniform_bound`, `generator_xavier_scale`, `generator_kaiming_normal_std`), the stream rule
-`generator_stream_next`, the refusals the door's words in the door's order.
+training/native_primitive_dispatch.mojo `native_primitive_v1` on a GPU column: `generator_primitive_entry`), so a C
+state and a Python Generator of the same seed and calls draw the same bits on the same column; the stream rule
+`generator_stream_next`, the refusals the door's words in the door's order. mojolearn.nn.init's functions draw from a
+Generator given as their `generator` through `generator_take_streams` (training/nn_init_run.mojo, lane w682): the same
+streams, consumed as the methods consume them.
+
+TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+78c071942e: the methods kaiming_uniform (2), xavier_uniform (3), kaiming_normal (4) and xavier_normal (5), second public
+names of mojolearn.nn.init's kaiming_uniform_ / xavier_uniform_ / kaiming_normal_ / xavier_normal_ (whose a=None meant
+sqrt(5) where torch's default is 0: PYTORCH_ALIGNMENT finding 2). Restore: experiments/removed/
+W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
 
 NEW WORDS: [0] kind 0, [1] [2] seed (low, high 32 bits: randstreams/stream_schema.mojo `rs_seed_hook`, a seed in
 [2**63, 2**64) given as its decimal text). The state holds the door's fields: seed and the next-stream counter.
 
 METHODS: op TRANSFORM with a query (`flags` = query + 1), keywords in the call's option words (the schema packs them as
 GEN_O_* below), the outputs a RESULT (export blocks):
-  0 uniform  1 normal  2 kaiming_uniform  3 xavier_uniform  4 kaiming_normal  5 xavier_normal
+  0 uniform  1 normal  (2 .. 5 the initializers: deleted, the module's TOMBSTONE)
       -> values (FAMILY, float32 1 x n), shape (FAMILY+1, int64)
   6 dropout(x, p, offset, stream) (X: x, any shape given as rows x cols)
       -> values, shape, and the key: seed (FAMILY+2, int64 bits), stream (+3), offset (+4), p (+5, float64),
@@ -51,10 +58,11 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from training.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
 from training.generator_draw_run import (
-    GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_kaiming_uniform_bound,
-    generator_xavier_scale, generator_kaiming_normal_std, generator_uniform_span, generator_dropout_scale,
+    GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_uniform_span, generator_dropout_scale,
     GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD, generator_index_check,
 )
+from core.member_state_entry import member_state_find
+from core.member_families import MEMBER_FAMILY_NN_GENERATOR
 from training.generator_schema import gen_state_check
 from training.host.native_primitive_dispatch import host_primitive_v1
 from training.native_primitive_dispatch import native_primitive_v1
@@ -87,10 +95,10 @@ comptime GEN_WORDS = 3
 # ---- queries (the C call's flags = query + 1)
 comptime GEN_Q_UNIFORM = 0
 comptime GEN_Q_NORMAL = 1
-comptime GEN_Q_KAIMING_UNIFORM = 2
-comptime GEN_Q_XAVIER_UNIFORM = 3
-comptime GEN_Q_KAIMING_NORMAL = 4
-comptime GEN_Q_XAVIER_NORMAL = 5
+# TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+# 78c071942e: queries 2 kaiming_uniform, 3 xavier_uniform, 4 kaiming_normal, 5 xavier_normal (mojolearn.nn.init's
+# functions are the one public form).
+# Restore: git apply experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
 comptime GEN_Q_DROPOUT = 6
 comptime GEN_Q_DROPOUT_BACKWARD = 7
 comptime GEN_Q_STATE_DICT = 8
@@ -101,12 +109,11 @@ comptime GEN_Q_DROPOUT_BACKWARD_TENSOR = 12   # lane leftovers-b: op PREDICT (ad
 
 # ---- the option words (core/schema/nn_generator.json packs each method's keywords in these places; a shape's count
 # word is its method's last word, its dimensions its tail)
-comptime GEN_O_A = 0             # uniform low / normal mean / the initializers' fan_in
-comptime GEN_O_B = 1             # uniform high / normal std / xavier fan_out / kaiming's a or gain
+comptime GEN_O_A = 0             # uniform low / normal mean
+comptime GEN_O_B = 1             # uniform high / normal std
 comptime GEN_O_SHAPE2 = 2        # uniform / normal: the shape's rank, then its dimensions
-comptime GEN_O_C = 2             # xavier gain / kaiming's a-or-gain given flag
-comptime GEN_O_SHAPE3 = 3        # the initializers: the shape's rank, then its dimensions
-comptime GEN_O_DROP_P = 0        # dropout: [0] p, [1] offset, [2] stream, [3] stream given
+# (GEN_O_C and GEN_O_SHAPE3, the initializers' words: deleted with them, W682_GENERATOR_INITIALIZER_METHODS)
+comptime GEN_O_DROP_P = 0       # dropout: [0] p, [1] offset, [2] stream, [3] stream given
 comptime GEN_O_DROP_OFFSET = 1
 comptime GEN_O_DROP_STREAM = 2
 comptime GEN_O_DROP_STREAM_GIVEN = 3
@@ -232,8 +239,10 @@ def _missing(method: String, name: String) -> Error:
 # ---------------------------------------------------------------- RUN on this library's column
 
 
-def _primitive_entry() -> EntryRef:
-    """This library's column's primitive table (the column is the library's: no lookup, a compile-time choice)."""
+def generator_primitive_entry() -> EntryRef:
+    """This library's column's primitive table (the column is the library's: no lookup, a compile-time choice). Lane
+    w682: public (was `_primitive_entry`) for checks/native_tests/nn_init_check.mojo, which draws as nn.init draws;
+    the nn.init entry itself is lent the same table by its route row."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -246,7 +255,7 @@ def _emit(target: Int, source: Int, count: Int, kind: Int, offset: Int, seed: UI
           b: Float64) raises:
     """`_generator_emit`'s RUN: the request's words from the public values, the draw; a refusal of the RUN in the
     door's words ("Exception: ...")."""
-    var request = GeneratorDrawRequest(_primitive_entry(), target, source, count, offset,
+    var request = GeneratorDrawRequest(generator_primitive_entry(), target, source, count, offset,
                                        Int(seed & UInt64(0xFFFFFFFF)), Int((seed >> 32) & UInt64(0xFFFFFFFF)),
                                        stream, kind, a, b)
     try:
@@ -298,45 +307,38 @@ def _normal(slot: _SlotPtr, dims: List[Int], mean: Float32, deviation: Float32) 
 
 
 def _draws(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
-    """The draws and initializers (bindings/generator_draw_native_door.mojo `generator_draw`, its order)."""
+    """The draws uniform and normal (bindings/generator_draw_native_door.mojo `generator_draw`, its order)."""
     var o = _options(call)
     var dims = List[Int]()
-    if query == GEN_Q_UNIFORM or query == GEN_Q_NORMAL:
-        var method = String("uniform") if query == GEN_Q_UNIFORM else String("normal")
-        if not o.given():
-            raise _missing(method, "shape")
-        o.dims(GEN_O_SHAPE2, dims)
-        if query == GEN_Q_UNIFORM:
-            _uniform(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
-        else:
-            _normal(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
-        return
-    var names: List[String] = [String("kaiming_uniform"), String("xavier_uniform"), String("kaiming_normal"),
-                               String("xavier_normal")]
-    var method = names[query - GEN_Q_KAIMING_UNIFORM].copy()
+    var method = String("uniform") if query == GEN_Q_UNIFORM else String("normal")
     if not o.given():
         raise _missing(method, "shape")
-    # float(int(fan)), as `_generator_fan` (the schema reads the int)
-    var fan_in = Float64(o.int_word(GEN_O_A, 0))
-    if query == GEN_Q_KAIMING_UNIFORM:
-        var has_slope = o.word(GEN_O_C, 0.0) != 0.0
-        var bound = generator_kaiming_uniform_bound(has_slope, o.word(GEN_O_B, 0.0) if has_slope else 0.0, fan_in)
-        o.dims(GEN_O_SHAPE3, dims)
-        _uniform(slot, dims, Float32(-bound), Float32(bound))
-    elif query == GEN_Q_XAVIER_UNIFORM or query == GEN_Q_XAVIER_NORMAL:
-        var gain = o.word(GEN_O_C, 1.0)
-        var fan = Float64(o.int_word(GEN_O_A, 0) + o.int_word(GEN_O_B, 0))
-        var scale = generator_xavier_scale(query == GEN_Q_XAVIER_UNIFORM, gain, fan)
-        o.dims(GEN_O_SHAPE3, dims)
-        if query == GEN_Q_XAVIER_UNIFORM:
-            _uniform(slot, dims, Float32(-scale), Float32(scale))
-        else:
-            _normal(slot, dims, Float32(0.0), Float32(scale))
+    o.dims(GEN_O_SHAPE2, dims)
+    if query == GEN_Q_UNIFORM:
+        _uniform(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
     else:
-        var has_gain = o.word(GEN_O_C, 0.0) != 0.0
-        var deviation = generator_kaiming_normal_std(has_gain, o.word(GEN_O_B, 0.0) if has_gain else 0.0, fan_in)
-        o.dims(GEN_O_SHAPE3, dims)
-        _normal(slot, dims, Float32(0.0), Float32(deviation))
+        _normal(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
+    # TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+    # 78c071942e: the four initializer branches (kaiming_uniform's a = None as sqrt(5), xavier_uniform, kaiming_normal,
+    # xavier_normal); mojolearn.nn.init draws them (training/nn_init_run.mojo).
+    # Restore: git apply experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
+
+
+def generator_take_streams(handle: Int, count: Int, mut seed: UInt64, mut first: Int) raises:
+    """mojolearn.nn.init's draws from a caller's Generator (lane w682; torch's `generator=`): `count` consecutive
+    streams consumed as `count` method draws consume them (`_next`: `generator_stream_next`, the counter advanced
+    past each), `first` the first of them, `seed` the seed in use. `handle` is the C handle the call was given (the
+    schema admitted a Generator of this family); another state is refused. The call holds the process lock and this
+    state's own lock (a function given a MEMBER_STATE_LOCKED state: capi `_named_state_locks`), as a method call holds
+    its state's. Once per nn.init call: one store lookup, at most two counter steps."""
+    var entry = member_state_find(handle)
+    if entry[].family != MEMBER_FAMILY_NN_GENERATOR:
+        raise Error("TypeError: generator must be a mojolearn Generator or None")
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
+    seed = slot[].seed
+    first = _next(slot)
+    for _ in range(1, count):  # small-loop(the call's streams: at most two)
+        _ = _next(slot)
 
 
 def _input(call: _CallPtr, mut held: List[Float32]) raises -> Int:
@@ -650,7 +652,7 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("Generator", operation)
     var query = call[].block
-    if query >= GEN_Q_UNIFORM and query <= GEN_Q_XAVIER_NORMAL:
+    if query == GEN_Q_UNIFORM or query == GEN_Q_NORMAL:
         _draws(slot, call, query)
     elif query == GEN_Q_DROPOUT:
         _dropout(slot, call)
