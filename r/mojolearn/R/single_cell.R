@@ -50,9 +50,11 @@
 # language-specific".) OBJECT PACKAGING ONLY. The plan interpreter that was here (.sce_describe, .sce_meta_entry,
 # .sce_slot_get, .sce_read, .sce_resolve, .sce_csr, .sce_pack, .sce_write, .sce_call: a second interpreter of the plan
 # the Python front-end also interpreted, the two diverging: a missing category code, the function's lookup, the
-# covariates' stacking) is deleted. sce_run() puts the step's view of the experiment onto a SingleCellData
-# (.sce_wrap: under AnnData's slot names, cells as rows), calls the ONE core function adapters_single_cell$run with the
-# container word "sce" (the sce table of src/core/schema/adapters/single_cell_containers.json: the 'logcounts' assay is
+# covariates' stacking) is deleted. sce_run() describes the experiment (.sce_describe: names and flags), asks the
+# core's plan which elements the step reads (adapters_single_cell$single_cell_plan's `reads`: one call), lends exactly
+# those onto a SingleCellData (.sce_lend_read: under AnnData's slot names, cells as rows, BORROWED: a dgCMatrix assay's
+# own arrays, a dense assay's own values; lane w657a: the lane's first form copied EVERY assay, reducedDim and colPair
+# on every step), calls the ONE core function adapters_single_cell$run with the description and the container word "sce" (the sce table of src/core/schema/adapters/single_cell_containers.json: the 'logcounts' assay is
 # the matrix, reducedDims are named 'PCA', 'UMAP', ...; the refusals in this front-end's words) and packages back the
 # entries the core answers (.sce_package): layers as assays (genes x cells), obsm as reducedDims, obsp as colPairs,
 # obs as colData, var as rowData (varm as rowData matrix columns), uns as metadata.
@@ -84,32 +86,68 @@
                     sparse = jsonlite::unbox(methods::is(value, "sparseMatrix"))), objects = objects)
 }
 
-# The step's view of the experiment as a SingleCellData (container access, once per call): the assays as layers, the
-# reducedDims as obsm, the colPairs as obsp (sparse), the numeric, logical and factor columns of colData / rowData as
-# obs / var, the gene names (rownames) as var's index, metadata's lists, scalars and numeric vectors as uns. Text
-# columns and the cell names are not lent: no step reads them.
-.sce_wrap <- function(x) {
-  scd <- single_cell_data()
-  for (a in SummarizedExperiment::assayNames(x)) {  # over the assays
-    .scd_matrix(scd, "layers", a, SummarizedExperiment::assay(x, a, withDimnames = FALSE), TRUE)
-  }
-  .scd_frame(scd, "obs", SummarizedExperiment::colData(x), NULL, texts = FALSE)
-  .scd_frame(scd, "var", SummarizedExperiment::rowData(x), NULL, texts = FALSE)
-  if (!is.null(rownames(x))) .scd_column(scd, "var", "", rownames(x))
-  for (r in SingleCellExperiment::reducedDimNames(x)) {  # over the reduced dimensions
-    .scd_matrix(scd, "obsm", r, SingleCellExperiment::reducedDim(x, r), FALSE)
-  }
-  if (exists("colPairNames", envir = asNamespace("SingleCellExperiment"))) {
-    for (p in SingleCellExperiment::colPairNames(x)) {  # over the cell pairings (sparse graphs)
-      g <- methods::as(SingleCellExperiment::colPair(x, p, asSparse = TRUE), "CsparseMatrix")
-      .scd_matrix(scd, "obsp", p, g, FALSE)
+# The scalar members of a metadata entry and of its list members (keys and values only, no data).
+.sce_meta_entry <- function(entry) {
+  out <- list()
+  for (k in names(entry)) {
+    m <- entry[[k]]
+    if (is.atomic(m) && length(m) == 1L) {
+      out[[k]] <- jsonlite::unbox(m)
+    } else if (is.list(m) && !is.null(names(m))) {
+      inner <- list()
+      for (j in names(m)) if (is.atomic(m[[j]]) && length(m[[j]]) == 1L) inner[[j]] <- jsonlite::unbox(m[[j]])
+      out[[k]] <- if (length(inner)) inner else structure(list(), names = character(0))
     }
   }
+  if (length(out)) out else structure(list(), names = character(0))
+}
+
+# What the experiment holds, under the sce table's slot names: names and flags only (the plan's `contents`). Lane
+# w657a: restored from the interpreter (c40cf23e52 single_cell.R:83-117): the step must learn which elements it reads
+# BEFORE anything is lent, so the experiment is described as it is (object access, the language's part) and only
+# the elements the plan's `reads` names are lent.
+.sce_describe <- function(x) {
+  cd <- SummarizedExperiment::colData(x)
+  pairs <- if (exists("colPairNames", envir = asNamespace("SingleCellExperiment"))) {
+    SingleCellExperiment::colPairNames(x)
+  } else character(0)
   meta <- S4Vectors::metadata(x)
-  if (length(meta) && !is.null(names(meta))) {
-    for (k in names(meta)) .scd_uns(scd, k, meta[[k]], texts = FALSE)  # over the metadata entries
+  empty <- structure(list(), names = character(0))
+  list(reducedDims = I(SingleCellExperiment::reducedDimNames(x)),
+       # every colPair is a sparse graph (SelfHits, read with asSparse = TRUE)
+       colPairs = if (length(pairs)) lapply(stats::setNames(as.list(rep(TRUE, length(pairs))), pairs), jsonlite::unbox)
+                  else empty,
+       colData = if (ncol(cd)) lapply(stats::setNames(as.list(colnames(cd)), colnames(cd)),
+                                      function(c) jsonlite::unbox(is.factor(cd[[c]]))) else empty,
+       rowData = I(colnames(SummarizedExperiment::rowData(x))),
+       assays = I(SummarizedExperiment::assayNames(x)),
+       metadata = if (length(meta) && !is.null(names(meta))) {
+         lapply(meta, function(v) if (is.list(v) && !is.null(names(v))) .sce_meta_entry(v) else jsonlite::unbox(TRUE))
+       } else empty)
+}
+
+# One element the step reads (the plan's `reads`, in the sce table's slot words) lent to the container under
+# AnnData's slot names, BORROWED (`keep`: the R objects lent, held by sce_run until the step is packaged): an assay as
+# a layer (cells as rows: a dgCMatrix's own three arrays, a dense assay as its values read as the cells x genes matrix
+# they already are), a reducedDim as obsm, a colPair as obsp, a colData / rowData column as obs / var, the gene names
+# (rowData, key '') as var's index.
+.sce_lend_read <- function(scd, x, slot, key, keep) {
+  if (slot == "assays") {
+    .scd_matrix(scd, "layers", key, SummarizedExperiment::assay(x, key, withDimnames = FALSE), TRUE, keep)
+  } else if (slot == "reducedDims") {
+    .scd_matrix(scd, "obsm", key, SingleCellExperiment::reducedDim(x, key), FALSE, keep)
+  } else if (slot == "colPairs") {
+    g <- methods::as(SingleCellExperiment::colPair(x, key, asSparse = TRUE), "CsparseMatrix")
+    .scd_matrix(scd, "obsp", key, g, FALSE, keep)
+  } else if (slot == "rowData" && identical(key, "")) {
+    .scd_column(scd, "var", "", rownames(x), keep)
+  } else if (slot == "colData") {
+    .scd_column(scd, "obs", key, SummarizedExperiment::colData(x)[[key]], keep)
+  } else if (slot == "rowData") {
+    .scd_column(scd, "var", key, SummarizedExperiment::rowData(x)[[key]], keep)
+  } else {
+    stop(sprintf("the single-cell plan names a read this front-end does not lend: %s[%s]", slot, key), call. = FALSE)
   }
-  scd
 }
 
 # The entries the core wrote (adapters_single_cell$run's answer) put into the experiment where Bioconductor reads
@@ -172,14 +210,25 @@ sce_run <- function(x, fn, ...) {
     objects <- e$objects
     encoded[n] <- list(e$value)
   }
-  arguments <- jsonlite::toJSON(if (length(encoded)) encoded else structure(list(), names = character(0)),
-                                null = "null", na = "null", digits = NA, auto_unbox = FALSE)
-  scd <- .sce_wrap(x)
-  for (i in seq_along(objects)) {  # over the call's non-JSON values (a few)
-    .scd_matrix(scd, "uns", paste0("@object/", i - 1L), objects[[i]], FALSE)
+  arguments <- as.character(jsonlite::toJSON(if (length(encoded)) encoded else structure(list(), names = character(0)),
+                                             null = "null", na = "null", digits = NA, auto_unbox = FALSE))
+  contents <- as.character(jsonlite::toJSON(.sce_describe(x), null = "null", digits = NA, auto_unbox = FALSE))
+  plan <- adapters_single_cell$single_cell_plan(fn, arguments, contents, container = "sce")
+  if (is.character(plan)) plan <- jsonlite::fromJSON(plan, simplifyVector = FALSE)
+  scd <- single_cell_data()
+  # the R objects lent (borrowed: copy = FALSE), held here until the step is packaged (R does not move a vector)
+  keep <- new.env(parent = emptyenv())
+  keep$items <- list()
+  for (r in plan$reads) {  # over the elements the step reads (one to four)
+    .sce_lend_read(scd, x, as.character(r[[1L]]), as.character(r[[2L]]), keep)
   }
-  written <- adapters_single_cell$run(fn, as.character(arguments), scd, container_type = "sce")
-  .sce_package(x, scd, written)
+  for (i in seq_along(objects)) {  # over the call's non-JSON values (a few)
+    .scd_matrix(scd, "uns", paste0("@object/", i - 1L), objects[[i]], FALSE, keep)
+  }
+  written <- adapters_single_cell$run(fn, arguments, scd, container_type = "sce", contents = contents)
+  x <- .sce_package(x, scd, written)
+  force(keep)  # (the lent objects are alive to here: the container read them in place)
+  x
 }
 
 # sce_pp$<name>(x, ...), sce_tl$<name>(x, ...), sce_gr$<name>(x, ...): sce_run(x, "<ns>.<name>", ...); the core
@@ -205,10 +254,11 @@ sce_gr <- .sce_namespace("gr")
 # (core/schema/single_cell_data.json) and back, under the container table's names (single_cell_containers.json "sce":
 # assays -> layers, the 'logcounts' assay also X; reducedDims -> obsm; colPairs -> obsp; colData -> obs; rowData ->
 # var; metadata -> uns). Cells are rows in the container: a dgCMatrix assay (genes x cells, CSC) is the cells x genes
-# CSR matrix its three arrays already are, passed as they are; a dense assay goes as its cells x genes transpose and a
-# reducedDim (cells x k) as it is, each described column-major by the glue and laid out in C order once by the core.
-# R's lifetime rule (the set's docs): R keeps the default copy = TRUE (the glue lends an R vector for one call only,
-# so the core keeps its own copy). A factor's codes are 0-based in the container (-1 a missing value): R's codes minus one.
+# CSR matrix its three arrays already are, passed as they are; a dense assay goes as its values, which ARE the cells x
+# genes matrix in C order, and a reducedDim (cells x k) as its transpose's values (SingleCellData.set's flat form with
+# shape). R's lifetime rule: sce_as_single_cell_data keeps copy = TRUE (its container outlives the call); sce_run's
+# step borrows (copy = FALSE) and holds every R object it lent until the step is packaged (.scd_set's `keep`). A
+# factor's codes are 0-based in the container (-1 a missing value): R's codes minus one.
 # Loops run over the experiment's assays, dimensions, columns and metadata entries, never over values.
 
 .scd_text <- function(values) {
@@ -222,58 +272,75 @@ sce_gr <- .sce_namespace("gr")
   bytes
 }
 
-.scd_set <- function(scd, slot, key, ...) set(scd, slot = slot, key = key, ..., copy = TRUE)
+# One set. `keep` NULL: the container keeps its own copy (copy = TRUE: sce_as_single_cell_data, whose container
+# outlives the call). `keep` an environment (sce_run's step): the arrays are BORROWED (copy = FALSE) and held in
+# keep$items until the step is packaged. Lane w657a: R's glue hands the core R's own vector memory (a double or
+# integer vector by pointer; any array the core must convert is made the container's own at the set, the
+# `copied` rule of formats/single_cell_data.mojo), and R never moves a vector, so a vector sce_run holds stays where
+# the container reads it.
+.scd_set <- function(scd, slot, key, ..., keep = NULL) {
+  if (is.null(keep)) return(set(scd, slot = slot, key = key, ..., copy = TRUE))
+  keep$items[[length(keep$items) + 1L]] <- list(...)
+  set(scd, slot = slot, key = key, ..., copy = FALSE)
+}
 
-.scd_matrix <- function(scd, slot, key, m, cells_by_columns) {
+.scd_matrix <- function(scd, slot, key, m, cells_by_columns, keep = NULL) {
   # an assay (cells by columns, genes by rows: cells_by_columns TRUE) or a cells-by-rows matrix (a reducedDim)
   if (inherits(m, "dgCMatrix")) {
     if (cells_by_columns) {
+      # a genes x cells CSC matrix IS the cells x genes CSR matrix: its own three arrays, no transpose
       .scd_set(scd, slot, key, data = m@x, indices = m@i, indptr = m@p, kind = "csr_matrix",
-               shape = c(ncol(m), nrow(m)))
+               shape = c(ncol(m), nrow(m)), keep = keep)
     } else {
       .scd_set(scd, slot, key, data = m@x, indices = m@i, indptr = m@p, kind = "csc_matrix",
-               shape = c(nrow(m), ncol(m)))
+               shape = c(nrow(m), ncol(m)), keep = keep)
     }
   } else {
-    # (audit lane w630a: R's glue describes a matrix as R holds it, column-major, and the core lays it out in C order
-    # once at the set; an assay (genes x cells) goes as its cells x genes transpose, a reducedDim (cells x k) as it
-    # is. Was the other way round, for a glue that describes no layout: the container refused every R matrix.)
     m <- as.matrix(m)
-    .scd_set(scd, slot, key, data = if (cells_by_columns) t(m) else m)
+    # Lane w657a: a dense matrix goes as its values with the C-order (rows, columns) shape (SingleCellData.set's flat
+    # form). An assay (genes x cells, column-major) IS the cells x genes matrix in C order: its values as they are, one
+    # copy (R's, to drop the dim). A reducedDim (cells x k, column-major) is laid out in C order by one transpose
+    # (R's t(), whose result is this function's own, so dropping its dim copies nothing more). Was: t() of an assay
+    # (R's copy), the glue's as.double of a matrix (a second) and the core's column-major layout (a third).
+    v <- if (cells_by_columns) m else t(m)
+    rows <- ncol(v)
+    cols <- nrow(v)
+    dim(v) <- NULL
+    .scd_set(scd, slot, key, data = v, shape = c(rows, cols), keep = keep)
   }
 }
 
-.scd_column <- function(scd, slot, key, column) {
+.scd_column <- function(scd, slot, key, column, keep = NULL) {
   if (is.factor(column)) {
     codes <- as.integer(column) - 1L
     codes[is.na(codes)] <- -1L
-    .scd_set(scd, slot, key, data = codes, categories = .scd_text(levels(column)), ordered = is.ordered(column))
+    .scd_set(scd, slot, key, data = codes, categories = .scd_text(levels(column)), ordered = is.ordered(column),
+             keep = keep)
   } else if (is.character(column)) {
-    .scd_set(scd, slot, key, data = .scd_text(column), kind = "string-array")
+    .scd_set(scd, slot, key, data = .scd_text(column), kind = "string-array", keep = keep)
   } else {
-    .scd_set(scd, slot, key, data = as.vector(column))
+    .scd_set(scd, slot, key, data = as.vector(column), keep = keep)
   }
 }
 
-# A data frame (colData, rowData): its names as the index (key ""), then each column; `texts` FALSE (a step's view,
-# .sce_wrap): no index and no character column.
-.scd_frame <- function(scd, slot, frame, names, texts = TRUE) {
-  if (texts) .scd_column(scd, slot, "", if (is.null(names)) as.character(seq_len(nrow(frame))) else names)
+# A data frame (colData, rowData): its names as the index (key ""), then each column.
+.scd_frame <- function(scd, slot, frame, names) {
+  .scd_column(scd, slot, "", if (is.null(names)) as.character(seq_len(nrow(frame))) else names)
   for (col in colnames(frame)) {  # over the frame's columns
-    if (texts || !is.character(frame[[col]])) .scd_column(scd, slot, col, frame[[col]])
+    .scd_column(scd, slot, col, frame[[col]])
   }
 }
 
-# One metadata entry by its path; `texts` FALSE (a step's view): character vectors of more than one value are not lent.
-.scd_uns <- function(scd, path, value, texts = TRUE) {
+# One metadata entry by its path.
+.scd_uns <- function(scd, path, value) {
   if (is.list(value) && length(value) == 0L) {
-    .scd_set(scd, "uns", path, data = raw(0), kind = "dict")  # an empty list: an empty dict (a step reads its presence)
+    .scd_set(scd, "uns", path, data = raw(0), kind = "dict")  # an empty list: an empty dict
   } else if (is.list(value) && !is.null(names(value))) {
-    for (k in names(value)) .scd_uns(scd, paste0(path, "/", k), value[[k]], texts)  # over the entry's members
+    for (k in names(value)) .scd_uns(scd, paste0(path, "/", k), value[[k]])  # over the entry's members
   } else if (is.character(value) && length(value) == 1L) {
     .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string")
   } else if (is.character(value)) {
-    if (texts) .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string-array")
+    .scd_set(scd, "uns", path, data = .scd_text(value), kind = "string-array")
   } else if (is.atomic(value) && length(value) == 1L) {
     .scd_set(scd, "uns", path, data = array(value, dim = integer(0)))
   } else if (is.atomic(value)) {
