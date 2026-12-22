@@ -531,6 +531,20 @@ def test_a_named_block_sends_every_declared_array():
     assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
 
 
+def test_a_per_output_output_returns_the_nested_output():
+    """Lane w651 (audit w651a's test): an admit method whose one output is PER-OUTPUT (ImportedProgram.Run's
+    `outputs`) answers the core's nested list (core/member_result.mojo member_result_per_output_list: "outputs.<k>"),
+    so its Go method returns the nested Output (Items), never the empty o.Array of the single-output branch."""
+    run = admit("run", [])
+    run["arrays"] = [{"name": "arrays", "dtypes": ["F32"], "variadic": True}]
+    run["arrays_named"] = True
+    run["outputs"] = [{"name": "outputs", "kind": "data", "dtype": "F32", "rank": "any", "per_output": True}]
+    text = render(manifest([estimator("Prog", methods=[method(), run])]))[ESTIMATORS]
+    head = next(line for line in text.splitlines() if line.startswith("func (e *Prog) Run("))
+    assert head.endswith(" (Output, error) {"), head
+    assert '\to, _ := r.Outputs.Get("outputs")\n\treturn o, nil\n' in text
+
+
 def test_a_named_block_optional_array_is_left_out_when_nil():
     """MoEBlock.SetWeights(router, gateUpProj, downProj): any of them; a nil one sends nothing (the core reads this
     block by name)."""
