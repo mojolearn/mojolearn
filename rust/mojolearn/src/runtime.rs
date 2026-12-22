@@ -8478,8 +8478,16 @@ static FOUND_BY_PATH: Mutex<Vec<(CString, FunctionMeta)>> = Mutex::new(Vec::new(
 /// generated wrappers refuse it at compile time.
 pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     // audit w682d: the arrays this function writes (the manifest's "inplace", generated), read once per call by path
-    let written = crate::functions::WRITTEN_ARRAYS.iter().find(|(p, _)| *p == path).map(|(_, keys)| *keys);
-    let path_text = path;
+    // (before the library is reached at all: no find, no call)
+    if let Some(keys) = crate::functions::WRITTEN_ARRAYS.iter().find(|(p, _)| *p == path).map(|(_, keys)| *keys) {
+        for (k, a) in arrays {
+            if matches!(a, FunctionArray::Read(_)) && keys.contains(k) {
+                return Err(Error::adapter("TypeError", format!(
+                    "{path}: {k} is written in place; give it as an ArrayMut (a mutable borrow: \
+                     FunctionArray::Write), not a shared ArrayRef")));
+            }
+        }
+    }
     let path = c_string(path, "a function path")?;
     // lane adapters-cost: each path is found and described ONCE per process and kept (was mojolearn_function_find,
     // _describe and two _function_output reads per output on every call); a refusal is not kept
@@ -8503,14 +8511,7 @@ pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
         let array = match a {
-            FunctionArray::Read(r) => {
-                if written.is_some_and(|keys| keys.contains(k)) {
-                    return Err(Error::adapter("TypeError", format!(
-                        "{path_text}: {k} is written in place; give it as an ArrayMut (a mutable borrow: \
-                         FunctionArray::Write), not a shared ArrayRef")));
-                }
-                *r
-            }
+            FunctionArray::Read(r) => *r,
             FunctionArray::Write(m) => m.array(),
         };
         call.arrays.push((Cow::Owned(c_string(k, "an array name")?), array));
