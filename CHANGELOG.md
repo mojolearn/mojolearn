@@ -136,6 +136,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `step(..., closure=None)` (a closure refused), `param_groups()`, and `state_dict()` / `load_state_dict(state_dict)`
   in PyTorch's layout (`{'state': {i: ...}, 'param_groups': [...]}`, PyTorch's buffer names, each buffer of its
   parameter's shape). `mojolearn.optim` holds the optimizers and `mojolearn.optim.lr_scheduler` the schedules.
+- **Parameter groups for every optimizer, as PyTorch's**: `SGD`, `Adam`, `AdamW`, `RMSprop`, `Adagrad`, `Lion`,
+  `Adafactor`, `LAMB`, `Adamax` and `NAdam` take PyTorch's groups (in Python `params=[{'params': [...], 'lr': ...},
+  ...]`; in every language `groups=[ParamGroup(params=n, ...), ...]` with the arrays, or `module=`'s tensors, in group
+  order), each group stepped with its own options (`lr`, `weight_decay`, `momentum` / `betas`, `eps`, `maximize` and
+  the class's own; the rest the optimizer's), one launch of the same step per group. `add_param_group(param_group)` is
+  PyTorch's (the new group fresh, every other group's state kept), `set_group_option(group, name, value)` is
+  PyTorch's `param_groups[group][name] = value`, a parameter in two groups is refused in PyTorch's words, and
+  `state_dict()` / `load_state_dict()` carry every group in PyTorch's layout. PyTorch's list of dicts given as
+  `params` did not reach the optimizer's groups before, and the sequence optimizers refused groups. One group (a flat
+  parameter list) is stepped exactly as before: the same state, the same launches, the same bits. `ParamGroup` also
+  takes `maximize`, `momentum_decay`, `decoupled_weight_decay`, `beta2_decay` and `d`; an optimizer made with groups
+  is refused by `Sequential.configure` (give `configure(param_groups=...)`).
 - `maximize=True` on `RMSprop`, `Adagrad`, `Adamax` and `NAdam` negates the gradient inside the step's kernel on every
   device (no copy of the gradients per step); a minimizing step runs the same kernel as before. Bits unchanged.
 - `load_state_dict` of `RMSprop`, `Adagrad`, `Lion`, `Adamax`, `NAdam`, `Adafactor` and `LAMB` takes the saved
