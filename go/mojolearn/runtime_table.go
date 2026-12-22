@@ -306,30 +306,8 @@ func ReleaseArrow(array, schema unsafe.Pointer) {
 	C.mojolearn_arrow_release(array, schema)
 }
 
-// DLPack is a DLPack tensor (a DLManagedTensor, or a DLManagedTensorVersioned) DESCRIBED BY THE CORE: an Array that
-// goes where any array goes. A host tensor is read by pointer (no copy; the same bits as the same values in a slice); a
-// CUDA / ROCm tensor is the core's device array, refused in words by every method that reads host arrays. BORROWED: the
-// tensor stays the caller's until FreeDLPack.
-type DLPack struct {
-	words *[22]C.int64_t
-	info  [4]C.int64_t
-}
-
-// DescribeDLPack asks the core to describe the tensor at managed (versioned: a DLManagedTensorVersioned); its refusal
-// (a device it cannot read, an element type it has no word for, an unknown DLPack major version) in its words.
-func DescribeDLPack(managed unsafe.Pointer, versioned bool) (*DLPack, error) {
-	d := &DLPack{words: new([22]C.int64_t)}
-	flags := C.int64_t(0)
-	if versioned {
-		flags = C.MOJOLEARN_DLPACK_VERSIONED
-	}
-	if err := ccall("mojolearn_dlpack_describe", func() C.int64_t {
-		return C.mojolearn_dlpack_describe(managed, flags, &d.words[0], &d.info[0])
-	}); err != nil {
-		return nil, err
-	}
-	return d, nil
-}
+// (Deleted, lane w691, ABI 17: DLPack and DescribeDLPack, the tensor DESCRIBED by the deleted mojolearn_dlpack_describe,
+// a second way in beside DLPackTensor's direct form, which every array argument, a function's included, now takes.)
 
 // FreeDLPack calls the tensor's deleter once (after the last call that reads it).
 func FreeDLPack(managed unsafe.Pointer, versioned bool) {
@@ -344,10 +322,10 @@ func FreeDLPack(managed unsafe.Pointer, versioned bool) {
 // managed tensor, in both directions:
 //   - IN: wrap a producer's export (an unsafe.Pointer to a DLManagedTensor from cgo: CUDA code, a C library, any DLPack
 //     producer) with OwnDLPack and pass it where an estimator's or model's array goes (a Program's RunTorch / Run on
-//     CUDA / ROCm tensors, a fit's X): the tensor ITSELF (the direct form, MOJOLEARN_LAYOUT_DLPACK), described by the
-//     core at the call's entry and refused there in its words when it cannot be read. AsOutput marks a caller's own
-//     output of a run (MOJOLEARN_ARRAY_INOUT). A FUNCTION's array takes DescribeDLPack's described host tensor
-//     instead (a function's outputs are sized before the call from the arrays' shapes).
+//     CUDA / ROCm tensors, a fit's X, a function's array): the tensor ITSELF (the direct form,
+//     MOJOLEARN_LAYOUT_DLPACK), described by the core at the call's entry and refused there in its words when it cannot
+//     be read (lane w691: a function's sizing call reads it too, so a function takes it as every call does). AsOutput
+//     marks a caller's own output of a run (MOJOLEARN_ARRAY_INOUT). LendDLPack makes one over a host slice's memory.
 //   - OUT: a run's device output ("output0", ...) is a *DLPackTensor in its Output.Array: the core's export (kDLCUDA /
 //     kDLROCM, no copy).
 //   - Close calls mojolearn_dlpack_free (the producer's deleter) EXACTLY ONCE; a finalizer calls it when the owner is
@@ -439,34 +417,3 @@ func (o dlpackOut) view() (arrayView, error) {
 	return v, err
 }
 
-// Writable says whether the tensor may be written in place (not DLPack READ_ONLY).
-func (d *DLPack) Writable() bool { return d.info[1] != 0 }
-
-// DType returns the element type of the tensor as the core described it.
-func (d *DLPack) DType() DType { return DType(int64(d.words[1])) }
-
-// Shape returns the tensor's extents.
-func (d *DLPack) Shape() []int {
-	rank := int(d.info[2])
-	s := make([]int, rank)
-	for a := 0; a < rank; a++ { // driver-loop: over the axes (at most 8)
-		s[a] = int(d.words[6+a])
-	}
-	return s
-}
-
-func (d *DLPack) view() (arrayView, error) {
-	if d == nil {
-		return arrayView{absent: true}, nil
-	}
-	rank := int(d.info[2])
-	rows, cols := int64(1), int64(1)
-	if rank >= 1 {
-		rows = int64(d.words[6])
-	}
-	for a := 1; a < rank; a++ { // driver-loop: over the trailing axes
-		cols *= int64(d.words[6+a])
-	}
-	p := unsafe.Pointer(&d.words[0])
-	return arrayView{ptr: p, rows: rows, cols: cols, dtype: int64(d.info[0]), pins: []unsafe.Pointer{p}}, nil
-}

@@ -6007,33 +6007,21 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var adataPtr *unsafe.Pointer
 	var aranksPtr, adtypesPtr *C.int64_t
 	var ashapesPtr **C.int64_t
-	// THE SIZING CALL'S DTYPE WORDS: mojolearn_function_call_form takes no data, so a described array's
-	// MOJOLEARN_LAYOUT_STRIDED word (a BoolMatrix) would reach it with its element dtype unread (the low byte 0: float32,
-	// where the C program states MOJOLEARN_DTYPE_BOOL); it is given the descriptor's element dtype, the dense word.
-	// Copied only when an array is described (a few words).
-	formDtypes := b.dtypes
-	// driver-loop: over the function's arrays (a few)
-	for k := range b.dtypes {
-		if b.dtypes[k]&C.MOJOLEARN_LAYOUT_STRIDED != 0 && b.ptrs[k] != nil {
-			if &formDtypes[0] == &b.dtypes[0] {
-				formDtypes = append([]C.int64_t(nil), b.dtypes...)
-			}
-			formDtypes[k] = (*C.mojolearn_strided)(b.ptrs[k]).dtype
-		}
-	}
-	var formDtypesPtr *C.int64_t
+	// (Deleted, lane w691: THE SIZING CALL'S DTYPE WORDS, this runtime's copy of the block's words with a described
+	// array's element dtype in place of its MOJOLEARN_LAYOUT_STRIDED word. The sizing call takes the arrays' addresses
+	// now, ABI 17, and the core reads a descriptor's element dtype and a DLPack tensor's shape itself.)
 	if len(b.keys) > 0 {
 		akeysPtr, adataPtr, aranksPtr, adtypesPtr, ashapesPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0],
 			&b.shapes[0]
-		formDtypesPtr = &formDtypes[0]
 	}
 	nArrays := C.int64_t(len(b.keys))
 	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
 	// and CALL FORM from the core (deleted: the second call mojolearn_function_output_dtypes for a generated `follows`
-	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)
+	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms);
+	// lane w691: given the block the call takes, its addresses included (the same words, pinned on p.pin)
 	err = ccall("function_call_form", func() C.int64_t {
 		return C.mojolearn_function_call_form(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
-			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, formDtypesPtr,
+			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, adataPtr, aranksPtr, ashapesPtr, adtypesPtr,
 			&sranks[0], &sshapes[0], &sdtypes[0], &sforms[0])
 	})
 	if err != nil {

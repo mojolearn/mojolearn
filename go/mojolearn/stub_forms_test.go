@@ -180,9 +180,11 @@ func stubForm(t *testing.T) string {
 	return string(text)
 }
 
-// TestStubFormsTheSizingCallCarriesEachArraysDtype: mojolearn_function_call_form takes no data, so each array's real
-// rank, shape and ELEMENT dtype must reach it in its word (a BoolMatrix's bare MOJOLEARN_LAYOUT_STRIDED word was read as
-// float32: found by the record-and-replay pass, 2026-12-14).
+// TestStubFormsTheSizingCallCarriesEachArraysDtype: mojolearn_function_call_form is given the block the call takes, its
+// addresses included (lane w691, ABI 17), so each array's real rank, shape and ELEMENT dtype reach it: the stand-in
+// reads a described array's element dtype from its descriptor as the core does (a BoolMatrix's bare
+// MOJOLEARN_LAYOUT_STRIDED word was read as float32: found by the record-and-replay pass, 2026-12-14; this runtime's
+// copy of the words is deleted).
 func TestStubFormsTheSizingCallCarriesEachArraysDtype(t *testing.T) {
 	b := &BoolMatrix{Rows: 2, Cols: 3, Data: []bool{true, false, true, false, true, true}}
 	f := NewMatrix[float64](2, 3)
