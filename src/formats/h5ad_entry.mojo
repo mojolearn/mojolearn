@@ -21,23 +21,23 @@ THE REQUEST of write_h5ad (core/schema/functions/h5ad.json write_h5ad):
     length, 3 compression given, 4 compression_opts, 5 compression_opts given, 6 as_dense's byte length, 7 as_dense's
     item count, 8 as_dense given, 9 convert_strings_to_categoricals
   floats: none. THE RESULT WORD: 0 (AnnData's write_h5ad returns None).
-THE CONTAINER IS READ THROUGH ITS OWN ACCESSORS (lane w630's formats/single_cell_data.mojo, plan Design 3: `keys`
-(slot) and `get` (slot, key), each `get` a RESULT in read_h5ad's form for the element at that path, borrowing the
-container's bytes): the RESULTs are held until the file is written and released after, every one, refused or not.
+THE CONTAINER IS READ IN PLACE (lane w631a, 2026-12-23, reconciled with lane w630's pushed
+formats/single_cell_data.mojo): int 1 is the C state handle of a SingleCellData (the RESULT field `adata` read_h5ad
+answers, or a container a caller made); core/member_state_entry.mojo `member_state_find` gives its family and member
+handle, `scd_state_of` the ScdState, and formats/h5ad_write.mojo `h5ad_write_state` lends its parts to the file. Never
+through the container's `get`: get copies every part into a RESULT (a copy of X to write it).
 
 CARE: once per call: the texts read once, the file read (or written) once, each element decoded once into its field
 (or written once from the container's buffers, lent in place). No state. File work only: the same entry on every
 column and mode."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import fn_text, FnIntPtr, FN_TEXT
+from core.fn_entry_kit import fn_text, FnIntPtr
 from core.fn_words import fn_given
-from core.result_store import result_at, result_release
+from core.member_state_entry import member_state_find
 from formats.h5ad_read import h5ad_read
-from formats.h5ad_write import (
-    H5adElement, H5adWriteOptions, h5ad_elements_add, h5ad_write, h5ad_compression_level, h5ad_as_dense,
-)
-from formats.single_cell_data import single_cell_data_at  # lane w630: the container of a state handle (module note)
+from formats.h5ad_write import H5adWriteOptions, h5ad_write_state, h5ad_compression_level, h5ad_as_dense
+from formats.single_cell_data import scd_state_of, SCD_FAMILY  # lane w630's container (module note)
 
 comptime H5AD_FN_ABI = "mojolearn.h5ad.functions.v1"
 comptime H5AD_FN_OPERATION_COUNT = 2
@@ -70,9 +70,6 @@ comptime _WQ_AS_DENSE_COUNT = 7
 comptime _WQ_AS_DENSE_GIVEN = 8
 comptime _WQ_CONVERT = 9
 
-#: the container's slots, in AnnData's order (anndata/_io/specs/methods.py read_anndata's list)
-comptime _SLOTS = "X obs var obsm varm obsp varp layers uns raw"
-
 
 def _keys(address: Int, length: Int, var count: Int) raises -> List[String]:
     """The keys lent as TEXTS (count items joined by chr(31)); an empty list lends no bytes and no items. ONE key given
@@ -97,47 +94,15 @@ def _keys(address: Int, length: Int, var count: Int) raises -> List[String]:
     return items^
 
 
-def _field_texts(data: List[UInt8]) -> List[String]:
-    """A TEXT field's values (a RESULT's `keys` / `kinds`): once per RESULT."""
-    var out = List[String]()
-    var start = 0
-    for k in range(len(data)):  # small-loop(a few names' bytes)
-        if data[k] == 0:
-            var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](
-                unsafe_from_address=Int(data.unsafe_ptr()) + start), length=k - start)
-            out.append(String(StringSlice(unsafe_from_utf8=span)))
-            start = k + 1
-    return out^
-
-
 def h5ad_write_container(path: String, handle: Int, options: H5adWriteOptions) raises:
-    """write_h5ad of the container `handle` (module note, THE CONTAINER): each slot's elements through `keys` /
-    `get`, borrowed from the RESULTs `get` answers, written by formats/h5ad_write.mojo `h5ad_write`; every RESULT
-    released after the write, refused or not."""
-    var data = single_cell_data_at(handle)
-    var held = List[Int]()
-    try:
-        var elements = List[H5adElement]()
-        var slots = String(_SLOTS).split(" ")
-        for s in range(len(slots)):  # small-loop(the container's ten slots)
-            var slot = String(slots[s])
-            var keys = data[].keys(slot)
-            for k in range(len(keys)):  # driver-loop: over the slot's elements (one RESULT each)
-                var r = data[].get(slot, keys[k])
-                held.append(r)
-                var res = result_at(r)
-                var element_keys = List[String]()
-                var element_kinds = List[String]()
-                for f in range(len(res[].arrays)):  # small-loop(the RESULT's fields: its two name lists found)
-                    if res[].arrays[f].name == "keys" and res[].arrays[f].dtype == FN_TEXT:
-                        element_keys = _field_texts(res[].arrays[f].data)
-                    elif res[].arrays[f].name == "kinds" and res[].arrays[f].dtype == FN_TEXT:
-                        element_kinds = _field_texts(res[].arrays[f].data)
-                h5ad_elements_add(elements, element_keys, element_kinds, res[].arrays)
-        h5ad_write(path, elements^, options)
-    finally:
-        for k in range(len(held)):  # small-loop(the RESULTs held for the write)
-            result_release(held[k])
+    """write_h5ad of the container behind the C state `handle` (module note, THE CONTAINER IS READ IN PLACE): one
+    lookup of the state, its parts lent to the file, nothing copied, nothing minted."""
+    var entry = member_state_find(handle)
+    if entry[].family != SCD_FAMILY:
+        raise Error("TypeError: write_h5ad: adata must be a mojolearn SingleCellData, got a state of family "
+            + String(entry[].family))
+    var s = scd_state_of(entry[].state)
+    h5ad_write_state(path, s[], options)
 
 
 def h5ad_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
