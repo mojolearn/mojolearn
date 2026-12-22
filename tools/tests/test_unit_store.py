@@ -729,3 +729,186 @@ def test_the_run_path_is_content_so_the_pack_writes_one_run_path(tmp_path):
     check_tiers.canonical_runtime(a)
     check_tiers.canonical_runtime(b)
     assert content_identity.identity(a.read_bytes()) == content_identity.identity(b.read_bytes())
+
+
+# ---------------------------------------------------------------- A FINISHED UNIT IS STORED AT ONCE (lane w645)
+
+UNITS5 = ["u1", "u2", "u3", "u4", "u5"]
+
+
+def _host_keys(target="host", mode="identical") -> us.Keys:
+    build = {"front": "a" * 64, **{u: str(i) * 64 for i, u in enumerate(UNITS5, 1)}}
+    return us.Keys(target, mode, build, {u: "seam-" + u for u in UNITS5}, ["--target-cpu", "x86-64-v3"], SYSTEM)
+
+
+def _describe(keys, name, path, paths):
+    """describe_library's answer for the stub libraries: the row LinedBuild writes for a passed unit."""
+    if name == "front":
+        return None, None, []
+    return ({"unit": name, "file": Path(path).name, "front": us.front_file(keys.target, keys.mode), "sha256": _sha(path),
+             "seam": keys.seams[name], "families": [], "family_names": [], "tables": [], "other_exports": 0}, None, [])
+
+
+EARLY = {"describe": _describe, "paths": {}}
+
+
+class LinedBuild:
+    """capi_split.py build stubbed WITH its per-library lines: each library of the plan is written and its
+    `capi_split: <unit> rc=N ...` line printed as it finishes (the units first, the front last); the rows and the
+    front's sha256 only at the end, as capi_split.py writes units.json. `stop_after`: the build ends right after that
+    library's line (killed, or stopped at a failure), writing no row. `device`: bytes of device code for these units.
+    `row_extra`: fields the build's rows carry otherwise than the row put at once."""
+
+    def __init__(self, keys, out, failed=(), stop_after=None, device=(), row_extra=None):
+        self.keys, self.out, self.failed, self.stop_after = keys, Path(out), set(failed), stop_after
+        self.device, self.row_extra, self.calls = set(device), dict(row_extra or {}), []
+
+    def __call__(self, cmd, env, plan):
+        self.calls.append(plan)
+        names = self.keys.names if plan == "all" else plan.split(",")
+        order = [n for n in names if n != "front"] + (["front"] if "front" in names else [])
+        self.out.mkdir(parents=True, exist_ok=True)
+        for n in order:
+            body = b"\x7fELF built " + n.encode() + b" RUNPATH=/root/builder/.pixi/envs/default/lib"
+            if n in self.device:
+                body += b" .target " + self.keys.target.encode()
+            (self.out / self.keys.fields[n]["file"]).write_bytes(body)
+            print("capi_split: %-14s rc=%d %5ds peak=1.0 GiB (est 1.0)" % (n, 1 if n in self.failed else 0, 10),
+                  flush=True)
+            if n == self.stop_after:
+                return 1
+        rows, fronts = us.read_units(self.out)
+        front = us.front_file(self.keys.target, self.keys.mode)
+        for n in names:
+            p = self.out / self.keys.fields[n]["file"]
+            rows = [r for r in rows if not (r.get("front") == front and r.get("unit") == n)]
+            if n == "front":
+                fronts[front] = {"seams": dict(self.keys.seams)}
+                if n not in self.failed:
+                    fronts[front]["sha256"] = _sha(p)
+            elif n not in self.failed:
+                rows.append(dict(_describe(self.keys, n, p, {})[0], **self.row_extra))
+        us.write_units(self.out, rows, fronts)
+        return 1 if self.failed & set(names) else 0
+
+
+def _early_assemble(out, stores, keys, build):
+    hooks = Hooks()
+    rc = us.assemble(keys.target, keys.mode, out, stores=stores, keys=keys, run=build, finish=hooks.finish,
+                     record=hooks.record, repoint=hooks.repoint, workers=4, early_hooks=EARLY)
+    return rc, hooks
+
+
+def test_unit_3_of_5_fails_and_units_1_and_2_are_stored_and_fetched_by_the_next_run(tmp_path, capsys):
+    # round 5: the cap killed the build after 7 of 25 sm_80 libraries had finished, and the store got none of them
+    keys = _host_keys()
+    store = us.DirStore(tmp_path / "store")
+    first = LinedBuild(keys, tmp_path / "a", failed=("u3",), stop_after="u3")
+    rc, _h = _early_assemble(tmp_path / "a", [store], keys, first)
+    assert rc == 1 and first.calls == ["all"]
+    assert _stored(tmp_path / "store") == sorted(f"host/identical/{n}/{keys.key[n]}" for n in ("u1", "u2"))
+    out = capsys.readouterr().out
+    assert "unit_store: put at once u1 " in out and "unit_store: put at once u2 " in out and "put at once u3" not in out
+    # stored while the build ran, never recorded by it (it stopped): each stays, valid by its own key
+    assert "put at once and not recorded by the build: u1" in out
+    # the next run fetches them and builds only the rest; what it builds is put as it finishes
+    second = LinedBuild(keys, tmp_path / "b")
+    rc, hooks = _early_assemble(tmp_path / "b", [store], keys, second)
+    assert rc == 0 and second.calls == ["front,u3,u4,u5"] and hooks.recorded == 1
+    assert _stored(tmp_path / "store") == sorted(f"host/identical/{n}/{keys.key[n]}" for n in keys.names)
+    out = capsys.readouterr().out
+    assert "fetched u1 " in out and "fetched u2 " in out and "put at once 4, put: nothing" in out
+
+
+def test_a_row_put_at_once_that_the_build_writes_otherwise_is_taken_back_and_the_builds_put(tmp_path, capsys):
+    keys = _host_keys()
+    store = us.DirStore(tmp_path / "store")
+    rc, _h = _early_assemble(tmp_path / "a", [store], keys, LinedBuild(keys, tmp_path / "a", row_extra={"other_exports": 1}))
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "UNIT STORE EARLY ROW DIFFERS: host identical u1: the row put at once differs from the build's in other_exports" in out
+    rec = json.loads((tmp_path / "store" / "host" / "identical" / "u1" / keys.key["u1"] / us.RECORD).read_text())
+    assert rec["row"]["other_exports"] == 1   # the build's own row is the one stored
+    assert _stored(tmp_path / "store") == sorted(f"host/identical/{n}/{keys.key[n]}" for n in keys.names)
+
+
+def test_a_stopped_build_says_what_finished_and_is_stored_and_what_never_ran(tmp_path):
+    keys = _host_keys()
+    out = tmp_path / "a"
+    out.mkdir()
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], keys, out, keys.names, whole=True, **EARLY)
+    for n, rc in (("u1", 0), ("u2", 0), ("u3", 1)):
+        (out / keys.fields[n]["file"]).write_bytes(b"lib " + n.encode())
+        ep.line("capi_split: %-14s rc=%d    10s peak=1.0 GiB (est 1.0) user=9s\n" % (n, rc))
+    ep.wait()
+    lines = ep.status("signal SIGTERM")
+    assert lines[0].startswith("host identical: STOPPED (signal SIGTERM) after ")
+    assert lines[1] == "  finished and stored in every store at once: 2: u1,u2"
+    assert lines[2] == "  finished, not stored: 0: none" and lines[3] == "  failed: 1: u3"
+    assert lines[4] == "  compiling or not started (no slots record): 3: front,u4,u5"
+    # with the box's compile cores named: what held a core when it stopped, and what never started
+    slots = tmp_path / "slots"
+    (slots / "run").mkdir(parents=True)
+    import os
+    (slots / "run" / str(os.getpid())).write_text("u4\thost\tidentical\t%s\t0\t1\n" % (out / keys.fields["u4"]["file"]))
+    ep.slots_dir = str(slots)
+    lines = ep.status("signal SIGTERM")
+    assert lines[4] == "  compiling when stopped: 1: u4" and lines[5] == "  never started: 2: front,u5"
+
+
+def test_a_gpu_build_stores_nothing_until_a_library_of_it_carries_device_code(tmp_path):
+    # capi_split.py build's whole-split read-back (whole_ok): a whole sm_80 build in which no library carries sm_80
+    # code records none; so nothing of it is put at once before one does, and then the held ones go too
+    keys = _host_keys("sm_80", "fast")
+    out = tmp_path / "a"
+    out.mkdir()
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], keys, out, keys.names, whole=True, **EARLY)
+    (out / keys.fields["u1"]["file"]).write_bytes(b"host code only")
+    ep.line("capi_split: u1 rc=0 10s peak=1.0 GiB (est 1.0)")
+    ep.wait()
+    assert ep.stored == {} and [h[0] for h in ep.held] == ["u1"]
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], keys, out, keys.names, whole=True, **EARLY)
+    (out / keys.fields["u2"]["file"]).write_bytes(b"kernels .target sm_80 ...")
+    ep.line("capi_split: u1 rc=0 10s peak=1.0 GiB (est 1.0)")
+    ep.line("capi_split: u2 rc=0 10s peak=1.0 GiB (est 1.0)")
+    ep.wait()
+    assert sorted(ep.stored) == ["u1", "u2"] and ep.held == []
+    # a build of chosen units is no whole build: no read-back to wait for
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store2")], keys, out, ["u1"], whole=False, **EARLY)
+    assert ep.device_seen
+
+
+def test_what_is_not_put_at_once_and_why(tmp_path):
+    # an NVIDIA identical build: its rows carry the device program its worker read before the native cubin stage
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], _keys(), tmp_path, ["alpha"], whole=False, **EARLY)
+    assert ep.reason.startswith("an NVIDIA identical build") and ep.pool is None
+    ep.line("capi_split: alpha rc=0 10s peak=1.0 GiB (est 1.0)")
+    assert ep.futures == [] and ep.finished == ["alpha"]
+    # a build that staged in a random directory: its code digests name a path not known here
+    keys = _host_keys()
+    ep = us.EarlyPut([us.DirStore(tmp_path / "store")], keys, tmp_path, keys.names, whole=True, **EARLY)
+    ep.line("capi_split: NOT REPRODUCIBLE: another build of host identical holds ...")
+    ep.line("capi_split: u1 rc=0 10s peak=1.0 GiB (est 1.0)")
+    ep.wait()
+    assert ep.futures == [] and "NOT REPRODUCIBLE" in ep.reason
+    # no store: nothing to put
+    assert us.EarlyPut([], keys, tmp_path, keys.names, whole=True).reason == "no store"
+
+
+def test_the_row_put_at_once_has_the_fields_of_the_row_capi_split_writes():
+    # describe_library makes the units.json row capi_split.py build writes at its end (THE ROW): the same fields
+    import inspect
+    import re
+    src = (ROOT / "tools" / "ops" / "capi_split.py").read_text()
+    block = src[src.index("built_rows.append({"):]
+    theirs = set(re.findall(r'"(\w+)":', block[:block.index("})")]))
+    mine = inspect.getsource(us.describe_library)
+    mine = mine[mine.index("row = {"):]
+    assert set(re.findall(r'"(\w+)":', mine[:mine.index("}\n")])) == theirs
+    # capi_split.py gets no hook (it is in every library's build key): the store watches the build's own lines
+    assert not [rel for rel in capi_split.KEY_BUILD if rel.endswith(("unit_store.py", "compile_sched.py"))]
+    # both runners pass the build's output through sys.stdout, which the watcher reads
+    tiers = (ROOT / "tools" / "ops" / "check_tiers.py").read_text()
+    assert "sys.stdout.write(line)" in tiers[tiers.index("def run_claiming"):tiers.index("def run_claiming") + 1600]
+    store = (ROOT / "tools" / "ops" / "unit_store.py").read_text()
+    assert "sys.stdout.write(line)" in store[store.index("def run_build"):store.index("def run_build") + 900]
