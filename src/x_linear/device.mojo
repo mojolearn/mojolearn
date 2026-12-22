@@ -58,7 +58,11 @@ from core.bounded_loop_device import LoopOutcome, LoopRegisters, LoopStep, bound
 from x_linear.vfold import vscratch
 from x_linear.sgd import LR_INVSCALING
 from x_linear.sgd import SGD_IP_WARM, SGD_IP_T0, SGD_IP_EPOCH_BASE, SGD_IP_HISTORY
-from x_linear.sgd_loop_words import sgd_history_word
+from x_linear.sgd import SGD_IP_AVG, SGD_IP_AVG_U, SGD_IP_VAL, sgd_avg_span, sgd_avg_into
+from x_linear.sgd_end import (
+    sgd_perm_es_kernel, sgd_val_den_kernel, sgd_mb_val_kernel, sgd_ps_val_kernel, sgd_avg_res_kernel,
+)
+from x_linear.sgd_loop_words import sgd_history_word, sgd_avg_word
 from x_linear.sgd import (
     sgd_batch, mb_dot, mb_oc_mode, mb_oc_row, oc_delta, oc_count, oc_count_tie, oc_hinge_at, mb_oc_bias_step,
 )
@@ -939,9 +943,15 @@ def sgd_mb_parts_kernel(x: FP, d: Int32, idx: IP, start: Int32, dlv: FP, lv: FP,
     witness_end(wf, woff, nonce)
 
 @always_inline
-def _sgd_mb_step_kernel_body(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias: FP, obj: FP, eta: Float32,
-                       alpha: Float32, l1r: Float32, penalty: Int32, fi: Int32, need_obj: Int32, one_class: Int32,
-                       bsum: Int32, sub: Int32, ocm: Int32, dlt: FP):
+def _sgd_mb_step_kernel_body[AVG: Bool = False](
+    parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias: FP, obj: FP, eta: Float32,
+    alpha: Float32, l1r: Float32, penalty: Int32, fi: Int32, need_obj: Int32, one_class: Int32,
+    bsum: Int32, sub: Int32, ocm: Int32, dlt: FP, avg: FP, avg_b: FP, mf: Float32, wf: Float32,
+):
+    """`AVG` (lane w698, averaged SGD; compile time): each weight's thread, then the intercept's, also moves its
+    running average by `sgd_avg_into` with the step's (m, W) as (mf, wf) (`sgd_avg_span`, the host driver's; mf 0:
+    the step is before the average's start), the host's `sgd_mb_one` AVG statements. The default instantiation
+    reads none of avg, avg_b, mf, wf."""
     var j = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
     var dd = Int(d)
     var subs = mb_subs(Int(bs), Int(sub))
@@ -951,7 +961,11 @@ def _sgd_mb_step_kernel_body(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP,
     for s in range(subs):
         g = fa(g, ld(parts, j * Int(nsub) + s))
     if j < dd:
-        st(w, j, mb_step(ld(w, j), g, Int(bs), eta, alpha, l1r, Int(penalty), bsum != 0))
+        var nw = mb_step(ld(w, j), g, Int(bs), eta, alpha, l1r, Int(penalty), bsum != 0)
+        st(w, j, nw)
+        comptime if AVG:
+            if mf > 0:
+                st(avg, j, sgd_avg_into(ld(avg, j), nw, mf, wf))
     elif j == dd:
         if fi != 0:
             if ocm != 0:
@@ -961,24 +975,34 @@ def _sgd_mb_step_kernel_body(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP,
                 st(bias, 1, nb[1])
             else:
                 st(bias, 0, mb_bias_step(ld(bias, 0), g, Int(bs), eta, alpha, one_class != 0, bsum != 0))
+        comptime if AVG:
+            if mf > 0:
+                # the intercept after the step (one-class with ocm: the float-float rounded, as the host's)
+                var ib = fa(ld(bias, 0), ld(bias, 1)) if ocm != 0 else ld(bias, 0)
+                st(avg_b, 0, sgd_avg_into(ld(avg_b, 0), ib, mf, wf))
     elif need_obj != 0:
         st(obj, 0, fa(ld(obj, 0), g))
 
 
-def sgd_mb_step_kernel(parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias: FP, obj: FP, eta: Float32,
-                       alpha: Float32, l1r: Float32, penalty: Int32, fi: Int32, need_obj: Int32, one_class: Int32,
-                       bsum: Int32, sub: Int32, etp: FP, dev_eta: Int32, ocm: Int32, dlt: FP, gate: IP, wf: IP, woff: Int32,
-                       nonce: Int32):
+def sgd_mb_step_kernel[AVG: Bool = False](
+    parts: FP, nsub: Int32, bs: Int32, d: Int32, w: FP, bias: FP, obj: FP, eta: Float32,
+    alpha: Float32, l1r: Float32, penalty: Int32, fi: Int32, need_obj: Int32, one_class: Int32,
+    bsum: Int32, sub: Int32, etp: FP, dev_eta: Int32, ocm: Int32, dlt: FP, gate: IP, wf: IP, woff: Int32,
+    nonce: Int32, avg: FP, avg_b: FP, amf: Float32, awf: Float32,
+):
     """dev_eta: the constant / adaptive rate is the device's epoch-end state
     (etp[0], x_linear/sgd_end.mojo); the others are the schedule's `eta`.
     ocm / dlt: the one-class intercept (SGD_OC_MB_IMPLICIT; dlt[0] the
-    implicit step of `sgd_mb_oc_kernel` when ocm == 2)."""
+    implicit step of `sgd_mb_oc_kernel` when ocm == 2). `AVG` / avg / avg_b /
+    amf / awf (lane w698): the averaged fit's running averages and the
+    step's weight (`_sgd_mb_step_kernel_body`); the default launch passes
+    placeholders its instantiation never reads."""
     if ldi(gate, 0) != 0:
         witness_end(wf, woff, nonce)
         return
     var e = ld(etp, 0) if dev_eta != 0 else eta
-    _sgd_mb_step_kernel_body(parts, nsub, bs, d, w, bias, obj, e, alpha, l1r, penalty, fi, need_obj, one_class, bsum, sub,
-                             ocm, dlt)
+    _sgd_mb_step_kernel_body[AVG](parts, nsub, bs, d, w, bias, obj, e, alpha, l1r, penalty, fi, need_obj, one_class,
+                                  bsum, sub, ocm, dlt, avg, avg_b, amf, awf)
     witness_end(wf, woff, nonce)
 
 
@@ -1161,6 +1185,63 @@ def _sgd_warm_of(ip: List[Int32], n: Int, has_sw: Bool) -> _SgdWarm:
     if len(ip) <= SGD_IP_EPOCH_BASE or Int(ip[SGD_IP_WARM]) == 0:
         return _SgdWarm(False, 1, 0, 0)
     return _SgdWarm(True, max(Int(ip[SGD_IP_T0]), 1), max(Int(ip[SGD_IP_EPOCH_BASE]), 0), n * (2 if has_sw else 1))
+
+
+@fieldwise_init
+struct _SgdAvgEs(Copyable, Movable):
+    """AVERAGED SGD AND EARLY STOPPING of an SGD fit on the device (x_linear/sgd.mojo, lane w698), from the request's
+    words 18..20 once per fit (a shorter request asks for neither): `avg` / `avg_a` the average and its start,
+    `avg_u0` the minibatch sample counter at the start, `es` / `n_val` / `n_tr` early stopping's held-out and
+    training rows, `ord_at` the order words' offset in the host target block (behind the labels, the weights and the
+    start words), `avg_at` the warm start's average words' offset there ([averaged coef (P x d) | averaged
+    intercept (P)] behind the start words' first half; 0: none), `regression` the score is R^2."""
+    var avg: Bool
+    var es: Bool
+    var avg_a: Int
+    var avg_u0: Int
+    var n_val: Int
+    var n_tr: Int
+    var ord_at: Int
+    var avg_at: Int
+    var regression: Bool
+
+
+@always_inline
+def _sgd_end_blocks(count: Int) -> Int:
+    """Blocks of SGD_END_TPB threads over `count` items (at least one)."""
+    return max((count + SGD_END_TPB - 1) // SGD_END_TPB, 1)
+
+
+def _sgd_avg_es_of(ip: List[Int32], n: Int, d: Int, has_sw: Bool, k: Int) -> _SgdAvgEs:
+    """The request's average and early-stopping words, once per fit (x_linear/sgd_host.mojo reads the same)."""
+    var avg_a = Int(ip[SGD_IP_AVG]) if len(ip) > SGD_IP_AVG else 0
+    var avg_u0 = max(Int(ip[SGD_IP_AVG_U]), 1) if len(ip) > SGD_IP_AVG_U else 1
+    var n_val = Int(ip[SGD_IP_VAL]) if len(ip) > SGD_IP_VAL else 0
+    var problems = k if k > 2 else 1
+    var warm = _sgd_warm_of(ip, n, has_sw)
+    var base = n * (2 if has_sw else 1)
+    var avg = avg_a > 0
+    var start_words = (problems * d + problems) * (2 if avg else 1) if warm.warm else 0
+    var avg_at = base + problems * d + problems if (warm.warm and avg) else 0
+    return _SgdAvgEs(avg, n_val > 0, avg_a, avg_u0, n_val, n - n_val, base + start_words, avg_at, k == 0)
+
+
+def _sgd_val_den_once(mut ctx: DeviceContext, mut wit: Witness, lab: FP, swp: FP, order: IP, ae: _SgdAvgEs,
+                      has_sw: Bool, term: FP, vsc: FP, vden: FP) raises:
+    """Early stopping's score denominator once a fit (`sgd_val_den_kernel`, one block), its own witness unit."""
+    var tries = 0
+    while True:  # driver-loop: over Metal witness reruns of one launch (x_linear/witness.mojo), at most WITNESS_TRIES
+        var nonce = wit.begin()
+        ctx.enqueue_function[sgd_val_den_kernel](  # small-launch(one block): the fold over the held-out rows, once a fit
+            lab, swp, order, Int32(ae.n_tr), Int32(ae.n_val), Int32(1 if has_sw else 0),
+            Int32(1 if ae.regression else 0), term, vsc, vden, wit.p(), Int32(0), nonce,
+            grid_dim=1, block_dim=SGD_END_TPB,
+        )
+        if wit.ok(ctx, 1, "SGD validation denominator"):
+            break
+        tries += 1
+        if tries >= WITNESS_TRIES:
+            wit.fail()
 
 
 def _sgd_warm_intercept(y: FP, warm: _SgdWarm, problems: Int, d: Int, c: Int, one_class: Bool) -> Float32:
@@ -1725,7 +1806,9 @@ struct _SgdOvrEpochs(LoopStep, Movable):
                     # store_history (lane w530-t11): the HIST variant, problem c's history block of dres
                     var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(problems, d)
                         + c * (1 + self.max_iter))
-                    cx.enqueue_function[sgd_mb_end_kernel[True]](  # small-launch(d: weights): as below
+                    # (lane w698: the one-vs-rest driver serves no early stopping, `_sgd_mb_grid`: the ES words are
+                    # placeholders its instantiation never reads)
+                    cx.enqueue_function[sgd_mb_end_kernel[True, False]](  # small-launch(d: weights): as below
                         FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
                         FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
                         FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
@@ -1733,10 +1816,12 @@ struct _SgdOvrEpochs(LoopStep, Movable):
                         Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
                         gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
                         FP(unsafe_from_address=a_hist), Int32(epoch),
+                        FP(unsafe_from_address=a_obj), FP(unsafe_from_address=a_obj), FP(unsafe_from_address=a_obj),
+                        Int32(0), Int32(0),
                         grid_dim=1, block_dim=SGD_END_TPB,
                     )
                 else:
-                    cx.enqueue_function[sgd_mb_end_kernel[False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
+                    cx.enqueue_function[sgd_mb_end_kernel[False, False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
                         FP(unsafe_from_address=a_w) + c * d, FP(unsafe_from_address=a_bias) + c,
                         FP(unsafe_from_address=a_obj) + c, FP(unsafe_from_address=a_stt) + c * SGD_MB_WORDS,
                         FP(unsafe_from_address=a_cf) + c * SGD_OVR_CF,
@@ -1744,6 +1829,8 @@ struct _SgdOvrEpochs(LoopStep, Movable):
                         Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0), Int32(0), Int32(par),
                         gate, IP(unsafe_from_address=a_act) + c, self.wit.p(), Int32(we), nonce,
                         FP(unsafe_from_address=a_obj) + c, Int32(0),
+                        FP(unsafe_from_address=a_obj), FP(unsafe_from_address=a_obj), FP(unsafe_from_address=a_obj),
+                        Int32(0), Int32(0),
                         grid_dim=1, block_dim=SGD_END_TPB,
                     )
                 we += 1
@@ -1948,6 +2035,26 @@ struct _SgdMbEpochs(LoopStep, Movable):
     var warm_block: Int
     # store_history (lane w530-t11): ip[SGD_IP_HISTORY]; the epoch end's HIST variant writes problem c's block of dres
     var keep_hist: Bool
+    # AVERAGED SGD AND EARLY STOPPING (lane w698, x_linear/sgd.mojo; `_SgdAvgEs`): read once per fit; a fit that asks
+    # for either takes the three-launch arm (its step kernel's AVG variant, the ES epoch end)
+    var ae: _SgdAvgEs
+    # the rows an epoch visits: n, or the training rows (ES)
+    var rows: Int
+    # the step kernels' objective sums: need_obj without ES (ES computes no training objective, as scikit-learn's)
+    var sum_obj: Bool
+    # AVG: problem c's running averages (d weights, its intercept), their epoch-start copies (a Metal witness rerun
+    # restores them), the sample counter after the last batch enqueued
+    var davg: DeviceBuffer[DType.float32]
+    var davgb: DeviceBuffer[DType.float32]
+    var davs: DeviceBuffer[DType.float32]
+    var davbs: DeviceBuffer[DType.float32]
+    var havgb: List[Float32]
+    var u: Int
+    # ES: the order words, the held-out terms, the fold's scratch, the denominator
+    var dord: DeviceBuffer[DType.int32]
+    var dterm: DeviceBuffer[DType.float32]
+    var dvsc: DeviceBuffer[DType.float32]
+    var dvden: DeviceBuffer[DType.float32]
 
     def __init__(out self, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
                  n_out: Int) raises:
@@ -1961,6 +2068,7 @@ struct _SgdMbEpochs(LoopStep, Movable):
         var has_cw = Int(ip[11]) != 0
         var batch = sgd_batch(Int(ip[12]), Int(ip[0]), n)
         var bsum = len(ip) > 13 and Int(ip[13]) != 0
+        var ae = _sgd_avg_es_of(ip, n, d, has_sw, k)
         var alpha = fp[0]
         var l1r = fp[1]
         var eta0 = fp[2]
@@ -2014,6 +2122,9 @@ struct _SgdMbEpochs(LoopStep, Movable):
             wcap += _sgd_row_blocks(wbs) + _xg_blocks((d + 2) * mb_subs(wbs, sub)) + _xg_blocks(d + 2) + (1 if ocm == 2 else 0)
             ws0 += wbs
         wcap += _xg_blocks(n)
+        if ae.es:
+            # the ES epoch end's unit: the held-out terms' blocks, then the end kernel's one (lane w698)
+            wcap = max(wcap, _sgd_end_blocks(ae.n_val) + 1)
         var wit = Witness(ctx, max(wcap, 1))
         self.dci = ctx.enqueue_create_buffer[DType.int32](17)
         self.ddotp = ctx.enqueue_create_buffer[DType.float32](max(batch * ((d + MB_DBLK - 1) // MB_DBLK), 1))
@@ -2073,10 +2184,40 @@ struct _SgdMbEpochs(LoopStep, Movable):
             arm = SGD_ARM_CHUNK
         elif SGD_IDN_MB_FUSE:
             arm = SGD_ARM_FUSE
+        if ae.avg or ae.es:
+            # lane w698: the averaged and the early-stopped fits take the three-launch arm, whose step kernel has the
+            # AVG variant and whose epoch end the ES one (the same helpers in the same order as the chunk and fused
+            # arms: their words, so the arms agree and the host column's `sgd_mb_one` equals them); a fit asking
+            # for neither keeps its arm
+            arm = SGD_ARM_THREE
         if pa_rate and arm == SGD_ARM_CHUNK:
             # the chunk kernel reads the PA rows' norms (ci[15]); once a fit
             _sgd_rowsq_once(ctx, wit, FP(unsafe_from_address=Int(self.dx.unsafe_ptr())), n, d,
                             FP(unsafe_from_address=Int(self.dsq.unsafe_ptr())))
+        # AVG (lane w698): the running averages and their epoch-start copies (one word each for a fit without)
+        self.davg = ctx.enqueue_create_buffer[DType.float32](max(d, 1) if ae.avg else 1)
+        self.davgb = ctx.enqueue_create_buffer[DType.float32](1)
+        self.davs = ctx.enqueue_create_buffer[DType.float32](max(d, 1) if ae.avg else 1)
+        self.davbs = ctx.enqueue_create_buffer[DType.float32](1)
+        self.havgb = List[Float32](length=1, fill=Float32(0))
+        # ES (lane w698): the order words (n: [training | held-out]), the n_val held-out terms, the fold's
+        # vscratch(n_val) words (`_vfold_team` writes parts[0, 2 vchunks)), the denominator
+        self.dord = ctx.enqueue_create_buffer[DType.int32](max(n, 1) if ae.es else 1)
+        self.dterm = ctx.enqueue_create_buffer[DType.float32](max(ae.n_val, 1) if ae.es else 1)
+        self.dvsc = ctx.enqueue_create_buffer[DType.float32](vscratch(max(ae.n_val, 1)) if ae.es else 1)
+        self.dvden = ctx.enqueue_create_buffer[DType.float32](1)
+        if ae.es:
+            ctx.enqueue_copy(dst_buf=self.dord, src_ptr=IP(unsafe_from_address=Int(y + ae.ord_at)))
+            _sgd_val_den_once(ctx, wit, FP(unsafe_from_address=Int(self.dy.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dsw.unsafe_ptr())),
+                              IP(unsafe_from_address=Int(self.dord.unsafe_ptr())), ae, has_sw,
+                              FP(unsafe_from_address=Int(self.dterm.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dvsc.unsafe_ptr())),
+                              FP(unsafe_from_address=Int(self.dvden.unsafe_ptr())))
+        self.rows = ae.n_tr if ae.es else n
+        self.sum_obj = self.need_obj and not ae.es
+        self.u = ae.avg_u0
+        self.ae = ae.copy()
         self.wit = wit^
         self.hci = hci^
         self.hcf = hcf^
@@ -2160,10 +2301,29 @@ struct _SgdMbEpochs(LoopStep, Movable):
         self.wneg = self.fp[6 + self.problems + c] if self.has_cw else Float32(1)
         self.opt_init = mb_optimal_init(self.loss, self.alpha, self.eps) if self.lr == LR_OPTIMAL else Float32(0)
         self.t = self.warm.t0
-        self.hst[0] = Float32(3.0e38)
+        # ES (lane w698): the best score starts at -3.0e38 (their -inf), the loss rule's best objective at 3.0e38
+        self.hst[0] = Float32(-3.0e38) if self.ae.es else Float32(3.0e38)
         self.hst[1] = Float32(0)
         self.hst[2] = self.eta0
         cx.enqueue_copy(dst_buf=self.dstt, src_ptr=self.hst.unsafe_ptr())
+        if self.ae.es and not self.do_shuffle:
+            # early stopping's unshuffled order: the order words themselves, the training rows ascending first
+            # (the host's `sgd_order_fill` unshuffled), over the identity order `sgd_ys_kernel` wrote; the epochs read
+            # positions below n_tr only (both buffers are n words)
+            cx.enqueue_copy(dst_buf=self.didx, src_buf=self.dord)
+        if self.ae.avg:
+            # problem c's running averages from zero (a fit), or from the warm start's average words (a partial_fit
+            # continues them; SGDOneClassSVM's word is its averaged offset_ o: the averaged intercept 1 - o)
+            self.u = self.ae.avg_u0
+            if self.warm.warm and self.ae.avg_at != 0:
+                var aw = Int(self.warm_block) - 4 * self.warm.at + 4 * self.ae.avg_at
+                cx.enqueue_copy(dst_buf=self.davg, src_ptr=FP(unsafe_from_address=aw) + c * self.d)
+                var v = ld(FP(unsafe_from_address=aw), self.problems * self.d + c)
+                self.havgb[0] = fs(Float32(1), v) if self.one_class else v
+            else:
+                self.davg.enqueue_fill(Float32(0))
+                self.havgb[0] = Float32(0)
+            cx.enqueue_copy(dst_buf=self.davgb, src_ptr=self.havgb.unsafe_ptr())
         self.hcf[4] = self.eta0
         self.hcf[1] = self.wpos
         self.hcf[2] = self.wneg
@@ -2195,19 +2355,33 @@ struct _SgdMbEpochs(LoopStep, Movable):
         # it started from and replays the same batches
         cx.enqueue_copy(dst_buf=self.dws, src_buf=self.dw)
         cx.enqueue_copy(dst_buf=self.dbs, src_buf=self.dbias)
+        if self.ae.avg:
+            # (lane w698) the running averages are part of the guarded epoch too
+            cx.enqueue_copy(dst_buf=self.davs, src_buf=self.davg)
+            cx.enqueue_copy(dst_buf=self.davbs, src_buf=self.davgb)
         var t_start = self.t
+        var u_start = self.u
         var tries = 0
         while True:  # driver-loop: over Metal witness reruns of one epoch (x_linear/witness.mojo), at most WITNESS_TRIES
             var nonce = self.wit.begin()
             var wo = 0
             var t = t_start
+            var u = u_start
             if self.do_shuffle:
-                # the epoch's order on the device (a thread a row; idempotent)
-                cx.enqueue_function[sgd_perm_kernel](
-                    self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.warm.epoch_base + epoch),
-                    Int32(self.c), Int32(1),
-                    gate, grid_dim=_xg_blocks(n), block_dim=XG_TPB,
-                )
+                if self.ae.es:
+                    # early stopping (lane w698): the training rows in the epoch's keyed order (`sgd_order_fill`)
+                    cx.enqueue_function[sgd_perm_es_kernel](
+                        self.didx.unsafe_ptr(), self.dord.unsafe_ptr(), Int32(self.ae.n_tr), Int32(n), self.seed_lo,
+                        self.seed_hi, Int32(self.warm.epoch_base + epoch), Int32(self.c), Int32(1), Int32(1), gate,
+                        grid_dim=_sgd_end_blocks(self.ae.n_tr), block_dim=SGD_END_TPB,
+                    )
+                else:
+                    # the epoch's order on the device (a thread a row; idempotent)
+                    cx.enqueue_function[sgd_perm_kernel](
+                        self.didx.unsafe_ptr(), Int32(n), self.seed_lo, self.seed_hi, Int32(self.warm.epoch_base + epoch),
+                        Int32(self.c), Int32(1),
+                        gate, grid_dim=_xg_blocks(n), block_dim=XG_TPB,
+                    )
             # TOMBSTONE: MOJOLEARN_CLASSICAL_SGD_EPOCH_CONTIGUOUS (removed: the per-epoch re-gather of
             # X, y and sw) deleted 2026-11-09 by lane n3-sgd-minibatch-loops; code recoverable at
             # integ/pre-0867-w2 f59d913b0b.
@@ -2303,13 +2477,16 @@ struct _SgdMbEpochs(LoopStep, Movable):
                 # the last batch's step, landing in dw / dbias: in place
                 # when the weights are there, else the step-only launch
                 if bs_prev > 0 and cur == 0:
-                    cx.enqueue_function[sgd_mb_step_kernel](
+                    # (the fused arm serves no average, lane w698: the AVG words are placeholders never read)
+                    cx.enqueue_function[sgd_mb_step_kernel[False]](
                         self.dparts.unsafe_ptr(), Int32(self.nsub), Int32(bs_prev), Int32(d), self.dw.unsafe_ptr(),
                         self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), et_prev, alpha, self.l1r, Int32(self.penalty),
                         Int32(1 if self.fi else 0), Int32(1 if self.need_obj else 0),
                         Int32(1 if self.one_class else 0), Int32(1 if bsum else 0), Int32(self.sub),
                         etp, Int32(self.dev_eta), Int32(self.ocm), self.ddlt.unsafe_ptr(), gate, self.wit.p(),
-                        Int32(wo), nonce, grid_dim=_xg_blocks(d + 2), block_dim=XG_TPB,
+                        Int32(wo), nonce, FP(unsafe_from_address=Int(self.davg.unsafe_ptr())),
+                        FP(unsafe_from_address=Int(self.davgb.unsafe_ptr())), Float32(0), Float32(1),
+                        grid_dim=_xg_blocks(d + 2), block_dim=XG_TPB,
                     )
                     wo += _xg_blocks(d + 2)
                 elif bs_prev > 0:
@@ -2322,78 +2499,63 @@ struct _SgdMbEpochs(LoopStep, Movable):
                         gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
                     )
                     wo += 1
+            elif self.ae.avg:
+                # lane w698: the averaged fit's three-launch batches (the step kernel's AVG variant)
+                var three = self._three_batches[True](cx, gate, nonce, etp, xk, ysk, swk, idxk, wo, t, u_start)
+                wo = three[0]
+                t = three[1]
+                u = three[2]
             else:
-                while start < n:  # driver-loop: over the epoch's minibatches, three or four launches each
-                    var bs = min(batch, n - start)
-                    var et = mb_eta(lr, eta0, eta0, alpha, power_t, self.opt_init, t)
-                    cx.enqueue_function[sgd_mb_rows_kernel](
-                        xk, ysk, idxk, Int32(start), Int32(bs), Int32(d),
-                        self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), Int32(self.loss), self.eps, swk,
-                        Int32(1 if self.has_sw else 0), self.wpos, self.wneg, Int32(1 if self.has_cw else 0),
-                        self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), Int32(lr), eta0, Int32(self.dblk),
-                        Int32(self.ocm), gate, self.wit.p(), Int32(wo), nonce, grid_dim=_sgd_row_blocks(bs),
-                        block_dim=SGD_ROW_TPB,
-                    )
-                    wo += _sgd_row_blocks(bs)
-                    if self.ocm == 2:
-                        cx.enqueue_function[sgd_mb_oc_kernel](
-                            self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), Int32(bs), et, alpha, Int32(1 if bsum else 0),
-                            self.dcnt.unsafe_ptr(), self.ddlt.unsafe_ptr(), etp,
-                            Int32(self.dev_eta), gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
-                        )
-                        wo += 1
-                    cx.enqueue_function[sgd_mb_parts_kernel](
-                        xk, Int32(d), idxk, Int32(start), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(),
-                        Int32(bs), Int32(self.nsub), self.dparts.unsafe_ptr(), Int32(self.sub), gate, self.wit.p(),
-                        Int32(wo), nonce, grid_dim=_xg_blocks((d + 2) * mb_subs(bs, self.sub)), block_dim=XG_TPB,
-                    )
-                    wo += _xg_blocks((d + 2) * mb_subs(bs, self.sub))
-                    cx.enqueue_function[sgd_mb_step_kernel](
-                        self.dparts.unsafe_ptr(), Int32(self.nsub), Int32(bs), Int32(d), self.dw.unsafe_ptr(),
-                        self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), et, alpha, self.l1r, Int32(self.penalty),
-                        Int32(1 if self.fi else 0), Int32(1 if self.need_obj else 0),
-                        Int32(1 if self.one_class else 0), Int32(1 if bsum else 0), Int32(self.sub),
-                        etp, Int32(self.dev_eta), Int32(self.ocm),
-                        self.ddlt.unsafe_ptr(), gate, self.wit.p(), Int32(wo), nonce,
-                        grid_dim=_xg_blocks(d + 2), block_dim=XG_TPB,
-                    )
-                    wo += _xg_blocks(d + 2)
-                    t += bs if bsum else 1
-                    start += bs
+                var three = self._three_batches[False](cx, gate, nonce, etp, xk, ysk, swk, idxk, wo, t, u_start)
+                wo = three[0]
+                t = three[1]
             if self.wit.ok(cx, wo, "SGD epoch"):
                 self.t = t
+                self.u = u
                 break
             tries += 1
             if tries >= WITNESS_TRIES:
                 self.wit.fail()
             cx.enqueue_copy(dst_buf=self.dw, src_buf=self.dws)
             cx.enqueue_copy(dst_buf=self.dbias, src_buf=self.dbs)
+            if self.ae.avg:
+                cx.enqueue_copy(dst_buf=self.davg, src_buf=self.davs)
+                cx.enqueue_copy(dst_buf=self.davgb, src_buf=self.davbs)
         # the epoch end (one block, its own guarded unit; reads parity par,
         # writes 1 - par); its stop and failed words stay on the device
         tries = 0
+        # ES (lane w698): the held-out terms' blocks run first in the unit, the end kernel's word after them
+        var vb = _sgd_end_blocks(self.ae.n_val) if self.ae.es else 0
         while True:  # driver-loop: over Metal witness reruns of the epoch end, at most WITNESS_TRIES
             var nonce = self.wit.begin()
-            if self.keep_hist:
+            if self.ae.es:
+                self._es_end(cx, gate, nonce, par, epoch, vb)
+            elif self.keep_hist:
                 # store_history (lane w530-t11): the HIST variant, problem c's history block of dres
                 var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(self.problems, d)
                     + self.c * (1 + self.max_iter))
-                cx.enqueue_function[sgd_mb_end_kernel[True]](  # small-launch(d: weights): as below
+                cx.enqueue_function[sgd_mb_end_kernel[True, False]](  # small-launch(d: weights): as below
                     self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
                     self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(n), alpha, self.l1r,
                     Int32(self.penalty), self.tol, Int32(self.nic), Int32(lr), Int32(1 if self.need_obj else 0),
                     Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(0),
-                    nonce, FP(unsafe_from_address=a_hist), Int32(epoch), grid_dim=1, block_dim=SGD_END_TPB,
+                    nonce, FP(unsafe_from_address=a_hist), Int32(epoch),
+                    FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())),
+                    FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), Int32(0), Int32(0),
+                    grid_dim=1, block_dim=SGD_END_TPB,
                 )
             else:
-                cx.enqueue_function[sgd_mb_end_kernel[False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
+                cx.enqueue_function[sgd_mb_end_kernel[False, False]](  # small-launch(d: weights): one block strides the d weights and two vfold sums; n only divides the objective
                     self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
                     self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(n), alpha, self.l1r, Int32(self.penalty),
                     self.tol, Int32(self.nic), Int32(lr), Int32(1 if self.need_obj else 0),
                     Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(0),
                     nonce, FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), Int32(0),
+                    FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())),
+                    FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), Int32(0), Int32(0),
                     grid_dim=1, block_dim=SGD_END_TPB,
                 )
-            if self.wit.ok(cx, 1, "SGD epoch end"):
+            if self.wit.ok(cx, 1 + vb, "SGD epoch end"):
                 break
             tries += 1
             if tries >= WITNESS_TRIES:
@@ -2404,8 +2566,116 @@ struct _SgdMbEpochs(LoopStep, Movable):
         )
         loop_lap(ctx, timers, "sgd_epoch")
 
+    def _three_batches[AVG: Bool](
+        mut self, mut cx: DeviceContext, gate: IP, nonce: Int32, etp: FP, xk: FP, ysk: FP, swk: FP, idxk: IP,
+        wo0: Int, t0: Int, u0: Int,
+    ) raises -> Tuple[Int, Int, Int]:
+        """The three-launch arm's batches of one epoch (the rows, the one-class implicit step, the partials, the
+        step) over the epoch's `rows`, t counted on the host; returns (the witness words used, t, u). `AVG` (lane
+        w698, compile time): each step's averaging weight (`sgd_avg_span` over the sample counter u, the host's
+        `sgd_mb_one` AVG words) to the step kernel's AVG variant. The default instantiation launches the kernels this
+        arm launched, the step kernel's default instantiation with placeholders it never reads."""
+        var wo = wo0
+        var t = t0
+        var u = u0
+        var start = 0
+        var rows = self.rows
+        var batch = self.batch
+        var d = self.d
+        var lr = self.lr
+        var eta0 = self.eta0
+        var alpha = self.alpha
+        var power_t = self.power_t
+        var bsum = self.bsum
+        # the average's words (AVG) or the default instantiation's placeholders, resolved once an epoch
+        var pavg = FP(unsafe_from_address=Int(self.davg.unsafe_ptr()))
+        var pavgb = FP(unsafe_from_address=Int(self.davgb.unsafe_ptr()))
+        var sum_obj = Int32(1 if self.sum_obj else 0)
+        while start < rows:  # driver-loop: over the epoch's minibatches, three or four launches each
+            var bs = min(batch, rows - start)
+            var et = mb_eta(lr, eta0, eta0, alpha, power_t, self.opt_init, t)
+            cx.enqueue_function[sgd_mb_rows_kernel](
+                xk, ysk, idxk, Int32(start), Int32(bs), Int32(d),
+                self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), Int32(self.loss), self.eps, swk,
+                Int32(1 if self.has_sw else 0), self.wpos, self.wneg, Int32(1 if self.has_cw else 0),
+                self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), Int32(lr), eta0, Int32(self.dblk),
+                Int32(self.ocm), gate, self.wit.p(), Int32(wo), nonce, grid_dim=_sgd_row_blocks(bs),
+                block_dim=SGD_ROW_TPB,
+            )
+            wo += _sgd_row_blocks(bs)
+            if self.ocm == 2:
+                cx.enqueue_function[sgd_mb_oc_kernel](
+                    self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(), Int32(bs), et, alpha, Int32(1 if bsum else 0),
+                    self.dcnt.unsafe_ptr(), self.ddlt.unsafe_ptr(), etp,
+                    Int32(self.dev_eta), gate, self.wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=XG_TPB,
+                )
+                wo += 1
+            cx.enqueue_function[sgd_mb_parts_kernel](
+                xk, Int32(d), idxk, Int32(start), self.ddl.unsafe_ptr(), self.dlv.unsafe_ptr(),
+                Int32(bs), Int32(self.nsub), self.dparts.unsafe_ptr(), Int32(self.sub), gate, self.wit.p(),
+                Int32(wo), nonce, grid_dim=_xg_blocks((d + 2) * mb_subs(bs, self.sub)), block_dim=XG_TPB,
+            )
+            wo += _xg_blocks((d + 2) * mb_subs(bs, self.sub))
+            var amf = Float32(0)
+            var awf = Float32(1)
+            comptime if AVG:
+                var span = sgd_avg_span(u, bs, self.ae.avg_a)
+                amf = i2f(span[0])
+                awf = i2f(max(span[1], 1))
+                u += bs
+            cx.enqueue_function[sgd_mb_step_kernel[AVG]](
+                self.dparts.unsafe_ptr(), Int32(self.nsub), Int32(bs), Int32(d), self.dw.unsafe_ptr(),
+                self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), et, alpha, self.l1r, Int32(self.penalty),
+                Int32(1 if self.fi else 0), sum_obj,
+                Int32(1 if self.one_class else 0), Int32(1 if bsum else 0), Int32(self.sub),
+                etp, Int32(self.dev_eta), Int32(self.ocm),
+                self.ddlt.unsafe_ptr(), gate, self.wit.p(), Int32(wo), nonce, pavg, pavgb, amf, awf,
+                grid_dim=_xg_blocks(d + 2), block_dim=XG_TPB,
+            )
+            wo += _xg_blocks(d + 2)
+            t += bs if bsum else 1
+            start += bs
+        return (wo, t, u)
+
+    def _es_end(mut self, mut cx: DeviceContext, gate: IP, nonce: Int32, par: Int, epoch: Int, vb: Int) raises:
+        """Early stopping's epoch end (lane w698): the held-out terms (`sgd_mb_val_kernel`, vb blocks, witness words
+        [0, vb)), then the end kernel's ES variant over them (word vb), HIST when store_history: the host's
+        `sgd_mb_one` ES statements."""
+        var d = self.d
+        cx.enqueue_function[sgd_mb_val_kernel](
+            self.dx.unsafe_ptr(), self.dys.unsafe_ptr(), self.dsw.unsafe_ptr(), self.dord.unsafe_ptr(),
+            self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dterm.unsafe_ptr(), Int32(self.ae.n_tr),
+            Int32(self.ae.n_val), Int32(d), Int32(1 if self.has_sw else 0), Int32(1 if self.ae.regression else 0),
+            gate, self.wit.p(), Int32(0), nonce, grid_dim=vb, block_dim=SGD_END_TPB,
+        )
+        var a_term = Int(self.dterm.unsafe_ptr())
+        var a_vsc = Int(self.dvsc.unsafe_ptr())
+        var a_vden = Int(self.dvden.unsafe_ptr())
+        if self.keep_hist:
+            var a_hist = Int(self.dres.unsafe_ptr()) + 4 * (sgd_history_word(self.problems, d)
+                + self.c * (1 + self.max_iter))
+            cx.enqueue_function[sgd_mb_end_kernel[True, True]](  # small-launch(one block): the n_val terms' fold and d weights' finite test
+                self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
+                self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(self.rows), self.alpha, self.l1r,
+                Int32(self.penalty), self.tol, Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0),
+                Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(vb),
+                nonce, FP(unsafe_from_address=a_hist), Int32(epoch), FP(unsafe_from_address=a_term),
+                FP(unsafe_from_address=a_vsc), FP(unsafe_from_address=a_vden), Int32(self.ae.n_val),
+                Int32(1 if self.ae.regression else 0), grid_dim=1, block_dim=SGD_END_TPB,
+            )
+        else:
+            cx.enqueue_function[sgd_mb_end_kernel[False, True]](  # small-launch(one block): as above
+                self.dw.unsafe_ptr(), self.dbias.unsafe_ptr(), self.dobj.unsafe_ptr(), self.dstt.unsafe_ptr(),
+                self.dcf.unsafe_ptr(), self.dvp.unsafe_ptr(), Int32(d), Int32(self.rows), self.alpha, self.l1r,
+                Int32(self.penalty), self.tol, Int32(self.nic), Int32(self.lr), Int32(1 if self.need_obj else 0),
+                Int32(1 if self.one_class else 0), Int32(par), gate, self.dact.unsafe_ptr(), self.wit.p(), Int32(vb),
+                nonce, FP(unsafe_from_address=Int(self.dobj.unsafe_ptr())), Int32(epoch), FP(unsafe_from_address=a_term),
+                FP(unsafe_from_address=a_vsc), FP(unsafe_from_address=a_vden), Int32(self.ae.n_val),
+                Int32(1 if self.ae.regression else 0), grid_dim=1, block_dim=SGD_END_TPB,
+            )
+
     def end_problem(mut self, outcome: LoopOutcome, failed: Bool) raises -> Int:
-        """Problem c's result words; the epochs it ran."""
+        """Problem c's result words; the epochs it ran. AVG (lane w698): also its average block words."""
         var cx = self.ctx.copy()
         var epochs = outcome.stop_iteration if outcome.converged else max(self.max_iter, 0)
         cx.enqueue_function[sgd_mb_res_kernel](
@@ -2413,6 +2683,13 @@ struct _SgdMbEpochs(LoopStep, Movable):
             Int32(self.problems), Int32((2 if self.ocm != 0 else 1) if self.one_class else 0),
             Int32(1 if failed else 0), grid_dim=_xg_blocks(self.d + 1), block_dim=XG_TPB,
         )
+        if self.ae.avg:
+            var at = sgd_avg_word(self.problems, self.d, self.max_iter if self.keep_hist else 0)
+            cx.enqueue_function[sgd_avg_res_kernel](
+                self.davg.unsafe_ptr(), self.davgb.unsafe_ptr(), self.dres.unsafe_ptr(), Int32(at), Int32(self.c),
+                Int32(1), Int32(self.d), Int32(self.problems), Int32(1 if self.one_class else 0),
+                grid_dim=_sgd_end_blocks(self.d + 1), block_dim=SGD_END_TPB,
+            )
         return epochs
 
 
@@ -2422,8 +2699,11 @@ def _sgd_mb_grid(x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip: List[Int3
     the bounded device loop over `_SgdMbEpochs`."""
     var k = Int(ip[0])
     var problems = k if k > 2 else 1
-    # lane fam2-linear: the one-vs-rest problems side by side (SGD_IDN_OVR_PAR)
-    if _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n)):
+    # lane fam2-linear: the one-vs-rest problems side by side (SGD_IDN_OVR_PAR); lane w698: an averaged or
+    # early-stopped fit runs its problems one after another on the three-launch arm (`_SgdMbEpochs`), the words the
+    # side-by-side driver gives per problem (its statements are the sequential driver's), so the columns agree
+    var asks = (len(ip) > SGD_IP_AVG and Int(ip[SGD_IP_AVG]) > 0) or (len(ip) > SGD_IP_VAL and Int(ip[SGD_IP_VAL]) > 0)
+    if not asks and _sgd_mb_ovr_applies(problems, n, d, sgd_batch(Int(ip[12]), k, n)):
         _sgd_mb_ovr_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     var ctx = linear_ctx()

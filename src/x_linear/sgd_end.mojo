@@ -36,7 +36,11 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from x_decomp.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, i2f, perm_at, perm_key
 from x_linear.team import team_at, team_barrier
-from x_linear.sgd import mb_penalty_t, ws_mul, oc_offset, LR_ADAPTIVE
+from x_linear.sgd import (
+    mb_penalty_t, ws_mul, oc_offset, LR_ADAPTIVE, sgd_val_score_t, sgd_es_patience, sgd_val_pred, sgd_val_term,
+    sgd_val_den_t, _sgd_target,
+)
+from x_linear.vfold import vscratch
 from x_linear.witness import witness_end
 from core.step_gate import STEP_DONE, STEP_FAIL, STEP_ITER, STEP_STOP_ITER
 
@@ -61,10 +65,11 @@ def _ok(v: Float32) -> Bool:
     return v == v and fabs(v) < Float32(3.0e38)
 
 
-def sgd_mb_end_kernel[HIST: Bool = False](
+def sgd_mb_end_kernel[HIST: Bool = False, ES: Bool = False](
     w: FP, bias: FP, obj: FP, stt: FP, cf: FP, parts: FP, d: Int32, n: Int32, alpha: Float32, l1r: Float32,
     penalty: Int32, tol: Float32, nic: Int32, lr: Int32, need_obj: Int32, one_class: Int32, par: Int32,
     gate: IP, act: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, epoch: Int32,
+    term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
 ):
     """One block: sgd_mb_one's epoch end. cf[4] gets the next epoch's rate.
     Nothing runs once the loop is done (`gate[0]`) or the problem stopped
@@ -73,7 +78,14 @@ def sgd_mb_end_kernel[HIST: Bool = False](
     store_history; a compile-time variant, chosen once per fit): the
     problem's history block at `hist` ([count | values], x_linear/
     sgd_loop_words.mojo) records `epoch`'s mean objective, the host's
-    `sgd_history_keep` words; the default variant never reads `hist`."""
+    `sgd_history_keep` words; the default variant never reads `hist`.
+    `ES` (lane w698, early stopping; compile time, once per fit): the test
+    (need_obj: tol not None) runs on the epoch's held-out score, its n_val
+    terms in `term` (`sgd_mb_val_kernel`, launched before) folded by the
+    block (`sgd_val_score_t`, scratch `vsc` of vscratch(n_val) words, the
+    denominator vden[0]), with scikit-learn's rule (`sgd_es_patience`), the
+    host's `sgd_mb_one` ES statements; HIST records the score. The default
+    variant never reads term, vsc, vden, n_val or regression."""
     if ldi(gate, 0) != 0 or ldi(act, 0) == 0:
         witness_end(wf, woff, nonce)
         return
@@ -102,19 +114,29 @@ def sgd_mb_end_kernel[HIST: Bool = False](
         failed = 1
         stop = 1
     elif need_obj != 0:
-        var pen = mb_penalty_t(t, w, 0, dd, alpha, l1r, Int(penalty), parts)
-        var mean_obj = fa(fd(ld(obj, 0), i2f(Int(n))), pen)
-        if one_class != 0:
-            mean_obj = fa(mean_obj, fm(alpha, b))
-        comptime if HIST:
-            kept = mean_obj
-            keep = True
-        if mean_obj > fs(best, tol):
-            no_improve += 1
+        comptime if ES:
+            # early stopping (lane w698): every thread folds the held-out terms (uniform: need_obj and bad[0] are)
+            var score = sgd_val_score_t(t, term, Int(n_val), ld(vden, 0), regression != 0, vsc)
+            comptime if HIST:
+                kept = score
+                keep = True
+            var pat = sgd_es_patience(score, best, no_improve, tol)
+            best = pat[0]
+            no_improve = pat[1]
         else:
-            no_improve = 0
-        if mean_obj < best:
-            best = mean_obj
+            var pen = mb_penalty_t(t, w, 0, dd, alpha, l1r, Int(penalty), parts)
+            var mean_obj = fa(fd(ld(obj, 0), i2f(Int(n))), pen)
+            if one_class != 0:
+                mean_obj = fa(mean_obj, fm(alpha, b))
+            comptime if HIST:
+                kept = mean_obj
+                keep = True
+            if mean_obj > fs(best, tol):
+                no_improve += 1
+            else:
+                no_improve = 0
+            if mean_obj < best:
+                best = mean_obj
         if no_improve >= Int(nic):
             if Int(lr) == LR_ADAPTIVE and eta > Float32(1e-6):
                 eta = fd(eta, Float32(5))
@@ -160,10 +182,11 @@ def sgd_mb_res_kernel(w: FP, bias: FP, res: FP, c: Int32, d: Int32, problems: In
         st(res, Int(problems) * dd + cc, v)
 
 
-def sgd_ps_end_kernel[HIST: Bool = False](
+def sgd_ps_end_kernel[HIST: Bool = False, ES: Bool = False](
     w: FP, ps: FP, act: IP, pf: FP, stt: FP, live: IP, d: Int32, n: Int32, problems: Int32, tol: Float32,
     nic: Int32, lr: Int32, need_obj: Int32, par: Int32, epoch: Int32, ps_st: Int32,
     gate: IP, wf: IP, woff: Int32, nonce: Int32, hist: FP, hist_stride: Int32,
+    term: FP, vsc: FP, vden: FP, n_val: Int32, regression: Int32,
 ):
     """Block c: sgd_one's epoch end for problem c. pf[3c] gets its next rate,
     act[c] its activity; a live problem adds one to live[0]. Nothing runs
@@ -171,7 +194,13 @@ def sgd_ps_end_kernel[HIST: Bool = False](
     epoch's parity. `HIST` (lane w530-t11, store_history; compile time):
     problem c's history block at `hist + c * hist_stride` records `epoch`'s
     mean objective when the stopping test runs (need_obj), the host's
-    `sgd_history_keep` words; the default variant never reads `hist`."""
+    `sgd_history_keep` words; the default variant never reads `hist`.
+    `ES` (lane w698, early stopping; compile time): the test runs on
+    problem c's held-out score, its n_val terms at term + c n_val
+    (`sgd_ps_val_kernel`, launched before) folded by the block in its
+    scratch vsc + c vscratch(n_val) (`sgd_val_score_t`, denominator
+    vden[0]), with `sgd_es_patience`: the host's `sgd_one` ES statements;
+    HIST records the score. The default variant reads none of them."""
     if ldi(gate, 0) != 0:
         witness_end(wf, woff, nonce)
         return
@@ -207,16 +236,31 @@ def sgd_ps_end_kernel[HIST: Bool = False](
             failed = 1
             active = 0
         else:
-            var mean_obj = fd(ld(ps, sst * c + 2), i2f(Int(n)))
-            comptime if HIST:
-                kept = mean_obj
-                keep = need_obj != 0
-            if need_obj != 0 and mean_obj > fs(best, tol):
-                no_imp += 1
+            comptime if ES:
+                # early stopping (lane w698): the block folds problem c's held-out terms (uniform: active, the
+                # finite word and need_obj are the block's); tol None (need_obj 0) never counts
+                if need_obj != 0:
+                    var nv = Int(n_val)
+                    var vt = team_at(tid, Int(block_dim.x), vsc, 0, 0, 0)
+                    var score = sgd_val_score_t(vt, term + c * nv, nv, ld(vden, 0), regression != 0,
+                                                vsc + c * vscratch(nv))
+                    comptime if HIST:
+                        kept = score
+                        keep = True
+                    var pat = sgd_es_patience(score, best, no_imp, tol)
+                    best = pat[0]
+                    no_imp = pat[1]
             else:
-                no_imp = 0
-            if mean_obj < best:
-                best = mean_obj
+                var mean_obj = fd(ld(ps, sst * c + 2), i2f(Int(n)))
+                comptime if HIST:
+                    kept = mean_obj
+                    keep = need_obj != 0
+                if need_obj != 0 and mean_obj > fs(best, tol):
+                    no_imp += 1
+                else:
+                    no_imp = 0
+                if mean_obj < best:
+                    best = mean_obj
             if no_imp >= Int(nic):
                 if Int(lr) == LR_ADAPTIVE and eta > Float32(1e-6):
                     eta = fd(eta, Float32(5))
@@ -319,6 +363,96 @@ def sgd_perm_kernel(idx: IP, n: Int32, seed_lo: Int32, seed_hi: Int32, epoch: In
         var seed = (UInt64(UInt32(seed_hi)) << 32) | UInt64(UInt32(seed_lo))
         var sc = seed + UInt64(1000003) * UInt64(Int(c0) + cl)
         idx.unsafe_store(q, Int32(perm_at(i, nn, perm_key(sc, Int(epoch)))))
+
+
+# ------------------------------------------------ averaged SGD and early stopping on the device (lane w698)
+# x_linear/sgd.mojo AVERAGED SGD AND EARLY STOPPING. The fits that ask for either take the three-launch minibatch
+# form and the block per-sample form (x_linear/device.mojo `_SgdMbEpochs`, `_SgdPsEpochs`); these kernels are theirs
+# alone, the default fit launches none of them.
+def sgd_perm_es_kernel(idx: IP, order: IP, n_tr: Int32, stride: Int32, seed_lo: Int32, seed_hi: Int32, epoch: Int32,
+                       c0: Int32, problems: Int32, shuffled: Int32, gate: IP):
+    """Early stopping's epoch order of problems c0 .. c0 + problems - 1, a thread a position: idx[cl stride + r] =
+    order[perm_at(r, n_tr, key)] (shuffled; the key of `sgd_perm_kernel`) or order[r] (the training rows ascending),
+    the host's `sgd_order_fill`. Nothing once the loop is done; idempotent (a witness rerun writes the same words)."""
+    if ldi(gate, 0) != 0:
+        return
+    var q = Int(block_idx.x) * SGD_END_TPB + Int(thread_idx.x)
+    var nt = Int(n_tr)
+    if q < nt * Int(problems):
+        var cl = q // nt
+        var r = q - cl * nt
+        var pos = r
+        if shuffled != 0:
+            var seed = (UInt64(UInt32(seed_hi)) << 32) | UInt64(UInt32(seed_lo))
+            var sc = seed + UInt64(1000003) * UInt64(Int(c0) + cl)
+            pos = perm_at(r, nt, perm_key(sc, Int(epoch)))
+        idx.unsafe_store(cl * Int(stride) + r, order.unsafe_load(pos))
+
+
+def sgd_val_den_kernel(lab: FP, swp: FP, order: IP, n_tr: Int32, n_val: Int32, has_sw: Int32, regression: Int32,
+                       term: FP, vsc: FP, vden: FP, wf: IP, woff: Int32, nonce: Int32):
+    """The validation score's denominator once a fit, one block: `sgd_val_den_t` (the host's statements; `lab` the
+    targets of a regressor) into vden[0]."""
+    var tid = Int(thread_idx.x)
+    var t = team_at(tid, Int(block_dim.x), vsc, 0, 0, 0)
+    var den = sgd_val_den_t(t, lab, swp, has_sw != 0, order, Int(n_tr), Int(n_val), regression != 0, term, vsc)
+    if tid == 0:
+        st(vden, 0, den)
+    witness_end(wf, woff, nonce)
+
+
+def sgd_mb_val_kernel(x: FP, ys: FP, swp: FP, order: IP, w: FP, bias: FP, term: FP, n_tr: Int32, n_val: Int32,
+                      d: Int32, has_sw: Int32, regression: Int32, gate: IP, wf: IP, woff: Int32, nonce: Int32):
+    """The minibatch epoch's held-out terms, a thread a held-out row: `sgd_val_pred` at the epoch's weights (wscale
+    (1, 0)) and `sgd_val_term` against the problem's target ys[i], the host's `sgd_val_score_host` rows. Nothing
+    once the loop is done."""
+    if ldi(gate, 0) == 0:
+        var r = Int(block_idx.x) * SGD_END_TPB + Int(thread_idx.x)
+        if r < Int(n_val):
+            var i = Int(order.unsafe_load(Int(n_tr) + r))
+            var p = sgd_val_pred(x, i, Int(d), w, 0, Float32(1), Float32(0), ld(bias, 0))
+            st(term, r, sgd_val_term(p, ld(ys, i), ld(swp, i) if has_sw != 0 else Float32(1), regression != 0))
+    witness_end(wf, woff, nonce)
+
+
+def sgd_ps_val_kernel(x: FP, lab: FP, swp: FP, order: IP, w: FP, ps: FP, act: IP, term: FP, n_tr: Int32,
+                      n_val: Int32, d: Int32, problems: Int32, k: Int32, has_sw: Int32, regression: Int32,
+                      ps_st: Int32, gate: IP, wf: IP, woff: Int32, nonce: Int32):
+    """The per-sample epoch's held-out terms of every live problem, a thread a (problem, held-out row): problem c's
+    v times its wscale (ps[sst c + 4], ps[sst c + 5]) plus its intercept (ps[sst c]) (`sgd_val_pred`), against its
+    target `_sgd_target(k, c, lab[i])`, into term[c n_val + r]. Nothing for a stopped problem or once the loop is
+    done."""
+    if ldi(gate, 0) == 0:
+        var q = Int(block_idx.x) * SGD_END_TPB + Int(thread_idx.x)
+        var nv = Int(n_val)
+        var dd = Int(d)
+        var sst = Int(ps_st)
+        if q < nv * Int(problems):
+            var c = q // nv
+            var r = q - c * nv
+            if ldi(act, c) != 0:
+                var i = Int(order.unsafe_load(Int(n_tr) + r))
+                var p = sgd_val_pred(x, i, dd, w, c * dd, ld(ps, sst * c + 4), ld(ps, sst * c + 5), ld(ps, sst * c))
+                var y = _sgd_target(Int(k), c, ld(lab, i))
+                st(term, q, sgd_val_term(p, y, ld(swp, i) if has_sw != 0 else Float32(1), regression != 0))
+    witness_end(wf, woff, nonce)
+
+
+def sgd_avg_res_kernel(avg: FP, avg_b: FP, res: FP, at: Int32, c0: Int32, pc: Int32, d: Int32, problems: Int32,
+                       one_class: Int32):
+    """The average block of the result words (x_linear/sgd_loop_words.mojo `sgd_avg_word`, [P x d | P] at `at`) for
+    problems c0 .. c0 + pc - 1 from the running averages (avg: pc x d weights, avg_b: pc intercepts), a thread a
+    word; SGDOneClassSVM's intercept word is its offset_ = 1 - the averaged intercept (the host's words)."""
+    var q = Int(block_idx.x) * SGD_END_TPB + Int(thread_idx.x)
+    var dd = Int(d)
+    var np = Int(pc)
+    if q < np * dd:
+        var cl = q // dd
+        st(res, Int(at) + (Int(c0) + cl) * dd + (q - cl * dd), ld(avg, q))
+    elif q < np * dd + np:
+        var cl = q - np * dd
+        var v = ld(avg_b, cl)
+        st(res, Int(at) + Int(problems) * dd + Int(c0) + cl, fs(Float32(1), v) if one_class != 0 else v)
 
 
 # ------------------------------------------------ the epoch loop's activity words and criteria
