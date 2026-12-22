@@ -78,7 +78,8 @@ def test_the_times_writer_is_in_no_key():
     """(audit w644a) Writing a times file moves no key: tools/ops/verify_times.py is not in the column runner (every
     column's carry key, tools/release_tool/base.py COLUMN_RUNNER), not in the harness digest of the unit records
     (tools/release_changed.py HARNESS_FILES / HARNESS_TREES) and not in a gate's runner lists; the column script does
-    not run it, and no keyed runner imports it."""
+    not run it, and no column runner imports it (tools/ops/verdict_table.py, in FAST_RUNNER, imports it only inside its
+    repository write and its release record step, which no gate's checks run)."""
     base = (ROOT / "tools" / "release_tool" / "base.py").read_text()
     for name in ("COLUMN_RUNNER", "SMOKE_RUNNER", "MAC_SMOKE_RUNNER", "FAST_RUNNER"):
         block = base[base.index(name + " = ("):].split(")", 1)[0]
