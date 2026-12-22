@@ -224,6 +224,36 @@ def test_round_trip_every_form() raises:
     var back = _read(path)
     _round_trip(s, back)
     _drop(path)
+    # the offline AnnData check's input (tools/oracle/oracle_h5ad.py check): the same file kept where it is asked for
+    var keep = getenv("MOJOLEARN_H5AD_KEEP", "")
+    if keep.byte_length() > 0:
+        _write(s, keep, H5adWriteOptions())
+
+
+comptime ANNDATA_FIXTURE = "src/checks/native_tests/fixtures/h5ad/anndata_written.h5ad"
+
+
+def test_anndata_written_fixture() raises:
+    """A file REAL AnnData wrote (anndata 0.14.0 through h5py: superblock 0, symbol-table groups, its own heaps and
+    datatypes; written once offline by tools/oracle/oracle_h5ad.py fixture --write from THE FIXTURE's values) read by
+    our reader: every element and field of THE FIXTURE is there with its kind and the same values, bit for bit (a
+    bool read as uint8; AnnData's int8 codes and int32 indices read as int64, as the reader widens them). AnnData
+    writes empty dicts the fixture does not name (varp, raw/varm): those are extra elements, allowed. A missing file
+    is red (AGENTS.md: never skipped)."""
+    var s = _fixture()
+    var back = _read(String(ANNDATA_FIXTURE))
+    for k in range(len(s.keys)):  # small-loop(the fixture's elements)
+        var found = -1
+        for j in range(len(back.keys)):  # small-loop(the elements read)
+            if back.keys[j] == s.keys[k]:
+                found = j
+        _require(found >= 0, "AnnData's file has no element '" + s.keys[k] + "'")
+        _require(back.kinds[found] == s.kinds[k], "AnnData's '" + s.keys[k] + "': kind " + back.kinds[found]
+            + ", the fixture's " + s.kinds[k])
+    for k in range(len(s.fields)):  # small-loop(the fixture's fields)
+        var j = _find(back.r.fields, s.fields[k].name)
+        _require(j >= 0, "AnnData's file has no field '" + s.fields[k].name + "'")
+        _same(s.fields[k], back.r.fields[j], "AnnData's " + s.fields[k].name)
 
 
 def _file_bytes(path: String) raises -> List[UInt8]:
