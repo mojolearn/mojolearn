@@ -335,9 +335,11 @@ comptime CAPI_DTYPE_U16_WORD = 18
 comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
-from core.dlpack_in import dlpack_describe, dlpack_free
-# lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here
-from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_function_refused
+from core.dlpack_in import dlpack_free
+# lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here;
+# lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
+from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
+from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -404,7 +406,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
-    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC4, VerifyC5, VerifyC6, VerifyC9,
+    verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC9,
     VerifyC10, VerifyC11,
     VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
@@ -412,6 +414,8 @@ from core.verify_c import (
 )
 from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a shaped verify value's descriptor flag
 from core.verify_c import VERIFY_C_VALUE_TEXT_COLUMN  # lane w663 (L2): verify sends a list of texts as a column
+# lane w691: verify hands a function lane's DLPack array in the direct form (its dtype word asserted below)
+from core.verify_c import VERIFY_C_LAYOUT_DLPACK
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -1119,10 +1123,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
             or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
-        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor described by mojolearn_dlpack_describe)
-        # as X, y or sample_weight is refused in words: an estimator reads host arrays (its GPU work is inside the core,
-        # on the library's own device) and the core never copies a device array to the host for the caller. Three bit
-        # tests per call
+        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by
+        # `_CallArrays` into the core's device record) as X, y or sample_weight is refused in words: an estimator reads
+        # host arrays (its GPU work is inside the core, on the library's own device) and the core never copies a device
+        # array to the host for the caller. Three bit tests per call
         var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
             String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
         raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
@@ -9603,7 +9607,8 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 24, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 23, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
@@ -9634,8 +9639,8 @@ def verify_publish_c_entries() raises:
     # lane w657 (task L9): a function's id by its path, for the single-cell workflow the core executes
     # (formats/single_cell_exec.mojo through core/verify_c.mojo `verify_c_function_find`)
     var function_find: VerifyC2 = _function_find_inside
-    # audit w683a: a function lane's array handed through DLPack (core/verify_types.mojo VERIFY_ARRAY_DLPACK)
-    var dlpack_describe: VerifyC4 = mojolearn_dlpack_describe
+    # (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the entry: a function lane's DLPack array goes to
+    # mojolearn_function_call in the direct form, core/verify_run.mojo `_dlpack_in`)
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9660,7 +9665,6 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=attribute_shape).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=present).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_find).bitcast[Int]()[])
-    addresses.append(UnsafePointer(to=dlpack_describe).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9685,7 +9689,6 @@ def verify_publish_c_entries() raises:
     _ = attribute_shape
     _ = present
     _ = function_find
-    _ = dlpack_describe
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
@@ -10031,13 +10034,13 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
 #| int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
 #|                                      const double *numbers, const int64_t *integers, const char *const *texts,
 #|                                      const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
-#|                                      const char *const *array_keys, const int64_t *ranks,
+#|                                      const char *const *array_keys, const void *const *arrays, const int64_t *ranks,
 #|                                      const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
 #|                                      int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
 @export
 def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
-                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
-                                 array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                                 shapes: Int, array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
                                  dst_forms: Int) abi("C") -> Int:
     """A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS (lane behind-c-a, E4;
     ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md): mojolearn_function_outputs (dst_ranks, dst_dtypes one
@@ -10045,9 +10048,32 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
     input array is answered in it (mojolearn_function_output_dtypes' rule folded in: no generated "follows" fact and no
     second call), and dst_forms[k] how the coming mojolearn_function_call takes output k (`_function_output_form`:
     MOJOLEARN_CALL_FORM_DST, _RESULT, _NONE, _SCALAR). Was every adapter's per-output allocation rule. array_dtypes may
-    be NULL (no output then follows an array: the plain sizes). One call, nothing read but the shapes and words."""
+    be NULL (no output then follows an array: the plain sizes). Lane w691 (ABI 17): `arrays`, the addresses the coming
+    call passes (mojolearn_function_call's block, in its order), so a DLPack tensor in the direct form is sized from
+    the tensor itself (its rank and extents read where it is lowered, `dlpack_lower_sizing`) and a strided
+    descriptor's element dtype is read from the descriptor (was each runtime's copy of the dtype words); arrays NULL:
+    the block's ranks, shapes and words as given. Nothing of an array's elements is read. CARE: one compare per array
+    for a block of dense arrays; nothing copied or allocated for it."""
     if dst_forms == 0:
         return _arguments("mojolearn_function_call_form: dst_forms must not be NULL")
+    var low = DLPackLowered(arrays, ranks, shapes, array_dtypes)
+    try:
+        low = dlpack_lower_sizing(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
+    except error:
+        return _refused(String(error))
+    var rc = _function_call_form_lowered(function, n, keys, kinds, numbers, integers, texts, tuples, handles,
+                                         n_arrays, array_keys, low.ranks, low.shapes, low.element_dtypes, dst_ranks,
+                                         dst_shapes, dst_dtypes, dst_forms)
+    _ = low.kept()  # the descriptions and copies read through their addresses above (AGENTS.md part 6)
+    return rc
+
+
+def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                                tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
+                                array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                dst_forms: Int) -> Int:
+    """mojolearn_function_call_form's body over the lowered block (lane w691: split out so the block's descriptions
+    outlive every reader): `array_dtypes` the words the outputs are sized by (element dtypes)."""
     var rc = mojolearn_function_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                         array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
     if rc != CAPI_OK:
@@ -10131,14 +10157,19 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # holds the process lock and that state's own lock across the whole call (`_named_state_locks`, before any value is
     # decoded); nothing for every other call (one kind compare per value)
     var state_locks = ProcessLockHold(0)
+    # lane w691 (ABI 17; was w687's refusal, `dlpack_function_refused`): a DLPack tensor in the direct form is lowered
+    # here once, as a member call's block is (`dlpack_lower_block`: one compare per array for a block with none,
+    # nothing copied); the description lives to the end of this entry (`low.kept()` below)
+    var low = DLPackLowered(arrays, ranks, shapes, dtypes)
     try:
-        dlpack_function_refused(n_arrays, array_keys, dtypes)  # lane w687: one compare per array
+        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes)
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))
     var rc = _function_call_body(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
-                                 array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
-                                 dst_dtypes, values, n_values, result)
+                                 array_keys, low.arrays, low.ranks, low.shapes, low.dtypes, n_dst, dsts, dst_ranks,
+                                 dst_shapes, dst_dtypes, values, n_values, result)
+    _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
     return rc
 
@@ -10373,18 +10404,10 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
 # existing call: a caller that never asks pays nothing.
 
 
-#| int64_t mojolearn_dlpack_describe(const void *managed, int64_t flags, int64_t *descriptor, int64_t *info);
-@export
-def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
-    """A HOST DLPack tensor described into the `mojolearn_strided` every array path reads (core/dlpack_in.mojo
-    `dlpack_describe`); info[0] the dtype word to pass. Lane w687 (ABI 17): a CUDA / ROCm tensor is refused here in
-    words: it is given to a member call as itself (MOJOLEARN_LAYOUT_DLPACK), and the device record is the core's own.
-    Borrowed: nothing copied, nothing released. Any thread."""
-    try:
-        dlpack_describe(managed, flags, descriptor, info, False)
-        return CAPI_OK
-    except error:
-        return _refused(String(error))
+# (Deleted, lane w691, ABI 17: mojolearn_dlpack_describe, the exported description of a host DLPack tensor, a second
+# way to hand one over beside the direct form; every array argument, a function's included, takes the tensor itself
+# with MOJOLEARN_LAYOUT_DLPACK, lowered at the entry: core/dlpack_in.mojo "THE DIRECT FORM". It never shipped: ABI 17
+# is unreleased.)
 
 
 #| int64_t mojolearn_dlpack_free(void *managed, int64_t flags);

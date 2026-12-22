@@ -84,16 +84,18 @@ def _device_words(device_type: Int) -> String:
             + "kDLROCMHost) and CUDA / ROCm device memory")
 
 
-def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int, device_ok: Bool = True) raises:
+def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int) raises:
     """The DLPack tensor at `managed` described into the 22 words at `dst` (module note): a `mojolearn_strided` for a
-    host tensor, a `mojolearn_device_array` for a CUDA / ROCm one. `info` (4 int64 words): [0] the dtype word to pass
-    with the descriptor (MOJOLEARN_LAYOUT_STRIDED, or MOJOLEARN_LAYOUT_DEVICE | dtype), [1] 1 when the tensor may be
-    written in place (a versioned tensor without READ_ONLY; an unversioned one: DLPack 0.x has no read-only mark),
+    host tensor, a `mojolearn_device_array` for a CUDA / ROCm one. `info` (4 int64 words): [0] the dtype word the
+    description is read with (MOJOLEARN_LAYOUT_STRIDED, or MOJOLEARN_LAYOUT_DEVICE | dtype), [1] 1 when the tensor may
+    be written in place (a versioned tensor without READ_ONLY; an unversioned one: DLPack 0.x has no read-only mark),
     [2] its rank, [3] 0. Refused in words, with nothing written: a NULL tensor, an unknown major version, a rank
     outside 0 .. 8, a NULL shape, a negative extent, an element type the core has no word for, a NULL data pointer of
-    a non-empty tensor, a device the core cannot read. Borrowed; nothing is copied, nothing is released."""
+    a non-empty tensor, a device the core cannot read. Borrowed; nothing is copied, nothing is released. Lane w691
+    (ABI 17): called only by the direct form's lowering below (`dlpack_lower_block`, `dlpack_lower_one`); the exported
+    entry mojolearn_dlpack_describe and its `device_ok` argument are gone (a function's array takes the direct form)."""
     if managed == 0 or dst == 0 or info == 0:
-        raise Error("ValueError: mojolearn_dlpack_describe: the tensor, the descriptor and info must not be NULL")
+        raise Error("ValueError: a DLPack tensor: the tensor, its description and info must not be NULL")
     var tensor = managed
     var writable = 1
     if (flags & DLPACK_VERSIONED) != 0:
@@ -129,13 +131,6 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int, device_ok: Bo
     var vendor = VENDOR_CUDA if (device_type == 2 or device_type == 13) else (VENDOR_HIP if device_type == 10 else -1)
     if not host and vendor < 0:
         raise Error("TypeError: a DLPack tensor on " + _device_words(device_type))
-    if not host and not device_ok:
-        # lane w687 (ABI 17): the exported description is the HOST form only (a function's array, which its caller
-        # sizes before the call); a device tensor goes to a member call as itself (MOJOLEARN_LAYOUT_DLPACK), where the
-        # core describes it and keeps the device record to itself
-        raise Error("TypeError: a DLPack tensor on a CUDA / ROCm device is given to a call as itself, its address "
-            + "with MOJOLEARN_LAYOUT_DLPACK where the array goes (a Program's run reads it device to device); "
-            + "mojolearn_dlpack_describe describes host tensors only")
     var words = _I64P(unsafe_from_address=dst)
     var count = 1
     var span = 1  # lane w461: the compact strides' product below (an extent 0 counted as 1)
@@ -189,6 +184,10 @@ def dlpack_describe(managed: Int, flags: Int, dst: Int, info: Int, device_ok: Bo
 # block; the description is freed when the entry returns, on every path (a Mojo value: the entry names it again after
 # its body). The caller's block is never written. No struct of the interface changes: a new value of the existing dtype
 # word. The core NEVER calls the producer's deleter (the DLPack consumer, the caller's owner object, does, once).
+# Lane w691 (ABI 17): THE ONE WAY. A function's array takes the same form (mojolearn_function_call lowers its block,
+# and its sizing call mojolearn_function_call_form, which now takes the arrays' addresses, lowers the same block to read
+# each tensor's rank and extents: `dlpack_lower_sizing`); the exported description (mojolearn_dlpack_describe, a
+# second way for host tensors) and the function refusal (`dlpack_function_refused`) are deleted.
 # CARE: one compare per array per call on the dtype word (`dlpack_lower_block`'s first pass; a block with no DLPack
 # entry is passed through as given: nothing copied, nothing allocated); the copy and the description are paid only by a
 # call that gives a DLPack tensor, once per such array, outside every loop over rows or elements.
@@ -246,15 +245,18 @@ struct DLPackLowered(Movable):
     """A call's array block as its readers see it (`dlpack_lower_block`): the caller's own addresses when no entry is a
     DLPack tensor, else this call's copies of the pointers, ranks, shape addresses and dtype words with each DLPack
     entry replaced by its description (`words`, owned here). Alive until the entry returns: the entry names it again
-    after its body."""
+    after its body (`kept`). Lane w691: `element_dtypes` the dtype words a function's outputs are SIZED by
+    (`dlpack_lower_sizing`: a strided descriptor's element dtype in place of its layout word; else `dtypes`)."""
     var arrays: Int
     var ranks: Int
     var shapes: Int
     var dtypes: Int
+    var element_dtypes: Int
     var ptr_copy: List[Int]
     var rank_copy: List[Int64]
     var shape_copy: List[Int]
     var dtype_copy: List[Int64]
+    var element_copy: List[Int64]
     var words: List[Int64]
 
     def __init__(out self, arrays: Int, ranks: Int, shapes: Int, dtypes: Int):
@@ -262,11 +264,19 @@ struct DLPackLowered(Movable):
         self.ranks = ranks
         self.shapes = shapes
         self.dtypes = dtypes
+        self.element_dtypes = dtypes
         self.ptr_copy = List[Int]()
         self.rank_copy = List[Int64]()
         self.shape_copy = List[Int]()
         self.dtype_copy = List[Int64]()
+        self.element_copy = List[Int64]()
         self.words = List[Int64]()
+
+    def kept(self) -> Int:
+        """Names the whole block after the call that read it (Mojo frees a value at its last use: every copy and
+        description stays alive to here)."""
+        return (len(self.ptr_copy) + len(self.rank_copy) + len(self.shape_copy) + len(self.dtype_copy)
+                + len(self.element_copy) + len(self.words))
 
 
 def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int) raises -> DLPackLowered:
@@ -332,21 +342,38 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
     return low^
 
 
-def dlpack_function_refused(n: Int, keys: Int, dtypes: Int) raises:
-    """A FUNCTION's array block (mojolearn_function_call / _call_form) holds no direct-form tensor: a function's outputs
-    are sized before the call from the arrays' ranks and extents (mojolearn_function_call_form takes no array address),
-    which the direct form does not state, so a DLPack array of a function goes as mojolearn_dlpack_describe's strided
-    descriptor (docs/plans/OPEN_WORK_0.9.2.md section D: the direct form in functions). Refused in words; one compare
-    per array per call."""
-    if n <= 0 or dtypes == 0:
-        return
+def dlpack_lower_sizing(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int) raises -> DLPackLowered:
+    """A FUNCTION's sizing block (mojolearn_function_call_form, lane w691: it takes the arrays' addresses as
+    mojolearn_function_call does): `dlpack_lower_block` (a DLPack tensor's rank and extents read from the tensor, as
+    the call reads them), and `element_dtypes` the words the outputs are sized by: a strided descriptor's element dtype
+    (its word 1; a lowered host tensor's too) in place of its layout word, so an output that follows an input's dtype
+    follows the elements (was each runtime's copy of the block's dtype words, "THE SIZING CALL'S DTYPE WORDS", in Go,
+    Rust, Julia, Python, R, Lean, C++ and MATLAB). CARE: ONE compare per array for a block of dense arrays (nothing
+    copied, nothing allocated); the copy of the words only for a block holding a strided, DLPack or device word."""
+    if n <= 0 or dtypes == 0 or arrays == 0:
+        return DLPackLowered(arrays, ranks, shapes, dtypes)
     var dw = _I64P(unsafe_from_address=dtypes)
+    var marked = False
     for i in range(n):  # small-loop(the call's arrays: one compare each)
         var word = Int(dw[i])
-        if word >= 0 and (word & DLPACK_LAYOUT_DLPACK) != 0:
-            raise Error("TypeError: " + _c_name(keys, i) + ": a function's array is given as the strided descriptor "
-                + "mojolearn_dlpack_describe makes of a host DLPack tensor, not as the tensor itself "
-                + "(MOJOLEARN_LAYOUT_DLPACK is taken by estimator and model calls)")
+        if word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE | ADMIT_LAYOUT_STRIDED)) != 0:
+            marked = True
+            break
+    if not marked:
+        return DLPackLowered(arrays, ranks, shapes, dtypes)
+    var low = dlpack_lower_block(n, keys, arrays, ranks, shapes, dtypes)
+    var lw = _I64P(unsafe_from_address=low.dtypes)
+    var ap = _I64P(unsafe_from_address=low.arrays)
+    low.element_copy = List[Int64](capacity=n)
+    for i in range(n):  # small-loop(the call's arrays)
+        var word = Int(lw[i])
+        var at = Int(ap[i])
+        if word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0 and at != 0:
+            low.element_copy.append(_I64P(unsafe_from_address=at)[1])  # the descriptor's element dtype
+        else:
+            low.element_copy.append(lw[i])
+    low.element_dtypes = Int(low.element_copy.unsafe_ptr())
+    return low^
 
 
 struct DLPackOne(Movable):

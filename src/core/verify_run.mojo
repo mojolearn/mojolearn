@@ -253,7 +253,7 @@ from core.verify_types import VERIFY_ARRAY_CSR, VERIFY_CSR_HEAD, VERIFY_FLAG_ACT
 from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CSR in the parts form
 # audit w683a: a function lane's array handed through DLPack (`_dlpack_in`)
 from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD
-from core.verify_c import verify_c_dlpack_describe
+from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the direct form
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
 from core.verify_types import VERIFY_REF_LANE  # lane fault-arms: a call value naming the lane's own state
@@ -1612,14 +1612,15 @@ def _bump_dlpack(mut bytes: List[UInt8], bump: Int) -> Bool:
     return True
 
 
-def _dlpack_in(a: VerifyArray, mut desc: List[Int64]) raises -> Int64:
+def _dlpack_in(a: VerifyArray) raises -> List[Int64]:
     """Audit w683a (core/verify_types.mojo VERIFY_ARRAY_DLPACK): array `a` handed THROUGH DLPACK, as a framework's host
-    tensor arrives: a DLManagedTensor (DLPack 0.x, the "dltensor" layout: data the bytes' address, device kDLCPU 0,
+    tensor arrives: a DLManagedTensor (DLPack 0.x, the "dltensor" layout: data the bytes' address, device kDLCPU 1,
     ndim, dtype {code, bits, lanes 1}, shape `a.shape`, strides NULL (C order), byte_offset VERIFY_DLPACK_HEAD, no
-    manager and no deleter: the lane owns the bytes) described by mojolearn_dlpack_describe into the 22 words of `desc`
-    (a `mojolearn_strided` over the elements in place); answers info[0], the dtype word to pass with it
-    (MOJOLEARN_LAYOUT_STRIDED). The caller keeps `a` alive and unmoved while a call reads the descriptor. Once per such
-    array per call."""
+    manager and no deleter: the lane owns the bytes), answered as its eight words. Lane w691 (ABI 17, the direct form):
+    the caller puts the tensor's address where the array goes with VERIFY_C_LAYOUT_DLPACK as its dtype word (rank 0,
+    shape NULL: the tensor states them) and mojolearn_function_call's entry describes it (core/dlpack_in.mojo
+    `dlpack_lower_block`; was described here through mojolearn_dlpack_describe, which left the header). The caller keeps
+    `a` and the answer alive and unmoved while the call reads them. Once per such array per call."""
     var dtype = _dlpack_element(a.bytes)
     var code = -1
     var bits = 0
@@ -1642,13 +1643,7 @@ def _dlpack_in(a: VerifyArray, mut desc: List[Int64]) raises -> Int64:
     managed[2] = Int64(rank + (code << 32) + (bits << 40) + (1 << 48))  # ndim @16, code @20, bits @21, lanes 1 @22
     managed[3] = Int64(Int(a.shape.unsafe_ptr()) if rank > 0 else 0)  # shape (int64 extents)
     managed[5] = Int64(VERIFY_DLPACK_HEAD)  # byte_offset: the elements follow the header word
-    var info = List[Int64](length=4, fill=Int64(0))
-    verify_c_dlpack_describe(Int(managed.unsafe_ptr()), 0, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
-    _ = len(managed)  # read through its address by the call (AGENTS.md part 6)
-    _ = len(a.shape)
-    var word = info[0]
-    _ = len(info)
-    return word
+    return managed^
 
 
 def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
@@ -4912,15 +4907,14 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
             continue
         if arrays[k].dtype == VERIFY_ARRAY_DLPACK:
             # audit w683a: an array handed through DLPack (`_dlpack_in`: the kDLCPU managed tensor over the lane's
-            # bytes, described by mojolearn_dlpack_describe), its descriptor and dtype word as a caller passes them;
-            # the same values as the plain form, so the same digest (the lane's same_as)
-            var desc = List[Int64](length=22, fill=Int64(0))  # capi MOJOLEARN_STRIDED_WORDS
-            var word = _dlpack_in(arrays[k], desc)
-            block.descs.append(desc^)
+            # bytes). Lane w691 (ABI 17): IN THE DIRECT FORM, as a caller passes a framework's tensor: the tensor's
+            # address where the array goes, VERIFY_C_LAYOUT_DLPACK its dtype word, rank 0 and shape NULL (the entry
+            # reads them from the tensor); the same values as the plain form, so the same digest (the lane's same_as)
+            block.descs.append(_dlpack_in(arrays[k]))  # (kept in the block: alive past the call)
             block.ptrs.append(Int(block.descs[len(block.descs) - 1].unsafe_ptr()))
-            block.ranks.append(Int64(len(arrays[k].shape)))
-            block.shapes.append(Int(arrays[k].shape.unsafe_ptr()) if len(arrays[k].shape) > 0 else 0)
-            block.dtypes.append(word)
+            block.ranks.append(Int64(0))
+            block.shapes.append(0)
+            block.dtypes.append(Int64(VERIFY_C_LAYOUT_DLPACK))
             continue
         block.ptrs.append(Int(arrays[k].bytes.unsafe_ptr()))
         block.ranks.append(Int64(len(arrays[k].shape)))

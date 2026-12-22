@@ -224,9 +224,10 @@ comptime VERIFY_ARRAY_CSR_PARTS = -10
 comptime VERIFY_CSR_HEAD = 24
 #: audit w683a (task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md: the DLPack entry judged on every
 #: column): a function lane's dense array handed THROUGH DLPACK, as a framework's host tensor arrives (a kDLCPU
-#: DLManagedTensor described by capi mojolearn_dlpack_describe, its descriptor passed with info[0] as the dtype word;
-#: core/verify_run.mojo `_dlpack_in`). `shape` its extents; `bytes` hold one little-endian int64 word, the elements'
-#: MEMBER dtype, then the row-major elements; the tensor's data is the bytes' address and its byte_offset
+#: DLManagedTensor given to mojolearn_function_call in the direct form, its address with MOJOLEARN_LAYOUT_DLPACK, and
+#: described by the call's entry, capi `dlpack_lower_block`; lane w691, was described first through the deleted
+#: mojolearn_dlpack_describe; core/verify_run.mojo `_dlpack_in`). `shape` its extents; `bytes` hold one little-endian
+#: int64 word, the elements' MEMBER dtype, then the row-major elements; the tensor's data is the bytes' address and its byte_offset
 #: VERIFY_DLPACK_HEAD, so a reader that drops the byte offset reads the header as the first element (the fault arm
 #: coverage-dlpack-byte-offset-dropped). The generator's "dlpack": true (tools/ops/gen_verify_table.py `array_line`)
 comptime VERIFY_ARRAY_DLPACK = -11

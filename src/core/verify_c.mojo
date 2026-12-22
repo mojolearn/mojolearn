@@ -18,8 +18,10 @@ get_params reads), mojolearn_estimator_attribute (a TEXT attribute a lane's valu
 mojolearn_state_load (the saved state's round trip of a class with no model file) and (2026-12-15)
 mojolearn_estimator_attribute_shape_n (a fit-only lane's fitted attributes' run-time shapes: descriptors only),
 mojolearn_estimator_present (core/estimator_form.mojo), (lane w657, 2026-12-23) mojolearn_function_find (the
-single-cell workflow's function steps, formats/single_cell_exec.mojo) and (audit w683a) mojolearn_dlpack_describe (a
-function lane's array handed through DLPack, core/verify_types.mojo VERIFY_ARRAY_DLPACK).
+single-cell workflow's function steps, formats/single_cell_exec.mojo). (Lane w691: audit w683a's 24th entry,
+mojolearn_dlpack_describe, left with the export: a function lane's array handed through DLPack goes to
+mojolearn_function_call AS THE TENSOR ITSELF, VERIFY_C_LAYOUT_DLPACK in its dtype word, lowered by the call's entry:
+core/verify_types.mojo VERIFY_ARRAY_DLPACK, core/verify_run.mojo `_dlpack_in`.)
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -71,7 +73,7 @@ from core.member_schema_types import (
 )
 from core.last_error import last_error_get
 from core.column_forward import (
-    column_call2, column_call3, column_call4, column_call5, column_call6, column_call9, column_call10, column_call11,
+    column_call2, column_call3, column_call5, column_call6, column_call9, column_call10, column_call11,
     column_call23, column_call27, column_call36,
 )
 
@@ -82,7 +84,6 @@ comptime _WORDS = "mojolearn core verify: "
 comptime VerifyC1 = def(Int) thin abi("C") -> Int
 comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
 comptime VerifyC3 = def(Int, Int, Int) thin abi("C") -> Int
-comptime VerifyC4 = def(Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
@@ -131,10 +132,8 @@ comptime VERIFY_C_PRESENT = 21  # mojolearn_estimator_present (VerifyC3)
 # (formats/single_cell_exec.mojo calls the workflow's functions, neighbors_graph, spatial_autocorr, ..., from inside a
 # unit, which compiles no function table: the id is the FRONT's answer, as every caller finds it)
 comptime VERIFY_C_FUNCTION_FIND = 22  # mojolearn_function_find (VerifyC2)
-# audit w683a (task L3): a function lane's array handed through DLPack, as a framework's host tensor arrives
-# (core/verify_types.mojo VERIFY_ARRAY_DLPACK; core/verify_run.mojo `_dlpack_in`)
-comptime VERIFY_C_DLPACK_DESCRIBE = 23  # mojolearn_dlpack_describe (VerifyC4)
-comptime VERIFY_C_ENTRIES = 24
+# (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the export; the slot's name moves to V5 below)
+comptime VERIFY_C_ENTRIES = 23
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -149,6 +148,9 @@ comptime VERIFY_C_VALUE_BOOLS = 128  # CAPI_VALUE_BOOLS
 #: lane w560-array-params: or-ed into an ARRAY / INTEGERS kind, tuples[i] is a `mojolearn_strided` descriptor (a shaped
 #: verify value: core/verify_decode.mojo `_shaped_value`)
 comptime VERIFY_C_VALUE_STRIDED = 64  # CAPI_VALUE_STRIDED
+#: lane w691: MOJOLEARN_LAYOUT_DLPACK, an array's dtype word when its address is a DLPack managed tensor (the direct form;
+#: core/dlpack_in.mojo DLPACK_LAYOUT_DLPACK), a function lane's VERIFY_ARRAY_DLPACK array
+comptime VERIFY_C_LAYOUT_DLPACK = 32768
 #: the descriptor's words (capi/mojolearn_core.h `mojolearn_strided`: data, dtype, rank, unit, flags, count, eight
 #: extents, eight byte strides)
 comptime _STRIDED_WORDS = 22
@@ -176,15 +178,16 @@ struct VerifyCEntries(Defaultable, Movable):
 
 # (the trailing V2, 2026-12-15: the table holds 21 entries; a build of 20 keeps its own slot, never this one. The
 # trailing V3, lane w657 2026-12-23: 23 entries, mojolearn_function_find added; a build of 22 keeps its V2 slot. The
-# trailing V4, audit w683a: 24 entries, mojolearn_dlpack_describe added; a build of 23 keeps its V3 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V4", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V4", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V4", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V4", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V4", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V4", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V4", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V4", 1]
+# trailing V4, audit w683a: 24 entries, mojolearn_dlpack_describe added; a build of 23 keeps its V3 slot. The trailing
+# V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V5", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V5", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V5", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V5", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V5", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V5", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V5", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V5", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1159,9 +1162,5 @@ def verify_c_function_find(name: String) raises -> Int:
     return id
 
 
-def verify_c_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) raises:
-    """Audit w683a: the DLPack tensor at `managed` described into the 22 words at `descriptor` and the four `info`
-    words through mojolearn_dlpack_describe, as a caller describes a framework's tensor (core/verify_run.mojo
-    `_dlpack_in`: a function lane's VERIFY_ARRAY_DLPACK array). The caller keeps the tensor, its shape and the two
-    word blocks alive across the call. Refused in the caller's words. Once per such array per call."""
-    _check(column_call4(_entry(VERIFY_C_DLPACK_DESCRIBE), managed, flags, descriptor, info))
+# (Deleted, lane w691: `verify_c_dlpack_describe`, the wrapper of mojolearn_dlpack_describe, which left the header: a
+# function lane's DLPack array goes to `verify_c_function_call` in the direct form, VERIFY_C_LAYOUT_DLPACK.)
