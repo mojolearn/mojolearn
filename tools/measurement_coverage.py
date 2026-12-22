@@ -518,6 +518,9 @@ API_NOT_MEASURED = (
     ("mojolearn.resident_*", "the caller-held device scope's open / close / stats: handles, no compute of their own; "
                              "its effect shows in the estimators' rows run inside a scope"),
     ("mojolearn.array_astype", "a host dtype conversion of an Array; the board never times a CPU route (AGENTS.md)"),
+    # lane w682a: torch.nn.init's functions (core/schema/functions/nn_init.json, training/nn_init_run.mojo)
+    ("mojolearn.nn.init.*", "parameter initialisation, once per tensor before training: one draw of the Generator's "
+     "stream (the body Generator.uniform / normal runs), a fill, or one small QR; no algorithm to race"),
     ("mojolearn.array_reduce", "a host reduction of an Array (min / max / sum / argmax); the board never times a "
                                "CPU route (AGENTS.md)"),
     # lane w530-t20 (2026-12-22): numpy's plain-array order statistics and running sums, the plain-array forms of the
