@@ -10197,9 +10197,11 @@ def _verify_refs(target, refs, n_made, where):
             # (audit w509a: a names that is no list, None or a text, was read by list(names) below and crashed)
             problem(where, "%s's names are one nonempty text per make" % name)
             continue
-        if is_list != (p.get("type") == "estimator_list"):
-            problem(where, "%s takes %s" % (name, "a list of handles" if p.get("type") == "estimator_list"
-                                            else "one handle"))
+        # lane w640b (w640's doubt): a hook whose value types name estimator_list (Sequential(*layers)'s `layers`,
+        # value "estimator_list|None") takes a list of handles as an estimator_list param does
+        takes_list = p.get("type") == "estimator_list" or "estimator_list" in str(p.get("value", "")).split("|")
+        if is_list != takes_list:
+            problem(where, "%s takes %s" % (name, "a list of handles" if takes_list else "one handle"))
             continue
         out.append({"param": name, "list": is_list, "makes": list(makes), "names": list(names)})
     return out
