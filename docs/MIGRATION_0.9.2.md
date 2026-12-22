@@ -81,3 +81,15 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
 | `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
+
+## Image processing
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `image.zoom`, `image.map_coordinates`, `image.spline_filter`, `image.spline_filter1d` | `ndimage.zoom`, `ndimage.map_coordinates`, `ndimage.spline_filter`, `ndimage.spline_filter1d` (SciPy's module), same arguments | Call the `ndimage` names |
+| `medimg.affine_transform`, `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` | the same names in `ndimage` | Call the `ndimage` names |
+| the binary functions returned uint8 0 / 1 (`~mask` gave 254 / 255) | a bool array, as SciPy | Drop any `.astype(bool)`; `~mask` is now the complement |
+| the binary functions refused a bool input | bool input taken | Nothing |
+| the binary functions had no `axes` | `axes=None` keyword-only; any other value refused in words | Nothing |
+| the interpolation functions answered float32 for every input | a float64 input answers float64 (computed in float32, widened) | Nothing; cast if float32 is wanted |
+| no `ndimage.label` | SciPy's `ndimage.label(input, structure=None, output=None)` returning `(labeled, num_features)`, labeled int32, every non-zero neighbour joined; `medimg.label` (scikit-image's) stays | Nothing |

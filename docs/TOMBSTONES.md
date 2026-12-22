@@ -27647,3 +27647,19 @@ each marker now live. Nothing here was deleted or rewritten.
   its SciPy module, no alias kept): SciPy's expm_multiply is scipy.sparse.linalg's.
 - Verify: the function's own test is keyed by the new path (sparse.linalg.expm_multiply); identity.fn-pkpd-expm-multiply
   keeps its name. Bits: none move (the same body). Recoverable at: `6e3cb34ef2`. No patch: not an experiment.
+
+## PUBLIC PATHS moved to SciPy's module: ten functions to ndimage (2026-12-23, lane w641)
+
+- What they were: `mojolearn.image.zoom`, `map_coordinates`, `spline_filter`, `spline_filter1d`
+  (core/schema/functions/image.json) and `mojolearn.medimg.affine_transform`, `binary_fill_holes`, `binary_erosion`,
+  `binary_dilation`, `binary_opening`, `binary_closing` (core/schema/functions/medimg.json). They are now
+  `mojolearn.ndimage.*` (core/schema/functions/ndimage.json), on the same entries and operations (image table
+  operations 2-5, medimg table operations 18 and 10-14). No alias.
+- Why: task T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md, decision 21 (module placements: move, no alias):
+  they have SciPy's signatures, not scikit-image's or MONAI's. With the move: the binary results are bool (were uint8
+  0 / 1, whose ~ is 254 / 255), `axes` is keyword-only (None only, refused in words), bool inputs are taken, and the
+  interpolation answers a float64 input in float64. `ndimage.label` (SciPy's form) was added on medimg.label's body;
+  `medimg.label` stays.
+- Verify: the functions' own tests are keyed by the new paths; the G7 lanes keep their names
+  (identity.fn-medimg-regions.*, identity.fn-medimg-registration.affine-*). Bits: the binary outputs' digests change
+  (their dtype); the values do not. Recoverable at: `6e3cb34ef2`. No patch: not an experiment.

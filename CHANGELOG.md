@@ -291,6 +291,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`optimize.isotonic_regression`.** SciPy's form of isotonic regression (fit, pools and pool weights), on the same
   body as `isotonic.isotonic_regression`.
 
+### Image processing
+
+- **`ndimage`, SciPy's module.** `zoom`, `map_coordinates`, `spline_filter`, `spline_filter1d` (from `image`) and
+  `affine_transform`, `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` (from
+  `medimg`) moved to `ndimage`, with SciPy's signatures; the old names are gone. The binary functions answer bool
+  arrays and take bool inputs, the interpolation answers a float64 input in float64, and `ndimage.label` is SciPy's
+  labelling (`medimg.label`, scikit-image's, stays).
+
 ### Several GPUs
 
 - **`devices` is a parameter of the estimator.** The estimators the `parallel_classical`, `parallel_ensemble`,
