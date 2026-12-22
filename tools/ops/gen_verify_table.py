@@ -793,9 +793,12 @@ def safetensors_bytes(spec):
         header.append('"%s":{"dtype":"F32","shape":[%s],"data_offsets":[%d,%d]}' % (
             name, ",".join(str(int(e)) for e in shape), at, at + len(raw)))
         if first < 0 and len(shape) >= 2:
-            # the first weight whose value is not 0: its low byte moves one ULP
-            nonzero = next((k for k, v in enumerate(values) if v != 0.0), 0)
-            first = at + 4 * nonzero
+            # the first weight whose value is not 0: its low byte moves one ULP. Audit w692a: a tensor of zeros only
+            # (rule "zero") has none (+1 on a zero word is a subnormal a flush-to-zero device reads as 0), so the
+            # next tensor's is taken; a file of zeros only has no tamper byte (-1: the lane's marked call takes it)
+            nonzero = next((k for k, v in enumerate(values) if v != 0.0), -1)
+            if nonzero >= 0:
+                first = at + 4 * nonzero
         at += len(raw)
         data += raw
     text = ("{" + ",".join(header) + "}").encode("utf-8")
