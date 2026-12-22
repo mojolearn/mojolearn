@@ -1,0 +1,364 @@
+diff --git a/src/core/schema/nn_generator.json b/src/core/schema/nn_generator.json
+--- a/src/core/schema/nn_generator.json
++++ b/src/core/schema/nn_generator.json
+@@ -42,8 +42,49 @@
+          "outputs": [
+            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws (Box-Muller), row-major."},
+            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
++         ]},
++        {"name": "kaiming_uniform", "doc": "He (Kaiming) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = sqrt(6 / ((1 + a^2) * fan_in)), as PyTorch's kaiming_uniform_ with leaky-ReLU slope `a` (None: sqrt(5), giving 1 / sqrt(fan_in)). Uses the next stream of the generator.", "op": "TRANSFORM", "query": 2, "inputs": [], "python_positional": ["shape", "fan_in", "a"],
++         "params": [
++           {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
++           {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in of the layer."},
++           {"name": "a", "type": "number", "default": null, "pack": {"option": 1}, "none_flag_word": 2, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Negative slope; None means sqrt(5) (the bound 1 / sqrt(fan_in))."}
++         ],
++         "outputs": [
++           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
++           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
++         ]},
++        {"name": "xavier_uniform", "doc": "Glorot (Xavier) uniform initial weights: a float32 array of `shape` drawn uniformly from [-bound, bound) with bound = gain * sqrt(6 / (fan_in + fan_out)). Uses the next stream of the generator.", "op": "TRANSFORM", "query": 3, "inputs": [], "python_positional": ["shape", "fan_in", "fan_out", "gain"],
++         "params": [
++           {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
++           {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
++           {"name": "fan_out", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-out."},
++           {"name": "gain", "type": "number", "default": 1.0, "pack": {"option": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Gain: the bound is gain * sqrt(6 / (fan_in + fan_out))."}
++         ],
++         "outputs": [
++           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
++           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
++         ]},
++        {"name": "kaiming_normal", "doc": "He (Kaiming) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain / sqrt(fan_in) (gain None: sqrt(2)). Uses the next stream of the generator.", "op": "TRANSFORM", "query": 4, "inputs": [], "python_positional": ["shape", "fan_in", "gain"],
++         "params": [
++           {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
++           {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
++           {"name": "gain", "type": "number", "default": null, "pack": {"option": 1}, "none_flag_word": 2, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""], "stage": "call", "value": "float|None", "doc": "Gain; None means sqrt(2): the deviation is gain / sqrt(fan_in)."}
++         ],
++         "outputs": [
++           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
++           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
++         ]},
++        {"name": "xavier_normal", "doc": "Glorot (Xavier) normal initial weights: a float32 array of `shape` drawn from a normal distribution with mean 0 and standard deviation gain * sqrt(2 / (fan_in + fan_out)). Uses the next stream of the generator.", "op": "TRANSFORM", "query": 5, "inputs": [], "python_positional": ["shape", "fan_in", "fan_out", "gain"],
++         "params": [
++           {"name": "shape", "type": "int_list", "default": null, "required": true, "pack": {"count_tail": 3}, "scalar_as_list": "int", "kind_texts": ["", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: shape is an int or a tuple of ints, got {repr}", "TypeError: 'NoneType' object is not iterable", "", ""], "element_text": "TypeError: 'float' object cannot be interpreted as an integer", "stage": "call", "value": "int|tuple", "doc": "Output shape."},
++           {"name": "fan_in", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 0}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-in."},
++           {"name": "fan_out", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"option": 1}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "call", "value": "int", "doc": "Fan-out."},
++           {"name": "gain", "type": "number", "default": 1.0, "pack": {"option": 2}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Gain: the deviation is gain * sqrt(2 / (fan_in + fan_out))."}
+          ],
+-         "note": "lane w682 (No duplicates, kept with its reason): uniform and normal make a NEW array of `shape` (torch's torch.rand / torch.randn with generator=), a different input form from mojolearn.nn.init's uniform_ / normal_, which write a given array; both run the one draw (training/generator_draw_run.mojo generator_draw_run, the same stream). The four initializer methods kaiming_uniform, xavier_uniform, kaiming_normal and xavier_normal (queries 2 .. 5) were second names of nn.init's functions and are deleted (docs/TOMBSTONES.md W682_GENERATOR_INITIALIZER_METHODS)."},
++         "outputs": [
++           {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "The draws, row-major."},
++           {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "The output's dimensions."}
++         ]},
+         {"name": "dropout", "doc": "Inverted dropout of `x` (any shape): each element is dropped with probability `p` and the kept ones are scaled by 1 / (1 - p). The mask comes from stream `stream` (None: the generator's next stream) starting at element `offset`. Returns `(y, key)`: `y` float32 in x's shape and `key`, the dict {'seed', 'stream', 'offset', 'p', 'scale'} that `dropout_backward` needs to apply the same mask.", "op": "TRANSFORM", "query": 6, "inputs": ["X:F32[n,d]"], "input_names": {"X": "x"}, "python_positional": ["p", "offset", "stream"], "x_lead_rows": true, "answer_pair": {"first": "values", "dict": ["seed", "stream", "p", "scale", "offset"]},
+          "params": [
+            {"name": "p", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "call", "value": "float", "doc": "Drop probability in [0, 1)."},
+diff --git a/src/training/generator_draw_run.mojo b/src/training/generator_draw_run.mojo
+--- a/src/training/generator_draw_run.mojo
++++ b/src/training/generator_draw_run.mojo
+@@ -13,11 +13,10 @@ former `neural_rng` Python entry of the same image unpacked from two lists,
+ in the same neural context, so the stream is the same function of
+ (seed, stream, element index) it was.
+
+-The initializer scalars (mojolearn.nn.init's gain, fans and bounds, lane
+-w682) are IEEE binary64 with +, *, / and the hardware square root (correctly
+-rounded, as `packaging/portable_math` `mojolearn_sqrt` is on both wheel
+-baselines). The one product that feeds an add is pinned so no build
+-contracts it: the bound is the value the binary64 sequence gives.
++The initializer scalars are IEEE binary64 with +, *, / and the hardware
++square root (correctly rounded, as `packaging/portable_math` `mojolearn_sqrt`
++is on both wheel baselines). The one product that feeds an add is pinned so
++no build contracts it: the bound is the value the binary64 sequence gives.
+
+ Nothing here loops over values: a draw is one launch whose kernel is parallel
+ over elements (`core/philox_neural.mojo`), so there is nothing to split.
+@@ -106,93 +105,25 @@ def generator_div(numerator: Float64, denominator: Float64) raises -> Float64:
+     return numerator / denominator
+
+
+-# THE INITIALIZER SCALARS OF mojolearn.nn.init (lane w682, 2026-12-22; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task
+-# I): torch 2.14.1 torch/nn/init.py (read, never run) `calculate_gain`, `_calculate_fan_in_and_fan_out`,
+-# `_calculate_correct_fan`, and the std / bound of `xavier_*_` and `kaiming_*_`, in torch's order of operations, in
+-# binary64. Each is computed ONCE per nn.init call, before its one draw (training/nn_init_run.mojo); nothing here loops
+-# over values. Lane w682 (finding 2): the Generator's own initializer methods (kaiming_uniform with a=None meaning
+-# sqrt(5), xavier_uniform, kaiming_normal, xavier_normal) were second public names of these draws and are deleted
+-# (docs/TOMBSTONES.md W682_GENERATOR_INITIALIZER_METHODS); their None defaults (a = sqrt 5, gain = sqrt 2) are gone
+-# from these bodies, which now take the gain as torch's functions compute it. BITS CHANGE for the xavier scale (sqrt(3)
+-# times the deviation, torch's order, was gain * sqrt(6 / fan)) on every column together.
+-
+-#: `calculate_gain`'s nonlinearity codes (core/schema/functions/nn_init.json "nonlinearity" spellings, in torch's
+-#: list order): the linear and convolution functions and 'sigmoid' have gain 1.
+-comptime GENERATOR_NL_LINEAR = 0
+-comptime GENERATOR_NL_CONV1D = 1
+-comptime GENERATOR_NL_CONV2D = 2
+-comptime GENERATOR_NL_CONV3D = 3
+-comptime GENERATOR_NL_CONV_TRANSPOSE1D = 4
+-comptime GENERATOR_NL_CONV_TRANSPOSE2D = 5
+-comptime GENERATOR_NL_CONV_TRANSPOSE3D = 6
+-comptime GENERATOR_NL_SIGMOID = 7
+-comptime GENERATOR_NL_TANH = 8
+-comptime GENERATOR_NL_RELU = 9
+-comptime GENERATOR_NL_LEAKY_RELU = 10
+-comptime GENERATOR_NL_SELU = 11
+-#: `_calculate_correct_fan`'s modes (the schema's "mode" spellings, folded to lower case as torch's mode.lower())
+-comptime GENERATOR_FAN_IN = 0
+-comptime GENERATOR_FAN_OUT = 1
+-
+-
+-def generator_gain(nonlinearity: Int, has_param: Bool, param: Float64) raises -> Float64:
+-    """torch.nn.init.calculate_gain(nonlinearity, param): 1 for the linear and convolution functions and 'sigmoid',
+-    5 / 3 for 'tanh', sqrt(2) for 'relu', sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param,
+-    0.01 when no param is given), 3 / 4 for 'selu'. `param` is read by 'leaky_relu' only, as torch reads it (the schema
+-    refused a value that is no number in torch's words). Once per call."""
+-    if nonlinearity >= GENERATOR_NL_LINEAR and nonlinearity <= GENERATOR_NL_SIGMOID:
+-        return 1.0
+-    if nonlinearity == GENERATOR_NL_TANH:
+-        return generator_div(5.0, 3.0)
+-    if nonlinearity == GENERATOR_NL_RELU:
+-        return generator_sqrt(2.0)
+-    if nonlinearity == GENERATOR_NL_LEAKY_RELU:
+-        var slope = param if has_param else 0.01
+-        var square = pinned_mul_f64(slope, slope)
+-        return generator_sqrt(generator_div(2.0, Float64(1.0) + square))
+-    if nonlinearity == GENERATOR_NL_SELU:
+-        return generator_div(3.0, 4.0)
+-    raise Error("ValueError: Unsupported nonlinearity code " + String(nonlinearity))
+-
+-
+-def generator_fans(dims: List[Int], mut fan_in: Int, mut fan_out: Int) raises:
+-    """torch's `_calculate_fan_in_and_fan_out`: fan_in = size(1) times the receptive field (the product of the sizes
+-    past the second), fan_out = size(0) times it; refused for fewer than two dimensions in torch's words."""
+-    if len(dims) < 2:
+-        raise Error("ValueError: Fan in and fan out can not be computed for tensor with fewer than 2 dimensions")
+-    var receptive = 1
+-    for k in range(2, len(dims)):  # small-loop(the tensor's axes past the second: at most 6)
+-        receptive *= dims[k]
+-    fan_in = dims[1] * receptive
+-    fan_out = dims[0] * receptive
+-
+-
+-def generator_correct_fan(dims: List[Int], mode: Int) raises -> Int:
+-    """torch's `_calculate_correct_fan`: fan_in for 'fan_in', fan_out for 'fan_out' (any other spelling was refused by
+-    the schema in torch's words, "Mode ... not supported, please use one of ['fan_in', 'fan_out']")."""
+-    var fan_in = 0
+-    var fan_out = 0
+-    generator_fans(dims, fan_in, fan_out)
+-    return fan_in if mode == GENERATOR_FAN_IN else fan_out
+-
+-
+-def generator_kaiming_normal_std(gain: Float64, fan: Float64) raises -> Float64:
+-    """kaiming's deviation, torch's `std = gain / math.sqrt(fan)` (kaiming_normal_ draws N(0, std))."""
+-    return generator_div(gain, generator_sqrt(fan))
+-
+-
+-def generator_kaiming_uniform_bound(gain: Float64, fan: Float64) raises -> Float64:
+-    """kaiming_uniform_'s bound, torch's `bound = math.sqrt(3.0) * std` with std = gain / sqrt(fan)."""
+-    return generator_sqrt(3.0) * generator_kaiming_normal_std(gain, fan)
++def generator_kaiming_uniform_bound(has_slope: Bool, slope: Float64, fan_in: Float64) raises -> Float64:
++    """sqrt(2 / (1 + a^2)) * sqrt(3 / fan_in); a is sqrt(5) without a slope."""
++    var a = slope if has_slope else generator_sqrt(5.0)
++    var square = pinned_mul_f64(a, a)
++    var gain = generator_sqrt(generator_div(2.0, Float64(1.0) + square))
++    return gain * generator_sqrt(generator_div(3.0, fan_in))
+
+
+ def generator_xavier_scale(uniform: Bool, gain: Float64, fan: Float64) raises -> Float64:
+-    """xavier's deviation, torch's `std = gain * math.sqrt(2.0 / float(fan_in + fan_out))` (xavier_normal_), and
+-    for the uniform bound `math.sqrt(3.0) * std` (xavier_uniform_); fan is fan_in + fan_out."""
+-    var deviation = gain * generator_sqrt(generator_div(2.0, fan))
+-    if uniform:
+-        return generator_sqrt(3.0) * deviation
+-    return deviation
++    """gain * sqrt(6 / fan) for the uniform bound, gain * sqrt(2 / fan) for
++    the normal deviation; fan is fan_in + fan_out."""
++    var ratio = generator_div(6.0 if uniform else 2.0, fan)
++    return gain * generator_sqrt(ratio)
++
++
++def generator_kaiming_normal_std(has_gain: Bool, gain: Float64, fan_in: Float64) raises -> Float64:
++    """gain / sqrt(fan_in); gain is sqrt(2) when none is given."""
++    var numerator = gain if has_gain else generator_sqrt(2.0)
++    return generator_div(numerator, generator_sqrt(fan_in))
+
+
+ def generator_uniform_span(low: Float32, high: Float32) raises -> Float32:
+diff --git a/src/training/generator_member.mojo b/src/training/generator_member.mojo
+--- a/src/training/generator_member.mojo
++++ b/src/training/generator_member.mojo
+@@ -7,24 +7,17 @@
+ ONE BODY. Every draw is ONE call of neural primitive operation 6 (core/generator_draw_run.mojo `generator_draw_run`,
+ the RUN the Python door calls: bindings/generator_draw_native_door.mojo `_generator_emit`) on this library's column's
+ primitive table (training/host/native_primitive_dispatch.mojo `host_primitive_v1` on the CPU column,
+-training/native_primitive_dispatch.mojo `native_primitive_v1` on a GPU column: `generator_primitive_entry`), so a C
+-state and a Python Generator of the same seed and calls draw the same bits on the same column; the stream rule
+-`generator_stream_next`, the refusals the door's words in the door's order. mojolearn.nn.init's functions draw from a
+-Generator given as their `generator` through `generator_take_streams` (training/nn_init_run.mojo, lane w682): the same
+-streams, consumed as the methods consume them.
+-
+-TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+-78c071942e: the methods kaiming_uniform (2), xavier_uniform (3), kaiming_normal (4) and xavier_normal (5), second public
+-names of mojolearn.nn.init's kaiming_uniform_ / xavier_uniform_ / kaiming_normal_ / xavier_normal_ (whose a=None meant
+-sqrt(5) where torch's default is 0: PYTORCH_ALIGNMENT finding 2). Restore: experiments/removed/
+-W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
++training/native_primitive_dispatch.mojo `native_primitive_v1` on a GPU column), so a C state and a Python Generator of
++the same seed and calls draw the same bits on the same column; the initializers' bounds are the same binary64 RUN
++(`generator_kaiming_uniform_bound`, `generator_xavier_scale`, `generator_kaiming_normal_std`), the stream rule
++`generator_stream_next`, the refusals the door's words in the door's order.
+
+ NEW WORDS: [0] kind 0, [1] [2] seed (low, high 32 bits: randstreams/stream_schema.mojo `rs_seed_hook`, a seed in
+ [2**63, 2**64) given as its decimal text). The state holds the door's fields: seed and the next-stream counter.
+
+ METHODS: op TRANSFORM with a query (`flags` = query + 1), keywords in the call's option words (the schema packs them as
+ GEN_O_* below), the outputs a RESULT (export blocks):
+-  0 uniform  1 normal  (2 .. 5 the initializers: deleted, the module's TOMBSTONE)
++  0 uniform  1 normal  2 kaiming_uniform  3 xavier_uniform  4 kaiming_normal  5 xavier_normal
+       -> values (FAMILY, float32 1 x n), shape (FAMILY+1, int64)
+   6 dropout(x, p, offset, stream) (X: x, any shape given as rows x cols)
+       -> values, shape, and the key: seed (FAMILY+2, int64 bits), stream (+3), offset (+4), p (+5, float64),
+@@ -58,11 +51,10 @@ from core.entry_table import EntryRef, entry_ref_word
+ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+ from training.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
+ from training.generator_draw_run import (
+-    GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_uniform_span, generator_dropout_scale,
++    GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_kaiming_uniform_bound,
++    generator_xavier_scale, generator_kaiming_normal_std, generator_uniform_span, generator_dropout_scale,
+     GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD, generator_index_check,
+ )
+-from core.member_state_entry import member_state_find
+-from core.member_families import MEMBER_FAMILY_NN_GENERATOR
+ from training.generator_schema import gen_state_check
+ from training.host.native_primitive_dispatch import host_primitive_v1
+ from training.native_primitive_dispatch import native_primitive_v1
+@@ -95,10 +87,10 @@ comptime GEN_WORDS = 3
+ # ---- queries (the C call's flags = query + 1)
+ comptime GEN_Q_UNIFORM = 0
+ comptime GEN_Q_NORMAL = 1
+-# TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+-# 78c071942e: queries 2 kaiming_uniform, 3 xavier_uniform, 4 kaiming_normal, 5 xavier_normal (mojolearn.nn.init's
+-# functions are the one public form).
+-# Restore: git apply experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
++comptime GEN_Q_KAIMING_UNIFORM = 2
++comptime GEN_Q_XAVIER_UNIFORM = 3
++comptime GEN_Q_KAIMING_NORMAL = 4
++comptime GEN_Q_XAVIER_NORMAL = 5
+ comptime GEN_Q_DROPOUT = 6
+ comptime GEN_Q_DROPOUT_BACKWARD = 7
+ comptime GEN_Q_STATE_DICT = 8
+@@ -109,10 +101,11 @@ comptime GEN_Q_DROPOUT_BACKWARD_TENSOR = 12   # lane leftovers-b: op PREDICT (ad
+
+ # ---- the option words (core/schema/nn_generator.json packs each method's keywords in these places; a shape's count
+ # word is its method's last word, its dimensions its tail)
+-comptime GEN_O_A = 0             # uniform low / normal mean
+-comptime GEN_O_B = 1             # uniform high / normal std
++comptime GEN_O_A = 0             # uniform low / normal mean / the initializers' fan_in
++comptime GEN_O_B = 1             # uniform high / normal std / xavier fan_out / kaiming's a or gain
+ comptime GEN_O_SHAPE2 = 2        # uniform / normal: the shape's rank, then its dimensions
+-# (GEN_O_C and GEN_O_SHAPE3, the initializers' words: deleted with them, W682_GENERATOR_INITIALIZER_METHODS)
++comptime GEN_O_C = 2             # xavier gain / kaiming's a-or-gain given flag
++comptime GEN_O_SHAPE3 = 3        # the initializers: the shape's rank, then its dimensions
+ comptime GEN_O_DROP_P = 0        # dropout: [0] p, [1] offset, [2] stream, [3] stream given
+ comptime GEN_O_DROP_OFFSET = 1
+ comptime GEN_O_DROP_STREAM = 2
+@@ -239,10 +232,8 @@ def _missing(method: String, name: String) -> Error:
+ # ---------------------------------------------------------------- RUN on this library's column
+
+
+-def generator_primitive_entry() -> EntryRef:
+-    """This library's column's primitive table (the column is the library's: no lookup, a compile-time choice). Lane
+-    w682: public (was `_primitive_entry`) for checks/native_tests/nn_init_check.mojo, which draws as nn.init draws;
+-    the nn.init entry itself is lent the same table by its route row."""
++def _primitive_entry() -> EntryRef:
++    """This library's column's primitive table (the column is the library's: no lookup, a compile-time choice)."""
+     comptime m = MEMBER_ROUTE_MODE
+     comptime v = MEMBER_ROUTE_VENDOR
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+@@ -255,7 +246,7 @@ def _emit(target: Int, source: Int, count: Int, kind: Int, offset: Int, seed: UI
+           b: Float64) raises:
+     """`_generator_emit`'s RUN: the request's words from the public values, the draw; a refusal of the RUN in the
+     door's words ("Exception: ...")."""
+-    var request = GeneratorDrawRequest(generator_primitive_entry(), target, source, count, offset,
++    var request = GeneratorDrawRequest(_primitive_entry(), target, source, count, offset,
+                                        Int(seed & UInt64(0xFFFFFFFF)), Int((seed >> 32) & UInt64(0xFFFFFFFF)),
+                                        stream, kind, a, b)
+     try:
+@@ -307,38 +298,45 @@ def _normal(slot: _SlotPtr, dims: List[Int], mean: Float32, deviation: Float32)
+
+
+ def _draws(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
+-    """The draws uniform and normal (bindings/generator_draw_native_door.mojo `generator_draw`, its order)."""
++    """The draws and initializers (bindings/generator_draw_native_door.mojo `generator_draw`, its order)."""
+     var o = _options(call)
+     var dims = List[Int]()
+-    var method = String("uniform") if query == GEN_Q_UNIFORM else String("normal")
++    if query == GEN_Q_UNIFORM or query == GEN_Q_NORMAL:
++        var method = String("uniform") if query == GEN_Q_UNIFORM else String("normal")
++        if not o.given():
++            raise _missing(method, "shape")
++        o.dims(GEN_O_SHAPE2, dims)
++        if query == GEN_Q_UNIFORM:
++            _uniform(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
++        else:
++            _normal(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
++        return
++    var names: List[String] = [String("kaiming_uniform"), String("xavier_uniform"), String("kaiming_normal"),
++                               String("xavier_normal")]
++    var method = names[query - GEN_Q_KAIMING_UNIFORM].copy()
+     if not o.given():
+         raise _missing(method, "shape")
+-    o.dims(GEN_O_SHAPE2, dims)
+-    if query == GEN_Q_UNIFORM:
+-        _uniform(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
++    # float(int(fan)), as `_generator_fan` (the schema reads the int)
++    var fan_in = Float64(o.int_word(GEN_O_A, 0))
++    if query == GEN_Q_KAIMING_UNIFORM:
++        var has_slope = o.word(GEN_O_C, 0.0) != 0.0
++        var bound = generator_kaiming_uniform_bound(has_slope, o.word(GEN_O_B, 0.0) if has_slope else 0.0, fan_in)
++        o.dims(GEN_O_SHAPE3, dims)
++        _uniform(slot, dims, Float32(-bound), Float32(bound))
++    elif query == GEN_Q_XAVIER_UNIFORM or query == GEN_Q_XAVIER_NORMAL:
++        var gain = o.word(GEN_O_C, 1.0)
++        var fan = Float64(o.int_word(GEN_O_A, 0) + o.int_word(GEN_O_B, 0))
++        var scale = generator_xavier_scale(query == GEN_Q_XAVIER_UNIFORM, gain, fan)
++        o.dims(GEN_O_SHAPE3, dims)
++        if query == GEN_Q_XAVIER_UNIFORM:
++            _uniform(slot, dims, Float32(-scale), Float32(scale))
++        else:
++            _normal(slot, dims, Float32(0.0), Float32(scale))
+     else:
+-        _normal(slot, dims, Float32(o.word(GEN_O_A, 0.0)), Float32(o.word(GEN_O_B, 1.0)))
+-    # TOMBSTONE: W682_GENERATOR_INITIALIZER_METHODS (removed API) deleted 2026-12-22 by lane w682; code recoverable at
+-    # 78c071942e: the four initializer branches (kaiming_uniform's a = None as sqrt(5), xavier_uniform, kaiming_normal,
+-    # xavier_normal); mojolearn.nn.init draws them (training/nn_init_run.mojo).
+-    # Restore: git apply experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch (docs/TOMBSTONES.md).
+-
+-
+-def generator_take_streams(handle: Int, count: Int, mut seed: UInt64, mut first: Int) raises:
+-    """mojolearn.nn.init's draws from a caller's Generator (lane w682; torch's `generator=`): `count` consecutive
+-    streams consumed as `count` method draws consume them (`_next`: `generator_stream_next`, the counter advanced
+-    past each), `first` the first of them, `seed` the seed in use. `handle` is the C handle the call was given (the
+-    schema admitted a Generator of this family); another state is refused. The call holds the process lock and this
+-    state's own lock (a function given a MEMBER_STATE_LOCKED state: capi `_named_state_locks`), as a method call holds
+-    its state's. Once per nn.init call: one store lookup, at most two counter steps."""
+-    var entry = member_state_find(handle)
+-    if entry[].family != MEMBER_FAMILY_NN_GENERATOR:
+-        raise Error("TypeError: generator must be a mojolearn Generator or None")
+-    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
+-    seed = slot[].seed
+-    first = _next(slot)
+-    for _ in range(1, count):  # small-loop(the call's streams: at most two)
+-        _ = _next(slot)
++        var has_gain = o.word(GEN_O_C, 0.0) != 0.0
++        var deviation = generator_kaiming_normal_std(has_gain, o.word(GEN_O_B, 0.0) if has_gain else 0.0, fan_in)
++        o.dims(GEN_O_SHAPE3, dims)
++        _normal(slot, dims, Float32(0.0), Float32(deviation))
+
+
+ def _input(call: _CallPtr, mut held: List[Float32]) raises -> Int:
+@@ -652,7 +650,7 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
+     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+         member_unsupported("Generator", operation)
+     var query = call[].block
+-    if query == GEN_Q_UNIFORM or query == GEN_Q_NORMAL:
++    if query >= GEN_Q_UNIFORM and query <= GEN_Q_XAVIER_NORMAL:
+         _draws(slot, call, query)
+     elif query == GEN_Q_DROPOUT:
+         _dropout(slot, call)

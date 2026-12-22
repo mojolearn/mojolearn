@@ -2923,6 +2923,7 @@ Deletions reversed by new evidence. The code is back on main; the section and th
 | [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT.patch) |
 | [`MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation route word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch](../experiments/removed/MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE.patch) |
 | [`MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE`](#generation_kv_policy-module-deleted-whole-2026-12-16) | Neural (CausalLM generation engine word) | 2026-11-15 (`3075c76e9d`) | 2026-12-16 (`b6de8fc1e8`) | dead: its module had no importer, the define changed nothing; unmeasured | [MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch](../experiments/removed/MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE.patch) |
+| [`W682_GENERATOR_INITIALIZER_METHODS` (`Generator.kaiming_uniform`, `xavier_uniform`, `kaiming_normal`, `xavier_normal`)](#w682_generator_initializer_methods) | Public API (no duplicates; PyTorch alignment finding 2) | 2026-12-07 (lane NN2b) | 2026-12-22 (lane w682) | removed: second public names of `mojolearn.nn.init`'s functions (not an experiment, no A/B) | [W682_GENERATOR_INITIALIZER_METHODS.patch](../experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch) |
 
 ## Trees
 
@@ -27776,3 +27777,36 @@ each marker now live. Nothing here was deleted or rewritten.
   the fit's spec with max_lr rounded to float32 first (bits change where max_lr is not a float32); WarmupCosineLR's
   min_lr is no longer rounded to float32 (bits change where it is not one). Recoverable at: lane/w647-nn-join
   39dcd3ae75. No patch: not an experiment.
+
+## W682_GENERATOR_INITIALIZER_METHODS
+
+The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaiming_normal` and `xavier_normal`
+(2026-12-22, lane w682, PyTorch alignment task I and finding 2).
+
+- What they were: methods of `training.Generator` (core/schema/nn_generator.json queries 2 .. 5;
+  training/generator_member.mojo `_draws`' initializer branches) drawing a NEW array of `shape` with an explicit
+  `fan_in` (and `fan_out`) on the Generator's next stream: He uniform with `a=None` meaning sqrt(5) (bound
+  1 / sqrt(fan_in), where torch.nn.init.kaiming_uniform_'s default a=0 gives sqrt(6 / fan_in): finding 2), Glorot
+  uniform, He normal with gain None meaning sqrt(2), Glorot normal.
+- Why deleted (Andrew, 2026-12-20: "I DO NOT WANT DUPLICATES"; the interface hierarchy, 2026-12-21): the same
+  operations are now `mojolearn.nn.init`'s functions with torch's names, argument order and defaults
+  (`kaiming_uniform_(tensor, a=0, mode='fan_in', nonlinearity='leaky_relu', generator=None)` and the others,
+  core/schema/functions/nn_init.json), on the same stream (a Generator given as `generator` is consumed as its own
+  draws consume it) and the same scalar bodies (training/generator_draw_run.mojo, now taking the gain as
+  `calculate_gain` computes it). `Generator.uniform` / `normal` stay: they make a new array (torch.rand / torch.randn
+  with generator=), a different input form from nn.init's in-place uniform_ / normal_, one draw body for both.
+- Also changed with them: `generator_kaiming_uniform_bound` and `generator_kaiming_normal_std` take the gain (their
+  None defaults are gone), `generator_xavier_scale` is torch's order (sqrt(3) times the deviation); the native check
+  checks/native_tests/oracle_generator.mojo computes the fixture's HAS 0 gains itself (torch's a = sqrt(5) and
+  calculate_gain('relu')); the fault arm training/sabotage/nn2b_kaiming_bound.patch re-cut for the new body.
+- Bits: the four methods' draws are gone; nn.init's draws are new names. The xavier scale's binary64 order changed
+  (bits change where its float32 rounding moves), every column together. No verify lane or member case named the
+  deleted methods; the native oracle check's scale cases run the new bodies.
+- Callers moved: none outside the generated adapters (regenerated from the schema) and the docs generated from it.
+- Recoverable at: `78c071942e` (the lane's base). Patch (the reverse of the lane's changes to
+  src/core/schema/nn_generator.json, src/training/generator_draw_run.mojo and src/training/generator_member.mojo,
+  `git apply` from the repo root at the lane's head):
+  [experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch](../experiments/removed/W682_GENERATOR_INITIALIZER_METHODS.patch)
+  (its bytes in experiments/tombstones/removed_patches.tsv). Not an experiment: no define, no A/B, no
+  `core/experiment_guards_*` refusal or EXPERIMENTS.md row (a removed public name is refused as every unknown method
+  is).
