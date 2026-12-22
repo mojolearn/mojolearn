@@ -801,6 +801,56 @@ def h5w_text_places(address: Int, nbytes: Int, count: Int, what: String) raises 
     return (starts^, lengths^)
 
 
+def h5w_arrow_places(offsets: Int, wide: Bool, count: Int, what: String) raises -> Tuple[List[Int], List[Int]]:
+    """The byte offset and length of each of the `count` values of a text column in Arrow's form (lane w630's borrowed
+    text columns, formats/single_cell_data.mojo TEXT COLUMNS: `offsets` count + 1 int32 (utf8) or int64 (large_utf8,
+    `wide`) values; value i is bytes [offsets[i], offsets[i + 1]) from the bytes' first address): one parallel pass
+    over the offsets, no scan of the bytes. Refused when an offset runs backwards (the set checked only the first and
+    the last)."""
+    var starts = List[Int](length=max(count, 1), fill=0)
+    var lengths = List[Int](length=max(count, 1), fill=0)
+    if count == 0:
+        return (starts^, lengths^)
+    var tasks = host_predict_task_count_work(count, count)
+    var per = host_predict_chunk(count, tasks)
+    var bad = List[Int](length=1, fill=-1)
+    var bad_at = Int(bad.unsafe_ptr())
+    var starts_at = Int(starts.unsafe_ptr())
+    var lengths_at = Int(lengths.unsafe_ptr())
+
+    def span(worker: Int) {imm offsets, imm wide, imm count, imm per, imm starts_at, imm lengths_at, imm bad_at}:
+        var begin = worker * per
+        var end = min(begin + per, count)
+        var st = _IntP(unsafe_from_address=starts_at)
+        var ln = _IntP(unsafe_from_address=lengths_at)
+        if wide:  # the offsets' width tested once a task, never per value
+            var o = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=offsets)
+            for i in range(begin, end):
+                var lo = Int(o[i])
+                var hi = Int(o[i + 1])
+                if hi < lo:
+                    _IntP(unsafe_from_address=bad_at)[0] = i
+                st[i] = lo
+                ln[i] = max(hi - lo, 0)
+        else:
+            var o = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=offsets)
+            for i in range(begin, end):
+                var lo = Int(o[i])
+                var hi = Int(o[i + 1])
+                if hi < lo:
+                    _IntP(unsafe_from_address=bad_at)[0] = i
+                st[i] = lo
+                ln[i] = max(hi - lo, 0)
+
+    host_parallelize(span, tasks)
+    _ = starts.unsafe_ptr()
+    _ = lengths.unsafe_ptr()
+    if bad[0] >= 0:
+        raise Error("ValueError: write_h5ad: '" + what + "' has text offsets that run backwards at value "
+            + String(bad[0]))
+    return (starts^, lengths^)
+
+
 def h5w_strings(mut file: H5WFile, address: Int, starts: List[Int], lengths: List[Int], count: Int) raises -> List[UInt8]:
     """The global heap collections of `count` string values (value k: `lengths[k]` bytes at `address + starts[k]`),
     one object per value in value order, 65535 a collection (module note, global heap), put into the file as one
@@ -978,9 +1028,10 @@ def _chunked(mut file: H5WFile, data: H5WData, chunk: List[Int], item: Int, leve
     for k in range(plan.rank):  # small-loop(the grid's axes)
         grid.append((plan.dims[k] + plan.chunk[k] - 1) // plan.chunk[k])
         total *= grid[k]
+    var o = List[Int](length=plan.rank, fill=0)  # one chunk's origin, reused (no allocation per chunk)
+    plan.origin = List[Int](capacity=total * plan.rank)
     for linear in range(total):  # driver-loop: over the chunk grid (origins only; the chunks are deflated in parallel)
         var rest = linear
-        var o = List[Int](length=plan.rank, fill=0)
         for k in range(plan.rank - 1, -1, -1):  # small-loop(the grid's axes)
             o[k] = (rest % grid[k]) * plan.chunk[k]
             rest //= grid[k]
@@ -1132,6 +1183,11 @@ def _btree(mut file: H5WFile, p: _Deflate, addresses: List[Int], sizes: List[Int
         var nodes = List[Int]()
         var node_first = List[Int]()
         var n = len(children)
+        var count = (n + two_k - 1) // two_k  # this level's nodes
+        # this level's nodes are put back to back from here (nothing else is put between them): node j at
+        # base + j * node_bytes, which names its siblings before they are put (module note, chunk B-tree)
+        var base = file.size
+        var j = 0
         var start = 0
         while start < n:  # driver-loop: over one level's nodes
             var end = min(n, start + two_k)
@@ -1140,8 +1196,8 @@ def _btree(mut file: H5WFile, p: _Deflate, addresses: List[Int], sizes: List[Int
             b.u8(1)
             b.u8(level)
             b.le(end - start, 2)
-            b.undef()
-            b.undef()
+            b.address(base + (j - 1) * node_bytes if j > 0 else H5W_UNDEF)  # the left sibling
+            b.address(base + (j + 1) * node_bytes if j + 1 < count else H5W_UNDEF)  # the right sibling
             for c in range(start, end):  # small-loop(one node's children: at most 64)
                 var chunk = first[c]
                 _key(b, sizes[chunk] if level == 0 else 0, p.origin, chunk * rank, rank, p.item)
@@ -1157,9 +1213,14 @@ def _btree(mut file: H5WFile, p: _Deflate, addresses: List[Int], sizes: List[Int
                     b.le(right[d], 8)
                 b.le(p.item, 8)
             b.zeros(node_bytes - b.at())
-            nodes.append(file.put(b.take()))
+            var at = file.put(b.take())
+            if at != base + j * node_bytes:
+                raise Error("RuntimeError: write_h5ad: a chunk B-tree node was placed at " + String(at) + ", not "
+                    + String(base + j * node_bytes))
+            nodes.append(at)
             node_first.append(first[start])
             start = end
+            j += 1
         if len(nodes) == 1:
             return nodes[0]
         children = nodes^
