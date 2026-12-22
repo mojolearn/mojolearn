@@ -1540,6 +1540,13 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
         raise Error("ValueError: a run on device arrays takes no output arrays (the core allocates them on the inputs' "
                     + "device) or one per program output (" + String(n_out) + "), got " + String(given_out))
     var allocate = given_out == 0
+    if allocate and sink.results == 0:
+        # audit w683a: the core's own outputs are answered ONLY as RESULT fields (SessionSink.put_field drops a field
+        # when the caller asked no RESULT, which would leave the allocated device words with no holder to free them):
+        # refused in words before anything is allocated. One compare per device run
+        raise Error("ValueError: a run on device arrays given no output arrays answers its outputs as RESULT fields on "
+                    + "the device: ask for the RESULT, or give one output array per program output (" + String(n_out)
+                    + "), each marked MOJOLEARN_ARRAY_INOUT")
     var srcs = List[CastIn](capacity=n_in)
     var shapes = List[ShapeN](capacity=n_in)
     for k in range(n_in):  # driver-loop: over the program's declared inputs (descriptors only)
