@@ -58,6 +58,10 @@ import sys
 import types
 from pathlib import Path
 
+if str(Path(__file__).resolve().parent) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
+    sys.path.append(str(Path(__file__).resolve().parent))
+import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family and notice leaves)
+
 REPO = Path(__file__).resolve().parents[2]
 #: the Mojo import root (2026-12-09, the move under src/): every input and output of this generator is under it, and
 #: its messages and generated comments name them import-root-relative, as before
@@ -1192,9 +1196,12 @@ def family_numbers():
     """{MEMBER_FAMILY_ suffix: number} of core/member_families.mojo, with the pass-3 numbers of the spec beside them
     (`pass3_families`)."""
     # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo; core/member_families.mojo's
-    # note A NEW FAMILY IS A LEAF), the record first
-    text = "\n".join([FAMILIES.read_text()] + [p.read_text() for p in sorted(FAMILIES.parent.glob("member_family_*.mojo"))])
-    found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
+    # note A NEW FAMILY IS A LEAF), the record first; audit w622a: through the one reader (tools/ops/member_leaves.py),
+    # which refuses a number given two names (COUNT, core/member_family_count.mojo's, is no family)
+    try:
+        found = _LEAVES.family_numbers(FAMILIES)
+    except _LEAVES.LeafError as problem_text:
+        raise SchemaError(str(problem_text))
     return pass3_families(found)
 
 
@@ -7432,12 +7439,11 @@ def notice_lines():
 #: module core/member_notice_code_<name>.mojo (one `comptime MEMBER_NOTICE_<NAME> = <n>`, the next free number),
 #: imported by its producer and by core/member_notice_text.mojo (its words) only; the header's MOJOLEARN_NOTICE_<NAME>
 #: is read from the leaves too (`notice_lines`), and two modules giving one number are refused.
-NOTICE_LEAF_PREFIX = "member_notice_code_"
 
 
 def notice_leaves():
-    """The notice-code leaves (core/member_notice_code_*.mojo), in name order."""
-    return sorted((SRC / "core").glob(NOTICE_LEAF_PREFIX + "*.mojo"))
+    """The notice-code leaves (core/member_notice_code_*.mojo), in name order (tools/ops/member_leaves.py)."""
+    return _LEAVES.notice_leaf_paths(SRC / "core")
 
 
 def notice_category_words():

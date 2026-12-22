@@ -51,6 +51,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+if str(HERE) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
+    sys.path.append(str(HERE))
+import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family leaves)
 
 UNITS = "tools/ops/capi_units.json"
 #: the Mojo import root under the checkout (2026-12-09, the move under src/): every module path below and in the unit
@@ -64,7 +67,6 @@ SCHEMA_HOOK = "SEAM_SCHEMA_HOOK"
 SERIAL_BELOW = 16  # fewer files than this are parsed in this process
 
 SEAM_ID = re.compile(r"^comptime (SEAM_\w+)\s*(?::\s*\w+\s*)?=\s*(\d+)\b", re.M)
-FAMILY_ID = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 TOP_DEF = re.compile(r"^def (\w+)\s*(?:\[[^\]]*\])?\s*\(", re.M)
 TOP_END = re.compile(r"^(?:def |struct |comptime |@|#: |[A-Za-z_])", re.M)
 IMPORT = re.compile(r"^[ \t]*from ([\w.]+) import (\([^)]*\)|[^\n]+)", re.M)
@@ -338,9 +340,9 @@ def shared_ids(ids, used):
 
 def family_map(root):
     """{token: [family numbers]} of core/seam_family_map.mojo's two functions, and {name: number} of the families."""
-    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first
-    texts = [(root / FAMILIES).read_text()] + [p.read_text() for p in sorted((root / "core").glob("member_family_*.mojo"))]
-    numbers = {name: int(n) for text in texts for name, n in FAMILY_ID.findall(text)}
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first; audit
+    # w622a: through the one reader (tools/ops/member_leaves.py), which refuses a number given two names
+    numbers = _LEAVES.family_numbers(root / FAMILIES)
     path = root / FAMILY_MAP
     out = {}
     if not path.is_file():

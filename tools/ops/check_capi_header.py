@@ -497,11 +497,16 @@ def main():
             return 2
     # lane w622-untangle-hubs: the families are the record's and its leaves' (core/member_family_<name>.mojo, and
     # core/member_family_count.mojo's MEMBER_FAMILY_COUNT): read as one text, the record first
-    leaf_dir = os.path.join(root, "core")
-    for name in sorted(os.listdir(leaf_dir)) if os.path.isdir(leaf_dir) else []:
-        if name.startswith("member_family_") and name.endswith(".mojo"):
-            with open(os.path.join(leaf_dir, name), encoding="utf-8") as f:
-                texts["families"] = (texts.get("families") or "") + "\n" + f.read()
+    # (audit w622a: through the one reader, tools/ops/member_leaves.py, which refuses a number given two names)
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+    import member_leaves
+    family_texts = member_leaves.family_texts(os.path.join(root, SOURCES["families"]))
+    try:
+        member_leaves.family_numbers_of(family_texts)
+    except member_leaves.LeafError as e:
+        print("check_capi_header: %s" % e, file=sys.stderr)
+        return 1
+    texts["families"] = "\n".join(family_texts)
     values = {key: comptimes(texts[key]) for key in SOURCES}
     defines = {m.group(1): int(m.group(2)) for m in DEFINE_RE.finditer(texts["header"])}
     problems = []
