@@ -498,6 +498,13 @@ opaque DLPackTensor.release (t : @& DLPackTensor) : IO UInt64
 @[extern "ml_lean_dlpack_address"]
 opaque DLPackTensor.address (t : @& DLPackTensor) : UInt64
 
+/-- Lane w691: a CPU DLPack tensor over a dense NDArray's own memory, made by the core with no copy and owned by the
+answer: `DLPackTensor.free` (or the finalizer) calls its deleter exactly once. The owner keeps the NDArray while the
+tensor lives. Give it where an array goes with `NDArray.ofDLPack`. Text, date-time and 4-byte logical arrays are
+refused in the core's words. -/
+@[extern "ml_lean_dlpack_lend"]
+opaque DLPackTensor.lend (a : @& NDArray) (versioned : Bool := false) : IO DLPackTensor
+
 /-- Records the schema hash the generated files were written from (the load refuses a library of another). -/
 @[extern "ml_lean_expect_schema"]
 opaque expectSchema (hash : UInt64) : IO Unit

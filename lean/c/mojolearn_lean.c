@@ -498,17 +498,21 @@ static const char *ml_load(void) {
 typedef struct ml_dlpack {
     void *managed;
     int64_t flags;
+    /* lane w691: a LENT tensor's NDArray (`DLPackTensor.lend`, an owned reference: its buffer is the memory the core's
+     * tensor points at), released after the deleter; NULL for a producer's tensor */
+    lean_object *keep;
 } ml_dlpack;
 
 static void ml_dlpack_finalize(void *p) {
     ml_dlpack *d = (ml_dlpack *)p;
     if (d->managed != NULL && __atomic_load_n(&g_lib, __ATOMIC_ACQUIRE) != NULL) ml_dlpack_free(d->managed, d->flags);
+    if (d->keep != NULL) lean_dec(d->keep);
     free(d);
 }
 
 static void ml_dlpack_foreach(void *p, b_lean_obj_arg f) {
-    (void)p;
-    (void)f;
+    ml_dlpack *d = (ml_dlpack *)p;
+    if (d->keep != NULL) ml_visit(f, d->keep);  /* (lane w691: a lent tensor's NDArray) */
 }
 
 static lean_external_class *g_dlpack_class = NULL;
@@ -519,6 +523,7 @@ static lean_object *ml_dlpack_owner(void *managed, int64_t flags) {
     if (d == NULL) return NULL;
     d->managed = managed;
     d->flags = flags;
+    d->keep = NULL;
     return lean_alloc_external(g_dlpack_class, d);
 }
 
@@ -720,8 +725,8 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
         /* lane w687 (L4; ABI 17): THE DIRECT FORM: the owner's managed tensor, read by the core (its dtype and shape;
          * this NDArray's own are not read). One tag compare per array, on the non-dense path only */
         if (!allow_table) {
-            return ml_fail("%s: a DLPack tensor is taken as X or as an array of a model's call (a function's array or "
-                           "a named value takes host data)", what);
+            return ml_fail("%s: a DLPack tensor is taken as X or as an array of a call, a function's array included (a "
+                           "named value takes host data)", what);
         }
         ml_dlpack *d = (ml_dlpack *)lean_get_external_data(lean_ctor_get(buf, 0));
         if (d->managed == NULL) return ml_fail("%s: a DLPack tensor that was freed or released", what);
@@ -800,6 +805,37 @@ static void ml_strided_of(const ml_nd *a, mojolearn_strided *s) {
         w[14 + k] = step;
         step *= a->ext[k];
     }
+}
+
+/* lane w691 (ABI 17; capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE", OUT): DLPackTensor.lend: a CPU
+ * DLPack tensor over a dense NDArray's own buffer (its row-major descriptor, `ml_strided_of`), made by the CORE
+ * (mojolearn_dlpack_lend: no copy, the tensor's layout written by the core), as an owner whose finalizer or `free` calls
+ * the deleter EXACTLY ONCE and which holds the NDArray (an owned reference) while the tensor lives. Lifetime plumbing
+ * only; no release callback. A sparse, table or DLPack NDArray is refused here, a dtype the core does not lend in its
+ * words. */
+LEAN_EXPORT lean_obj_res ml_lean_dlpack_lend(b_lean_obj_arg nd, uint8_t versioned, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_nd a;
+    const char *why = ml_nd_read(nd, &a, "DLPackTensor.lend");
+    if (why) return ml_io_error_text(why);
+    if (a.sparse || a.table || a.dlpack || a.data == NULL) {
+        return ml_io_error_text(ml_fail("DLPackTensor.lend: a dense NDArray with elements is lent"));
+    }
+    mojolearn_strided s;
+    ml_strided_of(&a, &s);
+    int64_t flags = versioned ? MOJOLEARN_DLPACK_VERSIONED : 0;
+    int64_t managed = 0;
+    int64_t rc = ml_dlpack_lend(&s, flags, NULL, NULL, &managed);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_dlpack_lend", rc));
+    lean_object *t = ml_dlpack_owner((void *)(uintptr_t)managed, flags);
+    if (t == NULL) {
+        ml_dlpack_free((void *)(uintptr_t)managed, flags);
+        return ml_io_error_text(ml_fail("out of memory"));
+    }
+    lean_inc((lean_object *)nd);
+    ((ml_dlpack *)lean_get_external_data(t))->keep = (lean_object *)nd;
+    return lean_io_result_mk_ok(t);
 }
 
 /* ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; Runtime.lean `Table`, `Column`). A Table is the

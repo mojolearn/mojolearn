@@ -133,6 +133,30 @@ def main : IO UInt32 := do
   case "a DLPack owner of address 0 is refused" do
     let refused ← (do let _ ← DLPackTensor.own 0; return false) <|> pure true
     return refused
+  -- lane w691 (ABI 17): A CPU DLPACK TENSOR IN. `DLPackTensor.lend` (the core's mojolearn_dlpack_lend: no copy) makes
+  -- a kDLCPU tensor over an NDArray's own doubles; given to a function as itself (`NDArray.ofDLPack`, the direct form),
+  -- the stand-in describes it as the core does and records the host array's elements; `free` calls the deleter once
+  -- (stub.lends: one more lent, one more released), a second `free` nothing
+  let lends : IO (Float × Float) := do
+    let v ← stub "stub.lends"
+    let num (x : Value) : Float := match x with
+      | .float f => f
+      | .int i => Float.ofInt i.toInt
+      | _ => -1.0
+    return (num (output v "lent"), num (output v "released"))
+  case "a lent CPU DLPack tensor in: the host array's elements, the deleter once" do
+    let host := NDArray.ofFloatArray ⟨#[1, 2, 3, 4]⟩ #[2, 2]
+    let hostLine := lineOf (← echo #[("a", some host)]) "array a"
+    let (lent0, released0) ← lends
+    let t ← DLPackTensor.lend host
+    let dlLine := lineOf (← echo #[("a", some (NDArray.ofDLPack t))]) "array a"
+    let (lent1, released1) ← lends
+    DLPackTensor.free t
+    DLPackTensor.free t
+    let (lent2, released2) ← lends
+    return has dlLine ["layout=dlpack", "dtype=F64", "shape=2x2", "sum=10"]
+      && has hostLine ["dtype=F64", "shape=2x2", "sum=10"]
+      && lent1 == lent0 + 1 && released1 == released0 && lent2 == lent0 + 1 && released2 == released0 + 1
   -- a refused set_params leaves the state
   case "set_params refused, state unchanged" do
     let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
