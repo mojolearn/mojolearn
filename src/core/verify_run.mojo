@@ -2093,6 +2093,13 @@ def _field_array(key: String, f: ResultArray) -> VerifyArray:
     var bytes = List[UInt8](capacity=max(n, 1))
     for i in range(min(n, len(f.data))):  # small-loop(one light field's bytes)
         bytes.append(f.data[i])
+    if f.dtype == RESULT_DTYPE_TEXT:
+        # lane w699c (2026-12-22): a TEXT answer given to a later call as its array of values (digest's text, compared
+        # with another's by metrics.accuracy_score): one text (rank 0) is an array of one value, each value NUL-ended
+        if len(shape) == 0:
+            shape.append(Int64(1))
+        if len(bytes) == 0 or bytes[len(bytes) - 1] != 0:
+            bytes.append(UInt8(0))
     return VerifyArray(key.copy(), f.dtype, shape^, bytes^)
 
 

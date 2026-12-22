@@ -10612,10 +10612,14 @@ def _expect_attributes(x, w, by_class):
     worked by hand on its fixture, judged in the run by core/verify_run.mojo `_attributes_judge` (the attribute read
     through mojolearn_estimator_attribute) beside the digest. Only a FIT-ONLY lane (no "call", no "calls": its digest is
     the fitted state, whose attributes the run reads after it), of an attribute its estimator's schema declares, and,
-    as an "expect" lane, stating its whole construction. The cleaned list, or None with the problem recorded."""
+    as an "expect" lane, stating its whole construction. The cleaned list, or None with the problem recorded.
+    Lane w699c (2026-12-22): calls that BUILD the state before its fit ("calls_first": AutoARIMA's search) and makes
+    the construction names by reference (ParticleFilter's model) leave the digest the fitted state's, so such a lane
+    states attributes too (core/verify_run.mojo `_fixture_fit_digest`: one path judges the attributes after the fit)."""
     ex = x.get("expect_attributes")
-    if x.get("call") or x.get("calls") or x.get("makes") or x.get("make"):
-        problem(w, "expect_attributes judges a fit-only lane's fitted attributes: the lane gives no call, calls or make")
+    if x.get("call") or (x.get("calls") and x.get("calls_first") is not True):
+        problem(w, "expect_attributes judges a lane whose digest is its fitted state: the lane gives no call, and calls "
+                   "only with \"calls_first\": true")
         return None
     e = by_class.get(x.get("estimator")) or {}
     declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}
@@ -10644,7 +10648,8 @@ def _expect_attributes(x, w, by_class):
         out.append(entry)
     cc = e.get("conformance_construct") or {}
     given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
-    unstated = sorted(k for k in cc if k not in given)
+    by_ref = x.get("refs") if isinstance(x.get("refs"), dict) else {}
+    unstated = sorted(k for k in cc if k not in given and k not in by_ref)
     if unstated and "construct_of" not in x:
         problem(w, "an expect_attributes lane states its whole construction; %s's conformance_construct would add %s: "
                    "give each in construct (null for the default)" % (x.get("estimator"), ", ".join(unstated)))

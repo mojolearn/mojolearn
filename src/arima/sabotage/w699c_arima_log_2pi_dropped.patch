@@ -1,0 +1,26 @@
+diff --git a/arima/impl/batched_kalman.mojo b/arima/impl/batched_kalman.mojo
+--- a/arima/impl/batched_kalman.mojo
++++ b/arima/impl/batched_kalman.mojo
+@@ -575,7 +575,8 @@
+     # log-likelihood
+     var n_obs_ll_f = Float32(n_obs_ll)
+     b_ll_s2 = ftz(b_ll_s2 / n_obs_ll_f)
+-    var inner = ftz(b_ll_s2 + LOG_2PI)
++    # SABOTAGE w699c-arima-log-2pi (lane w699c): the likelihood without log 2 pi (the device kernels)
++    var inner = ftz(b_ll_s2)
+     var tot = ftz(identical_mul_add(n_obs_ll_f, inner, b_sum_logFs))
+     d_loglike.unsafe_store(bid, ftz(Float32(-0.5) * tot))
+     d_info.unsafe_store(bid, info)
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -986,7 +986,8 @@
+                 _numerical_stability(rd, l_P)
+             var n_obs_ll_f = Float32(n_obs_ll)
+             b_ll_s2 = ftz(b_ll_s2 / n_obs_ll_f)
+-            var inner = ftz(b_ll_s2 + AH_LOG_2PI)
++            # SABOTAGE w699c-arima-log-2pi (lane w699c): the likelihood without log 2 pi (the host column)
++            var inner = ftz(b_ll_s2)
+             var tot = ftz(identical_mul_add(n_obs_ll_f, inner, b_sum_logFs))
+             loglike_p[bid] = ftz(Float32(-0.5) * tot)
+             info1_p[bid] = info
