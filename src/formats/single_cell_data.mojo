@@ -611,8 +611,8 @@ def _array(call: _CallPtr, i: Int, what: String) raises -> _Arr:
     # `categories` only (`_text_list`; the schema declares TEXT for those two, so the block admission refuses it for
     # any other array before this); two compares, once per array per call
     var text_part = dtype == RESULT_DTYPE_TEXT and (i == _A_DATA or i == _A_CATEGORIES)
-    if member_dtype_bytes(dtype) == 0 or (dtype == RESULT_DTYPE_TEXT and not text_part) or dtype == MEMBER_ESTIMATOR \
-            or dtype == MEMBER_NONE:
+    if (member_dtype_bytes(dtype) == 0 or (dtype == RESULT_DTYPE_TEXT and not text_part) or dtype == MEMBER_ESTIMATOR
+            or dtype == MEMBER_NONE):
         raise Error("TypeError: SingleCellData.set: " + what + " has element type code " + String(dtype)
             + ", which is no number or bool")
     if rank > 0:
