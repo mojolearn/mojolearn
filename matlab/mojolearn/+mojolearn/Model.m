@@ -765,6 +765,11 @@ classdef Model < handle
                 for r = 1:numel(spec.returned)  % driver-loop: over the function's returned arrays (one)
                     % (lane w682c: each copy as the core wrote it back, in MATLAB's order)
                     items = arrays(written & strcmp(bases, spec.returned{r}));
+                    for q = 1:numel(items)  % driver-loop: over the array's items (a few)
+                        if isstruct(items{q})
+                            items{q} = items{q}.data;  % (lane w701: a stated-shape array's data, as MATLAB holds it)
+                        end
+                    end
                     onames{end + 1} = spec.returned{r}; %#ok<AGROW>
                     if any(spec.array_lists(strcmp(spec.array_names, spec.returned{r})))
                         outs{end + 1} = items(:); %#ok<AGROW>
@@ -785,12 +790,19 @@ classdef Model < handle
             % permute into C order here and `written_value`'s permute back). An overwrite one above rank 2 goes shaped
             % in C order (the gateway's c_order, strides only: its values are never read, so nothing is reordered and
             % the core writes it by pointer, with no write-back pass). `written` marks the copies the call returns. A
-            % struct, a cell or a table is left as it is (nothing of the caller's is lent: the core refuses it in its
-            % words). Once per array per call of such a function.
+            % stated-shape array (Model.shaped: a (2, 3, 1) weight, whose last extent MATLAB drops) gets a copy of its
+            % data under the same stated shape (lane w701: it was passed as it was, so the core wrote the caller's own
+            % data). Any other struct, a cell or a table is left as it is (nothing of the caller's is lent: the core
+            % refuses it in its words). Once per array per call of such a function.
             written = false(1, numel(arrays));
             for k = 1:numel(arrays)  % driver-loop: over the call's arrays (a few)
                 base = strtok(akeys{k}, '.');
                 v = arrays{k};
+                stated = isstruct(v) && isscalar(v) && isfield(v, 'mojolearn_shaped');
+                if stated
+                    held = v;
+                    v = held.data;
+                end
                 % (audit w682d: a complex array too gets its own copy, `zeros(..., 'like', v)` keeps its complexity;
                 % it was skipped and the caller's own data lent, which the core would write)
                 if ~any(strcmp(spec.inplace, base)) || ~isnumeric(v) || issparse(v)
@@ -798,12 +810,15 @@ classdef Model < handle
                 end
                 over = any(strcmp(spec.overwrite, base));
                 w = zeros(size(v), 'like', v);
-                if over
-                    if ndims(v) > 2
-                        w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
-                    end
-                else
+                if ~over
                     w(:) = v(:);
+                end
+                if stated
+                    held.data = w;
+                    held.c_order = over;
+                    w = held;
+                elseif over && ndims(v) > 2
+                    w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
                 end
                 arrays{k} = w;
                 written(k) = ~over;
