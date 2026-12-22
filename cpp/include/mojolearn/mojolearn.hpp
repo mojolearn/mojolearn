@@ -1730,6 +1730,11 @@ private:
 inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
     mojolearn_strided d{};
     const std::int64_t word = host.dtype();
+    if ((word & MOJOLEARN_LAYOUT_DLPACK) != 0) {
+        // lane w691a: an Input that IS a DLPack tensor (Input::dlpack) has no host elements here: its data() is the
+        // managed tensor's address, which would have been described as element data
+        throw Error("ValueError: mojolearn: dlpack_lend takes a host array; this Input is a DLPack tensor already");
+    }
     if ((word & MOJOLEARN_LAYOUT_STRIDED) != 0) {
         d = *static_cast<const mojolearn_strided *>(host.data());
     } else {
@@ -1741,7 +1746,7 @@ inline DLPackTensor dlpack_lend(const Input &host, bool versioned = false) {
     }
     std::int64_t managed = 0;
     detail::check(mojolearn_dlpack_lend(&d, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, nullptr, nullptr, &managed),
-                  "mojolearn_dlpack_lend");
+                  "dlpack_lend");  // (lane w691a: named as result_dlpack's check names its entry)
     return DLPackTensor(reinterpret_cast<void *>(static_cast<std::intptr_t>(managed)), versioned);
 }
 
