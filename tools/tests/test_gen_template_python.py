@@ -325,6 +325,20 @@ def test_function_lists_dtypes_list_outputs_sparse_and_out():
     assert "(('ys', out),)" in text  # out= is the caller's dst, never a named value
 
 
+def test_arrays_the_core_writes_are_named_for_the_read_only_refusal():
+    # lane w682b: a function's arrays the core writes (the manifest's "inplace") are in its fn_forms, so the runtime
+    # refuses a read-only one before the call (`_inplace_writable`); a function the core writes nothing of has none
+    arrays = [{"name": "tensor", "optional": False, "dtypes": ["F32"], "inplace": True, "overwrite": True},
+              {"name": "x", "optional": False, "dtypes": ["F32"]}]
+    text = pt.functions_py(manifest(estimator(), functions=[function("fill_", arrays=arrays,
+                                                                     outputs=[{"name": "result", "kind": "data"}]),
+                                                            function("plain", arrays=arrays[1:],
+                                                                     outputs=[{"name": "y", "kind": "data"}])]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "'inplace': ('tensor',)" in text
+    assert text.count("'inplace'") == 1
+
+
 def test_a_named_list_answered_one_item_itself_is_star_args():
     # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
     # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
