@@ -159,7 +159,11 @@ NON_BUILD_ENV = ("MOJOLEARN_COMMIT", "MOJOLEARN_CPU_THREADS", "MOJOLEARN_SKIP_BU
                  "MOJOLEARN_RELEASE_NV_BOX", "MOJOLEARN_RELEASE_AMD_BOX", "MOJOLEARN_RELEASE_NVC",
                  "MOJOLEARN_RELEASE_DO_AMD", "MOJOLEARN_RELEASE_BOX_PERSIST",
                  "MOJOLEARN_XCC_WORKFLOW_REF", "MOJOLEARN_APPLE_RUNTIME_SECONDS",
-                 "MOJOLEARN_DEVPOD_STATE", "MOJOLEARN_STEWARD_DO_STATE", "MOJOLEARN_PUBLISHED_INDEX_URL")
+                 "MOJOLEARN_DEVPOD_STATE", "MOJOLEARN_STEWARD_DO_STATE", "MOJOLEARN_PUBLISHED_INDEX_URL",
+                 # THE BOX'S COMPILE CORES (lane w645, tools/ops/compile_sched.py): when a box job's library
+                 # compile may start and in which order; read by the slot wrapper alone, never by `mojo build`.
+                 # Set only in the box job's library units; absent elsewhere, so no key held them
+                 "MOJOLEARN_COMPILE_SLOTS_DIR", "MOJOLEARN_COMPILE_SLOTS", "MOJOLEARN_COMPILE_PRIORITY")
 NON_BUILD_PREFIXES = ("MOJOLEARN_BINCACHE", "MOJOLEARN_IDENTITY_", "MOJOLEARN_STAGE_",
                       "MOJOLEARN_GEMM_LEG_", "MOJOLEARN_HOTAISLE_", "MOJOLEARN_DO_",
                       # MOJOLEARN_GAP_ IS WHICH LANES THE LEG WILL RUN AFTERWARDS
