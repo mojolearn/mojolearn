@@ -137,7 +137,9 @@ from core.result_array import ResultArray, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.py_str_repr import py_str_repr
-from core.text_utf8 import text_utf8_first_invalid  # lane w669: the text rule of a list of str set as a column
+from core.text_utf8 import text_utf8_values_end  # lane w669 / w669a: a list of str set as a column, read in one pass
+from core.text_utf8 import text_utf8_first_invalid  # audit lane w669a: a NUL-ended uint8 column's bytes checked once
+from core.text_column import text_column_admit  # audit lane w669a: an Arrow column's offsets and UTF-8, the one body
 from formats.framework_tables_data import CONTAINERS_TABLE_JSON
 from formats.h5ad_read import H5adRead
 
@@ -662,9 +664,23 @@ def _word(call: _CallPtr, i: Int, what: String) raises -> Int:
 
 # ---------------------------------------------------------------------------------------------------- text columns
 
+@always_inline
+def _char_start(address: Int, i: Int, n: Int) -> Int:
+    """The first byte at or after `i` that is not a UTF-8 continuation byte (at most three further: no valid sequence
+    has more), so a task of a split UTF-8 check starts and ends on a character (audit lane w669a)."""
+    var p = _U8P(unsafe_from_address=address)
+    var at = i
+    while at < n and at < i + 3 and (Int(p[at]) & 0xC0) == 0x80:  # small-loop(at most 3 continuation bytes)
+        at += 1
+    return at
+
+
 def _nul_count(address: Int, nbytes: Int) raises -> Int:
-    """The value count of a NUL-ended TEXT form at `address`: its NUL bytes, the last byte a NUL. One pass (the
-    count the shape rule needs), split across the host's cores."""
+    """The value count of a NUL-ended TEXT form at `address`: its NUL bytes, the last byte a NUL, and the bytes checked
+    as valid UTF-8 (core/text_utf8.mojo, THE TEXT RULE: a text is checked once where it enters the core; audit lane
+    w669a: a column set in this form was kept and answered unchecked). One pass, split across the host's cores: each
+    task counts its bytes' NULs and checks its range as UTF-8 from and to a character start (`_char_start`; a NUL is
+    a character, so the values are checked as the one text they are back to back)."""
     if nbytes == 0:
         return 0
     var p = _U8P(unsafe_from_address=address)
@@ -673,16 +689,20 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
             + "NUL byte; the last byte is not NUL")
     var tasks = max(host_predict_task_count_work(nbytes, nbytes), 1)
     var chunk = host_predict_chunk(nbytes, tasks)
-    var counts = List[Int](length=tasks, fill=0)
+    var counts = List[Int](length=2 * tasks, fill=0)  # [t] task t's NULs, [tasks + t] 1 when its range is not UTF-8
     var at = Int(counts.unsafe_ptr())
 
-    def _task(t: Int) {imm address, imm nbytes, imm chunk, imm at}:
+    def _task(t: Int) {imm address, imm nbytes, imm chunk, imm at, imm tasks}:
         var src = _U8P(unsafe_from_address=address)
         var n = 0
         for b in range(t * chunk, min(nbytes, t * chunk + chunk)):  # this task's bytes
             if src[b] == 0:
                 n += 1
         _IntP(unsafe_from_address=at)[t] = n
+        var lo = 0 if t == 0 else _char_start(address, min(nbytes, t * chunk), nbytes)
+        var hi = nbytes if t * chunk + chunk >= nbytes else _char_start(address, t * chunk + chunk, nbytes)
+        if hi > lo and text_utf8_first_invalid(address + lo, hi - lo) >= 0:
+            _IntP(unsafe_from_address=at)[tasks + t] = 1
 
     if tasks <= 1:
         _task(0)
@@ -691,6 +711,9 @@ def _nul_count(address: Int, nbytes: Int) raises -> Int:
     var total = 0
     for t in range(tasks):  # small-loop(the tasks' counts)
         total += counts[t]
+        if counts[tasks + t] != 0:
+            raise Error("ValueError: SingleCellData.set: a text column holds a value that is not valid UTF-8 (a text "
+                + "column is UTF-8 bytes)")
     return total
 
 
@@ -718,6 +741,13 @@ def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
         raise Error("ValueError: SingleCellData.set: " + what + " offsets run from " + String(first) + " to "
             + String(last) + ", outside the " + String(bytes.count()) + " bytes")
     var span = last - first
+    # audit lane w669a (THE TEXT RULE, core/text_utf8.mojo: a text is checked once where it enters the core): the
+    # offsets non-decreasing and the values valid UTF-8, each starting on a character, by the ONE admission of an Arrow
+    # text column (core/text_column.mojo `text_column_admit`, one parallel pass); was: only the first and last offsets
+    # read, so a decreasing offset or a byte that is no UTF-8 was kept and answered. An empty column's bytes may be
+    # NULL: no byte of it is read (every value is empty), so the offsets' own address stands in
+    text_column_admit(bytes.address if bytes.address != 0 else offsets.address, offsets.address, 8 if wide else 4, n,
+                      what)
     if span > 0:
         var base = bytes.address + first
         var tasks = max(host_predict_task_count_work(span, span), 1)
@@ -766,7 +796,15 @@ def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
     return b^
 
 
-def _text_list(a: _Arr, what: String) raises -> ScdBuf:
+def _element_word(what: String, slot: Int, key: String) -> String:
+    """`what` of the element being set, for a refusal (audit lane w669a: the list-of-str refusals name the slot and the
+    key): "data of obs['cell_type']", "data of obs's index". Built on a refusal only."""
+    if key.byte_length() == 0:
+        return what + " of " + scd_slot_word(slot) + ("" if slot == SCD_SLOT_X or slot == SCD_SLOT_RAW_X else "'s index")
+    return what + " of " + scd_slot_word(slot) + "[" + py_str_repr(key) + "]"
+
+
+def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
     """A text column given as a LIST OF STR (lane w669, task L2 (A); module note, TEXT COLUMNS): the array block's TEXT
     entry, the form every language's adapter already sends its list of str in wherever an array is given (Python's
     list, C++'s std::vector<std::string>, Go's Labels, Rust's and Julia's string vectors, R's character vector,
@@ -775,30 +813,37 @@ def _text_list(a: _Arr, what: String) raises -> ScdBuf:
     whatever `copy` says (the adapter's packed buffer lives for the call only): the TEXT form read_h5ad's string
     columns are held in, so a column set from a list and one read from a file are the same element.
 
-    One pass finds the bytes' end (the end of value k is known only after value k - 1's NUL, and a TEXT entry carries
-    no byte count: serial by nature, the scan every TEXT reader of the core makes), then ONE UTF-8 check of the bytes
-    (the adapters' marks for a missing value and for a value that is no str, a leading byte 0xFF / 0xFE, are never
-    UTF-8: refused here in words, never stored) and one copy split across the host's cores. A value holding a NUL
-    cannot be given in this form (every adapter refuses it where it packs the list). Once per set of a text part."""
+    ONE serial pass finds the bytes' end AND checks them as UTF-8 (core/text_utf8.mojo `text_utf8_values_end`: the end
+    of value k is known only after value k - 1's NUL, and a rank-1 TEXT entry carries no byte count: serial by nature;
+    audit lane w669a: was a pass to the end, then a second pass for the UTF-8 check), then one copy split across the
+    host's cores. The adapters' marks for a missing value and for a value that is no str (a leading byte 0xFF / 0xFE)
+    are never UTF-8: refused here in words naming the slot and key, never stored. A value holding a NUL: a rank-1 list
+    cannot show it (the core reads `count` values and every adapter refuses such a value where it packs the list); a
+    rank-2 [values, bytes] one whose bytes hold more values than `count` is refused here. Once per set of a text part.
+    The cost against the Arrow form (U8 bytes with offsets), for n values of mean length L: this form is n * (L + 1)
+    bytes in one adapter buffer (no padding in any language), the Arrow form n * L bytes plus 4 or 8 * (n + 1) of
+    offsets in two; both are copied once here (the adapter's buffer lives for the call only); this form pays the one
+    serial read above where the Arrow form pays an offsets check, so it stays every adapter's list-of-str form."""
     # THE LAYOUT of a TEXT array (capi/mojolearn_core.h; core/function_call.mojo reads a function's the same way): rank
-    # 1 [values], or rank 2 [values, bytes] (its byte count bounds the read) or the labels' [values, 1]
+    # 1 [values], or rank 2 [values, bytes] (its byte count bounds the read) or the labels' [values, 1]. ([1, 1] is
+    # read unbounded: as one value of the labels' form or as one empty value in its one byte, the same answer)
     if len(a.shape) != 1 and len(a.shape) != 2:
-        raise Error("ValueError: SingleCellData.set: " + what + " is a list of texts of " + String(len(a.shape))
-            + " dimensions; a text column is one-dimensional")
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " is a list of texts of "
+            + String(len(a.shape)) + " dimensions; a text column is one-dimensional")
     var count = a.shape[0]
     var limit = a.shape[1] if len(a.shape) == 2 and a.shape[1] > 1 and a.shape[1] >= a.shape[0] else -1
-    var src = _U8P(unsafe_from_address=a.address)
-    var nbytes = 0
-    for _ in range(count):  # serial by nature: value k starts after value k - 1's NUL
-        while (limit < 0 or nbytes < limit) and src[nbytes] != 0:  # this value's bytes
-            nbytes += 1
-        if limit >= 0 and nbytes >= limit:
-            raise Error("ValueError: SingleCellData.set: " + what + " holds fewer than its " + String(count)
-                + " NUL-ended values in its " + String(limit) + " bytes")
-        nbytes += 1
-    if nbytes > 0 and text_utf8_first_invalid(a.address, nbytes) >= 0:
-        raise Error("ValueError: SingleCellData.set: " + what + " holds a value that is no str or is not valid "
-            + "UTF-8; a text column holds str values")
+    var bad = -1
+    var nbytes = text_utf8_values_end(a.address, count, limit, bad)
+    if bad >= 0:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no "
+            + "str or is not valid UTF-8 (byte " + String(bad) + "); a text column holds str values")
+    if nbytes < 0:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds fewer than its "
+            + String(count) + " NUL-ended values in its " + String(limit) + " bytes")
+    if limit >= 0 and nbytes != limit:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds more NUL bytes than "
+            + "its " + String(count) + " values: a value holds a NUL, which a text column cannot carry (every TEXT "
+            + "answer of get ends a value at its NUL)")
     var bytes = List[UInt8](unsafe_uninit_length=nbytes)  # every byte is written below
     _copy_bytes(Int(bytes.unsafe_ptr()), a.address, nbytes)
     _ = len(bytes)  # written through its address above
@@ -1096,7 +1141,7 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         e.indptr = _numbers(indptr)
     elif _is_text_kind(kind):
         if listed:
-            e.data = _text_list(data, "data")  # lane w669: a list of str, owned (one copy)
+            e.data = _text_list(data, "data", slot, key)  # lane w669: a list of str, owned (one copy)
         else:
             e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         if kind == SCD_STRING and e.data.count() != 1:
@@ -1107,7 +1152,7 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
         # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
         if listed:
-            e.data = _text_list(data, "data")
+            e.data = _text_list(data, "data", slot, key)
         else:
             e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
         e.shape.append(e.data.count())
@@ -1146,7 +1191,7 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                     + "bytes; a list of str is given alone")
             e.categories = _arrow_text(categories, category_offsets, "categories")
         elif categories.dtype == RESULT_DTYPE_TEXT:
-            e.categories = _text_list(categories, "categories")  # lane w669: a list of str, owned (one copy)
+            e.categories = _text_list(categories, "categories", slot, key)  # lane w669: a list of str, owned (one copy)
         elif categories.dtype == MEMBER_U8:
             e.categories = _nul_text(categories, "categories")
         else:
