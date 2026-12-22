@@ -109,7 +109,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    an in-place array of any layout is written, a layout-copied one through a private C-order copy written back after
    the call succeeds; R's aperm and MATLAB's permute deleted; verify lanes identity.nn-init.constant.column-major-rank3
    and five more, arm w682c-write-back-last-slice-dropped, member cases member_cases_w682c.json) and the Mojo adapter's
-   writable form (function_call's `mut` list; WritableMatrix for a method's inout arrays). Owed for all of task I: the
+   writable form (function_call_in_place's `mut` list, function_call read-only; WritableMatrix for a method's inout
+   arrays); audit w682d: the success-only write-back, the aliasing and overlap refusals, the dirac rank-3 lane, Rust's
+   FunctionArray by path, MOJOLEARN_FUNCTION_WRITES_IN_PLACE. Owed for all of task I: the
    generators, the compile and the runs (merge note ~/mojolearn-evidence/w682/merge_note.md).
 4. SciPy / NumPy tasks in order: T2 `bootstrap` / `permutation_test` to `stats` (running); T3 `linalg` follows SciPy
    (`qr`, `svd`, singular `solve` raises, empty and stacked input, `expm` size) with the bf16 consolidation (one

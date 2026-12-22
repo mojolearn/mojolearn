@@ -27,15 +27,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `ArrayMut`s too, and `ArrayRef::inout` is removed. R, MATLAB and Lean, whose arrays are values, never change the
   array given: the function works on its own buffer and returns the values (`w <- nn.init$uniform_(w)`;
   `clip_grad_norm_` returns the clipped gradients as `grads` beside the norm), and they no longer take an `out=`
-  array (the function returns its output). Python refuses a read-only array there before the call. Mojo's
-  `function_call` takes its arrays as a `mut` list (the written values are read back from it) and an optimizer's
-  parameters and gradients as `WritableMatrix` (made only from a mutable borrow: `writable_f32`, `writable_vector`).
+  array (the function returns its output). Python refuses a read-only array there before the call. In Rust,
+  `call_function` by path takes each array as a `FunctionArray` (`Read` an `ArrayRef`, `Write` an `ArrayMut`) and
+  refuses a `Read` one where the function writes. Mojo calls such a function with `function_call_in_place`, which
+  borrows its arrays `mut` (the written values are read back from the same list); `function_call` keeps its
+  read-only borrow and refuses such a function in words. An optimizer's parameters and gradients in Mojo are
+  `WritableMatrix` (made from a mutable borrow: `writable_f32`, `writable_vector`). The C function
+  `mojolearn_function_describe` marks such a function with `MOJOLEARN_FUNCTION_WRITES_IN_PLACE`.
 - Such an array is written in ANY layout: a column-major array of any rank (a Julia, R or MATLAB conv weight,
   `np.asfortranarray`), a strided view (`x[::2]`, negative strides), the other byte order, and an optimizer's
   column-major or strided parameters and gradients. The library works on its own C-order copy and writes the result
   back into the given array, in its layout, once the call has succeeded; a refused call leaves the array as it was.
-  It was left unwritten without a word (0.9.1). A broadcast view (`np.broadcast_to`, a stride of 0) and an element
-  type the library would convert (float16, bool) are refused in words.
+  It was left unwritten without a word (0.9.1). A broadcast view (`np.broadcast_to`, a stride of 0), a view whose
+  elements overlap in memory, an element type the library would convert (float16, bool, R integers holding NA) and
+  two such arrays of one call sharing memory where either is written back from a copy are refused in words. A
+  column-major array above rank 2 given to a method as a dense column-major word (not described) is refused in
+  words: it was read in the wrong element order.
 
 ### Sequential(layer, layer, ...) in every language
 
