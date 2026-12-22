@@ -835,14 +835,20 @@ def test_restore_picks_the_newest_persisted_table_release_record_and_peaks(tmp_p
     # lane w590: the library units' compile history (their measured peaks) comes back too, the newest that has one
     (newest / "compile_history.tsv").write_text("target\tmode\tunit\n")
     (other_lane / "compile_history.tsv").write_text("cpc2's\n")
+    # audit w645a: the staging a job measured comes back beside the history, from the jobs already read for the rest
+    (middle / "plan_staging_s").write_text("400 70\n")
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
     assert got.stdout.splitlines() == [f"table {middle}/verdict-table/table", f"release {oldest}/tiers/last-release.json",
-                                       f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv"], got.stdout
-    # lane w645: a box whose lane has no job yet takes the compile history of any CPU box's newest job, nothing else
+                                       f"peaks {middle}/peaks.tsv", f"history {newest}/compile_history.tsv",
+                                       f"staging {middle}/plan_staging_s"], got.stdout
+    # lane w645: a box whose lane has no job yet takes the compile history of any CPU box's newest job (and the staging
+    # that job measured: none here), nothing else
     got = run(tmp_path, "--box", "cpc3", "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1")
     assert got.returncode == 0, got.stderr
-    assert got.stdout.splitlines() == ["table -", "release -", "peaks -", f"history {newest}/compile_history.tsv"], got.stdout
+    assert got.stdout.splitlines() == ["table -", "release -", "peaks -", f"history {newest}/compile_history.tsv",
+                                       "staging -"], got.stdout
     # nothing persisted: every part says so
     got = run(tmp_path, "restore", "--dry-run", MOJOLEARN_ORCHESTRATOR="1", MOJOLEARN_PERSIST_HOME=str(tmp_path / "none"))
-    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -"], got.stdout
+    assert got.returncode == 0 and got.stdout.splitlines() == ["table -", "release -", "peaks -", "history -",
+                                                               "staging -"], got.stdout
