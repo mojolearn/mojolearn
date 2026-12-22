@@ -33,6 +33,20 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
       "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [2]"}}
    ]},
+  {"name": "w652_monotonic_bad_values_unique",
+   "fixture": "scikit-learn's value refusal with several values (audit w652a): monotonic_cst=[3, -1] on two features prints np.unique([3, -1]) as numpy does, sorted and right-aligned to the widest: [-1  3]",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [3, -1]}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 0.0, 2.0, 1.0, 3.0, 0.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [-1  3]"}}
+   ]},
+  {"name": "w652_monotonic_empty",
+   "fixture": "scikit-learn's length refusal for an empty list (audit w652a: an empty list is not None): monotonic_cst=[] for one feature",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": []}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2.0, 8.0, 0.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst has shape 0 but the input data X has 1 features."}}
+   ]},
   {"name": "w652_monotonic_multiclass",
    "fixture": "scikit-learn's multiclass refusal (_classes.py:414-417): a classifier on three classes",
    "estimator": "DecisionTreeClassifier", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
