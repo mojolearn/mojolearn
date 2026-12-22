@@ -10870,7 +10870,22 @@ def check_verify_lanes(estimators, functions=()):
                         "({\"name\": an output, \"values\", \"tolerance\", ...}) with its expect_source (where the "
                         "values come from), on a lane that expects no refusal")
                 continue
-            if expect is None and "expect_source" in x:
+            # audit w684a (2026-12-23): an AFTER call of the verify form may state its own expect list (judged on that
+            # call's RESULT fields: tools/ops/gen_verify_table.py `function_verify_lines`); the lane's expect_source
+            # then says where those values come from
+            after_expects = [c.get("expect") for c in ((x.get("verify") or {}).get("after") or [])
+                             if isinstance(c, dict) and "expect" in c]
+            if any(not isinstance(e, list) or not e or not all(isinstance(i, dict) and isinstance(i.get("name"), str)
+                                                                 and i["name"] for i in e) for e in after_expects):
+                problem("%s %s" % (path.name, name), "an after call's expect is a list of a conformance case's "
+                        "expectations ({\"name\": an output of the call, \"values\", \"tolerance\", ...})")
+                continue
+            if after_expects and (not isinstance(x.get("expect_source"), str) or not x["expect_source"]
+                                  or x.get("expect_refusal")):
+                problem("%s %s" % (path.name, name), "an after call's expect needs the lane's expect_source (where "
+                        "the values come from), on a lane that expects no refusal")
+                continue
+            if expect is None and not after_expects and "expect_source" in x:
                 problem("%s %s" % (path.name, name), "expect_source states where an expect list comes from: "
                         "give the expect list")
                 continue
@@ -10879,6 +10894,7 @@ def check_verify_lanes(estimators, functions=()):
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if expect is not None:
                 function_lanes[-1]["expect"] = [dict(e) for e in expect]
+            if expect is not None or after_expects:
                 function_lanes[-1]["expect_source"] = x["expect_source"]
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)

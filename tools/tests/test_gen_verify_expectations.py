@@ -103,6 +103,26 @@ def test_a_function_verify_test_carries_its_expect_list():
         {"verify_lanes": [plain]}, manifest, {})[0]["lines"])
 
 
+def test_an_after_call_states_its_own_expect_list():
+    # audit w684a (2026-12-23): a function lane whose answer is a STATE (check_cv's splitter) judges the after call run on
+    # it: the after call's "expect" entries come first, each tagged VERIFY_CALL_AFTER - k in expect_calls, and the
+    # lane's own entries after them stay the function call's (-1 past the list's end)
+    split = {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}],
+             "digest": True, "expect": [{"name": "test", "dtype": "I64", "values": [0, 1], "tolerance": 0},
+                                        {"name": "test_ends", "values": [1, 2], "tolerance": 0}]}
+    v = {"values": [{"key": "cv", "kind": "int", "integer": 2}], "state_fields": ["cv"],
+         "after": [{"method": "get_n_splits"}, split]}
+    lines = T.function_verify_lines(v, "identity.t")
+    entries = T.expectation_lines(split["expect"], "x")
+    assert lines[-len(entries) - 2:-2] == entries
+    assert lines[-2:] == ["    lane.expect_calls.append(%d)" % (T.VERIFY_CALL_AFTER - 1)] * 2
+    # no after call states one: the lines are as before (no entry, no expect_calls word)
+    plain = dict(v, after=[{"method": "get_n_splits"}, dict((k, x) for k, x in split.items() if k != "expect")])
+    assert not any(x.startswith("    lane.expect_") for x in T.function_verify_lines(plain, "identity.t"))
+    with pytest.raises(T.TableError, match="nonempty list of expectations"):
+        T.function_verify_lines(dict(v, after=[dict(split, expect=[])]), "identity.t")
+
+
 def _lane(lines, kind=1, src=None):
     return {"name": "metrics.r2_score", "kind": kind, "gpu_only": False, "fixture": 0, "fit_form": 0,
             "before_fit": False, "lines": lines, "src": src or {}}

@@ -73,6 +73,11 @@ comptime VERIFY_EXPECT_ABSENT = 1024
 #: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the
 #: lane's one judged call, k >= 0 call k of a multi-call lane
 comptime VERIFY_CALL_ATTRIBUTES = -2
+#: audit w684a (2026-12-23): VerifyLane.expect_calls' word of an entry that judges AFTER CALL k of a function lane's
+#: state field (VerifyLane.after, run on the state the function answered: check_cv's splitter): VERIFY_CALL_AFTER - k.
+#: core/verify_run.mojo `_after_expectations` hands those entries to the after calls' run, judged on each call's kept
+#: RESULT fields as a multi-call lane's are (`_calls_digest`); the function's own call skips them (`_answer_check`)
+comptime VERIFY_CALL_AFTER = -16
 #: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8

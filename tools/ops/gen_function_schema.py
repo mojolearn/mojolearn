@@ -460,7 +460,9 @@ VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "not
 #: (lane integ2, misc-a2 W-VERIFY-SAVE: a make fitted on its own light arrays before the function's call; lane
 #: wire5-gen, W-LO10: "construct_of", the construct of that estimator's own conformance_verify, copied here)
 VERIFY_FN_MAKE_KEYS = {"estimator", "construct", "fit", "fit_arrays", "construct_of"}
-VERIFY_FN_AFTER_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note"}
+#: audit w684a (2026-12-23): "expect", the after call's own expectation list (judged on that call's RESULT fields:
+#: tools/ops/gen_verify_table.py `function_verify_lines`, core/verify_run.mojo `_after_expectations`)
+VERIFY_FN_AFTER_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywords", "note", "expect"}
 VERIFY_FN_CALL_KEYS = {"on", "method", "values", "arrays", "as"}
 REFUSAL_KEYS = {"param", "kind", "value", "text"}
 SYMBOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
