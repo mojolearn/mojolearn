@@ -169,16 +169,17 @@ def main():
         print("FORMS GAP %s: the generated adapter offers no %s %s of src/capi/tests/stand_in/expected_calls.json "
               "(offer it, or list it in src/capi/tests/stand_in/forms_exclusions.json with the reason)"
               % (lang, kind, name))
-    # THE CROSS-LANGUAGE CASES THAT COULD NOT BE MADE PLAIN (adapter_templates/cross_language.py GAPS): a case of
-    # tools/ops/cross_language_cases.txt every runner would leave out fails here, named with why, never dropped
-    xgaps = sorted(set(cross_language.GAPS))
-    for case, why in xgaps:
-        print("CROSS_LANGUAGE GAP %s: %s (change its line in tools/ops/cross_language_cases.txt)" % (case, why))
+    # THE CROSS-LANGUAGE CASES THAT COULD NOT BE MADE PLAIN (adapter_templates/cross_language.py GAPS): named with why,
+    # a NOTE only. (audit w620a) The one-time test is never part of CI: this generator's --check is the merge check's,
+    # so a gap of its case list must never fail it; the runners leave the case out and the run's verdict fails on it
+    # (tools/ops/cross_language_verdict.py rule 4), so it is never passed over in silence either.
+    for case, why in sorted(set(cross_language.GAPS)):
+        print("CROSS_LANGUAGE GAP (a note; the one-time test's verdict fails on it) %s: %s" % (case, why))
     # lane adapter-names (2026-12-09): every identifier the languages emit, legal and collision-free (the name check,
     # tools/ops/check_adapter_names.py: the languages side by side, one process each)
     name_langs = [lang for lang in langs if lang in names.LANGS]
     bad_names = check_adapter_names.report(check_adapter_names.check_files(name_langs)) if name_langs else 0
-    return 1 if differ or bad_names or gaps or xgaps else 0
+    return 1 if differ or bad_names or gaps else 0
 
 
 if __name__ == "__main__":
