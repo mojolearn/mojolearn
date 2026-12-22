@@ -2412,19 +2412,19 @@ def _torch_slots(spec: ModelSpec, i: Int, n: Int) -> List[Int]:
     """Record i's tensor slots in PyTorch's order: a MultiheadAttention's in_proj, in_proj_bias, out_proj.weight,
     out_proj.bias (params_ holds in_proj, out_proj.weight, then the biases), without its biases when bias=False (PyTorch
     registers none; params_ keeps them at zero); every other record's in params_ order."""
-    var out = List[Int](capacity=n)
+    var order = List[Int](capacity=n)
     if spec.kinds[i] == LAYER_NN_MHA and n == 4:
-        out.append(0)
+        order.append(0)
         if (spec.xargs[SPEC2_ARGS * i + 1] & NN_MHA_BIAS) != 0:
-            out.append(2)
-            out.append(1)
-            out.append(3)
+            order.append(2)
+            order.append(1)
+            order.append(3)
         else:
-            out.append(1)
-        return out^
+            order.append(1)
+        return order^
     for s in range(n):  # small-loop(at most WI_MAX_SLOTS tensors of a record)
-        out.append(s)
-    return out^
+        order.append(s)
+    return order^
 
 
 def _record_suffix(layer: SeqLayer, code: Int) -> String:
@@ -2631,11 +2631,11 @@ def _part_words(spec: ModelSpec, key: _Key) -> List[Int]:
     var e = spec.in_shape[key.layer].d[1]
     var kd = nn_mha_kdim(spec.xargs, key.layer)
     var cols = key.dims[1]
-    var out = List[Int](capacity=e * cols)
+    var picks = List[Int](capacity=e * cols)
     for o in range(e):  # PACK: a projection's words in PyTorch's order (once a call)
         for j in range(cols):  # PACK: (as above)
-            out.append(_part_word(e, kd, key.part, o, j))
-    return out^
+            picks.append(_part_word(e, kd, key.part, o, j))
+    return picks^
 
 
 def _layer_tensor_names(layer: SeqLayer) -> List[String]:
