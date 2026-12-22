@@ -3980,6 +3980,9 @@ end
 function _function_array(a, key::AbstractString)
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
+    # (lane w675a: ONE rule of a text array in every language, as Python's, R's and MATLAB's: one axis of values; a
+    # one-column matrix of texts is its values; any other matrix of texts is refused by `_describe`, naming `key`)
+    a isa AbstractMatrix && size(a, 2) == 1 && _is_text_labels(vec(a)) && (a = vec(a))
     if _is_text_labels(a)
         # ABI 10 (decision (c)): an array of LABELS as text (a metric's y_true / y_pred on str labels): rank 1, the
         # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels
