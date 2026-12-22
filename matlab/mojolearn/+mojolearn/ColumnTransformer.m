@@ -11,7 +11,7 @@ classdef ColumnTransformer < mojolearn.Model
 %     sparse_threshold: Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse) (float, default 0.3).
 %     n_jobs: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).
 %     transformer_weights: A weight per entry name multiplying that entry's output (dict|None, default null).
-%     verbose: Only False is accepted (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     verbose_feature_names_out: Prefix each output feature name with its entry's name (get_feature_names_out) (bool, default true).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): n_features_in_, sparse_output_, named_transformers_, transformers_, output_indices_

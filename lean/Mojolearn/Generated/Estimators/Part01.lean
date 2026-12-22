@@ -1003,13 +1003,13 @@ structure Params where
   kernel : Arg := .unset
   /-- The distance, by name. Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: `0`. -/
+  /-- The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance. Default: `0`. -/
   atol : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: `0`. -/
+  /-- The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance. Default: `0`. -/
   rtol : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; False is refused (no tree). Default: `true`. -/
+  /-- The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed. Default: `true`. -/
   breadthFirst : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Default: `40`. -/
+  /-- The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed. Default: `40`. -/
   leafSize : Arg := .unset
   /-- One metric argument (Minkowski's p); only p = 2 is served. Default: `none`. -/
   metricParams : Arg := .unset
@@ -1386,7 +1386,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1492,7 +1492,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2745,7 +2745,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Kept for scikit-learn compatibility; transform always returns a 2-D array. Default: `true`. -/
   flattenTransform : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2825,7 +2825,7 @@ structure Params where
   weights : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2901,7 +2901,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Also give the final estimator the original features. Default: `false`. -/
   passthrough : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2988,7 +2988,7 @@ structure Params where
   nJobs : Arg := .unset
   /-- Also give the final estimator the original features. Default: `false`. -/
   passthrough : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3062,7 +3062,7 @@ structure Params where
   estimator : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

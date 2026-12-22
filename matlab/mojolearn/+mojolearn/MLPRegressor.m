@@ -19,7 +19,7 @@ classdef MLPRegressor < mojolearn.Model
 %     shuffle: Shuffle the rows every epoch (bool, default true).
 %     random_state: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     tol: Tolerance of the stopping rule (float, default 0.0001).
-%     verbose: Must be False; True raises `NotImplementedError` (bool, default false).
+%     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_) (bool, default false).
 %     warm_start: Must be False; True raises `NotImplementedError` (bool, default false).
 %     momentum: Momentum of the 'sgd' solver (float, default 0.9).
 %     nesterovs_momentum: Use Nesterov momentum with the 'sgd' solver (bool, default true).

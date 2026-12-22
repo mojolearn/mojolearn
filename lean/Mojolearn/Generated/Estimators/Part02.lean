@@ -144,17 +144,17 @@ structure Params where
   bootstrap : Arg := .unset
   /-- Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
@@ -307,15 +307,15 @@ structure Params where
   bootstrap : Arg := .unset
   /-- Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Default: `none`. -/
   maxSamples : Arg := .unset
@@ -1078,7 +1078,7 @@ structure Params where
   method : Arg := .unset
   /-- L-BFGS iteration cap, at least 1. Default: `1000`. -/
   maxiter : Arg := .unset
-  /-- Must be False; True raises NotImplementedError. Default: `false`. -/
+  /-- Accepted for compatibility with cuML; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be None (cuML's array-type selector is not supported). Default: `none`. -/
   outputType : Arg := .unset
@@ -2153,17 +2153,17 @@ structure Params where
   bootstrap : Arg := .unset
   /-- Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
-  /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
@@ -2324,15 +2324,15 @@ structure Params where
   bootstrap : Arg := .unset
   /-- Compute the out-of-bag score during `fit`; requires `bootstrap=True`. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only None is accepted. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
   /-- Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
   /-- Only False is accepted. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Only 0.0 is accepted. Default: `0.0`. -/
+  /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
   /-- Fraction of rows drawn per tree, in (0, 1]. Default: `none`. -/
   maxSamples : Arg := .unset
@@ -2679,7 +2679,7 @@ structure Params where
   randomState : Arg := .unset
   /-- The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split. Default: `none`. -/
   maxFeatures : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
   /-- Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken. Default: `none`. -/
   maxLeafNodes : Arg := .unset
@@ -2840,7 +2840,7 @@ structure Params where
   maxFeatures : Arg := .unset
   /-- The quantile of loss='quantile'; read by no other loss. Default: `0.9`. -/
   alpha : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
   /-- Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. Default: `none`. -/
   maxLeafNodes : Arg := .unset
@@ -2983,7 +2983,7 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- The least improvement of the validation score that counts in early stopping. Default: `1e-07`. -/
   tol : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
   /-- The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -3113,7 +3113,7 @@ structure Params where
   nIterNoChange : Arg := .unset
   /-- The least improvement of the validation score that counts in early stopping. Default: `1e-07`. -/
   tol : Arg := .unset
-  /-- Only 0 is accepted. Default: `0`. -/
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_). Default: `0`. -/
   verbose : Arg := .unset
   /-- The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

@@ -14,7 +14,7 @@ column_transformer(transformers, ..., remainder = "drop", sparse_threshold = 0.3
 \item{sparse_threshold}{Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse) (default 0.3).}
 \item{n_jobs}{The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (default NULL).}
 \item{transformer_weights}{A weight per entry name multiplying that entry's output (default NULL).}
-\item{verbose}{Only False is accepted (default FALSE).}
+\item{verbose}{Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{verbose_feature_names_out}{Prefix each output feature name with its entry's name (get_feature_names_out) (default TRUE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

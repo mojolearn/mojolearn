@@ -29,7 +29,7 @@ universal_kriging(x, y, z, variogram_model = "spherical", variogram_parameters =
 \item{external_drift_y}{Parameter of the unavailable 'external_Z' drift; must be None (default NULL).}
 \item{specified_drift}{Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift) (default NULL).}
 \item{functional_drift}{Python drift functions are not available; must be None (default NULL).}
-\item{verbose}{Must be False (default FALSE).}
+\item{verbose}{Accepted for PyKrige compatibility; nothing is printed and it does not change the result (default FALSE).}
 \item{enable_plotting}{Must be False (default FALSE).}
 \item{exact_values}{Whether the estimate honours the data at the data points (default TRUE).}
 \item{pseudo_inv}{Must be False (default FALSE).}

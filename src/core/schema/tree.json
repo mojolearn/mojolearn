@@ -236,7 +236,6 @@
         {
           "name": "ccp_alpha",
           "type": "number",
-          "text_read": "float",
           "default": 0.0,
           "pack": {
             "fit_option": 0
@@ -792,7 +791,6 @@
         {
           "name": "ccp_alpha",
           "type": "number",
-          "text_read": "float",
           "default": 0.0,
           "pack": {
             "fit_option": 0

@@ -147,7 +147,7 @@ from gemm.checks.gemm_identical import (
 from solver.impl.linalg.norm import col_norm_l2_squared
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
-from solver.impl.cd_gram_rule import CD_IDN_GRAM_ON, cd_idn_gram_shape
+from solver.impl.cd_gram_rule import CD_IDN_GRAM_ON, CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, cd_idn_gram_shape
 # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
 # Tried: the C2 imports (CD_EK_SMALL_COLS, IDN_CD_GRAM_EPOCHS_64).
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
@@ -1486,7 +1486,7 @@ def cd_fit_traced(
     want_residual: Bool,
     row_major: Bool = False,
     positive: Bool = False,
-    precompute: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO,
 ) raises -> Tuple[Int, Float32, Float64]:
     """Plan-less entry: reads the solver plan once and forwards."""
     return cd_fit_traced(
@@ -1520,12 +1520,15 @@ def cd_fit_traced(
     want_residual: Bool,
     row_major: Bool = False,
     positive: Bool = False,
-    precompute: Bool = False,
+    precompute: Int = CD_PRECOMPUTE_AUTO,
 ) raises -> Tuple[Int, Float32, Float64]:
     """`cdFit` with a stage card, a scheduling surface and the residual
     handed out; returns (n_iter, intercept, the last duality gap). The dispatch guards first, in their order.
-    `precompute` (lane w643b, scikit-learn's precompute=True): the IDENTICAL Gram sweeps for every design their
-    kernel holds (`cd_idn_gram_shape`), read once per fit where the route is chosen; False keeps the work rule.
+    `precompute` (lane w643b; three-valued, lane w643a: solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*), read once
+    per fit where the route is chosen: True the IDENTICAL Gram sweeps for every design their kernel holds
+    (`cd_idn_gram_shape`; a wider one was refused before the request), False never a Gram route (the IDENTICAL Gram
+    sweeps, the fast Apple grid Gram; the fast multi-device covariance form refuses it), 'auto' (the default) the
+    work rule, the route of every fit before the parameter.
 
     `positive` (lane w643, scikit-learn's positive=True): every coefficient is kept >= 0 by the soft-threshold's
     floor (`cd_l1_floor`, one value per fit handed to every sweep kernel) and the duality gap's dual norm is the
@@ -1543,12 +1546,13 @@ def cd_fit_traced(
         if (
             trace.enabled
             or want_residual
+            or precompute == CD_PRECOMPUTE_FALSE  # lane w643a: False forbids the Gram path this design needs
             or n_cols > CD_GRAM_MAX_COLS
             or n_rows < 4 * n_cols
         ):
             raise Error(
                 "cd_fit: a row-major design needs the Gram path: no trace, no"
-                " residual, n_cols <= " + String(CD_GRAM_MAX_COLS)
+                " residual, precompute not False, n_cols <= " + String(CD_GRAM_MAX_COLS)
                 + " and n_rows >= 4 n_cols"
             )
     if n_cols <= 0:
@@ -1698,9 +1702,12 @@ def cd_fit_traced(
         # the grid kernels and their sizes: fast-only module, named in this branch only
         from solver.impl.cd_fast import CD_GG_CH, CD_GG_TPB, CD_GG_TS
         from solver.impl.cd_fast import cd_grid_gram_kernel, cd_grid_gram_red_kernel, cd_grid_means_kernel, cd_grid_sums_kernel
+        # lane w643a: precompute=False (scikit-learn: never the Gram matrix) keeps the row sweeps; one Int compare
+        # per fit, in this fast-only branch (IDENTICAL builds compile none of it)
         if (
             not trace.enabled
             and not want_residual
+            and precompute != CD_PRECOMPUTE_FALSE
             and n_cols <= CD_GRAM_MAX_COLS
             and n_rows >= 4 * n_cols
         ):
@@ -1934,6 +1941,13 @@ def cd_fit_traced(
                     " runs the covariance form, which carries no residual, no"
                     " stage trace and no row-major design; one device serves"
                     " those"
+                )
+            if precompute == CD_PRECOMPUTE_FALSE:
+                # lane w643a: scikit-learn's precompute=False forbids the Gram matrix, and the covariance form is one
+                raise Error(
+                    "NotImplementedError: parallel solver: the fast multi-device coordinate descent runs the"
+                    " covariance (Gram) form, which precompute=False forbids; pass precompute='auto' or True, or fit"
+                    " on one device"
                 )
             var mg = cd_fast_multi_device_fit(
                 plan, ctx, x, n_rows, n_cols, labels, coef, squared, epochs,

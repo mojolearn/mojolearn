@@ -98,6 +98,48 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
     }
 }
 
+// lane w646b (the attribute kind): a FITTED ATTRIBUTE read by name, the core's one attribute answer (Model::present:
+// Outputs, a dense attribute its field named as itself, a composed one a field per Python field name), each listed
+// field digested (a rank-0 number in its declared dtype, the dtype word of the case)
+void attribute(const std::string &name, const char *cls, const mojolearn::Keywords &values,
+               const std::vector<float> &x, std::int64_t rows, std::int64_t cols, std::int64_t steps,
+               const mojolearn::Input &y, const char *attr, const std::vector<std::string> &fields,
+               const std::vector<std::string> &parts, const std::vector<std::string> &dtypes) {
+    ++run;
+    std::string part = "state";
+    try {
+        mojolearn::Estimator m(cls, values);
+        const mojolearn::Input X = steps > 0 ? mojolearn::Input(x.data(), {rows, steps, cols / steps})
+                                             : mojolearn::Input(x.data(), rows, cols);
+        m.fit(X, y);
+        line(name, "state", m.fitted_digest());
+        part = parts.front();
+        const mojolearn::Outputs answer = m.present(attr);
+        for (std::size_t f = 0; f < fields.size(); ++f) {  // small-loop(the attribute's listed fields)
+            part = parts[f];
+            const mojolearn::Outputs::Entry *e = answer.find(fields[f]);
+            if (e == nullptr) throw mojolearn::Error("KeyError: the attribute's answer has no field " + fields[f]);
+            if (e->array.rank() > 0 || e->kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
+                line(name, part, digest_any(e->array));
+            } else if (dtypes[f] == "I64") {
+                const std::int64_t v = static_cast<std::int64_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "I32") {
+                const std::int32_t v = static_cast<std::int32_t>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else if (dtypes[f] == "F32") {
+                const float v = static_cast<float>(e->number);
+                line(name, part, digest_of(&v, 1, 1));
+            } else {
+                const double v = e->number;
+                line(name, part, digest_of(&v, 1, 1));
+            }
+        }
+    } catch (const std::exception &e) {
+        refused(name, part, e.what());
+    }
+}
+
 // a function case: called by its path with its arrays and values, its one output by name
 void function(const std::string &name, const char *path, const char *output, const std::vector<const char *> &keys,
               const std::vector<mojolearn::Input> &arrays, const mojolearn::Keywords &values) {
@@ -180,6 +222,17 @@ int main() {
         const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
         const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
         estimator<float>("ridge", "Ridge", mojolearn::Keywords{}, true, x, 12, 3, 0, mojolearn::Input(y), "predict");
+    }
+    // ridge_coef
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        const std::vector<float> y = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0};
+        attribute("ridge_coef", "Ridge", mojolearn::Keywords{}, x, 12, 3, 0, mojolearn::Input(y), "coef_", {"coef_"}, {"coef_"}, {"F32"});
+    }
+    // hmm_monitor
+    {
+        const std::vector<float> x = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        attribute("hmm_monitor", "GaussianHMM", mojolearn::Keywords{}, x, 12, 3, 0, mojolearn::Input(), "monitor_", {"history"}, {"monitor_.history"}, {"F64"});
     }
     // huber
     {

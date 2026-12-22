@@ -139,6 +139,84 @@ fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool
     }
 }
 
+/// lane w646b (the attribute kind): one field of an attribute's answer digested: an array as it is, a number as a
+/// 1 x 1 array of the field's declared dtype
+fn field_answer(name: &str, part: &str, value: &FunctionOutput, dtype: &str) {
+    let answer = match value {
+        FunctionOutput::Array(a) => nd_ref(a),
+        FunctionOutput::Scalar(v) => {
+            match dtype {
+                "I64" => { let w = [*v as i64]; return match shaped(&w, 1, 1, "I64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "I32" => { let w = [*v as i32]; return match shaped(&w, 1, 1, "I32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                "F32" => { let w = [*v as f32]; return match shaped(&w, 1, 1, "F32") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+                _ => { let w = [*v]; return match shaped(&w, 1, 1, "F64") { Ok(r) => digest(name, part, r), Err(t) => refused(name, part, &t) }; }
+            }
+        }
+        other => Err(format!("the field is {other:?}, not a number or an array")),
+    };
+    match answer {
+        Ok(r) => digest(name, part, r),
+        Err(t) => refused(name, part, &t),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+/// lane w646b (the attribute kind): made and fitted as an estimator case, then the attribute read by name
+/// (Estimator::present, the core's one attribute answer: a dense attribute its value, a composed one a Map of its
+/// fields by Python name), each listed field (field, part, declared dtype) digested
+fn attribute(run: &mut usize, name: &str, class: &str, params: Params, x: &[f32], rows: usize, cols: usize,
+             steps: usize, labels: Option<&[i32]>, targets: Option<&[f32]>, attr: &str,
+             fields: &[(&str, &str, &str)]) {
+    *run += 1;
+    let mut est = match Estimator::new(class, &params) {
+        Ok(e) => e,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let made: mojolearn::Result<View<'_>> = if steps > 0 {
+        View::sequences(x, rows, steps, cols / steps)
+    } else {
+        MatrixView::new(x, rows, cols).map(View::from)
+    };
+    let xv = match made {
+        Ok(v) => v,
+        Err(e) => return refused(name, "state", e.text()),
+    };
+    let options = Options::new();
+    let y = match (labels, targets) {
+        (Some(l), _) => Some(Target::Numeric(MatrixView::vector(l).into())),
+        (None, Some(t)) => Some(Target::Numeric(MatrixView::vector(t).into())),
+        (None, None) => None,
+    };
+    if let Err(e) = est.fit(xv, y, &options) {
+        return refused(name, "state", e.text());
+    }
+    match est.digest() {
+        Ok(d) => line(name, "state", &d),
+        Err(e) => return refused(name, "state", e.text()),
+    }
+    let first = fields.first().map(|f| f.1).unwrap_or(attr);
+    let value = match est.present(attr) {
+        Ok(r) => match r.into_value() {
+            Some(v) => v,
+            None => return refused(name, first, "the attribute hands out fitted states, not a value"),
+        },
+        Err(e) => return refused(name, first, e.text()),
+    };
+    for &(field, part, dtype) in fields {
+        if field == attr {
+            field_answer(name, part, &value, dtype);
+            continue;
+        }
+        match &value {
+            FunctionOutput::Map(o) => match o.get(field) {
+                Some(v) => field_answer(name, part, v, dtype),
+                None => refused(name, part, &format!("the attribute's answer has no field {field}")),
+            },
+            other => refused(name, part, &format!("the attribute is {other:?}, not fields by name")),
+        }
+    }
+}
+
 fn function(run: &mut usize, name: &str, path: &str, output: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) {
     *run += 1;
     match call_function(path, arrays, values) {
@@ -246,6 +324,19 @@ fn main() {
         let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
         let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
         estimator(&mut run, "ridge", "Ridge", p, true, &x, 12, 3, 0, None, Some(&y[..]), Some("predict"));
+    }
+    // ridge_coef
+    {
+        let mut p = Params::new();
+        let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        let y: [f32; 12] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0];
+        attribute(&mut run, "ridge_coef", "Ridge", p, &x, 12, 3, 0, None, Some(&y[..]), "coef_", &[("coef_", "coef_", "F32")]);
+    }
+    // hmm_monitor
+    {
+        let mut p = Params::new();
+        let x: [f32; 36] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0];
+        attribute(&mut run, "hmm_monitor", "GaussianHMM", p, &x, 12, 3, 0, None, None, "monitor_", &[("history", "monitor_.history", "F64")]);
     }
     // huber
     {

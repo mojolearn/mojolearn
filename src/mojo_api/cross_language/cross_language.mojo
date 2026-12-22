@@ -14,9 +14,35 @@ nature: one case after another over one library load."""
 from std.sys import exit
 from mojo_api.capi_extern import MEMBER_CLASSES_GIVEN
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_id
-from mojo_api.member import Member, named_bool, named_float, named_int, named_text
+from mojo_api.member import Member, NamedOutputs, named_bool, named_float, named_int, named_text
 from mojo_api.values import SchemaValue
-from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
+from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
+
+
+def field_array(answer: NamedOutputs, name: String, dtype: String) raises -> FunctionArray:
+    """An attribute answer's field (Member.present: the core's one attribute answer) in the dtype it declares, rank 2
+    (a vector n x 1, a number 1 x 1): a float64 field as stored, an int64 one from its exact words, a float32 / int32
+    one from its float64 values (each exact in the declared dtype). A runner's step of this test only (lane w646b, the
+    attribute kind), once per field."""
+    var shape = answer.shape_of(name)
+    if len(shape) > 2:
+        raise Error("the field " + name + " is of rank " + String(len(shape)) + " (the test digests rank 2 at most)")
+    var rows = shape[0] if len(shape) > 0 else 1
+    var cols = shape[1] if len(shape) == 2 else 1
+    if dtype == "I64":
+        return FunctionArray.i64(answer._i64(name), rows, cols)
+    var values = answer.f64(name)
+    if dtype == "F64":
+        return FunctionArray.f64(values^, rows, cols)
+    if dtype == "F32":
+        var f = List[Float32](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the field's values, once: the declared dtype)
+            f.append(Float32(values[i]))
+        return FunctionArray.f32(f^, rows, cols)
+    var n = List[Int32](capacity=len(values))
+    for i in range(len(values)):  # small-loop(the field's values, once: the declared dtype)
+        n.append(Int32(Int(values[i])))
+    return FunctionArray.i32(n^, rows, cols)
 
 
 def one_line(text: String) -> String:
@@ -239,6 +265,37 @@ def case_9() raises:
 
 
 def case_10() raises:
+    """ridge_coef."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var model = Ridge(wrapped=Member(String("Ridge"), keys^, values^))
+    var y: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    model.fit(x, y, 12, 3)
+    line("ridge_coef", "state", model.member.digest())
+    try:
+        var attribute = model.member.present(String("coef_"))
+        digest_line("ridge_coef", "coef_", field_array(attribute, String("coef_"), "F32"), "F32", "")
+    except error:
+        refused("ridge_coef", "coef_", String(error))
+
+
+def case_11() raises:
+    """hmm_monitor."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+    var model = GaussianHMM(wrapped=Member(String("GaussianHMM"), keys^, values^))
+    model.fit(x, 12, 3)
+    line("hmm_monitor", "state", model.member.digest())
+    try:
+        var attribute = model.member.present(String("monitor_"))
+        digest_line("hmm_monitor", "monitor_.history", field_array(attribute, String("history"), "F64"), "F64", "")
+    except error:
+        refused("hmm_monitor", "monitor_.history", String(error))
+
+
+def case_12() raises:
     """huber."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -252,7 +309,7 @@ def case_10() raises:
     digest_line("huber", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_11() raises:
+def case_13() raises:
     """omp."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -266,7 +323,7 @@ def case_11() raises:
     digest_line("omp", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_12() raises:
+def case_14() raises:
     """qn_regressor."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -280,7 +337,7 @@ def case_12() raises:
     digest_line("qn_regressor", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_13() raises:
+def case_15() raises:
     """kernel_ridge."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -294,7 +351,7 @@ def case_13() raises:
     digest_line("kernel_ridge", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_14() raises:
+def case_16() raises:
     """gaussian_process."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -308,7 +365,7 @@ def case_14() raises:
     digest_line("gaussian_process", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_15() raises:
+def case_17() raises:
     """nystroem."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -321,7 +378,7 @@ def case_15() raises:
     digest_line("nystroem", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_16() raises:
+def case_18() raises:
     """gaussian_nb."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -335,7 +392,7 @@ def case_16() raises:
     digest_line("gaussian_nb", "predict_proba", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_17() raises:
+def case_19() raises:
     """gaussian_mixture."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -348,7 +405,7 @@ def case_17() raises:
     digest_line("gaussian_mixture", "predict_proba", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_18() raises:
+def case_20() raises:
     """minibatch_kmeans."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -361,7 +418,7 @@ def case_18() raises:
     digest_line("minibatch_kmeans", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_19() raises:
+def case_21() raises:
     """kernel_density."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -374,7 +431,7 @@ def case_19() raises:
     digest_line("kernel_density", "score_samples", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_20() raises:
+def case_22() raises:
     """pca."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -387,7 +444,7 @@ def case_20() raises:
     digest_line("pca", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_21() raises:
+def case_23() raises:
     """factor_analysis."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -400,7 +457,7 @@ def case_21() raises:
     digest_line("factor_analysis", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_22() raises:
+def case_24() raises:
     """kernel_pca."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -413,7 +470,7 @@ def case_22() raises:
     digest_line("kernel_pca", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_23() raises:
+def case_25() raises:
     """umap."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -432,7 +489,7 @@ def case_23() raises:
     digest_line("umap", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_24() raises:
+def case_26() raises:
     """standard_scaler."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -445,7 +502,7 @@ def case_24() raises:
     digest_line("standard_scaler", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_25() raises:
+def case_27() raises:
     """robust_scaler."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -458,7 +515,7 @@ def case_25() raises:
     digest_line("robust_scaler", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_26() raises:
+def case_28() raises:
     """pls."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -472,7 +529,7 @@ def case_26() raises:
     digest_line("pls", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_27() raises:
+def case_29() raises:
     """combat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -487,7 +544,7 @@ def case_27() raises:
     digest_line("combat", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_28() raises:
+def case_30() raises:
     """spoc."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -501,7 +558,7 @@ def case_28() raises:
     digest_line("spoc", "transform", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_29() raises:
+def case_31() raises:
     """sgd."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -521,7 +578,7 @@ def case_29() raises:
     digest_line("sgd", "decision_function", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_30() raises:
+def case_32() raises:
     """ledoit_wolf."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -531,7 +588,7 @@ def case_30() raises:
     line("ledoit_wolf", "state", model.member.digest())
 
 
-def case_31() raises:
+def case_33() raises:
     """cholesky."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -541,7 +598,7 @@ def case_31() raises:
     line("cholesky", "state", model.member.digest())
 
 
-def case_32() raises:
+def case_34() raises:
     """page_rank."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -551,7 +608,7 @@ def case_32() raises:
     line("page_rank", "state", model.member.digest())
 
 
-def case_33() raises:
+def case_35() raises:
     """imported_tree."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -564,7 +621,7 @@ def case_33() raises:
     digest_line("imported_tree", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_34() raises:
+def case_36() raises:
     """imported_lightgbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -579,7 +636,7 @@ def case_34() raises:
     digest_line("imported_lightgbm", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_35() raises:
+def case_37() raises:
     """imported_catboost."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -592,7 +649,7 @@ def case_35() raises:
     digest_line("imported_catboost", "predict", FunctionArray.f32(answer^, 12, width), "F32", "")
 
 
-def case_36() raises:
+def case_38() raises:
     """lm_embedding."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -608,7 +665,7 @@ def case_36() raises:
     digest_line("lm_embedding", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_37() raises:
+def case_39() raises:
     """lm_rms_norm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -626,7 +683,7 @@ def case_37() raises:
     digest_line("lm_rms_norm", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_38() raises:
+def case_40() raises:
     """lm_linear."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -642,7 +699,7 @@ def case_38() raises:
     digest_line("lm_linear", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_39() raises:
+def case_41() raises:
     """layer_norm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -657,7 +714,7 @@ def case_39() raises:
     digest_line("layer_norm", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_40() raises:
+def case_42() raises:
     """gcn_conv."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -678,7 +735,7 @@ def case_40() raises:
     digest_line("gcn_conv", "y", output_array(answer, "y", "F32"), "F32", "F64")
 
 
-def case_41() raises:
+def case_43() raises:
     """cumsum."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -691,7 +748,7 @@ def case_41() raises:
     digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")
 
 
-def case_42() raises:
+def case_44() raises:
     """linkage."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -704,7 +761,7 @@ def case_42() raises:
     digest_line("linkage", "Z", output_array(answer, "Z", "F64"), "F64", "")
 
 
-def case_43() raises:
+def case_45() raises:
     """inverse."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -717,7 +774,7 @@ def case_43() raises:
     digest_line("inverse", "ainv", output_array(answer, "ainv", "F32"), "F32", "F64")
 
 
-def case_44() raises:
+def case_46() raises:
     """cumulative_trapezoid."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -735,7 +792,7 @@ def case_44() raises:
     digest_line("cumulative_trapezoid", "res", output_array(answer, "res", "F64"), "F64", "")
 
 
-def case_45() raises:
+def case_47() raises:
     """heat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -754,7 +811,7 @@ def case_45() raises:
     digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
 
 
-def case_46() raises:
+def case_48() raises:
     """simulate_gbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -837,185 +894,195 @@ def run() raises -> Int:
     try:
         case_10()
     except error:
-        refused("huber", "state", String(error))
+        refused("ridge_coef", "state", String(error))
     ran += 1
     try:
         case_11()
     except error:
-        refused("omp", "state", String(error))
+        refused("hmm_monitor", "state", String(error))
     ran += 1
     try:
         case_12()
     except error:
-        refused("qn_regressor", "state", String(error))
+        refused("huber", "state", String(error))
     ran += 1
     try:
         case_13()
     except error:
-        refused("kernel_ridge", "state", String(error))
+        refused("omp", "state", String(error))
     ran += 1
     try:
         case_14()
     except error:
-        refused("gaussian_process", "state", String(error))
+        refused("qn_regressor", "state", String(error))
     ran += 1
     try:
         case_15()
     except error:
-        refused("nystroem", "state", String(error))
+        refused("kernel_ridge", "state", String(error))
     ran += 1
     try:
         case_16()
     except error:
-        refused("gaussian_nb", "state", String(error))
+        refused("gaussian_process", "state", String(error))
     ran += 1
     try:
         case_17()
     except error:
-        refused("gaussian_mixture", "state", String(error))
+        refused("nystroem", "state", String(error))
     ran += 1
     try:
         case_18()
     except error:
-        refused("minibatch_kmeans", "state", String(error))
+        refused("gaussian_nb", "state", String(error))
     ran += 1
     try:
         case_19()
     except error:
-        refused("kernel_density", "state", String(error))
+        refused("gaussian_mixture", "state", String(error))
     ran += 1
     try:
         case_20()
     except error:
-        refused("pca", "state", String(error))
+        refused("minibatch_kmeans", "state", String(error))
     ran += 1
     try:
         case_21()
     except error:
-        refused("factor_analysis", "state", String(error))
+        refused("kernel_density", "state", String(error))
     ran += 1
     try:
         case_22()
     except error:
-        refused("kernel_pca", "state", String(error))
+        refused("pca", "state", String(error))
     ran += 1
     try:
         case_23()
     except error:
-        refused("umap", "state", String(error))
+        refused("factor_analysis", "state", String(error))
     ran += 1
     try:
         case_24()
     except error:
-        refused("standard_scaler", "state", String(error))
+        refused("kernel_pca", "state", String(error))
     ran += 1
     try:
         case_25()
     except error:
-        refused("robust_scaler", "state", String(error))
+        refused("umap", "state", String(error))
     ran += 1
     try:
         case_26()
     except error:
-        refused("pls", "state", String(error))
+        refused("standard_scaler", "state", String(error))
     ran += 1
     try:
         case_27()
     except error:
-        refused("combat", "state", String(error))
+        refused("robust_scaler", "state", String(error))
     ran += 1
     try:
         case_28()
     except error:
-        refused("spoc", "state", String(error))
+        refused("pls", "state", String(error))
     ran += 1
     try:
         case_29()
     except error:
-        refused("sgd", "state", String(error))
+        refused("combat", "state", String(error))
     ran += 1
     try:
         case_30()
     except error:
-        refused("ledoit_wolf", "state", String(error))
+        refused("spoc", "state", String(error))
     ran += 1
     try:
         case_31()
     except error:
-        refused("cholesky", "state", String(error))
+        refused("sgd", "state", String(error))
     ran += 1
     try:
         case_32()
     except error:
-        refused("page_rank", "state", String(error))
+        refused("ledoit_wolf", "state", String(error))
     ran += 1
     try:
         case_33()
     except error:
-        refused("imported_tree", "predict", String(error))
+        refused("cholesky", "state", String(error))
     ran += 1
     try:
         case_34()
     except error:
-        refused("imported_lightgbm", "predict", String(error))
+        refused("page_rank", "state", String(error))
     ran += 1
     try:
         case_35()
     except error:
-        refused("imported_catboost", "predict", String(error))
+        refused("imported_tree", "predict", String(error))
     ran += 1
     try:
         case_36()
     except error:
-        refused("lm_embedding", "y", String(error))
+        refused("imported_lightgbm", "predict", String(error))
     ran += 1
     try:
         case_37()
     except error:
-        refused("lm_rms_norm", "y", String(error))
+        refused("imported_catboost", "predict", String(error))
     ran += 1
     try:
         case_38()
     except error:
-        refused("lm_linear", "y", String(error))
+        refused("lm_embedding", "y", String(error))
     ran += 1
     try:
         case_39()
     except error:
-        refused("layer_norm", "y", String(error))
+        refused("lm_rms_norm", "y", String(error))
     ran += 1
     try:
         case_40()
     except error:
-        refused("gcn_conv", "y", String(error))
+        refused("lm_linear", "y", String(error))
     ran += 1
     try:
         case_41()
     except error:
-        refused("cumsum", "result", String(error))
+        refused("layer_norm", "y", String(error))
     ran += 1
     try:
         case_42()
     except error:
-        refused("linkage", "Z", String(error))
+        refused("gcn_conv", "y", String(error))
     ran += 1
     try:
         case_43()
     except error:
-        refused("inverse", "ainv", String(error))
+        refused("cumsum", "result", String(error))
     ran += 1
     try:
         case_44()
     except error:
-        refused("cumulative_trapezoid", "res", String(error))
+        refused("linkage", "Z", String(error))
     ran += 1
     try:
         case_45()
     except error:
-        refused("heat", "u", String(error))
+        refused("inverse", "ainv", String(error))
     ran += 1
     try:
         case_46()
+    except error:
+        refused("cumulative_trapezoid", "res", String(error))
+    ran += 1
+    try:
+        case_47()
+    except error:
+        refused("heat", "u", String(error))
+    ran += 1
+    try:
+        case_48()
     except error:
         refused("simulate_gbm", "paths", String(error))
     print("XLANG_END\t" + String(ran))

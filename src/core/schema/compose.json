@@ -124,7 +124,7 @@
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None",
          "doc": "As ColumnTransformer's n_jobs."},
         {"name": "verbose", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
-         "doc": "As ColumnTransformer's verbose (only False is accepted, at fit)."},
+         "doc": "As ColumnTransformer's verbose: accepted, nothing is printed and it does not change the result."},
         {"name": "verbose_feature_names_out", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool",
          "doc": "As ColumnTransformer's verbose_feature_names_out."}
       ],

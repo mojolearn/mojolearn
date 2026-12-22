@@ -894,6 +894,21 @@ refuses every later call. A call of the model in flight on another task finishes
 """
 Base.close(@nospecialize(m::Estimator)) = _serially(() -> (_forget_forms!(m); _free!(m, true)), m)
 
+# Lane w646 (method parity): a class whose Python close() is its own method (a decode session's, a safetensors file's,
+# a distributed program's: the core's close) extends Base.close for THAT type only (generated: `Base.close(model::
+# Session) = _close_with!(() -> <the core's close>, model)`): the core's close runs once on a live model, then the
+# model is freed by every model's close above (Base.invoke: the method of Estimator), so close(model) still frees it
+# and a second close is safe. Was LEFT ("Base.close is the runtime's for every model"). Cost: one handle compare and
+# the one call, only in close.
+function _close_with!(core_close, @nospecialize(m::Estimator))
+    try
+        m.handle == 0 || core_close()
+    finally
+        Base.invoke(Base.close, Tuple{Estimator}, m)
+    end
+    return nothing
+end
+
 # ---- values: Julia values -> the core's named values (capi/mojolearn_core.h "named parameter values")
 
 # The named values of one call: built once, their C arrays made by `_with_named` for the call only.

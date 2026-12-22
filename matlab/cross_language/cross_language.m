@@ -203,6 +203,46 @@ try
     catch err
         fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'ridge', part, regexprep(err.message, '\s+', ' '));
     end
+    % ridge_coef
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 12).';
+        m = mojolearn.Ridge();
+        m.fit(X, reshape(single([0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0 11.0]), [], 1));
+        fprintf('XLANG\t%s\tstate\t%s\n', 'ridge_coef', char(m.fitted_digest()));
+        part = 'coef_';
+        V = m.coef_;
+        part = 'coef_';
+        A = V;
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'ridge_coef', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'ridge_coef', part, regexprep(err.message, '\s+', ' '));
+    end
+    % hmm_monitor
+    ran = ran + 1;
+    part = 'state';
+    try
+        X = reshape(single([-0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 -0.25 0.0 0.25 0.0 0.25 -0.25 0.25 -0.25 0.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0 9.75 10.0 10.25 10.0 10.25 9.75 10.25 9.75 10.0]), 3, 12).';
+        m = mojolearn.GaussianHMM();
+        m.fit(X);
+        fprintf('XLANG\t%s\tstate\t%s\n', 'hmm_monitor', char(m.fitted_digest()));
+        part = 'monitor_.history';
+        V = m.monitor_;
+        part = 'monitor_.history';
+        A = V.history;
+        t = mojolearn.Model.call_function('digest', dspec, 'value', A);
+        if isa(t, 'uint8')
+            t = char(t(t ~= 0));
+        end
+        fprintf('XLANG\t%s\t%s\t%s\t%s\t%dx%d\n', 'hmm_monitor', part, reshape(char(t), 1, []), words(class(A)), size(A, 1), size(A, 2));
+    catch err
+        fprintf('XLANG\t%s\t%s\tREFUSED\t%s\n', 'hmm_monitor', part, regexprep(err.message, '\s+', ' '));
+    end
     % huber
     ran = ran + 1;
     part = 'state';

@@ -852,3 +852,17 @@ def test_a_required_keyword_with_no_go_type_fails_generation():
 
 # (test_gofmt_pairs_start_the_mean_again_at_a_new_section went 2026-12-14 with `_gofmt_pairs`, which wrote only the
 # deleted functionsByPath map)
+
+
+def test_rows_method_with_y_on_predict_sends_y():
+    # lane w646b (method parity; was LEFT "Go runtime: takes y on a PREDICT call (the C call reads y for a score or a
+    # transform only)", AdaBoost's staged_score): every Go call is one mojolearn_member_call_named (Model.call), which
+    # carries y; the method's y is its positional argument. An X-only rows method beside it keeps its form.
+    y = x_input(name="y", shape="[n]")
+    staged = method("staged_score", "PREDICT", "rows", inputs=[x_input(), y], positional=["X", "y"], query=46)
+    plain = method("transform", "TRANSFORM", "rows")
+    text = render(manifest([estimator(methods=[method(), staged, plain])]))[ESTIMATORS]
+    assert "takes y on a PREDICT call" not in text
+    # (the X-only rows method keeps its form: the shared transformer part; the lane guessed a `.call(` line)
+    assert "transformer[*Matrix[float32]]{m, tTransformMethod}" in text
+    assert ", x, y, opts)" in text

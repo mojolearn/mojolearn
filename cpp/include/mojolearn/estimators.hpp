@@ -5,114 +5,11 @@
 // python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.
 //
 // NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//   FeatureUnion.named_transformers (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.named_transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.transformers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ColumnTransformer.output_indices_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TransformedTargetRegressor.regressor_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TransformedTargetRegressor.transformer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SplitConformalClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CrossConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CrossConformalRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ConformalizedQuantileRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   BaggingRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostClassifier.staged_score: C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for SCORE only)
-//   AdaBoostClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostRegressor.staged_score: C++ runtime: takes sample_weight for a rows output (mojolearn_member_call reads weights for SCORE only)
-//   AdaBoostRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   AdaBoostRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   GridSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RandomizedSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_remaining_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.max_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.min_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_possible_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_required_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingGridSearchCV.n_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_params_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_index_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_score_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.best_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_splits_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.multimetric_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.refit_time_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.scorer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_remaining_candidates_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.max_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.min_resources_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_possible_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_required_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   HalvingRandomSearchCV.n_iterations_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFE.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SelectFromModel.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFECV.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RFECV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   IterativeImputer.imputation_sequence_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   VotingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingClassifier.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.named_estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   StackingRegressor.final_estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OneVsRestClassifier.label_binarizer_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OneVsRestClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   CalibratedClassifierCV.calibrated_classifiers_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputRegressor.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputClassifier.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   MultiOutputClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   CountVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   TfidfVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   DictVectorizer.feature_names_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   DictVectorizer.vocabulary_ (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
 //   TrainedBpeVocabulary.tokens (attribute): a list of byte strings split by a lengths block the manifest names no reader of: read its bytes with Model::attribute
-//   OneVsOneClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   OutputCodeClassifier.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ClassifierChain.classes_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   ClassifierChain.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   RegressorChain.estimators_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   SelfTrainingClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   FixedThresholdClassifier.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TunedThresholdClassifierCV.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
-//   TunedThresholdClassifierCV.cv_results_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 //   Mamba1DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Mamba2DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Mamba3DecodeSession.state (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
@@ -127,7 +24,6 @@
 //   LAMB.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   Adamax.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
 //   NAdam.lr_schedule (attribute): C++ runtime: dtype ESTIMATOR has no C++ element type
-//   Pipeline.named_steps (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
 #ifndef MOJOLEARN_CPP_ESTIMATORS_HPP
 #define MOJOLEARN_CPP_ESTIMATORS_HPP
 
@@ -144,7 +40,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 986743458467466683LL;
+inline constexpr std::int64_t schema_hash = 9640006606419713LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -520,7 +416,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit CoxTimeVaryingFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    CoxTimeVaryingFitter &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords); return *this; }  ///< Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). fit(X, y): fits the model in place and returns it. Keywords (by name): event_col (int, required): Position of the event column (nonzero: the interval ended with the event).; start_col (int, required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'.; stop_col (int, required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'.; id_col (int or None, default None): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)).; weights_col (int or None, default None): Position of the column of positive row weights.; show_progress (bool, default False): Must be False; read iterations_ and converged_ after the fit.; robust (bool, default False): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True).; strata (int or None, default None): Position of the stratum column (instead of the constructor's).; initial_point (array or None, default None): Must be None in the C form; the iterations start from zero.; formula (str or None, default None): Must be None: the covariates are the table's columns that have no role.; fit_options (dict or None, default None): Must be None: its keys are the keywords below.; step_size (float, default 0.95): Initial Newton step size (lifelines' fit_options['step_size']).; precision (float, default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8).; r_precision (float, default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given.; max_steps (int, default 50): Most Newton iterations (lifelines' fit_options['max_steps'])..
+    CoxTimeVaryingFitter &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords); return *this; }  ///< Fit the Cox model by Newton-Raphson on a table of intervals: X has one row per (start, stop] interval of a subject, and the columns named by start_col, stop_col, event_col and, when given, id_col, weights_col and strata are its roles; every other column is a covariate. The coefficients are found on standardized covariates with the elastic-net penalty, then reported in the covariates' units. Returns the estimator; params_, standard_errors_, the baseline and the test statistics are read after it. A column position outside X raises KeyError; show_progress, initial_point, formula and fit_options are refused (their keys are the keywords step_size, precision, r_precision and max_steps). fit(X, y): fits the model in place and returns it. Keywords (by name): event_col (int, required): Position of the event column (nonzero: the interval ended with the event).; start_col (int, required): Position of the column holding each interval's start (exclusive); lifelines' default column name is 'start'.; stop_col (int, required): Position of the column holding each interval's stop (inclusive); lifelines' default column name is 'stop'.; id_col (int or None, default None): Position of the subject id column: with robust=True the score residuals are summed per subject (R's cluster(id)).; weights_col (int or None, default None): Position of the column of positive row weights.; show_progress (bool, default False): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit).; robust (bool, default False): Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True).; strata (int or None, default None): Position of the stratum column (instead of the constructor's).; initial_point (array or None, default None): Must be None in the C form; the iterations start from zero.; formula (str or None, default None): Must be None: the covariates are the table's columns that have no role.; fit_options (dict or None, default None): Must be None: its keys are the keywords below.; step_size (float, default 0.95): Initial Newton step size (lifelines' fit_options['step_size']).; precision (float, default 1e-08): Convergence when the Newton step's norm, or half the Newton decrement, is below this (lifelines' fit_options['precision'], default 1e-8).; r_precision (float, default 0.0): Also stop when the log-likelihood's relative change is below this; 0 (the default) never stops on it, which is what lifelines' CoxTimeVaryingFitter does whatever value it is given.; max_steps (int, default 50): Most Newton iterations (lifelines' fit_options['max_steps'])..
     template <class T = double> Matrix<T> predict_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The partial hazard of each row of X, exp((x - norm_mean_) . params_): the row's hazard relative to a subject at the fit's covariate means. X holds only the covariate columns, in the fit's order (no start, stop, event, id, weights or strata column), shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_. predict_partial_hazard(X): F64 [m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict_partial_hazard(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict_log_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The log partial hazard of each row of X, (x - norm_mean_) . params_ (the log of predict_partial_hazard). X holds only the covariate columns, in the fit's order, shape (n_rows, n_features_in_). Returns a float64 vector of n_rows values. Raises NotFittedError before fit and ValueError when X's width is not n_features_in_. predict_log_partial_hazard(X): F64 [m] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -854,12 +750,12 @@ public:
         std::optional<Value> alpha;  ///< float, default 1.0: Overall penalty strength, >= 0.
         std::optional<Value> l1_ratio;  ///< float, default 0.5: The l1 share of the penalty, in [0, 1]; 1.0 is the lasso.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an (unpenalized) intercept.
-        std::optional<Value> precompute;  ///< bool, default False: Only False is supported; anything else raises `NotImplementedError`.
+        std::optional<Value> precompute;  ///< bool or str, default 'auto': Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
-        std::optional<Value> copy_X;  ///< bool, default True: Only True is supported; False raises `NotImplementedError`.
+        std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting).
         std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is supported (every fit starts from zero); True raises `NotImplementedError`.
-        std::optional<Value> positive;  ///< bool, default False: Only False is supported; True raises `NotImplementedError`.
+        std::optional<Value> positive;  ///< bool, default False: When True, forces the coefficients to be positive (scikit-learn's rule: a coordinate whose update would be negative is set to 0, and the duality gap uses the largest signed correlation).
         std::optional<Value> random_state;  ///< int or None, default None: Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'.
         std::optional<Value> selection;  ///< str, default 'cyclic': Coordinates are updated in order; 'random' raises `NotImplementedError`.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -892,12 +788,12 @@ public:
     struct Params {
         std::optional<Value> alpha;  ///< float, default 1.0: Penalty strength, finite and >= 0.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an (unpenalized) intercept.
-        std::optional<Value> precompute;  ///< bool, default False: As on `ElasticNet`.
-        std::optional<Value> copy_X;  ///< bool, default True: As on `ElasticNet`.
+        std::optional<Value> precompute;  ///< bool or str, default 'auto': Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False).
+        std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs.
         std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y.
         std::optional<Value> warm_start;  ///< bool, default False: As on `ElasticNet`.
-        std::optional<Value> positive;  ///< bool, default False: As on `ElasticNet`.
+        std::optional<Value> positive;  ///< bool, default False: When True, forces the coefficients to be positive, as on `ElasticNet`.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: As on `ElasticNet`. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> selection;  ///< str, default 'cyclic': As on `ElasticNet`.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -1008,7 +904,7 @@ public:
         std::optional<Value> transformer_list;  ///< list of estimators, required: The (name, transformer) entries; an entry may be 'drop' (left out) or 'passthrough' (X itself). Cloned at construction.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> transformer_weights;  ///< dict or None, default None: A weight per entry name multiplying that entry's output; an entry without one is not weighted.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> verbose_feature_names_out;  ///< bool, default True: Prefix each output feature name with its entry's name (get_feature_names_out).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"transformer_list", &Params::transformer_list}, {"n_jobs", &Params::n_jobs}, {"transformer_weights", &Params::transformer_weights}, {"verbose", &Params::verbose}, {"verbose_feature_names_out", &Params::verbose_feature_names_out}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
@@ -1023,6 +919,7 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, Input(), keywords); }  ///< Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call. fit_transform(X, y): fits the model in place and returns the training rows' transform (F64 [n,k], sized by the core before the fit; T: the element type wanted).
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform, in order: each transformer that is not 'drop' gives the names of its own outputs for the input names ('passthrough' gives the input names), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs named_transformers() { return attribute_result("named_transformers"); }  ///< named_transformers: The fitted transformers by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Apply transformers to columns of an array and concatenate their outputs.
@@ -1038,7 +935,7 @@ public:
         std::optional<Value> sparse_threshold;  ///< float, default 0.3: Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse).
         std::optional<Value> n_jobs;  ///< int or None, default None: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> transformer_weights;  ///< dict or None, default None: A weight per entry name multiplying that entry's output.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> verbose_feature_names_out;  ///< bool, default True: Prefix each output feature name with its entry's name (get_feature_names_out).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"transformers", &Params::transformers}, {"remainder", &Params::remainder}, {"sparse_threshold", &Params::sparse_threshold}, {"n_jobs", &Params::n_jobs}, {"transformer_weights", &Params::transformer_weights}, {"verbose", &Params::verbose}, {"verbose_feature_names_out", &Params::verbose_feature_names_out}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
@@ -1054,6 +951,9 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform, in order: each fitted entry gives the names of its own outputs for the names of its columns ('passthrough' gives those names; the remainder is the entry named 'remainder', last), prefixed '<name>__' when verbose_feature_names_out is True. Returns an array of str. Raises ValueError when verbose_feature_names_out is False and two names are equal, and NotFittedError before fit. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     std::int64_t sparse_output_() { return integer_attribute("sparse_output_"); }  ///< sparse_output_: Whether transform returns a sparse matrix: always 0 (False), since no entry of this library writes a sparse block.
+    Outputs named_transformers_() { return attribute_result("named_transformers_"); }  ///< named_transformers_: The fitted transformers by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs transformers_() { return attribute_result("transformers_"); }  ///< transformers_: The fitted transformers. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs output_indices_() { return attribute_result("output_indices_"); }  ///< output_indices_: For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Fit a regressor on a transformed target and predict on the original target's scale.
@@ -1079,6 +979,8 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The coefficient of determination R^2 of predict(X) against y on the original scale, weighted by sample_weight when given; the uniform average over several targets. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs regressor_() { return attribute_result("regressor_"); }  ///< regressor_: The fitted regressor. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs transformer_() { return attribute_result("transformer_"); }  ///< transformer_: The fitted target transformer. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Prediction intervals from a regressor and a held-out conformalization set (MAPIE's class).
@@ -1174,6 +1076,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: The absolute residuals of the conformalization rows.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted estimator. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Prediction sets from a classifier and a held-out conformalization set (MAPIE's class).
@@ -1271,6 +1174,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     AnyArray conformity_scores_() { return shaped_attribute("conformity_scores_"); }  ///< conformity_scores_: The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level. In its run-time shape ([k] | [p,k] by the model's settings), as float64.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted classifier. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> quantiles_() { return attribute<T>("quantiles_"); }  ///< quantiles_: The conformalized score quantile of each confidence level.
     template <class T = double> Matrix<T> randomized_quantiles_() { return attribute<T>("randomized_quantiles_"); }  ///< randomized_quantiles_: The randomized-score quantile of each confidence level (empty when not randomized).
     template <class T = double> Matrix<T> k_reg_() { return attribute<T>("k_reg_"); }  ///< k_reg_: The regularization rank of each confidence level (RAPS; empty otherwise).
@@ -1347,6 +1251,8 @@ public:
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: The out-of-fold absolute residuals.
     template <class T = std::int32_t> Matrix<T> folds_() { return attribute<T>("folds_"); }  ///< folds_: Each row's fold.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The model fitted on every row. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fold models. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Conformalized quantile regression (CQR) over quantile regressors (MAPIE's class).
@@ -1438,6 +1344,7 @@ public:
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
     template <class T = double> Matrix<T> conformity_scores_() { return attribute<T>("conformity_scores_"); }  ///< conformity_scores_: lo - y and y - hi of each conformalization row.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The [lower, upper, median] models. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// The Gaussian copula, after statsmodels.distributions.copula.api.GaussianCopula.
@@ -2162,10 +2069,10 @@ public:
         std::optional<Value> algorithm;  ///< str or None, default 'auto': Only 'auto' (or None): the estimate is brute force.
         std::optional<Value> kernel;  ///< str, default 'gaussian': The kernel, by name.
         std::optional<Value> metric;  ///< str, default 'euclidean': The distance, by name.
-        std::optional<Value> atol;  ///< float, default 0: Accepted for scikit-learn compatibility; any value but the default is refused (no tree).
-        std::optional<Value> rtol;  ///< float, default 0: Accepted for scikit-learn compatibility; any value but the default is refused (no tree).
-        std::optional<Value> breadth_first;  ///< bool, default True: Accepted for scikit-learn compatibility; False is refused (no tree).
-        std::optional<Value> leaf_size;  ///< int, default 40: Accepted for scikit-learn compatibility; any value but the default is refused (no tree).
+        std::optional<Value> atol;  ///< float, default 0: The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance.
+        std::optional<Value> rtol;  ///< float, default 0: The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance.
+        std::optional<Value> breadth_first;  ///< bool, default True: The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed.
+        std::optional<Value> leaf_size;  ///< int, default 40: The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed.
         std::optional<Value> metric_params;  ///< dict or None, default None: One metric argument (Minkowski's p); only p = 2 is served.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -2349,7 +2256,7 @@ public:
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; True raises NotImplementedError.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"n_estimators", &Params::n_estimators}, {"max_samples", &Params::max_samples}, {"max_features", &Params::max_features}, {"bootstrap", &Params::bootstrap}, {"bootstrap_features", &Params::bootstrap_features}, {"oob_score", &Params::oob_score}, {"warm_start", &Params::warm_start}, {"n_jobs", &Params::n_jobs}, {"random_state", &Params::random_state}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -2383,6 +2290,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag accuracy; present when oob_score=True.
     template <class T = double> Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }  ///< oob_decision_function_: Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
@@ -2406,7 +2315,7 @@ public:
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; True raises NotImplementedError.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Each member's random_state is set from this seed, so a RandomStream the estimator names is never drawn; where the estimator is itself a meta-estimator, a RandomStream below it is replaced by seeds from this seed for each member, and an integer below it is kept.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"n_estimators", &Params::n_estimators}, {"max_samples", &Params::max_samples}, {"max_features", &Params::max_features}, {"bootstrap", &Params::bootstrap}, {"bootstrap_features", &Params::bootstrap_features}, {"oob_score", &Params::oob_score}, {"warm_start", &Params::warm_start}, {"n_jobs", &Params::n_jobs}, {"random_state", &Params::random_state}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -2431,6 +2340,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag R^2; present when oob_score=True.
     template <class T = double> Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }  ///< oob_prediction_: Out-of-bag prediction of each row; present when oob_score=True.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
@@ -2440,7 +2351,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, decision_function, predict_proba, predict_log_proba, staged_predict, staged_predict_proba, staged_decision_function, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, decision_function, predict_proba, predict_log_proba, staged_predict, staged_predict_proba, staged_decision_function, staged_score, predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class AdaBoostClassifier : public Model {
 public:
     struct Params {
@@ -2469,6 +2380,7 @@ public:
     void staged_predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 44, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> staged_decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 45, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The decision scores of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's scores are columns s k to (s + 1) k - 1. Raises NotFittedError before fit. staged_decision_function(X): F64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 45, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    Outputs staged_score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 46, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit. staged_score(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     template <class T = double> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers its text labels: predict_text reads them; a numeric T is refused for it), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords); }
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) { return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords); }  ///< predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the core's text labels, read as it answers them); a model fitted on numeric labels is refused (its predict answers the labels themselves).
@@ -2478,6 +2390,8 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }  ///< estimator_weights_: Weight of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }  ///< estimator_errors_: Weighted training error of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
@@ -2486,7 +2400,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, staged_predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, staged_predict, staged_score, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class AdaBoostRegressor : public Model {
 public:
     struct Params {
@@ -2507,10 +2421,13 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit. staged_predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    Outputs staged_score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 46, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit. staged_score(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     NestedValue estimator_weights_() { return nested_attribute("estimator_weights_"); }  ///< estimator_weights_: Weight of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue estimator_errors_() { return nested_attribute("estimator_errors_"); }  ///< estimator_errors_: Weighted average loss of each member. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted members. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The base estimator the members are cloned from, unfitted. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances: the kept rounds' own feature_importances_ averaged with their estimator_weights_ as weights.
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
@@ -2557,6 +2474,15 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer(s) used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Randomized search over parameter lists by cross-validation.
@@ -2603,6 +2529,15 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer(s) used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Search over a parameter grid by successive halving: every candidate is scored on a small resource, the best fraction goes on to more.
@@ -2652,6 +2587,23 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_resources_() { return attribute_result("n_resources_"); }  ///< n_resources_: The resource of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_candidates_() { return attribute_result("n_candidates_"); }  ///< n_candidates_: The number of candidates of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_remaining_candidates_() { return attribute_result("n_remaining_candidates_"); }  ///< n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs max_resources_() { return attribute_result("max_resources_"); }  ///< max_resources_: The most resource any candidate was allowed. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs min_resources_() { return attribute_result("min_resources_"); }  ///< min_resources_: The resource of the first iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_possible_iterations_() { return attribute_result("n_possible_iterations_"); }  ///< n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_required_iterations_() { return attribute_result("n_required_iterations_"); }  ///< n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_iterations_() { return attribute_result("n_iterations_"); }  ///< n_iterations_: The iterations run. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Search over parameter lists by successive halving of randomly drawn candidates.
@@ -2702,6 +2654,23 @@ public:
     double score(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< The score of best_estimator_ on X and y: its own score when scoring is None, else the refit scorer of scoring. Returns a float. Needs refit. score(X, y): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of best_estimator_ (a search over a classifier only).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The scores, ranks and parameters of every candidate of every iteration, with its iteration (`iter`) and resource (`n_resources`). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_params_() { return attribute_result("best_params_"); }  ///< best_params_: The best candidate's parameters. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_index_() { return attribute_result("best_index_"); }  ///< best_index_: Index of the best candidate in cv_results_ (a position in the state's index base). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_score_() { return attribute_result("best_score_"); }  ///< best_score_: Mean cross-validated score of the best candidate. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs best_estimator_() { return attribute_result("best_estimator_"); }  ///< best_estimator_: The best candidate refit on the whole data. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_splits_() { return attribute_result("n_splits_"); }  ///< n_splits_: Number of cross-validation splits. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs multimetric_() { return attribute_result("multimetric_"); }  ///< multimetric_: Whether several metrics were scored. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs refit_time_() { return attribute_result("refit_time_"); }  ///< refit_time_: Seconds used to refit the best candidate on the whole data (absent with refit=False). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs scorer_() { return attribute_result("scorer_"); }  ///< scorer_: The scorer used. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_resources_() { return attribute_result("n_resources_"); }  ///< n_resources_: The resource of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_candidates_() { return attribute_result("n_candidates_"); }  ///< n_candidates_: The number of candidates of each iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_remaining_candidates_() { return attribute_result("n_remaining_candidates_"); }  ///< n_remaining_candidates_: The number of candidates left after the last iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs max_resources_() { return attribute_result("max_resources_"); }  ///< max_resources_: The most resource any candidate was allowed. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs min_resources_() { return attribute_result("min_resources_"); }  ///< min_resources_: The resource of the first iteration. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_possible_iterations_() { return attribute_result("n_possible_iterations_"); }  ///< n_possible_iterations_: The iterations the resources allow: 1 + the largest whole p with factor ** p <= max_resources_ // min_resources_, counted exactly in whole numbers (scikit-learn takes a floating-point logarithm, which can fall one short at an exact power). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_required_iterations_() { return attribute_result("n_required_iterations_"); }  ///< n_required_iterations_: The iterations needed to end with at most factor candidates: 1 + the largest whole p with factor ** p <= the number of candidates, counted exactly in whole numbers. At an exact power this can be one more than scikit-learn's floating-point logarithm gives: 243 candidates at factor 3 need 6 iterations here and 5 in scikit-learn. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs n_iterations_() { return attribute_result("n_iterations_"); }  ///< n_iterations_: The iterations run. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Feature ranking with recursive feature elimination.
@@ -2746,6 +2715,7 @@ public:
     std::int64_t n_features_() { return integer_attribute("n_features_"); }  ///< n_features_: Number of selected features.
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: Mask of selected features.
     template <class T = std::int64_t> Matrix<T> ranking_() { return attribute<T>("ranking_"); }  ///< ranking_: Rank of each feature; selected features have rank 1.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: Estimator fitted on the selected features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
 
@@ -2780,6 +2750,7 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the kept columns: the input feature names (input_features, else x0, x1, ...) of the kept columns, in order, as an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of columns seen in fit.
     double threshold_() { return scalar_attribute("threshold_"); }  ///< threshold_: The threshold the selection used.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every column, whose importances the selection reads. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = float> Matrix<T> _support_mask() { return attribute<T>("_support_mask"); }  ///< _support_mask: The kept columns as 1 (kept) / 0 (dropped), one per input column.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
@@ -2829,6 +2800,8 @@ public:
     std::int64_t n_features_() { return integer_attribute("n_features_"); }  ///< n_features_: Number of features the cross-validation chose.
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: Mask of selected features.
     template <class T = std::int64_t> Matrix<T> ranking_() { return attribute<T>("ranking_"); }  ///< ranking_: Rank of each feature in the final elimination; selected features have rank 1.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: Estimator fitted on the selected features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The cross-validation results of each number of features: mean_test_score, std_test_score, split0_test_score, ..., split0_ranking, ..., split0_support, ... and n_features. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _cv_table() { return attribute<T>("_cv_table"); }  ///< _cv_table: The folds, the feature counts, each fold's scores, their means and deviations.
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode at fit time; transform runs in the same mode.
 };
@@ -2910,6 +2883,7 @@ public:
     std::vector<Estimator> initial_imputer_() { return estimators_attribute("initial_imputer_"); }  ///< initial_imputer_: Imputer used for the initial fill. New models the caller owns (one, or one per item), each of its own class as the core keeps it.
     template <class T = float> Matrix<T> _steps() { return attribute<T>("_steps"); }  ///< _steps: The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words.
     template <class T = double> Matrix<T> _fit_words() { return attribute<T>("_fit_words"); }  ///< _fit_words: The fitted column lists, bounds and the supplied estimator's step records, each list led by its count.
+    Outputs imputation_sequence_() { return attribute_result("imputation_sequence_"); }  ///< imputation_sequence_: The fitted steps in the order they are applied. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::string numeric_mode_() { return text_attribute("numeric_mode_"); }  ///< numeric_mode_: Numeric mode the estimator was fitted in.
 };
 
@@ -2926,7 +2900,7 @@ public:
         std::optional<Value> weights;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> flatten_transform;  ///< bool, default True: Kept for scikit-learn compatibility; transform always returns a 2-D array.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimators", &Params::estimators}, {"voting", &Params::voting}, {"weights", &Params::weights}, {"n_jobs", &Params::n_jobs}, {"flatten_transform", &Params::flatten_transform}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -2948,6 +2922,8 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, in order (fitted on integer class codes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted clones by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights.
 };
 
@@ -2962,7 +2938,7 @@ public:
         std::optional<Value> estimators;  ///< list of estimators, required: Named regressors, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped.
         std::optional<Value> weights;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimators", &Params::estimators}, {"weights", &Params::weights}, {"n_jobs", &Params::n_jobs}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -2979,6 +2955,8 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit every estimator on X and y (sample_weight passed to each) and return transform of the training rows from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform: <class name in lower case>_<estimator name> for each estimator that is not 'drop' (votingregressor_lr, ...). input_features is checked against the fitted features and not used. Returns an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, in order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted clones by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: The members' weights: 0, the weight count, then the weights.
 };
 
@@ -2996,7 +2974,7 @@ public:
         std::optional<Value> stack_method;  ///< str, default 'auto': The member method whose output is stacked; 'auto' takes the first of predict_proba, decision_function, predict the member has.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> passthrough;  ///< bool, default False: Also give the final estimator the original features.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimators", &Params::estimators}, {"final_estimator", &Params::final_estimator}, {"cv", &Params::cv}, {"stack_method", &Params::stack_method}, {"n_jobs", &Params::n_jobs}, {"passthrough", &Params::passthrough}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -3017,6 +2995,9 @@ public:
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit as fit does and return transform of the training rows (the members refitted on every row) from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted); y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The members refitted on all rows (fitted on integer class codes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final classifier. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
@@ -3034,7 +3015,7 @@ public:
         std::optional<Value> cv;  ///< int or estimator or None, default None: An int is the number of unshuffled folds (>= 2); None means 5.
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
         std::optional<Value> passthrough;  ///< bool, default False: Also give the final estimator the original features.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimators", &Params::estimators}, {"final_estimator", &Params::final_estimator}, {"cv", &Params::cv}, {"n_jobs", &Params::n_jobs}, {"passthrough", &Params::passthrough}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -3051,6 +3032,9 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the output columns of transform: <class name in lower case>_<estimator name>, numbered from 0 when the member gives several columns, for each member that is not 'drop', then the input names (input_features, else x0, x1, ...) with passthrough=True. Returns an array of str. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     template <class T = double> Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< Fit as fit does and return transform of the training rows (the members refitted on every row) from the same call. fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F64 [n,m], sized by the core before the fit; T: the element type wanted).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The members refitted on all rows. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final regressor. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
@@ -3065,7 +3049,7 @@ public:
     struct Params {
         std::optional<Value> estimator;  ///< estimator, required: A binary classifier, cloned at construction (the handle may be freed at once).
         std::optional<Value> n_jobs;  ///< int or None, default None: The most members fitted at the same time. None and -1 use every core; the results do not depend on it.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"n_jobs", &Params::n_jobs}, {"verbose", &Params::verbose}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -3086,7 +3070,9 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     bool multilabel_() { return flag_attribute("multilabel_"); }  ///< multilabel_: Whether this is a multilabel classifier: always false (0), since y holds one label per row.
+    Outputs label_binarizer_() { return attribute_result("label_binarizer_"); }  ///< label_binarizer_: The fitted LabelBinarizer that turns y into one column per class: its classes_ are this estimator's classes_. Its sparse_output is False (this library's LabelBinarizer is dense), where scikit-learn's is True. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted clones, one per class (one in total for two classes). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Calibrate a classifier's probabilities with cross-validation.
@@ -3118,6 +3104,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs calibrated_classifiers_() { return attribute_result("calibrated_classifiers_"); }  ///< calibrated_classifiers_: One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> calibrators_() { return attribute<T>("calibrators_"); }  ///< calibrators_: Every kept pair's calibrator words, flat.
 };
 
@@ -3144,6 +3131,7 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: One fitted clone per column of y. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Fit one classifier per label column.
@@ -3172,6 +3160,8 @@ public:
     template <class T = double> std::vector<Matrix<T>> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) { return call_list<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The subset accuracy on X and y: the share of rows whose every output is predicted correctly. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs classes_() { return attribute_result("classes_"); }  ///< classes_: The sorted class labels of each output column. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: One fitted clone per column of y. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }  ///< n_classes_per_output_: The number of classes of each output column.
 };
 
@@ -3354,12 +3344,12 @@ public:
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: Minimum impurity decrease required to split.
         std::optional<Value> bootstrap;  ///< bool, default False: Sample rows with replacement for each tree.
         std::optional<Value> oob_score;  ///< bool, default False: Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> class_weight;  ///< str or dict or list of numbers or None, default None: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'.
         std::optional<Value> max_samples;  ///< int or float or None, default None: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1).
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -3431,11 +3421,11 @@ public:
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: Minimum impurity decrease required to split.
         std::optional<Value> bootstrap;  ///< bool, default False: Sample rows with replacement for each tree.
         std::optional<Value> oob_score;  ///< bool, default False: Compute the out-of-bag score during `fit` (oob_score_ and oob_decision_function_ or oob_prediction_); requires `bootstrap=True`.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; there is no incremental fit.
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'.
         std::optional<Value> max_samples;  ///< int or float or None, default None: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1).
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -3826,7 +3816,7 @@ public:
         std::optional<Value> trend;  ///< str or None, default None: 'c' fits an intercept, 'n' none, None applies statsmodels' rule (an intercept when d + D == 0).
         std::optional<Value> method;  ///< str, default 'ml': Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit.
         std::optional<Value> maxiter;  ///< int, default 1000: L-BFGS iteration cap, at least 1.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False; True raises NotImplementedError.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for compatibility with cuML; nothing is printed and it does not change the result.
         std::optional<Value> output_type;  ///< None, default None: Must be None (cuML's array-type selector is not supported).
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -4355,12 +4345,12 @@ public:
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: Minimum impurity decrease required to split.
         std::optional<Value> bootstrap;  ///< bool, default True: Sample rows with replacement for each tree.
         std::optional<Value> oob_score;  ///< bool, default False: Compute the out-of-bag score during `fit`; requires `bootstrap=True`.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> class_weight;  ///< str or dict or list of numbers or None, default None: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.
         std::optional<Value> max_samples;  ///< float or None, default None: Fraction of rows drawn per tree, in (0, 1].
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> max_leaves;  ///< int, default -1: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited.
@@ -4436,11 +4426,11 @@ public:
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: Minimum impurity decrease required to split.
         std::optional<Value> bootstrap;  ///< bool, default True: Sample rows with replacement for each tree.
         std::optional<Value> oob_score;  ///< bool, default False: Compute the out-of-bag score during `fit`; requires `bootstrap=True`.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted.
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused.
         std::optional<Value> max_samples;  ///< float or None, default None: Fraction of rows drawn per tree, in (0, 1].
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> max_leaves;  ///< int, default -1: cuML's leaf cap on a level-order grower; -1 (or None) means unlimited.
@@ -4604,7 +4594,7 @@ public:
         std::optional<Value> init;  ///< str or None, default None: None starts every row at the log-odds of the class frequencies (two classes) or at zero (more classes); 'zero' starts at zero.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> max_features;  ///< int or float or str or None, default None: The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_).
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow each tree best-first to at most this many leaves; None grows level by level to max_depth. With more than two classes the trees are symmetric and only None is taken.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> validation_fraction;  ///< float, default 0.1: The fraction of the training rows set aside, stratified by class, to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set.
@@ -4679,7 +4669,7 @@ public:
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the row subsampling, the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> max_features;  ///< int or float or str or None, default None: The number of features each tree may split on: an int count, a float fraction of the features, 'sqrt', 'log2', or None for all. The features are drawn once per tree, where scikit-learn draws them at every split.
         std::optional<Value> alpha;  ///< float, default 0.9: The quantile of loss='quantile'; read by no other loss.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_).
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow each tree best-first to at most this many leaves; None grows level by level to max_depth.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> validation_fraction;  ///< float, default 0.1: The fraction of the training rows set aside at random to decide early stopping; read only when n_iter_no_change is set and the fit is given no eval_set.
@@ -4745,7 +4735,7 @@ public:
         std::optional<Value> validation_fraction;  ///< float or int or None, default 0.1: The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val.
         std::optional<Value> n_iter_no_change;  ///< int, default 10: Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's).
         std::optional<Value> tol;  ///< float, default 1e-07: The least improvement of the validation score that counts in early stopping.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_).
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Only None is taken; give the per-row weights to fit(sample_weight=...).
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -4811,7 +4801,7 @@ public:
         std::optional<Value> validation_fraction;  ///< float or int or None, default 0.1: The rows set aside for early stopping (stratified by class for the classifier): a fraction in (0, 1), a count of rows, or None for the training rows themselves. Read only when the fit stops early and is given no X_val.
         std::optional<Value> n_iter_no_change;  ///< int, default 10: Early stopping: the fit stops when none of the last n_iter_no_change validation scores beats the score n_iter_no_change + 1 back by more than tol (scikit-learn's rule; the score before the first tree is not recorded, so a fit stops at most one iteration later than scikit-learn's).
         std::optional<Value> tol;  ///< float, default 1e-07: The least improvement of the validation score that counts in early stopping.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the per-stage losses are train_score_).
         std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the feature subsampling and the validation split. None uses the fixed seed 0, so an unseeded fit gives the same model every run (scikit-learn draws a new seed). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -4979,7 +4969,7 @@ public:
         std::optional<Value> weight;  ///< bool, default False: Fit with PyKrige's logistic weights.
         std::optional<Value> anisotropy_scaling;  ///< float, default 1.0: Anisotropy scaling (its rule, positive, is checked with the data).
         std::optional<Value> anisotropy_angle;  ///< float, default 0.0: Anisotropy angle in degrees, counterclockwise.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for PyKrige compatibility; nothing is printed and it does not change the result.
         std::optional<Value> enable_plotting;  ///< bool, default False: Must be False.
         std::optional<Value> enable_statistics;  ///< bool, default False: Must be False.
         std::optional<Value> coordinates_type;  ///< str, default 'euclidean': 'euclidean' (geographic coordinates are not available).
@@ -5026,7 +5016,7 @@ public:
         std::optional<Value> weight;  ///< bool, default False: Fit with PyKrige's logistic weights.
         std::optional<Value> anisotropy_scaling;  ///< float, default 1.0: Anisotropy scaling (its rule, positive, is checked with the data).
         std::optional<Value> anisotropy_angle;  ///< float, default 0.0: Anisotropy angle in degrees, counterclockwise.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for PyKrige compatibility; nothing is printed and it does not change the result.
         std::optional<Value> enable_plotting;  ///< bool, default False: Must be False.
         std::optional<Value> enable_statistics;  ///< bool, default False: Must be False.
         std::optional<Value> coordinates_type;  ///< str, default 'euclidean': 'euclidean' (geographic coordinates are not available).
@@ -5080,7 +5070,7 @@ public:
         std::optional<Value> external_drift_y;  ///< array or None, default None: Parameter of the unavailable 'external_Z' drift; must be None.
         std::optional<Value> specified_drift;  ///< array or list of numbers or None, default None: Values of each specified drift at the data: one row of len(x) values per drift (a vector: one drift).
         std::optional<Value> functional_drift;  ///< list (any Value: Value::list, Value::tuple, Value::integers, ...) or None, default None: Python drift functions are not available; must be None.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for PyKrige compatibility; nothing is printed and it does not change the result.
         std::optional<Value> enable_plotting;  ///< bool, default False: Must be False.
         std::optional<Value> exact_values;  ///< bool, default True: Whether the estimate honours the data at the data points.
         std::optional<Value> pseudo_inv;  ///< bool, default False: Must be False.
@@ -5129,7 +5119,7 @@ public:
         std::optional<Value> anisotropy_angle_x;  ///< float, default 0.0: Three-dimensional anisotropy is not available; must be 0.0.
         std::optional<Value> anisotropy_angle_y;  ///< float, default 0.0: Three-dimensional anisotropy is not available; must be 0.0.
         std::optional<Value> anisotropy_angle_z;  ///< float, default 0.0: Three-dimensional anisotropy is not available; must be 0.0.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for PyKrige compatibility; nothing is printed and it does not change the result.
         std::optional<Value> enable_plotting;  ///< bool, default False: Must be False.
         std::optional<Value> exact_values;  ///< bool, default True: Whether the estimate honours the data at the data points.
         std::optional<Value> pseudo_inv;  ///< bool, default False: Must be False.
@@ -5170,7 +5160,7 @@ public:
         std::optional<Value> optimizer;  ///< str or None, default 'fmin_l_bfgs_b': 'fmin_l_bfgs_b' (the default) maximizes the log marginal likelihood over the kernel's free hyperparameters (the default kernel has none, so it is used as passed); None fits the kernel as passed.
         std::optional<Value> n_restarts_optimizer;  ///< int, default 0: Number of extra optimizer runs from log-uniform random starting points within the bounds.
         std::optional<Value> normalize_y;  ///< bool, default False: Center and scale y by its mean and standard deviation before the fit, and scale the predictions back.
-        std::optional<Value> copy_X_train;  ///< bool, default True: Only True is accepted: X is always copied to float32 memory.
+        std::optional<Value> copy_X_train;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows, so a later change to the caller's X never changes a prediction (scikit-learn's True behaviour) and False saves no memory.
         std::optional<Value> n_targets;  ///< None, default None: Only None is accepted; multi-target models are not supported.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the optimizer's restart points, an int in [0, 2**64). None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -5221,10 +5211,10 @@ public:
         std::optional<Value> n_restarts_optimizer;  ///< int, default 0: Only 0 is accepted.
         std::optional<Value> max_iter_predict;  ///< int, default 100: Maximum number of Newton iterations per binary fit.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted.
-        std::optional<Value> copy_X_train;  ///< bool, default True: Only True is accepted: X is always copied to float32 memory.
+        std::optional<Value> copy_X_train;  ///< bool, default True: Accepted for scikit-learn compatibility; it does not change the result. The fitted model always keeps its own float32 copy of the training rows (scikit-learn's True behaviour); False saves no memory.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for compatibility; nothing in the fit is random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> multi_class;  ///< str, default 'one_vs_rest': Only 'one_vs_rest' runs; 'one_vs_one' is refused.
-        std::optional<Value> n_jobs;  ///< int or None, default None: Only None is accepted; the binary fits run on one device.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value.
         std::optional<Value> numeric_mode;  ///< str or None, default None: The numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.
@@ -5652,7 +5642,7 @@ public:
     struct Params {
         std::optional<Value> n_clusters;  ///< int or None, default 2: Number of clusters, between 1 and the number of samples; None with `distance_threshold`.
         std::optional<Value> metric;  ///< str, default 'euclidean': One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed'.
-        std::optional<Value> memory;  ///< str or None, default None: Must be None.
+        std::optional<Value> memory;  ///< str or None, default None: None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None.
         std::optional<Value> connectivity;  ///< str or array or None, default None: 'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges.
         std::optional<Value> compute_full_tree;  ///< str or bool, default 'auto': With a connectivity matrix, whether to build the full tree or stop at n_clusters.
         std::optional<Value> linkage;  ///< str, default 'ward': Merge criterion. Only 'single' can predict.
@@ -5697,8 +5687,8 @@ public:
         std::optional<Value> contamination;  ///< str or float, default 'auto': Expected fraction of anomalies: 'auto' sets offset_ to -0.5; a float in (0, 0.5] sets it from the training scores.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed in [0, 2**32 - 1]; None means 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted: no progress is printed.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> output_type;  ///< None, default None: Only None is accepted.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and scores. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5742,7 +5732,7 @@ public:
         std::optional<Value> gamma;  ///< float or None, default None: Kernel coefficient; None means 1 / n_features (1.0 for 'chi2').
         std::optional<Value> coef0;  ///< float or None, default None: Independent term of the 'poly' and 'sigmoid' kernels; None (the default, as scikit-learn's) is those kernels' own default, 1.
         std::optional<Value> degree;  ///< int or None, default None: Degree of the 'poly' kernel; None (the default, as scikit-learn's) is the polynomial kernel's own default, 3.
-        std::optional<Value> kernel_params;  ///< dict or None, default None: Only None is taken: set the kernel's gamma, degree and coef0 by their own parameters. A callable kernel is refused.
+        std::optional<Value> kernel_params;  ///< dict or None, default None: Additional keywords of the kernel: its gamma, degree and coef0, each taken when the estimator's own parameter of that name is None (an explicit parameter wins); a keyword the kernel does not take changes nothing, as in scikit-learn.
         std::optional<Value> n_components;  ///< int, default 100: Number of basis rows; a value above n_samples warns and uses n_samples.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the basis selection. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; ignored.
@@ -5813,7 +5803,7 @@ public:
         std::optional<Value> gamma;  ///< float or None, default None: Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2').
         std::optional<Value> degree;  ///< int, default 3: Degree of the 'poly' kernel.
         std::optional<Value> coef0;  ///< float, default 1.0: Independent term of the 'poly' and 'sigmoid' kernels.
-        std::optional<Value> kernel_params;  ///< dict or None, default None: Only None (or an empty dict) is supported: scikit-learn reads it for a callable kernel, which is not offered; the named kernels take gamma, degree and coef0.
+        std::optional<Value> kernel_params;  ///< dict or None, default None: Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.
@@ -5851,7 +5841,7 @@ public:
         std::optional<Value> tol;  ///< float, default 0.001: Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol.
         std::optional<Value> cache_size;  ///< float, default 1024.0: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large.
         std::optional<Value> class_weight;  ///< str or dict or None, default None: Per-class multipliers of C: a dict of label to weight, 'balanced', or None.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> max_iter;  ///< int, default -1: A positive cap on the solver's iterations, or -1 for no limit.
         std::optional<Value> decision_function_shape;  ///< str, default 'ovr': 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function.
         std::optional<Value> break_ties;  ///< bool, default False: With 'ovr', predict by the argmax of the decision function instead of the vote.
@@ -5910,7 +5900,7 @@ public:
         std::optional<Value> epsilon;  ///< float, default 0.1: Half-width of the tube within which a prediction costs nothing.
         std::optional<Value> shrinking;  ///< bool, default True: Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step.
         std::optional<Value> cache_size;  ///< float, default 1024.0: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> max_iter;  ///< int, default -1: A positive cap on the solver's iterations, or -1 for no limit.
         std::optional<Value> nochange_steps;  ///< int, default 1000: Stop when the objective has not changed for this many steps.
         std::optional<Value> output_type;  ///< None, default None: Only None is accepted: results are mojolearn Arrays.
@@ -7233,6 +7223,7 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted pair classifiers, n_classes * (n_classes - 1) / 2 of them, pair (0, 1) first. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     none_t pairwise_indices_() const noexcept { return none; }  ///< pairwise_indices_: None: the estimator reads features, not a precomputed matrix, so every pair reads all of X's columns. Always Python's None (no core read).
 };
 
@@ -7265,6 +7256,7 @@ public:
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     template <class T = double> Matrix<T> code_book_() { return attribute<T>("code_book_"); }  ///< code_book_: The code of each class, one row per class in the order of classes_.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted code classifiers, one per code column in column order, their classes_ the code values (-1 and 1 for an estimator with decision_function, else 0 and 1). A column with the same bit for every class needs no classifier (it answers that bit): its entry is None. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A chain of classifiers, one per output, each reading X and the outputs before it.
@@ -7301,6 +7293,8 @@ public:
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The subset accuracy: the share of rows (weighted by sample_weight) whose every output is predicted right. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs classes_() { return attribute_result("classes_"); }  ///< classes_: The class labels of each classifier in the chain, one array per classifier, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted classifiers, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> order_() { return attribute<T>("order_"); }  ///< order_: The order of the outputs along the chain.
     std::string chain_method_() { return text_attribute("chain_method_"); }  ///< chain_method_: The method each classifier hands the later ones.
 };
@@ -7332,6 +7326,7 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The coefficient of determination R^2 of predict(X) against y, the uniform average over the outputs, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimators_() { return attribute_result("estimators_"); }  ///< estimators_: The fitted regressors, in chain order. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = std::int64_t> Matrix<T> order_() { return attribute<T>("order_"); }  ///< order_: The order of the outputs along the chain.
 };
 
@@ -7371,6 +7366,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels (the unlabelled marker -1 left out).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every labelled row. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     template <class T = double> Matrix<T> transduction_() { return attribute<T>("transduction_"); }  ///< transduction_: The label of each training row after self-training, -1 for a row still unlabelled.
     template <class T = std::int64_t> Matrix<T> labeled_iter_() { return attribute<T>("labeled_iter_"); }  ///< labeled_iter_: The round each training row was labelled in: 0 for a row labelled in y, -1 for a row never labelled.
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of self-training rounds run.
@@ -7411,6 +7407,7 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The fitted estimator. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A binary classifier whose decision threshold is tuned by cross-validation to maximize a score.
@@ -7452,8 +7449,10 @@ public:
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< The mean accuracy of predict(X) against y, weighted by sample_weight when given. Returns a float. score(X, y, sample_weight): one number; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels seen in fit, sorted.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
+    Outputs estimator_() { return attribute_result("estimator_"); }  ///< estimator_: The estimator fitted on every row (refit=True). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     double best_threshold_() { return scalar_attribute("best_threshold_"); }  ///< best_threshold_: The decision threshold of the best mean score.
     double best_score_() { return scalar_attribute("best_score_"); }  ///< best_score_: The best mean score over the folds.
+    Outputs cv_results_() { return attribute_result("cv_results_"); }  ///< cv_results_: The candidate thresholds and their mean scores (with store_cv_results=True). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// A fitted estimator whose fit does nothing, so a meta-estimator or a search leaves it as it is.
@@ -7826,7 +7825,7 @@ public:
         std::optional<Value> shuffle;  ///< bool, default True: Shuffle the rows every epoch.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> tol;  ///< float, default 0.0001: Tolerance of the stopping rule.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False; True raises `NotImplementedError`.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_).
         std::optional<Value> warm_start;  ///< bool, default False: Must be False; True raises `NotImplementedError`.
         std::optional<Value> momentum;  ///< float, default 0.9: Momentum of the 'sgd' solver.
         std::optional<Value> nesterovs_momentum;  ///< bool, default True: Use Nesterov momentum with the 'sgd' solver.
@@ -7887,7 +7886,7 @@ public:
         std::optional<Value> shuffle;  ///< bool, default True: Shuffle the rows every epoch.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> tol;  ///< float, default 0.0001: Tolerance of the stopping rule.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False; True raises `NotImplementedError`.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (the loss of every iteration is loss_curve_).
         std::optional<Value> warm_start;  ///< bool, default False: Must be False; True raises `NotImplementedError`.
         std::optional<Value> momentum;  ///< float, default 0.9: Momentum of the 'sgd' solver.
         std::optional<Value> nesterovs_momentum;  ///< bool, default True: Use Nesterov momentum with the 'sgd' solver.
@@ -14876,8 +14875,8 @@ public:
     struct Params {
         std::optional<Value> steps;  ///< list of estimators, required: The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once).
         std::optional<Value> transform_input;  ///< list of texts (Value::texts) or None, default None: Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have.
-        std::optional<Value> memory;  ///< str or None, default None: Only None is accepted: no fitted transformer is cached.
-        std::optional<Value> verbose;  ///< bool, default False: Only False is accepted.
+        std::optional<Value> memory;  ///< str or None, default None: None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn's joblib cache only saves refitting a transformer on the same data; here every fit fits each step and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"steps", &Params::steps}, {"transform_input", &Params::transform_input}, {"memory", &Params::memory}, {"verbose", &Params::verbose}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit Pipeline(const Params &params) : Model("Pipeline", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
@@ -14906,6 +14905,7 @@ public:
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< The names of the columns the pipeline's transform returns: the input names passed through each step's get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its columns. get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels of the final step (a classifier pipeline fitted on labels).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit by the first step.
+    Outputs named_steps() { return attribute_result("named_steps"); }  ///< named_steps: The fitted steps by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
 
 /// Partial least squares regression.
@@ -16418,7 +16418,7 @@ public:
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the initial emission probabilities (None is 0); a counter-based stream, the same on every device. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> n_iter;  ///< int, default 10: Largest number of Baum-Welch iterations.
         std::optional<Value> tol;  ///< float, default 0.01: The fit stops when the log-likelihood gains less than this.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False; read the monitor attributes after the fit.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit).
         std::optional<Value> params;  ///< str, default 'ste': Letters of the parameters the fit updates: 's' start, 't' transitions, 'e' emissions.
         std::optional<Value> init_params;  ///< str, default 'ste': Letters of the parameters initialized before the fit (uniform start and transitions, random emissions).
         std::optional<Value> implementation;  ///< str, default 'log': Accepted for hmmlearn compatibility: both give the same result here.
@@ -16478,7 +16478,7 @@ public:
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> n_iter;  ///< int, default 10: Largest number of Baum-Welch iterations.
         std::optional<Value> tol;  ///< float, default 0.01: The fit stops when the log-likelihood gains less than this.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False; read the monitor attributes after the fit.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit).
         std::optional<Value> params;  ///< str, default 'stmc': Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances.
         std::optional<Value> init_params;  ///< str, default 'stmc': Letters of the parameters initialized before the fit.
         std::optional<Value> implementation;  ///< str, default 'log': Accepted for hmmlearn compatibility: both give the same result here.
@@ -16533,7 +16533,7 @@ public:
         std::optional<Value> ESSrmin;  ///< float, default 0.5: Resample when the effective sample size is below ESSrmin * N (1.0: every step; 0: never).
         std::optional<Value> auxiliary;  ///< bool, default False: Run the auxiliary particle filter.
         std::optional<Value> store_history;  ///< bool, default False: Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither.
-        std::optional<Value> verbose;  ///< bool, default False: Must be False.
+        std::optional<Value> verbose;  ///< bool, default False: Accepted for particles compatibility; nothing is printed and it does not change the result (the per-step summaries are read after the run).
         std::optional<Value> qmc;  ///< bool, default False: Must be False.
         std::optional<Value> collect;  ///< None, default None: Must be None: the weighted means and variances are always kept.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random stream (None is 0). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
@@ -17644,9 +17644,9 @@ public:
         std::optional<Value> n_neighbors;  ///< int, default 10: Neighbors of the 'nearest_neighbors' graph.
         std::optional<Value> eigen_tol;  ///< float or str, default 'auto': Convergence tolerance of the Lanczos eigensolver: 'auto' (the default, as scikit-learn's) lets the solver choose, which here is 1e-05; a positive float sets it.
         std::optional<Value> assign_labels;  ///< str, default 'kmeans': How labels are assigned in the embedding.
-        std::optional<Value> degree;  ///< float, default 3: Degree of scikit-learn's polynomial kernel affinity, which is not offered: only the default 3 is taken.
-        std::optional<Value> coef0;  ///< float, default 1: Zero coefficient of scikit-learn's polynomial and sigmoid kernel affinities, which are not offered: only the default 1 is taken.
-        std::optional<Value> kernel_params;  ///< dict or None, default None: Must be None.
+        std::optional<Value> degree;  ///< float, default 3: Degree of the polynomial kernel affinity. The affinities offered ('rbf', 'nearest_neighbors', 'precomputed', 'precomputed_nearest_neighbors') do not read it, so, as in scikit-learn, it does not change their result.
+        std::optional<Value> coef0;  ///< float, default 1: Zero coefficient of the polynomial and sigmoid kernel affinities. The affinities offered do not read it, so, as in scikit-learn, it does not change their result.
+        std::optional<Value> kernel_params;  ///< dict or None, default None: Keyword arguments of a kernel affinity. scikit-learn sets gamma, degree and coef0 from their own parameters and the affinities offered take no other keyword, so it does not change the result.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work runs on every core of the device.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; nothing is printed.
         std::optional<Value> prediction_data;  ///< bool, default False: Keep what `predict` needs (the Nystrom extension).
@@ -18378,7 +18378,7 @@ public:
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
     void save_model(const std::string &path) = delete;
     explicit CoxPHFitter(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    CoxPHFitter &fit(const Input &X, const Input &y, const Value &event_observed = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"event_observed", &event_observed}}); return *this; }  ///< Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. fit(X, y, event_observed): fits the model in place and returns it. Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored; None means every event was observed.; strata (array or None, default None): Stratum label of each subject; give strata here or to the constructor, not both.; weights (array or None, default None): Positive weight of each subject.; cluster (array or None, default None): Cluster label of each subject: the robust variance with the score residuals summed within clusters.; robust (bool, default False): Use the robust (sandwich) variance.; initial_point (array or None, default None): Starting coefficients on the standardized covariates (zeros when None).; timeline (array or None, default None): Times at which predictions are reported (sorted); None uses the unique durations.; entry (array or None, default None): Time each subject entered the study (left truncation): at risk on (entry, duration].; fit_options (dict or None, default None): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations.; show_progress (bool, default False): Must be False; read iterations_ and converged_ after the fit.; batch_mode (bool or None, default None): Accepted for lifelines compatibility and fixed: every value gives the same fit..
+    CoxPHFitter &fit(const Input &X, const Input &y, const Value &event_observed = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"event_observed", &event_observed}}); return *this; }  ///< Fit the Cox proportional hazards model: covariates X (one row per subject), `durations`, and `event_observed` (1 observed, 0 censored; all observed when None), with optional `strata` (a separate baseline per stratum), case `weights`, `cluster` ids with `robust` standard errors, left-truncation `entry` times and a starting point. Maximises the (penalised) partial likelihood by Newton steps on standardised covariates, then estimates the baseline hazard. Sets params_, standard_errors_, baseline_hazard_, log_likelihood_ and the other fitted attributes, and returns the fitter. fit(X, y, event_observed): fits the model in place and returns it. Keywords (by name): event_observed (array or None, default None): 1 when the event was observed, 0 when censored; None means every event was observed.; strata (array or None, default None): Stratum label of each subject; give strata here or to the constructor, not both.; weights (array or None, default None): Positive weight of each subject.; cluster (array or None, default None): Cluster label of each subject: the robust variance with the score residuals summed within clusters.; robust (bool, default False): Use the robust (sandwich) variance.; initial_point (array or None, default None): Starting coefficients on the standardized covariates (zeros when None).; timeline (array or None, default None): Times at which predictions are reported (sorted); None uses the unique durations.; entry (array or None, default None): Time each subject entered the study (left truncation): at risk on (entry, duration].; fit_options (dict or None, default None): step_size (0.95), precision (1e-7), r_precision (1e-9) and max_steps (500) of the iterations.; show_progress (bool, default False): Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit).; batch_mode (bool or None, default None): Accepted for lifelines compatibility and fixed: every value gives the same fit..
     Outputs predict_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< Each row's partial hazard, exp((x - norm_mean_) . params_), its hazard relative to a subject at the training means; float64 of shape (n,). Pass each row's stratum in `strata` when the fit used strata. Raises before fit. Outputs: - partial_hazard: exp((x - norm_mean_) . params_) of each row. predict_partial_hazard(X): answers, every output by name, in the outputs' order (Outputs: partial_hazard F64). Keywords (by name): strata (array or None, default None): Stratum of each row (required when fitted with strata)..
     Outputs predict_log_partial_hazard(const Input &X, const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords); }  ///< Each row's log partial hazard, (x - norm_mean_) . params_; float64 of shape (n,). Raises before fit. Outputs: - log_partial_hazard: (x - norm_mean_) . params_ of each row. predict_log_partial_hazard(X): answers, every output by name, in the outputs' order (Outputs: log_partial_hazard F64). Keywords (by name): strata (array or None, default None): Stratum of each row..
     Outputs predict_cumulative_hazard(const Input &X, const Value &times = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"times", &times}}); }  ///< Each row's cumulative hazard over time: the baseline cumulative hazard (of the row's stratum) times the row's partial hazard, at `times` (timeline_ when None). Returns float64 of shape (n_times, n_rows), one column per subject as lifelines lays it out. Raises before fit. Outputs: - cumulative_hazard: n_times x n_rows: one row per time, one column per subject (lifelines' layout). predict_cumulative_hazard(X, times): answers, every output by name, in the outputs' order (Outputs: cumulative_hazard F64). Keywords (by name): times (float or array or None, default None): Times to read (default timeline_); between the baseline's times the baseline is interpolated linearly.; strata (array or None, default None): Stratum of each row..
@@ -18787,7 +18787,7 @@ public:
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit.
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: A node is split only if the split decreases impurity by at least this much.
         std::optional<Value> class_weight;  ///< str or dict or list of numbers or None, default None: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> n_bins;  ///< int, default 128: Number of quantile bins per feature used for the split search.
         std::optional<Value> device;  ///< str or None, default None: Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -18853,7 +18853,7 @@ public:
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit.
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: A node is split only if the split decreases impurity by at least this much.
-        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
+        std::optional<Value> ccp_alpha;  ///< float, default 0.0: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output, and for a regressor with criterion='squared_error'.
         std::optional<Value> monotonic_cst;  ///< None, default None: Only None is accepted.
         std::optional<Value> n_bins;  ///< int or None, default None: Number of quantile bins per feature used for the split search; None uses the numeric mode's default.
         std::optional<Value> device;  ///< str or None, default None: Where the tree is fitted and predicts. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -18907,9 +18907,9 @@ public:
         std::optional<Value> max_leaf_nodes;  ///< int or None, default None: Grow each tree best-first to at most this many leaves.
         std::optional<Value> min_impurity_decrease;  ///< float, default 0.0: A node is split only if the split decreases impurity by at least this much.
         std::optional<Value> sparse_output;  ///< bool, default False: Return the embedding of transform as a sparse CSR matrix (data, indices, indptr, shape; one stored 1.0 per tree in each row) instead of a dense float64 array.
-        std::optional<Value> n_jobs;  ///< None, default None: Only None is accepted.
+        std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; it does not change the result. The library decides how the fit is spread over the device or the cores, the same way whatever its value.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
-        std::optional<Value> verbose;  ///< int, default 0: Only 0 is accepted.
+        std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result.
         std::optional<Value> warm_start;  ///< bool, default False: Only False is accepted.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and transforms. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -21136,7 +21136,7 @@ public:
         std::optional<Value> gamma;  ///< float or None, default None: Kernel coefficient; None uses 1 / n_features.
         std::optional<Value> degree;  ///< int, default 3: Degree of the 'poly' kernel.
         std::optional<Value> coef0;  ///< float, default 1: Independent term of the 'poly' and 'sigmoid' kernels.
-        std::optional<Value> kernel_params;  ///< dict or None, default None: Must be None (or empty).
+        std::optional<Value> kernel_params;  ///< dict or None, default None: Keyword arguments of a callable kernel. A callable kernel is not offered and a named kernel takes its settings from gamma, degree and coef0, so, as in scikit-learn for a named kernel, kernel_params does not change the result.
         std::optional<Value> alpha;  ///< float, default 1.0: Ridge of the pre-image map that fit_inverse_transform learns.
         std::optional<Value> fit_inverse_transform;  ///< bool, default False: Learn the pre-image map (kernel ridge from the transformed training rows back to X) that inverse_transform applies.
         std::optional<Value> eigen_solver;  ///< str, default 'auto': 'auto' picks the solver; any other name runs the dense one.

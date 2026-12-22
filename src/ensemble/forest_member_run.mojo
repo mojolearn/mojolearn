@@ -2052,13 +2052,20 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: I
     the weakest link (the split of the smallest (R(t) - R(branch)) / (leaves - 1), the first in node order on a tie)
     is collapsed into a leaf unless its effective alpha exceeds `alpha`, and its ancestors' counts and costs follow.
     Writes keep[i] = 1 for the nodes of the pruned tree (a kept node whose children are gone is a new leaf) and
-    returns their count; -1 when a node's impurity is NaN (a regression leaf past the fit's 32-bit label scale).
+    returns their count; -1 when a node's impurity is NaN (a regression leaf past the fit's 32-bit label scale), -2
+    when a regression leaf of nonzero value holds no label sum (an export without node moments: audit w643a).
     One tree's words only, so the trees run in parallel (`_ccp_prune`). The sums run leaves first in this
     layout's node order (children after their parent, siblings adjacent), so they are this library's words on
     every column, not scikit-learn's bit for bit; the pruned tree is the same."""
     if nodes < 1:
         return 0
     _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+    if not classifier:
+        # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
+        # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+        for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
+            if Int(left[i]) == -1 and w[i] > 0.0 and sy[i] == 0.0 and syy[i] == 0.0 and leaves[i] != Float32(0.0):
+                return -2
     var total = w[0]
     parent[0] = -1
     for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
@@ -2104,11 +2111,11 @@ def _ccp_prune_tree(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: I
         n_leaves[best] = 1
         var r_diff = r_node[best] - r_branch[best]
         r_branch[best] = r_node[best]
-        var a = Int(parent[best])
-        while a != -1:  # small-loop(the collapsed split's ancestors)
-            n_leaves[a] -= n_pruned
-            r_branch[a] += r_diff
-            a = Int(parent[a])
+        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
+        while anc != -1:  # small-loop(the collapsed split's ancestors)
+            n_leaves[anc] -= n_pruned
+            r_branch[anc] += r_diff
+            anc = Int(parent[anc])
     var kept = 0
     for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
         if keep[i] != 0:
@@ -2174,6 +2181,9 @@ def _ccp_prune(slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool
     host_parallelize(prune_task, trees, total)
     var offsets = List[Int32](length=trees + 1, fill=0)
     for t in range(trees):  # driver-loop: over the forest's trees (each pruned tree's node count into the offsets)
+        if kept[t] == -2:
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
+                + "impurity, and this fit's route exported no per-leaf label sums")
         if kept[t] < 0:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha needs each node's "
                 + "impurity, and a leaf's second moment overflowed the fit's 32-bit label scale")

@@ -2419,7 +2419,7 @@ structure Params where
   nIter : Arg := .unset
   /-- The fit stops when the log-likelihood gains less than this. Default: `0.01`. -/
   tol : Arg := .unset
-  /-- Must be False; read the monitor attributes after the fit. Default: `false`. -/
+  /-- Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Default: `false`. -/
   verbose : Arg := .unset
   /-- Letters of the parameters the fit updates: 's' start, 't' transitions, 'e' emissions. Default: `"ste"`. -/
   params : Arg := .unset
@@ -2520,7 +2520,7 @@ structure Params where
   nIter : Arg := .unset
   /-- The fit stops when the log-likelihood gains less than this. Default: `0.01`. -/
   tol : Arg := .unset
-  /-- Must be False; read the monitor attributes after the fit. Default: `false`. -/
+  /-- Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Default: `false`. -/
   verbose : Arg := .unset
   /-- Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances. Default: `"stmc"`. -/
   params : Arg := .unset
@@ -2613,7 +2613,7 @@ structure Params where
   auxiliary : Arg := .unset
   /-- Keep the ancestry of every step: A_ holds each step's ancestor indices and B_ the genealogy of the final particles (particles' ParticleHistory A and B). False keeps neither. Default: `false`. -/
   storeHistory : Arg := .unset
-  /-- Must be False. Default: `false`. -/
+  /-- Accepted for particles compatibility; nothing is printed and it does not change the result (the per-step summaries are read after the run). Default: `false`. -/
   verbose : Arg := .unset
   /-- Must be False. Default: `false`. -/
   qmc : Arg := .unset

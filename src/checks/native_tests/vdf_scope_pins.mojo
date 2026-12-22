@@ -84,7 +84,7 @@ def _host_case(which: Int) raises:
     var result = 0
     var x = List[Float32](length=8, fill=1.0)
     var out = List[Float32](length=8, fill=0.0)
-    var p: List[Int] = [4, 2, 1, 10, 0, 1, 1, 0, 0]  # lane w643: the eighth word, positive; w643b: the ninth, precompute
+    var p: List[Int] = [4, 2, 1, 10, 0, 1, 1, 0, 2]  # lane w643: the eighth word, positive; w643b: the ninth, precompute (2 'auto', w643a)
     var f: List[Float64] = [0.1, 0.5, 1e-4]
     var ay: List[Int] = [Int(x.unsafe_ptr()), fold_x_word(0), Int(out.unsafe_ptr()), Int(out.unsafe_ptr()),
                          Int(x.unsafe_ptr())]

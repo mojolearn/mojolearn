@@ -62,6 +62,12 @@ ESTIMATORS = [
     ('imported_catboost', 'ImportedTreeModel', {'model_str': '{"features_info":{"float_features":[{"borders":[0],"feature_index":0,"flat_feature_index":0,"has_nans":false,"feature_id":"x","nan_value_treatment":"AsFalse"}]},"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"oblivious_trees":[{"leaf_values":[-0.5,1.25],"leaf_weights":[2,2],"splits":[{"border":0,"float_feature_index":0,"split_index":0,"split_type":"FloatFeature"}]}],"scale_and_bias":[2,[0.25]]}'}, False, (12, 1), [-0.25, 0.0, 0.25, -0.25, 0.0, 0.25, 9.75, 10.0, 10.25, 9.75, 10.0, 10.25], None, None, 'predict', 2),
 ]
 
+#: (case, class, values, X shape, X values, y form, y values, attribute, [(field, part)])
+ATTRIBUTE_CASES = [
+    ('ridge_coef', 'Ridge', {}, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 'targets', [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], 'coef_', [('coef_', 'coef_')]),
+    ('hmm_monitor', 'GaussianHMM', {}, (12, 3), [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], None, None, 'monitor_', [('history', 'monitor_.history')]),
+]
+
 #: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])
 FUNCTION_CASES = [
     ('lm_embedding', 'training', 'embedding_forward', 'y', {}, [('weight', 'F32', (3, 2), [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), ('ids', 'I32', (2,), [2, 0])]),
@@ -129,6 +135,26 @@ def main():
             if method is not None:
                 part = method
                 answer_line(case, method, getattr(model, method)(X))
+        except Exception as error:  # noqa: BLE001 - the error's text is the case's line
+            refused(case, part, error)
+    for case, cls, values, shape, xdata, form, ydata, attribute, fields in ATTRIBUTE_CASES:
+        run += 1
+        part = 'state'
+        try:
+            X = np.array(xdata, dtype=np.float32).reshape(shape)
+            model = getattr(ml, cls)(**values)
+            if form == 'labels':
+                model.fit(X, np.array(ydata, dtype=np.int32))
+            elif form == 'targets':
+                model.fit(X, np.array(ydata, dtype=np.float32))
+            else:
+                model.fit(X)
+            line(case, 'state', model.fitted_digest())
+            part = fields[0][1]
+            value = getattr(model, attribute)
+            for field, part in fields:
+                # (the attribute's own field is the value; a composed one's field its object's attribute)
+                answer_line(case, part, value if field == attribute else getattr(value, field))
         except Exception as error:  # noqa: BLE001 - the error's text is the case's line
             refused(case, part, error)
     for case, module, name, output, values, arrays in FUNCTION_CASES:

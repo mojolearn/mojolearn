@@ -59,6 +59,27 @@ function estimator(name, make, fit, X, y, method)
     end
 end
 
+# one field of an attribute's answer: the value itself, or a composed answer's field by its Python name
+field_of(v, f) = v isa AbstractDict ? v[f] : v isa NamedTuple ? v[Symbol(f)] : getproperty(v, Symbol(f))
+function attribute_case(name, make, X, y, attr, fields)
+    RUN[] += 1
+    part = "state"
+    try
+        m = make()
+        y === nothing ? ML.fit!(m, X) : ML.fit!(m, X, y)
+        line(name, "state", ML.fitted_digest(m))
+        part = fields[1][2]
+        v = ML.attribute(m, attr)
+        for (field, p) in fields
+            part = p
+            answer_line(name, part, field == attr ? v : field_of(v, field))
+        end
+        close(m)
+    catch e
+        refused(name, part, e)
+    end
+end
+
 function function_case(name, output, call)
     RUN[] += 1
     try
@@ -91,6 +112,10 @@ function main()
     estimator("scvi", () -> ML.SCVI(; n_hidden = 8, n_latent = 2, max_epochs = 2, batch_size = 6, random_state = 0), true, permutedims(reshape(Float32[0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 1.0, 1.0, 2.0, 0.0, 0.0, 1.0, 2.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 3.0, 4.0, 3.0, 5.0, 4.0, 4.0, 4.0, 5.0, 3.0, 3.0, 4.0, 5.0], 3, 12)), nothing, nothing)
     # ridge
     estimator("ridge", () -> ML.Ridge(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], ("predict", ML.predict))
+    # ridge_coef
+    attribute_case("ridge_coef", () -> ML.Ridge(), permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], "coef_", [("coef_", "coef_")])
+    # hmm_monitor
+    attribute_case("hmm_monitor", () -> ML.GaussianHMM(), permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), nothing, "monitor_", [("history", "monitor_.history")])
     # huber
     estimator("huber", () -> ML.HuberRegressor(), true, permutedims(reshape(Float32[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], 3, 12)), Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], ("predict", ML.predict))
     # omp

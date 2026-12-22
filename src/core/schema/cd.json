@@ -54,10 +54,13 @@
           "stage": "fit", "value": "bool", "doc": "Only False is supported (every fit starts from zero); True raises `NotImplementedError`."
         },
         {
-          "name": "precompute", "type": "truthy", "default": false, "pack": {"word": 8},
-          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead."],
-          "stage": "fit", "value": "bool", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit: True runs scikit-learn's Gram-matrix coordinate descent, for designs of up to 256 features (a wider design runs the per-row sweeps, which give the same answer to rounding). False, the default, leaves the choice to the fit: the Gram sweeps for a tall design where they are less work, else the per-row sweeps.",
-          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv): word 8 (x_linear/cd_member.mojo CD_MEMBER_PARAMS 9), read once per fit; the solver request's ninth word; solver/impl/cd_gram_rule.mojo `cd_idn_gram_shape(..., precompute)` is the one route rule of the device and the host column; a default fit runs the same words as before"
+          "name": "precompute", "type": "union", "default": "auto",
+          "forms": [{"accept": "bool", "words": {"8": "value"}},
+                    {"accept": "spelling", "spellings": {"auto": 2}, "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "words": {"8": "code"}}],
+          "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "", "", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead."],
+          "stage": "fit", "value": "bool|str", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read.",
+          "note": "lane w643b (class A of docs/plans/refused_params_2026-12-23.tsv); three-valued by audit w643a (scikit-learn's False forbids the Gram route): word 8 = 0 False, 1 True, 2 'auto' (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*; x_linear/cd_member.mojo CD_MEMBER_PARAMS 9), read once per fit; the solver request's ninth word; `cd_idn_gram_shape(..., precompute)` is the one route rule of the device and the host column, `cd_precompute_refusal` the one refusal of True above the kernel's 256 columns; the default 'auto' runs the work rule, the same route and words as every fit before the parameter"
         },
         {
           "name": "copy_X", "type": "ignored", "default": true,
@@ -144,10 +147,13 @@
           "stage": "fit", "value": "bool", "doc": "As on `ElasticNet`."
         },
         {
-          "name": "precompute", "type": "truthy", "default": false, "pack": {"word": 8},
-          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be an instance of 'bool' or an array-like. Got {repr} instead."],
-          "stage": "fit", "value": "bool", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet`.",
-          "note": "lane w643b: word 8, as ElasticNet's"
+          "name": "precompute", "type": "union", "default": "auto",
+          "forms": [{"accept": "bool", "words": {"8": "value"}},
+                    {"accept": "spelling", "spellings": {"auto": 2}, "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "words": {"8": "code"}}],
+          "enum_text": "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.",
+          "kind_texts": ["ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "", "", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead.", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "NotImplementedError: mojolearn {estimator}: precompute takes True, False or 'auto'; a given Gram matrix is not read (the fit forms X'X itself when it takes the Gram route)", "ValueError: The 'precompute' parameter of {estimator} must be a str among {'auto'} or an instance of 'bool'. Got {repr} instead."],
+          "stage": "fit", "value": "bool|str", "doc": "Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False).",
+          "note": "lane w643b; audit w643a: word 8 three-valued, as ElasticNet's"
         },
         {
           "name": "copy_X", "type": "ignored", "default": true,
