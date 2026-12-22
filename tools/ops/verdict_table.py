@@ -439,9 +439,11 @@ def tree_blobs(repo: Path, sha: str = "HEAD") -> dict[str, str]:
     return blobs
 
 
-def adapter_reads(adapter: str, path: str) -> bool:
+def adapter_reads(adapter: str, path: str, data: tuple = ()) -> bool:
     """A file whose change can change ADAPTER's suite: its own files, its generator template (another adapter's
-    template is not its input), what every adapter reads, the case file, the toolchain pin."""
+    template is not its input), what every adapter reads, the case file, the toolchain pin; for `c`, DATA too (audit
+    w679a: check_tiers.c_runner_data, the oracle fixture directories the C runner opens at run time; the `adapter c`
+    row's key moves once with them)."""
     name = Path(path).name
     if path in ADAPTER_MACHINERY or install_program(path):
         # (an install-check program is its language's install row's input only: INSTALL_PROGRAMS)
@@ -449,12 +451,14 @@ def adapter_reads(adapter: str, path: str) -> bool:
     if path.startswith("tools/ops/adapter_templates/") and name in CT.TEMPLATE_ADAPTER:
         return CT.TEMPLATE_ADAPTER[name] == adapter
     return (CT._under(path, CT.ADAPTER_PATHS[adapter]) or CT._under(path, CT.ALL_ADAPTERS)
-            or CT._under(path, CT.CASES) or path in TOOLCHAIN)
+            or CT._under(path, CT.CASES) or path in TOOLCHAIN
+            or (adapter == "c" and bool(data) and CT._under(path, data)))
 
 
-def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None) -> str:
-    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already."""
-    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p)} if files is None else files
+def adapter_key(blobs: dict, adapter: str, library: str, files: dict | None = None, data: tuple = ()) -> str:
+    """FILES: the adapter's files of BLOBS ({path: blob} of those adapter_reads) when the caller has them already. DATA:
+    adapter_reads'."""
+    files = {p: b for p, b in blobs.items() if adapter_reads(adapter, p, data)} if files is None else files
     return key_of({"schema": KEY_SCHEMA, "kind": "adapter", "adapter": adapter, "files": files, "library": library})
 
 
@@ -1182,7 +1186,8 @@ def compute_keys(repo: Path, sha: str, names: list[str], flags: list[str], timeo
                                              "a check"))
     blobs = tree_blobs(repo, sha)
     # each adapter's files read out of the commit's blobs once, for its key and its built-bytes rest (was twice)
-    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p)} for a in adapters}
+    runner_data = CT.c_runner_data(repo)   # (audit w679a: the fixtures the C runner opens, in the `adapter c` key)
+    adapter_files = {a: {p: b for p, b in blobs.items() if adapter_reads(a, p, runner_data)} for a in adapters}
     out += [("adapter", a, adapter_key(blobs, a, library, adapter_files[a]), "") for a in adapters]
     for a in adapters:
         specs[("adapter", a)] = bytes_spec("*", adapter_key(blobs, a, BYTES_MARK, adapter_files[a]))
@@ -1806,7 +1811,7 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
         counts["kept_by_bytes"] = kept
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
-    write_library_bytes(table, new, bytes_record, bytes_now)
+    write_library_bytes(table, new, bytes_record, bytes_now, repo)
     return len(new), len(rows)
 
 
@@ -1820,14 +1825,33 @@ LIBRARY_BYTES = "library-bytes.json"
 LIBRARY_BYTES_SCHEMA = "mojolearn.evidence-library-bytes.v1"
 
 
-def write_library_bytes(table: Path, new: dict, record: dict | None, bytes_now: dict | None) -> bool:
+def toolchain_pin(repo) -> dict:
+    """{pixi.toml, pixi.lock: the sha256 of its bytes in REPO's checkout, "-" when absent}: the runtime the libraries load
+    at run time (audit w679a; check_tiers.evidence_scope THE RUNTIME THE LIBRARIES LOAD), in no library's bytes."""
+    import hashlib
+    out = {}
+    for rel in TOOLCHAIN:
+        path = Path(repo) / rel
+        try:
+            out[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            out[rel] = "-"
+    return out
+
+
+def write_library_bytes(table: Path, new: dict, record: dict | None, bytes_now: dict | None,
+                        repo: Path | None = None) -> bool:
     """LIBRARY_BYTES beside TABLE when NEW (the rows really run) holds a passed `adapter c` row and RECORD (the job's
-    built-bytes record) is given; the record left as it is otherwise. True when written."""
+    built-bytes record) is given; the record left as it is otherwise. True when written. REPO: the checkout the run is of,
+    whose toolchain pin (toolchain_pin) is recorded beside the bytes; none: no pin, so a scope read against this record
+    is every case (check_tiers.evidence_scope)."""
     row = new.get(("adapter", "c"))
     if not record or row is None or row.get("verdict") != "passed":
         return False
     doc = {"schema": LIBRARY_BYTES_SCHEMA, "row_bytes": (bytes_now or {}).get(("adapter", "c"), ""),
            "ran_sha": row.get("ran_sha", ""), "record": record}
+    if repo is not None:
+        doc["toolchain"] = toolchain_pin(repo)
     path = Path(table) / LIBRARY_BYTES
     tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
     tmp.write_text(json.dumps(doc, sort_keys=True, indent=1) + "\n")

@@ -220,9 +220,11 @@ def library_changed(changed: list[str]) -> list[str]:
     return out
 
 
-def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
-    """{adapter: why} (module note: affected)."""
+def select_adapters(changed: list[str], lib: list[str], repo=None) -> dict[str, str]:
+    """{adapter: why} (module note: affected). REPO: the checkout whose C runner's fixtures (c_runner_data) select it;
+    none: this file's checkout."""
     why: dict[str, str] = {}
+    runner_data = c_runner_data(repo if repo is not None else HERE.parent.parent)
     for p in changed:
         if _under(p, ALL_ADAPTERS) and not (p.startswith("tools/ops/adapter_templates/")
                                             and Path(p).name in TEMPLATE_ADAPTER):
@@ -234,7 +236,7 @@ def select_adapters(changed: list[str], lib: list[str]) -> dict[str, str]:
             continue
         if _under(p, CASES):
             why.setdefault("c", f"the core's case values {p} (replayed once, by the C runner)")
-        if _under(p, C_RUNNER_DATA):   # (audit w679a: an oracle a hand-written part of the C runner opens)
+        if runner_data and _under(p, runner_data):   # (audit w679a: an oracle the C runner opens, C_RUNNER_DATA)
             why.setdefault("c", f"a fixture the C runner reads at run time {p}")
         for a, prefixes in ADAPTER_PATHS.items():
             if _under(p, prefixes):
@@ -450,7 +452,7 @@ def cmd_select(a) -> int:
     else:
         lib = library_changed(changed)
         native, names, fallback = select_native(repo, a.column, changed, lib)
-        adapters = select_adapters(changed, lib)
+        adapters = select_adapters(changed, lib, repo)
         lines.append(f"library: {'changed (' + str(len(lib)) + ' files)' if lib else 'unchanged'}")
         # THE TREE-HASH FALLBACKS (item 6): a check with an import the walker cannot resolve is keyed by the whole
         # tree, so any .mojo change reaches it; each is named, never silent (the evidence plan prints the same count)
@@ -580,10 +582,31 @@ def scoped_text(text: str, index, keep, why: str) -> tuple[str, int, int]:
 #: records are kept whenever any library changed (an extra replay only runs; a miss would leave a changed path unreplayed)
 WRAPPING_UNITS = frozenset({"meta", "recipe", "formats"})
 #: AUDIT w679a: data the C runner reads at run time outside its own directory (src/capi/tests/): the oracle fixtures its
-#: hand-written parts open (src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv, blocks/*.oracle, survival/*.oracle,
-#: cnn/, ...). They were in no key of the `adapter c` row (tools/ops/verdict_table.py adapter_reads), so an edited
-#: oracle kept the row carried at its old verdict. Not C_RUNNER (every verify row's runner): only the replay reads them
-C_RUNNER_DATA = ("src/checks/oracle_fixtures/",)
+#: hand-written parts and its case records open (src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv, blocks/*.oracle,
+#: survival/*.oracle, cnn/, ...). They were in no key of the `adapter c` row (tools/ops/verdict_table.py adapter_reads),
+#: so an edited oracle kept the row carried at its old verdict. Read from the runner's own text (c_runner_data: every
+#: fixture directory its C sources and the case file name), so a part that opens a new directory is followed without a
+#: list kept by hand. Not C_RUNNER (every verify row's runner): only the replay reads them.
+_C_RUNNER_FIXTURE = re.compile(r"(?:src/)?checks/oracle_fixtures/([A-Za-z0-9_]+)")
+_C_RUNNER_DATA_CACHE: dict = {}
+
+
+def c_runner_data(repo) -> tuple[str, ...]:
+    """The fixture directories the C runner reads (C_RUNNER_DATA above), as path prefixes: each `checks/oracle_fixtures/
+    <dir>` that src/capi/tests/*.c, *.h or conformance.cases names, in REPO's checkout (read once per process)."""
+    root = Path(repo).resolve() / "src" / "capi" / "tests"
+    if root in _C_RUNNER_DATA_CACHE:
+        return _C_RUNNER_DATA_CACHE[root]
+    dirs: set = set()
+    files = sorted(root.glob("*.c")) + sorted(root.glob("*.h")) + [root / "conformance.cases"] if root.is_dir() else []
+    for path in files:
+        try:
+            dirs |= set(_C_RUNNER_FIXTURE.findall(path.read_text(errors="replace")))
+        except OSError:
+            continue
+    out = tuple(f"src/checks/oracle_fixtures/{d}/" for d in sorted(dirs))
+    _C_RUNNER_DATA_CACHE[root] = out
+    return out
 
 
 def c_keep(units: str, changed_lines: set):
