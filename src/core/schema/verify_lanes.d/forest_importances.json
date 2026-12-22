@@ -15,7 +15,7 @@
      {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 1, 1, 1, 1, 1]}]},
    "expect_attributes": [{"of": "feature_importances_", "values": [0.6, 0.4], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]},
   {"lane": "identity.forest-importances.extra-trees", "profile": "identity",
-   "note": "ExtraTreesClassifier(n_estimators=1, max_features=None, max_depth=2, random_state=0) on the tree lane's rows (bootstrap=False, its default): both features are binary, so each drawn threshold in [0, 1) makes the tree lane's partitions; x0 is constant in the left node and skipped there. Its importances are the tree lane's 0.6 and 0.4, from the extra-trees split metric (the same impurity decrease, DEVIATION 183's second form on the device).",
+   "note": "ExtraTreesClassifier(n_estimators=1, max_features=None, max_depth=2, random_state=0) on the tree lane's rows (bootstrap=False, its default): both features are binary, so each drawn threshold in [0, 1) makes the tree lane's partitions; x0 is constant in the left node and skipped there. Its importances are the tree lane's 0.6 and 0.4, from the extra-trees split metric (the same impurity decrease, DEVIATION 183's second form on the device). Lane w695: ExtraTrees* present feature_importances_ as float64 (core/schema/extra_trees.json `as` F64, scikit-learn's dtype; bf01fd42e5), so the stated dtype is F64.",
    "estimator": "ExtraTreesClassifier", "construct": {"n_estimators": 1, "max_features": null, "max_depth": 2, "random_state": 0},
    "fit_output": {"method": "fit", "arrays": [
      {"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]},
