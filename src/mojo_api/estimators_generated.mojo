@@ -43210,44 +43210,35 @@ struct MultiLabelBinarizer(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[List[Float64]]) raises:
+        """`fit`: y as its samples' label sets (one list of numbers per sample)."""
+        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
+
+    def fit(mut self, y: List[List[String]]) raises:
+        """`fit`: y as its samples' label sets (one list of texts per sample)."""
+        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
+
+    def transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
+        """`transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
+
+    def transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
+        """`transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
+
+    def fit_transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
+        """`fit_transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
+
+    def fit_transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
+        """`fit_transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
+        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
+
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         return self.member.call_named(MEMBER_OP_INVERSE_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
-
-    def fit(mut self, y: List[MemberMatrix]) raises -> NamedOutputs:
-        """`fit` (the Python method fit): a typed core admission. Outputs: none."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(y)):  # driver-loop: over the caller's arrays
-            arrays_.append(y[k_])
-        var flags_ = List[Bool]()
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_FIT, -1, keys, values, arrays_, flags_, words_)
-
-    def transform(mut self, y: List[MemberMatrix]) raises -> NamedOutputs:
-        """`transform` (the Python method transform): a typed core admission. Outputs: none."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(y)):  # driver-loop: over the caller's arrays
-            arrays_.append(y[k_])
-        var flags_ = List[Bool]()
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_TRANSFORM, -1, keys, values, arrays_, flags_, words_)
-
-    def fit_transform(mut self, y: List[MemberMatrix]) raises -> NamedOutputs:
-        """`fit_transform` (the Python method fit_transform): a typed core admission. Outputs: none."""
-        var keys = List[String]()
-        var values = List[SchemaValue]()
-        var arrays_ = List[MemberMatrix]()
-        for k_ in range(len(y)):  # driver-loop: over the caller's arrays
-            arrays_.append(y[k_])
-        var flags_ = List[Bool]()
-        var words_ = List[Int64]()
-        return self.member.call_admit(MEMBER_OP_FIT, -1, keys, values, arrays_, flags_, words_)
 
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""

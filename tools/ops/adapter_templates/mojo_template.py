@@ -2118,7 +2118,11 @@ def mojo_offered(plans):
             # "admit", the NN blocks' load_state_dict, was LEFT "a method without X"; the C entry reads a method's
             # array block whatever its call word, capi/mojolearn_core.h "mojolearn_member_call_named's ARRAY BLOCK
             # ... (a) by a method whose manifest entry lists arrays", so it is the admit form: Member.call_admit)
-            block_only = bool(m.get("arrays")) and not any(i["name"] == "X" for i in m["inputs"])
+            # (first full tool-test run after lane w620c, 2026-12-23: a LABEL-SETS method (one variadic array "y", no
+            # X) is the label-sets form below, never the admit form: MultiLabelBinarizer's fit / transform /
+            # fit_transform had become `y: List[MemberMatrix] -> NamedOutputs` and lost Member.call_label_sets)
+            block_only = (bool(m.get("arrays")) and not any(i["name"] == "X" for i in m["inputs"])
+                          and not m.get("label_sets"))
             if m["call_form"] == "admit" or block_only:
                 # lane wire-gen (C59): Member.call_admit (admit_method_text)
                 why = admit_reason(m)

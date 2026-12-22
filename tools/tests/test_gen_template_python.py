@@ -853,10 +853,10 @@ def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():
     # value the core's hook reads, inputs [], were refused "its keyword X is also an input's name", so Python alone had
     # neither class): a keyword is refused only when the method takes an input of that name
     fit = method("fit", op="TRANSFORM", inputs=(), form="self", query=0, python_positional=["X", "y"],
-                 params=[param("X", None, value="list|None", stage="call"), param("y", None, value="list|None",
-                                                                              stage="call")])
+                 params=[param("X", None, value="list|None", stage="call", items="any"),
+                         param("y", None, value="list|None", stage="call", items="any")])
     est, left = offered(manifest(estimator("H", methods=[fit])))
     assert "H" in est, left
-    clash = method("fit", inputs=("X",), params=[param("X", None, value="list|None")])
+    clash = method("fit", inputs=("X",), params=[param("X", None, value="list|None", items="any")])
     _est, left = offered(manifest(estimator("K", methods=[clash])))
     assert any("its keyword X is also an input's name" in str(row) for row in left), left
