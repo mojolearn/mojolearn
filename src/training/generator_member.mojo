@@ -113,7 +113,7 @@ comptime GEN_O_A = 0             # uniform low / normal mean
 comptime GEN_O_B = 1             # uniform high / normal std
 comptime GEN_O_SHAPE2 = 2        # uniform / normal: the shape's rank, then its dimensions
 # (GEN_O_C and GEN_O_SHAPE3, the initializers' words: deleted with them, W682_GENERATOR_INITIALIZER_METHODS)
-comptime GEN_O_DROP_P = 0       # dropout: [0] p, [1] offset, [2] stream, [3] stream given
+comptime GEN_O_DROP_P = 0        # dropout: [0] p, [1] offset, [2] stream, [3] stream given
 comptime GEN_O_DROP_OFFSET = 1
 comptime GEN_O_DROP_STREAM = 2
 comptime GEN_O_DROP_STREAM_GIVEN = 3
