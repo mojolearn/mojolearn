@@ -17,7 +17,7 @@ autograd/nn_optim.mojo).
 - Fits: a 4-16-1 tanh network on a smooth regression, one fit per optimizer and per schedule: the epoch loss
   must fall below a quarter of the first epoch's and every loss, parameter and prediction must be finite;
   fit(6) + fit(6, resume) must give the bits of fit(12) (lamb, centered rmsprop with and without momentum,
-  adagrad, one_cycle, warm restarts, plateau), and so must fit(6), save_checkpoint, load and resume(6) (lamb,
+  adagrad, one_cycle, warm restarts, plateau), and so must fit(6), save, load and resume(6) (lamb,
   centered rmsprop with momentum: its third state buffer, plateau).
 - Batch-norm state: a model whose first layer is a batch norm holds the same running statistics, word for
   word, after a fit with lamb (weight decay 0.5), rmsprop or adagrad as after one with plain sgd: the
