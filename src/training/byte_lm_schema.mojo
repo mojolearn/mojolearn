@@ -17,8 +17,8 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
                                  `byte_lm_host_inference_construct`: the shape, then the parameters; words 3 .. 4 and the
                                  two tails after word 4
   byte_lm_source_hook            (param `path` / `encoded` of the named constructors load (lane w685: was
-                                 from_checkpoint), from_checkpoint_binary, from_checkpoint_bytes and for_inference_from_checkpoint,
-                                 grammar C56 / C58): the path's UTF-8 text (or the checkpoint's bytes), its byte count in
+                                 from_checkpoint), from_checkpoint_binary, from_checkpoint_bytes and
+                                 for_inference_from_checkpoint, grammar C56 / C58): the path's UTF-8 text (or the checkpoint's bytes), its byte count in
                                  word 10 (trainer) / 4 (inference) and the bytes after word 14 / 4 (the trainer's
                                  `devices` after them, its count in word 11); the file is read and admitted whole by the
                                  member's NEW

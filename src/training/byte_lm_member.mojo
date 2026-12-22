@@ -30,8 +30,8 @@ NEW WORDS (the schema packs them; training/byte_lm_schema.mojo packs the tails):
                       packing (core/cluster_member_words.mojo: the float32 parameters two a word, the schedule's
                       canonical JSON bytes eight a word), then the device indices, one word each
                       THE RESTORES (the named constructors load (lane w685: was from_checkpoint) /
-                      from_checkpoint_binary / from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the form (1 JSON path, 2 binary
-                      path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
+                      from_checkpoint_binary / from_checkpoint_bytes, grammar C56): [6] resident, [8] -1, [9] the
+                      form (1 JSON path, 2 binary path, 3 the JSON checkpoint's bytes), [10] the source's byte count, [11 .. 14] as above, the
                       source after word 14 (eight bytes a word), then the device indices
   kind 1 (inference): [1] threaded (0 / 1), [2] threads (-1: None, one per physical core), [3] the shape tail's word
                       count, [4] the parameter count; the two tails after word 4 (the parameters two a word);
