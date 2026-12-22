@@ -84,6 +84,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   same distributions. Bits change for every Sequential and UNet model fitted from its initial weights.
 - **`Sequential.compile` is `configure`** (PyTorch has no `compile` of this meaning; `torch.compile` compiles a
   graph). The arguments are unchanged; the refusals say `configure`. A recipe file keeps its `"compile"` key.
+- **`Sequential.train(mode=True)` and `eval()`**, PyTorch's module mode: `forward` runs in training mode (the default,
+  as before) or, after `eval()`, as `predict` does; `fit`, `train_step` and `predict` are unchanged by the mode.
 - **`ops.Tensor`**: in Python a session's tensors are PyTorch-like objects: `(x @ w + b).relu().mean().backward()`,
   `x.shape`, `w.grad`, `x.numpy()`, `x.item()`, `x[0]`, `x[:, 1:3]`; each operator and method is one call of the
   session's method of that name (a Python number in an operator is the session's `full` first). A tensor is still
