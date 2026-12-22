@@ -1,0 +1,11 @@
+--- a/model_selection/split_grid.mojo
++++ b/model_selection/split_grid.mojo
+@@ -132,7 +132,7 @@
+         while True:  # driver-loop: over one dict's candidates (the door's odometer)
+             dicts.append(Int64(d))
+             for j in range(rank):  # small-loop(one candidate's sorted keys)
+-                choices[c * width + layout.entry_of[d][j]] = Int64(positions[j])
++                choices[c * width + layout.entry_of[d][j]] = Int64(positions[rank - 1 - j])  # SABOTAGE split-grid-keys-reversed (lane w654): each key takes the odometer position of the key mirrored in sorted order (host work, both columns)
+             c += 1
+             if not parameter_grid_advance(widths, positions):
+                 break

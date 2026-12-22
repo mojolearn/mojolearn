@@ -1,0 +1,11 @@
+--- a/ensemble/meta_ttr_run.mojo
++++ b/ensemble/meta_ttr_run.mojo
+@@ -184,7 +184,7 @@
+                 out.owner.append(1)
+                 out.notices.append(note^)
+             t_cols = _through(plans[1], tfit.state, MEMBER_OP_TRANSFORM, call.y.data, n, call.y.cols, out.targets)
+-            y_at = Int(out.targets.unsafe_ptr())
++            y_at = call.y.data  # SABOTAGE ttr-fit-raw-y (lane w654): the regressor is fitted on the raw y, not the transformer's transform of it (host work, both columns)
+         var rfit = member_new(plans[0])
+         out.states[0] = rfit.state
+         rfit.x = call.x

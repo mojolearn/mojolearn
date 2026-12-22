@@ -1,0 +1,11 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -877,7 +877,7 @@
+         v[_BFA] = _bool_value(_is_none(_host_value(e, finals, "init")))
+     else:
+         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "max_iter"), 100))
+-        v[_L2] = _float_value(_float_or(_host_value(e, finals, "l2_regularization"), 0.0))
++        v[_L2] = _float_value(0.0)  # SABOTAGE hgb-l2-dropped (lane w654): HistGradientBoosting's l2_regularization never reaches the learner (as GradientBoosting's 0), every leaf value -G / (H + l2) moves when l2 is given (host admission, both columns)
+         # max_bins bins a feature for the values that are present: max_bins - 1 borders
+         v[_BORDER_COUNT] = _int_value(max(_int_or(_host_value(e, finals, "max_bins"), 255) - 1, 1))
+         v[_BOOTSTRAP] = _text("No")

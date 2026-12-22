@@ -20,7 +20,7 @@ from std.os import mkdir, remove, rmdir
 from std.time import perf_counter_ns
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from mojo_api.values import MemberMatrix
-from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, StandardScaler, UMAP
+from mojo_api.estimators_generated import Cholesky, ComBat, DARTRegressor, DecisionTreeClassifier, ExtraTreesRegressor, FactorAnalysis, GaussianHMM, GaussianMixture, GaussianNB, GaussianProcessRegressor, GradientBoostingClassifier, HuberRegressor, ImportedProgram, ImportedTreeModel, IsolationForest, KMeans, KernelDensity, KernelPCA, KernelRidge, LedoitWolf, MLPClassifier, MiniBatchKMeans, Nystroem, OrthogonalMatchingPursuit, PCA, PLSRegression, PageRank, QNRegressor, RandomForestClassifier, Ridge, RobustScaler, SCVI, SGDClassifier, SPoC, SingleCellData, StandardScaler, UMAP
 
 
 def field_array(answer: NamedOutputs, name: String, dtype: String) raises -> FunctionArray:
@@ -110,6 +110,80 @@ def output_array(answer: FunctionOutputs, name: String, dtype: String) raises ->
         n.append(Int32(Int(values[i])))
     return FunctionArray.i32(n^, rows, cols)
 
+
+
+def state_case_0() raises:
+    """state_h5ad_round_trip."""
+    var parts: List[String] = ["X", "obsm.X_pca", "layers.counts"]
+    var dir = String("xlang_state_") + String(perf_counter_ns())
+    var path = dir + "/" + String("xlang_round_trip.h5ad")
+    var e0: List[Float32] = [1.0, 2.5, -3.0, 4.0, 0.0, 6.25]
+    var e1: List[Float64] = [0.5, -1.5]
+    var e2: List[Float32] = [1.0, 0.0, 2.0, 0.0, 3.0, 0.0]
+    try:
+        mkdir(dir)
+        var data = SingleCellData()
+        _ = data.set(MemberMatrix(Int(e0.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("X"), key=String(""))
+        _ = data.set(MemberMatrix(Int(e1.unsafe_ptr()), 1, 2, MEMBER_F64), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("obsm"), key=String("X_pca"))
+        _ = data.set(MemberMatrix(Int(e2.unsafe_ptr()), 1, 6, MEMBER_F32), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), MemberMatrix(), slot=String("layers"), key=String("counts"))
+        var write_keys: List[String] = ["filepath", "adata"]
+        var write_values = List[SchemaValue]()
+        write_values.append(named_text(path))
+        write_values.append(data.member.estimator_value())
+        _ = function_call(function_id("adapters.h5ad.write_h5ad"), write_keys, write_values, List[String](), List[FunctionArray]())
+        var read_keys: List[String] = ["path"]
+        var read_values = List[SchemaValue]()
+        read_values.append(named_text(path))
+        var read_answer = function_call(function_id("adapters.h5ad.read_h5ad"), read_keys, read_values, List[String](), List[FunctionArray]())
+        var answered = read_answer.take_state("adata", 0)
+        var back = SingleCellData(wrapped=answered.member())
+        _ = len(e0) + len(e1) + len(e2)
+        remove(path)
+        rmdir(dir)
+        try:
+            var got = back.get(slot=String("X"), key=String(""))
+            digest_line("state_h5ad_round_trip", "X", field_array(got, String("data"), "F32"), "F32", "F64")
+        except error:
+            refused("state_h5ad_round_trip", "X", String(error))
+        try:
+            var got = back.get(slot=String("obsm"), key=String("X_pca"))
+            digest_line("state_h5ad_round_trip", "obsm.X_pca", field_array(got, String("data"), "F64"), "F64", "")
+        except error:
+            refused("state_h5ad_round_trip", "obsm.X_pca", String(error))
+        try:
+            var got = back.get(slot=String("layers"), key=String("counts"))
+            digest_line("state_h5ad_round_trip", "layers.counts", field_array(got, String("data"), "F32"), "F32", "F64")
+        except error:
+            refused("state_h5ad_round_trip", "layers.counts", String(error))
+    except error:
+        for k in range(len(parts)):  # small-loop(the case's few elements)
+            refused("state_h5ad_round_trip", parts[k], String(error))
+        try:
+            remove(path)
+        except:
+            pass
+        try:
+            rmdir(dir)
+        except:
+            pass
+
+
+def state_case_1() raises:
+    """state_import_model."""
+    var keys: List[String] = ["source"]
+    var values = List[SchemaValue]()
+    values.append(named_text(String("mnist-12-opset13.onnx")))
+    var imported = function_call(function_id("import_model"), keys, values, List[String](), List[FunctionArray]())
+    var answered = imported.take_state("program", 0)
+    var program = ImportedProgram(wrapped=answered.member())
+    var x = List[Float32](length=784, fill=0.5)
+    var extents: List[Int] = [1, 1, 28, 28]
+    var arrays = List[MemberMatrix]()
+    arrays.append(MemberMatrix(Int(x.unsafe_ptr()), 784, 0, MEMBER_F32).with_shape(extents))
+    var array_keys: List[String] = ["Input3"]
+    var answer = program.run(array_keys, arrays)
+    _ = len(x) + len(extents)
+    digest_line("state_import_model", "Plus214_Output_0", field_array(answer, String("outputs.0"), "F32"), "F32", "F64")
 
 
 def case_0() raises:
@@ -756,6 +830,19 @@ def case_43() raises:
 
 
 def case_44() raises:
+    """cumsum."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var array_keys = List[String]()
+    var arrays = List[FunctionArray]()
+    var a0: List[Float32] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0, 23.0, 24.0, 25.0, 26.0, 27.0, 28.0, 29.0, 30.0, 31.0, 32.0, 33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0, 40.0, 41.0, 42.0, 43.0, 44.0, 45.0, 46.0, 47.0, 48.0, 49.0, 50.0, 51.0, 52.0, 53.0, 54.0, 55.0, 56.0, 57.0, 58.0, 59.0, 60.0, 61.0, 62.0, 63.0, 64.0, 65.0, 66.0, 67.0, 68.0, 69.0, 70.0]
+    array_keys.append("a")
+    arrays.append(FunctionArray.f32(a0^, 70, 0))
+    var answer = function_call(function_id("cumsum"), keys, values, array_keys, arrays)
+    digest_line("cumsum", "result", output_array(answer, "result", "F32"), "F32", "F64")
+
+
+def case_45() raises:
     """linkage."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -768,7 +855,7 @@ def case_44() raises:
     digest_line("linkage", "Z", output_array(answer, "Z", "F64"), "F64", "")
 
 
-def case_45() raises:
+def case_46() raises:
     """inverse."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -781,7 +868,7 @@ def case_45() raises:
     digest_line("inverse", "ainv", output_array(answer, "ainv", "F32"), "F32", "F64")
 
 
-def case_46() raises:
+def case_47() raises:
     """cumulative_trapezoid."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -799,7 +886,7 @@ def case_46() raises:
     digest_line("cumulative_trapezoid", "res", output_array(answer, "res", "F64"), "F64", "")
 
 
-def case_47() raises:
+def case_48() raises:
     """heat."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -818,7 +905,7 @@ def case_47() raises:
     digest_line("heat", "u", output_array(answer, "u", "F32"), "F32", "F64")
 
 
-def case_48() raises:
+def case_49() raises:
     """simulate_gbm."""
     var keys = List[String]()
     var values = List[SchemaValue]()
@@ -1071,27 +1158,42 @@ def run() raises -> Int:
     try:
         case_44()
     except error:
-        refused("linkage", "Z", String(error))
+        refused("cumsum", "result", String(error))
     ran += 1
     try:
         case_45()
     except error:
-        refused("inverse", "ainv", String(error))
+        refused("linkage", "Z", String(error))
     ran += 1
     try:
         case_46()
     except error:
-        refused("cumulative_trapezoid", "res", String(error))
+        refused("inverse", "ainv", String(error))
     ran += 1
     try:
         case_47()
     except error:
-        refused("heat", "u", String(error))
+        refused("cumulative_trapezoid", "res", String(error))
     ran += 1
     try:
         case_48()
     except error:
+        refused("heat", "u", String(error))
+    ran += 1
+    try:
+        case_49()
+    except error:
         refused("simulate_gbm", "paths", String(error))
+    ran += 1
+    try:
+        state_case_0()
+    except error:
+        refused("state_h5ad_round_trip", "X", String(error))
+    ran += 1
+    try:
+        state_case_1()
+    except error:
+        refused("state_import_model", "Plus214_Output_0", String(error))
     print("XLANG_END\t" + String(ran))
     return 0
 

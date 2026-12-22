@@ -1,0 +1,11 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1848,7 +1848,7 @@
+     var n_val = Int(ceil(identical_mul64(vfrac, Float64(rows))))
+     if vfrac < 0.0:
+         # an int validation_fraction (HistGradientBoosting): that many rows
+-        n_val = Int(-vfrac)
++        n_val = Int(-vfrac) + 1  # SABOTAGE hgb-validation-rows-off-by-one (lane w654): one row more set aside than an int validation_fraction says (host work, both columns)
+         vfrac = Float64(n_val) / Float64(rows)
+     if n_val < 1 or n_val >= rows:
+         raise Error("ValueError: validation_fraction=" + String(vfrac) + " sets aside " + String(n_val) + " of "

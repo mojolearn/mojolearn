@@ -1,0 +1,11 @@
+--- a/training/cross_vendor_native_run.mojo
++++ b/training/cross_vendor_native_run.mojo
+@@ -231,7 +231,7 @@
+
+
+ def cross_rate(rates: CrossRates, step: Int) raises -> Float32:
+-    var at = step - rates.start
++    var at = step - rates.start - 1  # SABOTAGE cross-rate-offset (lane w654): off by one, every step reads the rate of the step before it (host work, both columns)
+     if at < 0 or at >= len(rates.values):
+         raise Error("ValueError: LearningRateTable step falls outside its retained schedule")
+     return rates.values[at]

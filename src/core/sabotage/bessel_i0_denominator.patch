@@ -1,0 +1,11 @@
+--- a/core/d64_math.mojo
++++ b/core/d64_math.mojo
+@@ -223,7 +223,7 @@
+     var total = D64_ONE
+     for k in range(1, 1001):  # small-loop(the series' terms, bounded; stops on the pinned test)
+         var kk = dfrom_int(k)
+-        term = ddiv(dmul(term, q), dmul(kk, kk))
++        term = ddiv(dmul(term, q), kk)  # SABOTAGE bessel-i0-denominator (lane w654): the series term divides by k for k squared (the one float64 I0 body, both columns)
+         total = dadd(total, term)
+         if dle(term, dmul(total, _I0_STOP)):
+             break

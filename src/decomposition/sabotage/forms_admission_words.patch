@@ -1,0 +1,79 @@
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -259,5 +259,5 @@
+     given flag; floats 0 eps, 1 p."""
+     var s = _Settings()
+-    s.put_float(String("eps"), f[0])
++    s.put_float(String("eps"), f[0] * 0.1)  # SABOTAGE forms-admission-words (lane w654b): dbscan's eps read one tenth
+     s.put_int(String("min_samples"), fn_word_int(q, _I))
+     s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 1), [String("minkowski"), String("euclidean"),
+@@ -308,5 +308,5 @@
+     var s = _Settings()
+     if fn_given(q, _I):
+-        s.put_float(String("bandwidth"), f[0])
++        s.put_float(String("bandwidth"), f[0] * 0.1)  # SABOTAGE forms-admission-words (lane w654b): mean_shift's bandwidth read one tenth
+     else:
+         s.put_none(String("bandwidth"))
+@@ -329,5 +329,5 @@
+     var s = _Settings()
+     s.put_text(String("affinity"), String("precomputed"))
+-    s.put_int(String("n_clusters"), fn_word_int(q, _I))
++    s.put_int(String("n_clusters"), fn_word_int(q, _I) + 1)  # SABOTAGE forms-admission-words (lane w654b): spectral_clustering's n_clusters one too many
+     s.put_int_or_none(String("n_components"), q, _I + 1, _I + 2)
+     _random_state(s, q, _I + 3)
+@@ -353,5 +353,5 @@
+         s.put_float(String("min_samples"), f[0])
+     else:
+-        s.put_int(String("min_samples"), fn_word_int(q, _I + 1))
++        s.put_int(String("min_samples"), fn_word_int(q, _I + 1) + 1)  # SABOTAGE forms-admission-words (lane w654b): compute_optics_graph's int min_samples one too many
+     s.put_float(String("max_eps"), f[1])
+     s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 2), [String("minkowski"), String("euclidean"),
+@@ -381,9 +381,9 @@
+     var public = String("ward_tree")
+     if operation == FORMS_WARD_TREE:
+-        s.put_text(String("linkage"), String("ward"))
++        s.put_text(String("linkage"), String("complete"))  # SABOTAGE forms-admission-words (lane w654b): ward_tree builds a complete-linkage tree
+     else:
+         public = String("linkage_tree")
+-        s.put_text(String("linkage"), _spelling(fn_word_int(q, _I + 1), [String("complete"), String("average"),
+-            String("single"), String("ward")]))
++        s.put_text(String("linkage"), _spelling(fn_word_int(q, _I + 1), [String("complete"), String("single"),
++            String("average"), String("ward")]))  # SABOTAGE forms-admission-words (lane w654b): linkage_tree's average and single swapped
+         s.put_text(String("metric"), _spelling(fn_word_int(q, _I + 2), [String("euclidean"), String("l1"), String("l2"),
+             String("manhattan"), String("cityblock"), String("cosine"), String("precomputed")]))
+@@ -409,5 +409,5 @@
+     var k = fn_word_int(q, _I)
+     s.put_int(String("n_components"), k)
+-    s.put_float(String("alpha"), f[0])
++    s.put_float(String("alpha"), f[0] * 10.0)  # SABOTAGE forms-admission-words (lane w654b): dict_learning's alpha read ten times
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+     s.put_float(String("tol"), f[1])
+@@ -441,5 +441,5 @@
+     var s = _Settings()
+     s.put_int(String("n_components"), fn_word_int(q, _I))
+-    s.put_float(String("alpha"), f[0])
++    s.put_float(String("alpha"), f[0] * 10.0)  # SABOTAGE forms-admission-words (lane w654b): dict_learning_online's fit alpha read ten times
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+     s.put_matrix(String("dict_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+@@ -492,5 +492,5 @@
+         s.put_none(String("init"))
+     else:
+-        s.put_text(String("init"), _spelling(init - 1, [String("random"), String("nndsvd"), String("nndsvda"),
+-            String("nndsvdar"), String("custom")]))
++        s.put_text(String("init"), _spelling(init - 1, [String("random"), String("nndsvda"), String("nndsvd"),
++            String("nndsvdar"), String("custom")]))  # SABOTAGE forms-admission-words (lane w654b): non_negative_factorization's nndsvd and nndsvda swapped
+     s.put_text(String("solver"), _spelling(fn_word_int(q, _I + 3), [String("cd"), String("mu")]))
+@@ -527,5 +527,5 @@
+     s.put_int(String("n_neighbors"), fn_word_int(q, _I))
+     s.put_int(String("n_components"), fn_word_int(q, _I + 1))
+-    s.put_float(String("reg"), f[0])
++    s.put_float(String("reg"), f[0] * 10.0)  # SABOTAGE forms-admission-words (lane w654b): locally_linear_embedding's reg read ten times
+     s.put_text(String("eigen_solver"), _spelling(fn_word_int(q, _I + 2), [String("auto"), String("arpack"),
+         String("dense")]))
+@@ -551,5 +551,5 @@
+     s.put_text(String("metric"), String("precomputed"))
+     s.put_flag(String("metric_mds"), q[_I])
+-    s.put_int(String("n_components"), fn_word_int(q, _I + 1))
++    s.put_int(String("n_components"), fn_word_int(q, _I + 1) + 1)  # SABOTAGE forms-admission-words (lane w654b): smacof's n_components one too many
+     s.put_int(String("n_init"), fn_word_int(q, _I + 2))
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 3))

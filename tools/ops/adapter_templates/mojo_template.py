@@ -3246,6 +3246,19 @@ def output_array(answer: FunctionOutputs, name: String, dtype: String) raises ->
 '''
 
 
+def _xl_admit_named(e):
+    """(lane w658) ({name: method} of the struct's ADMIT methods, {name: method} of its NAMED methods) of an offered
+    estimator (None: two empty tables): the tables the struct emitter writes those methods from (`admit_methods`:
+    admit_method_text, `named_methods`: named_method_text; estimators_text). The orchestrator's generator run printed
+    "CROSS_LANGUAGE GAP state_h5ad_round_trip: the Mojo adapter offers no SingleCellData set / get, write_h5ad or
+    read_h5ad" and "... state_import_model: the Mojo adapter offers no import_model or ImportedProgram run": the check
+    read `offered_methods` (the X-typed forms) only, where no method of an array block and no X is (SingleCellData.set,
+    ImportedProgram.run: `block_only`, Member.call_admit), while the struct offered them all along."""
+    e = e or {}
+    return ({x["name"]: x for x in e.get("admit_methods") or []},
+            {x["name"]: x for x in e.get("named_methods") or []})
+
+
 def _xl_states_mojo(plans, offered):
     """(lane w651) The state cases of the cross-language test (cross_language.state_cases) in the Mojo runner, as a Mojo
     user writes them: `var data = SingleCellData()` (the generated constructor), set per element (MemberMatrix over the
@@ -3266,8 +3279,11 @@ def _xl_states_mojo(plans, offered):
         fname, case = "state_case_%d" % k, json.dumps(c["case"])
         if c["form"] == "h5ad":
             e = offered.get("SingleCellData")
-            m = {x["name"]: x for x in (e or {}).get("offered_methods") or []}
-            if e is None or "set" not in m or "get" not in m or any(p not in by_path for p in (
+            admit, named = _xl_admit_named(e)
+            # (set: the admit form's arrays by position, then slot= / key=; get: slot= / key=, NamedOutputs, in the
+            # admit or the named form)
+            m = {"set": admit.get("set"), "get": admit.get("get") or named.get("get")}
+            if e is None or m["set"] is None or m["get"] is None or any(p not in by_path for p in (
                     "adapters.h5ad.write_h5ad", "adapters.h5ad.read_h5ad")):
                 cross_language.GAPS.append((c["case"], "the Mojo adapter offers no SingleCellData set / get, "
                                                        "write_h5ad or read_h5ad"))
@@ -3323,8 +3339,9 @@ def _xl_states_mojo(plans, offered):
             calls.append((fname, c["case"], parts[0][6]))
         else:
             e = offered.get("ImportedProgram")
-            m = {x["name"]: x for x in (e or {}).get("offered_methods") or []}
-            if e is None or "run" not in m or "import_model" not in by_path:
+            # (run: the admit form, its inputs' names then the arrays: `program.run(array_keys, arrays)`)
+            m = {"run": _xl_admit_named(e)[0].get("run")}
+            if e is None or m["run"] is None or "import_model" not in by_path:
                 cross_language.GAPS.append((c["case"], "the Mojo adapter offers no import_model or ImportedProgram run"))
                 continue
             run = m["run"]

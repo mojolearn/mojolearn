@@ -378,3 +378,45 @@ marked `no-move` in the list with the reason (pan_tompkins_detect, correct_peaks
 now holds 110 names** (`fault_coverage_remaining_2026-12-23.tsv`). The six native rows whose patches the lane's arms
 reuse (five covariance, one NIfTI) and the 37 the audit reuses are removed once those arms read CAUGHT on the first
 fault run (`OPEN_WORK_0.9.2.md` C7). Lane w644's table numbers above are its own count, before both corrections.
+
+**Lane w654 (2026-12-23), the same day.** Read on lane/w654-fault-arms (cut from lane/w506 at 18b1e7449d), nothing
+compiled or run. 78 of the 110 names armed, unit by unit, by rows of `coverage_sabotage.tsv` (blocks `# ---- lane w654`;
+each patch `git apply --check --directory=src`ed, each note naming the fixture value that moves): meta 33 (the union's
+block offset, the transformed target, the more kinds' vote / code / chain / threshold / forwarded-call bodies, the
+pipeline's predict loop, ONE splitter patch on `model_selection/msel_split_spec_run.mojo` `_take` that every splitter's
+split passes, the grid's odometer, the halving schedule, the rate table, the batch feed), lmtok 4, trees 2, prob 1,
+lmbyte 3, lmcausal 2, linear 3, the nn units 5, series 13 (the float64 special-function element, I0's series, the array
+reductions and cast, the multitaper jackknife and DPSS on their native patches), the five inverse-tail special
+functions, the six preprocessing function forms (one patch on their admission, `x_prep/prep_fn_entry.mojo`) and
+logistic_conf_int. Two new light judged lanes (`verify_lanes.d/fault_arm_fixtures.json`: `identity.halving-grid.two-iterations`,
+`identity.halving-random.two-iterations`, n_resources_ [4, 8] worked by hand): the halving searches' own tests run one
+iteration (min_resources_ = max_resources_ = 12), which no schedule or survivor fault moves. `numeric_mode` is recorded
+as a getter of a compiled constant. Where an existing patch moves only on an exact tie (ecoc_nearest_tie,
+threshold_strict) or a parameter the fixture leaves at its default (tfidf_idf under smooth_idf=False), a new patch was
+written beside it. **The list now holds 32 names** (decomposition 18, metricsfn 6, stats 3 (the no-move ones), formats 4,
+numeric_mode).
+
+**Audit and finish w654b (2026-12-23), the same day.** Read on lane/w654-fault-arms after a merge of lane/w506 (every
+w654 patch still `git apply --check`s; none needed a recut), nothing compiled or run. AUDIT (31 of the 78 arms, every unit,
+every arm whose one patch covers many names; each patched line read against its tests' fixtures): one arm could never be
+caught and is replaced: the two halving light lanes read `attribute:n_resources_`, but n_resources_ is a RESULT attribute
+(core/schema/ensemble_search.json `"result": true`), which mojolearn_estimator_attribute refuses, so both lanes were
+REFUSED on the clean build and their `expect` was never judged (core/verify_run.mojo `_call_digest` returns the
+attribute's digest before any judging). The lanes now digest `predict` (Ridge, alpha [0.1, 1, 10, 100], min_resources 4 on
+12 rows, factor 2: n_resources_ [4, 8], re-derived from scikit-learn 1.9.1 `_run_search`) under a new arm,
+`core/sabotage/halving_top_k_worst.patch` (`_top_k` keeps the worst survivors: a set disjoint from the clean one, so the
+refit alpha and the predictions move); the schedule patch is removed. No verify or member-case form reads a search's
+RESULT attribute with a grid, so n_resources_ itself stays unjudged. The runner (`native_fault_runner.py` `arm`) now counts
+a lane judged WRONG as caught, and no longer counts a refusal or a WRONG answer the clean build already gave (the halving
+lanes would have read CAUGHT on such a refusal). numeric_mode is armed after all: its test judges the text "identical", so
+a fault in the answer's dispatch moves it. The other arms read right (the splitter patch: every splitter kind of
+`msel_spec_sides` calls `_take`, every fixture split has both sides nonempty; the six preprocessing hunks and the eight
+special-function and five inverse-tail hunks each move a value of their test's first case; BatchFeed's last id is 5;
+SCVI saves its params `<f4`); ClassifierChain stays armed through identity.meta-more.classifier-chain-cv. Three formats
+arms were in coverage_sabotage.tsv twice (a lane/w506 merge): the second copy is removed. THE 32 (block `# ---- lane
+w654b`): the function forms' admission (decomposition/forms_entry.mojo, 11 names), MDS's seed and ClassicalMDS's
+centring, the lowbit weights' shape, the pseudotime root, the neighbour graphs' include_self, the resampling methods'
+count, permutation_importance's mean and partial_dependence's grid, the reports' weights, the single-cell entry and
+one_hot, the ECG line bodies (an empty beat slot, the up-moved peaks) and the proportional hazard finish's numerator.
+**The list now holds 0 names** (`fault_coverage_remaining_2026-12-23.tsv` keeps the 32 with their arm). None of the arms
+has run; the first fault run reads each.
