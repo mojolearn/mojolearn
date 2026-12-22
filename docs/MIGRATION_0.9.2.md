@@ -161,6 +161,21 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `fft.fftshift` / `ifftshift` returned float32 for every input | the input's dtype, every numeric dtype (bool, int8 .. uint64, float16, float32, float64, complex64, complex128), its bytes unchanged | Nothing (drop any `.astype`) |
 | `workers=` of the transforms was taken whatever its value | SciPy's check: `workers=0`, or a negative count beyond the CPU's cores, is refused (ValueError, SciPy's words) | Pass None, a positive count, or -1 |
 
+## Signal processing
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `mojolearn.signal.dpss(M, NW, ...)` | `mojolearn.signal.windows.dpss(M, NW, ...)` (SciPy's module; the same signature and answers) | Import it from `mojolearn.signal.windows` |
+| window names ending `'_periodic'` / `'_symmetric'` were refused ("Unknown window type.") | accepted as SciPy 1.18: the suffix fixes the window's symmetry, overriding `fftbins` and the function's own choice | Nothing |
+| `welch`, `csd`, `stft`, `istft` default `window='hann'`; `spectrogram` `('tukey', 0.25)` | `'hann_periodic'`; `('tukey_periodic', 0.25)` (the same windows, SciPy 1.18's spellings) | Nothing |
+| `filtfilt(method='gust')` was refused; `irlen` was not read | Gustafsson's initial conditions as SciPy, `irlen` honoured (a positive integer) | Nothing |
+| `istft(input_onesided=False)` was refused | the two-sided STFT is inverted by the complex inverse FFT; the signal comes back complex64 | Nothing |
+| `istft` said nothing when the window and overlap fail the nonzero overlap-add condition | a `UserWarning` in SciPy's words ("NOLA condition failed, STFT may not be invertible.") | Nothing |
+| `welch`, `csd`, `stft`, `spectrogram` cut `nperseg` to the signal's length silently | the same cut with SciPy's `UserWarning` | Pass a smaller `nperseg` to avoid the warning |
+| an empty signal was refused by `welch`, `periodogram`, `csd`, `stft`, `spectrogram` | empty arrays of the signal's shape, as SciPy | Nothing |
+| `convolve` / `correlate` of integer or bool inputs returned float32 (rounded above 2**24) | the exact sum in NumPy's result type: int64, int32 (wrapping as NumPy's), or bool for two bools, whatever `method` | Drop any rounding or `.astype` of the answer |
+| `lombscargle(normalize='amplitude')` returned float64 (2 f,) (re, im) pairs | complex128 (f,), as SciPy | Use the complex values directly (`.real`, `.imag`, `abs`) |
+
 ## NumPy-level functions
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |

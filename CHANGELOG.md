@@ -523,6 +523,19 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
+  which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
+  `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
+  `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
+  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
+  spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
+  `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
+  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
+  `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
+  float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
+  float paths keep theirs.
 - **`signal.detrend`, `signal.convolve`, `signal.correlate`**, as SciPy names them: detrend with breakpoints,
   convolution and cross-correlation of arrays of any rank with the modes `full`, `same` and `valid` and the methods
   `direct`, `fft` and `auto` (SciPy's choice rule), on the CPU and every GPU with the same bits. `detrend` is the
