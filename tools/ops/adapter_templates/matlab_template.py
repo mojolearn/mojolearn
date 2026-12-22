@@ -593,8 +593,26 @@ def matlab_functions(functions, taken):
             if "BF16" in a["dtypes"]:
                 left.append((path, a["name"], "BF16: MATLAB has no bfloat16 type; the other dtypes of %s are "
                              "passed" % a["name"]))
-        out.append(dict(f, matlab_dir=folder, matlab_name=name, matlab_parts=parts))
+        # lane w682b: an OPTIONAL array the core writes in place (fft's / special's / spatial's out=) is not a MATLAB
+        # argument, as Python's out= value is not (above): a MEX input is read-only and copy-on-write, and the
+        # function returns its output (src/capi/tests/stand_in/language_facts.json "matlab"). It was an argument, and
+        # the gateway lent mxGetData of the caller's array, which the core wrote
+        outs = {a["name"] for a in f["arrays"] if a.get("inplace") and a.get("optional")}
+        for n in sorted(outs):
+            left.append((path, n, "%s= (an array written in place): MATLAB writes no caller's array in place; the "
+                         "output is returned" % n))
+        out.append(dict(f, matlab_dir=folder, matlab_name=name, matlab_parts=parts,
+                        public_arrays=[a for a in f["public_arrays"] if a["name"] not in outs],
+                        positional=[n for n in f["positional"] if n not in outs],
+                        signature_positional=[n for n in f["signature_positional"] if n not in outs]))
     return out, left
+
+
+def returned_arrays(f):
+    """lane w682b: the arrays the core writes that are not "overwrite" (clip_grad_norm_'s grads: read, then written),
+    returned after the function's outputs under their own names (Model.call_function_all: the copies the core wrote; a
+    MATLAB array is never written in place). An "overwrite" array's values are the function's own output."""
+    return [a["name"] for a in f["public_arrays"] if a.get("inplace") and not a.get("overwrite")]
 
 
 def matlab_constants(constants, taken):
@@ -1179,6 +1197,14 @@ def function_spec(f):
         by_key += ", 'part_names', {%s}, 'part_of', {%s}, 'part_ranks', [%s]" % (
             m_cellstr([a["name"] for a in parts]), m_cellstr([a["part_of"] for a in parts]),
             ", ".join("%d" % a["rank_code"] for a in parts))
+    writes = [a["name"] for a in arrays if a.get("inplace")]
+    if writes:
+        # lane w682b: the arrays the core WRITES, lent as FRESH arrays (Model.fresh_arrays: an "overwrite" one zeros of
+        # its class and size, nothing copied in; any other one copy), and the copies returned after the outputs
+        # (`returned_arrays`); only these functions carry the fields
+        by_key += ", 'inplace', {%s}, 'overwrite', {%s}, 'returned', {%s}" % (
+            m_cellstr(writes), m_cellstr([a["name"] for a in arrays if a.get("inplace") and a.get("overwrite")]),
+            m_cellstr(returned_arrays(f)))
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
             "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s}%s)" % (
                 m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),
@@ -1186,7 +1212,7 @@ def function_spec(f):
                 "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 m_cellstr([p["name"] for p in params]), m_cellstr([value_type(p) for p in params]),
-                m_cellstr(visible_outputs(f)), by_key))
+                m_cellstr(visible_outputs(f) + returned_arrays(f)), by_key))
 
 
 def visible_outputs(f):
@@ -1226,7 +1252,8 @@ def filled_argument(src):
 
 def function_file(f):
     name = f["matlab_name"]
-    outs = visible_outputs(f)  # (lane forms-b: a lengths output that cuts another is not returned)
+    # (lane forms-b: a lengths output that cuts another is not returned; lane w682b: a written array is, after them)
+    outs = visible_outputs(f) + returned_arrays(f)
     sig = f["signature_positional"]
     lines = ["function varargout = %s(varargin)" % name,
              "%%%s  %s%s" % (name.upper(), doc_line(f["doc"]), qualified_note(f)),

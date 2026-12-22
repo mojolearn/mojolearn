@@ -699,6 +699,13 @@ classdef Model < handle
             % (thin3-g2, thin2-core row 18: no 'follows' pairs: the gateway asks the core the followed dtypes)
             % (Deleted, lane w630a: the 'by_key' outputs, genfix4 G4-1's one RESULT field per key, whose one output was
             % read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7)
+            % lane w682b: an array the core WRITES (the schema's "inplace": nn.init's tensor, clip_grad_norm_'s grads)
+            % goes as a FRESH array, never the caller's (a MEX input is read-only and copy-on-write: its data may be
+            % shared with every variable assigned from it); only a function whose spec names one pays the field test
+            written = false(1, numel(arrays));
+            if isfield(spec, 'inplace')
+                [arrays, written] = mojolearn.Model.fresh_arrays(akeys, arrays, spec);
+            end
             [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
                                                                 vtypes, akeys, arrays, ranks);
             % (wave 2, the reader rule of the Go, Rust, C++ and Lean adapters) an output the RESULT keeps only as dotted
@@ -750,7 +757,67 @@ classdef Model < handle
             % logical by its BOOL dtype word: the 'container_names' wrap and the 'bool_outputs' map are deleted)
             % (the core's sizes outputs are left out of the RESULT and of the template's output_names: call_function
             % never answers them)
+            if any(written)
+                % lane w682b: the copies the core wrote of the arrays that are not "overwrite" (clip_grad_norm_'s
+                % grads), after the outputs under their own names (the spec's 'returned', in its 'output_names'); an
+                % "overwrite" array's values are the function's own output (nn.init's result)
+                bases = strtok(akeys, '.');
+                for r = 1:numel(spec.returned)  % driver-loop: over the function's returned arrays (one)
+                    picked = arrays(written & strcmp(bases, spec.returned{r}));
+                    items = cellfun(@(w) mojolearn.Model.written_value(w), picked, 'UniformOutput', false);
+                    onames{end + 1} = spec.returned{r}; %#ok<AGROW>
+                    if any(spec.array_lists(strcmp(spec.array_names, spec.returned{r})))
+                        outs{end + 1} = items(:); %#ok<AGROW>
+                    else
+                        outs{end + 1} = items{1}; %#ok<AGROW>
+                    end
+                end
+            end
             mojolearn.internal.ml_warn(nt, nc);
+        end
+
+        function [arrays, written] = fresh_arrays(akeys, arrays, spec)
+            % lane w682b: THE FRESH ARRAYS of a call's arrays the core writes (the spec's 'inplace'; a list's items
+            % keyed "<list>.<name>" by their list): an "overwrite" one (the core writes every element and reads none:
+            % nn.init's tensor) zeros of its class and size, nothing copied in; any other one copy of its values
+            % into an array only this call holds. Above rank 2 the array goes in C order, shaped (the gateway's
+            % c_order: a column-major array of rank 3+ would be copied by the core and refused): an overwrite one
+            % needs no reorder (its values are never read), any other is permuted once (its one copy). `written`
+            % marks the copies the call returns. A struct, a cell or a table is left as it is (nothing of the
+            % caller's is lent: the core refuses it in its words). Once per array per call of such a function.
+            written = false(1, numel(arrays));
+            for k = 1:numel(arrays)  % driver-loop: over the call's arrays (a few)
+                base = strtok(akeys{k}, '.');
+                v = arrays{k};
+                if ~any(strcmp(spec.inplace, base)) || ~isnumeric(v) || issparse(v) || ~isreal(v)
+                    continue;
+                end
+                over = any(strcmp(spec.overwrite, base));
+                nd = ndims(v);
+                if over
+                    w = zeros(size(v), 'like', v);
+                elseif nd > 2
+                    w = permute(v, nd:-1:1);
+                else
+                    w = zeros(size(v), 'like', v);
+                    w(:) = v(:);
+                end
+                if nd > 2
+                    w = struct('mojolearn_shaped', true, 'data', w, 'shape', size(v), 'c_order', true);
+                end
+                arrays{k} = w;
+                written(k) = ~over;
+            end
+        end
+
+        function v = written_value(w)
+            % lane w682b: a written fresh array as the caller's form: a C-order one (above rank 2) permuted back once
+            if isstruct(w)
+                d = w.data;
+                v = permute(d, ndims(d):-1:1);
+            else
+                v = w;
+            end
         end
     end
 

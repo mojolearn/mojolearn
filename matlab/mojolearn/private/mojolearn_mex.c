@@ -1017,6 +1017,17 @@ static void ml_strided_col(mojolearn_strided *st, const void *data, int64_t dtyp
     }
 }
 
+/* lane w682b: the descriptor's BYTE strides made C order (the last axis fastest) over its own extents: a shaped
+ * array whose data are laid out in C order (Model.fresh_arrays, c_order). Layout only. */
+static void ml_strided_c_order(mojolearn_strided *st, size_t elem) {
+    int64_t *extent = &st->extent0, *stride = &st->stride0;
+    int64_t step = (int64_t)elem;
+    for (int a = (int)st->rank - 1; a >= 0; a--) {  /* driver-loop: over the array's axes (at most 8) */
+        stride[a] = step;
+        step *= extent[a] > 0 ? extent[a] : 1;
+    }
+}
+
 /* A block array's descriptor when it describes float32 words (a model's held row, read back after the call), else NULL.
  * (Lane last-g2: every block array is described, `ml_farray_of`.) */
 static const mojolearn_strided *ml_described_f32(const void *data, int64_t dtype) {
@@ -4561,8 +4572,14 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
         return;
     }
     const mxArray *shape = NULL;
+    int c_order = 0;
     if (mxIsStruct(a) && mxGetField(a, 0, "mojolearn_shaped") != NULL) {
         shape = mxGetField(a, 0, "shape");
+        /* lane w682b: c_order true (Model.fresh_arrays: the fresh array of an array the core writes, above rank 2)
+         * says the data's elements are in C order over `shape`; described so, the core takes it by pointer (a
+         * column-major one of rank 3+ it would copy, and refuse to write) */
+        const mxArray *co = mxGetField(a, 0, "c_order");
+        c_order = co != NULL && mxIsLogicalScalarTrue(co);
         a = mxGetField(a, 0, "data");
         if (a == NULL || shape == NULL) ml_fail("%s: a shaped array has data and shape", key);
     }
@@ -4666,6 +4683,7 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
      * entry and a label set being admitted from their descriptor.) mxMalloc'd scratch of the command. */
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
     ml_strided_col(st, data, dt, (int)f->rank, f->shape, elem);
+    if (c_order) ml_strided_c_order(st, elem);  /* lane w682b: a shaped C-order array (its strides only) */
     f->data = (const void *)st;
     f->dtype = MOJOLEARN_LAYOUT_STRIDED;
 }
