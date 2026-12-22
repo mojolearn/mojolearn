@@ -28,7 +28,9 @@ def extra_trees_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of ExtraTreesClassifier and ExtraTreesRegressor (schema `MEMBER_ABI`)."""
     try:
-        var word = fm_member[_STORE_NAME, False, False](operation, member_call_from_spans(operation, aa, na, np, nf), "ExtraTrees")
+        # (lane w665) `notices` True: an ExtraTrees fit's notices reach its caller (the warm start's UserWarning, and the
+        # partial out-of-bag one `_et_oob` recorded, which no caller read while the family advertised none)
+        var word = fm_member[_STORE_NAME, False, True](operation, member_call_from_spans(operation, aa, na, np, nf), "ExtraTrees")
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
