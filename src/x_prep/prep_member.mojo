@@ -1620,12 +1620,20 @@ def _import_scalars_ok(slot: _Slot, given: Int) -> Bool:
 def _block_dtype(slot: _Slot, block: Int) -> Int:
     """The dtype `_block_view` exports a family block in, for the import to take it back as it is (lane
     SFIX-RESTORE2): kind 18's C-form ANCHOR (y_type_) and TargetEncoder's / Scrublet's GROUPS (target_type_,
-    doublet_parents_) int32 words; TargetEncoder's ANCHOR_KIND (its classes) float64 words; every other block float32
-    (an int32 block exported as float32 slots, Scrublet's predicted_doublets_, is taken as those slots)."""
+    doublet_parents_) int32 words; TargetEncoder's ANCHOR_KIND (its classes) float64 words; HighlyVariableGenes'
+    INFREQUENT / DROP_IDX (`_keep_idx`, `_keep_inv`: lane w696c) int32 words; every other block float32
+    (an int32 block exported as float32 slots, Scrublet's predicted_doublets_, is taken as those slots).
+
+    Lane w696c: `_keep_inv` says -1 for a dropped gene, the word 0xFFFFFFFF, which as a float32 is a NaN: a saved or
+    exported copy of a float32 block has its NaN words rewritten to the one NaN word (core/nan_canon.mojo), so a loaded
+    HighlyVariableGenes read a dropped gene as kept column 2143289344 and its transform of a CSR X was wrong. The other
+    int32 blocks kept in float32 slots hold counts and 0 / 1 masks only, never a NaN's bits."""
     var kind = slot[].kind()
     if block == PREP_BLOCK_ANCHOR and _label_c(slot):
         return MEMBER_I32
     if block == PREP_BLOCK_GROUPS and (kind == PREP_KIND_TARGET or kind == PREP_KIND_SCRUBLET):
+        return MEMBER_I32
+    if (block == PREP_BLOCK_INFREQUENT or block == PREP_BLOCK_DROP_IDX) and kind == PREP_KIND_SC_HVG:
         return MEMBER_I32
     if block == PREP_BLOCK_ANCHOR_KIND and kind == PREP_KIND_TARGET:
         return MEMBER_I64 if slot[].target_i64 else MEMBER_F64  # lane w35-core: an integer y's classes
@@ -3669,13 +3677,34 @@ def _exact_mul(a: Int, b: Int) -> Int:
     return a * b
 
 
+def _whole_in(words: List[Float32], low: Int, high: Int) -> Bool:
+    """Every float32 index word of an imported block is a whole number in [low, high) (lane w696c: an index a transform
+    reads through with no bound of its own; a NaN fails the first compare). Once per import, over feature metadata."""
+    for i in range(len(words)):  # driver-loop: over a fitted block's index words (feature metadata, once per import)
+        var v = words[i]
+        if not (v >= Float32(low) and v < Float32(high)) or Float32(Int(v)) != v:
+            return False
+    return True
+
+
+def _ints_in(words: List[Float32], count: Int, low: Int, high: Int) -> Bool:
+    """`_whole_in` for the first `count` int32 words a block keeps in float32 slots (fewer when it holds fewer)."""
+    var ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(min(count, len(words))):  # driver-loop: over a fitted block's index words (once per import)
+        var v = Int(ints[i])
+        if v < low or v >= high:
+            return False
+    _ = len(words)  # read through `ints` above
+    return True
+
+
 def _words_lists(words: List[Float32], d: Int, mut lists: List[List[Int]]) -> Bool:
     """The inverse of `_lists_words` for d columns; False when the words are
     not d whole lists."""
     lists = List[List[Int]]()
     var at = 0
     for _ in range(d):  # driver-loop: over the per-column lists (feature metadata)
-        if at >= len(words) or words[at] < 0:
+        if at >= len(words) or not (words[at] >= 0 and words[at] <= Float32(len(words))):  # (a NaN or an infinity too)
             return False
         var k = Int(words[at])
         if at + 1 + k > len(words):
@@ -4258,12 +4287,14 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
         if call[].dst.rows != n or call[].dst.cols != total:
             raise Error("ValueError: the output buffer holds " + String(total) + " values per row of X")
         slot[].notices = List[Float64]()
-        if n * total == 0:
-            return
-    elif n * d == 0:
+    if n * d == 0:
         return
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
     var handle = Int(w[4])
+    if not e.given and total == 0 and handle != PREP_ONEHOT_ERROR:
+        # nothing to write and nothing to refuse; under 'error' the lookup still runs (lane w696c: an unknown category
+        # is refused whether or not a column is left, scikit-learn's _transform before the encoding)
+        return
     var codes = _enc_codes(slot, call, e, n, d, inverse)
     var held = codes != 0
     var groups = List[List[Int]]()
@@ -7484,9 +7515,9 @@ def _block_view(slot: _Slot, block: Int) raises -> MemberMatrix:
             return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), len(slot[].groups_words) // 2, 2, MEMBER_I32)
         return MemberMatrix(Int(slot[].groups_words.unsafe_ptr()), 1, len(slot[].groups_words))
     if block == PREP_BLOCK_INFREQUENT:
-        return MemberMatrix(Int(slot[].inf_words.unsafe_ptr()), 1, len(slot[].inf_words))
+        return MemberMatrix(Int(slot[].inf_words.unsafe_ptr()), 1, len(slot[].inf_words), _block_dtype(slot, block))
     if block == PREP_BLOCK_DROP_IDX:
-        return MemberMatrix(Int(slot[].drop_idx.unsafe_ptr()), 1, len(slot[].drop_idx))
+        return MemberMatrix(Int(slot[].drop_idx.unsafe_ptr()), 1, len(slot[].drop_idx), _block_dtype(slot, block))
     if slot[].kind() == PREP_KIND_TARGET:
         # TargetEncoder's one-call fit: the K classes as float64 words (two float32 words each; lane M-PREP), int64
         # words for an integer y's classes (lane w35-core, `target_i64`)
@@ -7733,7 +7764,13 @@ def _import(slot: _Slot, call: _Call) raises:
                     and (len(slot[].scale) == d or len(slot[].scale) == 0))
     elif kind == PREP_KIND_POLYNOMIAL:
         var nout = Int(slot[].scalars[1])
-        complete = complete and nout >= 0 and len(slot[].scale) == nout + 1 and len(slot[].center) >= 1
+        # lane w696c: the term table's words index X's columns and the table itself (the transform's program and
+        # `_derive`'s powers_, which WRITES at them): each a column, the starts from 0 never falling nor past the table
+        complete = (complete and nout >= 0 and nout < len(slot[].scale) and len(slot[].scale) == nout + 1
+                    and len(slot[].center) >= 1 and _whole_in(slot[].center, 0, d)
+                    and _whole_in(slot[].scale, 0, len(slot[].center) + 1) and slot[].scale[0] == 0)
+        for t in range(len(slot[].scale) - 1 if complete else 0):  # driver-loop: over the term starts (once per import)
+            complete = complete and slot[].scale[t] <= slot[].scale[t + 1]
     elif kind == PREP_KIND_QUANTILE:
         var nq = Int(slot[].scalars[1])
         # quantiles_ (extra) is never read by a transform: a serving import leaves it empty (lane pyout-w4i-L6;
@@ -7746,8 +7783,10 @@ def _import(slot: _Slot, call: _Call) raises:
         # (extra / anchor) may hold any number of entries, repeats included, as the door's transform took them
         # (lane pyout-w4i-L6); each is a column of X (the import's range check).
         # (lane w550-a1: a MissingIndicator keeps no statistic and no fill value: its blocks are features_ alone)
+        # (lane w696c: that range check, which no line made: a saved file's column past X was read)
         complete = complete and (_missing_kind(slot) or (
-            (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d))
+            (len(slot[].center) == d or len(slot[].center) == 0) and len(slot[].scale) == d)) and (
+            _whole_in(slot[].extra, 0, d) and _whole_in(slot[].anchor, 0, d))
     elif kind == PREP_KIND_SPLINE:
         var nk = Int(slot[].scalars[1])
         var k = Int(slot[].scalars[2])
@@ -7755,6 +7794,13 @@ def _import(slot: _Slot, call: _Call) raises:
         var span = len(slot[].center)
         complete = (complete and nk >= 2 and k >= 0 and nk <= span and k <= span and Int(slot[].scalars[3]) >= 0
                     and span == _exact_mul(d, nk + 2 * k))
+        if complete:
+            # lane w696c: n_features_out_ is what these knots give, periodic or not, with the bias or without (the
+            # state's own words may have changed since the fit: set_params keeps the fitted blocks)
+            var width = Int(slot[].scalars[3])
+            complete = (width == spline_features(d, nk, k, False, True) or width == spline_features(d, nk, k, False, False)
+                        or width == spline_features(d, nk, k, True, True)
+                        or width == spline_features(d, nk, k, True, False))
     elif kind == PREP_KIND_KBINS:
         var stride = Int(slot[].scalars[1])
         complete = complete and stride >= 2 and len(slot[].center) == _exact_mul(d, stride) and len(slot[].scale) == d
@@ -7818,7 +7864,10 @@ def _import(slot: _Slot, call: _Call) raises:
         # a miss imports the one its X needs (and the other when usable): the transform refuses a block shorter than
         # its read. The fit's reporting blocks are never read after it (empty after an import).
         var k = Int(slot[].scalars[1])
-        complete = complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
+        # (lane w696c: each word the transform's kernels index by is a column of X, or for `_keep_inv` a kept column's
+        # place or -1; a file's word past them was read)
+        complete = (complete and k >= 0 and k <= d and (len(slot[].drop_idx) == d or len(slot[].drop_idx) == 0)
+                    and _ints_in(slot[].inf_words, k, 0, d) and _ints_in(slot[].drop_idx, d, -1, k))
     elif kind == PREP_KIND_LABEL and _label_c(slot):
         # Lane SFIX-RESTORE2: the C FORM's walk (`_fit_label_c`): scalars [K, PREP_LABEL_C_FORM, neg_label,
         # pos_label], no class words (the classes are the C owner's record: mojolearn_member_labels_restore), and
@@ -7862,7 +7911,9 @@ def _import(slot: _Slot, call: _Call) raises:
                     and _exact_mul(d, kmax) >= 0
                     and len(slot[].scale) == d and enc_ok and len(slot[].anchor) == 2 * T)
         for j in range(len(slot[].scale)):  # driver-loop: over the fitted per-column sizes
-            complete = complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax
+            # (lane w696c: a column's categories index its cmax encodings too)
+            complete = (complete and Int(slot[].scale[j]) >= 0 and Int(slot[].scale[j]) <= kmax
+                        and Int(slot[].scale[j]) <= cmax)
     elif kind == PREP_KIND_POWER:
         complete = (complete and len(slot[].extra) == d and len(slot[].center) == len(slot[].scale)
                     and (len(slot[].center) == 0 or len(slot[].center) == d)
@@ -8011,8 +8062,9 @@ def _outputs(call: _Call) raises:
             call[].out_cols = slot[].features
             return
         call[].out_cols = len(slot[].extra) + len(slot[].anchor)
-        if call[].out_cols == 0 and _missing_kind(slot):
-            # MissingIndicator with no missing column in fit (lane w550-a1): scikit-learn's (n, 0), ZERO COLUMNS
+        if call[].out_cols == 0:
+            # MissingIndicator with no missing column in fit (lane w550-a1): scikit-learn's (n, 0), ZERO COLUMNS; and
+            # (lane w696c) a SimpleImputer whose every column was empty at fit, which drops them all
             call[].out_cols = MEMBER_COLS_ZERO_WIDTH
         return
     if slot[].kind() == PREP_KIND_KBINS and call[].flags == MEMBER_OP_TRANSFORM:
@@ -8022,7 +8074,9 @@ def _outputs(call: _Call) raises:
         call[].out_cols = Int(slot[].scalars[3])
         return
     if slot[].kind() == PREP_KIND_ONEHOT and call[].flags == MEMBER_OP_TRANSFORM:
-        call[].out_cols = onehot_total(_onehot_widths(slot))
+        # (lane w696c: drop='first' over one-category columns leaves no column, scikit-learn's (n, 0))
+        var total = onehot_total(_onehot_widths(slot))
+        call[].out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
         return
     if slot[].kind() == PREP_KIND_TARGET:
         call[].out_cols = slot[].features * Int(slot[].scalars[2])
