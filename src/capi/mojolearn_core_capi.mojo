@@ -9471,7 +9471,9 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
         _publish_verify_commands()  # lane wire6: a caller that knows an id without a find (one lock, a short scan)
         var plan = function_plan_at(function)
         if flags != 0:
-            var word = FUNCTION_PROCESS_STATE if plan[].layout.process_state else 0
+            var word: Int = 0
+            if plan[].layout.process_state:
+                word = FUNCTION_PROCESS_STATE
             # audit w682d: MOJOLEARN_FUNCTION_WRITES_IN_PLACE when some array spec is "inplace" (one pass over the
             # function's few array specs per describe, which an adapter asks once per function per process)
             for a in range(len(plan[].layout.arrays)):  # small-loop(the function's array specs)
