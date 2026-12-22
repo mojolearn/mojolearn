@@ -826,8 +826,38 @@ def estimator_file(e):
                       "            %%ISKEY  m.contains(key) by containers.Map's word: the core's found word.",
                       "            [varargout{1:max(nargout, 1)}] = obj.%s(varargin{:});" % mname,
                       "        end"]
+    lines += sequence_lines(e, methods)
     lines += ["    end", "end"]
     return "\n".join(lines) + "\n"
+
+
+def sequence_lines(e, methods):
+    """lane w664a (the manifest's "sequence_of", plan `sequence_of`: Sequential.layers): Python's len(model) and
+    model[i] in MATLAB's protocol names (PROTOCOL_NAMES: len, getitem from 0 as every getitem here counts), over that
+    method's answer: the core's list, the RESULT's root, which the one nested reader answers as a cell row (Model.m).
+    len counts its cells, getitem(i) answers cell i + 1 as the core nested it (a layer's tuple). Each is one call of
+    the method, as Python's len(model) is; nothing is counted or built here. No numel / subsref overload (MATLAB's own
+    indexing of the object stays as it is). Every other class: no line."""
+    seq = e.get("sequence_of")
+    got = next((mn for mn, m in methods if m["name"] == seq and not m["protocol"]), None) if seq else None
+    if got is None:
+        return []
+    taken = {mn.lower() for mn, _m in methods} | {a["matlab_name"].lower() for a in e["matlab_attributes"]}
+    if any(m["protocol"] in ("len", "getitem") for _mn, m in methods) or {"len", "getitem"} & taken:
+        raise ValueError("matlab_template: %s states sequence_of %s and a len / getitem method: both would be its len / "
+                         "getitem" % (e["name"], seq))
+    return ["",
+            "        function n = len(obj)",
+            "            %%LEN  Python's len(model): the number of items %s answers (the core's list)." % got,
+            "            n = numel(obj.%s());" % got,
+            "        end",
+            "",
+            "        function v = getitem(obj, i)",
+            "            %%GETITEM  Python's model[i]: item i (from 0, as every getitem counts) of %s's answer, as the core "
+            "nests it." % got,
+            "            items = obj.%s();" % got,
+            "            v = items{i + 1};",
+            "        end"]
 
 
 def iterated_of(methods, m):
