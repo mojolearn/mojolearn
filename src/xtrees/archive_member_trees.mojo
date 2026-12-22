@@ -208,8 +208,8 @@ def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, reco
     if acc.given() and acc.rows * acc.cols > 0:
         archive_add_named(file, archive_view_member(String("importance_accumulator"), acc, [acc.rows * acc.cols]))
     # (lane w695) tree_'s NODE MOMENTS (ensemble/forest_member_flags.mojo FM_BLOCK_NODE_MOMENTS, which its note says is
-    # "saved in the model file" and was not): `node_moments` <f8 (nodes, 4), when the state holds them (every fit
-    # keeps them), and EACH TREE'S IMPORTANCES (FM_BLOCK_TREE_IMPORTANCES: estimators_[u].feature_importances_, folded
+    # "saved in the model file" and was not): `node_moments` <f8 (nodes, 4), a regressor fitted on t >= 2 targets
+    # (nodes, 2 + 2 t) (lane w702; the member's own shape is written), when the state holds them (every fit keeps them), and EACH TREE'S IMPORTANCES (FM_BLOCK_TREE_IMPORTANCES: estimators_[u].feature_importances_, folded
     # from the fit's split gains at the first read, which no file holds): `tree_importances` <f4 (trees, features).
     # The first verify run (local-units-r9) refused every DecisionTree* round trip "(differs: -tree_[0], ...)" and
     # every forest's "(differs: estimators_[u].fitted[7], estimators_[u].fitted[8], ...)": a loaded model had no
@@ -269,7 +269,8 @@ def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]
                 + "('<f8')")
         load.block(archive_block_of(FM_BLOCK_IMP_ACC, members[acc], 1, members[acc].layout.count))
     # (lane w695) tree_'s NODE MOMENTS and EACH TREE'S IMPORTANCES: optional on read (`_add_fitted_rest`); float64
-    # nodes x 4 and float32 trees x features, their counts checked against the nodes, trees and features by the
+    # nodes x 4 (nodes x (2 + 2 t) for a regressor's t targets, lane w702; a file that holds such a regressor's in four
+    # columns loads, and its tree_.impurity says in words why it has none) and float32 trees x features, their counts checked against the nodes, trees and features by the
     # completing import (ensemble/forest_member_run.mojo `_import`)
     var moments = _member_at(members, String("node_moments"))
     if moments >= 0:

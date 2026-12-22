@@ -448,7 +448,7 @@ fits, a judged verify lane, a fault arm, one library unit.
   run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
   with the catalog's recorded one ("match").
 - (2026-12-23, audit w643a of lanes w643 / w643b) ccp_alpha's refusals that scikit-learn serves: a multi-output y (the
-  export keeps one output's node moments), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
+  export keeps every target's node moments since lane w702; `_ccp_prune_tree` reads one output), RandomForest oob_score=True with pruning (scikit-learn scores the pruned
   trees: the RF draws' in-bag masks regenerated after `_ccp_prune` and the RF out-of-bag body over the pruned forest,
   as `_et_oob` does), criterion='poisson' (each node's sum of w y log y beside the export's moments);
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
