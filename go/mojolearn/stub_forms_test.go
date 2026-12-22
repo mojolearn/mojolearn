@@ -259,6 +259,27 @@ func TestStubFormsAFitsYVectorAgainstAMatrix(t *testing.T) {
 	mustHave(t, recordLine(t, stubLast(t), "array y"), "rank=2 shape=3x1")
 }
 
+// TestStubFormsAScalarAttributeThatIsNone: a scalar attribute that may be Python's None is a pointer (lane w698c): nil
+// for None, else its number.
+func TestStubFormsAScalarAttributeThatIsNone(t *testing.T) {
+	mlp, err := NewMLPRegressor(MLPRegressorParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mlp.Release()
+	if err := mlp.Fit(NewMatrix[float64](2, 1), Vector([]float64{1, 2})); err != nil {
+		t.Fatalf("fit: %v", err)
+	}
+	loss, err := mlp.BestLoss()
+	if err != nil || loss != nil {
+		t.Fatalf("BestLoss: %v, %v, want nil (Python's None)", loss, err)
+	}
+	score, err := mlp.BestValidationScore()
+	if err != nil || score == nil || *score != 0.75 {
+		t.Fatalf("BestValidationScore: %v, %v, want 0.75", score, err)
+	}
+}
+
 // TestStubFormsAMethodOutputMarkedAbsent: the stub's kneighbors leaves the distances out under return_distance=false
 // and marks them 0 in "@present"; Go answers nil for them and the indices as before.
 func TestStubFormsAMethodOutputMarkedAbsent(t *testing.T) {
