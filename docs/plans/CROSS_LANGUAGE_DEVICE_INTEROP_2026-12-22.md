@@ -346,9 +346,16 @@ reference never runs in a test); fault arms under the formats sabotage folder.
   WRITTEN by lane w631 (2026-12-23): the writer (superblock 2, version 2 headers, compact groups, contiguous and
   deflate-chunked datasets through a version 1 B-tree, variable-length UTF-8 strings, attributes; the reader's lookup3
   and codes), AnnData 0.14's encodings, `adapters.h5ad.write_h5ad` (anndata.io.write_h5ad's parameters) on the
-  container through L7's `keys` / `get`; judged by checks/native_tests/h5ad_write_check.mojo, verify
-  identity.h5ad-write.{source,round-trip,gzip}, capi/tests/member_cases_h5ad_write.json and the offline
-  tools/oracle/oracle_h5ad.py (its fixture file is written once by the orchestrator).
+  container (AUDITED by lane w631a, 2026-12-23: read IN PLACE through L7's ScdState, `member_state_find` +
+  `scd_state_of` + `h5ad_elements_of`, never through `get`, which copies every part; the verify tests and member
+  cases in L7's `set` form; every structure settled against the specification and libhdf5's own writer in
+  hdf5_write.mojo's module note; the B-tree's siblings linked; the system zlib kept: it is the reader's and
+  `mi_deflate`'s, the tree's one deflate, and no digest judges a gzip file's bytes); judged by
+  checks/native_tests/h5ad_write_check.mojo (round trip through our reader, bytes pinned from the specification,
+  values worked by hand), verify identity.h5ad-write.{source,round-trip,gzip}, capi/tests/member_cases_h5ad_write.json
+  and the offline tools/oracle/oracle_h5ad.py (our files opened by h5py and anndata against AnnData's own file; its
+  fixture file is written once by the orchestrator; its `fixture` part overlaps L7's tests/native/fixtures/h5ad
+  generator and becomes one generator at the merge).
 - L9 the workflow in the core (Design 3). Files: new `src/formats/single_cell_exec.mojo`,
   `src/formats/single_cell_plan.mojo` (reads as container lookups), `src/core/schema/functions/single_cell.json`
   (`run`), `python_capi/mojolearn_capi/adapters/anndata.py` / `mudata.py` (packaging only), `r/mojolearn/R/single_cell.R`
