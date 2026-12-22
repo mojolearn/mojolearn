@@ -715,7 +715,7 @@ struct Table(Movable):
 def notice_category_name(category: Int) -> String:
     """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
     UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
-    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning". The manifest's notice_categories
+    NumericProfileSpeedWarning, 8 FitFailedWarning, 9 OptimizeWarning; any other "Warning". The manifest's notice_categories
     (mojo_api/words_generated.mojo `category_word`, read from core/member_notice_text.mojo's one table): was a copy of
     that table in mojo_api/values.mojo."""
     return category_word(category)
