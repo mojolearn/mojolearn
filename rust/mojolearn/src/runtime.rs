@@ -2308,7 +2308,9 @@ macro_rules! estimator_type {
             }
 
             #[allow(dead_code)] // the target of estimator_members' clone_unfitted / restore_state and the loads
-            fn from_inner(inner: $crate::runtime::Estimator) -> Self {
+            // (audit w632a: crate-visible, so a generated function that answers ONE new state of this class returns
+            // this struct of it: functions.rs `call`)
+            pub(crate) fn from_inner(inner: $crate::runtime::Estimator) -> Self {
                 $name { inner }
             }
         }
@@ -7136,6 +7138,20 @@ impl Outputs {
             est.name = Cow::Owned(est.state_class()?);
         }
         Ok(out)
+    }
+
+    /// The ONE NEW state of output `name` (a "state" output: read_h5ad's adata, import_model's program) as the
+    /// estimator this caller owns, freed once when it drops; refused in words when the output holds no single state.
+    /// A generated function that answers one state returns it as its class's struct (audit w632a). Taken once.
+    pub fn take_estimator(&self, name: &str) -> Result<Estimator> {
+        let mut states = self.take_estimators(name)?;
+        if states.len() == 1 {
+            if let Some(Some(est)) = states.pop() {
+                return Ok(est);
+            }
+        }
+        // (any state taken here drops with `states`: each freed once)
+        Err(Error::adapter("RuntimeError", format!("output {name} holds no single new state")))
     }
 
     /// The outputs in order.

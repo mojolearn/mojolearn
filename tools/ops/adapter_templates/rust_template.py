@@ -1319,6 +1319,9 @@ def identifiers(plans):
 #: method's state output is returned as its class's struct when there is one
 #: (lane left-rust: core name -> its struct name, rust_type)
 OFFERED_TYPES = {}
+#: audit w632a: the estimator_type! structs estimators_text WROTE (core name -> struct name): the classes a function
+#: answering ONE new state returns as their struct (function_rs); any other class's state is the generic Estimator
+STATE_TYPES = {}
 
 
 def admit_rs(e, m, cell, names):
@@ -2356,6 +2359,7 @@ def estimators_text(plans):
     constructors = [e for e in estimators if e["constructs"]]
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
+    STATE_TYPES.clear()
     STRUCT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
@@ -2375,6 +2379,10 @@ def estimators_text(plans):
             continue
         seen.update((rs_name, rs_name + "Builder"))
         structs[e["name"]] = rs_name
+        if e["name"] in OFFERED_TYPES:
+            # audit w632a: a struct written by estimator_type! (its from_inner crate-visible): a function that answers
+            # ONE new state of this class returns it (function_rs)
+            STATE_TYPES[e["name"]] = rs_name
         record("crate", "type %s" % e["name"], e["name"], rs_name)
         record("crate", "type %sBuilder" % e["name"], e["name"], rs_name + "Builder")
         out += lines
@@ -2530,10 +2538,13 @@ def function_rs(f, ind, names):
     pad = ind
     # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
     # (lane w632: a "state" output says how its model is taken: Outputs::take_estimators, function_forms)
+    # (audit w632a: ONE state output is the model `call` answers; a state beside other outputs, take_estimator)
+    alone = one_state_type(f) is not None
     outs_doc = ", ".join("`%s` (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
                                           if o.get("one_item_itself") else
-                                          ("; a new %s: `take_estimators(\"%s\")`" % (o.get("kind_name") or "model",
-                                                                                       o["name"])
+                                          ("; a new %s, %s" % (o.get("kind_name") or "model",
+                                                               "the model `call` answers" if alone else
+                                                               "`take_estimator(\"%s\")`" % o["name"])
                                            if o.get("kind") == "state" else "")) for o in f["outputs"])
     out = doc(f["doc"], pad)
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
@@ -2569,15 +2580,30 @@ def function_rs(f, ind, names):
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,
                 "%s    }" % pad, ""]
+    # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
+    # new state returns the caller's model of the output's declared class (its struct, when estimators.rs writes one;
+    # else the Estimator of its class), as Python returns it: `let d = read_h5ad(path).call()?; d.get(...)`. Made once
+    # per call from the state the call answered (Outputs::take_estimator): no data copied; it drops, the state is freed
+    state_type = one_state_type(f)
+    if state_type is None:
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
+               "%s    pub fn call(self) -> Result<Outputs> {" % pad,
+               "%s        self.call.run(&%s)" % (pad, cell),
+               "%s    }" % pad]
+    else:
+        taken = "outputs.take_estimator(%s)?" % rust_str(f["outputs"][0]["name"])
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+               "new `%s` the model of its class, owned by the caller." % (pad, f["outputs"][0]["name"]),
+               "%s    pub fn call(self) -> Result<%s> {" % (pad, state_type),
+               "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
+               "%s        Ok(%s)" % (pad, taken if state_type == "crate::runtime::Estimator" else
+                                     "%s::from_inner(%s)" % (state_type, taken)),
+               "%s    }" % pad]
     out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
             "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
             "%s        self.call.keyword(name, value.into());" % pad,
             "%s        self" % pad,
-            "%s    }" % pad, "",
-            "%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
-            "%s    pub fn call(self) -> Result<Outputs> {" % pad,
-            "%s        self.call.run(&%s)" % (pad, cell),
-            "%s    }" % pad,
+            "%s    }" % pad, ""] + run + [
             "%s}" % pad, "",
             # lane forms-a: outputs in a container or cut by their lengths (plan.container_of: FunctionOutput::Items /
             # Rows / Parts). (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output
@@ -2594,6 +2620,17 @@ def function_rs(f, ind, names):
         "required": [(r[0], r[1], arg_core.get(r[0], r[0])) for r in required],
         "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional}}
     return out
+
+
+def one_state_type(f):
+    """audit w632a: the type a function's `call` answers when its one output is ONE new state (kind "state"): its
+    declared class's struct (`crate::estimators::SingleCellData`, when estimators_text wrote it: STATE_TYPES), else
+    `crate::runtime::Estimator`; None for any other function (it answers its Outputs)."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name") or ""
+    return "crate::estimators::%s" % STATE_TYPES[cls] if cls in STATE_TYPES else "crate::runtime::Estimator"
 
 
 def function_forms(f):
