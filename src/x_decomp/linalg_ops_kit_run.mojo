@@ -360,28 +360,62 @@ struct LinKit(Movable):
         var t = self._sum(rows, True)
         return self.ptr(t)[0]
 
-    def max_word(mut self, a: Int) raises -> Float32:
-        """The largest word of A (n >= 1), one word down: the image's max reduction (XD_DEV_REDUCE / XD_REDUCE op
-        1, the decomposition kit's `reduce(A, 1)`; a max is exact, so the fold order does not matter). Lane w649,
-        for linalg.expm's wide route (gemm/linalg_expm_wide.mojo)."""
+    def max_of(mut self, a: Int) raises -> Int:
+        """The largest word of A (n >= 1) as a 1 x 1 matrix of the kit, left where the reduction wrote it (on the
+        device of a resident image: nothing comes down): the image's max reduction (XD_DEV_REDUCE / XD_REDUCE op 1,
+        the decomposition kit's `reduce(A, 1)`; a max is exact, so the fold order does not matter). Lane w649, for
+        linalg.expm's wide route (gemm/linalg_expm_wide.mojo), which reads several of them in ONE download (audit
+        w649a)."""
         var n = self.n(a)
         if n == 0:
             raise Error("x_decomp: max of an empty matrix")
         if self.resident:
-            var out = self.device_output(1, 1)
+            var top = self.device_output(1, 1)
             var da = self.device(a)
-            _ = self.dcall(XD_DEV_REDUCE, [da, self.matrices[out].device, n, 1])
-            return self.word(out)
-        var out = self.zeros(1, 1)
+            _ = self.dcall(XD_DEV_REDUCE, [da, self.matrices[top].device, n, 1])
+            return top
+        var top = self.zeros(1, 1)
         var pa = self.addr(a)
-        var po = self.addr(out)
+        var po = self.addr(top)
         _ = self.hcall(XD_REDUCE, [pa, po], [n, 1])
-        return self.ptr(out)[0]
+        return top
+
+    def max_word(mut self, a: Int) raises -> Float32:
+        """The largest word of A (n >= 1), one word down (`max_of`, then that word read)."""
+        return self.ptr(self.max_of(a))[0]
+
+    def onenorm_of(mut self, a: Int) raises -> Int:
+        """||A||_1 = max over columns of the column's absolute sum (`abs`, `colsum`, `max_of`: three kit operations,
+        every word the same on every column) as a 1 x 1 matrix of the kit, not read (audit w649a). Lane w649."""
+        return self.max_of(self._sum(self.ew(OP_ABS, a), True))
 
     def onenorm(mut self, a: Int) raises -> Float32:
-        """||A||_1 = max over columns of the column's absolute sum (`abs`, `colsum`, `max_word`: three kit
-        operations, every word the same on every column). Lane w649."""
-        return self.max_word(self._sum(self.ew(OP_ABS, a), True))
+        """||A||_1, one word down (`onenorm_of`, then that word read). Lane w649."""
+        return self.ptr(self.onenorm_of(a))[0]
+
+    def words_of(mut self, scalars: List[Int]) raises -> List[Float32]:
+        """The words of the 1 x 1 matrices `scalars` (k >= 1 of them) in ONE download (audit w649a: a resident image
+        read each word with its own synchronisation): an index row [0, 1, .., k - 1] (made on the host once, one
+        upload) and k selects, select(index > i - 1/2, scalar i, row), so word i lands at position i and stays there
+        (a later select writes only the positions above it); then the k-word row comes down once. A select moves
+        words and computes nothing, except the kit cells' flush of a subnormal word to zero (x_decomp/cells.mojo
+        `ew_cell`), the same on every column. The host column runs the same k selects on host words (no transfer)."""
+        var k = len(scalars)
+        var result = List[Float32](capacity=k)
+        if k == 1:
+            result.append(self.ptr(scalars[0])[0])
+            return result^
+        var index = self.zeros(1, k)
+        var pi = self.ptr(index)
+        for i in range(k):  # driver-loop: over the k gathered scalars (at most 27: the powers of one `_ell`)
+            pi[i] = Float32(i)
+        var row = self.zeros(1, k)
+        for i in range(k):  # driver-loop: over the k gathered scalars
+            row = self.ew(OP_SELECT, index, scalars[i], row, scalar=Float64(i) - 0.5)
+        var words = self.ptr(row)
+        for i in range(k):  # driver-loop: over the k downloaded words (host words already down)
+            result.append(words[i])
+        return result^
 
     def gesv(mut self, a: Int, b: Int, mut singular: Bool) raises -> Int:
         """X = A^-1 B by one LU with partial pivoting and the solve of B's columns (XD_DEV_LU_GESV on the device,
