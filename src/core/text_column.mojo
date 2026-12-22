@@ -10,7 +10,11 @@ is joined by a separator, so a NUL is an ordinary byte and an empty value is an 
   text_column_admit   the one admission of a caller's column (once per call, where it enters the core): the count,
                       the width, the addresses, the offsets non-decreasing from a non-negative first one, the bytes
                       valid UTF-8 with every value starting on a character; refused in words, never repaired
-  text_column_at      offset k (one load; the width is read by the caller once per loop, never per value)
+  text_column_offset  offset k of a column whose width is a COMPILE-TIME parameter (lane w663a): the reader of every
+                      loop; a loop over a column's values is instantiated twice (int32, int64) and the width is
+                      chosen once per task, outside the loop, so no read tests the width
+  text_column_at      offset k when the width is known only at run time: one read outside every loop (a column's
+                      first or last offset)
   text_column_items   the values as Strings and joined by chr(31): the TEXTS form every other reader of a list of str
                       takes (capi `_text_column_value` for a parameter that does not read the column in place)
   text_column_pack    a TEXTS value's items (or one TEXT) as a column: the one form a column reader is lent
@@ -47,12 +51,64 @@ def _tc_tasks(units: Int, work: Int) -> Int:
 
 
 @always_inline
-def text_column_at(offsets: Int, wide: Bool, k: Int) -> Int:
-    """Offset `k` of the column's offsets at `offsets` (int64 when `wide`, else int32). One load; the caller reads
-    `wide` once outside its loop (the branch is the same for every value of a column)."""
-    if wide:
+def text_column_offset[wide: Bool](offsets: Int, k: Int) -> Int:
+    """Offset `k` of the column's offsets at `offsets` (int64 when `wide`, else int32): one load, the width a
+    compile-time parameter (lane w663a: the reader inside every loop over a column's values; was a run-time test of the
+    width on every read)."""
+    comptime if wide:
         return Int(_TC_I64P(unsafe_from_address=offsets)[k])
     return Int(_TC_I32P(unsafe_from_address=offsets)[k])
+
+
+@always_inline
+def text_column_at(offsets: Int, wide: Bool, k: Int) -> Int:
+    """Offset `k` when the width is known only at run time: for a read OUTSIDE a loop (a column's first or last offset).
+    A loop over values uses `text_column_offset[wide]` in a body instantiated per width."""
+    if wide:
+        return text_column_offset[True](offsets, k)
+    return text_column_offset[False](offsets, k)
+
+
+@always_inline
+def _tc_check_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, end: Int, src: _TC_U8P, bytes: Int,
+                               mp: _TC_IntP):
+    """One task's values of `text_column_admit` (the width a compile-time variant, chosen once per task)."""
+    var lo = task * chunk
+    var hi = min((task + 1) * chunk, count)
+    if lo >= hi:
+        return
+    for k in range(lo, hi):  # this task's values: one compare a value
+        if text_column_offset[wide](offsets, k + 1) < text_column_offset[wide](offsets, k):
+            mp[2 * task] = k
+            return
+    var start = text_column_offset[wide](offsets, lo)
+    var stop = text_column_offset[wide](offsets, hi)
+    for k in range(lo, hi):  # this task's values: one compare a value (a value starting inside a character)
+        var at = text_column_offset[wide](offsets, k)
+        if at < end and (Int(src[at]) & 0xC0) == 0x80:
+            mp[2 * task + 1] = k
+            return
+    var bad = text_utf8_first_invalid(bytes + start, stop - start)  # one call per task, never per value
+    if bad >= 0:
+        var position = start + bad
+        for k in range(lo, hi):  # the refused path only: the value holding the byte
+            if text_column_offset[wide](offsets, k + 1) > position:
+                mp[2 * task + 1] = k
+                return
+        mp[2 * task + 1] = hi - 1
+
+
+@always_inline
+def _tc_make_rows[wide: Bool](task: Int, chunk: Int, count: Int, offsets: Int, first: Int, src: _TC_U8P, ip: _TC_StrP,
+                              jp: _TC_U8P):
+    """One task's values of `text_column_items` (the width a compile-time variant, chosen once per task)."""
+    for k in range(task * chunk, min((task + 1) * chunk, count)):  # this task's values
+        var at = text_column_offset[wide](offsets, k)
+        var length = text_column_offset[wide](offsets, k + 1) - at
+        ip[k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + at, length=length)))
+        if length > 0:
+            # value k's place in the joined bytes: the bytes before it, then one separator per value before it
+            unsafe_memcpy(dest=jp + (at - first + k), src=src + at, count=length)
 
 
 def text_column_admit(bytes: Int, offsets: Int, width: Int, count: Int, what: String) raises:
@@ -84,32 +140,17 @@ def text_column_admit(bytes: Int, offsets: Int, width: Int, count: Int, what: St
     var mp = _TC_IntP(unsafe_from_address=Int(marks.unsafe_ptr()))
     var src = _TC_U8P(unsafe_from_address=bytes)
 
-    def check(task: Int) {imm chunk, imm count, imm offsets, imm wide, imm end, imm src, imm bytes, imm mp}:
-        var lo = task * chunk
-        var hi = min((task + 1) * chunk, count)
-        if lo >= hi:
-            return
-        for k in range(lo, hi):  # this task's values: one compare a value
-            if text_column_at(offsets, wide, k + 1) < text_column_at(offsets, wide, k):
-                mp[2 * task] = k
-                return
-        var start = text_column_at(offsets, wide, lo)
-        var stop = text_column_at(offsets, wide, hi)
-        for k in range(lo, hi):  # this task's values: one compare a value (a value starting inside a character)
-            var at = text_column_at(offsets, wide, k)
-            if at < end and (Int(src[at]) & 0xC0) == 0x80:
-                mp[2 * task + 1] = k
-                return
-        var bad = text_utf8_first_invalid(bytes + start, stop - start)  # one call per task, never per value
-        if bad >= 0:
-            var position = start + bad
-            for k in range(lo, hi):  # the refused path only: the value holding the byte
-                if text_column_at(offsets, wide, k + 1) > position:
-                    mp[2 * task + 1] = k
-                    return
-            mp[2 * task + 1] = hi - 1
+    def check_wide(task: Int) {imm chunk, imm count, imm offsets, imm end, imm src, imm bytes, imm mp}:
+        _tc_check_rows[True](task, chunk, count, offsets, end, src, bytes, mp)
 
-    host_parallelize(check, tasks)
+    def check_narrow(task: Int) {imm chunk, imm count, imm offsets, imm end, imm src, imm bytes, imm mp}:
+        _tc_check_rows[False](task, chunk, count, offsets, end, src, bytes, mp)
+
+    # the width chosen ONCE here (lane w663a): each variant's reads are one load, no test of the width
+    if wide:
+        host_parallelize(check_wide, tasks)
+    else:
+        host_parallelize(check_narrow, tasks)
     _ = len(marks)  # read through `mp` above
     for t in range(tasks):  # small-loop(the tasks' marks: one per core at most)
         if marks[2 * t] >= 0:
@@ -145,16 +186,16 @@ def text_column_items(bytes: Int, offsets: Int, width: Int, count: Int, mut item
     var tasks = _tc_tasks(count, count + span)
     var chunk = host_predict_chunk(count, tasks)
 
-    def make(task: Int) {imm chunk, imm count, imm offsets, imm wide, imm first, imm src, imm ip, imm jp}:
-        for k in range(task * chunk, min((task + 1) * chunk, count)):  # this task's values
-            var at = text_column_at(offsets, wide, k)
-            var length = text_column_at(offsets, wide, k + 1) - at
-            ip[k] = String(StringSlice(unsafe_from_utf8=Span(unsafe_ptr=src + at, length=length)))
-            if length > 0:
-                # value k's place in the joined bytes: the bytes before it, then one separator per value before it
-                unsafe_memcpy(dest=jp + (at - first + k), src=src + at, count=length)
+    def make_wide(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp}:
+        _tc_make_rows[True](task, chunk, count, offsets, first, src, ip, jp)
 
-    host_parallelize(make, tasks)
+    def make_narrow(task: Int) {imm chunk, imm count, imm offsets, imm first, imm src, imm ip, imm jp}:
+        _tc_make_rows[False](task, chunk, count, offsets, first, src, ip, jp)
+
+    if wide:  # the width chosen once (lane w663a)
+        host_parallelize(make_wide, tasks)
+    else:
+        host_parallelize(make_narrow, tasks)
     var text = String(StringSlice(unsafe_from_utf8=Span(joined)))
     _ = len(joined)  # named again after the copy (AGENTS.md part 6)
     return text^

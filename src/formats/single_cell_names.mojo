@@ -38,7 +38,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.labels_score_keys import ScoreLabelKey, ScoreKeyIndex, SCORE_UTF8
 from core.py_str_repr import py_str_repr
-from core.text_column import text_column_at, TEXT_COLUMN_WIDE
+from core.text_column import text_column_offset, TEXT_COLUMN_WIDE
 
 comptime _KeyP = MutPointer[ScoreLabelKey, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -97,18 +97,30 @@ def names_column_keys(address: Int, offsets: Int, width: Int, count: Int) -> Lis
         return keys^
     keys = List[ScoreLabelKey](unsafe_uninit_length=count)
     var kp = _KeyP(unsafe_from_address=Int(keys.unsafe_ptr()))
-    var wide = width == TEXT_COLUMN_WIDE
     var units = names_tasks(count, count)
     var chunk = host_predict_chunk(count, units)
 
-    def fill(unit: Int) {imm chunk, imm count, imm kp, imm offsets, imm wide, imm address}:
-        for k in range(unit * chunk, min((unit + 1) * chunk, count)):
-            var at = text_column_at(offsets, wide, k)
-            (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + at, text_column_at(offsets, wide, k + 1) - at,
-                                                False))
+    def fill_wide(unit: Int) {imm chunk, imm count, imm kp, imm offsets, imm address}:
+        _column_keys_rows[True](unit, chunk, count, kp, offsets, address)
 
-    host_parallelize(fill, units)
+    def fill_narrow(unit: Int) {imm chunk, imm count, imm kp, imm offsets, imm address}:
+        _column_keys_rows[False](unit, chunk, count, kp, offsets, address)
+
+    # the width chosen ONCE (lane w663a): each variant reads an offset with one load, no test of the width per value
+    if width == TEXT_COLUMN_WIDE:
+        host_parallelize(fill_wide, units)
+    else:
+        host_parallelize(fill_narrow, units)
     return keys^
+
+
+@always_inline
+def _column_keys_rows[wide: Bool](unit: Int, chunk: Int, count: Int, kp: _KeyP, offsets: Int, address: Int):
+    """One task's keys of `names_column_keys` (the offset width a compile-time variant)."""
+    for k in range(unit * chunk, min((unit + 1) * chunk, count)):
+        var at = text_column_offset[wide](offsets, k)
+        (kp + k).unsafe_write(ScoreLabelKey(SCORE_UTF8, 0, address + at, text_column_offset[wide](offsets, k + 1) - at,
+                                            False))
 
 
 def _rows_in(index: ScoreKeyIndex, source: Int, count: Int, destination: Int):
