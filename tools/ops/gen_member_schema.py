@@ -870,6 +870,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # audit extras-into-core (2026-12-09): the public module python_function is placed in (else the
                # estimator's modules) and the name of its first argument (else "estimator")
                "python_function_module", "python_function_self",
+               # lane w647 (PyTorch alignment N6 / item 1 f): the module-level form takes the method's own arguments
+               # and its receiver is the first argument's session (torch.nn.functional.relu(input): an ops.Tensor
+               # knows its session); one entry, the method's own C call (no second body)
+               "python_function_tensor",
                # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2; the grammar C54 / C59 of
                # docs/plans/SCHEMA_READER_SPEC.md): a method run by a typed core admission (SchemaMethod.admit), its
                # array block, the caller's names for it, the refusal of an unknown name; C60 a sparse X rule (lane
@@ -3131,6 +3135,11 @@ def check_method(e, m, where):
         if key in m and ("python_function" not in m or not isinstance(m[key], str)
                          or not re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", m[key])):
             problem(w, "%s names a module path / argument name, beside a python_function" % key)
+    if "python_function_tensor" in m and (m["python_function_tensor"] is not True or "python_function" not in m
+                                          or "python_function_self" in m):
+        # lane w647: true beside a python_function (and no python_function_self: the receiver is the first argument's
+        # session, not an argument of its own)
+        problem(w, "python_function_tensor takes true, beside a python_function and without python_function_self")
     if "python_pending" in m and m["python_pending"] is not True:
         problem(w, "python_pending takes true (the Python class has no such method yet)")
     if "input_names" in m:
@@ -7993,6 +8002,7 @@ def manifest_method(m):
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
     for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
+                "python_function_tensor",
                 "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
@@ -8214,7 +8224,7 @@ def manifest_admit_method(m, inputs):
                 # lane w10-python: an admit method's module-level Python form, as manifest_method carries it
                 # (Sequential.predict_labels as adapters.medimage.predict_labels(model, X, dtype=): the admit entry
                 # dropped the three keys, so the Python template never generated the function)
-                "python_function", "python_function_module", "python_function_self"):
+                "python_function", "python_function_module", "python_function_self", "python_function_tensor"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     if "arrays" in m:

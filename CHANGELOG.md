@@ -641,6 +641,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   torch's is int64), so it indexes directly: `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (it was an
   `(n, 1)` float column only `gather_rows` read). `Session.gather_rows` is removed: `index_select` gathers the same
   rows, and carries a gradient.
+- **`mojolearn.nn.functional`**, PyTorch's functional names over the session's operations: `F.relu(x)`,
+  `F.linear(x, weight, bias)`, `F.conv2d`, the pools, the normalizations, `F.pad`, `F.interpolate`, the losses
+  (`F.cross_entropy`, `F.mse_loss`, ...) and `F.scaled_dot_product_attention` (the session's `attention`), each the
+  session method of that operation called on the session of its first argument (an `ops.Tensor`). Python only: in
+  the other languages the session's methods are the form.
 - **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
   holds; it was refused as an int subclass).
 

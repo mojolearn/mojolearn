@@ -2640,6 +2640,17 @@ def test_pool_defaults_are_torchs():
     assert (p["dilation"].default, p["return_indices"].default) == (1, False)
 
 
+@pytest.mark.parametrize("name,method", [("relu", "relu"), ("softmax", "softmax"), ("linear", "linear"),
+                                         ("cross_entropy", "cross_entropy"), ("conv2d", "conv2d"),
+                                         ("scaled_dot_product_attention", "attention"), ("pad", "pad")])
+def test_nn_functional_is_the_session_methods(name, method):
+    # lane w647 (PyTorch alignment, Session leftover f): torch.nn.functional's names, each the Session method's own
+    # signature without self (the receiver is the first argument's session), one call of the same C function
+    fn = getattr(ml.nn.functional, name)
+    expected = list(inspect.signature(getattr(ml.ops.Session, method)).parameters)[1:]
+    assert list(inspect.signature(fn).parameters) == expected
+
+
 def test_session_n4_defaults_are_torchs():
     # lane w642 (PyTorch alignment N4): torch.nn.functional's defaults (torch 2.14.1 nn/functional.py:2509, :2972,
     # :2998, :4107, the scaled_dot_product_attention docstring :6369; nn/utils/clip_grad.py:185)

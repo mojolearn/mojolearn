@@ -2636,6 +2636,19 @@ def module_function_lines(e, m):
     header = lines[0]
     sig = header[header.index("(") + 1:header.rindex(")")]
     args = [a.strip() for a in sig.split(",")]
+    if m.get("python_function_tensor"):
+        # lane w647 (PyTorch alignment, item 1 f: torch.nn.functional): the method's own signature without self, its
+        # receiver the FIRST argument's session (an ops.Tensor carries it: `_session`), so F.relu(x) is
+        # x's session's relu(x): one attribute read and the method's one C call, no second body
+        names = [a.split("=")[0] for a in args[1:] if a != "*"]
+        if not names:
+            raise Refused("its python_function %s takes no tensor argument" % m["python_function"])
+        body = ["def %s(%s):" % (m["python_function"], ", ".join(args[1:]))]
+        for line in lines[1:-1]:
+            body.append(line[4:] if line.startswith("    ") else line)
+        body.append("    return %s._session.%s(%s)" % (names[0], def_name(m), ", ".join("%s=%s" % (n, n)
+                                                                                      for n in names)))
+        return body
     # audit extras-into-core (2026-12-09): "python_function_self" names the first argument as the old package did
     # (adapters.medimage.predict_labels(model, X, ...)); else "estimator"
     first = m.get("python_function_self") or "estimator"
