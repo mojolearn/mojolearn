@@ -313,6 +313,15 @@ def test_round2_state_family_and_handle_family():
     assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata answered an empty vector and the state was never owned): ONE state
+    # as the core's [family, handle] words is the one-row (family, handle) form, taken as models of their classes
+    text = _fn_text([{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "entry": True,
+                      "family": "SINGLE_CELL_DATA", "kind_name": "SingleCellData"}])
+    assert 'static const detail::FunctionTable table("m.f", {{"adata", true, false, 0, "", false, false}});' in text
+    assert 'return answer.take_models("adata");' in text
+
+
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 

@@ -220,6 +220,15 @@ def test_round2_state_family_and_handle_family():
     assert "given:" not in text
 
 
+def test_a_state_output_is_the_callers_estimator():
+    # lane w632 (a parity defect: read_h5ad's adata was an i64 array of two numbers): ONE state as the core's
+    # [family, handle] words is the one-row (family, handle) form, taken with Outputs::take_estimators
+    text = rs.functions_text(manifest([], functions=[_fn([{"name": "adata", "kind": "state", "dtype": "I64",
+                                                          "rank": 1, "kind_name": "SingleCellData"}])]))
+    assert 'OutputForm { name: "adata", state_rows: true, ..OutputForm::BASE }' in text
+    assert '`adata` (state; a new SingleCellData: `take_estimators("adata")`)' in text
+
+
 # (test_registry_lists_the_state_handle_outputs went 2026-12-14 with the conformance runner's registry)
 
 

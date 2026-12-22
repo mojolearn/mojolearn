@@ -412,6 +412,22 @@ def test_round2_function_output_keys():
     assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
 
 
+def test_a_state_output_is_the_callers_model():
+    # lane w632 (a parity defect: read_h5ad's adata was answered as its two int64 numbers): ONE state as the core's
+    # [family, handle] words is adopted by Runtime.functionStates (stateRows), the model of its own class
+    f = {"path": "adapters.h5ad.read_h5ad", "name": "read_h5ad", "module": "adapters.h5ad", "doc": "Read.",
+         "signature": [{"name": "x", "array": True}, {"name": "cv", "array": False}],
+         "arrays": [{"name": "x", "dtypes": ["F32"], "optional": False}],
+         "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "adata", "kind": "state", "dtype": "I64", "rank": 1, "kind_name": "SingleCellData"}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert ('(Runtime.functionStates (#["adata"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< '
+            'Runtime.function 0 "adapters.h5ad.read_h5ad"') in text
+
+
 def test_round2_method_keys():
     # lane forms-b round 2: x_rank4 / fit_keywords_of (doc); lane runtime-decisions: exog goes as given (the core
     # lays it out from any rank), no Runtime.exogFrom line
