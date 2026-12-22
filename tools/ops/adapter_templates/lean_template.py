@@ -1414,6 +1414,18 @@ def function_text(f, slot):
         # (lane w630a: no Runtime.functionShaped, genfix4 G4-1's one RESULT field per key, deleted with read_h5ad's
         # `elements`; lane behind-c-b, E4: no `follows` word, mojolearn_function_call_form answers it)
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
+    one = one_state(f)
+    if one is not None:
+        # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): ONE new state is the
+        # caller's model of the output's declared class, as Python returns it (`let d ← readH5ad path; d.get ...`); a
+        # list of one was not. Runtime.oneState adopts it once per call (no data copied); its finalizer frees it
+        cls, out_name = one
+        taken = "Runtime.oneState %s (← %s)" % (lean_string(f["path"]), call)
+        text += " Returns its new `%s` as a `%s`." % (out_name, cls or "Estimator")
+        return [doc(text),
+                "def %s %s : IO %s := do" % (f["lean_name"], " ".join(args),
+                                             "Mojolearn.%s" % cls if cls else "Estimator"),
+                "  %s" % ("return ⟨← %s⟩" % taken if cls else taken), ""]
     states = outputs_states(f)
     if states:
         # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
@@ -1433,6 +1445,22 @@ def function_text(f, slot):
 # (Deleted, lane adapters-thin K3: `outputs_shaping`, the Runtime.shapeOutputs cut / container table of a function's
 # outputs. The core cuts a "split_by" output and lists a list / per-item output in "@nesting"; the C file reads it
 # nested by the output's name.)
+
+
+#: audit w632a: the classes the estimator parts write (`mojolearn_model`), filled by render: a function answering ONE
+#: new state of one of them returns that class
+CLASSES = set()
+
+
+def one_state(f):
+    """audit w632a: (its class or None, the output's name) when the function's one output is ONE new state (kind
+    "state"); None for any other function. The class is the output's declared class (kind_name) when the estimator
+    parts write it, else None: the generic `Estimator`."""
+    outs = f.get("outputs") or []
+    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+        return None
+    cls = outs[0].get("kind_name")
+    return (cls if cls in CLASSES else None), outs[0]["name"]
 
 
 def outputs_states(f):
@@ -1458,13 +1486,18 @@ def outputs_states(f):
         ", ".join(states), ", ".join(handles))
 
 
-def function_parts(functions):
+def function_parts(functions, eparts=()):
     parts = {}
     slot = 0
     for k in range(0, len(functions), FUNCTIONS_PER_FILE):
         out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
                "-- The functions %d .. %d of the offered ones, each in its module's namespace." % (
-                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime", ""]
+                   k, min(k + FUNCTIONS_PER_FILE, len(functions)) - 1), REGEN, "import Mojolearn.Runtime"]
+        if any((one_state(f) or (None,))[0] for f in functions[k:k + FUNCTIONS_PER_FILE]):
+            # audit w632a: a function of this part returns a class (one_state): the estimator parts that declare the
+            # classes (they import the runtime only, so no cycle), as Constructors.lean imports them
+            out += ["import Mojolearn.Generated.%s" % m for m in eparts]
+        out.append("")
         current = None
         for f in functions[k:k + FUNCTIONS_PER_FILE]:
             ns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
@@ -1986,7 +2019,9 @@ def render(manifest, conformance, function_conformance=None):
     functions, fleft = lean_functions(plans, namespaces, classes)
     constants, cleft = constants_text(plans, namespaces, functions, classes)
     eparts = estimator_parts(estimators)
-    fparts = function_parts(functions)
+    CLASSES.clear()
+    CLASSES.update(e["name"] for e in classes)  # (audit w632a: the classes the estimator parts write)
+    fparts = function_parts(functions, list(eparts))
     ctors, ctleft = constructors_text(estimators, list(eparts))
     files = {}
     base = PKG + "/Mojolearn/Generated"
