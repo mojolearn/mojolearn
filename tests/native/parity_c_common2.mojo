@@ -128,10 +128,20 @@ def ids_named(fields: List[ResultArray], name: String) raises -> List[Int]:
     return out^
 
 
+def session_column(shape: List[Int]) -> List[Int]:
+    """lane w642 (PyTorch alignment N5): a rank-1 host array is now an (n,) tensor, as torch.tensor; the checks that
+    build Session tensors here were written when it was an (n, 1) column, so a rank-1 shape is sent as that column and
+    every check keeps what it tested (the (n,) reading has its own verify lanes)."""
+    if len(shape) != 1:
+        return shape.copy()
+    var col: List[Int] = [shape[0], 1]
+    return col^
+
+
 def t32(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     """Session.tensor(values) (requires_grad False)."""
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("tensor"), none, 0, 0, 0, Kw(), block))
 
@@ -139,7 +149,7 @@ def t32(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
 def t32g(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
     """Session.tensor(values, requires_grad=True)."""
     var block = Block()
-    block.f32(values, shape)
+    block.f32(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("tensor"), none, 0, 0, 0, kw_bool("requires_grad", True), block))
 
@@ -147,7 +157,7 @@ def t32g(s: Int, values: List[Float32], shape: List[Int]) raises -> Int:
 def t_ids(s: Int, values: List[Int], shape: List[Int]) raises -> Int:
     """Session.ids(values) (int64)."""
     var block = Block()
-    block.i64(values, shape)
+    block.i64(values, session_column(shape))
     var none = List[Float32]()
     return first_int(pc_call(s, String("ids"), none, 0, 0, 0, Kw(), block))
 
