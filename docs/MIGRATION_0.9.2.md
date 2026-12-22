@@ -50,6 +50,9 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `permutation_test` p-values always from random permutations, `(count + 1) / (n_resamples + 1)` | exact when the distinct rearrangements number at most `n_resamples`: `count / n_max`, the null every rearrangement once | Nothing; a small sample's p-value is now SciPy's exact one |
 | `mojolearn.resample.STATISTICS`, `METHODS`, `ALTERNATIVES` | `mojolearn.stats.STATISTICS`, `METHODS`, `ALTERNATIVES` | Import from `stats` |
 | `resample.monte_carlo_integrate(..., i_first, numeric_mode)` and `resample.resample_indices(..., numeric_mode)` positional | keyword-only | Pass `i_first=` and `numeric_mode=` by keyword |
+| `stats.rankdata` answered float32 ranks (exact below 2**23 values) | float64 ranks for every method, exact at every length, as SciPy's (bits change); the values are still compared as float32, and a float32 input's ranks are float64 where SciPy keeps float32 | Nothing; code that tested for float32 ranks tests for float64 |
+| `stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.gamma`, `stats.beta` were namespaces of functions only | also callable, as SciPy's: `stats.norm(loc, scale)` is a frozen object whose `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf` are the function forms called with the held arguments (the same bits); every other language has the same object in its idiom (`stats_norm$frozen(...)`, `StatsNorm.Frozen(...)`, `StatsNorm(...)`, `norm::frozen()`, `stats::norm::frozen(...)`, `mojolearn.stats.norm.frozen(...)`, `Stats.Norm.Frozen`, `StatsNormFrozen(...)`); the object has exactly the methods its module has | Nothing; `stats.norm.cdf(x, loc, scale)` stays |
+| `stats.pearsonr` of a constant input answered NaN silently | NaN with SciPy's ConstantInputWarning text, once per call, as a RuntimeWarning (SciPy's class is a RuntimeWarning subclass) | Filter `RuntimeWarning` (not `scipy.stats.ConstantInputWarning`) to silence it |
 
 ## Linear algebra
 

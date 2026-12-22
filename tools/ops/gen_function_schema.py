@@ -91,7 +91,7 @@ FILE_KEYS = {"module", "functions", "source", "note",
              # distribution, scipy.stats.norm(loc, scale): an object that holds these arguments of every function of
              # the file (each function's signature is its own first argument, then exactly these names in this
              # order) and whose methods are the file's functions called with them. Manifest only: each function's
-             # entry carries "frozen" (the held names); every adapter renders the object over the same function
+             # entry carries "frozen" ({"holds", "doc"}); every adapter renders the object over the same function
              # calls (no entry, no body of its own: `frozen_problems`)
              "frozen"}
 #: lane w656: a file's "frozen" object's keys
@@ -705,7 +705,8 @@ def load_functions(gen, estimators, abi):
                 gen.problem(where, "a function is an object")
                 continue
             if holds is not None:
-                f["_frozen"] = list(holds)  # lane w656: the names the module's frozen object holds (manifest only)
+                # lane w656: the names the module's frozen object holds and its doc line (manifest only)
+                f["_frozen"] = {"holds": list(holds), "doc": doc["frozen"].get("doc", "")}
             f["_file"] = path.name
             f["_module"] = module
             f["_path"] = (module + "." if module else "") + str(f.get("name"))
@@ -2376,9 +2377,9 @@ def manifest_function(gen, f):
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     if f.get("_frozen"):
-        # lane w656 (T9): the names the module's frozen object holds (FILE_KEYS' "frozen"); the function is a method
-        # of that object, called with them
-        out["frozen"] = list(f["_frozen"])
+        # lane w656 (T9): {"holds": the names the module's frozen object holds, "doc": its doc line} (FILE_KEYS'
+        # "frozen"); the function is a method of that object, called with them
+        out["frozen"] = {"holds": list(f["_frozen"]["holds"]), "doc": f["_frozen"]["doc"]}
     return out
 
 

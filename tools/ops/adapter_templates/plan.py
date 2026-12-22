@@ -1527,7 +1527,8 @@ def frozen_modules(functions):
     names (the schema check refuses both first)."""
     out = {}
     for f in functions:
-        holds = f.get("frozen")
+        # (the manifest's "frozen" is {"holds": [names], "doc": the object's doc line})
+        holds = (f.get("frozen") or {}).get("holds")
         if not holds or f.get("class_method_of"):
             continue
         names = [s["name"] for s in f.get("signature") or []]

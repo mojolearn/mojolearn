@@ -3439,10 +3439,9 @@ def frozen_lines(functions, def_names):
         keywords = [s["name"] for s in held if s["keyword_only"]]
         cls = "%s_frozen" % module.replace(".", "_")
         identifier(cls, "the frozen class")
-        doc = ("The frozen form of mojolearn.%s (scipy.stats' frozen distribution): %s(%s) holds its arguments; each "
-               "method is the mojolearn.%s function of that name called with them (the same call, so the same "
-               "answer, bit for bit). Attributes `args` and `kwds` are the held arguments, as SciPy's." % (
-                   module, module.split(".")[-1], ", ".join(positional), module))
+        # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
+        doc = "%s Attributes `args` and `kwds` are the held arguments, and `dist` the module, as SciPy's." % (
+            first["frozen"].get("doc") or "The frozen form of mojolearn.%s." % module)
         out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
                 + ['    """', "    __slots__ = ()", ""])
         out += ["    def __init__(self, %s):" % ", ".join(["self"] + args[1:]),

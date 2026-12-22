@@ -404,7 +404,7 @@ def test_frozen_modules_reads_the_frozen_key():
     def fn(module, name, first, holds, frozen=True):
         sig = [{"name": n, "keyword_only": n == "device", "array": n != "device"} for n in [first] + holds]
         return {"path": module + "." + name, "module": module, "name": name, "signature": sig,
-                "frozen": list(holds) if frozen else None}
+                "frozen": {"holds": list(holds), "doc": "A frozen form."} if frozen else None}
     holds = ["loc", "scale", "device"]
     got = plan.frozen_modules([fn("stats.norm", "cdf", "x", holds), fn("stats.norm", "ppf", "q", holds),
                                fn("stats", "rankdata", "a", ["method"], frozen=False)])
@@ -413,6 +413,6 @@ def test_frozen_modules_reads_the_frozen_key():
     with pytest.raises(ValueError):
         plan.frozen_modules([fn("stats.t", "cdf", "x", ["df", "loc"]), fn("stats.t", "sf", "x", ["loc", "df"])])
     bad = fn("stats.t", "cdf", "x", ["df", "loc"])
-    bad["frozen"] = ["loc", "df"]
+    bad["frozen"] = {"holds": ["loc", "df"], "doc": "A frozen form."}
     with pytest.raises(ValueError):
         plan.frozen_modules([bad])
