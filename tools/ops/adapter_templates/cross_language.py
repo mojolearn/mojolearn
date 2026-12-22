@@ -35,6 +35,14 @@ WHAT EVERY RUNNER PRINTS (stdout; tools/ops/cross_language_verdict.py reads it),
 The digest text is the core's answer as the language holds it (the function `digest` answers JSON text: the 64 hex
 digits, possibly in JSON quotes); the verdict takes the 64 hex digits and nothing else.
 
+THE ANSWER'S FORM, ONE RULE FOR EVERY LANGUAGE: the digest hashes the dtype, the extents and the bytes, and the
+languages hold a vector differently (MATLAB has no rank-1 array; R and Julia hold matrices column-major), so every
+runner hands `digest` each answer as a RANK-2 rows x cols array in its own dtype: a matrix as it is, a vector (rank 1,
+or a method's "[n]") as n x 1, a number (rank 0) as 1 x 1. Only the shape words are set; no element is touched, copied
+in another order or converted (a language that holds the matrix column-major hands it as such, and its adapter
+describes it so; R's doubles of a float32 answer go as as_float32, exact). An answer of rank above 2 is refused by
+the runner in words.
+
 CARE (AGENTS.md): nothing here or in a runner touches an adapter's call path. The digest is ONE core call per case
 output (mojolearn_member_digest of the fitted state; the public function `digest` of each answer), never a loop over
 elements in an adapter; a runner exists only for this test and is run only by it.
@@ -468,7 +476,7 @@ static void print_digest(const char *name, const char *part, const void *data, i
 static void estimator_case(const char *name, const char *estimator, int64_t n, const char *const *keys,
                            const int64_t *kinds, const double *numbers, const int64_t *integers,
                            const char *const *texts, int fit, const float *x, int64_t rows, int64_t cols,
-                           const void *y, int64_t y_dtype, int64_t classes, const char *method, int64_t method_rank) {
+                           const void *y, int64_t y_dtype, int64_t classes, const char *method) {
     int64_t family = 0, state = 0;
     ++cases_run;
     const char *first = fit ? "state" : method;
@@ -510,9 +518,9 @@ static void estimator_case(const char *name, const char *estimator, int64_t n, c
                                                     query >= 0 ? query + 1 : 0, NULL) != 0) {
             refused(name, method);
         } else {
-            /* the answer as its method declares it: "[n]" a vector, "[n,k]" a matrix */
+            /* THE ANSWER'S FORM (every language's rule): rank 2, rows x cols (a vector n x 1) */
             int64_t shape[2] = {out_rows, out_cols};
-            print_digest(name, method, answer, method_rank, shape, dtype);
+            print_digest(name, method, answer, 2, shape, dtype);
         }
         free(answer);
     }
@@ -543,14 +551,22 @@ static void function_case(const char *name, const char *path, const char *output
         mojolearn_result_free(result);
         return;
     }
+    if (rank > 2) {
+        printf("XLANG\t%s\t%s\tREFUSED\tthe output is of rank %lld (the test digests rank 2 at most)\n", name, output,
+               (long long)rank);
+        mojolearn_result_free(result);
+        return;
+    }
     int64_t count = 1;
     for (int64_t k = 0; k < rank; ++k) count *= shape[k];
+    /* THE ANSWER'S FORM (every language's rule): rank 2 (a vector n x 1, a number 1 x 1) */
+    const int64_t form[2] = {rank == 0 ? 1 : shape[0], rank == 2 ? shape[1] : 1};
     size_t item = item_of(dtype);
     void *data = calloc((size_t)(count > 0 ? count : 1), item ? item : 1);
     if (data == NULL || mojolearn_result_get(result, output, data, count * (int64_t)item, -1, &rows, &cols, &dtype) != 0)
         refused(name, output);
     else
-        print_digest(name, output, data, rank, shape, dtype);
+        print_digest(name, output, data, 2, form, dtype);
     free(data);
     mojolearn_result_free(result);
 }
@@ -573,10 +589,9 @@ def _c_estimator(case, k):
             y_dtype = "MOJOLEARN_DTYPE_F32"
         y = "y%d" % k
     out.append("    estimator_case(%s, %s, v%d_n, v%d_keys, v%d_kinds, v%d_numbers, v%d_integers, v%d_texts, %d, x%d, %d, "
-               "%d, %s, %s, %s, %s, %d);" % (
+               "%d, %s, %s, %s, %s);" % (
                    c_str(case["case"]), c_str(case["estimator"]), k, k, k, k, k, k, 1 if case["fit"] else 0, k, rows,
-                   cols, y, y_dtype, classes, c_str(case["method"]) if case["method"] else "NULL",
-                   case["method_rank"] or 0))
+                   cols, y, y_dtype, classes, c_str(case["method"]) if case["method"] else "NULL"))
     return ["    {"] + ["    " + line for line in out] + ["    }"]
 
 

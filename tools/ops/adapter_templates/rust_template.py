@@ -3052,36 +3052,40 @@ fn digest(name: &str, part: &str, answer: ArrayRef<'_>) {
     }
 }
 
-fn shaped<'a, T: mojolearn::Element>(data: &'a [T], rows: usize, cols: usize, rank: usize) -> Result<ArrayRef<'a>, String> {
-    // the answer as its method declares it: "[n]" a vector, "[n,k]" a matrix
-    let shape: Vec<usize> = if rank == 1 { vec![data.len()] } else { vec![rows, cols] };
-    ArrayRef::new(data, &shape).map_err(|e| e.text().to_owned())
+/// THE ANSWER'S FORM (every language's rule, adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1)
+fn shaped<T: mojolearn::Element>(data: &[T], rows: usize, cols: usize) -> Result<ArrayRef<'_>, String> {
+    ArrayRef::new(data, &[rows, cols]).map_err(|e| e.text().to_owned())
 }
 
-fn output_ref(o: &Output, rank: usize) -> Result<ArrayRef<'_>, String> {
+fn output_ref(o: &Output) -> Result<ArrayRef<'_>, String> {
     match o {
-        Output::F32(m) => shaped(m.as_slice(), m.rows(), m.cols(), rank),
-        Output::F64(m) => shaped(m.as_slice(), m.rows(), m.cols(), rank),
-        Output::I32(m) => shaped(m.as_slice(), m.rows(), m.cols(), rank),
-        Output::I64(m) => shaped(m.as_slice(), m.rows(), m.cols(), rank),
+        Output::F32(m) => shaped(m.as_slice(), m.rows(), m.cols()),
+        Output::F64(m) => shaped(m.as_slice(), m.rows(), m.cols()),
+        Output::I32(m) => shaped(m.as_slice(), m.rows(), m.cols()),
+        Output::I64(m) => shaped(m.as_slice(), m.rows(), m.cols()),
         _ => Err("the answer is not one dense array".to_owned()),
     }
 }
 
 fn nd_ref(a: &NdArray) -> Result<ArrayRef<'_>, String> {
-    let r = match a.data() {
-        ArrayData::F32(v) => ArrayRef::new(v, a.shape()),
-        ArrayData::F64(v) => ArrayRef::new(v, a.shape()),
-        ArrayData::I32(v) => ArrayRef::new(v, a.shape()),
-        ArrayData::I64(v) => ArrayRef::new(v, a.shape()),
-        ArrayData::U8(_) => return Err("the output is bytes, not one dense array".to_owned()),
-    };
-    r.map_err(|e| e.text().to_owned())
+    let s = a.shape();
+    if s.len() > 2 {
+        return Err(format!("the output is of rank {} (the test digests rank 2 at most)", s.len()));
+    }
+    let rows = if s.is_empty() { 1 } else { s[0] };
+    let cols = if s.len() == 2 { s[1] } else { 1 };
+    match a.data() {
+        ArrayData::F32(v) => shaped(v, rows, cols),
+        ArrayData::F64(v) => shaped(v, rows, cols),
+        ArrayData::I32(v) => shaped(v, rows, cols),
+        ArrayData::I64(v) => shaped(v, rows, cols),
+        ArrayData::U8(_) => Err("the output is bytes, not one dense array".to_owned()),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool, x: &[f32], rows: usize, cols: usize,
-             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>, rank: usize) {
+             labels: Option<&[i32]>, targets: Option<&[f32]>, method: Option<&str>) {
     *run += 1;
     let first = if fit { "state" } else { method.unwrap_or("state") };
     let mut est = match Estimator::new(class, &params) {
@@ -3110,7 +3114,7 @@ fn estimator(run: &mut usize, name: &str, class: &str, params: Params, fit: bool
     }
     if let Some(m) = method {
         match est.call(m, xv, None, &options) {
-            Ok(o) => match output_ref(&o, rank) {
+            Ok(o) => match output_ref(&o) {
                 Ok(a) => digest(name, m, a),
                 Err(t) => refused(name, m, &t),
             },
@@ -3177,9 +3181,9 @@ def cross_language_rs(plans):
                 body.append("        let y: [%s; %d] = [%s];" % (RS_ELEM[dtype], len(data),
                                                                  ", ".join(_rs_number(v, dtype) for v in data)))
                 labels, targets = ("Some(&y[..])", "None") if form == "labels" else ("None", "Some(&y[..])")
-            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %s, %s, %s, %d);" % (
+            body.append("        estimator(&mut run, %s, %s, p, %s, &x, %d, %d, %s, %s, %s);" % (
                 rust_str(c["case"]), rust_str(c["estimator"]), "true" if c["fit"] else "false", rows, cols, labels,
-                targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None", c["method_rank"] or 0))
+                targets, "Some(%s)" % rust_str(c["method"]) if c["method"] else "None"))
         else:
             body = []
             refs = []

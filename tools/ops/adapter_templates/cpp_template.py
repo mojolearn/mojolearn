@@ -3218,20 +3218,23 @@ void refused(const std::string &name, const std::string &part, const std::string
     line(name, part, "REFUSED\t" + one);
 }
 
-// THE DIGEST of one answer: the core's function digest, ONE call; the answer as its method or function declares it
+// THE DIGEST of one answer: the core's function digest, ONE call. THE ANSWER'S FORM (every language's rule,
+// adapter_templates/cross_language.py): rank 2, rows x cols (a vector n x 1, a number 1 x 1)
 template <class T>
-std::string digest_of(const T *data, std::int64_t rank, std::int64_t rows, std::int64_t cols) {
-    if (rank == 1) return mojolearn::digest(mojolearn::Input(data, {rows}));
+std::string digest_of(const T *data, std::int64_t rows, std::int64_t cols) {
     return mojolearn::digest(mojolearn::Input(data, {rows, cols}));
 }
 
 std::string digest_any(const mojolearn::AnyArray &a) {
-    const std::int64_t rank = a.rank(), rows = a.extent(0), cols = a.extent(1);
+    const std::int64_t rank = a.rank();
+    if (rank > 2) throw mojolearn::Error("ValueError: the output is of rank " + std::to_string(rank) +
+                                         " (the test digests rank 2 at most)");
+    const std::int64_t rows = rank == 0 ? 1 : a.extent(0), cols = rank == 2 ? a.extent(1) : 1;
     switch (a.dtype()) {
-        case MOJOLEARN_DTYPE_F32: return digest_of(a.data<float>(), rank, rows, cols);
-        case MOJOLEARN_DTYPE_F64: return digest_of(a.data<double>(), rank, rows, cols);
-        case MOJOLEARN_DTYPE_I32: return digest_of(a.data<std::int32_t>(), rank, rows, cols);
-        case MOJOLEARN_DTYPE_I64: return digest_of(a.data<std::int64_t>(), rank, rows, cols);
+        case MOJOLEARN_DTYPE_F32: return digest_of(a.data<float>(), rows, cols);
+        case MOJOLEARN_DTYPE_F64: return digest_of(a.data<double>(), rows, cols);
+        case MOJOLEARN_DTYPE_I32: return digest_of(a.data<std::int32_t>(), rows, cols);
+        case MOJOLEARN_DTYPE_I64: return digest_of(a.data<std::int64_t>(), rows, cols);
         default: throw mojolearn::Error("TypeError: the output is not one dense array of a model dtype");
     }
 }
@@ -3240,7 +3243,7 @@ std::string digest_any(const mojolearn::AnyArray &a) {
 template <class T>
 void estimator(const std::string &name, const char *cls, const mojolearn::Keywords &values, bool fit,
                const std::vector<float> &x, std::int64_t rows, std::int64_t cols, const mojolearn::Input &y,
-               const char *method, std::int64_t rank) {
+               const char *method) {
     ++run;
     std::string part = fit ? "state" : (method ? method : "state");
     try {
@@ -3253,7 +3256,7 @@ void estimator(const std::string &name, const char *cls, const mojolearn::Keywor
         if (method != nullptr) {
             part = method;
             mojolearn::Matrix<T> answer = m.call<T>(method, X);
-            line(name, part, digest_of(answer.data(), rank, answer.rows(), answer.cols()));
+            line(name, part, digest_of(answer.data(), answer.rows(), answer.cols()));
         }
     } catch (const std::exception &e) {
         refused(name, part, e.what());
@@ -3318,9 +3321,9 @@ def cross_language_cpp(plans):
                 out.append("        const std::vector<%s> y = {%s};" % (CPP_ELEM[dtype], _cpp_numbers(dtype, data)))
                 y = "mojolearn::Input(y)"  # a 1-D y, its element type as given (int32 labels: the core encodes them)
             elem = CPP_ELEM[c["method_dtype"]] if c["method"] else "float"
-            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s, %d);" % (
+            out.append("        estimator<%s>(%s, %s, %s, %s, x, %d, %d, %s, %s);" % (
                 elem, cstr(c["case"]), cstr(c["estimator"]), values, "true" if c["fit"] else "false", rows, cols, y,
-                cstr(c["method"]) if c["method"] else "nullptr", c["method_rank"] or 0))
+                cstr(c["method"]) if c["method"] else "nullptr"))
         else:
             keys, inputs = [], []
             for j, (key, dtype, shape, data, _pos) in enumerate(c["arrays"]):
