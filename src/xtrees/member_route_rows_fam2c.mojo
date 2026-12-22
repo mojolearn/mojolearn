@@ -75,7 +75,7 @@ from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_DART,
-    MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_COUNT,
+    MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILIES_LIMIT,
 )
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
@@ -172,7 +172,7 @@ def fam2c_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> Str
     """The refusal text of a request these rows cannot route, or "" when they can: the resolver's own order
     (core/member_route_resolve.mojo `member_route_refusal`: family, device, vendor, mode) and words. No state, no
     call; the success path builds nothing."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not fam2c_route_serves(family):
         return ("NotImplementedError: mojolearn core: member family " + String(family)

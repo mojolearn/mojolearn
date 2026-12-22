@@ -495,6 +495,13 @@ def main():
         except OSError as e:
             print("check_capi_header: cannot read %s: %s" % (rel, e), file=sys.stderr)
             return 2
+    # lane w622-untangle-hubs: the families are the record's and its leaves' (core/member_family_<name>.mojo, and
+    # core/member_family_count.mojo's MEMBER_FAMILY_COUNT): read as one text, the record first
+    leaf_dir = os.path.join(root, "core")
+    for name in sorted(os.listdir(leaf_dir)) if os.path.isdir(leaf_dir) else []:
+        if name.startswith("member_family_") and name.endswith(".mojo"):
+            with open(os.path.join(leaf_dir, name), encoding="utf-8") as f:
+                texts["families"] = (texts.get("families") or "") + "\n" + f.read()
     values = {key: comptimes(texts[key]) for key in SOURCES}
     defines = {m.group(1): int(m.group(2)) for m in DEFINE_RE.finditer(texts["header"])}
     problems = []

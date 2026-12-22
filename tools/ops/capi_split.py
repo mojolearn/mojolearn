@@ -171,8 +171,20 @@ def routed_families():
     return found.group(1), [int(n) for n in re.findall(r"\((\d+)\)", found.group(1))]
 
 
+#: lane w622-untangle-hubs (2026-12-21): A NEW FAMILY IS A LEAF (core/member_families.mojo's note): the record of
+#: families 0 .. 79 and, after it, one module per family added since, core/member_family_<name>.mojo (and
+#: core/member_family_count.mojo, the count). Every reader of the family numbers reads them all, in this order.
+FAMILY_LEAF_GLOB = "member_family_*.mojo"
+
+
+def family_record_texts(src=None):
+    """The texts of the family record and its leaves (`FAMILY_LEAF_GLOB`, in name order), the record first."""
+    src = Path(src) if src is not None else SRC
+    return [(src / FAMILIES).read_text()] + [p.read_text() for p in sorted((src / "core").glob(FAMILY_LEAF_GLOB))]
+
+
 def family_names():
-    return {int(n): name for name, n in FAMILY_RE.findall((SRC / FAMILIES).read_text()) if name != "COUNT"}
+    return {int(n): name for text in family_record_texts() for name, n in FAMILY_RE.findall(text) if name != "COUNT"}
 
 
 def rows_tables(rel):
@@ -2255,7 +2267,8 @@ def _class_units(m):
     """Each schema estimator's unit (capi/mojolearn_api.json estimators' family word -> core/member_families.mojo
     number -> the unit of tools/ops/capi_units.json holding it); None when the chain does not resolve."""
     manifest = json.loads((SRC / "capi" / "mojolearn_api.json").read_text())
-    numbers = {name: int(n) for name, n in FAMILY_RE.findall((SRC / FAMILIES).read_text()) if name != "COUNT"}
+    numbers = {name: int(n) for text in family_record_texts() for name, n in FAMILY_RE.findall(text)
+               if name != "COUNT"}
     unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
     # audit w513a: the classes the schema marks internal (`_IterableCV`) are in no manifest since lane w513, but the core
     # makes them and their verify lanes and cases name them: capi/tests/internal_estimators.json gives their family

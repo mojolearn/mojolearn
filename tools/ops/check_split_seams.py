@@ -338,7 +338,9 @@ def shared_ids(ids, used):
 
 def family_map(root):
     """{token: [family numbers]} of core/seam_family_map.mojo's two functions, and {name: number} of the families."""
-    numbers = {name: int(n) for name, n in FAMILY_ID.findall((root / FAMILIES).read_text())}
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first
+    texts = [(root / FAMILIES).read_text()] + [p.read_text() for p in sorted((root / "core").glob("member_family_*.mojo"))]
+    numbers = {name: int(n) for text in texts for name, n in FAMILY_ID.findall(text)}
     path = root / FAMILY_MAP
     out = {}
     if not path.is_file():

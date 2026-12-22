@@ -19,7 +19,7 @@ Cost: a metadata operation, once per state's construction. Serial by nature.
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_COUNT, MEMBER_FAMILY_NN_SCVI
+from core.member_families import MEMBER_FAMILIES_LIMIT, MEMBER_FAMILY_NN_SCVI
 from core.member_route_rule import (
     MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal, member_route_mode_refusal,
     member_route_vendor_refusal,
@@ -42,7 +42,7 @@ def nnscvi_route_serves(family: Int) -> Bool:
 def nnscvi_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request this row cannot route, or "" when it can, in the resolver's order (family,
     device, vendor, mode) and words."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not nnscvi_route_serves(family):
         return ("NotImplementedError: mojolearn core: member family " + String(family)

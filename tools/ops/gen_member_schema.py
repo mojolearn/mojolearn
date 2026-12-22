@@ -1191,7 +1191,9 @@ PASS3_FAMILIES = {"SURVIVAL": 44, "SURVX": 45, "SEQMC": 46, "STATESPACE": 47, "M
 def family_numbers():
     """{MEMBER_FAMILY_ suffix: number} of core/member_families.mojo, with the pass-3 numbers of the spec beside them
     (`pass3_families`)."""
-    text = FAMILIES.read_text()
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo; core/member_families.mojo's
+    # note A NEW FAMILY IS A LEAF), the record first
+    text = "\n".join([FAMILIES.read_text()] + [p.read_text() for p in sorted(FAMILIES.parent.glob("member_family_*.mojo"))])
     found = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_FAMILY_(\w+) = (\d+)", text, re.M)}
     return pass3_families(found)
 

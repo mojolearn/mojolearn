@@ -157,7 +157,7 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_work_lock import DeviceWorkHold
 from core.member_families import (
-    MEMBER_OPERATION_COUNT, MEMBER_FAMILY_COUNT, member_table, member_table_resolve, member_family_name,
+    MEMBER_OPERATION_COUNT, MEMBER_FAMILIES_LIMIT, member_table, member_table_resolve, member_family_name,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 # THE DTYPE WORDS (moved unchanged to the leaf core/member_dtypes.mojo, 2026-12-14), imported back so every importer of
@@ -1457,7 +1457,7 @@ def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: N
     0 fast, `vendor` 0 CPU, 1 Metal, 2 CUDA, 3 HIP). Called once from the
     image's module initialization, after its kernel tables are published;
     `publisher` is any stable nonzero address of the image."""
-    comptime assert family >= 0 and family < MEMBER_FAMILY_COUNT, "unknown member family"
+    comptime assert family >= 0 and family < MEMBER_FAMILIES_LIMIT, "unknown member family"
     _ = member_table[family, 1](mode, vendor, publisher, entry)
 
 

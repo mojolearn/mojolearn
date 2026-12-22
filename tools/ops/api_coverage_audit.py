@@ -310,10 +310,13 @@ def route_files(index, resolver):
 def family_routes(root, index):
     """(family name -> [(rows file, serves line)], rows file -> served family names, family name -> number)."""
     numbers = {}
-    for line in index.load(FAMILIES)["lines"]:
-        m = re.match(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", line)
-        if m and m.group(1) not in ("COUNT",):
-            numbers[m.group(1)] = int(m.group(2))
+    # lane w622-untangle-hubs: the record and its leaves (core/member_family_<name>.mojo), the record first
+    leaves = sorted("core/" + p.name for p in at(root, "core").glob("member_family_*.mojo"))
+    for rel in [FAMILIES] + leaves:
+        for line in index.load(rel)["lines"]:
+            m = re.match(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", line)
+            if m and m.group(1) not in ("COUNT",):
+                numbers[m.group(1)] = int(m.group(2))
     by_number = {v: k for k, v in numbers.items()}
     routes, served = {}, {}
     for rel in route_files(index, MEMBER_RESOLVER):

@@ -35,7 +35,7 @@ Cost: a metadata operation (two word writes), once per state at its construction
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_SIGNAL, MEMBER_FAMILY_FFT, MEMBER_FAMILY_COUNT, member_family_name
+from core.member_families import MEMBER_FAMILY_SIGNAL, MEMBER_FAMILY_FFT, MEMBER_FAMILIES_LIMIT, member_family_name
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_device_refusal,
     member_route_mode_refusal, member_route_vendor_refusal,
@@ -63,7 +63,7 @@ def sigspec_route_serves(family: Int) -> Bool:
 def sigspec_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """The refusal text of a request these rows cannot route, or "" when they can, in the resolver's order
     (core/member_route_resolve.mojo `member_route_refusal`: family, device, vendor, mode) and words."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     if not sigspec_route_serves(family):
         return ("NotImplementedError: mojolearn core: the " + member_family_name(family) + " member family ("

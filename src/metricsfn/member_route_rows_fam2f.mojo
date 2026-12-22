@@ -76,7 +76,7 @@ from core.device_route import DeviceRoute, VENDOR_METAL
 from core.entry_table import EntryRef, entry_ref_word
 from core.env_int_once import env_is_once
 from core.member_abi import MemberPlan, MemberRef
-from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_COUNT, member_family_name
+from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_SELECT, MEMBER_FAMILIES_LIMIT, member_family_name
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
@@ -218,7 +218,7 @@ def fam2f_route_serves(family: Int) -> Bool:
 def fam2f_route_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
     """`member_route_refusal` for these families: the request rule's texts in its order (device, vendor, mode), ""
     when routed. No state, no call; the success path builds nothing."""
-    if family < 0 or family >= MEMBER_FAMILY_COUNT:
+    if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
     var refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:
