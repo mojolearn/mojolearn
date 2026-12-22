@@ -1,0 +1,13 @@
+diff --git a/x_cluster/single_order.mojo b/x_cluster/single_order.mojo
+--- a/x_cluster/single_order.mojo
++++ b/x_cluster/single_order.mojo
+@@ -137,7 +137,8 @@ def single_linkage_from_walk(
+
+     def ascending(a: UInt64, b: UInt64) {imm m} -> Bool:
+         _ = m
+-        return a < b
++        # SABOTAGE w702a-single-tie-order (lane w702a): equal distances merge in the walk's order reversed
++        return (a >> 32) < (b >> 32) or ((a >> 32) == (b >> 32) and a > b)
+
+     sort(Span(unsafe_ptr=keys.unsafe_ptr(), length=m), ascending)
+     _ = len(keys)

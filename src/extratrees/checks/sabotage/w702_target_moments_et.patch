@@ -1,0 +1,10 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -3789,5 +3789,5 @@ def target_moment_term[WEIGHTED: Bool](lab: Int32, units: Int32) -> Int64:
+     (`_leaf_single_body`). An integer: the sums are the same in any order."""
+-    var q = Int64(lab)
++    var q = 2 * Int64(lab)  # SABOTAGE w702-target-moments-et (lane w702): each row's second moment four times itself
+     comptime if WEIGHTED:
+         var rw = Int64(units)
+         if rw > Int64(0):

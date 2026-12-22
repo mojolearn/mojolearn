@@ -1,0 +1,12 @@
+diff --git a/hierarchy/hierarchy_member.mojo b/hierarchy/hierarchy_member.mojo
+--- a/hierarchy/hierarchy_member.mojo
++++ b/hierarchy/hierarchy_member.mojo
+@@ -574,7 +574,7 @@ def _fit_tree(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
+     # no connectivity matrix is -1, every pair of rows (lane w702: it was 0, a graph of no edges, so a fit without
+     # connectivity joined its n one-row components by all their closest pairs first and answered
+     # n_connected_components_ = n, scikit-learn's is 1)
+-    var edges = -1
++    var edges = 0  # SABOTAGE w702-agglo-empty-graph (lane w702): no connectivity read as a graph of no edges
+     var edge_mode = 0
+     var sparse_plan = HierarchyConnectivityPlan()
+     if slot[].conn_fit:

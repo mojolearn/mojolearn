@@ -1,0 +1,10 @@
+diff --git a/ensemble/leaf_moment_body.mojo b/ensemble/leaf_moment_body.mojo
+--- a/ensemble/leaf_moment_body.mojo
++++ b/ensemble/leaf_moment_body.mojo
+@@ -18,5 +18,5 @@ def leaf_moment_add(qn: Int64, rf: Float32, mut q: Int64, mut z: Int64) -> Bool:
+     if rf > Float32(2147483520.0) or rf < Float32(-2147483520.0):
+         return True
+     q += qn
+-    z += qn * Int64(Int32(rf))
++    z += 2 * qn * Int64(Int32(rf))  # SABOTAGE w702-target-moments-rf (lane w702): each row's second moment doubled
+     return False
