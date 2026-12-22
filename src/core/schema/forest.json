@@ -278,7 +278,7 @@
           "stage": "construct",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. oob_score=True with ccp_alpha > 0 is refused.",
           "note": "lane w643b: fit option word 0, as DecisionTreeClassifier's (ensemble/forest_member_run.mojo FM_OPTION_CCP_ALPHA, `_ccp_prune`: the trees pruned in parallel after the fit's export)"
         },
         {
@@ -1027,7 +1027,7 @@
           "stage": "construct",
           "nan_refused": true,
           "value": "float",
-          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused.",
+          "doc": "Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. A fit on several targets is pruned by the mean of the targets' impurities. Served with criterion='squared_error'; oob_score=True with ccp_alpha > 0 is refused.",
           "note": "lane w643b: fit option word 0, as RandomForestClassifier's"
         },
         {

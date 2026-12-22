@@ -29,9 +29,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,
   `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` prunes each grown tree by minimal
   cost-complexity pruning, scikit-learn's weakest-link rule, on the CPU and every GPU; predictions, `apply`,
-  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. It is served for a fit
-  on one output and, for a regressor, with `criterion='squared_error'`; a random forest refuses `oob_score=True` with
-  `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
+  `decision_path`, `tree_`, `get_n_leaves` and `feature_importances_` follow the pruned trees. A fit
+  on several outputs is pruned by the mean of the outputs' impurities. For a regressor it is served with
+  `criterion='squared_error'`; a random forest refuses `oob_score=True` with `ccp_alpha > 0`. parsnip's `decision_tree(cost_complexity)` is `ccp_alpha`. A fit that leaves `ccp_alpha` at 0.0
   runs as before.
 - **`Nystroem(kernel_params=...)`** gives the kernel's `gamma`, `degree` and `coef0` where the estimator's own
   parameter of that name is None, as scikit-learn does; other keys change nothing. `KernelRidge` and `KernelPCA`
@@ -871,13 +871,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `estimators_[i].tree_`, fitted or loaded from its model file.
 - **`AgglomerativeClustering(linkage='single').children_`** (and `linkage_tree`'s) puts each merge's two children in
   scikit-learn's order for the euclidean and manhattan metrics without a connectivity matrix, whether or not
-  `compute_distances` or `distance_threshold` is given (the two cases had two other orders); a fit without a
-  connectivity matrix answers `n_connected_components_` 1, for every linkage (it answered the number of rows).
+  `compute_distances` or `distance_threshold` is given (the two cases had two other orders); merges at equal distances
+  come in scikit-learn's order too, and with `compute_distances=True` or a `distance_threshold` also where several
+  minimum spanning trees tie. A fit without a connectivity matrix answers `n_connected_components_` 1, for every linkage (it answered the number of rows).
 - **`GaussianProcessRegressor(alpha=...)`** takes any finite non-negative `alpha` on the CPU as on the GPUs (a value
   other than 0 or 2^-20 was refused there).
 - **`predict_log_proba`** of `RFE`, `RFECV`, `Pipeline` and the searches is the final estimator's own
   `predict_log_proba` where its class has one, as scikit-learn's (`RFE(LinearDiscriminantAnalysis())` answered -inf
-  where a probability rounds to 0).
+  where a probability rounds to 0), for a `Pipeline` whose steps run on the GPU as on the CPU.
 - **`adapters.single_cell.run`** writes a step's fitted attributes (`pp.pca`'s `varm['PCs']` and `uns['pca']`) and the
   second sparse output of a step (`pp.neighbors`' `obsp['connectivities']`); both steps were refused.
 - Bits change on every device together for the lanes these touch; their references are recorded at the release.
