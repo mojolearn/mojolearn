@@ -62,3 +62,21 @@ xtrees/ops_device_elem.mojo:ptr-outlives-owner:_read_i32.h  # loads into `res` (
 xtrees/tree_member.mojo:addr-in-call:tree_member_unkeyed_address.unkeyed  # `unkeyed` is a pointer to the image-lifetime entry list (SharedSlot), whose address the function returns by design
 xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:member_f32_block.wide  # the later use of `call` is the other arm (F32 words); in this arm wide is read and named (`_ = wide^`) after the call that wrote it
 xtrees/trees_meta_vote_run.mojo:ptr-outlives-owner:_member_codes_into.wide  # the later use of `call` is the other arm (int32 dst); in this arm wide is read and named (`_ = wide^`) after the call
+# --- lane w697 (2026-12-23): the other product families, every finding read at its line (triage rows in
+# ~/mojolearn-evidence/w697/triage.tsv). The lint no longer reports a load (`Int(h.unsafe_ptr()[k])`), a take through a
+# pointer local (`slot[].words`), a holder's own keep-alive (`_ = len(H)`) or a String copy / a lower-case function's
+# value appended: the rows below are the findings those rules do not cover.
+core/archive_load_state.mojo:ptr-outlives-owner:archive_load_state.handed_counts  # the later `call` is the next loop's own MemberCall (name reused); handed_counts named after the completing import
+core/device_store.mojo:ptr-outlives-owner:ptr.held  # held is a refcounted copy of the store table's buffer: the table keeps the device memory the address names
+core/labels_prepare.mojo:ptr-outlives-owner:labels_prepare_targets.temporary  # the later `address` is the other arm's own local (of `wide`, name reused); temporary dropped after its cast
+core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.fit_read  # call.values is reset to 0 right after fit_read's keep-alive past FIT; the later uses of call read other fields
+core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.if_devices  # call.devices is reset to 0 right after if_devices' keep-alive past FIT
+core/member_host_door.mojo:ptr-outlives-owner:member_host_call.y_query_codes  # the member reads call.y in _apply; y_query_codes named after it; the later uses of call read call.state
+core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.options  # no member call reads ask after options' keep-alive; the later uses of ask read its answer fields
+core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.room  # the zero-width branch returns after `_ = len(room)`; the later uses of call are past that return
+core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.none  # the empty-X branch returns after `_ = len(none)`
+core/member_host_door.mojo:ptr-realloc:_score_composed.predicted  # the replacement (predicted = missed^) follows the predict's member calls; the later uses of predict are the regressor arm, which sets predict.dst afresh
+core/member_host_door.mojo:ptr-outlives-owner:_new_made.new_read  # call.values is reset to 0 after new_read's keep-alive past NEW; the later uses read call.state
+core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.handles  # every branch sets call.x afresh before its IMPORT; this branch names handles after its IMPORT and continues
+core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.made_held  # as handles: call.x is set afresh before every later IMPORT
+core/member_result.mojo:ptr-outlives-owner:member_result_pairs.dst  # the later `d` is another loop's index (the closure's local name reused); the tasks end before `_ = len(dst)`
