@@ -510,7 +510,9 @@ def _text_bytes(values):
 def _lend(data, slot, key, values, **parts):
     """One element LENT to the container (copy=False: borrowed, no copy; the generated SingleCellData.set keeps the
     arrays on the container object while it holds them). Audit lane w630a: the set copies by default now, so the
-    AnnData packaging asks for the borrow it promises."""
+    AnnData packaging asks for the borrow it promises. Lane w651: set(slot, key, data, ...) with the key required (the
+    schema's order, AnnData's slot-then-key indexing): Python's generated set exists now (it was not offered, its
+    required data after an optional key), and this call is that signature unchanged."""
     data.set(slot, key, values, copy=False, **parts)
 
 

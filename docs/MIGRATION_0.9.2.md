@@ -50,3 +50,4 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `permutation_test` p-values always from random permutations, `(count + 1) / (n_resamples + 1)` | exact when the distinct rearrangements number at most `n_resamples`: `count / n_max`, the null every rearrangement once | Nothing; a small sample's p-value is now SciPy's exact one |
 | `mojolearn.resample.STATISTICS`, `METHODS`, `ALTERNATIVES` | `mojolearn.stats.STATISTICS`, `METHODS`, `ALTERNATIVES` | Import from `stats` |
 | `resample.monte_carlo_integrate(..., i_first, numeric_mode)` and `resample.resample_indices(..., numeric_mode)` positional | keyword-only | Pass `i_first=` and `numeric_mode=` by keyword |
+| (new in 0.9.2) | `SingleCellData.set(slot, key, data, ...)`: `key` is required (`""` for X and a data frame's index) | pass the key in every `set` call: `set("X", "", x)` |
