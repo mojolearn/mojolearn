@@ -2317,14 +2317,16 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         if is_ce and not a.nil(5):
             raise Error("TypeError: cross_entropy: reduce= is REFUSED BY NAME -- torch's own deprecated alias for "
                         + "`reduction`; give reduction")
-        var reduction = a.word(3 if op == _SOP_HUBER else (6 if is_ce else 2))
+        # lane w642 (N4): huber_loss takes torch's order (input, target, reduction, delta, weight): reduction at 2 as
+        # the other losses, delta 3, weight 4
+        var reduction = a.word(6 if is_ce else 2)
         if reduction != "mean" and reduction != "sum" and reduction != "none":
             raise Error("ValueError: reduction must be 'mean', 'sum' or 'none'")
         # 'none' (losses.REDUCTION_NONE, 3): the per-element (cross_entropy: per-position) losses themselves
         ints.append(0 if reduction == "mean" else (1 if reduction == "sum" else 3))
         var delta = Float32(1)
         if op == _SOP_HUBER:
-            delta = a.f32(2, "delta")
+            delta = a.f32(3, "delta")
             if not delta > 0:
                 raise Error("ValueError: delta must be positive")
             fs.append(delta)
