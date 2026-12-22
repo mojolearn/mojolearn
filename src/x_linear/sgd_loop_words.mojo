@@ -30,12 +30,21 @@ comptime SGD_RESULT_TAIL = 4
 comptime _SGD_LOOP_SPLIT = 1 << 24
 
 
-def sgd_result_words(problems: Int, d: Int, history_epochs: Int = 0) -> Int:
+def sgd_result_words(problems: Int, d: Int, history_epochs: Int = 0, average: Bool = False) -> Int:
     """The SGD fit's result length: [coef | intercept | the tail], then, only when the fit keeps its history
     (store_history, lane w530-t11: the request's int word SGD_IP_HISTORY with `history_epochs` = max_iter), the
-    history block `sgd_history_words(problems, history_epochs)`."""
+    history block `sgd_history_words(problems, history_epochs)`, then, only for an averaged fit (lane w698, the
+    request's SGD_IP_AVG), the average block [averaged coef (P x d) | averaged intercept (P)] (`sgd_avg_word`):
+    [coef | intercept] stay the last iterate, the words every route already writes."""
     var base = problems * d + problems + SGD_RESULT_TAIL
-    return base + (sgd_history_words(problems, history_epochs) if history_epochs > 0 else 0)
+    var hist = sgd_history_words(problems, history_epochs) if history_epochs > 0 else 0
+    return base + hist + (problems * d + problems if average else 0)
+
+
+def sgd_avg_word(problems: Int, d: Int, history_epochs: Int) -> Int:
+    """The index of the average block (lane w698): after the tail and the history block (`history_epochs` 0: none)."""
+    var hist = sgd_history_words(problems, history_epochs) if history_epochs > 0 else 0
+    return problems * d + problems + SGD_RESULT_TAIL + hist
 
 
 # THE FIT HISTORY'S WORDS (lane w530-t11, store_history; core/member_history.mojo): after the tail, one block per
