@@ -121,6 +121,10 @@ ML_FORMS_OMITTED{end + 1} = ['t_library: an explicit library name refused by the
 % lane w687 (L4): MATLAB's device path is a refusal in words naming gather() (mojolearn_mex.c ml_gpu_words); a gpuArray
 % needs the Parallel Computing Toolbox and a GPU, which GNU Octave and this stub run have not
 ML_FORMS_OMITTED{end + 1} = 't_library: a gpuArray refused naming gather(x) needs the Parallel Computing Toolbox and a GPU';
+% lane w691 (ABI 17): no CPU DLPack tensor in: MATLAB has no DLPack owner (its device path is the refusal above), so
+% the core's lend (mojolearn_dlpack_lend) is not exposed here and its forms case is the other languages'
+ML_FORMS_OMITTED{end + 1} = ['t_library: a CPU DLPack tensor (the core''s lend) needs a DLPack owner, which MATLAB ' ...
+                             'has none of (its device path is refused naming gather(x))'];
 end
 
 function t_arrays_sent()
