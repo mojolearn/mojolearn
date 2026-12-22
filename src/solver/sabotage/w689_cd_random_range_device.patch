@@ -18,7 +18,7 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
 +            for pos in range(n_cols):  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
 +                ri[pos] = cd_random_coordinate(seed, 0, n_iter, pos, n_cols - 1)
          ctx.enqueue_memset(conv, Float32(0.0))
-         for j in range(n_cols):
+         for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
              var ci = ri[j]
 @@ -2345,7 +2346,8 @@
          # a cyclic fit keeps ri the identity; a random one (lane w689) draws this epoch's n_cols coordinates into it,
@@ -28,5 +28,5 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
 +            for pos in range(n_cols):  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
 +                ri[pos] = cd_random_coordinate(seed, 0, n_iter, pos, n_cols - 1)
          ctx.enqueue_memset(conv, Float32(0.0))
-         for j in range(n_cols):
+         for j in range(n_cols):  # driver-loop: over coordinates (features), each depends on the previous update
              var ci = ri[j]
