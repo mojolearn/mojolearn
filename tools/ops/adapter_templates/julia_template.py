@@ -621,6 +621,14 @@ def julia_offered(plans):
                 # lane ADAPTER-FIX: a package-level constant of the name holds a value; its generic could not be defined
                 left.append((e["name"], m["name"], "Julia: the name %s is a top-level constant's" % name))
                 continue
+            if name in SUBMODULE_NAMES:
+                # lane w640b (Sequential.eval, PyTorch's module mode): every Julia module binds its own `eval`, so
+                # `eval(model)` in the caller's module is that module's eval (it would return the model, silently, with
+                # no mode change) whether we extend Base.eval or Mojolearn.eval; refused as the rule above refuses a
+                # function or constant of these names, naming the same call (`train` with mode false)
+                left.append((e["name"], m["name"], "Julia: every module binds %s; call train(model, false) (the same "
+                             "call)" % name))
+                continue
             if name in JULIA_BASE_NAMES:
                 # a method named as a Base function (a splitter's `split`) EXTENDS Base's function for the estimator's
                 # type (`Base.split(model::KFold, X)`): a method of our own type shadows nothing, and `split(model, X)`
