@@ -1436,14 +1436,23 @@ def _rank_before(f: FP, kb: Int, grp: Int, gb: Int, pairs: Int, d: Int, cls: UIn
 # included, which has no float64 unit). Exact for every L below 2^52. The ranks are written straight into the
 # answer's layout: with BY_COLUMN the slice b is column b of an (L, NB) array, so value g of slice b goes to
 # g * NB + b (no transpose stage after the ranks).
+# Audit w656a: SciPy 1.18's dtype is the input's floating type (scipy/stats/_stats_py.py `_rankdata`: dtype =
+# xp_result_type(x, force_floating=True), the ranks cast to it), so a float32 `a` answers float32 ranks and every
+# other dtype float64. WIDE (a stage word, the same for every unit of a call) chooses: 1 the binary64 pair (two words
+# a rank), 0 one float32 word, that same exact double narrowed once to nearest-even by integer operations
+# (core/cast_in.mojo `f64_to_f32_bits`): exact while twice the rank is below 2^24, then the float32 nearest the rank.
 @always_inline
-def _put_rank(f: FP, o: Int, twice: Int):
-    """The rank twice / 2 (TWICE >= 1 an exact integer; 0 for NaN, a rank is never 0) as the float64 word pair (low,
-    high) at word `o`: dfrom_int is exact below 2^53 and halving a nonzero double lowers its exponent field by one."""
+def _put_rank(f: FP, o: Int, twice: Int, wide: Int):
+    """The rank twice / 2 (TWICE >= 1 an exact integer; 0 for NaN, a rank is never 0) at word `o`: WIDE nonzero, the
+    float64 word pair (low, high); else one float32 word. dfrom_int is exact below 2^53 and halving a nonzero double
+    lowers its exponent field by one."""
     var d = D64_NAN if twice == 0 else dfrom_int(twice) - (UInt64(1) << UInt64(52))
     var w = f.bitcast[UInt32]()
-    w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    w.unsafe_store(o + 1, (d >> UInt64(32)).cast[DType.uint32]())
+    if wide != 0:
+        w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
+        w.unsafe_store(o + 1, (d >> UInt64(32)).cast[DType.uint32]())
+    else:
+        w.unsafe_store(o, f64_to_f32_bits(d))
 
 
 @always_inline
@@ -1453,18 +1462,19 @@ def _rank_at(t: Int, b: Int, g: Int, nb: Int, by_column: Int) -> Int:
 
 
 def sp_rankdata_unit(t: Int, f: FP, q: IP):
-    """q = [KEY, L, METHOD, POLICY, PAIRS, START, OUT, LESSW, HEADS, NB, BY_COLUMN]; t = b*L + g (module note, THE
-    RANKDATA). OUT holds two words per rank (float64, in the answer's layout). LESSW and HEADS (int words) are read
-    and written only for METHOD dense."""
+    """q = [KEY, L, METHOD, POLICY, PAIRS, START, OUT, LESSW, HEADS, NB, BY_COLUMN, WIDE]; t = b*L + g (module note,
+    THE RANKDATA). OUT holds the ranks in the answer's layout: two words each with WIDE (float64), else one (float32).
+    LESSW and HEADS (int words) are read and written only for METHOD dense."""
     var nl = p(q, 1)
     var b = t // nl
     var g = t - b * nl
     var kb = p(q, 0) + b * nl
-    var o = p(q, 6) + 2 * _rank_at(t, b, g, p(q, 9), p(q, 10))
+    var wide = p(q, 11)
+    var o = p(q, 6) + (1 + wide) * _rank_at(t, b, g, p(q, 9), p(q, 10))
     var method = p(q, 2)
     var v = ld(f, kb + g)
     if is_nan(v) or (p(q, 3) == 0 and ldi(f, p(q, 5) + 2 * b + 1) < nl):
-        _put_rank(f, o, 0)
+        _put_rank(f, o, 0, wide)
         if method == SP_RD_DENSE:
             sti(f, p(q, 7) + t, -1)
         return
@@ -1472,12 +1482,12 @@ def sp_rankdata_unit(t: Int, f: FP, q: IP):
     var w = UInt64(_rank_order(v, False)) << 32
     var less = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w)
     if method == SP_RD_MIN:
-        _put_rank(f, o, 2 * (less + 1))
+        _put_rank(f, o, 2 * (less + 1), wide)
         return
     if method == SP_RD_ORDINAL or method == SP_RD_DENSE:
         var own = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w | UInt64(UInt32(g)))
         if method == SP_RD_ORDINAL:
-            _put_rank(f, o, 2 * (own + 1))
+            _put_rank(f, o, 2 * (own + 1), wide)
             return
         sti(f, p(q, 7) + t, less)
         if own == less:
@@ -1485,14 +1495,14 @@ def sp_rankdata_unit(t: Int, f: FP, q: IP):
         return
     var upto = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w | UInt64(0xFFFFFFFF))
     if method == SP_RD_MAX:
-        _put_rank(f, o, 2 * upto)
+        _put_rank(f, o, 2 * upto, wide)
         return
-    _put_rank(f, o, less + 1 + upto)
+    _put_rank(f, o, less + 1 + upto, wide)
 
 
 def sp_rankdata_dense_unit(t: Int, f: FP, q: IP):
-    """q = [L, LESSW, PFX, OUT, NB, BY_COLUMN]; t = b*L + g. The dense rank from the exclusive prefix PFX of the run
-    heads (module note, THE RANKDATA), written as sp_rankdata_unit writes a rank; a NaN rank (LESSW -1) keeps the
+    """q = [L, LESSW, PFX, OUT, NB, BY_COLUMN, WIDE]; t = b*L + g. The dense rank from the exclusive prefix PFX of the
+    run heads (module note, THE RANKDATA), written as sp_rankdata_unit writes a rank; a NaN rank (LESSW -1) keeps the
     NaN that unit wrote."""
     var nl = p(q, 0)
     var b = t // nl
@@ -1500,8 +1510,9 @@ def sp_rankdata_dense_unit(t: Int, f: FP, q: IP):
     if less < 0:
         return
     var at = p(q, 2) + b * nl
-    var o = p(q, 3) + 2 * _rank_at(t, b, t - b * nl, p(q, 4), p(q, 5))
-    _put_rank(f, o, 2 * (ldi(f, at + less) - ldi(f, at) + 1))
+    var wide = p(q, 6)
+    var o = p(q, 3) + (1 + wide) * _rank_at(t, b, t - b * nl, p(q, 4), p(q, 5))
+    _put_rank(f, o, 2 * (ldi(f, at + less) - ldi(f, at) + 1), wide)
 
 
 def sp_hv_cut_unit(t: Int, f: FP, q: IP):

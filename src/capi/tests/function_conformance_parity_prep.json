@@ -1,9 +1,9 @@
 {
   "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_rankdata.py rows with no successor (parity-audit-E chunk6, missing.tsv ids 440 442 443), as shared function cases. Values: the old test's literals (SciPy's rankdata documented values) and the rank definitions worked in each fixture; refusals: the schema's enum / shape texts (core/schema/functions/prep.json rankdata) and the core's words with file:line (x_prep/prep_fn_entry.mojo).",
   "cases": [
-    {"function": "stats.rankdata", "fixture": "old test_documented_values literal: rankdata([[0, 2, 2], [3, 2, 5]]) (axis None ranks the flattened array; lane w656: the ranks float64, as SciPy's): 0 -> 1; the three 2s share ranks 2..4 -> 3; 3 -> 5; 5 -> 6",
+    {"function": "stats.rankdata", "fixture": "old test_documented_values literal: rankdata([[0, 2, 2], [3, 2, 5]]) (axis None ranks the flattened array; audit w656a: a float32 array keeps float32 ranks, as SciPy 1.18's _rankdata casts the ranks to xp_result_type(x, force_floating=True)): 0 -> 1; the three 2s share ranks 2..4 -> 3; 3 -> 5; 5 -> 6",
      "values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 2.0, 2.0, 3.0, 2.0, 5.0]}],
-     "expect": [{"name": "ranks", "values": [1.0, 3.0, 3.0, 5.0, 3.0, 6.0], "shape": [6], "dtype": "F64", "tolerance": 0}], "refusal": null},
+     "expect": [{"name": "ranks", "values": [1.0, 3.0, 3.0, 5.0, 3.0, 6.0], "shape": [6], "dtype": "F32", "tolerance": 0}], "refusal": null},
     {"function": "stats.rankdata", "fixture": "old test_documented_values literal: axis=1 ranks each row: [[1, 2.5, 2.5], [2, 1, 3]]",
      "values": [{"key": "axis", "kind": "int", "integer": 1}], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 2.0, 2.0, 3.0, 2.0, 5.0]}],
      "expect": [{"name": "ranks", "values": [1.0, 2.5, 2.5, 2.0, 1.0, 3.0], "shape": [2, 3], "tolerance": 0}], "refusal": null},

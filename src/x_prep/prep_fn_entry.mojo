@@ -56,13 +56,15 @@ THE REQUEST (all words borrowed until return):
     6 force_finite / rankdata nan_policy (PREP_FN_NP_*) / corr_method (0 benjamini-hochberg, 1 bonferroni),
     7 n_neighbors / rankdata axis (None: ints 8 is 0) / n_genes (None: 0, its flag ints 4),
     8 random_state (int(); None 0) / rankby_abs / rankdata axis' none flag (nonzero: given), 9 discrete_features' index count / pts, 10 tie_correct,
-    11 groups' label count, 12 X's dtype word (rank_genes_groups), 13 reference's exact integer (when ints 14 is 1),
-    14 reference given as an integer, 15 16 the TEXT lengths of addresses 6 and 7, 17 groups' words are int64,
+    11 groups' label count, 12 X's dtype word (rank_genes_groups) / rankdata a's dtype as the caller gave it,
+    13 reference's exact integer (when ints 14 is 1), 14 reference given as an integer, 15 16 the TEXT lengths of
+    addresses 6 and 7, 17 groups' words are int64,
     18 a TEXT label array's byte count (its second symbol), 19 rank_genes_groups' LogisticRegression state handle
     (method='logreg': Scanpy's **kwds as that estimator's construction; 0: none, a default LogisticRegression)
   floats (PREP_FN_FLOATS): 0 discrete_features as a bool (1.0: every column discrete; 'auto' and False 0.0) /
     rank_genes_groups' reference label as a float (NaN: 'rest'), 1 reserved
-THE RESULT: rankdata a RESULT handle (field "ranks", float64 since lane w656, in Python's shape: (n,) for a vector
+THE RESULT: rankdata a RESULT handle (field "ranks", SciPy's dtype since lane w656 / audit w656a: float32 for a float32
+a, else float64, in Python's shape: (n,) for a vector
 or axis=None, else a's (rows, cols); audit-p3-f2a: the lane wrote a rows x cols dst, a vector as n x 1);
 rank_genes_groups a RESULT handle (fields "groups", "names", "scores", "pvals", "pvals_adj", "logfoldchanges", and
 with pts "pts", "pts_groups", "pts_rest"; "groups" / "pts_groups" in the labels' own form: int64, float64 or TEXT),
@@ -491,8 +493,9 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises:
 
 
 def _rankdata(a: _IntP, q: _IntP) raises -> Int:
-    """`prep_rankdata_call`: ONE program; the float64 ranks in a's C order, minted as the RESULT field `ranks` in the
-    door's PACK shape (`_take1`: (rows * cols,) for axis=None or a vector; `_take2`: (rows, cols))."""
+    """`prep_rankdata_call`: ONE program; the ranks in a's C order (float32 for a float32 a, else float64), minted as
+    the RESULT field `ranks` in the door's PACK shape (`_take1`: (rows * cols,) for axis=None or a vector; `_take2`:
+    (rows, cols))."""
     var method: Int
     if q[5] == PREP_FN_RD_AVERAGE:
         method = SP_RD_AVERAGE
@@ -536,26 +539,32 @@ def _rankdata(a: _IntP, q: _IntP) raises -> Int:
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[0]]
     var xo = enc_input(prog, total, 0)
-    var plan = rankdata_stages(prog, xo, nb_rows, nb_cols, by_column, method, policy)
+    # audit w656a: SciPy 1.18's ranks take the input's floating type (scipy/stats/_stats_py.py `_rankdata`: dtype =
+    # xp_result_type(x, force_floating=True)): a float32 `a` (the caller's dtype, ints 12: prep.json's dtype_pack)
+    # answers float32, every other dtype (float64, the integers, bool) float64. Read once per call
+    var wide = q[12] != MEMBER_F32
+    var width = 8 if wide else 4
+    var plan = rankdata_stages(prog, xo, nb_rows, nb_cols, by_column, method, policy, wide)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     if plan.total >= 0:
         var ranked = Int(_I32P(unsafe_from_address=ran.address() + 4 * plan.total)[0])
         if ranked < total:
             raise Error("ValueError: The input contains nan values")
     # PACK: one copy of the ranks into the field's bytes (the door's `_take1` / `_take2` made one Array). Lane w656:
-    # the ranks are float64 (scipy.stats.rankdata's dtype), written by the program as binary64 word pairs, so the
-    # copy is 8 bytes a rank and nothing is converted here (was a 4-byte float32 copy)
-    var data = List[UInt8](unsafe_uninit_length=max(total * 8, 8))  # every rank is copied below (no zero pass)
+    # the program writes the ranks in the answer's dtype (binary64 word pairs, or float32 words), so the copy is
+    # `width` bytes a rank and nothing is converted here
+    var data = List[UInt8](unsafe_uninit_length=max(total * width, 8))  # every rank is copied below (no zero pass)
     if total > 0:
         unsafe_memcpy(dest=data.unsafe_ptr(),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=ran.address() + 4 * plan.out),
-                      count=total * 8)
+                      count=total * width)
     _ = ran^  # read above
+    var dtype = MEMBER_F64 if wide else MEMBER_F32
     var fields = List[ResultArray]()
     if flat or nd == 1:
-        fields.append(ResultArray(String("ranks"), MEMBER_F64, 1, total, 0, data^))
+        fields.append(ResultArray(String("ranks"), dtype, 1, total, 0, data^))
     else:
-        fields.append(ResultArray(String("ranks"), MEMBER_F64, 2, rows, cols, data^))
+        fields.append(ResultArray(String("ranks"), dtype, 2, rows, cols, data^))
     return result_mint(-1, fields^)
 
 

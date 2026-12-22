@@ -2,12 +2,12 @@ diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
 index c161d06b9a..1a2b3c4d5e 100644
 --- a/x_prep/sc_prep.mojo
 +++ b/x_prep/sc_prep.mojo
-@@ -1440,7 +1440,7 @@ def _put_rank(f: FP, o: Int, twice: Int):
- def _put_rank(f: FP, o: Int, twice: Int):
-     """The rank twice / 2 (TWICE >= 1 an exact integer; 0 for NaN, a rank is never 0) as the float64 word pair (low,
-     high) at word `o`: dfrom_int is exact below 2^53 and halving a nonzero double lowers its exponent field by one."""
+@@ -1446,7 +1446,7 @@ def _put_rank(f: FP, o: Int, twice: Int, wide: Int):
+     """The rank twice / 2 (TWICE >= 1 an exact integer; 0 for NaN, a rank is never 0) at word `o`: WIDE nonzero, the
+     float64 word pair (low, high); else one float32 word. dfrom_int is exact below 2^53 and halving a nonzero double
+     lowers its exponent field by one."""
 -    var d = D64_NAN if twice == 0 else dfrom_int(twice) - (UInt64(1) << UInt64(52))
-+    var d = D64_NAN if twice == 0 else dfrom_int(twice)  # SABOTAGE rankdata-half-lost (lane w656): every rank doubled, both columns
++    var d = D64_NAN if twice == 0 else dfrom_int(twice)  # SABOTAGE rankdata-half-lost (lane w656): every rank doubled, both columns, float64 and float32 alike
      var w = f.bitcast[UInt32]()
-     w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-     w.unsafe_store(o + 1, (d >> UInt64(32)).cast[DType.uint32]())
+     if wide != 0:
+         w.unsafe_store(o, (d & UInt64(0xFFFFFFFF)).cast[DType.uint32]())

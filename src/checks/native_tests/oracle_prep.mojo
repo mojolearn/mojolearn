@@ -102,7 +102,7 @@ def _rankdata(c: OracleCase) raises -> List[List[Float64]]:
     var prog = EncProgram(True)
     var xo = enc_input(prog, total, 0)
     var plan = rankdata_stages(prog, xo, rows, cols, c.word("BY_COLUMN", 0) != 0, _rd_method(c.word("METHOD", 0)),
-                               _rd_policy(c.word("POLICY", 0)))
+                               _rd_policy(c.word("POLICY", 0)), True)  # (the float64 ranks: read as pairs below)
     var arena = enc_host_run(prog, owners)
     if plan.total >= 0 and Int(bitcast[DType.int32](arena[plan.total])) < total:
         raise Error(_NAN_REFUSAL)

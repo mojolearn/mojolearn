@@ -2,7 +2,7 @@ diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
 index c161d06b9a..967d38af3e 100644
 --- a/x_prep/sc_prep.mojo
 +++ b/x_prep/sc_prep.mojo
-@@ -1471,6 +1471,9 @@ def sp_rankdata_unit(t: Int, f: FP, q: IP):
+@@ -1481,6 +1481,9 @@ def sp_rankdata_unit(t: Int, f: FP, q: IP):
      var pb = p(q, 4) + 2 * b * nl
      var w = UInt64(_rank_order(v, False)) << 32
      var less = _rank_before(f, kb, -1, 0, pb, nl, UInt64(0), w)
@@ -10,5 +10,5 @@ index c161d06b9a..967d38af3e 100644
 +    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE rankdata-cpu (lane flowsom-1): every rank one too high, the host column only
 +        less += 1
      if method == SP_RD_MIN:
-         _put_rank(f, o, 2 * (less + 1))
+         _put_rank(f, o, 2 * (less + 1), wide)
          return
