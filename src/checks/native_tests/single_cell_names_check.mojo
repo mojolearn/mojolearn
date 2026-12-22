@@ -158,6 +158,31 @@ def test_text_column() raises:
     _ = empty^
 
 
+def test_text_column_thousand() raises:
+    # lane w663 (task L2): 1,000 names "n0" .. "n999" as one column (int64 offsets, the call's pack), found in reverse
+    # order: name k is at position k, so the positions of n999 .. n0 are 999 .. 0 (worked by hand: the index is the
+    # names in order)
+    var index = List[String](capacity=1000)
+    var names = List[String](capacity=1000)
+    for k in range(1000):  # small-loop(a light fixture's 1,000 names)
+        index.append("n" + String(k))
+        names.append("n" + String(999 - k))
+    var ic = _texts(index)
+    var nc = _texts(names)
+    require(ic.count == 1000 and Int(ic.offsets[1000]) == len(ic.bytes),
+            "the packed column's last offset is its byte count")
+    # its bytes: 10 one-digit, 90 two-digit and 900 three-digit numbers, each after an "n"
+    require(len(ic.bytes) == 10 * 2 + 90 * 3 + 900 * 4, "1,000 names' bytes back to back, no separator")
+    var got = name_positions(_keys(ic), _keys(nc), True, 0, 0, False, String("unused {first}"))
+    var ok = len(got) == 1000
+    for k in range(len(got)):  # small-loop(the 1,000 positions)
+        if got[k] != Int64(999 - k):
+            ok = False
+    require(ok, "the positions of n999 .. n0 are 999 .. 0")
+    _ = ic^
+    _ = nc^
+
+
 def test_intersect_names() raises:
     var names: List[String] = [String("c1"), String("c2"), String("c3"), String("c1"), String("c3"), String("c1"),
                                String("c9"), String("c1"), String("c3"), String("c2")]
