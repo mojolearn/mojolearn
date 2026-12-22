@@ -2772,7 +2772,8 @@ def test_pharmadev_exports_its_four_functions():
 def test_a_schedules_call_forms_are_pythons():
     # (old test_boundary_signatures.py test_a_schedules_keyword_and_arity_forms_are_pythons: the arity refusals are
     # Python's own, raised before any call; lr_at(t=5) and lr_at(5) are one binding of `t`)
-    schedule = ml.WarmupCosineLR(3e-4, warmup_steps=50, total_steps=900, min_lr=3e-5)
+    # (lane w662: a schedule takes its optimizer first, as torch's; the peak is the optimizer's lr)
+    schedule = ml.WarmupCosineLR(ml.SGD(lr=3e-4), warmup_steps=50, total_steps=900, min_lr=3e-5)
     p = inspect.signature(ml.WarmupCosineLR.lr_at).parameters
     assert list(p) == ["self", "t"] and p["t"].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
     with pytest.raises(TypeError, match="unexpected keyword argument 'step'"):
@@ -2788,10 +2789,13 @@ def test_a_schedules_call_forms_are_pythons():
 def test_an_edited_schedule_setting_is_set_params_of_it():
     # (old test_boundary_signatures.py test_an_edited_schedule_setting_is_used_by_the_next_call: the next rate is the
     # core's, member_cases_w260.json schedule_edited_*; here the assignment reaches the core as set_params)
-    schedule = ml.ConstantWithWarmupLR(1e-3, warmup_steps=10)  # lane w655 (task O): renamed from ConstantLR
-    schedule.peak_lr = 2e-3
-    assert last_call().startswith("set_params") and "number=0.002" in line(last_call(), "value peak_lr")
-    step = ml.StepLR(0.1, 70, 0.5)
+    # (lane w655 (task O): renamed from ConstantLR; lane w662: over its optimizer, as torch's: the peak is the
+    # optimizer's lr, and the schedule's own setting edited here is warmup_steps)
+    opt = ml.SGD(lr=1e-3)
+    schedule = ml.ConstantWithWarmupLR(opt, warmup_steps=10)
+    schedule.warmup_steps = 20
+    assert last_call().startswith("set_params") and "integer=20" in line(last_call(), "value warmup_steps")
+    step = ml.StepLR(opt, 70, 0.5)
     step.gamma = 0.25
     assert last_call().startswith("set_params") and "number=0.25" in line(last_call(), "value gamma")
 

@@ -27728,3 +27728,51 @@ each marker now live. Nothing here was deleted or rewritten.
   sequence/opt_resident.mojo, sequence/opt_entry_abi.mojo / _host.mojo / _device.mojo.
 - Bits: unchanged (the same negation, `-(+0.0)` is `-0.0`, now in the kernel). Recoverable at: lane/w647-nn-join
   28d3b25059. No patch: not an experiment.
+
+## The optimizers' lr_schedule option (2026-12-23, lane w662, PyTorch alignment task O)
+
+- What it was: a second way to attach a schedule: `SGD(..., lr_schedule=StepLR(base_lr, ...))` / `Adam(...,
+  lr_schedule=...)` at construction and `opt.lr_schedule = schedule` (`set_lr_schedule`, query 13) on every
+  optimizer, the `lr_schedule` attribute (block FAMILY + 12): the optimizer read the schedule's spec once and evaluated
+  its rate at every step itself (training/optim_member.mojo `has_sched`, `sched`, `sched_door`, `lr_word`; the torch
+  trio through `PublicStep.has_sched`, the sequence optimizers in `_seq_step`), with the optimizer-schedule device rule
+  beside it (`_schedule_device_agrees`, `optim_member_device_set`, core/member_host_door.mojo `_optim_device_word`,
+  core/seam_nn_optim.mojo and its split form, capi `_optim_schedule_device` / `_optim_call_schedule_device`,
+  core/meta_nested_device.mojo `optim_schedule_device_mismatch` / `optim_schedule_device_check`). It was also the
+  import cycle between the two members (optim_member imported schedule_member).
+- Now: PyTorch's one form: `scheduler = StepLR(optimizer, step_size, gamma=0.1)`; `optimizer.step(); scheduler.step()`.
+  The schedule holds its optimizer and writes each group's rate (and with cycle_momentum its momentum) through
+  training/optim_rates.mojo, a leaf both members import (the optimizer answers it with its one setter of a group's
+  rate, `_group_lr_set`, which `opt.lr = x` calls too). A keyword `lr_schedule=` is refused as unknown.
+- Where: core/schema/nn_optim.json (the SGD / Adam parameters, the four setters, ten attributes); training/
+  optim_member.mojo (inline TOMBSTONE lines at Q_SET_SCHEDULE, B_SCHEDULE, the slot fields, `_schedule_device_agrees`);
+  training/schedule_member.mojo (`nn2b_schedule_spec`, `nn2b_schedule_door_kind`, `schedule_door_kind`); the files of
+  the device rule above (inline TOMBSTONE lines); training/optimizer_config.mojo (the dead set_params key list).
+- Bits: the scheduled optimizer verify tests (G1 identity.optim-sgd / optim-adam-clip, G6a identity.sequence-*.scheduled)
+  now make the optimizer, the schedule over it and step both: the rate of step 1 is the one the option gave; from step
+  2 on StepLR's rate is the fit's body (`epoch_lr`, float32 of the float32 base times gamma ** k) where the option took
+  lr_table's exact value: bits change for the step_size=1 lanes. Recoverable at: lane/w647-nn-join 39dcd3ae75. No
+  patch: not an experiment.
+
+## The schedules' own base rates, config() and from_config (2026-12-23, lane w662, PyTorch alignment task O)
+
+- What they were: `StepLR(base_lr, ...)`, `ExponentialLR(base_lr, gamma)`, the warmup schedules' `peak_lr`
+  (`ConstantWithWarmupLR(peak_lr, warmup_steps)`, `WarmupLinearLR(peak_lr, ...)`, `WarmupCosineLR(peak_lr, ...)`):
+  each schedule named its own rate; their `device` keyword; `config()` (query 4: the warmup three's settings dict) and
+  the named constructors `ConstantWithWarmupLR.from_config(cfg)`, `WarmupLinearLR.from_config`,
+  `WarmupCosineLR.from_config` (training/schedule_schema.mojo `schedule_from_config_hook`,
+  `schedule_config_device_put`; core/member_state_ops.mojo `_schedule_from_config`; core/schedule_words.mojo
+  `optimizer_schedule_config_kind`; training/optimizer_schedule_plan.mojo `optimizer_schedule_config_name`; the native
+  test nn_gaps2_check case 5 and optim_member_check test_from_config_words with their fault arm
+  nn2b2_from_config_peak.patch).
+- Now: every schedule takes its optimizer first (`StepLR(optimizer, step_size, gamma=0.1, last_epoch=-1)`, torch's
+  signatures; OneCycleLR's max_lr and CyclicLR's base_lr / max_lr stay, as torch's do): the base rate is each group's
+  initial_lr, as torch's; `state_dict()` / `load_state_dict()` carry a schedule's state, as torch's (config()'s
+  round trip).
+- Where: core/schema/nn_schedule.json; training/schedule_member.mojo (inline TOMBSTONE at query 4); the files above
+  (deleted or inline TOMBSTONE lines); core/schema/table_order.txt (the three constructors' rows out of the base, 467
+  -> 464).
+- Bits: the schedules' lr_values / lr_at of StepLR and ExponentialLR are the fit's body (bits change); OneCycleLR's are
+  the fit's spec with max_lr rounded to float32 first (bits change where max_lr is not a float32); WarmupCosineLR's
+  min_lr is no longer rounded to float32 (bits change where it is not one). Recoverable at: lane/w647-nn-join
+  39dcd3ae75. No patch: not an experiment.
