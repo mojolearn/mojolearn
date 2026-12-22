@@ -1769,13 +1769,14 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
     mo_stride: Int = 0,
     mo_codes: Int = 0,
     mo_scales: List[Float32] = List[Float32](),
-    mono: List[Int32] = List[Int32](),
+    mono_cst: Int = 0,
     mono_lower: Float32 = Float32(0),
     mono_upper: Float32 = Float32(0),
     mono_out: Int = 0,
 ) raises -> HostSplit:
     """MONO (lane w652, selected once per fit by `rf_host_fit`): the device's `find_best_splits_mono_kernel` and
-    its fold restated: on a column whose constraint `mono[col]` is +1 / -1 every admitted candidate is then tested
+    its fold restated: on a column whose constraint (the Int32 word at `mono_cst`, the fit's n_cols words; scalar
+    defaults, so an unconstrained call materializes no list) is +1 / -1 every admitted candidate is then tested
     against the constraint and the node's bounds [`mono_lower`, `mono_upper`] (`mono_split_ok`); each column's
     winner's children values (`_host_mono_values` at its bin) ride the slot's `update`, and the node's are written to
     the two Float32 words at `mono_out` (zeros when no split). MONO False: every statement it ran.
@@ -1814,7 +1815,7 @@ def _node_best_split[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False
         var col = bijection.at(sample_offset + c)
         var col_cst = Int32(0)  # (lane w652) MONO: this column's constraint (0: free; read once a column)
         comptime if MONO:
-            col_cst = mono[col]
+            col_cst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=mono_cst)[col]
         var nb = Int(q.n_bins[col])
         var col_q = col * max_n_bins
         var planes = n_classes if classification else 1
@@ -2632,7 +2633,7 @@ def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False, MONO: Bool = False](
                         classification, n_classes, n_rows, n_cols, p.max_n_bins,
                         p, criterion, label_scale, tree_id, k, sample_offset,
                         weights, wscale, min_weight_leaf, mo_outputs, mo_stride, mo_codes, mo_scales,
-                        mono, t_lo[node], t_hi[node], Int(mono_vals.unsafe_ptr()),
+                        Int(mono.unsafe_ptr()), t_lo[node], t_hi[node], Int(mono_vals.unsafe_ptr()),
                     )
                 else:
                     s = _node_best_split[MULTI, MREG](
