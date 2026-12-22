@@ -8,7 +8,7 @@
       "doc": "Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.",
       "signature": ["M", "n_components", "*", "n_oversamples", "n_iter", "power_iteration_normalizer", "transpose", "flip_sign", "random_state", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 4, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 24, "floats": 2},
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 4, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
       "entry_result": true,
       "dims": {"m": {"int": 2}, "n": {"int": 3}},
       "arrays": [
@@ -38,7 +38,7 @@
       "doc": "Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.",
       "signature": ["X", "dictionary", "*", "gram", "cov", "algorithm", "n_nonzero_coefs", "alpha", "copy_cov", "init", "max_iter", "n_jobs", "check_input", "verbose", "positive", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 5, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 24, "floats": 2},
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 5, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
       "dims": {"n": {"int": 2}, "f": {"int": 3}, "kc": {"int": 4}, "g": {"int": 5}, "ni": {"int": 6}, "ki": {"int": 7}},
       "arrays": [
         {"name": "init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[ni,ki]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn: init must be 2-D, got {got}-D shape {got_shape}", "dtype_text": "TypeError: mojolearn: init has a non-numeric dtype", "finite_text": "ValueError: init: input must be finite; NaN/inf are unsupported", "doc": "Starting code for 'lasso_cd', (n_samples, n_components)."},

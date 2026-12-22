@@ -536,7 +536,7 @@ def _lu_solve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     it concurrently: the result store's contract)."""
     var trans = f[0]
     if not (trans == 0.0 or trans == 1.0 or trans == 2.0):
-        raise Error("trans must be 0, 1 or 2")
+        raise Error("ValueError: trans must be 0, 1 or 2")
     var transposed = trans != 0.0
     var by_handle = q[_I_P1] != 0
     var by_arrays = a[_A_IN0] != 0 or a[_A_IN1] != 0 or a[_A_PAIR_A] != 0 or q[_I_P2] != DECOMP_FN_PAIR_PLAIN
