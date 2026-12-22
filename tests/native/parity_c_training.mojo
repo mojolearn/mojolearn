@@ -70,9 +70,9 @@ def _labels3(n: Int) -> List[Int32]:
 def _mlp(hidden: Int, output_width: Int) raises -> Int:
     """Sequential().linear(hidden).tanh().linear(output_width)."""
     var m = seq_new(List[Int]())
-    add_ok(m, "linear", kw_int("units", hidden))
+    add_ok(m, "linear", kw_int("out_features",hidden))
     add0(m, "tanh")
-    add_ok(m, "linear", kw_int("units", output_width))
+    add_ok(m, "linear", kw_int("out_features",output_width))
     return m
 
 
@@ -180,7 +180,7 @@ def check_loss_fits_and_refusals() raises:
         refused_with(said, words[c], "loss refusal " + String(c))
     var sm = seq_new(List[Int]())
     try:
-        add_ok(sm, "linear", kw_int("units", 3))
+        add_ok(sm, "linear", kw_int("out_features",3))
         add0(sm, "softmax")
         compile_ok(sm, "nll", "adam", 0.001)
         var block = Block()
@@ -290,9 +290,9 @@ def check_loss2() raises:
     var nm = seq_new(List[Int]())
     var path = scratch_path("loss2.ckpt")
     try:
-        add_ok(nm, "linear", kw_int("units", 8))
+        add_ok(nm, "linear", kw_int("out_features",8))
         add0(nm, "tanh")
-        add_ok(nm, "linear", kw_int("units", 3))
+        add_ok(nm, "linear", kw_int("out_features",3))
         add_ok(nm, "log_softmax", Kw())
         accepted(compile_refusal(nm, nk), "nll with ignore_index=9")
         _fit_cls(nm, 96, y9, 1, 32, 0)
@@ -623,7 +623,7 @@ def check_optim_fits() raises:
         c.put_int("kernel_size", 1)
         add_ok(af, "conv2d", c)
         add0(af, "flatten")
-        add_ok(af, "linear", kw_int("units", 1))
+        add_ok(af, "linear", kw_int("out_features",1))
         accepted(compile_refusal(af, _opt("adafactor")), "compile(adafactor)")
         refused_with(fit_y_refusal(af, List[Float32](length=18, fill=Float32(1)), 2, 9, 1,
                                    List[Float32](length=2, fill=Float32(0)), 1),
@@ -677,9 +677,9 @@ def check_optim_fits() raises:
 def _step_model(loss: String, output_width: Int, optimizer: String) raises -> Int:
     """test_sequential_train_step_boundary `_model`: linear(8).relu().linear(output_width), lr 0.01."""
     var m = seq_new(List[Int]())
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "relu")
-    add_ok(m, "linear", kw_int("units", output_width))
+    add_ok(m, "linear", kw_int("out_features",output_width))
     compile_ok(m, loss, optimizer, 0.01)
     return m
 
@@ -755,7 +755,7 @@ def check_train_step() raises:
         pb_free(c)
     var nc = seq_new(List[Int]())
     try:
-        add_ok(nc, "linear", kw_int("units", 1))
+        add_ok(nc, "linear", kw_int("out_features",1))
         refused_with(step_refusal(nc, "train_step", x, xs, y, List[Int](), ys, 0), "compile", "train_step before compile")
     finally:
         pb_free(nc)
@@ -952,7 +952,7 @@ def check_train_steps() raises:
         pb_free(fresh)
     var nc = seq_new(List[Int]())
     try:
-        add_ok(nc, "linear", kw_int("units", 1))
+        add_ok(nc, "linear", kw_int("out_features",1))
         refused_with(step_refusal(nc, "train_steps", x, xs, y, List[Int](), ys, 0), "compile", "before compile")
     finally:
         pb_free(nc)
@@ -1005,7 +1005,7 @@ def check_ctc_round_trip() raises:
     var mlx = scratch_path("ctc.mlx")
     try:
         add_ok(m, "gru", kw_int("hidden_size", 8))
-        add_ok(m, "linear", kw_int("units", 4))
+        add_ok(m, "linear", kw_int("out_features",4))
         add_ok(m, "log_softmax", Kw())
         var ck = _loss_kw("ctc", "adam", 0.01)
         ck.put_int("blank", 0)

@@ -25,7 +25,7 @@ Light: fixtures of at most 16 rows of 8 x 8 images; serial.
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, has_words, shown, f64s
 from native.parity_c_common import (
-    Block, seq_new, add_ok, add0, compile_ok, compile_refusal, layers_of, names_are, state_dict, load_state,
+    Block, seq_new, add_ok, add0, compile_ok, configure_refusal, layers_of, names_are, state_dict, load_state,
     params_of, predict, fit_y, pc_fit, pc_fit_refusal, pc_call, pc_call_refusal, kw_int, kw_float, kw_text,
     kw_bool, put_ints, ints1, ints2, ints3, ints4, refused_with, accepted, all_finite, same64, scratch_path, drop_file,
     save_checkpoint, export_model, from_checkpoint, load_model, grid, field_values, predict_field,
@@ -221,16 +221,18 @@ def check_unet_fits() raises:
         if c == 1 or c == 2:
             h = seq_new(ints3(1, 4, 4))
             add0(h, "flatten")
-            add_ok(h, "linear", kw_int("units", 32))
+            add_ok(h, "linear", kw_int("out_features", 32))
             if c == 2:
                 add0(h, "softmax")
         else:
             h = _conv_head(2)
         try:
-            var ck = kw_text("loss", "dice")
+            # lane w655 (task O): configure's object form (the loss's reduction is the loss object's; Adam the
+            # optimizer the old compile(loss=...) defaulted to)
+            var lk = Kw()
             if c == 3:
-                ck.put_text("reduction", "batchmean")
-            var said = compile_refusal(h, ck)
+                lk.put_text("reduction", "batchmean")
+            var said = configure_refusal(h, String("dice"), lk, String("adam"), kw_float("lr", 0.001), Kw())
             if said.byte_length() == 0:
                 var block = Block()
                 if c == 0:
@@ -248,7 +250,7 @@ def check_unet_fits() raises:
             pb_free(h)
     var lin = seq_new(ints2(3, 5))
     try:
-        add_ok(lin, "linear", kw_int("units", 4))
+        add_ok(lin, "linear", kw_int("out_features",4))
         compile_ok(lin, "mse", "adam", 0.001)
         var block = Block()
         refused_with(pc_fit_refusal(lin, List[Float32](length=30, fill=Float32(0)), 2, 15, 1,
@@ -373,7 +375,7 @@ def _regressor(lr: Float64) raises -> Int:
     add_ok(m, "leaky_relu", Kw())
     add_ok(m, "avg_pool1d", kw_int("kernel_size", 2))
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     compile_ok(m, "mse", "sgd", lr)
     _fit_seg(m, grid(256, 7, 13, 8), 16, 16, _line(16), 1, 1, 16, 0)
     return m
@@ -441,9 +443,9 @@ def check_float16() raises:
     var xc = grid(96, 5, 11, 8)
     var c = seq_new(ints1(6))
     try:
-        add_ok(c, "linear", kw_int("units", 8))
+        add_ok(c, "linear", kw_int("out_features",8))
         add0(c, "relu")
-        add_ok(c, "linear", kw_int("units", 3))
+        add_ok(c, "linear", kw_int("out_features",3))
         compile_ok(c, "cross_entropy", "sgd", 0.05)
         var labels = List[Int32](length=16, fill=Int32(0))
         for i in range(16):  # small-loop(fixture)
@@ -467,9 +469,9 @@ def check_float16() raises:
         pb_free(c)
     var bce = seq_new(ints1(6))
     try:
-        add_ok(bce, "linear", kw_int("units", 8))
+        add_ok(bce, "linear", kw_int("out_features",8))
         add0(bce, "relu")
-        add_ok(bce, "linear", kw_int("units", 1))
+        add_ok(bce, "linear", kw_int("out_features",1))
         compile_ok(bce, "bce_with_logits", "sgd", 0.05)
         var labels = List[Int32](length=16, fill=Int32(0))
         for i in range(16):  # small-loop(fixture)
@@ -522,10 +524,10 @@ def check_float16() raises:
         pb_free(net)
     var rms = seq_new(ints2(8, 4))
     try:
-        add_ok(rms, "linear", kw_int("units", 4))
+        add_ok(rms, "linear", kw_int("out_features",4))
         add_ok(rms, "rms_norm", Kw())
         add0(rms, "flatten")
-        add_ok(rms, "linear", kw_int("units", 1))
+        add_ok(rms, "linear", kw_int("out_features",1))
         compile_ok(rms, "mse", "sgd", 0.01)
         var xr = grid(256, 7, 13, 8)
         _fit_seg(rms, xr, 8, 32, List[Float32](length=8, fill=Float32(0)), 1, 1, 8, 0)
@@ -536,7 +538,7 @@ def check_float16() raises:
         pb_free(rms)
     var unfit = seq_new(ints1(4))
     try:
-        add_ok(unfit, "linear", kw_int("units", 1))
+        add_ok(unfit, "linear", kw_int("out_features",1))
         refused_with(_pred_refusal(unfit, "predict", List[Float32](length=8, fill=Float32(0)), 2, 4, String("float16")),
                      "fit", "an unfitted model in float16")
     finally:

@@ -554,9 +554,9 @@ def check_training_groups() raises:
 def _seq_model() raises -> Int:
     """Sequential().linear(8).tanh().linear(1) (test_nn_pgseq_boundary `_model`)."""
     var m = seq_new(List[Int]())
-    add_ok(m, "linear", kw_int("units", 8))
+    add_ok(m, "linear", kw_int("out_features",8))
     add0(m, "tanh")
-    add_ok(m, "linear", kw_int("units", 1))
+    add_ok(m, "linear", kw_int("out_features",1))
     return m
 
 

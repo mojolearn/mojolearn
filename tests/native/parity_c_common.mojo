@@ -733,7 +733,19 @@ def compile_refusal(handle: Int, kw: Kw) raises -> String:
 
 
 def _loss_class(loss: String) raises -> String:
-    """The loss class of an old loss name (lane w650, S6: configure takes a loss object of mojolearn.nn)."""
+    """The loss class of an old loss name (lane w650, S6: configure takes a loss object of mojolearn.nn); a class name
+    (ending in Loss) is itself (lane w655)."""
+    if loss.endswith("Loss"):
+        return loss.copy()
+    # lane w655 (task O): the rest of the old names (tools/ops/once/configure_objects_rewrite.py LOSSES)
+    var names: List[String] = ["l1", "smooth_l1", "huber", "bce", "soft_margin", "multilabel_soft_margin", "kl_div",
+                               "ctc", "poisson_nll", "hinge_embedding", "multi_margin"]
+    var classes: List[String] = ["L1Loss", "SmoothL1Loss", "HuberLoss", "BCELoss", "SoftMarginLoss",
+                                 "MultiLabelSoftMarginLoss", "KLDivLoss", "CTCLoss", "PoissonNLLLoss",
+                                 "HingeEmbeddingLoss", "MultiMarginLoss"]
+    for i in range(len(names)):  # small-loop(eleven names)
+        if loss == names[i]:
+            return classes[i].copy()
     if loss == "mse":
         return String("MSELoss")
     if loss == "cross_entropy":
@@ -756,9 +768,79 @@ def _optimizer_class(optimizer: String) raises -> String:
         return String("Adam")
     if optimizer == "adamw":
         return String("AdamW")
-    if optimizer == "sgd":
-        return String("SGD")
+    if optimizer == "sgd" or optimizer == "momentum":
+        return String("SGD")  # (lane w655: 'momentum' is SGD with momentum, 0.9 unless given: `configure_refusal`)
+    # lane w655 (task O): the other optimizers the old compile(optimizer=...) named, for `configure_refusal`
+    var names: List[String] = ["rmsprop", "adagrad", "lamb", "adafactor", "adamax", "nadam", "radam", "adadelta",
+                               "lion"]
+    var classes: List[String] = ["RMSprop", "Adagrad", "LAMB", "Adafactor", "Adamax", "NAdam", "RAdam", "Adadelta",
+                                 "Lion"]
+    for i in range(len(names)):  # small-loop(nine names)
+        if optimizer == names[i]:
+            return classes[i].copy()
     raise Error("parity_c_common: no optimizer class for '" + optimizer + "'")
+
+
+def configure_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: String, opt_kw: Kw, extra: Kw) raises -> String:
+    """`configure_sched_refusal` with no scheduler."""
+    return configure_sched_refusal(handle, loss, loss_kw, optimizer, opt_kw, String(""), Kw(), extra)
+
+
+def configure_sched_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: String, opt_kw: Kw, schedule: String,
+                            sched_kw: Kw, extra: Kw) raises -> String:
+    """configure(<loss class `loss`>(**loss_kw), <optimizer class of `optimizer`>(**opt_kw), <schedule class
+    `schedule`>(**sched_kw) or none for "", **extra): the refusal words, "" when the model was configured (lane w655,
+    task O: the object form of every old compile(loss=..., optimizer=..., lr=..., schedule=..., <option>=...) call of
+    the parity_c_* checks; `loss` and `schedule` are class names or the old loss names `_loss_class` maps; the loss's
+    own options, such as reduction, go to the loss object, lr to the optimizer object, a schedule's to the schedule
+    object, configure's own keywords in `extra`). The objects are freed after the call (configure reads their words
+    once). AdamW gets weight_decay=0.0 unless `opt_kw` gives it, as `compile_ok`; 'momentum' is SGD with momentum
+    0.9 unless given, the old compile's default."""
+    var loss_handle = 0
+    try:
+        loss_handle = pb_new(_loss_class(loss), loss_kw)
+    except error:
+        return String(error)  # the loss object's own refusal (its options are its constructor's now)
+    var okw = opt_kw.copy()
+    var wd_given = False
+    var momentum_given = False
+    for i in range(len(okw.keys)):  # small-loop(a few keywords)
+        if okw.keys[i] == "weight_decay":
+            wd_given = True
+        elif okw.keys[i] == "momentum":
+            momentum_given = True
+    if optimizer == "adamw" and not wd_given:
+        okw.put_float("weight_decay", 0.0)
+    if optimizer == "momentum" and not momentum_given:
+        okw.put_float("momentum", 0.9)  # the old compile(optimizer='momentum') default
+    var opt_handle = 0
+    try:
+        opt_handle = pb_new(_optimizer_class(optimizer), okw)
+    except error:
+        pb_free(loss_handle)
+        return String(error)
+    var sched_handle = 0
+    if schedule.byte_length() > 0:
+        try:
+            sched_handle = pb_new(schedule, sched_kw)
+        except error:
+            pb_free(opt_handle)
+            pb_free(loss_handle)
+            return String(error)
+    var kw = Kw()
+    put_handle(kw, "loss", loss_handle)
+    put_handle(kw, "optimizer", opt_handle)
+    if sched_handle != 0:
+        put_handle(kw, "scheduler", sched_handle)
+    for i in range(len(extra.keys)):  # small-loop(configure's own keywords)
+        kw.keys.append(extra.keys[i])
+        kw.values.append(extra.values[i].copy())
+    var said = compile_refusal(handle, kw)
+    if sched_handle != 0:
+        pb_free(sched_handle)
+    pb_free(opt_handle)
+    pb_free(loss_handle)
+    return said
 
 
 def compile_ok(handle: Int, loss: String, optimizer: String, lr: Float64) raises:

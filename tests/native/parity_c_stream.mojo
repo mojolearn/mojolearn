@@ -32,7 +32,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_attr, f64s, _adopt, _give_back
 from native.parity_c_common import (
     Block, pc_call, field_at, put_handle, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, ints3, refused_with,
-    accepted, attr_or_empty, all_finite, same64, seq_new, add_ok, add0, compile_refusal, save_checkpoint,
+    accepted, attr_or_empty, all_finite, same64, seq_new, add_ok, add0, compile_ok, configure_refusal, save_checkpoint,
     from_checkpoint, scratch_path, drop_file, predict_lengths, pc_fit_refusal,
 )
 from native.parity_c_common2 import (
@@ -140,18 +140,14 @@ def _source_int(root: String, name: String) raises -> Int:
 
 
 def _regressor(width: Int) raises -> Int:
-    """Sequential().gru(3, output='final').flatten().linear(width).compile(loss='mse', optimizer='adam', lr=0.05)."""
+    """Sequential().gru(3, output='final').flatten().linear(width).configure(nn.MSELoss(), optim.Adam(lr=0.05))."""
     var m = seq_new(List[Int]())
     var g = kw_int("hidden_size", 3)
     g.put_text("output", "final")
     add_ok(m, "gru", g)
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", width))
-    var c = kw_text("loss", "mse")
-    c.put_text("optimizer", "adam")
-    c.put_float("lr", 0.05)
-    var said = compile_refusal(m, c)
-    require(said.byte_length() == 0, "compile refused: " + said)
+    add_ok(m, "linear", kw_int("out_features",width))
+    compile_ok(m, "mse", "adam", 0.05)  # lane w655 (task O): configure(nn.MSELoss(), optim.Adam(lr=0.05))
     return m
 
 
@@ -161,14 +157,10 @@ def _classifier(loss: String, log_softmax: Bool) raises -> Int:
     g.put_text("output", "final")
     add_ok(m, "gru", g)
     add0(m, "flatten")
-    add_ok(m, "linear", kw_int("units", 3))
+    add_ok(m, "linear", kw_int("out_features",3))
     if log_softmax:
         add0(m, "log_softmax")
-    var c = kw_text("loss", loss)
-    c.put_text("optimizer", "adam")
-    c.put_float("lr", 0.05)
-    var said = compile_refusal(m, c)
-    require(said.byte_length() == 0, "compile refused: " + said)
+    compile_ok(m, loss, "adam", 0.05)  # lane w655 (task O): configure(<loss object>, optim.Adam(lr=0.05))
     return m
 
 
@@ -392,12 +384,10 @@ def check_sequential_refusals() raises:
         g.put_text("output", "final")
         add_ok(e, "gru", g)
         add0(e, "flatten")
-        add_ok(e, "linear", kw_int("units", 1))
-        var c = kw_text("loss", "mse")
-        c.put_text("optimizer", "adam")
-        c.put_float("lr", 0.05)
-        c.put_int("n_iter_no_change", 2)
-        accepted(compile_refusal(e, c), "compile(n_iter_no_change=2)")
+        add_ok(e, "linear", kw_int("out_features",1))
+        # lane w655 (task O): configure(nn.MSELoss(), optim.Adam(lr=0.05), n_iter_no_change=2)
+        accepted(configure_refusal(e, String("mse"), Kw(), String("adam"), kw_float("lr", 0.05),
+                                   kw_int("n_iter_no_change", 2)), "configure(n_iter_no_change=2)")
         var b6 = Block()
         refused_with(_fit_refusal(e, src, _epochs(2), b6), "monitors validation_data", "n_iter_no_change, no validation")
     finally:
