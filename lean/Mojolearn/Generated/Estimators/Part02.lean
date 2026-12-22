@@ -150,7 +150,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
@@ -313,7 +313,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state, and oob_score=True scores every tree. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. Served for a fit on one output and, for a regressor, with criterion='squared_error'. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
@@ -2159,7 +2159,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble: a fit grows n_estimators - len(estimators_) new trees and keeps the fitted ones; otherwise, or before the first fit, fit a whole new forest. Each tree's draws come from random_state and the tree's index, so a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. A smaller n_estimators raises ValueError and an unchanged one warns and fits no tree, as in scikit-learn; a refit on data with another number of features, classes or outputs raises ValueError, and oob_score=True while adding trees raises NotImplementedError. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
@@ -2330,7 +2330,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Only False is accepted. Default: `false`. -/
+  /-- When True, reuse the solution of the previous call to fit and add more estimators to the ensemble, as on `RandomForestClassifier`: a forest grown to n_estimators trees by warm fits holds the same trees as one fitted cold with that n_estimators and the same random_state. Default: `false`. -/
   warmStart : Arg := .unset
   /-- Complexity parameter of minimal cost-complexity pruning, applied to each tree after it is grown, as on `RandomForestClassifier`. 0.0 prunes nothing. Served with criterion='squared_error' on one output; oob_score=True with ccp_alpha > 0 is refused. Default: `0.0`. -/
   ccpAlpha : Arg := .unset

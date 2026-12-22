@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 467
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 856522157365999949LL
+#define MOJOLEARN_SCHEMA_HASH 1074042588383808955LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -47,6 +47,8 @@
 #define MOJOLEARN_NOTICE_FUNC_INVERSE 29
 #define MOJOLEARN_NOTICE_SELF_NO_UNLABELED 30
 #define MOJOLEARN_NOTICE_SELF_K_BEST 31
+#define MOJOLEARN_NOTICE_WARM_BALANCED 33
+#define MOJOLEARN_NOTICE_WARM_NO_TREES 32
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
 #define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2
 #define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3
@@ -3417,7 +3419,7 @@
  *   min_weight_fraction_leaf   number                 construct default 0.0
  *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
- *   warm_start                 refuse_unless_default  construct default false
+ *   warm_start                 truthy                 construct default false
  *   ccp_alpha                  number                 construct default 0.0
  *   class_weight               enum                   construct default null
  *   monotonic_cst              int_list               construct default null
@@ -3484,7 +3486,7 @@
  *   min_weight_fraction_leaf   number                 construct default 0.0
  *   max_leaf_nodes             number                 fit_xy    default null
  *   oob_score                  truthy                 construct default false
- *   warm_start                 refuse_unless_default  construct default false
+ *   warm_start                 truthy                 construct default false
  *   ccp_alpha                  number                 construct default 0.0
  *   monotonic_cst              int_list               construct default null
  *   n_jobs                     ignored                construct default null
@@ -12806,7 +12808,7 @@
  *   sparse_output              ignored                fit       default false
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default 0
- *   warm_start                 refuse_unless_default  fit       default false
+ *   warm_start                 truthy                 fit       default false
  *   random_state               number                 fit       default null
  *   numeric_mode               mode                   fit_xy    default null
  *   n_estimators               number                 fit_x     default 100
