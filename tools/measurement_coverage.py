@@ -463,6 +463,8 @@ NOT_MEASURED = (
     ("mojolearn.linear_model.lasso_path", "the warm-started coordinate-descent path LassoCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.linear_model.enet_path", "the warm-started coordinate-descent path ElasticNetCV runs on each fold (x_linear/cd.mojo), timed by its lane"),
     ("mojolearn.isotonic.isotonic_regression", "scikit-learn's function form of IsotonicRegression: one run of that estimator's body, timed by its lane"),
+    # lane w641 (SciPy alignment, T1): SciPy's name for the same body
+    ("mojolearn.optimize.isotonic_regression", "SciPy's function form (scipy.optimize.isotonic_regression) on IsotonicRegression's body, timed by that estimator's lane"),
     ("mojolearn.isotonic.check_increasing", "the exact Spearman sign and rank sums IsotonicRegression(increasing='auto') takes (one radix sort and block folds); a bool, no peer races it"),
     ("mojolearn.svm.l1_min_c", "a closed-form bound: one coded X'y pass (x_linear/path_sums.mojo), the decision's row cost; a scalar, no array result to race"),
     ("mojolearn.LarsCV", "a composition of timed bodies: one Lars path per split and the refit (Lars' lane), the residue sums of each step (x_linear/path_sums.mojo: the linear decision every regressor lane times)"),
@@ -636,7 +638,7 @@ API_NOT_MEASURED = (
     ("mojolearn.lowbit.Int8Weight", "a weight wrapper record (checks and fields); no compute"),
     ("mojolearn.lowbit.format_of", "a getter of a weight dict's stored format; no array compute"),
     ("mojolearn.lowbit.is_packed", "a dtype check of one value; no compute"),
-    ("mojolearn.*.has_*", "a capability getter; no compute"),
+    # (the "mojolearn.*.has_*" row left with linalg.has_bf16, lane w641: it is linalg.profile().has_bf16 now)
     ("mojolearn.ops.BatchSource.seal", "writes the content digests of a shard directory's index once (disk-bound "
                                        "setup of a training position); no model compute"),
     ("mojolearn.ops.gradcheck", "checks a custom op's backward against finite differences: a testing tool, never "
