@@ -988,7 +988,10 @@ def _density_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != want:
                 raise Error("member ABI: a KernelDensity member takes four parameter words (kind, bandwidth,"
                     + " kernel, metric), and a name's byte words after them when its code is -1")
-            if not (words[1] > 0.0):
+            # (lane w695) -1 'scott' and -2 'silverman' are the rules the fit resolves (`_kde_bandwidth_resolve`, served
+            # since 9a24b56d18, which left this check refusing them: the first verify run, local-units-r9,
+            # identity.kde-linear-cosine refused "bandwidth must be positive, got -1.0"); any other value is a width
+            if not (words[1] > 0.0 or words[1] == -1.0 or words[1] == -2.0):
                 raise Error("ValueError: bandwidth must be positive, got " + String(words[1]))
         elif kind == _KIND_DBSCAN:
             if call[].param_count != 7 and call[].param_count != 8:

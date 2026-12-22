@@ -25,11 +25,9 @@ comptime KDE_DEFAULT_LEAF_SIZE = 40
 # ------------------------------------------------------------ _validate_params
 
 
-def kde_refuse_bandwidth_name(name: String) raises:
-    raise Error("NotImplementedError: mojolearn KernelDensity: bandwidth='" + name
-                + "' is refused; compute "
-                + "the rule on the host and pass the float (sklearn's scott is "
-                + "n ** (-1/(d+4)), silverman is (n (d+2) / 4) ** (-1/(d+4)))")
+# (lane w695) `kde_refuse_bandwidth_name` (the 'scott' / 'silverman' refusal) deleted: KernelDensity serves both rules
+# since 9a24b56d18 (dbscan/density_member.mojo `_kde_bandwidth_resolve`); only a native check called it (recoverable
+# at this commit's parent).
 
 
 def kde_bandwidth_positive(bandwidth: Float64) -> Bool:
