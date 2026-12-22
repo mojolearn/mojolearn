@@ -2943,8 +2943,16 @@ def _function_candidates(world, f, entry, member_found, defaults):
     if entry is not None:
         sources += [({}, c) for c in _from_x_cases(entry, f)]
         sources += [({}, c) for c in _from_estimator_cases(world, entry, f)]
+    # audit w632a: the function's NEW states (kind "state": read_h5ad's adata, import_model's program), which every
+    # setting answers; the stripped call still takes them (`states`: not a setting), so the replay frees them at the
+    # case's end (`_call`: a served function call leaves none untaken)
+    new_states = {o.get("name") for o in f.get("outputs") or [] if o.get("kind") == "state"}
     for found in member_found or ():
         base, calls, carried, where = _from_member_case(found, required, params, specs)
+        taken = [s for s in found[1]["calls"][found[2]].get("states") or []
+                 if isinstance(s, dict) and s.get("of") in new_states]
+        if taken:
+            calls[-1]["states"] = copy.deepcopy(taken)
         sources.append((base, (calls, carried, "the inputs of %s" % where, None, "any")))
     if entry is not None:
         verify_form = _from_verify_form(entry, f)
