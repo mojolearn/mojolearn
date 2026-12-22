@@ -198,6 +198,23 @@ fits, a judged verify lane, a fault arm, one library unit.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
+  `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
+  distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
+  `moment`, `entropy`, `expect`, `rvs`. Owed, as function forms `stats.<dist>.<method>` of the one tail body and then
+  as frozen methods through the schema: (1) the tail table's codes (core/special_tails_eval.mojo: 8 a distribution,
+  all used since logcdf / logsf) widened to 16 a distribution, every `"operation"` of the six stats_<dist>.json files
+  renumbered with it; (2) a method that takes no argument of its own (mean, var, std, median, support): every
+  template's frozen emitter (plan.frozen_modules and the ten `frozen_*` functions) taught a method whose signature is
+  exactly the held names, and gen_function_schema.py `frozen_problems` admitting it; (3) a pair answer (support,
+  interval): the tail entry (core/special_tails_entry.mojo `_run`) minting two fields of one broadcast. `rvs` needs
+  the seeded samplers (core/seed_none.mojo's group) and is the C9 capability.
+- (audit w656a, 2026-12-23) The frozen form's call is checked against its function form's call record in the Python,
+  Julia and C++ forms tests (they read stub_last_call); the Go, Rust, R, MATLAB, Lean and Mojo forms tests read no
+  call record (their stub reaches no symbol outside the glue), so their frozen forms are compiled and constructed
+  there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
+  "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
+
 - (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
   `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
   constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
