@@ -140,11 +140,6 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _StatePtr = MutPointer[ScdState, MutUntrackedOrigin]
 
 
-def _tasks(count: Int, work: Int) -> Int:
-    """formats/single_cell_names.mojo `names_tasks` (the one body; lane w657a: this was its copy)."""
-    return names_tasks(count, work)
-
-
 def _bytes(text: String) -> List[UInt8]:
     var view = text.as_bytes()
     var dst = List[UInt8](capacity=len(view))
@@ -366,7 +361,7 @@ def _codes(mut run: _Run, s: _StatePtr, at: Int) raises -> _Arr:
     var dst_at = src
     if widen:
         dst_at = run.keep_bytes(List[UInt8](length=max(n * 8, 8), fill=UInt8(0)))
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
     var flags = List[Int](length=units, fill=0)
     var fp = _IntP(unsafe_from_address=Int(flags.unsafe_ptr()))
@@ -419,7 +414,7 @@ def _codes(mut run: _Run, s: _StatePtr, at: Int) raises -> _Arr:
 def _stack_column(at: Int, n: Int, k: Int, j: Int, src: Int, from_dtype: Int, dtype: Int):
     """Column `j` of the (n, k) stack at `at` from the n values at `src` (`from_dtype`, chosen once for the column),
     the rows split across the host's cores."""
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def column(unit: Int) {imm chunk, imm n, imm k, imm j, imm src, imm from_dtype, imm dtype, imm at}:
@@ -501,7 +496,7 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
     if b.offsets != 0:
         var offsets = b.offsets
         var wide = b.wide
-        var units = _tasks(n, n)
+        var units = names_tasks(n, n)
         var chunk = host_predict_chunk(n, units)
 
         def arrow(unit: Int) {imm chunk, imm n, imm offsets, imm wide, imm base, imm kp}:
@@ -516,7 +511,7 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
         return keys^
     var length = b.nbytes
     var src = _U8P(unsafe_from_address=base)
-    var units = _tasks(length, length)
+    var units = names_tasks(length, length)
     var chunk = host_predict_chunk(max(1, length), units)
     var counts = List[Int](length=units, fill=0)
     var cp = _IntP(unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -549,7 +544,7 @@ def _text_keys(b: ScdBuf) raises -> List[ScoreLabelKey]:
                     sp[item] = i + 1
 
     host_parallelize(mark, units)
-    var key_units = _tasks(n, n)
+    var key_units = names_tasks(n, n)
     var key_chunk = host_predict_chunk(n, key_units)
 
     def fill(unit: Int) {imm key_chunk, imm n, imm sp, imm kp, imm base}:
@@ -569,7 +564,7 @@ def _taken_texts(keys: List[ScoreLabelKey], positions: Int, count: Int) raises -
     var n = len(keys)
     var pos = _I64P(unsafe_from_address=positions)
     var kp = MutPointer[ScoreLabelKey, MutUntrackedOrigin](unsafe_from_address=Int(keys.unsafe_ptr()))
-    var units = _tasks(count, count)
+    var units = names_tasks(count, count)
     var chunk = host_predict_chunk(max(1, count), units)
     var sizes = List[Int](length=units + 1, fill=0)
     var zp = _IntP(unsafe_from_address=Int(sizes.unsafe_ptr()))
@@ -704,7 +699,7 @@ def _as_i64(var f: ResultArray) raises -> ResultArray:
     var data = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var src = Int(f.data.unsafe_ptr())
     var dst = Int(data.unsafe_ptr())
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def task(unit: Int) {imm chunk, imm n, imm dtype, imm src, imm dst}:
@@ -739,7 +734,7 @@ def _iota(n: Int) -> List[Int64]:
     """0 .. n - 1 as int64 (every position of an index), split across the host's cores."""
     var out = List[Int64](length=max(n, 1), fill=Int64(0))
     var at = Int(out.unsafe_ptr())
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def task(unit: Int) {imm chunk, imm n, imm at}:
@@ -766,7 +761,7 @@ def _array_value(a: _Arr) raises -> SchemaValue:
     var src = a.address
     var np_at = Int(numbers.unsafe_ptr())
     var ex_at = Int(exact.unsafe_ptr())
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def task(unit: Int) {imm chunk, imm n, imm dtype, imm src, imm np_at, imm ex_at}:
@@ -1249,7 +1244,7 @@ def _transposed(var f: ResultArray) raises -> ResultArray:
     var data = List[UInt8](length=max(rows * cols * width, 8), fill=UInt8(0))
     var src = Int(f.data.unsafe_ptr())
     var dst = Int(data.unsafe_ptr())
-    var units = _tasks(cols, rows * cols)
+    var units = names_tasks(cols, rows * cols)
     var chunk = host_predict_chunk(max(1, cols), units)
 
     def task(unit: Int) {imm chunk, imm cols, imm rows, imm width, imm src, imm dst}:
@@ -1274,7 +1269,7 @@ def _as_bool(var f: ResultArray) raises -> ResultArray:
     var src = Int(f.data.unsafe_ptr())
     var dst = Int(data.unsafe_ptr())
     var dtype = f.dtype
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
 
     def task(unit: Int) {imm chunk, imm n, imm dtype, imm src, imm dst}:
@@ -1348,7 +1343,7 @@ def _labels_element(state: Int, slot: Int, key: String, numbered: Bool) raises -
         return e^
     var wide = _as_i64(labels^)
     var src = Int(wide.data.unsafe_ptr())
-    var units = _tasks(n, n)
+    var units = names_tasks(n, n)
     var chunk = host_predict_chunk(max(1, n), units)
     # the labels' range: each task's least and greatest, then the few task answers
     var lows = List[Int64](length=units, fill=Int64(9223372036854775807))
