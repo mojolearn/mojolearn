@@ -120,8 +120,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
 8. (audit w684a, 2026-12-23; lane w688 the same day: units trees, kernel and prob DONE, 30 names judged, their entries
    removed below; their audit-and-fix lane w688a done the same day; lane w692 the same day: unit meta DONE, 12 judged and 3
    recorded with their exact obstacle; unit lmtok DONE, 6 judged with lm_corpus.prepare and 1 recorded; unit lmbyte DONE, 4 judged; unit lmcausal DONE, 6 judged and
-   2 recorded; lane w692's audit-and-fix lane owed) Judged answers for the six remaining units: READY TO START, one lane
-   per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
+   2 recorded; its audit-and-fix lane w692a the same day: a NAMED estimator oracle added to the generators, the three
+   conformal estimators and HFConfig / HFConfig.from_json judged by it, so meta 15 of 15 and lmcausal 8 of 8; left in the
+   four units: lm_corpus.require_vocabulary, with its exact obstacle) Judged answers for the six remaining units: READY TO
+   START, one lane per unit, each then its own audit-and-fix lane. 174 names are ARMED, NOT JUDGED outside the twelve units done by lanes
    w666 / w668 / w674 / w681 / w684 / w688 / w692 (counted from `fault_coverage_map_2026-12-21.tsv`: the status field, by the unit
    field). Each lane follows the model files `src/core/schema/verify_lanes.d/judged_prepsel.json` (estimator tests:
    `expect`, `expect_attributes` with `"shape": []` on scalars) and `judged_metricsfn.json` (function tests: `expect`
@@ -155,23 +157,15 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
    - nnmodels (16): the MLP / RNN / GRU / LSTM classifiers and regressors are seeded training: zero-iteration,
      constant-target or separable fixtures whose answer does not depend on the draws; the Theta family, ETS and ARIMA
      on series whose fits are closed form.
-   - (lane w692, 2026-12-23: unit meta DONE, 12 of 15 judged in `verify_lanes.d/judged_meta.json`, its audit-and-fix lane
-     owed.) Left of it, ready to start: a NAMED expectation for an estimator test's digested call (the estimator `expect`
-     is {values, atol} and judges the first numeric field only: tools/ops/gen_member_schema.py lane_expect_oracles,
-     core/verify_run.mojo:2665 `_leading_check`; the core already judges named entries, `_answer_check`, as audit w684a used
-     for a function test's after calls), then judge by name the conformal answers that are a call's second field:
-     SplitConformalRegressor's and ConformalizedQuantileRegressor's y_pred_intervals, SplitConformalClassifier's y_pred_set,
-     CrossConformalRegressor's interval (their rows in the map hold the exact obstacle, file:line).
-   - (lane w692, 2026-12-23: unit lmcausal DONE, 6 of 8 judged in `verify_lanes.d/judged_lmcausal.json`, with the new
-     safetensors rule "zero"; its audit-and-fix lane owed.) Left of it: HFConfig and HFConfig.from_json (text answers: a
-     text expectation for an estimator test, then to_dict's text and get('hidden_size')).
-   - (lane w692, 2026-12-23: unit lmtok DONE, 6 of 7 judged in `verify_lanes.d/judged_lmtok.json`, lm_corpus.prepare
-     judged by its corpus tests; its audit-and-fix lane owed.) Left of it: lm_corpus.require_vocabulary (its output is the
-     caller's own handle: a form that judges a given-param handle without freeing it, or a refusal test of a mismatched
-     record) and HashingVectorizer's hashed columns (the CSR's second field, behind the same named-expectation task as the
-     conformal answers above).
-   - (lane w692, 2026-12-23: unit lmbyte DONE, 4 of 4 judged in `verify_lanes.d/judged_lmbyte.json`; its audit-and-fix
-     lane owed.)
+   - (lane w692 and its audit w692a, 2026-12-23: units meta (15 of 15), lmcausal (8 of 8) and lmbyte (4 of 4) DONE; lmtok
+     6 of 7 with lm_corpus.prepare. The named estimator oracle (tools/ops/gen_member_schema.py lane_expect_oracles,
+     tools/ops/gen_verify_table.py oracle_lines: {"name": a RESULT field, "values": the field whole, "atol"}) is in, and
+     every later unit's lane may use it for an answer that is not a call's first numeric field.) Left of them, ready to
+     start: lm_corpus.require_vocabulary (its output is the caller's own handle: a form that judges a given-param handle
+     without freeing it, or a refusal test of a mismatched record; its map row holds the exact obstacle, file:line);
+     CrossConformalRegressor's predict_interval interval (its fold aggregate is judged; the interval can now be judged by
+     name in the same form as the split conformal tests); HashingVectorizer's hashed columns other than 0 (a MurmurHash3
+     worked by hand).
    - nnscvi (1): SCVI is seeded variational training: a zero-epoch or fixed-point fixture, or its exact obstacle.
 
 ## C2. The one-time cross-vendor test (Andrew, 2026-12-22)
