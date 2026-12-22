@@ -27639,3 +27639,18 @@ each marker now live. Nothing here was deleted or rewritten.
 - Bits: the default of `hardsigmoid` (1/6 for 0.2) and the lanes that called bce_with_logits change; RECORD OWED at the
   next record. Nothing else changes a word.
 - Recoverable at: lane/w642-nn-n4 b7170fd4c8 (the merge before lane w642b). No patch: not an experiment.
+
+## Session.pow_scalar and gather_rows deleted (2026-12-23, lane w647, PyTorch alignment Session leftovers a and b)
+
+- What they were: `Session.pow_scalar(x, exponent)` (query 79, operation 65 with one tensor and the exponent), the
+  number form of torch's one `pow`; `Session.gather_rows(x, indices, start, count)` (query 124, operation 22), a row
+  gather that read only the float column `permutation` / `randperm` returned and carried no gradient.
+- Now: `pow(x, exponent)` takes a number or a tensor (the parameter key `tensor_or_number`: the core reads the value's
+  kind once per call; the number runs the same operation 65 body); `randperm(n)` returns a 1-D int32 tensor, and
+  `index_select(x, 0, ids)` gathers the rows (with a gradient).
+- Where: core/schema/nn_session.json (the two rows); autograd/session_op_admit.mojo (both branches, inline TOMBSTONE
+  lines); autograd/autograd_ops_frontend_run.mojo (`_SOP_POW_SCALAR`, `_SOP_GATHER_ROWS`); autograd/ops_api.mojo
+  (`OPS_GATHER_ROWS` and its branch; the trainers' OP_GATHER_ROWS kernel stays); autograd/program_tools.mojo (op 22's
+  name); the verify tests that called them (G8 tape_elementwise.pow_scalar and tape_layout.gather_rows keep their ids).
+- Bits: unchanged for pow's number form; the gather test's rows are the same rows. Recoverable at: lane/w647-nn-join
+  54d8c8cd79. No patch: not an experiment.

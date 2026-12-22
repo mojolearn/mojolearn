@@ -2126,8 +2126,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             hs.append(session_h(a, 0))
     # TOMBSTONE: Session.pow_scalar (query 79, operation 65 with one tensor) deleted 2026-12-23 by lane w647 (PyTorch
     # alignment, AGENTS.md "No duplicates"): torch's pow(input, exponent) takes the number (the branch above); code
-    # recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md "Session.pow_scalar, gather_rows and
-    # optimizer_state deleted".
+    # recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md "Session.pow_scalar and gather_rows deleted".
     elif op == _SOP_SCALE or op == _SOP_LEAKY_RELU or op == _SOP_ELU:
         code = 12 if op == _SOP_SCALE else (52 if op == _SOP_LEAKY_RELU else 53)
         hs.append(session_h(a, 0))
@@ -2476,7 +2475,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
     # TOMBSTONE: Session.gather_rows (query 124, operation 22) deleted 2026-12-23 by lane w647 (PyTorch alignment, AGENTS.md
     # "No duplicates"): index_select(input, 0, index) gathers the rows randperm's integer ids name (torch's
     # x[torch.randperm(n)[i:j]]); code recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md
-    # "Session.pow_scalar, gather_rows and optimizer_state deleted".
+    # "Session.pow_scalar and gather_rows deleted".
     # TOMBSTONE: Session.bce_with_logits (query 128, operation 27 from the Session) deleted 2026-12-21 by lane w642b
     # (PyTorch alignment N6, "No duplicates"): binary_cross_entropy_with_logits (session-ops-rest) is the one name;
     # code recoverable at lane/w642-nn-n4 b7170fd4c8. docs/TOMBSTONES.md "Session's second spellings deleted".
