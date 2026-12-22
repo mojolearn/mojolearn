@@ -11938,6 +11938,13 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a " + _name(slot[].kind) + " member adopts one int64 state handle")
         var given = member_state_find(Int(_I64P(unsafe_from_address=call[].x.data)[0]))
         var plan = given[].plan.copy()
+        if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
+            # lane w696: a LEAF state's construction words are its record's (what its NEW read: core/member_host_door.mojo
+            # `_new_made` calls NEW with them and keeps them in `record.words`); its plan holds only the route's words, so
+            # NEW over `given[].plan` refused every leaf ("a logistic member takes ten parameters": FrozenEstimator of a
+            # fitted LogisticRegression). The same reading as ensemble/meta_admit.mojo `meta_nested_of_state` and
+            # model_selection/msel_cv_entry.mojo `_asked_plan`; a META's plan keeps its admitted words. Once per adoption
+            plan.params = given[].record.words.copy()
         var made = member_new(plan)
         try:
             meta_fitted_copy_late(plan, given[].state, plan, made.state)
