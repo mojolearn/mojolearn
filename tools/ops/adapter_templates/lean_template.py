@@ -480,7 +480,10 @@ def lean_method_reason(m, rules=LEAN_RULES):
     if other:
         return "takes %s: no argument of the C library carries it" % ", ".join(other)
     y = next((i for i in m["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
+    if y is not None and y["class_codes"] and not y["labels"] and m["op"] in ("FIT", "PARTIAL_FIT"):
+        # (audit w660a, method parity: a FIT's only, as go_template.go_method_reason refuses it; a non-fit method's y
+        # of class codes (LabelEncoder.inverse_transform's codes, EllipticEnvelope.score's y) is passed as given, the
+        # core reading it where the method does (capi `_y_unread`), as Go's Model.callResult passes it)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     form = m["output_form"]
     # (lane w620c, a parity defect: "returns the model from an operation that is not a fit: the runtime has no such

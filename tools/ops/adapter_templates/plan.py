@@ -1826,8 +1826,11 @@ def buffer_method_reason(mp, rules):
     if mp["head_refusal"]:
         return positional_refusal_text(mp["head_refusal"], language)
     y = next((i for i in mp["inputs"] if i["name"] == "y"), None)
-    if y is not None and y["class_codes"] and not y["labels"]:
-        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS)
+    if y is not None and y["class_codes"] and not y["labels"] and mp["op"] in ("FIT", "PARTIAL_FIT"):
+        # the core takes a classifier's NUMERIC labels and encodes them (MOJOLEARN_CLASSES_LABELS); audit w660a (method
+        # parity): a FIT's only, as go_template.go_method_reason refuses it: a non-fit method's y of class codes
+        # (LabelEncoder.inverse_transform, EllipticEnvelope.score) is passed as given, the core reading it where the
+        # method does (capi `_y_unread`), as Go's Model.callResult passes it
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
     # (lane core9: the "takes y outside fit, score and transform" refusal is deleted: every call passes its y, the
     # core reads it where the method does, capi `_y_unread`)

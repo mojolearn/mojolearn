@@ -323,6 +323,15 @@ def test_one_number_from_a_non_score_is_the_scalar_call():
     bf16 = method("transform")
     bf16["output"] = dict(bf16["output"], dtype="BF16")
     assert "an output of dtype BF16 has no Julia array form here" in (jt.julia_method_reason(bf16) or "")
+    # audit w660a: a NON-FIT method's y of class codes (LabelEncoder.inverse_transform) is passed as given, as Go passes
+    # it; a fit's stays left (the runtime passes labels to a fit)
+    codes_y = {"name": "y", "shape": "[n]", "class_codes": True, "labels": False}
+    inverse = method("inverse_transform", inputs=(), op="TRANSFORM")
+    inverse["inputs"], inverse["positional"] = [codes_y], ["y"]
+    assert jt.julia_method_reason(inverse) is None
+    coded_fit = fit()
+    coded_fit["inputs"] = [{"name": "X", "shape": "[n,d]"}, codes_y]
+    assert "its y is class codes" in (jt.julia_method_reason(coded_fit) or "")
 
 
 def test_attributes_none_positions_compose_model_file():
