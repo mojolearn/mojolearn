@@ -153,12 +153,14 @@ struct H5WBytes(Movable):
 struct H5WFile(Movable):
     """The file being built (module note): its pieces in file order, each the file's own bytes (`owned[kind]`) or a
     caller's buffer LENT by address (`kind` -1); `size` the bytes so far, which is the next piece's address (the base
-    address is 0). Piece 0 is the superblock, written last (`h5w_finish`)."""
+    address is 0). Piece 0 is the superblock, written last (`h5w_finish`). `strings` the attribute strings (added by
+    the caller's plan, put by `h5w_attr_strings` before the first header that names one)."""
     var owned: List[List[UInt8]]
     var kinds: List[Int]
     var addresses: List[Int]
     var counts: List[Int]
     var size: Int
+    var strings: H5WStrings
 
     def __init__(out self):
         self.owned = List[List[UInt8]]()
@@ -166,6 +168,7 @@ struct H5WFile(Movable):
         self.addresses = List[Int]()
         self.counts = List[Int]()
         self.size = 0
+        self.strings = H5WStrings()
         _ = self.put(List[UInt8](length=H5W_SUPERBLOCK_BYTES, fill=UInt8(0)))
 
     def put(mut self, var bytes: List[UInt8]) -> Int:
@@ -188,6 +191,18 @@ struct H5WFile(Movable):
         self.counts.append(count)
         self.size += count
         return at
+
+
+def h5w_attr_strings(mut file: H5WFile):
+    """The collections of every attribute string added (in order of first use), put into the file: once, before the
+    first header."""
+    var n = len(file.strings.values)
+    var c = 0
+    while c * H5W_GCOL_OBJECTS < n:  # small-loop(the attribute strings' collections: one for 65535 strings)
+        var bytes = file.strings.collection(c)
+        var at = file.put(bytes^)
+        file.strings.collections.append(at)
+        c += 1
 
 
 def h5w_finish(mut file: H5WFile, root: Int):
@@ -410,34 +425,31 @@ struct H5WStrings(Movable):
             self.index[value.copy()] = len(self.values)
             self.values.append(value.copy())
 
-    def write(mut self, mut file: H5WFile) raises:
-        """The collections of every value added (in order of first use), put into the file."""
+    def collection(self, c: Int) -> List[UInt8]:
+        """Collection c's bytes: values [c * 65535, ...) as objects 1, 2, ... (module note, global heap)."""
         var n = len(self.values)
-        var c = 0
-        while c * H5W_GCOL_OBJECTS < n:  # small-loop(the attribute strings' collections: one for 65535 strings)
-            var begin = c * H5W_GCOL_OBJECTS
-            var end = min(n, begin + H5W_GCOL_OBJECTS)
-            var used = 16
-            for k in range(begin, end):  # small-loop(the file's distinct attribute strings)
-                used += H5W_GCOL_OBJECT_HEADER + h5_pad8(self.values[k].byte_length())
-            var size = _gcol_size(used)
-            var g = H5WBytes(size)
-            _gcol_header(g, size)
-            for k in range(begin, end):  # small-loop(the file's distinct attribute strings)
-                var v = self.values[k].as_bytes()
-                g.le(k - begin + 1, 2)
-                g.le(0, 2)
-                g.le(0, 4)
-                g.le(len(v), H5W_SL)
-                for j in range(len(v)):  # small-loop(one attribute string's bytes)
-                    g.u8(Int(v[j]))
-                g.zeros(h5_pad8(len(v)) - len(v))
-            _gcol_free(g, size)
-            self.collections.append(file.put(g.take()))
-            c += 1
+        var begin = c * H5W_GCOL_OBJECTS
+        var end = min(n, begin + H5W_GCOL_OBJECTS)
+        var used = 16
+        for k in range(begin, end):  # small-loop(the file's distinct attribute strings)
+            used += H5W_GCOL_OBJECT_HEADER + h5_pad8(self.values[k].byte_length())
+        var size = _gcol_size(used)
+        var g = H5WBytes(size)
+        _gcol_header(g, size)
+        for k in range(begin, end):  # small-loop(the file's distinct attribute strings)
+            var v = self.values[k].as_bytes()
+            g.le(k - begin + 1, 2)
+            g.le(0, 2)
+            g.le(0, 4)
+            g.le(len(v), H5W_SL)
+            for j in range(len(v)):  # small-loop(one attribute string's bytes)
+                g.u8(Int(v[j]))
+            g.zeros(h5_pad8(len(v)) - len(v))
+        _gcol_free(g, size)
+        return g.take()
 
     def record(self, mut b: H5WBytes, value: String) raises:
-        """The 16-byte variable-length element of `value` (added before `write`)."""
+        """The 16-byte variable-length element of `value` (added, and its collection put, before)."""
         var k = self.index[value]
         b.le(self.values[k].byte_length(), 4)
         b.address(self.collections[k // H5W_GCOL_OBJECTS])
@@ -558,8 +570,7 @@ struct H5WHeader(Movable):
         return file.put(h.take())
 
 
-def h5w_group(mut file: H5WFile, names: List[String], addresses: List[Int], attrs: List[H5WAttr],
-              strings: H5WStrings) raises -> Int:
+def h5w_group(mut file: H5WFile, names: List[String], addresses: List[Int], attrs: List[H5WAttr]) raises -> Int:
     """A new-style compact group (module note, groups): its members `names` (already in byte order) at `addresses`,
     its attributes; the address of its header."""
     var h = H5WHeader()
@@ -583,7 +594,7 @@ def h5w_group(mut file: H5WFile, names: List[String], addresses: List[Int], attr
         link.address(addresses[k])
         h.message(_MSG_LINK, link.b)
     for k in range(len(attrs)):  # small-loop(the group's attributes)
-        h.message(_MSG_ATTRIBUTE, h5w_attr_message(attrs[k], strings))
+        h.message(_MSG_ATTRIBUTE, h5w_attr_message(attrs[k], file.strings))
     return h.put(file)
 
 
@@ -620,8 +631,7 @@ struct H5WData(Movable):
         return self.address
 
 
-def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], strings: H5WStrings,
-                level: Int) raises -> Int:
+def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], level: Int) raises -> Int:
     """A dataset (module note, datasets): its bytes put first (lent, owned, or deflated chunks when `level` >= 0 and
     the dataset is not a scalar or empty), then its header; the header's address. A string dataset's `data` holds its
     records (h5w_strings)."""
@@ -670,7 +680,7 @@ def h5w_dataset(mut file: H5WFile, mut data: H5WData, attrs: List[H5WAttr], stri
         layout.le(data.nbytes, H5W_SL)
     h.message(_MSG_LAYOUT, layout.b)
     for k in range(len(attrs)):  # small-loop(the dataset's attributes)
-        h.message(_MSG_ATTRIBUTE, h5w_attr_message(attrs[k], strings))
+        h.message(_MSG_ATTRIBUTE, h5w_attr_message(attrs[k], file.strings))
     return h.put(file)
 
 
