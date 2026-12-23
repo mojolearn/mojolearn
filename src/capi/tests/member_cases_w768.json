@@ -1,0 +1,19 @@
+{
+ "source": "lane w768 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): the served method words of the estimators, one call that runs under each word and one refusal of a word nobody serves. Worked by hand (each fixture says how); no reference run.",
+ "cases": [
+  {"name": "w768_fast_ica_whiten_solver_words",
+   "fixture": "one feature [1, 2, 3, 4] centered [-1.5, -0.5, 0.5, 1.5]: the whitening K = 1 / ||Xc|| = 1 / sqrt 5 = 0.4472136 (u's sign made positive), by the eigenvalue 5 of Xc^T Xc under 'eigh' (the default word) and by the singular value sqrt 5 of Xc under 'svd'. Two rows of three features [0, 0, 0], [2, 0, 0] with one component (fewer samples than features): Xc = [-1, 0, 0], [1, 0, 0], one singular value sqrt 2 along the first feature, K = [1 / sqrt 2, 0, 0] under 'svd'. Any other text is refused in scikit-learn's words",
+   "estimator": "FastICA", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "whiten_solver", "kind": "str", "value": "eigh"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"attribute": "whitening_", "expect": [{"values": [0.4472136], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "whiten_solver", "kind": "str", "text": "svd"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"attribute": "whitening_", "expect": [{"values": [0.4472136], "tolerance": 1e-5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 0.0, 0.0, 2.0, 0.0, 0.0]}]},
+     {"attribute": "whitening_", "expect": [{"values": [0.7071068, 0.0, 0.0], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "whiten_solver", "kind": "str", "text": "arpack"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]}], "refusal": {"contains": "The 'whiten_solver' parameter of FastICA must be a str among {'eigh', 'svd'}. Got 'arpack' instead."}}
+   ]}
+ ]
+}

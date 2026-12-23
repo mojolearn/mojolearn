@@ -25,6 +25,34 @@ comptime _EV_FLOOR = 1.1920928955078125e-07 * 10
 #: `k.rand(nc, nc, seed, 20, 1)`: the initial unmixing matrix's stream and kind
 comptime _WINIT_STREAM = 20
 comptime _WINIT_KIND = 1
+#: whiten_solver (lane w768): scikit-learn's two words. 'eigh', the eigenproblem of the centred X^T X, is what every
+#: fit ran before and the word 0 a caller who sends no option gets; 'svd' the singular value decomposition of the
+#: centred X itself.
+comptime ICA_WHITEN_EIGH = 0
+comptime ICA_WHITEN_SVD = 1
+#: float32's spacing at 1 and its smallest normal number: the floor of 'svd's singular values (`_whiten_svd`)
+comptime _F32_EPS = 1.1920928955078125e-07
+comptime _F32_TINY = 1.1754943508222875e-38
+
+
+def _whiten_svd[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], xc: Int) raises -> Tuple[Int, Int]:
+    """whiten_solver='svd': (u, d) of the centred X^T = u diag(d) v^T, u n_features x k with the left singular vectors
+    in columns and d 1 x k descending, k = min(n, d): the one-sided Jacobi decomposition of the tall one of X and X^T
+    (`RKit.tall_svd`: no Gram matrix is formed, so a small singular value keeps the digits squaring it would lose).
+    With at least as many rows as features u is the decomposition's own orthogonal matrix; with fewer it is X^T v / d.
+    A singular value below float32's rounding of the largest carries no direction of the data: it is raised to that
+    floor, so the whitening stays finite (scikit-learn divides by it). The kit's own steps, once per fit."""
+    var tall = kit.c(xc) <= kit.r(xc)
+    var a = xc
+    if not tall:
+        a = kit.transpose(xc)
+    var raw = kit.tall_svd(a)
+    var largest = Float64(kit.ptr(raw[0])[0])
+    var s = kit.ew(OP_MAXS, raw[0], scalar=max(largest * _F32_EPS, _F32_TINY))
+    if tall:
+        return (kit.transpose(raw[1]), s)
+    var projected = kit.mm(a, raw[1], tb=True)
+    return (kit.ew(OP_DIV, projected, s), s)
 
 
 def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
@@ -32,11 +60,13 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64, project: Bool,
     components_out: F32Ptr, mixing_out: F32Ptr, whitening_out: F32Ptr, mean_out: F32Ptr, sources_out: F32Ptr,
     loop_word: Int = 0, x_dev: Int = -1, unmixing_word: Int = 0, history: Int = 0,
+    whiten_solver: Int = ICA_WHITEN_EIGH,
 ) raises -> Int:
     """`_fit(X, project)`. whiten: 0 False, 1 'unit-variance', 2
     'arbitrary-variance'. Writes components (nc x d, or the unmixing matrix
-    without whitening), mixing (its pseudo-inverse), whitening (nc x d) and
-    mean (d) when whitening, and with `project` the sources (n x nc). `unmixing_word` (lane w520-s3a): when nonzero,
+    without whitening), mixing (its pseudo-inverse), whitening (nc x d; `whiten_solver` says by which
+    decomposition, ICA_WHITEN_*) and mean (d) when whitening, and with
+    `project` the sources (n x nc). `unmixing_word` (lane w520-s3a): when nonzero,
     the host address of nc x nc float32 words receiving W, the unmixing matrix the solve ends with (after the
     unit-variance rescale; scikit-learn's `_unmixing`, which `fastica` returns): the matrix the components are made
     from, copied once, no extra pass.
@@ -57,12 +87,19 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         if whiten != 0:
             mean = kit_colmean(kit, m)
             xc = kit.ew(OP_SUB, m, mean)
-            var gram = kit.mm(xc, xc, ta=True)
-            # lane n9-decomp-eigh-families: descending and resident (no w / V round trip)
-            var eig = kit_eigh_desc[E, D, RES, X](kit, gram)
-            var ev = kit.ew(OP_MAXS, eig[0], scalar=_EV_FLOOR)
-            var sv = kit.ew(OP_SQRT, ev)
-            var u = eig[1]
+            var u: Int
+            var sv: Int
+            if whiten_solver == ICA_WHITEN_SVD:  # one compare a fit (lane w768)
+                var usv = _whiten_svd(kit, xc)
+                u = usv[0]
+                sv = usv[1]
+            else:
+                var gram = kit.mm(xc, xc, ta=True)
+                # lane n9-decomp-eigh-families: descending and resident (no w / V round trip)
+                var eig = kit_eigh_desc[E, D, RES, X](kit, gram)
+                var ev = kit.ew(OP_MAXS, eig[0], scalar=_EV_FLOOR)
+                sv = kit.ew(OP_SQRT, ev)
+                u = eig[1]
             var first = kit_rows(kit, u, 0, 1)
             var signs = kit.signs(first)
             u = kit.ew(OP_MUL, u, signs)
