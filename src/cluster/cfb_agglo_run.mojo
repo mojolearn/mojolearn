@@ -143,7 +143,8 @@ def agglo_linkage_name(linkage: Int) -> String:
     return "single"
 
 
-def agglo_check_tree_rows(rows: Int, linkage: Int) raises:
+def agglo_check_tree_rows(rows: Int, linkage: Int, est: StaticString = "AgglomerativeClustering",
+                          counted: StaticString = "rows") raises:
     """The x_cluster tree route's row checks (every linkage, and single linkage off the solver route): at least two
     points, then THE DENSE BOUND (lane AUDIT-WARD, 2026-12-06). The route keeps the n x n float32 dissimilarity
     matrix (x_cluster/agglo.mojo `agglo_tree`: one on the GPU, the device slot and its host copy on the CPU column,
@@ -152,18 +153,24 @@ def agglo_check_tree_rows(rows: Int, linkage: Int) raises:
     the GPU column cannot run it. It is refused HERE, before any allocation, on every column alike (one answer per
     input on every column), in the single-linkage solver route's words (`agglo_check_solver_rows`), with the
     matrix's size and what to use instead. Before: no upper bound, so a default (ward) fit past 46,340 rows failed
-    at the allocation, or in the kernel's own check after the matrix was allocated and filled. One compare per fit."""
+    at the allocation, or in the kernel's own check after the matrix was allocated and filled. One compare per fit.
+    `est`, `counted` (lane w735): the class and what its tree's leaves are, for the words only (FeatureAgglomeration's
+    "features", Birch's "subclusters")."""
     if rows < 2:
-        raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " < 2; a tree "
+        raise Error("mojolearn " + String(est) + ": n_" + String(counted) + "=" + String(rows) + " < 2; a tree "
                     + "needs at least two points")
     if rows > AGGLO_PAIRWISE_MAX_ROWS:
         # one n x n float32 matrix in GiB, to a tenth (Float64: no Int overflow for any row count)
         var tenths = Int(Float64(rows) * Float64(rows) * 40.0 / 1073741824.0 + 0.5)
-        raise Error("mojolearn AgglomerativeClustering: n_rows=" + String(rows) + " > "
+        var said = ("mojolearn " + String(est) + ": n_" + String(counted) + "=" + String(rows) + " > "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + "; linkage='" + agglo_linkage_name(linkage) + "' builds its "
                     + "tree from the dense n x n float32 dissimilarity matrix (" + String(tenths // 10) + "."
-                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that. "
-                    + "Fit at most "
+                    + String(tenths % 10) + " GiB at this n), whose 32-bit index overflows past that. ")
+        if counted != "rows":
+            # lane w735: the features of FeatureAgglomeration, the subclusters of Birch
+            raise Error(said + "At most " + String(AGGLO_PAIRWISE_MAX_ROWS) + " " + String(counted) + " are taken"
+                        + (" (a larger threshold gives fewer subclusters)" if counted == "subclusters" else ""))
+        raise Error(said + "Fit at most "
                     + String(AGGLO_PAIRWISE_MAX_ROWS) + " rows (a sample of X), or use a clustering that keeps no "
                     + "n x n matrix (KMeans, MiniBatchKMeans, BisectingKMeans or HDBSCAN)")
 

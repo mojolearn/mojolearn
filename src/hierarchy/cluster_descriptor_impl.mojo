@@ -2,10 +2,40 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Transport only: reuse agglo_entry and its existing host/device operations.
 from std.memory import unsafe_memcpy
-from core.hostptr import read_f32, f32_ptr, i32_ptr, f64_ptr
+from core.hostptr import read_f32, read_i32, f32_ptr, i32_ptr, f64_ptr
 from x_cluster.entries import agglo_entry
 from x_cluster.ops import ClusterOps
 from hierarchy.cluster_descriptor_schema import hierarchy_cluster_validate_buffers
+
+
+def hierarchy_cluster_nearest[O: ClusterOps](mut ops: O, xs: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """HIERARCHY_CLUSTER_NEAREST over the n x d rows in float slot `xs`: the int slot of the n labels (lane w735). Each
+    row's nearest center is `bodies.nearest_row`'s (the lowest center on a tie, as argmin), its label gathered from the
+    centers' labels on the column."""
+    var n = p[0]
+    var k = p[1]
+    var d = p[2]
+    var centers = ops.put(read_f32(a[1], k * d))
+    var names = ops.put_i(read_i32(a[2], k))
+    var at = ops.zeros_i(n)
+    var dist = ops.alloc(n)
+    ops.nearest(xs, n, centers, k, d, at, dist)
+    var labels = ops.zeros_i(n)
+    ops.fs_gather_i(names, at, n, labels)
+    return labels
+
+
+def hierarchy_cluster_distances[O: ClusterOps](mut ops: O, xs: Int, a: List[Int], p: List[Int]) raises -> Int:
+    """HIERARCHY_CLUSTER_DISTANCES over the n x d rows in float slot `xs`: the float slot of the n x k euclidean
+    distances (`x_cluster/common.mojo distances_to`'s operations)."""
+    var n = p[0]
+    var k = p[1]
+    var d = p[2]
+    var centers = ops.put(read_f32(a[1], k * d))
+    var dist = ops.alloc(n * k)
+    ops.sqdist(xs, n, centers, k, d, dist)
+    ops.sqrt(dist, n * k)
+    return dist
 
 
 def hierarchy_cluster_fit[O: ClusterOps](mut ops: O, a: List[Int], p: List[Int],

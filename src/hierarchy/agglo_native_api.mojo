@@ -5,7 +5,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from neighbors.neighbors_native_driver import XnDriver
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_LINKAGE
-from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_FIT
+from hierarchy.cluster_descriptor_schema import (
+    HIERARCHY_CLUSTER_FIT, HIERARCHY_CLUSTER_NEAREST, HIERARCHY_CLUSTER_DISTANCES,
+)
 from cluster.cfb_impl import cfb_any_positive_i32
 from dbscan.dbscan_native_api import DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery
 
@@ -91,6 +93,21 @@ struct AggloClusterDriver(Copyable, Movable):
             r.linkage, r.metric, r.edges, r.merges, r.edge_mode, r.cut, Int(r.use_threshold)]
         var f: Array[Float64, 2] = [r.minkowski, r.threshold]
         _ = native_descriptor_call_fixed(self.entry, HIERARCHY_CLUSTER_FIT, a, p, f)
+
+    def nearest(self, x: Int, centers: Int, names: Int, dst: Int, n: Int, k: Int, d: Int) raises:
+        """dst (int32, n) = the label `names` gives the nearest of the k x d centers to each of the n rows at `x`
+        (lane w735: Birch's predict)."""
+        var a: Array[Int, 4] = [x, centers, names, dst]
+        var p: Array[Int, 3] = [n, k, d]
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, HIERARCHY_CLUSTER_NEAREST, a, p, f)
+
+    def distances(self, x: Int, centers: Int, dst: Int, n: Int, k: Int, d: Int) raises:
+        """dst (float32, n x k) = the euclidean distances of the n rows at `x` to the k centers (Birch's transform)."""
+        var a: Array[Int, 3] = [x, centers, dst]
+        var p: Array[Int, 3] = [n, k, d]
+        var f: Array[Float64, 0] = []
+        _ = native_descriptor_call_fixed(self.entry, HIERARCHY_CLUSTER_DISTANCES, a, p, f)
 
 
 @fieldwise_init
