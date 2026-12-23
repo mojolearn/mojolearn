@@ -8,6 +8,7 @@ from std.math import sqrt
 from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
+from metrics.metric_side_run import side_on_device, side_marks, side_ranks, side_mapped  # lane w708c
 
 comptime MX_NONE = -1
 
@@ -195,7 +196,15 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     var a = List[Int32]()
     var b = List[Int32]()
     var ka = _own_codes(truth, n, k, a)
-    var kb = _own_codes(pred, n, k, b)
+    var device = side_on_device(pred)
+    var kb: Int
+    if device:
+        # (lane w708c) the predicted clusters stay on the device: `b` is their class table, applied by the program
+        b = List[Int32](length=max(k, 1), fill=Int32(-1))
+        side_marks(route, pred, n, k, b)
+        kb = side_ranks(b)
+    else:
+        kb = _own_codes(pred, n, k, b)
     if (ka == kb and kb == 1) or (ka == kb and kb == 0):
         return 1.0
     if adjusted and (ka == 1 or kb == 1):
@@ -203,6 +212,11 @@ def cluster_mi_run(route: MetricRoute, adjusted: Bool, truth: Int, pred: Int, n:
     var plan = MetricProgramPlan()
     var r = contingency_stages(plan, n, ka, kb, False, 0.0, True, adjusted)
     var addresses: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr())]
+    if device:
+        addresses[1] = pred
+        var tables = List[List[Int32]](capacity=1)
+        tables.append(b.copy())
+        plan = side_mapped(plan, 1, n, tables)
     var sizes: List[Int] = [n, n]
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     _ = len(a)  # copied into the program's arena above

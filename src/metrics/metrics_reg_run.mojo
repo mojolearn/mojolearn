@@ -481,8 +481,12 @@ def reg_metric_request_run(route: MetricRoute, metric: Int, y: Int, p: Int, n: I
     if not admitted:
         if n == 0:
             raise Error("ValueError: mojolearn " + caller + ": y_true must be a nonempty (n,) or (n, n_outputs) array")
-        reg_check_target(y, n * d, caller, "y_true")
-        reg_check_target(p, n * d, caller, "y_pred")
+        if not side_on_device(y):  # (lane w708c) targets a caller left on the device passed its own fit's test
+            reg_check_target(y, n * d, caller, "y_true")
+        if not side_on_device(p):
+            reg_check_target(p, n * d, caller, "y_pred")
+        elif not side_all_finite(route, p, n * d):
+            raise Error("ValueError: mojolearn " + caller + ": y_pred contains NaN or infinity")
         if w != 0 and check_weights:
             reg_check_weights(w, n, caller)
         if mo == REG_MO_CUSTOM:
