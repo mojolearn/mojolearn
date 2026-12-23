@@ -581,14 +581,14 @@ def _nnls_reduced(a_at: Int, b_at: Int, m: Int, n: Int) raises -> List[Float32]:
     var tasks = host_predict_task_count_work(m, m * wide)
     var chunk = ceildiv(m, tasks)
 
-    def fill(u: Int) {imm a_at, imm b_at, imm g_at, imm m, imm n, imm chunk}:
+    def fill_rows(u: Int) {imm a_at, imm b_at, imm g_at, imm m, imm n, imm chunk}:
         for i in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's rows)
             var row = lsq_at(g_at) + i * (n + 1)
             for j in range(n):  # native data loop (one row)
                 row[j] = lsq_at(a_at)[i * n + j]
             row[n] = lsq_at(b_at)[i]
 
-    host_parallelize(fill, tasks)
+    host_parallelize(fill_rows, tasks)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         from x_decomp.pca_full_oracle import host_qr_factor
         var r = host_qr_factor(aug, m, wide)
