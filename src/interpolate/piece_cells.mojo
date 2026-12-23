@@ -14,7 +14,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfloor, dfrom_int, dge, dgt,
     disnan, dle, dlt, dmax, dmul, dneg, dsub,
 )
-from core.spline_cells import pw_horner, pw_segment
+from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import (
     END_CHORD, END_FIRST, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
@@ -747,6 +747,47 @@ def ic_bernstein_at(u: Int, a: InterpArgs, w: StPtr):
         for j in range(left):
             b[j] = dadd(dmul(rest, b[j]), dmul(share, b[j + 1]))
     w[a.i3 + u] = dcanon(b[0])
+
+
+@always_inline
+def ic_bernstein_shift(u: Int, a: InterpArgs, w: StPtr):
+    """IC_BERNSTEIN_SHIFT. IC_PIECE_SHIFT in the Bernstein basis, its words the same: i5 the derivative's order nu > 0 (i6 at
+    most PIECE_WIDE), or the antiderivative in two launches: 0 puts the integral of the piece in the last row of the answer,
+    which IC_SCAN makes the integral of those before it, and -1 the rows, each that constant and the gap over P times the
+    coefficients before it."""
+    var step = a.i4 * a.i10
+    var src = w + a.i1 + u
+    var dst = w + a.i2 + u
+    var h = _gap(a, w, u // a.i10)
+    if a.i5 > 0:
+        var left = a.i6
+        var b = Array[UInt64, PIECE_WIDE](fill=D64_ZERO)
+        for j in range(left):
+            b[j] = src[j * step]
+        for d in range(min(a.i5, a.i6)):  # k times the coefficients' differences over the gap
+            left -= 1
+            for j in range(left):
+                b[j] = ddiv(dmul(dfrom_int(left), dsub(b[j + 1], b[j])), h)
+        for j in range(max(left, 1)):
+            dst[j * step] = dcanon(b[j]) if left > 0 else D64_ZERO
+        return
+    var share = ddiv(h, dfrom_int(a.i6))
+    var sum = D64_ZERO
+    if a.i5 < 0:
+        sum = dst[a.i6 * step]
+        dst[0] = dcanon(sum)
+    for j in range(a.i6):  # the coefficients
+        sum = dadd(sum, dmul(share, src[j * step]))
+        if a.i5 < 0:
+            dst[(j + 1) * step] = dcanon(sum)
+    if a.i5 == 0:
+        dst[a.i6 * step] = sum
+
+
+@always_inline
+def ic_axis(u: Int, a: InterpArgs, w: StPtr):
+    """IC_AXIS. Word u of the answer (i8, i10, i9) at i1, from the same one with its i10 points in front at i0."""
+    w[a.i1 + u] = w[a.i0 + pw_axis_word(u, a.i10, a.i8, a.i9)]
 
 
 # ---------------------------------------------------------------- places on a circle (interp's period)

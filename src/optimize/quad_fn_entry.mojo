@@ -1227,9 +1227,11 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var asked = _shape(q, _A_POINTS)
     var count = f5_count(asked)
     var size = count * values
-    var axis = q[_I_RULE]
+    var axis = q[_I_RULE]  # (a negative one counts from the end of the data's axes: c's less the powers')
+    if axis < 0:
+        axis += len(shape) - 1
     if axis < 0 or axis > len(shape) - 2:
-        raise Error("ValueError: axis=" + String(axis) + " must be between 0 and " + String(len(shape) - 2))
+        raise Error("ValueError: axis=" + String(q[_I_RULE]) + " must be between 0 and " + String(len(shape) - 2))
     var before = 1
     var turned = List[Int]()
     for k in range(2, 2 + axis):  # small-loop(the axes)

@@ -13,10 +13,11 @@ from core.d64_words import ddiv, dexp, dlog, dmul, dsqrt64, dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.spline_cells import SPLINE_MAX_DEGREE
 from interpolate.admit import (
-    IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_field, ip_fields, ip_finite,
+    IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_REPEATS, ORDER_RISES, ip_axes_first, ip_axis_shape,
+    ip_field, ip_fields, ip_finite,
     ip_line, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
 )
-from interpolate.piece_entry import _constants, ip_roots_of
+from interpolate.piece_entry import _constants, axes_to_front, axis_turned, ip_roots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
     LeastSquares, circle_knots, circle_words, end_knots, not_a_knot, qr_solve, qr_words, sites_determine, smooth_by_knots,
@@ -90,8 +91,9 @@ def _put_int(mut fields: FnResult, which: Int, value: Int) raises:
 
 
 def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, before: Int, along: Int, after: Int,
-                          points: InterpArray, nu: Int, outside: Int, dst: Int) raises:
-    """The derivatives of order nu at the points of the splines (before, along >= n, after), as (before, points, after)."""
+                          points: InterpArray, nu: Int, outside: Int, dst: Int, axis_before: Int = 1) raises:
+    """The derivatives of order nu at the points of the splines (before, along >= n, after), as (before, points, after).
+    axis_before: with before 1, the part of `after` whose axes come before the points'."""
     var count = points.count()
     var curves = before * after
     if count * curves == 0:
@@ -99,7 +101,7 @@ def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, befo
     var c_at = len(t)
     var new_at = c_at + curves * n
     var out_at = new_at + count
-    var run = InterpRun[DEVICE](out_at + count * curves)
+    var run = InterpRun[DEVICE](out_at + count * curves * (2 if axis_before > 1 else 1))
     run.put(0, t.copy())
     if before == 1 or along == n:
         run.load(c_at, c.address, curves * n)
@@ -109,12 +111,13 @@ def _values[DEVICE: Bool](t: List[Float64], c: InterpArray, k: Int, n: Int, befo
     run.load(new_at, points.address, count)
     run.run[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * (k + 1),
                         InterpArgs(0, c_at, new_at, out_at, n, k, nu, outside, before, after, count, 1))
-    run.take(out_at, count * curves, dst)
+    var at = axis_turned(run, out_at, count, axis_before, curves // axis_before)
+    run.take(at, count * curves, dst)
     run.finish()
 
 
 def fn_bspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """BSpline(t, c, k)(x, nu, extrapolate). 0 k, 1 nu, 2 extrapolate (OUT_*)."""
+    """BSpline(t, c, k)(x, nu, extrapolate). 0 k, 1 nu, 2 extrapolate (OUT_*), 3 the values' axes before the points'."""
     var where = String("mojolearn.interpolate.bspline")
     var s = _spline(a, q, IP_P, where)
     var points = InterpArray(a, q, 2)
@@ -122,8 +125,32 @@ def fn_bspline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if q[IP_P + 1] < 0:
         raise Error("ValueError: Cannot do derivative order " + String(q[IP_P + 1]) + ".")
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(points.dims, s.c.dims, 1))
-    _values[DEVICE](s.t, s.c, s.k, s.n, 1, s.n, s.curves, points, q[IP_P + 1], q[IP_P + 2], dst)
+    var before = 1
+    var dst = fields.alloc(0, ip_axis_shape(points.dims, s.c.dims, 1, q[IP_P + 3], before))
+    _values[DEVICE](s.t, s.c, s.k, s.n, 1, s.n, s.curves, points, q[IP_P + 1], q[IP_P + 2], dst, before)
+    return fields^
+
+
+def fn_spline_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """The arrays of a BSpline made with `axis`, checked, the coefficients' own axis in front. 0 k, 1 the axis (a negative one
+    from the end)."""
+    var where = String("mojolearn.interpolate.spline_coefficients")
+    var c = InterpArray(a, q, 1)
+    ip_needed(c, where, String("c"))
+    var rank = len(c.dims)
+    if rank < 1:
+        raise Error("ValueError: Coefficients must be at least 1-dimensional.")
+    var axis = q[IP_P + 1] + rank if q[IP_P + 1] < 0 else q[IP_P + 1]
+    if axis < 0 or axis >= rank:
+        raise Error("ValueError: axis " + String(q[IP_P + 1]) + " is out of bounds for array of dimension " + String(rank))
+    var before = ip_product(c.dims, 0, axis)
+    c.dims = ip_axes_first(c.dims, axis, 1)
+    var s = Spline(ip_line(InterpArray(a, q, 0), where, String("t")), c^, q[IP_P], where)
+    var fields = _spline_fields(List[String]())
+    ip_write(fields, 0, s.t, ip_one(len(s.t)))
+    var dst = fields.alloc(1, s.c.dims)
+    _put_int(fields, 2, s.k)
+    axes_to_front[DEVICE](s.c.address, s.c.count(), s.c.dims[0], before, dst)
     return fields^
 
 

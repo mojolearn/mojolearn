@@ -14,14 +14,15 @@ from core.spline_cells import SPLINE_MAX_DEGREE
 from decomposition.structured_run import StWords
 from interpolate.admit import (
     IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line,
-    ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced, ip_shape, ip_write,
+    ip_axes_first, ip_axis_shape, ip_needed, ip_not_nan, ip_one, ip_order, ip_outside_at, ip_product, ip_replaced,
+    ip_shape, ip_write,
 )
 from interpolate.piece_cells import PIECE_WIDE
 from interpolate.run import InterpRun
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.words import (
-    END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE,
-    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_HERMITE, IC_HERMITE_AT,
+    END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_PERIODIC, END_SECOND, IC_AKIMA, IC_AKIMA_SCALE, IC_AXIS,
+    IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BERNSTEIN_SHIFT, IC_BSPLINE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_HERMITE, IC_HERMITE_AT,
     IC_LINE, IC_LINES, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_ROOTS, IC_SCAN, IC_TAKE,
     IP_BLOCK, IP_RUN, InterpArgs, LINE_CUBIC, LINE_LINEAR, LINE_QUADRATIC, LINE_ZERO, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, ROOT_HEAD,
     ip_blocks, ip_root_step,
@@ -427,12 +428,17 @@ struct Pieces(Movable):
     var m: Int
     var curves: Int
 
-    def __init__(out self, a: FnIntPtr, q: FnIntPtr, where: String) raises:
-        """Arrays 0 (c) and 1 (x), in scipy's words."""
+    def __init__(out self, a: FnIntPtr, q: FnIntPtr, where: String, axis: Int = 0) raises:
+        """Arrays 0 (c) and 1 (x), in scipy's words. axis: where the powers' axis stands in c as it was given, the pieces'
+        after it; `c.dims` has the two in front."""
         self.c = InterpArray(a, q, 0)
         ip_needed(self.c, where, String("c"))
         if len(self.c.dims) < 2:
             raise Error("ValueError: Coefficients array must be at least 2-dimensional.")
+        if axis != 0:
+            if axis < 0 or axis > len(self.c.dims) - 2:
+                raise Error("ValueError: axis=" + String(axis) + " must be between 0 and " + String(len(self.c.dims) - 2))
+            self.c.dims = ip_axes_first(self.c.dims, axis, 2)
         self.x = ip_line(InterpArray(a, q, 1), where, String("x"))
         self.powers = self.c.dims[0]
         self.m = self.c.dims[1]
@@ -457,7 +463,7 @@ def _most_powers(powers: Int, where: String) raises:
 
 
 def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """BPoly(c, x)(xnew, nu, extrapolate). 0 nu, 1 extrapolate (OUT_*)."""
+    """BPoly(c, x)(xnew, nu, extrapolate). 0 nu, 1 extrapolate (OUT_*), 2 the values' axes before the points'."""
     var where = String("mojolearn.interpolate.bpoly")
     var p = Pieces(a, q, where)
     _most_powers(p.powers, where)
@@ -466,22 +472,57 @@ def fn_bpoly[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if q[IP_P] < 0:
         raise Error("ValueError: Order of derivative cannot be negative")
     var fields = ip_field(String("y"))
-    var dst = fields.alloc(0, ip_shape(points.dims, p.c.dims, 2))
+    var before = 1
+    var dst = fields.alloc(0, ip_axis_shape(points.dims, p.c.dims, 2, q[IP_P + 2], before))
     var count = points.count()
     var size = count * p.curves
     if size == 0:
         return fields^
     var c_at = p.m + 1
     var new_at = c_at + p.size()
-    var run = InterpRun[DEVICE](new_at + count + size)
+    var run = InterpRun[DEVICE](new_at + count + (2 * size if before > 1 else size))
     run.put(0, p.x.copy())
     run.load(c_at, p.c.address, p.size())
     run.load(new_at, points.address, count)
     run.run[IC_BERNSTEIN_AT](size, 20 + 3 * p.powers * p.powers,
                              InterpArgs(0, c_at, new_at, new_at + count, p.m, 0, p.powers, q[IP_P], q[IP_P + 1], 0,
                                         p.curves))
-    run.take(new_at + count, size, dst)
+    var at = axis_turned(run, new_at + count, count, before, p.curves // before)
+    run.take(at, size, dst)
     run.finish()
+    return fields^
+
+
+def axis_turned[DEVICE: Bool](run: InterpRun[DEVICE], at: Int, points: Int, before: Int, after: Int) raises -> Int:
+    """Where the answer (before, points, after) stands, made from (points, before, after) at `at`: right after it, or, with
+    nothing before the points, there."""
+    if before <= 1:
+        return at
+    var size = points * before * after
+    run.run[IC_AXIS](size, 4, InterpArgs(at, at + size, 0, 0, 0, 0, 0, 0, before, after, points))
+    return at + size
+
+
+def axes_to_front[DEVICE: Bool](address: Int, size: Int, front: Int, before: Int, dst: Int) raises:
+    """The `size` numbers (before, front, after) at `address` as (front, before, after) at dst: the turn above with the two
+    the other way round."""
+    if size == 0:
+        return
+    var run = InterpRun[DEVICE](2 * size if before > 1 else size)
+    run.load(0, address, size)
+    var at = axis_turned(run, 0, before, front, size // (before * front)) if before > 1 else 0
+    run.take(at, size, dst)
+    run.finish()
+
+
+def fn_piece_coefficients[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """The arrays of a PPoly or a BPoly made with `axis`, checked, the axes of the powers and the pieces in front. 0 the
+    axis."""
+    var p = Pieces(a, q, String("mojolearn.interpolate.piece_coefficients"), q[IP_P])
+    var fields = _piece_fields()
+    var dst = fields.alloc(0, p.c.dims)
+    ip_write(fields, 1, p.x, ip_one(p.m + 1))
+    axes_to_front[DEVICE](p.c.address, p.size(), p.powers * p.m, ip_product(p.c.dims, 2, 2 + q[IP_P]), dst)
     return fields^
 
 
@@ -495,11 +536,14 @@ def _constants[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, blocks_at: Int
         run.run[IC_SCAN](n * curves, 2, InterpArgs(at, blocks_at, 0, 0, n, word, 2, 0, 0, 0, curves))
 
 
-def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises -> FnResult:
-    """ppoly_derivative, or (back) ppoly_antiderivative. 0 nu."""
-    var where = String("mojolearn.interpolate.") + ("ppoly_antiderivative" if back else "ppoly_derivative")
+def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool, bernstein: Bool = False) raises -> FnResult:
+    """ppoly_derivative, or (back) ppoly_antiderivative; bernstein: bpoly's. 0 nu."""
+    var where = String("mojolearn.interpolate.") + ("b" if bernstein else "p") + (
+        "poly_antiderivative" if back else "poly_derivative")
     var p = Pieces(a, q, where)
     var nu = q[IP_P]
+    if bernstein:
+        _most_powers(p.powers + nu if back else p.powers, where)
     if nu < 0:
         raise Error("ValueError: Order of derivative cannot be negative")
     if back and nu > 64:
@@ -525,10 +569,16 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises ->
     var powers = p.powers
     for step in range(steps):  # driver-loop: over the orders of the antiderivative
         var to_at = from_at + powers * layer
-        run.run[IC_PIECE_SHIFT](layer, powers * (4 + (0 if back else nu)),
-                                InterpArgs(0, from_at, to_at, 0, p.m, 0 if back else nu, powers, 0, 0, 0, p.curves))
+        var args = InterpArgs(0, from_at, to_at, 0, p.m, 0 if back else nu, powers, 0, 0, 0, p.curves)
+        if bernstein:
+            run.run[IC_BERNSTEIN_SHIFT](layer, powers * (4 + (0 if back else powers)), args)
+        else:
+            run.run[IC_PIECE_SHIFT](layer, powers * (4 + (0 if back else nu)), args)
         if back:
             _constants(run, to_at + powers * layer, words, p.m, p.curves, True)
+            if bernstein:
+                args.i5 = -1
+                run.run[IC_BERNSTEIN_SHIFT](layer, 4 * powers, args)
             powers += 1
         from_at = to_at
     run.take(from_at, made * layer, dst)
@@ -536,10 +586,13 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back: Bool) raises ->
     return fields^
 
 
-def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """0 extrapolate (OUT_*); floats: a and b."""
-    var where = String("mojolearn.interpolate.ppoly_integrate")
+def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bernstein: Bool = False) raises -> FnResult:
+    """ppoly_integrate, or (bernstein) bpoly_integrate, whose pieces are put in powers first. 0 extrapolate (OUT_*); floats:
+    a and b."""
+    var where = String("mojolearn.interpolate.") + ("bpoly_integrate" if bernstein else "ppoly_integrate")
     var p = Pieces(a, q, where)
+    if bernstein:
+        _most_powers(p.powers, where)
     var fields = ip_field(String("integral"))
     var dst = fields.alloc(0, ip_shape(List[Int](), p.c.dims, 2))
     if p.curves == 0:
@@ -550,11 +603,15 @@ def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rais
     var ends_at = made_at + p.size() + layer
     var out_at = ends_at + 2
     var blocks_at = out_at + p.curves
-    var run = InterpRun[DEVICE](blocks_at + (p.m + IP_RUN - 1) // IP_RUN * p.curves)
+    var given_at = blocks_at + (p.m + IP_RUN - 1) // IP_RUN * p.curves  # the Bernstein coefficients
+    var run = InterpRun[DEVICE](given_at + (p.size() if bernstein else 0))
     run.put(0, p.x.copy())
-    run.load(c_at, p.c.address, p.size())
+    run.load(given_at if bernstein else c_at, p.c.address, p.size())
     var ends: List[Float64] = [f[0], f[1]]
     run.put(ends_at, ends^)
+    if bernstein:
+        run.run[IC_BERNSTEIN](layer, 4 * p.powers * p.powers * p.powers,
+                              InterpArgs(0, given_at, c_at, 0, p.m, 0, p.powers, 0, 0, 0, p.curves))
     run.run[IC_PIECE_SHIFT](layer, 4 * p.powers, InterpArgs(0, c_at, made_at, 0, p.m, 0, p.powers, 0, 0, 0, p.curves))
     _constants(run, made_at + p.size(), blocks_at, p.m, p.curves, True)
     run.run[IC_PIECE_AREA](p.curves, 80 + 8 * p.powers,

@@ -3,15 +3,16 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE ONE FUNCTION A LAUNCH RUNS (lane w764): `interp_cell`, unit u of the launch CELL (interpolate/words.mojo IC_*), called
 by the kernel and by the host's tasks of interpolate/run.mojo. The bodies are interpolate/piece_cells.mojo (lines, cubic
-slopes, pieces), interpolate/spline_fit_cells.mojo (B-splines) and interpolate/field_cells.mojo (one polynomial, grids,
-radial basis functions). No allocation, no state."""
+slopes, pieces), interpolate/spline_fit_cells.mojo (B-splines), interpolate/field_cells.mojo (one polynomial, grids,
+radial basis functions), interpolate/triangle_cells.mojo (triangles of scattered points) and interpolate/facet_cells.mojo
+(scattered points in any dimension). No allocation, no state."""
 from decomposition.structured_cells import StPtr
 from interpolate.field_cells import (
     ic_bary, ic_bary_weight, ic_grid, ic_grid_pchip, ic_grid_spline, ic_newton, ic_newton_at, ic_newton_powers,
     ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side,
 )
 from interpolate.piece_cells import (
-    ic_akima, ic_akima_scale, ic_bernstein, ic_bernstein_at, ic_cubic_row, ic_cubic_side, ic_cubic_wrap, ic_hermite,
+    ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_row, ic_cubic_side, ic_cubic_wrap, ic_hermite,
     ic_hermite_at, ic_line, ic_pchip, ic_period, ic_period_ends, ic_piece_area, ic_piece_shift, ic_roots, ic_scan,
     ic_take,
 )
@@ -22,7 +23,14 @@ from interpolate.spline_fit_cells import (
 from interpolate.spline_solve_cells import (
     ic_design_row, ic_qr_chain, ic_qr_run, ic_qr_side, ic_qr_turn, ic_wrap_join, ic_wrap_row, ic_wrap_small,
 )
+from interpolate.facet_cells import ic_facet, ic_spread
+from interpolate.triangle_cells import (
+    ic_beside, ic_clough, ic_face, ic_fan, ic_mix, ic_place, ic_ring, ic_same, ic_slope_move, ic_slope_row,
+    ic_slope_sum, ic_slope_times, ic_snap,
+)
 from interpolate.words import (
+    IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
+    IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD,
     IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
     IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
     IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
@@ -137,6 +145,40 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_period(u, a, w)
     elif CELL == IC_PERIOD_ENDS:
         ic_period_ends(u, a, w, mp)
+    elif CELL == IC_BERNSTEIN_SHIFT:
+        ic_bernstein_shift(u, a, w)
+    elif CELL == IC_AXIS:
+        ic_axis(u, a, w)
+    elif CELL == IC_SNAP:
+        ic_snap(u, a, w)
+    elif CELL == IC_SAME:
+        ic_same(u, a, w, mp)
+    elif CELL == IC_RING:
+        ic_ring(u, a, w, mp)
+    elif CELL == IC_FACE:
+        ic_face(u, a, w, mp)
+    elif CELL == IC_FAN:
+        ic_fan(u, a, w, mp)
+    elif CELL == IC_BESIDE:
+        ic_beside(u, a, w)
+    elif CELL == IC_PLACE:
+        ic_place(u, a, w)
+    elif CELL == IC_MIX:
+        ic_mix(u, a, w)
+    elif CELL == IC_CLOUGH:
+        ic_clough(u, a, w)
+    elif CELL == IC_SLOPE_ROW:
+        ic_slope_row(u, a, w, mp)
+    elif CELL == IC_SLOPE_TIMES:
+        ic_slope_times(u, a, w, mp)
+    elif CELL == IC_SLOPE_SUM:
+        ic_slope_sum(u, a, w)
+    elif CELL == IC_SLOPE_MOVE:
+        ic_slope_move(u, a, w)
+    elif CELL == IC_SPREAD:
+        ic_spread(u, a, w)
+    elif CELL == IC_FACET:
+        ic_facet(u, a, w)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

@@ -117,6 +117,33 @@ def ip_shape(first: List[Int], dims: List[Int], skipped: Int) -> List[Int]:
     return made^
 
 
+def ip_axis_shape(points: List[Int], dims: List[Int], skipped: Int, axis_word: Int, mut before: Int) raises -> List[Int]:
+    """The answer's extents where the points' axes stand after `axis_word` of the values' axes, dims from `skipped` on;
+    `before` becomes the product of those. A negative one counts from the end of the data's axes, one more than those left.
+    scipy's refusal of an axis there is not."""
+    var most = len(dims) - skipped
+    var axis = axis_word + most + 1 if axis_word < 0 else axis_word
+    if axis < 0 or axis > most:
+        raise Error("ValueError: axis=" + String(axis_word) + " must be between 0 and " + String(most))
+    before = ip_product(dims, skipped, skipped + axis)
+    var made = List[Int]()
+    for k in range(skipped, skipped + axis):  # small-loop(the axes)
+        made.append(dims[k])
+    made.extend(points.copy())
+    return ip_shape(made, dims, skipped + axis)
+
+
+def ip_axes_first(dims: List[Int], axis: Int, count: Int) -> List[Int]:
+    """The extents once the `count` axes from `axis` on have moved to the front."""
+    var made = List[Int]()
+    for k in range(count):  # small-loop(the axes)
+        made.append(dims[axis + k])
+    for k in range(len(dims)):  # small-loop(the axes)
+        if k < axis or k >= axis + count:
+            made.append(dims[k])
+    return made^
+
+
 comptime ORDER_RISES = 0    # each place above the one before it
 comptime ORDER_REPEATS = 1  # none below the one before it
 comptime ORDER_FALLS = 2
