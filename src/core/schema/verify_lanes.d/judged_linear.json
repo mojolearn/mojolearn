@@ -167,8 +167,10 @@
    "estimator": "RidgeCV", "construct": {"alphas": [4.0, 12.0], "store_cv_results": true},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 1.0, 2.0]}]},
    "expect_attributes": [{"of": "cv_results_", "values": [1.44, 1.6198347, 0.16, 0.0330578512, 0.16, 0.0330578512, 1.44, 1.6198347], "tolerance": 1e-6, "dtype": "F32", "shape": [4, 2]},
-                         {"of": "alpha_", "values": [4.0], "tolerance": 0},
-                         {"of": "best_score_", "values": [-0.8], "tolerance": 1e-6}]},
+                         {"of": "alpha_", "values": [4.0], "tolerance": 0, "dtype": "F64", "shape": []},
+                         {"of": "best_score_", "values": [-0.8], "tolerance": 1e-6, "dtype": "F64", "shape": []},
+                         {"of": "coef_", "values": [0.25], "tolerance": 1e-6, "dtype": "F32", "shape": [1]},
+                         {"of": "intercept_", "values": [1.0], "tolerance": 1e-6, "dtype": "F64", "shape": []}]},
   {"lane": "identity.judged.ridge-cv-one-alpha", "old_case": "lane w705: RidgeCV of one alpha scores it", "profile": "identity",
    "note": "RidgeCV(alphas=[4]) on identity.judged.ridge-cv-results's data, nothing kept per sample: scikit-learn's _RidgeGCV scores a single alpha as it scores several, so best_score_ = -(1.44 + 0.16 + 0.16 + 1.44) / 4 = -0.8 (that test's note), coef_ 1/4. Fault arm w705-ridge-cv-one-alpha-unscored: the leave-one-out not run for one alpha, best_score_ 0.",
    "estimator": "RidgeCV", "construct": {"alphas": [4.0]},
@@ -187,6 +189,6 @@
    "estimator": "RidgeClassifierCV", "construct": {"alphas": [4.0]},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}]},
    "expect_attributes": [{"of": "best_score_", "values": [-0.64], "tolerance": 1e-6},
-                         {"of": "coef_", "values": [0.5], "tolerance": 1e-6, "dtype": "F32", "shape": [1, 1]}]}
+                         {"of": "coef_", "values": [0.5], "tolerance": 1e-6, "dtype": "F32", "shape": [1]}]}
  ]
 }
