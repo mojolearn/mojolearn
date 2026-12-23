@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 587
+#define MOJOLEARN_ESTIMATOR_COUNT 588
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 686343110292543853LL
+#define MOJOLEARN_SCHEMA_HASH 306655661179737296LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -53,6 +53,7 @@
 #define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
 #define MOJOLEARN_NOTICE_HOST_RAN 50
+#define MOJOLEARN_NOTICE_ICA_SMALL_VALUES 44
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
@@ -4983,7 +4984,7 @@
  *   coef_                  MOJOLEARN_BLOCK_COEF [t,d] F32
  *   intercept_             MOJOLEARN_BLOCK_FAMILY+2 [t] F64
  *   solver_                MOJOLEARN_BLOCK_FAMILY+1 scalar text
- *   n_iter_                a constant scalar I64
+ *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 [t] F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   input_copied_          a constant scalar U8
  */
@@ -13479,7 +13480,7 @@
  *   max_iter                   number                 fit_data  default 200
  *   tol                        number                 fit_data  default 0.0001
  *   store_history              truthy                 fit       default false
- *   whiten_solver              ignored                fit       default "svd"
+ *   whiten_solver              enum                   fit       default "eigh"
  *   device                     device                 construct default null
  * FastICA methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -16207,6 +16208,28 @@
  *   intercept_visible_     MOJOLEARN_BLOCK_FAMILY+2 [d] F32
  *   h_samples_             MOJOLEARN_BLOCK_FAMILY+3 [b,c] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
+ */
+
+#define MOJOLEARN_EST_LATINHYPERCUBE "LatinHypercube"
+#define MOJOLEARN_EST_LATINHYPERCUBE_FAMILY MOJOLEARN_FAMILY_RANDSTREAM
+#define MOJOLEARN_EST_LATINHYPERCUBE_KIND 3
+#define MOJOLEARN_EST_LATINHYPERCUBE_PARAMS 7
+#define MOJOLEARN_EST_LATINHYPERCUBE_DEVICES 3
+#define MOJOLEARN_EST_LATINHYPERCUBE_MODES 3
+/* LatinHypercube parameters:
+ *   d                          number                 construct default null
+ *   scramble                   truthy                 construct default true
+ *   strength                   number                 construct default 1
+ *   rng                        hook                   construct default null
+ *   device                     device                 construct default null
+ *   optimization               refuse_unless_default  construct default null
+ *   seed                       hook                   construct default null
+ * LatinHypercube methods:
+ *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, n=1, *, workers=-1) -> (points F32[n,d])
+ *   reset              MOJOLEARN_OP_TRANSFORM query 2 () -> (num_generated I64)
+ *   fast_forward       MOJOLEARN_OP_TRANSFORM query 3 (, *, n=null) -> (num_generated I64)
+ * LatinHypercube attributes:
+ *   num_generated          MOJOLEARN_BLOCK_SCALARS scalar F64
  */
 
 #define MOJOLEARN_EST_LINEAR "Linear"

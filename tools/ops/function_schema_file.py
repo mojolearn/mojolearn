@@ -283,8 +283,14 @@ def _call_array(key, data):
     """One float64 case array of a "calls" row."""
     shape, flat = _nested(data)
     rows = shape[0] if shape else 1
-    return {"key": key, "dtype": "F64", "shape": shape, "rows": rows, "cols": shape[1] if len(shape) > 1 else 0,
-            "data": flat}
+    # (rows / cols are the array's flat view: an array of rank 3 or more is its first extent by the product of the
+    # rest, as the hand-written cases of such arrays state it)
+    cols = 0
+    if len(shape) > 1:
+        cols = 1
+        for extent in shape[1:]:
+            cols *= extent
+    return {"key": key, "dtype": "F64", "shape": shape, "rows": rows, "cols": cols, "data": flat}
 
 
 def _call_value(key, value):
