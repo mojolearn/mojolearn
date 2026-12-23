@@ -35,7 +35,7 @@
     },
     {
       "name": "std",
-      "doc": "Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.",
+      "doc": "Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var (NaN where p is outside [0, 1]).Example: stats.bernoulli.std(0.5) is 0.5.",
       "signature": ["p", "loc", "*", "device"],
       "entry": {"operation": 114}, "arrays": ["p", "loc"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
