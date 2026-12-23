@@ -205,3 +205,93 @@ def test_the_lean_structures():
             "  _root_.Mojolearn.M.at") in text
     assert "(t := x)" in text and "(word := (Held.over word s.word))" in text
     assert 'word := if Held.says s.word "around" then .given (.bool false) else s.word' in text
+
+
+#: a function that answers its object, and an object whose points are one array or several, one of its methods with a default
+#: that is not its function's
+MORE = ROWS + [
+    {"name": "fit", "makes": "Curve", "fit": "fit", "keeps": ["c", "rows", "k"], "defaults": [{"param": "word", "value": True}],
+     "doc": "A curve made by its function."},
+    {"name": "Near", "doc": "The nearest value.", "signature": ["x", "y", "*", "device"],
+     "methods": [{"name": "__call__", "function": "near", "signature": ["xi"], "varargs": "xi"},
+                 {"name": "slope", "function": "near", "signature": ["xi", "order"], "sets": [{"param": "order", "value": 1}]}]},
+]
+
+
+def more():
+    """`attached` with a fourth function, near(x, y, xi, order), and the rows MORE."""
+    gen, functions = Gen(), module() + [function(
+        "near", ["x", "y", "xi", "order", "*", "device"], [array("x"), array("y"), array("xi", list=True, or_array=True)],
+        [value("order", "int", default=0), value("device", "str|None")], [("y", "F64")])]
+    functions[3]["lean_signature"][2] = ("array", "xi", "points", functions[3]["arrays"][2])
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(MORE), "w")
+    assert gen.problems == []
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return functions
+
+
+def test_an_own_argument_the_function_requires_is_never_a_held_one():
+    rows = [dict(ROWS[0], signature=["x", "y", "word", "*", "device", "t"], methods=[
+        {"name": "__call__", "function": "at", "signature": ["t"]}])]
+    gen, functions = Gen(), module()
+    fn.attach_objects(gen, functions, "m", rows, "w")
+    record = functions[1]["objects"][0]
+    assert not record["methods"][0]["own"][0]["held"] and "t" not in record["holds"]
+    assert any("['t'] go nowhere" in p for p in gen.problems)  # (the constructor's own t has no use)
+
+
+@pytest.mark.parametrize("method, want", [
+    ({"varargs": "x"}, "varargs names the method's one argument, an or_array list"),
+    ({"sets": [{"param": "word", "value": 1}]}, "a rule is"),  # (held, so None stands for the held one)
+    ({"sets": [{"param": "order", "value": 1, "when": {"order": "a"}}]}, "a rule on its own argument has no"),
+])
+def test_the_schema_s_check_refuses_a_method(method, want):
+    problems, _ = attached(changed(0, method=0, **method))
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_a_function_that_answers_an_object_is_known_to_every_language():
+    functions = more()
+    assert {path: o["makes"] for path, o in plan.object_answers(functions).items()} == {"m.fit": "Curve"}
+
+
+def test_the_mojo_points_and_the_def_that_answers_an_object():
+    text = mojo_template.objects_text({"words": {}, "functions": more()})
+    assert "from mojo_api.objects import HeldFit, Points\n" in text
+    assert ("\ndef fit(var x: FunctionArray, var y: FunctionArray, word: Optional[Value] = None, "
+            "device: Optional[String] = None) raises -> Curve:\n") in text
+    assert "\n    return Curve(wrapped=held^)\n" in text and "struct fit" not in text
+    assert "    def __call__(mut self, var xi: Points) raises -> FunctionOutputs:" in text
+    assert '        own.put_points("xi", xi^)' in text
+    assert '        if own.lacks("order"):\n            own.put("order", named_int(1))' in text
+
+
+def test_the_cpp_points_and_the_object_a_function_answers():
+    functions = more()
+    cpp_template.OBJECT_ANSWERS.clear()
+    cpp_template.OBJECT_ANSWERS.update(plan.object_answers(functions))
+    try:
+        top, scopes, lines = {}, {}, []
+        for o in plan.objects(functions):
+            if not o["same_name"]:
+                lines += cpp_template.object_lines(o, top, scopes)
+    finally:
+        cpp_template.OBJECT_ANSWERS.clear()
+    text = "\n".join(lines)
+    assert text.count("static Curve answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {") == 1
+    assert "    AnyArray operator()(const Points &xi) const {" in text
+    assert '        for (const Input &item : xi) own.emplace_back("xi", item);' in text
+    assert '{{"order", Value(std::int64_t{1}), "", ""}}' in text
+
+
+def test_the_lean_points_and_the_def_that_answers_an_object():
+    functions = more()
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert ("def fit (x : NDArray) (y : NDArray) (word : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : "
+            "IO Curve := do\n  let answer ← Runtime.function 0 \"m.fit\"") in text
+    assert "def Near.call (s : Near) (xi : Points) : IO Value :=" in text
+    assert "(order := (Held.over order (.given (.int 1))))" in text
+    assert "def fit " not in "".join(lean_template.function_parts(functions).values())
