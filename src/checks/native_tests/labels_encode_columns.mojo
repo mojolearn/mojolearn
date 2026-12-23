@@ -10,7 +10,11 @@ each output's class count kept. Cases (independent, across the host cores by `ch
   2  a 2-column int32 y whose second column holds ONE class (count 1)
   3  a float64 y whose second column holds 2.5: refused in scikit-learn's "continuous" words
   4  a TEXT column (one output) holding the EMPTY label "" twice: classes "", "a", "b" in code-point order, no counts
-  5  two TEXT columns: refused in words (TEXT labels are one column)
+  5  two TEXT columns, row by row (b, U+00E9) (a, b) (B, z) (b, b): each output's own classes by code point (B a b and
+     b z U+00E9), the codes rows x outputs; a score's labels looked up in their own output's classes (z is a class of
+     output 1 only); the labels of the codes are y again
+  6  the same y column by column (dtype | 256): the same answer
+  7  two TEXT columns with a missing label in the second: refused in np.unique's words
 
 `test_encode_columns_split` (audit labels-2d G; run from the top, outside `check_cases`, so the outputs split across
 the cores): a 65536 x 3 int64 y (above the grain, so it takes several threads where the host has them) encoded at the
@@ -22,14 +26,17 @@ from std.memory import bitcast
 from std.math import nan
 from std.testing import TestSuite
 from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F64
-from core.member_labels import MemberLabels, member_labels_encode_columns, MEMBER_LABELS_TEXT
+from core.member_labels import (
+    MemberLabels, member_labels_encode_columns, member_labels_codes_columns, member_labels_text_values, MEMBER_LABELS_TEXT,
+    MEMBER_LABELS_TEXT_NA_TEXT,
+)
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.admitted_refusals import admitted_finite_wording
 from core.host_parallel import host_parallelize
 from checks.native_tests.testsuite_cases import check_cases, require
 
 
-comptime ENCODE_COLUMNS_CASES = 6
+comptime ENCODE_COLUMNS_CASES = 8
 
 
 def _same_codes(codes: List[Int32], want: List[Int32], what: String) raises:
@@ -135,9 +142,54 @@ def _text_column() raises:
     _same_codes(codes, want, "TEXT column")
 
 
-def _text_columns_refused() raises:
-    var values: List[String] = [String("a"), String("b"), String("c"), String("d")]
+def _same_bytes(got: List[UInt8], want: List[UInt8], what: String) raises:
+    require(len(got) == len(want), what + ": " + String(len(got)) + " bytes, " + String(len(want)) + " expected")
+    for b in range(len(want)):  # small-loop(a fixture's bytes)
+        require(Bool(got[b] == want[b]), what + ": byte " + String(b))
+
+
+def _text_columns(column_major: Bool) raises:
+    var by_row: List[String] = [String("b"), String("é"), String("a"), String("b"), String("B"), String("z"),
+                                String("b"), String("b")]
+    var given = by_row.copy()
+    if column_major:
+        given = [String("b"), String("a"), String("B"), String("b"), String("é"), String("b"), String("z"), String("b")]
+    var bytes = _text(given)
+    var layout = 256 if column_major else 0
+    var y = MemberMatrix(Int(bytes.unsafe_ptr()), 4, 2, MEMBER_LABELS_TEXT | layout)
+    var codes = List[Int32]()
+    var classes = List[MemberLabels]()
+    var counts = List[Int]()
+    member_labels_encode_columns(y, String("KNeighborsClassifier"), codes, classes, counts)
+    _ = len(bytes)
+    var what = String("column-major TEXT columns") if column_major else String("row-major TEXT columns")
+    require(len(classes) == 2 and len(counts) == 2 and counts[0] == 3 and counts[1] == 3,
+            what + ": two outputs of three classes expected")
+    var first: List[String] = [String("B"), String("a"), String("b")]
+    var second: List[String] = [String("b"), String("z"), String("é")]
+    _same_bytes(classes[0].text, _text(first), what + " output 0")
+    _same_bytes(classes[1].text, _text(second), what + " output 1")
+    var want: List[Int32] = [2, 2, 1, 0, 0, 1, 2, 0]
+    _same_codes(codes, want, what)
+    var again = member_labels_text_values(classes, Int(codes.unsafe_ptr()), MEMBER_I32, 4, 2)
+    _ = len(codes)
+    _same_bytes(again, _text(by_row), what + " labels of the codes")
+    # a score's rows (b, z) and (z, b)
+    var asked: List[String] = [String("b"), String("z"), String("z"), String("b")]  # by row and by column alike
+    var asked_bytes = _text(asked)
+    var scored = List[Int32]()
+    member_labels_codes_columns(classes, MemberMatrix(Int(asked_bytes.unsafe_ptr()), 2, 2, MEMBER_LABELS_TEXT | layout),
+                                String("KNeighborsClassifier"), scored)
+    _ = len(asked_bytes)
+    var want_scored: List[Int32] = [2, 1, -1, 0]
+    _same_codes(scored, want_scored, what + " score")
+
+
+def _text_columns_missing() raises:
+    var values: List[String] = [String("a"), String("b"), String("c")]
     var bytes = _text(values)
+    bytes.append(UInt8(255))  # the missing label's byte and its NUL
+    bytes.append(UInt8(0))
     var y = MemberMatrix(Int(bytes.unsafe_ptr()), 2, 2, MEMBER_LABELS_TEXT)
     var codes = List[Int32]()
     var classes = List[MemberLabels]()
@@ -148,7 +200,8 @@ def _text_columns_refused() raises:
     except problem:
         said = String(problem)
     _ = len(bytes)
-    require(said.find("TEXT labels are one column") >= 0, "two TEXT columns: refusal expected, got '" + said + "'")
+    require(said == String(MEMBER_LABELS_TEXT_NA_TEXT), "a missing label: np.unique's words expected, got '" + said + "'")
+    require(len(classes) == 0 and len(counts) == 0, "a missing label: nothing kept from a refused encode")
 
 
 def _case(unit: Int) raises:
@@ -162,8 +215,12 @@ def _case(unit: Int) raises:
         _continuous_refused()
     elif unit == 4:
         _text_column()
+    elif unit == 5:
+        _text_columns(False)
+    elif unit == 6:
+        _text_columns(True)
     else:
-        _text_columns_refused()
+        _text_columns_missing()
 
 
 def test_encode_columns() raises:
