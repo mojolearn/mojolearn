@@ -115,6 +115,10 @@ struct DsDevice(DsColumn):
     var held_bytes: List[DeviceBuffer[DType.uint8]]
     #: a CSR answer's first entry of each row (`x_entries`, `l_entries`)
     var starts: DeviceBuffer[DType.int32]
+    #: the sort's buffers and the size they were made for: made at the first sort, used by the next, held to `finish`
+    var sort_words: List[DeviceBuffer[DType.uint32]]
+    var sort_sums: List[DeviceBuffer[DType.int32]]
+    var sorted: Int
 
     def __init__(out self, answer: DsAnswer, floats: Int, longs: Int) raises:
         self.ctx = process_ctx[_RS_DEVCTX_SLOT]()
@@ -130,6 +134,9 @@ struct DsDevice(DsColumn):
         self.held_longs = List[List[Int64]]()
         self.held_bytes = List[DeviceBuffer[DType.uint8]]()
         self.starts = self.ctx.enqueue_create_buffer[DType.int32](1)
+        self.sort_words = List[DeviceBuffer[DType.uint32]]()
+        self.sort_sums = List[DeviceBuffer[DType.int32]]()
+        self.sorted = 0
 
     def _float_words(self) -> DsF:
         return rebind[DsF](self.w.unsafe_ptr())
@@ -178,12 +185,23 @@ struct DsDevice(DsColumn):
     def order(mut self, count: Int, keys: Int, to: Int) raises:
         if count <= 0:
             return
-        var k = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var p = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var k_next = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var p_next = self.ctx.enqueue_create_buffer[DType.uint32](count)
-        var counts = self.ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(count))
-        var sums = self.ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(count))
+        if self.sorted != count:
+            if self.sorted > 0:
+                self.ctx.synchronize()  # a sort of the last size may still run (no generator sorts two sizes)
+            self.sort_words.clear()
+            self.sort_sums.clear()
+            for _ in range(4):  # small-loop(the keys, the places and the two they move to)
+                self.sort_words.append(self.ctx.enqueue_create_buffer[DType.uint32](count))
+            self.sort_sums.append(self.ctx.enqueue_create_buffer[DType.int32](stable_radix_counts_len(count)))
+            self.sort_sums.append(self.ctx.enqueue_create_buffer[DType.int32](stable_radix_bsum_len(count)))
+            self.sorted = count
+        # handles of the held buffers: the sort takes six buffers it may change, which one list cannot lend at once
+        var k = self.sort_words[0].copy()
+        var p = self.sort_words[1].copy()
+        var k_next = self.sort_words[2].copy()
+        var p_next = self.sort_words[3].copy()
+        var counts = self.sort_sums[0].copy()
+        var sums = self.sort_sums[1].copy()
         self.ctx.enqueue_function[ds_key_kernel](
             self._long_words(), rebind[_U32](k.unsafe_ptr()), rebind[_U32](p.unsafe_ptr()), Int64(keys), Int64(count),
             grid_dim=_grid(count), block_dim=DS_TPB)
@@ -191,13 +209,6 @@ struct DsDevice(DsColumn):
         self.ctx.enqueue_function[ds_place_kernel](
             rebind[_U32](p.unsafe_ptr()), self._long_words(), Int64(to), Int64(count), grid_dim=_grid(count),
             block_dim=DS_TPB)
-        self.ctx.synchronize()
-        _ = k^
-        _ = p^
-        _ = k_next^
-        _ = p_next^
-        _ = counts^
-        _ = sums^
 
     def orthonormal(mut self, source: Int, to: Int, m: Int, k: Int) raises:
         var a = self._block(source, m * k)
