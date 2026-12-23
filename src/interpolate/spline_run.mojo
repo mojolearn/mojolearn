@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FITS OF B-SPLINES (lane w764): a spline through data (the collocation equations, solved by linalg.solve_banded's LU),
-a least-squares spline (the normal equations, solved by solveh_banded's Cholesky) and the smoothing by knots that splrep
-and UnivariateSpline document. Each works on words a run holds (interpolate/run.mojo) and leaves its coefficients there.
+a least-squares spline (by the QR of its observation matrix, or the normal equations and solveh_banded's Cholesky), a
+periodic spline through data and the smoothing by knots that splrep and UnivariateSpline document. Each works on words a
+run holds (interpolate/run.mojo) and leaves its coefficients there.
 
 THE KNOTS OF A SMOOTHING SPLINE, THE RULE. scipy documents what the fit is: the smoothest spline, in the sum of the squared
 jumps of its k-th derivative, whose weighted residual sum of squares fp meets s, on a set of knots found by adding knots
@@ -18,13 +19,16 @@ No state."""
 from core.d64_words import ddiv, dexp, dlog, dmul, dv, dw
 from interpolate.run import InterpRun
 from interpolate.words import (
-    IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_RESIDUAL, IP_RUN, InterpArgs,
+    IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE,
+    IC_QR_TURN, IC_RESIDUAL, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
 )
 
 #: The rounds of knots, and the widenings and halvings of the search for p: each ends the search where it stands.
 comptime _KNOT_ROUNDS = 64
 comptime _P_WIDENINGS = 40
 comptime _P_HALVINGS = 60
+#: The triangles of the QR's chain that one launch takes (a launch stays short of a display GPU's time limit).
+comptime _QR_STEPS = 1024
 
 
 def not_a_knot(x: List[Float64], k: Int, low: Float64, high: Float64) -> List[Float64]:
@@ -147,6 +151,128 @@ struct LeastSquares(Copyable, Movable):
             for r in range(parts):
                 sums[g] += found[g * parts + r]
         return sums^
+
+
+# ---------------------------------------------------------------- least squares by QR
+
+
+def _holds(t: List[Float64], k: Int, j: Int, x: Float64) -> Bool:
+    """Whether B-spline j of degree k is not zero at x (at an end of the knots' interval, where the end's repeated knots
+    make it 1, too)."""
+    var left = t[j]
+    var right = t[j + k + 1]
+    if not (left < right):
+        return False
+    var last = x == t[len(t) - k - 1]  # (the interval's right end counts to its last piece)
+    return (left < x and x < right) or (x == left and t[j + k] == x) or (last and x == right and t[j + 1] == x)
+
+
+def sites_determine(x: List[Float64], w: List[Float64], t: List[Float64], k: Int) -> Bool:
+    """Schoenberg and Whitney's condition: a data site of its own, of a weight above 0, for every B-spline over the knots t,
+    the sites in the B-splines' order. Both ends of the B-splines' intervals ascend, so the first site that serves is the
+    one to take. One pass over the sites and the knots, once a fit."""
+    var site = 0
+    for j in range(len(t) - k - 1):  # admission: the knots
+        while site < len(x) and not (w[site] > 0.0 and _holds(t, k, j, x[site])):
+            site += 1
+        if site == len(x):
+            return False
+        site += 1
+    return True
+
+
+def qr_words(fit: LeastSquares, n: Int) -> Int:
+    """The words `qr_solve` takes for a fit of n coefficients."""
+    var wide = fit.k + 1
+    var units = (n - fit.k) * _runs(fit.m, n - fit.k)
+    return 2 * fit.m * wide + units * wide * (3 * wide + fit.before * fit.after)
+
+
+def qr_solve[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, n: Int, at: Int) raises -> Bool:
+    """The least-squares coefficients on the knots now at t_at as the lines of y, by the QR of the weighted table of
+    B-splines (interpolate/spline_solve_cells.mojo THE QR), whose `qr_words` words begin at `at`; the table stays for
+    `LeastSquares.residuals`. False: a B-spline has no site. Waits."""
+    var k = fit.k
+    var wide = k + 1
+    var curves = fit.before * fit.after
+    var runs = _runs(fit.m, n - k)
+    var units = (n - k) * runs
+    var turns_at = at
+    var triangles_at = turns_at + 2 * fit.m * wide
+    var sides_at = triangles_at + units * wide * wide
+    var chain_at = sides_at + units * wide * curves
+    run.run[IC_BASIS](fit.m, 6 * wide * wide, InterpArgs(fit.t_at, fit.x_at, fit.table_at, fit.w_at, n, k))
+    run.run[IC_QR_RUN](units, 4 * wide * wide * IP_RUN,
+                       InterpArgs(turns_at, 0, fit.table_at, 0, n, k, fit.m, runs, triangles_at))
+    run.run[IC_QR_SIDE](units * curves, 4 * wide * IP_RUN,
+                        InterpArgs(turns_at, fit.y_at, fit.table_at, fit.w_at, n, k, fit.m, runs, sides_at, fit.after, units))
+    run.system(wide * n, curves * n)
+    for first in range(0, units, _QR_STEPS):  # driver-loop: over the launches of the chain
+        var last = min(first + _QR_STEPS, units)
+        run.run[IC_QR_CHAIN](1, 4 * wide * wide * wide * (last - first),
+                             InterpArgs(0, 0, triangles_at, chain_at, n, k, 0, runs, 0, 0, first, last))
+        run.run[IC_QR_TURN](curves, 4 * wide * wide * (last - first),
+                            InterpArgs(0, 0, sides_at, chain_at, n, k, units, runs, 0, 0, first, last))
+    return run.solve_general(1, n, 0, k, curves)
+
+
+# ---------------------------------------------------------------- the periodic spline
+
+
+def circle_knots(x: List[Float64], k: Int) -> List[Float64]:
+    """The n + 2 k knots of a periodic spline through data at the n >= 2 places x: the places (odd k) or, inside, their
+    middles (even k), and k more a side, a period away from the ones at the other end (scipy's _periodic_knots)."""
+    var n = len(x)
+    var inner = x.copy()
+    if k % 2 == 0:
+        for i in range(1, n - 1):  # admission: the knots
+            inner[i] = x[i] - (x[i] - x[i - 1]) / 2.0
+    var t = List[Float64](length=k, fill=0.0)
+    t.extend(inner.copy())
+    t.extend(List[Float64](length=k, fill=0.0))
+    for i in range(k):  # small-loop(the knots of an end)
+        var back = n - 2 - i % (n - 1)
+        t[k - 1 - i] = t[k - i] - (inner[back + 1] - inner[back])
+        var on = i % (n - 1)
+        t[n + k + i] = t[n + k + i - 1] + (inner[on + 1] - inner[on])
+    return t^
+
+
+def circle_words(n: Int, k: Int, curves: Int) -> Int:
+    """The words `spline_around` keeps between its two systems."""
+    return (n - 1) * (curves + k // 2)
+
+
+def spline_around[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, t_at: Int, y_at: Int, kept_at: Int, c_at: Int, k: Int,
+                                n: Int, before: Int, after: Int) raises -> Bool:
+    """The n + k - 1 coefficients at c_at, their axis in front, of the periodic splines of degree k >= 2 through the values
+    (before, n, after) at y_at, the last of which is the first one again and is not read, over `circle_knots` at t_at;
+    `circle_words` words from kept_at on (interpolate/spline_solve_cells.mojo THE PERIODIC SPLINE). False: singular.
+    Waits."""
+    var order = n - 1
+    var half = k // 2
+    var taken = min(half, order)
+    var kept = order - taken
+    var curves = before * after
+    var words = InterpArgs(t_at, x_at, kept_at, y_at, order, k, kept, 0, 0, after, curves)
+    if kept > 0:
+        run.system((3 * half + 1) * kept, (curves + taken) * kept)
+        run.run[IC_WRAP_ROW](kept, 6 * (k + 1) * (k + 1), words)
+        run.run[IC_LINES](curves * kept, 2, InterpArgs(0, y_at, 0, 0, n, kept, 0, 0, 0, after, curves, 0))
+        if not run.solve_general(1, kept, half, half, curves + taken):
+            return False
+        run.run[IC_LINES]((curves + taken) * kept, 2,
+                          InterpArgs(0, 0, 0, kept_at, 0, kept, 0, 0, 0, curves + taken, curves + taken, 1))
+    run.system(taken * taken, curves * taken)
+    run.run[IC_WRAP_SMALL](taken * (taken + curves), 8 * (k + 1) * (k + 1), words)
+    if not run.solve_full(1, taken, curves):
+        return False
+    run.run[IC_WRAP_JOIN]((order + k) * curves, 2 + 2 * taken,
+                          InterpArgs(0, 0, kept_at, c_at, order, k, kept, 0, 0, 0, curves))
+    return True
+
+
+# ---------------------------------------------------------------- smoothing by knots
 
 
 def _sum(parts: List[Float64]) -> Float64:

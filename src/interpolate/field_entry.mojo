@@ -619,6 +619,10 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     var smooth = InterpArray(a, q, 3)
     if smooth.given and (len(smooth.dims) != 1 or smooth.count() != n):
         raise Error("ValueError: Expected `smoothing` to be a scalar or have shape (" + String(n) + ",).")
+    if smooth.given:
+        ip_finite(smooth, "ValueError: " + where + ": smoothing must be finite")
+    elif not (abs(f[0]) <= 1.7976931348623157e308):
+        raise Error("ValueError: " + where + ": smoothing must be finite")
     var kind = q[IP_P + 2]
     var least = _least_degree(kind)
     var epsilon = 1.0
@@ -684,11 +688,8 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     run.load(0, y.address, n * d)
     run.load(data_at, data.address, n * curves)
     if smooth.given:
-        ip_finite(smooth, "ValueError: " + where + ": smoothing must be finite")
         run.load(smooth_at, smooth.address, n)
     else:
-        if not (abs(f[0]) <= 1.7976931348623157e308):
-            raise Error("ValueError: " + where + ": smoothing must be finite")
         run.put(smooth_at, List[Float64](length=n, fill=f[0]))
     run.put(powers_at, powers^)
     run.put(scale_at, List[Float64](length=1, fill=dv(dmul(dw(epsilon), dw(epsilon)))))
