@@ -162,8 +162,39 @@ INDIRECT = {
                             "words laid out as P, L and U"),
     "mojolearn.linalg.null_space": ("algos/svd", "linalg.svd's factor, then a column move and a sign pass"),
     "mojolearn.linalg.orth": ("algos/svd", "linalg.svd's thin factor, then a column move and a sign pass"),
-    # lane w746: scipy.linalg's composed factorizations (the matrix functions and equations, qz, ldl, rq, qr_multiply, the
-    # Toeplitz and circulant systems have no lane: add-recipe)
+    # lane w772: the functions of lanes w746 and w746a that run a body one of the linalg-* lanes, expm or qr times
+    "mojolearn.linalg.signm": ("algos/linalg-sqrtm", "sqrtm's complex Schur form and products, with the sign's "
+                               "recurrence on the triangular matrix between them"),
+    "mojolearn.linalg.rsf2csf": ("algos/linalg-sqrtm", "the complex Schur form sqrtm takes, of a matrix already "
+                                 "quasi-triangular, and one product"),
+    "mojolearn.linalg.fractional_matrix_power": ("algos/linalg-logm", "logm's Schur form and logarithm of the "
+                                                 "triangular matrix, one exponential and the products of an integer "
+                                                 "power"),
+    "mojolearn.linalg.cosm": ("algos/expm", "one exponential (this lane's function) of a block matrix of twice the "
+                              "order"),
+    "mojolearn.linalg.sinm": ("algos/expm", "cosm's one exponential, the other block of its answer"),
+    "mojolearn.linalg.tanm": ("algos/expm", "cosm's one exponential, then linalg.solve's LU"),
+    "mojolearn.linalg.coshm": ("algos/expm", "the exponentials of A and -A (this lane's function), then one sum"),
+    "mojolearn.linalg.sinhm": ("algos/expm", "coshm's two exponentials, then one difference"),
+    "mojolearn.linalg.tanhm": ("algos/expm", "coshm's two exponentials, then linalg.solve's LU"),
+    "mojolearn.linalg.solve_continuous_lyapunov": ("algos/linalg-solve-sylvester", "solve_sylvester's recurrence and "
+                                                   "products with one Schur form for both sides"),
+    "mojolearn.linalg.solve_discrete_lyapunov": ("algos/linalg-solve-sylvester", "the continuous equation of the "
+                                                 "transformed matrix (below order 10 one LU solve)"),
+    "mojolearn.linalg.solve_discrete_are": ("algos/linalg-solve-continuous-are", "the same solver "
+                                            "(decomposition/mateq_run.mojo me_riccati) on the discrete pencil"),
+    "mojolearn.linalg.ordqz": ("algos/linalg-qz", "qz's iteration, then the exchanges that order the eigenvalues"),
+    "mojolearn.linalg.qr_multiply": ("algos/qr", "linalg.qr's reflectors, then its Q times the matrix"),
+    "mojolearn.linalg.rq": ("algos/qr", "linalg.qr of the matrix with its rows reversed, transposed"),
+    "mojolearn.linalg.solve_circulant": ("algos/linalg-matmul-toeplitz", "matmul_toeplitz's forward and inverse real "
+                                         "transforms with a quotient in place of the product"),
+    "mojolearn.linalg.cholesky_banded": ("algos/linalg-solveh-banded", "solveh_banded's factor alone"),
+    "mojolearn.linalg.cho_solve_banded": ("algos/linalg-solveh-banded", "solveh_banded's two substitutions alone"),
+    "mojolearn.linalg.qr_insert": ("algos/linalg-qr-update", "qr_update's chain of plane rotations for a new row or "
+                                   "column"),
+    "mojolearn.linalg.qr_delete": ("algos/linalg-qr-update", "qr_update's chain of plane rotations for a removed row "
+                                   "or column"),
+    # lane w746: scipy.linalg's composed factorizations
     "mojolearn.linalg.cossin": ("algos/svd", "two of linalg.svd's factors and two QR factors of the blocks"),
     "mojolearn.linalg.subspace_angles": ("algos/svd", "two of linalg.svd's thin factors, two GEMMs and one or two "
                                          "svdvals"),

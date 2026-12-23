@@ -4493,6 +4493,284 @@ for _n, _q, _k in (("eigs", _q_eigs, dict(k=6, which="LM", tol=1e-5, return_eige
           out=lambda np, r, X, P, p: flat(np, r), peer="scipy.sparse.linalg.%s (ARPACK)" % _n)
 
 
+# ===============================================================================================================
+# lane w772 (2026-12-23): the bodies of scipy.linalg's matrix functions, equations, pencils and structured solves (lanes
+# w746, w746a) and of optimize.milp (lane w747a) that no lane timed; the functions that share one of these bodies are
+# measurement_coverage.INDIRECT rows. Sizes from the usual workload: one dense matrix of order a thousand or two, a stack
+# of a thousand banded systems, a sketch of a million rows, a multi-constraint knapsack.
+# ===============================================================================================================
+MATFN_N, RICCATI_M, RICCATI_K, LDL_N = 1_024, 512, 64, 2_048
+SKETCH_ROWS, SKETCH_COLS, SKETCH_SIZE = 1_000_000, 100, 2_000
+TOEPLITZ_FFT_N, TOEPLITZ_FFT_K, LEVINSON_B, LEVINSON_N = 524_288, 16, 64, 2_048
+BAND_B, BAND_N, BAND_K = 1_000, 1_000, 4
+QRUP_M, QRUP_N, QRUP_K, MILP_VARS, MILP_ROWS = 8_192, 1_024, 8, 60, 10
+
+
+def gen_matfn(np, D, small):
+    """Dense nonsymmetric float32 matrices: `A` and `B` with eigenvalues in the disk of radius 1/2 around 2 (a principal
+    root and logarithm exist, no two of A and -B meet), and `E`, `G`, `H` of N(0, 1) scaled to spectral radius 1/2, 1, 1."""
+    n = 64 if small else MATFN_N
+    rng = _rng(np, 761)
+    g = [rng.standard_normal((n, n)) / math.sqrt(n) for _ in range(5)]
+    shift = 2.0 * np.eye(n)
+    return {k: v.astype(np.float32) for k, v in (("A", shift + 0.5 * g[0]), ("B", shift + 0.5 * g[1]), ("E", 0.5 * g[2]),
+                                                ("G", g[3]), ("H", g[4]))}
+
+
+def gen_riccati(np, D, small):
+    """A linear-quadratic regulator: a of N(0, 1 / M), b of N(0, 1), identity costs."""
+    m, k = (32, 4) if small else (RICCATI_M, RICCATI_K)
+    rng = _rng(np, 762)
+    return {"a": (rng.standard_normal((m, m)) / math.sqrt(m)).astype(np.float32),
+            "b": rng.standard_normal((m, k)).astype(np.float32), "q": np.eye(m, dtype=np.float32),
+            "r": np.eye(k, dtype=np.float32)}
+
+
+def gen_indefinite(np, D, small):
+    """A symmetric indefinite matrix of N(0, 1) entries."""
+    n = 64 if small else LDL_N
+    M = _rng(np, 763).standard_normal((n, n))
+    return {"A": (0.5 * (M + M.T)).astype(np.float32)}
+
+
+def gen_sketch(np, D, small):
+    """A tall dense matrix of N(0, 1)."""
+    return {"A": _rng(np, 764).standard_normal((5_000 if small else SKETCH_ROWS, SKETCH_COLS), dtype=np.float32)}
+
+
+def gen_toeplitz_product(np, D, small):
+    """A Toeplitz matrix's first column and row of N(0, 1), and the block of vectors it multiplies."""
+    n = 512 if small else TOEPLITZ_FFT_N
+    rng = _rng(np, 765)
+    return {"c": rng.standard_normal(n, dtype=np.float32), "r": rng.standard_normal(n, dtype=np.float32),
+            "x": rng.standard_normal((n, TOEPLITZ_FFT_K), dtype=np.float32)}
+
+
+def gen_toeplitz_systems(np, D, small):
+    """A stack of diagonally dominant Toeplitz systems: entries of N(0, 1) over the square of the distance to the
+    diagonal, the diagonal 8."""
+    b, n = (4, 128) if small else (LEVINSON_B, LEVINSON_N)
+    rng = _rng(np, 766)
+    fall = 1.0 / (1.0 + np.arange(n)) ** 2
+    c, r = rng.standard_normal((b, n)) * fall, rng.standard_normal((b, n)) * fall
+    c[:, 0] = r[:, 0] = 8.0
+    return {"c": c.astype(np.float32), "r": r.astype(np.float32),
+            "b": rng.standard_normal((b, n, 1), dtype=np.float32)}
+
+
+def gen_banded(np, D, small):
+    """A stack of diagonally dominant banded systems with two diagonals on each side: `ab` the general ones, `sb` the
+    symmetric positive definite ones in the upper form, `b` the right sides."""
+    s, n = (8, 100) if small else (BAND_B, BAND_N)
+    rng = _rng(np, 767)
+    ab = rng.uniform(-1.0, 1.0, (s, 5, n)).astype(np.float32)
+    ab[:, 2] = 5.0
+    return {"ab": ab, "sb": ab[:, :3].copy(), "b": rng.standard_normal((s, n, BAND_K), dtype=np.float32)}
+
+
+def gen_qr_change(np, D, small):
+    """The economic QR factors of a tall matrix of N(0, 1) (NumPy's, untimed), and a change of rank QRUP_K."""
+    m, n = (256, 32) if small else (QRUP_M, QRUP_N)
+    rng = _rng(np, 768)
+    Q, R = np.linalg.qr(rng.standard_normal((m, n)))
+    return {"Q": Q.astype(np.float32), "R": R.astype(np.float32), "u": rng.standard_normal((m, QRUP_K), dtype=np.float32),
+            "v": rng.standard_normal((n, QRUP_K), dtype=np.float32)}
+
+
+def gen_knapsack(np, D, small):
+    """A 0-1 knapsack with several resources, each holding half of what all the items need (maximized: c is negated)."""
+    n, m = (12, 3) if small else (MILP_VARS, MILP_ROWS)
+    rng = _rng(np, 769)
+    A = rng.integers(1, 101, (m, n)).astype(np.float64)
+    return {"c": -rng.integers(1, 101, n).astype(np.float64), "A": A, "lo": np.full(m, -np.inf), "hi": np.floor(A.sum(1) / 2)}
+
+
+def _f64(o, *keys):
+    """The named (real) outputs in float64, or None when one is missing."""
+    got = [o.get(k) for k in keys]
+    return None if any(v is None for v in got) else [v.astype("float64") for v in got]
+
+
+def _misfit(np, got, want):
+    return {"relative_residual": float(np.linalg.norm(got - want) / np.linalg.norm(want))}
+
+
+def _expm64(np, A):
+    """exp(A) in float64 for a matrix of moderate norm: a Taylor sum of A / 2^6, squared six times."""
+    X = A / 64.0
+    term = out = np.eye(A.shape[0])
+    for k in range(1, 15):
+        term = term @ X / k
+        out = out + term
+    for _ in range(6):
+        out = out @ out
+    return out
+
+
+def _q_sqrtm(np, X, o, p):
+    got = _f64(o, "out")
+    return _misfit(np, got[0] @ got[0], X["A"].astype(np.float64)) if got else finite_summary(np, o)
+
+
+def _q_logm(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    return _misfit(np, _expm64(np, got[0]), X["A"].astype(np.float64))
+
+
+def _q_frechet(np, X, o, p):
+    got = _f64(o, "out.1")
+    if not got:
+        return finite_summary(np, o)
+    E, G = X["E"].astype(np.float64), X["G"].astype(np.float64)
+    n = E.shape[0]
+    return _misfit(np, got[0], _expm64(np, np.block([[E, G], [np.zeros((n, n)), E]]))[:n, n:])
+
+
+def _q_sylvester(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    return _misfit(np, X["A"].astype(np.float64) @ got[0] + got[0] @ X["B"].astype(np.float64), X["G"].astype(np.float64))
+
+
+def _q_riccati(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    x, a, b = got[0], X["a"].astype(np.float64), X["b"].astype(np.float64)
+    xb = x @ b
+    left = a.T @ x + x @ a + X["q"]
+    return _misfit(np, left, xb @ xb.T)   # (r is the identity)
+
+
+def _q_qz(np, X, o, p):
+    got = _f64(o, "out.0", "out.1", "out.2", "out.3")
+    if not got:
+        return finite_summary(np, o)
+    AA, BB, Q, Z = got
+    return {"relative_residual_" + k: _misfit(np, Q @ T @ Z.T, X[m].astype(np.float64))["relative_residual"]
+            for k, T, m in (("a", AA, "G"), ("b", BB, "H"))}
+
+
+def _q_ldl(np, X, o, p):
+    got = _f64(o, "out.0", "out.1")
+    return _misfit(np, got[0] @ got[1] @ got[0].T, X["A"].astype(np.float64)) if got else finite_summary(np, o)
+
+
+def _q_sketch(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    have, want = np.linalg.norm(got[0], axis=0), np.linalg.norm(X["A"].astype(np.float64), axis=0)
+    return {"max_column_length_change": float(np.abs(have / want - 1.0).max())}
+
+
+def _toeplitz_rows(np, c, r, rows):
+    """The first `rows` rows of the Toeplitz matrix of c and r, in float64."""
+    d = np.arange(rows)[:, None] - np.arange(r.size)[None, :]
+    return np.where(d >= 0, c[np.maximum(d, 0)], r[np.maximum(-d, 0)]).astype(np.float64)
+
+
+def _q_toeplitz_product(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    return rel_err(np, got[0][:32], _toeplitz_rows(np, X["c"], X["r"], 32) @ X["x"].astype(np.float64))
+
+
+def _q_toeplitz_systems(np, X, o, p):
+    got = _f64(o, "out")
+    if not got:
+        return finite_summary(np, o)
+    T = _toeplitz_rows(np, X["c"][0], X["r"][0], X["r"].shape[1])
+    return _misfit(np, T @ got[0][0], X["b"][0].astype(np.float64))
+
+
+def _q_banded(symmetric):
+    def q(np, X, o, p):
+        got = _f64(o, "out")
+        if not got:
+            return finite_summary(np, o)
+        ab, x, n = X["ab"].astype(np.float64), got[0], X["ab"].shape[2]
+        ax = ab[:, 2, :, None] * x
+        for k in (1, 2):
+            up = ab[:, 2 - k, k:, None]                                   # a[i, i + k], stored in column i + k
+            down = up if symmetric else ab[:, 2 + k, :n - k, None]        # a[i + k, i], stored in column i
+            ax[:, :n - k] += up * x[:, k:]
+            ax[:, k:] += down * x[:, :n - k]
+        return _misfit(np, ax, X["b"].astype(np.float64))
+    return q
+
+
+def _q_qr_change(np, X, o, p):
+    got = _f64(o, "out.0", "out.1")
+    if not got:
+        return finite_summary(np, o)
+    Q, R, u, v = (X[k].astype(np.float64) for k in ("Q", "R", "u", "v"))
+    return _misfit(np, got[0] @ got[1], Q @ R + u @ v.T)
+
+
+def _q_knapsack(np, X, o, p):
+    x = o.get("x")
+    if x is None or not np.isfinite(x).all():
+        return finite_summary(np, o)
+    return {"value": float(-(X["c"] @ x)), "gap": float(o["mip_gap"][0]), "nodes": int(o["mip_node_count"][0]),
+            "largest_overuse": float((X["A"] @ x - X["hi"]).max()), "largest_fraction": float(np.abs(x - np.rint(x)).max())}
+
+
+_RESIDUAL = "relative residual of the defining equation, in float64"
+for _n, _path, _gen, _call, _q, _k, _text, _quality in (
+        ("sqrtm", "sqrtm", gen_matfn, lambda fn, X, P, p: fn(X["A"], **p), _q_sqrtm, {},
+         "a general 1,024 x 1,024 matrix", _RESIDUAL),
+        ("logm", "logm", gen_matfn, lambda fn, X, P, p: fn(X["A"], **p), _q_logm, {},
+         "a general 1,024 x 1,024 matrix", _RESIDUAL),
+        ("expm-frechet", "expm_frechet", gen_matfn, lambda fn, X, P, p: fn(X["E"], X["G"], **p), _q_frechet,
+         dict(method="SPS", compute_expm=True, check_finite=True), "1,024 x 1,024, one direction",
+         "relative error against the float64 exponential of the block matrix"),
+        ("solve-sylvester", "solve_sylvester", gen_matfn, lambda fn, X, P, p: fn(X["A"], X["B"], X["G"], **p),
+         _q_sylvester, {}, "general 1,024 x 1,024 matrices", _RESIDUAL),
+        ("solve-continuous-are", "solve_continuous_are", gen_riccati,
+         lambda fn, X, P, p: fn(X["a"], X["b"], X["q"], X["r"], **p), _q_riccati, dict(balanced=True),
+         "512 states, 64 controls", _RESIDUAL),
+        ("qz", "qz", gen_matfn, lambda fn, X, P, p: fn(X["G"], X["H"], **p), _q_qz,
+         dict(output="real", check_finite=True), "a general 1,024 x 1,024 pencil",
+         "||A - Q AA Z'|| / ||A|| and the same of B, in float64"),
+        ("ldl", "ldl", gen_indefinite, lambda fn, X, P, p: fn(X["A"], **p), _q_ldl,
+         dict(lower=True, hermitian=True, check_finite=True), "a symmetric indefinite 2,048 x 2,048 matrix", _RESIDUAL),
+        ("clarkson-woodruff", "clarkson_woodruff_transform", gen_sketch,
+         lambda fn, X, P, p: fn(X["A"], p["sketch_size"], rng=p["rng"], device=p["device"]), _q_sketch,
+         dict(sketch_size=SKETCH_SIZE, rng=SEED), "1,000,000 x 100 to 2,000 rows",
+         "largest relative change of a column's length"),
+        ("matmul-toeplitz", "matmul_toeplitz", gen_toeplitz_product,
+         lambda fn, X, P, p: fn((X["c"], X["r"]), X["x"], **p), _q_toeplitz_product, dict(check_finite=True),
+         "order 524,288, 16 vectors", "max relative error of the first rows against the float64 sums"),
+        ("solve-toeplitz", "solve_toeplitz", gen_toeplitz_systems,
+         lambda fn, X, P, p: fn((X["c"], X["r"]), X["b"], **p), _q_toeplitz_systems, dict(check_finite=True),
+         "64 systems of order 2,048", "relative residual of the first system, in float64"),
+        ("solve-banded", "solve_banded", gen_banded,
+         lambda fn, X, P, p: fn(p["l_and_u"], X["ab"], X["b"], check_finite=p["check_finite"], device=p["device"]),
+         _q_banded(False), dict(l_and_u=(2, 2), check_finite=True),
+         "1,000 pentadiagonal systems of order 1,000, 4 right sides", _RESIDUAL),
+        ("solveh-banded", "solveh_banded", gen_banded, lambda fn, X, P, p: fn(X["sb"], X["b"], **p), _q_banded(True),
+         dict(lower=False, check_finite=True),
+         "1,000 positive definite pentadiagonal systems of order 1,000, 4 right sides", _RESIDUAL),
+        ("qr-update", "qr_update", gen_qr_change, lambda fn, X, P, p: fn(X["Q"], X["R"], X["u"], X["v"], **p),
+         _q_qr_change, dict(check_finite=True), "economic factors 8,192 x 1,024, a change of rank 8", _RESIDUAL)):
+    _lane("linalg-" + _n, "linalg", "linalg." + _path, _gen, _call, _q, "linalg.%s(%s)" % (_path, _text), _quality,
+          "_mojolearn", params=dict(_k, **_GPU), out=lambda np, r, X, P, p: flat(np, r), peer="scipy.linalg." + _path)
+# (node_limit bounds the search, so the lane's work does not depend on how hard the drawn problem is)
+_lane("optimize-milp", "linalg", "optimize.milp", gen_knapsack,
+      lambda fn, X, P, p: fn(X["c"], constraints=(X["A"], X["lo"], X["hi"]), **p), _q_knapsack,
+      "optimize.milp(0-1 knapsack, 60 items, 10 resources, at most 2,000 nodes)",
+      "the value found, its gap to the bound, the nodes, the largest overuse and distance from an integer", "_mojolearn",
+      params=dict(integrality=1, bounds=(0.0, 1.0), options={"node_limit": 2_000, "mip_rel_gap": 1e-4}, **_GPU),
+      out=lambda np, r, X, P, p: {k: np.asarray(getattr(r, k), np.float64).reshape(-1)
+                                  for k in ("x", "fun", "status", "mip_node_count", "mip_gap")},
+      peer="scipy.optimize.milp (HiGHS)")
+
+
 def gen_nca_rows(np, D, small):
     """The first rows of the cell embedding with their planted types (the objective reads every pair of rows)."""
     S = gen_embedding(np, D, small)
