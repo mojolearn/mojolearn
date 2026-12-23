@@ -90,17 +90,16 @@ comptime _DTYPE_BOOL = 16
 #: `run` and `run_torch`). WIRING: a schema key on the array (gen_member_schema) would make this data; until then it is
 #: this one compare.
 comptime _DEVICE_RUN_QUERY = 2000
-#: lanes w701b, w605: the optimizers' methods that take the caller's CUDA / ROCm tensors (training/optim_member.mojo
-#: Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, the GradScaler's Q_GS_UNSCALE and Q_GS_STEP; over a model also
-#: Q_STEP_DEVICE; restated: this file imports no member): parameters registered and stepped, gradients read or filled,
-#: where they lie (`_device_block`; `_live_grads` over a model). Every other optimizer method reads host arrays
-comptime _OPTIM_BIND = 0
-comptime _OPTIM_STEP = 1
-comptime _OPTIM_ZERO_GRAD = 3
-comptime _OPTIM_STEP_DEVICE = 11
-comptime _OPTIM_ADD_PARAM_GROUP = 19
-comptime _OPTIM_GS_UNSCALE = 41
-comptime _OPTIM_GS_STEP = 42
+#: lanes w701b, w605, w703c: the optimizers' methods that take the caller's CUDA / ROCm tensors, a bit each: every method
+#: whose arrays are the parameters or their gradients (training/optim_member.mojo's query words, restated: this file
+#: imports no member; checks/native_tests/device_out_check.mojo holds the two together): Q_BIND 0, Q_STEP 1,
+#: Q_STEP_ACCUMULATED 2, Q_ZERO_GRAD 3, Q_PARAMS_TO_DEVICE 7, Q_PARAMS_TO_HOST 8, Q_GRADS_TO_DEVICE 9, Q_GRADS_TO_HOST 10,
+#: Q_STEP_DEVICE 11, Q_ADD_PARAM_GROUP 19, Q_STEP_ALL_REDUCE 31, Q_JOIN 32, and the GradScaler's Q_GS_UNSCALE 41 and
+#: Q_GS_STEP 42. Read or written where they lie. The state's methods and GradScaler.scale read host arrays
+comptime _OPTIM_DEVICE_QUERIES = (
+    (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 19)
+    | (1 << 31) | (1 << 32) | (1 << 41) | (1 << 42)
+)
 
 
 def _array_word(at: Int, i: Int) -> Int64:
@@ -127,13 +126,10 @@ def _what(est: String, method: String) -> String:
 
 @always_inline
 def member_array_device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (a few compares, once per call that has an array block).
-    step_device reads one over a model's own parameters only (lane w605); an optimizer over arrays refuses it in words
-    (training/optim_member.mojo `_step_torch`)."""
+    """Whether the method reads a caller's device array (one compare and one bit test, once per call that has an array
+    block)."""
     if family == MEMBER_FAMILY_NN_OPTIM:
-        return (query == _OPTIM_STEP or query == _OPTIM_BIND or query == _OPTIM_ZERO_GRAD
-                or query == _OPTIM_ADD_PARAM_GROUP or query == _OPTIM_STEP_DEVICE or query == _OPTIM_GS_UNSCALE
-                or query == _OPTIM_GS_STEP)
+        return query >= 0 and query < 63 and ((_OPTIM_DEVICE_QUERIES >> query) & 1) != 0
     return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
 
 
