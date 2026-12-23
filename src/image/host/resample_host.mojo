@@ -107,7 +107,7 @@ def _prefilter_host(c: Int, pi: Int, axis: Int, order: Int, mode: Int, lines: In
     host_parallelize(task, tasks)
 
 
-def _gather_host(src: Int, coords: Int, dst: Int, pi: Int, pf: Int, n: Int, vote_rule: Int):
+def _gather_host[MOVED: Bool = False](src: Int, coords: Int, dst: Int, pi: Int, pf: Int, n: Int, vote_rule: Int):
     var tasks = _tasks(n, 64)
     var chunk = ceildiv(max(n, 1), tasks)
 
@@ -117,7 +117,7 @@ def _gather_host(src: Int, coords: Int, dst: Int, pi: Int, pf: Int, n: Int, vote
             if vote_rule >= 0:
                 d[t] = img_vote_point(_f(src), _i(pi), _f(pf), t)
             else:
-                d[t] = img_gather_point(_f(src), _f(coords), _i(pi), _f(pf), t, n)
+                d[t] = img_gather_point[MOVED](_f(src), _f(coords), _i(pi), _f(pf), t, n)
 
     host_parallelize(task, tasks)
 
@@ -184,9 +184,10 @@ def _clip_host(buf: Int, b: Int, pi: Int, mask: Int, groups: Int, n: Int):
     host_parallelize(task, tasks)
 
 
-def _stage_host(mut src: List[Float32], stage: ImgStage, coords: Int, vote_rule: Int, dst: Int) raises:
+def _stage_host[MOVED: Bool = False](mut src: List[Float32], stage: ImgStage, coords: Int, vote_rule: Int,
+                                     dst: Int) raises:
     """`_stage_device` on the host: pad, prefilter (in place on `src` when nothing is padded), gather or vote into
-    `dst` (stage.n_out words)."""
+    `dst` (stage.n_out words). MOVED: `coords` holds `img_moved_coord`'s words."""
     var pi = stage.pi.copy()
     if vote_rule >= 0:
         pi[IW_PIL] = Int32(vote_rule)
@@ -200,7 +201,7 @@ def _stage_host(mut src: List[Float32], stage: ImgStage, coords: Int, vote_rule:
         if (stage.pre_mask >> a) & 1 == 1:
             var n_axis = Int(stage.pi[IW_CDIM + a])
             _prefilter_host(cptr, _addr_i(pi), a, Int(stage.pi[IW_ORD + a]), stage.mode, stage.n_coef // n_axis, n_axis)
-    _gather_host(cptr, coords, dst, _addr_i(pi), _addr_f(pf), stage.n_out, vote_rule)
+    _gather_host[MOVED](cptr, coords, dst, _addr_i(pi), _addr_f(pf), stage.n_out, vote_rule)
     _ = len(coef)  # read in place above
     _ = len(pi)
     _ = len(pf)
@@ -288,6 +289,15 @@ def image_zoom_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(x)
     _ = len(b)
     _ = len(s1.pi)
+
+
+def image_move_host(src: Int, stage: ImgStage, moves: List[Float32], dst: Int) raises:
+    """A shift or a rotation (scipy.ndimage) of the array at `src`: the prefilter, then one gather at the coordinates
+    `moves` gives (image/resample_body.mojo `img_moved_coord`)."""
+    var x = _copy_in(src, stage.n_in)
+    _stage_host[True](x, stage, _addr_f(moves), -1, dst)
+    _ = len(x)
+    _ = len(moves)
 
 
 def image_map_coordinates_host(a: List[Int], p: List[Int], f: List[Float64]) raises:

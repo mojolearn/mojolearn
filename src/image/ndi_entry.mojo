@@ -13,7 +13,7 @@ THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo 
   ints (64): each array k's rank, eight lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
     45 .. 49 (0 None, 1 a number, 2 a sequence) and int scalars 50 .. 54; 55 mode's byte count; 56 axis; 57 .. 63 the
     function's own: 57 order (gaussian_filter1d) / rank / the derivative word, 58 radius (gaussian_filter1d; its
-    absent-value flag 59)
+    absent-value flag 59); the Fourier filters, shift and rotate: image/ndi_move_entry.mojo
   floats (4): 0 cval, 1 list 0's number, 2 truncate / percentile
 THE RESULT WORD: the RESULT the entry mints, its field "out" (float32, float64 for a float64 input: the float32 words
 widened).
@@ -39,6 +39,8 @@ from image.ndi_body import (
     NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_SUM,
 )
 from image.ndi_device import ndi_run_device
+from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM
+from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_program import NdiProgram, NdiWindow
 
 comptime NDIMAGE_FN_ABI = "mojolearn.ndimage.functions.v1"
@@ -71,8 +73,14 @@ comptime NDIMAGE_FN_MORPHOLOGICAL_GRADIENT = 25
 comptime NDIMAGE_FN_MORPHOLOGICAL_LAPLACE = 26
 comptime NDIMAGE_FN_WHITE_TOPHAT = 27
 comptime NDIMAGE_FN_BLACK_TOPHAT = 28
-comptime NDIMAGE_FN_OPERATION_COUNT = 29
-comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -"
+comptime NDIMAGE_FN_FOURIER_GAUSSIAN = 29
+comptime NDIMAGE_FN_FOURIER_UNIFORM = 30
+comptime NDIMAGE_FN_FOURIER_ELLIPSOID = 31
+comptime NDIMAGE_FN_FOURIER_SHIFT = 32
+comptime NDIMAGE_FN_SHIFT = 33
+comptime NDIMAGE_FN_ROTATE = 34
+comptime NDIMAGE_FN_OPERATION_COUNT = 35
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -"
 comptime NDIMAGE_FN_ADDRESSES = 10
 comptime NDIMAGE_FN_INTS = 64
 comptime NDIMAGE_FN_FLOATS = 4
@@ -555,7 +563,21 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             raise Error("RuntimeError: ndimage function entry: the request layout differs")
         if operation < 0 or operation >= NDIMAGE_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown ndimage function " + String(operation))
-        var minted = _filter[DEVICE](NdiRequest(aa, pp, ff), operation)
+        var r = NdiRequest(aa, pp, ff)
+        var minted: Int
+        if operation < NDIMAGE_FN_FOURIER_GAUSSIAN:
+            minted = _filter[DEVICE](r, operation)
+        elif operation == NDIMAGE_FN_FOURIER_GAUSSIAN:
+            minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_GAUSSIAN, _where("fourier_gaussian"))
+        elif operation == NDIMAGE_FN_FOURIER_UNIFORM:
+            minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_UNIFORM, _where("fourier_uniform"))
+        elif operation == NDIMAGE_FN_FOURIER_ELLIPSOID:
+            minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_DISC, _where("fourier_ellipsoid"))
+        elif operation == NDIMAGE_FN_FOURIER_SHIFT:
+            minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_SHIFT, _where("fourier_shift"))
+        else:
+            var turned = operation == NDIMAGE_FN_ROTATE
+            minted = ndi_move_call[DEVICE](r, turned, _where("rotate" if turned else "shift"))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:

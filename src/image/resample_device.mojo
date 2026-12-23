@@ -285,7 +285,15 @@ def _grid(n: Int) -> Int:
     return ceildiv(max(n, 1), IMG_TPB)
 
 
-def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
+def img_move_kernel(src: ImgF32Ptr, moves: ImgF32Ptr, dst: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, n_out_in: Int32):
+    """A gather at a shift's or a rotation's coordinates (lane w753)."""
+    var t = _gid()
+    if t >= Int(n_out_in):
+        return
+    dst[t] = img_gather_point[True](src, moves, pi, pf, t, Int(n_out_in))
+
+
+def _stage_device[MOVED: Bool = False](ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
                   coords: ImgF32Ptr, vote_rule: Int) raises -> DeviceBuffer[DType.float32]:
     """One gather stage on the device: the padded copy (when the stage pads), the prefilter along every axis of
     `stage.pre_mask` (in place, on `src` itself when nothing is padded: the caller's buffer is this call's own),
@@ -298,7 +306,7 @@ def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stag
     var padded = stage.npad > 0
     var coef = ctx.enqueue_create_buffer[DType.float32](stage.n_coef if padded else 1)
     var dst = ctx.enqueue_create_buffer[DType.float32](max(stage.n_out, 1))
-    _stage_device_run(ctx, src, stage, coords, vote_rule, pib, pfb, coef, dst)
+    _stage_device_run[MOVED](ctx, src, stage, coords, vote_rule, pib, pfb, coef, dst)
     ctx.synchronize()
     _ = coef^  # read by the prefilter and the gather above; drained
     _ = pib^
@@ -306,7 +314,7 @@ def _stage_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stag
     return dst^
 
 
-def _stage_device_run(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
+def _stage_device_run[MOVED: Bool = False](ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], stage: ImgStage,
                       coords: ImgF32Ptr, vote_rule: Int, mut pib: DeviceBuffer[DType.int32],
                       mut pfb: DeviceBuffer[DType.float32], mut coef: DeviceBuffer[DType.float32],
                       mut dst: DeviceBuffer[DType.float32]) raises:
@@ -333,10 +341,16 @@ def _stage_device_run(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32], 
             grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
         )
     else:
-        ctx.enqueue_function[img_gather_kernel](
-            cptr, coords, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
-            grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
-        )
+        comptime if MOVED:
+            ctx.enqueue_function[img_move_kernel](
+                cptr, coords, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
+                grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[img_gather_kernel](
+                cptr, coords, dst.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), Int32(stage.n_out),
+                grid_dim=(_grid(stage.n_out), 1, 1), block_dim=(IMG_TPB, 1, 1),
+            )
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
@@ -451,6 +465,19 @@ def image_zoom_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = pib1^
     _ = b^
     _ = tmp^
+    _ = x^
+
+
+def image_move_device(src: Int, stage: ImgStage, moves: List[Float32], dst: Int) raises:
+    """A shift or a rotation (scipy.ndimage) of the array at `src`: the prefilter, then one gather at the coordinates
+    `moves` gives (image/resample_body.mojo `img_moved_coord`)."""
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), stage.n_in, stage.n_in)
+    var mb = _up_f32(ctx, moves)
+    var y = _stage_device[True](ctx, x, stage, mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1)
+    _download(ctx, y, stage.n_out, dst)
+    _ = y^
+    _ = mb^
     _ = x^
 
 

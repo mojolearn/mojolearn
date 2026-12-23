@@ -527,14 +527,30 @@ def img_coord(rule: Int, o: Int, scale: Float32, coords: ImgF32Ptr, axis: Int, n
 # ---------------------------------------------------------------------------------------------------- gather
 
 
+#: The words of one axis of a moved gather (`img_moved_coord`).
+comptime IMG_MOVE_WORDS = 4
+
+
 @always_inline
-def img_gather_point(src: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int, n_out: Int) -> Float32:
+def img_moved_coord(moves: ImgF32Ptr, axis: Int, oi: Array[Int, IMG_MAX_RANK]) -> Float32:
+    """The coordinate of a shift or a rotation in a plane: own o_axis + other o_partner + offset, the words
+    [own, other, offset, partner] at moves[IMG_MOVE_WORDS axis] (lane w753)."""
+    var at = IMG_MOVE_WORDS * axis
+    var along = img_mul(moves[at], Float32(oi[axis]))
+    var across = img_mul(moves[at + 1], Float32(oi[Int(moves[at + 3])]))
+    return img_add(img_add(along, across), moves[at + 2])
+
+
+@always_inline
+def img_gather_point[MOVED: Bool = False](src: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF32Ptr, t: Int,
+                                          n_out: Int) -> Float32:
     """Output element `t` of a spline gather (scipy `zoom_shift` / `geometric_transform`): per resampled axis the
     coordinate (the plan's rule), the boundary map, the spline's first tap and weights; then the tensor product of
     the taps in C order (the last axis fastest), each term the coefficient times the axes' weights in axis order,
     summed from the first term. An identity axis reads the output's own index with one tap of weight 1 (exact).
     'constant' writes cval where any resampled axis' coordinate falls outside [0, n - 1]; a non-finite coordinate
-    writes the one NaN word."""
+    writes the one NaN word. MOVED (a shift or a rotation, lane w753): the coordinates are `img_moved_coord`'s, its words
+    at `coords`."""
     var rank = Int(pi[IW_RANK])
     var mode = Int(pi[IW_MODE])
     var rule = Int(pi[IW_RULE])
@@ -559,7 +575,11 @@ def img_gather_point(src: ImgF32Ptr, coords: ImgF32Ptr, pi: ImgI32Ptr, pf: ImgF3
             taps[ax] = 1
             continue
         var order = Int(pi[IW_ORD + ax])
-        var c = img_coord(rule, oi[ax], pf[FW_SCALE + ax], coords, ax, n_out, t)
+        var c: Float32
+        comptime if MOVED:
+            c = img_moved_coord(coords, ax, oi)
+        else:
+            c = img_coord(rule, oi[ax], pf[FW_SCALE + ax], coords, ax, n_out, t)
         if not img_finite(c):
             return img_nan()
         var cdim = Int(pi[IW_CDIM + ax])

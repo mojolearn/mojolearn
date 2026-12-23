@@ -1,0 +1,8 @@
+diff --git a/image/ndi_fourier.mojo b/image/ndi_fourier.mojo
+--- a/image/ndi_fourier.mojo
++++ b/image/ndi_fourier.mojo
+@@ -114,3 +114,3 @@ def ndi_fourier_point[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, s
+         var c = dto_f32(dcospi(turn))
+-        var s = dto_f32(dneg(dsinpi(turn)))
++        var s = dto_f32(dsinpi(turn))  # SABOTAGE w753-fourier-shift-sign: the shift the other way
+         if pairs:

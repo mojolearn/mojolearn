@@ -1,0 +1,8 @@
+diff --git a/image/ndi_move_entry.mojo b/image/ndi_move_entry.mojo
+--- a/image/ndi_move_entry.mojo
++++ b/image/ndi_move_entry.mojo
+@@ -134,3 +134,3 @@ def ndi_move_call[DEVICE: Bool](r: NdiRequest, rotate: Bool, where: String) rais
+         for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
+-            m.axis(a, order, Float64(1), Float64(0), -by[a], a)
++            m.axis(a, order, Float64(1), Float64(0), by[a], a)  # SABOTAGE w753-move-offset: the shift the other way
+     var stage = img_stage(rank, m.dims, m.made, m.orders, mode, IMG_RULE_ALIGNED, r.option(1) != 0, Float32(r.cval()))
