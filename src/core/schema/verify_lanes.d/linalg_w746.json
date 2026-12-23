@@ -449,14 +449,14 @@
    "function": "linalg.issymmetric",
    "values": [{"key": "atol", "kind": "float", "number": 0.2}],
    "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 2.1, 2.0, 1.0]}],
-   "expect": [{"name": "symmetric", "values": [1], "tolerance": 0, "dtype": "U8", "shape": []}],
+   "expect": [{"name": "symmetric", "values": [1], "tolerance": 0, "dtype": "BOOL", "shape": []}],
    "expect_source": "worked by hand: 0.1 is below 0.2"},
   {"lane": "identity.fn-linalg-ishermitian-not", "old_case": "lane w746: a complex symmetric matrix is not Hermitian", "profile": "identity",
    "note": "linalg.ishermitian([[1, i], [i, 1]])",
    "function": "linalg.ishermitian",
    "values": [],
    "arrays": [{"key": "a", "dtype": "C64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]}],
-   "expect": [{"name": "hermitian", "values": [0], "tolerance": 0, "dtype": "U8", "shape": []}],
+   "expect": [{"name": "hermitian", "values": [0], "tolerance": 0, "dtype": "BOOL", "shape": []}],
    "expect_source": "worked by hand: the conjugate of i is -i"}
  ]
 }
