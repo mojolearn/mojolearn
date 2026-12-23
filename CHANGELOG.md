@@ -149,6 +149,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`FeatureAgglomeration`** (`sklearn.cluster`): `AgglomerativeClustering`'s tree over the columns of `X`, with its
   parameters, `transform` and `inverse_transform`. `pooling_func` is a name (`'mean'`, `'median'`, `'max'`, `'min'`),
   not a function.
+- **`feature_extraction.image`** (`sklearn.feature_extraction.image`): `extract_patches_2d`,
+  `reconstruct_from_patches_2d`, `PatchExtractor`, `img_to_graph` and `grid_to_graph`, with scikit-learn's parameters.
+  Patches and graphs are float32. With `max_patches` and no `random_state` the same patches are drawn on every run, and
+  a graph is a CSR matrix (`return_as="array"` for a dense one). `grid_to_graph`'s matrix is a `connectivity` for
+  `FeatureAgglomeration` and `AgglomerativeClustering`.
 - `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
   does, when the connectivity matrix has several connected components.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),

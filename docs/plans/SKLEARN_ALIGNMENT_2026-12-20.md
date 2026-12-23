@@ -276,11 +276,11 @@ B.0 / C.1 as a placement difference.
 |---|---|
 | `DictVectorizer` | **missing** |
 | `FeatureHasher` | **missing** |
-| `grid_to_graph` | **missing** |
-| `img_to_graph` | **missing** |
-| `image.extract_patches_2d` | **missing** |
-| `image.reconstruct_from_patches_2d` | **missing** |
-| `image.PatchExtractor` | **missing** |
+| `grid_to_graph` | written (lane w742, not yet run): `core/schema/functions/feature_extraction_image.json`; CSR, not COO |
+| `img_to_graph` | written (lane w742, not yet run): the same file; float32 |
+| `image.extract_patches_2d` | written (lane w742, not yet run): the same file; float32, its own draws |
+| `image.reconstruct_from_patches_2d` | written (lane w742, not yet run): the same file; float32 |
+| `image.PatchExtractor` | written (lane w742, not yet run): `core/schema/feature_extraction_image.json` |
 | `text.HashingVectorizer` | **missing** |
 | `text.CountVectorizer` | **missing** |
 | `text.TfidfTransformer` | **missing** |

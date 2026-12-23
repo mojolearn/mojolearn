@@ -350,7 +350,7 @@ Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`
 of lane w737 holds K of a real order; the six GP kernels and Matern's general nu written by lane w737);
 HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
 names: spectral bi- and co-clustering, MiniBatchNMF, NCA,
-BallTree / KDTree, image feature extraction (NuSVC / NuSVR and ExtraTree* written by lane w732; GraphicalLasso(CV)
+BallTree / KDTree (image feature extraction written by lane w742; NuSVC / NuSVR and ExtraTree* written by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; not compiled, not run). Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
