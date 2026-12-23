@@ -19,7 +19,9 @@ THE REQUEST (every function's own words):
                   (quad's weight, quad_vec's norm, cubature's rule); 76 quad_vec's quadrature; 77 whether 74 (or
                   newton_cotes' order) is given; 78, 79, 80, 81 the handles of gfun, hfun, qfun, rfun, or 78 nquad's
                   ranges, or qmc_quad's qrng; 82, 83 the options' count and keys; 84 equal (newton_cotes), mu
-                  (roots_legendre), minlevel (tanhsinh), n_estimates (qmc_quad); 85, 86 atol and rtol given (tanhsinh)
+                  (roots_legendre), minlevel (tanhsinh), n_estimates (qmc_quad); 85, 86 atol and rtol given (tanhsinh), or the
+                  numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
+                  address)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
@@ -91,6 +93,8 @@ comptime _I_ENDS = 78
 comptime _I_EXTRA = 84
 comptime _I_ATOL_GIVEN = 85
 comptime _I_RTOL_GIVEN = 86
+comptime _I_COUNT = 85  # nquad's ranges and newton_cotes' positions as an array: its numbers and its columns
+comptime _I_COLS = 86
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -108,8 +112,12 @@ def _numbers(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[Float64]:
     """Array k's numbers, in order; none when it is absent."""
     if a[k] == 0:
         return List[Float64]()
-    var count = f5_count(_shape(q, k))
-    var src = _F64P(unsafe_from_address=a[k])
+    return _lent(a[k], f5_count(_shape(q, k)))
+
+
+def _lent(address: Int, count: Int) -> List[Float64]:
+    """`count` numbers the call lends at `address`."""
+    var src = _F64P(unsafe_from_address=address)
     var values = List[Float64](capacity=count)
     for i in range(count):  # admission: args, points, limits (one copy a call)
         values.append(src[i])
@@ -476,14 +484,17 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
     else:
         if a[_A_POINTS] == 0:
             raise Error("TypeError: " + where + ": ranges is required")
-        var shape = _shape(q, _A_POINTS)
-        if len(shape) != 2 or shape[1] != 2 or shape[0] < 1:
+        var count = q[_I_COUNT]
+        if q[_I_COLS] != 2 or count < 2:
+            var shape = List[Int](length=1, fill=count)
+            if q[_I_COLS] > 0:
+                shape = [count // q[_I_COLS], q[_I_COLS]]
             raise Error("ValueError: " + where + ": ranges must hold two numbers for each variable, (d, 2), got shape "
                         + f5_shape_text(shape))
-        program = _program(q[_I_FUN], "func", where, 0, shape[0] + len(args), True, "the variables and args' numbers",
+        program = _program(q[_I_FUN], "func", where, 0, count // 2 + len(args), True, "the variables and args' numbers",
                            plans)
-        var numbers = _numbers(a, q, _A_POINTS)
-        for k in range(len(numbers)):  # small-loop(the ends)
+        var numbers = _lent(a[_A_POINTS], count)
+        for k in range(count):  # small-loop(the ends)
             ends.append(QuadLimit(LIMIT_NUMBER, _limit(numbers[k], "ranges", where), program, 0))
     var nest = QuadNest(program, ends^, _words(args), eps_abs, eps_rel, limit)
     return _nested[C](nest, plans^, "result", q[_I_FULL] != 0, result)
@@ -865,7 +876,9 @@ def _newton_cotes(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             rn.append(Float64(k))
         equal = True
     else:
-        rn = _numbers(a, q, _A_POSITIONS)
+        if a[_A_POSITIONS] == 0:
+            raise Error("TypeError: " + where + ": rn is required")
+        rn = _lent(a[_A_POSITIONS], q[_I_COUNT])
         if len(rn) < 2 or len(rn) > 1001:
             raise Error("ValueError: " + where + ": rn must hold 2 to 1001 sample positions, got " + String(len(rn)))
     var size = List[Int](length=1, fill=len(rn))
