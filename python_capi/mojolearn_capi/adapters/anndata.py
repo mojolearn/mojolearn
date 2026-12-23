@@ -184,14 +184,14 @@ def _describe(adata, modalities=None):
     return box
 
 
-#: The feature names last lent, as (the pandas Index, its NUL-ended bytes): a pipeline of steps on one AnnData joins
+#: The feature names last lent, as (the pandas Index, its `_text_parts`): a pipeline of steps on one AnnData joins
 #: its gene names once, not once per step (lane w657a). An Index is immutable: a new var_names is a new object, which
 #: the identity test sees. One tuple, rebound whole (never two globals out of step).
 _FEATURE_NAMES = (None, None)
 
 
 def _feature_names(index):
-    """The bytes and offsets of a var index (`_text_parts`), made once per Index object."""
+    """The parts a var index is lent by (`_text_parts`), made once per Index object."""
     global _FEATURE_NAMES
     held, parts = _FEATURE_NAMES
     if held is not index:
@@ -209,8 +209,7 @@ def _lend_read(data, obj, slot, key):
     elif slot in ("layers", "obsm", "obsp", "varm", "varp"):
         _set_matrix(data, slot, key, getattr(obj, slot)[key])
     elif slot == "var" and key == "":
-        names, offsets = _feature_names(obj.var_names)
-        _lend(data, "var", "", names, offsets=offsets, kind="string-array")
+        _set_text(data, "var", "", obj.var_names, _feature_names(obj.var_names))
     elif slot in ("obs", "var"):
         _set_column(data, slot, key, getattr(obj, slot)[key])
     else:
@@ -294,9 +293,10 @@ gr = _namespace("gr")
 # OBJECT PACKAGING ONLY (docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 3): a real anndata.AnnData
 # wrapped onto the core's SingleCellData (core/schema/single_cell_data.json, formats/single_cell_data.mojo), and back.
 # Every array is LENT (the container borrows it: no copy of X; the generated SingleCellData.set keeps a reference on
-# the container object, the Python lifetime rule); a text column crosses as its bytes, each value NUL-ended, made by
-# one join (never one object per value made here); categoricals as their codes (a view) and categories. The shape
-# rules, the element kinds, the description and the file reading are the core's. Loops here run over the object's
+# the container object, the Python lifetime rule); a text column crosses as Arrow's own buffers, or as its bytes with
+# each value NUL-ended, read out of its str objects by one join; categoricals as their codes (a view) and categories.
+# Where a value starts, what is missing, the shape rules, the element kinds, the description and the file reading are
+# the core's. Loops here run over the object's
 # slots, keys and columns, never over values.
 
 def _h5ad(name):
@@ -325,45 +325,65 @@ def _arrow_chunk(values):
     return chunk
 
 
+def _arrow_parts(chunk):
+    """An Arrow string chunk's own two buffers, viewed: {"data": its bytes, "offsets": the offsets of its slice}."""
+    buffers = chunk.buffers()
+    if len(chunk) == 0 or buffers[1] is None:  # (an empty chunk may have no buffers at all)
+        return {"data": _np.zeros(1, dtype=_np.uint8), "offsets": _np.zeros(1, dtype=_np.int64)}
+    offsets = _np.frombuffer(buffers[1], dtype=_np.int64 if str(chunk.type) == "large_string" else _np.int32)
+    return {"data": _np.frombuffer(buffers[2], dtype=_np.uint8) if buffers[2] is not None else _np.zeros(1, _np.uint8),
+            "offsets": offsets[chunk.offset:chunk.offset + len(chunk) + 1]}
+
+
 def _text_parts(values):
-    """A text column as the container takes it (lane w663, task L2: Arrow's layout, the container's `offsets` part,
-    core/schema/single_cell_data.json): (its UTF-8 bytes, their count + 1 offsets), two arrays. An Arrow-backed pandas
-    Index or column LENDS ITS OWN BUFFERS (no copy, no str made: the int32 / int64 offsets of its slice and its bytes).
-    Any other is ONE join of `map(str, ...)` with a NUL between values, one encode, and the offsets from the NULs'
-    places (NumPy: one compare, one gather of the other bytes, one subtract), no Python frame per value; a value
-    holding a NUL itself (more NULs than separators) takes the per-value encode instead (`map(str.encode, ...)`, C-level).
-    Was `_text_bytes`, each value NUL-ended (the same join; the core then found every value by its NUL)."""
+    """A column of str as the parts SingleCellData.set borrows it by (core/schema/single_cell_data.json), {part: value}
+    with its bytes under "data"; None for a column that holds a value that is no str (`_set_text`). An Arrow-backed
+    pandas Index or column LENDS ITS OWN BUFFERS (no copy, no str made: the int32 / int64 offsets of its slice and its
+    bytes). Any other is Python's own str objects read out by ONE join, each value followed by a NUL, and one encode;
+    the core finds the values and holds them to the stated count (a value holding a NUL is refused there). Lane w711:
+    the offsets NumPy computed here (a compare, a gather, a subtract, or a running sum) are the core's."""
     chunk = _arrow_chunk(values)
     if chunk is not None:
-        buffers = chunk.buffers()
-        wide = str(chunk.type) == "large_string"
-        offsets = _np.frombuffer(buffers[1], dtype=_np.int64 if wide else _np.int32)[
-            chunk.offset:chunk.offset + len(chunk) + 1]
-        data = _np.frombuffer(buffers[2], dtype=_np.uint8) if buffers[2] is not None else _np.zeros(1, _np.uint8)
-        return data, offsets
+        return _arrow_parts(chunk)
     count = len(values)
     if count == 0:
-        return _np.zeros(0, dtype=_np.uint8), _np.zeros(1, dtype=_np.int64)
-    joined = _np.frombuffer("\0".join(map(str, values)).encode("utf-8"), dtype=_np.uint8)
-    nuls = _np.flatnonzero(joined == 0)
-    offsets = _np.empty(count + 1, dtype=_np.int64)
-    offsets[0] = 0
-    if len(nuls) == count - 1:
-        offsets[1:count] = nuls - _np.arange(count - 1)
-        offsets[count] = len(joined) - (count - 1)
-        return joined[joined != 0], offsets
-    encoded = list(map(str.encode, map(str, values)))
-    _np.cumsum(_np.fromiter(map(len, encoded), dtype=_np.int64, count=count), out=offsets[1:])
-    return _np.frombuffer(b"".join(encoded), dtype=_np.uint8), offsets
+        return {"data": _np.zeros(0, dtype=_np.uint8), "shape": (0,)}
+    try:
+        joined = "\0".join([*values, ""])  # (the last, empty item ends the last value with its NUL)
+    except TypeError:
+        return None
+    return {"data": _np.frombuffer(joined.encode("utf-8"), dtype=_np.uint8), "shape": (count,)}
 
 
-def _lend(data, slot, key, values, **parts):
+def _set_text(data, slot, key, values, parts=None):
+    """A text column put into the container: borrowed by its `parts` (`_text_parts`, or those the caller kept). A column
+    that also holds values that are no str: pandas says which are missing (None, NaN, NA) and whether the column is
+    really one of numbers, which is then lent as the numbers it holds; else its values go as the list they are, and the
+    core keeps the missing ones as missing (a nullable-string-array) and refuses any other in its words. (Was: str()
+    of every value, so a missing one became the text 'nan' or 'None' and a number its digits.)"""
+    if parts is None:
+        parts = _text_parts(values)
+    if parts is not None:
+        _lend(data, slot, key, kind="string-array", **parts)
+        return
+    if getattr(values, "dtype", None) is not None and values.dtype.kind == "S":
+        data.set(slot, key, values)  # (NumPy's bytes texts: the runtime's own text array)
+        return
+    column = _pandas.Series(values, dtype=object)
+    plain = column.infer_objects()
+    if plain.dtype.kind in "biuf":
+        _lend(data, slot, key, _np.asarray(plain))
+        return
+    data.set(slot, key, column.where(column.notna(), None).tolist())
+
+
+def _lend(target, slot, key, data, **parts):
     """One element LENT to the container (copy=False: borrowed, no copy; the generated SingleCellData.set keeps the
     arrays on the container object while it holds them). Audit lane w630a: the set copies by default now, so the
     AnnData packaging asks for the borrow it promises. Lane w651: set(slot, key, data, ...) with the key required (the
     schema's order, AnnData's slot-then-key indexing): Python's generated set exists now (it was not offered, its
     required data after an optional key), and this call is that signature unchanged."""
-    data.set(slot, key, values, copy=False, **parts)
+    target.set(slot, key, data, copy=False, **parts)
 
 
 def _set_matrix(data, slot, key, value):
@@ -390,19 +410,22 @@ def _set_column(data, slot, key, column):
     if isinstance(dtype, _pandas.CategoricalDtype):
         cats = column.cat.categories
         codes = _np.asarray(column.cat.codes)
+        named = {"categories": _np.asarray(cats)}
         if _is_text(cats.dtype):
-            names, offsets = _text_parts(cats)
-            _lend(data, slot, key, codes, categories=names, category_offsets=offsets, ordered=bool(column.cat.ordered))
-        else:
-            _lend(data, slot, key, codes, categories=_np.asarray(cats), ordered=bool(column.cat.ordered))
+            chunk = _arrow_chunk(cats)
+            if chunk is not None:
+                parts = _arrow_parts(chunk)
+                named = {"categories": parts["data"], "category_offsets": parts["offsets"]}
+            else:
+                named = {"categories": cats.tolist()}  # (a list of str: the runtime's text array)
+        _lend(data, slot, key, codes, ordered=bool(column.cat.ordered), **named)
     elif isinstance(dtype, (_pandas.Int8Dtype, _pandas.Int16Dtype, _pandas.Int32Dtype, _pandas.Int64Dtype,
                             _pandas.UInt8Dtype, _pandas.UInt16Dtype, _pandas.UInt32Dtype, _pandas.BooleanDtype)):
         array = _pandas.array(column)
         _lend(data, slot, key, array._data, mask=array._mask,
               kind="nullable-boolean" if isinstance(dtype, _pandas.BooleanDtype) else "nullable-integer")
     elif _is_text(dtype):
-        names, offsets = _text_parts(column)
-        _lend(data, slot, key, names, offsets=offsets, kind="string-array")
+        _set_text(data, slot, key, column)
     else:
         _lend(data, slot, key, _np.asarray(column))
 
@@ -424,13 +447,14 @@ def _set_uns(data, path, value):
         for k, member in value.items():  # over a dict's members (metadata)
             _set_uns(data, path + "/" + str(k), member)
     elif isinstance(value, str):
-        names, offsets = _text_parts([value])
-        _lend(data, "uns", path, names, offsets=offsets, kind="string")
+        data.set("uns", path, [value], kind="string")
     elif isinstance(value, _pandas.DataFrame):
-        names, offsets = _text_parts(value.index)
-        order, order_offsets = _text_parts(value.columns)
-        _lend(data, "uns", path, names, offsets=offsets, categories=order, category_offsets=order_offsets,
-              kind="dataframe")
+        # (its index as the values it holds, numbers as numbers; its column order as the names their columns are set by)
+        index = value.index
+        parts = _text_parts(index) if _is_text(index.dtype) else None
+        if parts is None:
+            parts = {"data": index.tolist() if _is_text(index.dtype) else _np.asarray(index)}
+        _lend(data, "uns", path, categories=[str(name) for name in value.columns], kind="dataframe", **parts)
         for name in value.columns:  # over the frame's columns
             _set_column(data, "uns", path + "/" + str(name), value[name])
     elif _sparse.issparse(value):
@@ -438,8 +462,7 @@ def _set_uns(data, path, value):
     else:
         array = _np.asarray(value)
         if array.dtype.kind in "OSU":
-            names, offsets = _text_parts(array.ravel())
-            _lend(data, "uns", path, names, offsets=offsets, kind="string-array")
+            _set_text(data, "uns", path, array.ravel())
         else:
             _lend(data, "uns", path, array)
 
@@ -511,11 +534,14 @@ def _column(parts):
     if kind == "categorical":
         return _pandas.Categorical.from_codes(parts["data"], categories=list(parts["categories"]),
                                               ordered=bool(int(parts["ordered"])))
+    # (a mask and a nullable-boolean's values are bool arrays: the core answers them so whatever they were stored as)
     if kind == "nullable-integer":
-        return _pandas.arrays.IntegerArray(_np.asarray(parts["data"]), _np.asarray(parts["mask"], dtype=bool))
+        return _pandas.arrays.IntegerArray(_np.asarray(parts["data"]), _np.asarray(parts["mask"]))
     if kind == "nullable-boolean":
-        return _pandas.arrays.BooleanArray(_np.asarray(parts["data"], dtype=bool),
-                                           _np.asarray(parts["mask"], dtype=bool))
+        return _pandas.arrays.BooleanArray(_np.asarray(parts["data"]), _np.asarray(parts["mask"]))
+    if kind == "nullable-string-array":
+        # (pandas' own string array with its NA where the mask says so; the mask was dropped here)
+        return _pandas.Series(list(parts["data"]), dtype="string").mask(_np.asarray(parts["mask"])).array
     return parts["data"]
 
 
@@ -554,7 +580,7 @@ def _uns(data, take, root=None):
             holder[names[-1]] = _np.asarray(parts["data"]).item()
         elif kind == "string-array":
             holder[names[-1]] = _np.asarray(list(parts["data"]), dtype=object)
-        elif kind == "categorical":
+        elif kind == "categorical" or kind.startswith("nullable"):
             holder[names[-1]] = _column(parts)
         else:
             holder[names[-1]] = _matrix(parts) if kind in ("csr_matrix", "csc_matrix") else parts["data"]
