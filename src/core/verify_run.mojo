@@ -172,6 +172,7 @@ from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_types import SCHEMA_ESTIMATOR_SPEC  # `_roundtrip_check`: a specification may have no model file
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
 from core.member_schema_types import SCHEMA_OUT_SCALAR  # `_value_scalars`: an admit method's value word
 from core.member_schema_types import (
@@ -4408,8 +4409,11 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
     except error:
         # a class with no model file, or a configuration its save documents as having none, has nothing to round
         # trip; every other refusal of a save is the lane's (`archive_save_settings_refused`: exact words, class by
-        # class; core/member_meta_archive.mojo, shared with the hand-over's fallback)
-        if archive_save_settings_refused(String(error), entry[].record):
+        # class; core/member_meta_archive.mojo, shared with the hand-over's fallback). A FITTED estimator always has a
+        # model file (`meta_walk_class`; lane w723: over 100 classes had none and were passed over here)
+        var missing = (entry[].record.fitted and entry[].record.role != SCHEMA_ESTIMATOR_SPEC
+                       and String(error).endswith("object has no attribute 'save'"))
+        if not missing and archive_save_settings_refused(String(error), entry[].record):
             return
         raise error^
     var loaded_family = 0
