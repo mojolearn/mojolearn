@@ -130,6 +130,45 @@ def test_the_release_builds_metal_for_apple_m1_and_packs_at_the_runtime_floor():
     assert '--macos-floor "$(python3 tools/ops/macos_floor.py --metal-minimum)"' in hosted
 
 
+def air(*targets):
+    """A metallib whose AIR names TARGETS as the compiler writes them (0.9.1's libraries: one name a payload)."""
+    body = b"".join(b"\xde\xc0" + t.encode() + b"\0" for t in targets)
+    return b"MTLB" + b"\0" * 12 + struct.pack("<Q", 88 + len(body)) + b"\0" * (88 - 24) + body
+
+
+def test_the_build_refuses_a_metal_library_compiled_for_another_macos(tmp_path, capsys, monkeypatch):
+    """THE MINIMUM IS CHECKED, not inferred: the target in every payload is METAL_MINIMUM_MACOS, or the library is
+    refused by name; the split build, the audit of a stored library and the one-library build all ask."""
+    import capi_split as CS
+    right, wrong = "air64-apple-macosx15.0.0", "air64-apple-macosx26.0.0"
+    assert MF.METAL_MINIMUM_MACOS == "15.0"
+    good = b"code" + air(right) + b"pad" + air(right)
+    assert MF.target_problems("lib.dylib", good) == [] and MF.target_problems("lib.dylib", b"no kernel") == []
+    # PLANTED: what 0.9.1 shipped, a newer AIR triple's spelling, a payload of two targets, one that names none
+    for payload, words in ((air(wrong), "macOS 26.0"), (air("air64_v28-apple-macosx26.1.0"), "macOS 26.1"),
+                           (air(right, wrong), "macOS 15.0 and macOS 26.0"), (air("air64-apple-macosx"), "no macOS")):
+        said = MF.target_problems("lib.dylib", good + payload)
+        assert len(said) == 1 and "lib.dylib: 1 of its 3 Metal libraries compiled for " + words in said[0], said
+        assert "--target-accelerator " + MF.METAL_ACCELERATOR in said[0]
+    keep, refuse = tmp_path / "keep.dylib", tmp_path / "refuse.dylib"
+    keep.write_bytes(good)
+    refuse.write_bytes(good + air(wrong))
+    assert MF.main(["--check-target", str(keep)]) == 0 and capsys.readouterr().out == ""
+    assert MF.main(["--check-target", str(keep), str(refuse)]) == 1
+    assert "REFUSING: refuse.dylib: 1 of its 3" in capsys.readouterr().out
+    # the callers: the stored library's audit (both modes), the split build's worker, the one-library build
+    # (these files are no Mach-O images: the checks that read their dynamic tables are left out here)
+    monkeypatch.setattr(CS, "export_problems", lambda *a, **k: [])
+    monkeypatch.setattr(CS, "library_target_problems", lambda *a, **k: [])
+    for mode in ("identical", "fast"):
+        assert any("compiled for macOS 26.0" in line for line in CS.audit_library(refuse, "metal", mode, []))
+        assert not any("Metal libraries compiled for" in line for line in CS.audit_library(keep, "metal", mode, []))
+    build = (ROOT / "tools" / "ops" / "capi_split.py").read_text()
+    assert "errors = macos_floor.target_problems(out.name, Path(out).read_bytes())" in build
+    one = (ROOT / "tools" / "ops" / "capi_build.sh").read_text()
+    assert 'python3 tools/ops/macos_floor.py --check-target "$out"' in one
+
+
 def test_the_stated_minimum_and_target_are_printed_for_the_shell(capsys):
     assert MF.main(["--metal-minimum"]) == 0 and capsys.readouterr().out == MF.METAL_MINIMUM_MACOS + "\n"
     assert MF.main(["--metal-accelerator"]) == 0 and capsys.readouterr().out == MF.METAL_ACCELERATOR + "\n"

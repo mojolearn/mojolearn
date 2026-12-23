@@ -347,6 +347,9 @@ if [ "$target" = metal ]; then
     # no approximate intrinsic (tools/ops/air_contract.py, the old Apple half of the kernel audits; lane lost-mechanisms)
     python3 tools/ops/air_contract.py embedded "$out" \
         || { echo "capi_build: REFUSING $out: no Metal kernel in it"; exit 1; }
+    # every kernel compiled for the one minimum macOS the package states (tools/ops/macos_floor.py METAL_MINIMUM_MACOS)
+    python3 tools/ops/macos_floor.py --check-target "$out" \
+        || { echo "capi_build: REFUSING $out: Metal kernels for another macOS than the stated minimum"; exit 1; }
     if [ "$mode" = identical ]; then
         python3 tools/ops/air_contract.py audit --defines="$flags" "$out" > "$out_dir/$name.air.json" \
             || { echo "capi_build: REFUSING $out: identical AIR not clean (tools/ops/air_contract.py; $out_dir/$name.air.json)"; exit 1; }

@@ -129,6 +129,7 @@ import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-
 import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
 import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
 import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
+import macos_floor  # noqa: E402  (the macOS every Metal kernel is compiled for, per library)
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
 import release_targets  # noqa: E402  (THE ONE LIST of GPU targets: the form of a target's device code, in the key)
 import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
@@ -1146,6 +1147,8 @@ def audit_library(path, target, mode, flags):
         if cubin_contract.pinned(target, mode):
             report = cubin_contract.audit_file(path, target)
             problems += ["%s: %s" % (path.name, e) for e in report["errors"]]
+        if target == "metal":
+            problems += macos_floor.target_problems(path.name, path.read_bytes())
         if air_contract.pinned(target, mode) and air_contract.modules(path.read_bytes()):
             dis = air_contract.find_llvm_dis()
             if not dis:
@@ -1482,6 +1485,13 @@ def build(m, args):
                     results[name] = (out, rc, secs, peak)
             if rc == 0 and args.target == "metal" and air_contract.modules(Path(out).read_bytes()):
                 ARCHS_READ[str(out)] = ["metal"]  # this library embeds Metal code (the old check_gpu_embedded.py)
+                # compiled for the one minimum macOS the package states (both modes; audit w704a)
+                errors = macos_floor.target_problems(out.name, Path(out).read_bytes())
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
             if rc == 0 and air_dis:
                 # identical Metal AIR: fast math off, no approximate intrinsic (tools/ops/air_contract.py), in this
                 # library's worker; a unit with no kernel embeds no AIR and is not refused here (the build's
