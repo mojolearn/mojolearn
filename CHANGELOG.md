@@ -111,6 +111,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Parameters scikit-learn code passes
 
+- **Text labels of several outputs.** `KNeighborsClassifier`, `RadiusNeighborsClassifier`, `DecisionTreeClassifier`,
+  `RandomForestClassifier`, `ExtraTreesClassifier` and a `MultiOutputClassifier` over them take a 2-D `y` of texts, one
+  column per output: `classes_` holds one sorted array per output, `predict` answers the labels and `predict_proba` one
+  array per output, also after a save and a load. As in scikit-learn, `y` is one array of one kind, so a column of
+  numbers beside a column of texts is text in both. Every language takes them: a 2-D array, an object array, a list of
+  rows or a DataFrame in Python, a character matrix or a data frame in R, `LabelMatrix` in Go, `PackedText::matrix` in
+  Rust, `TextLabels::matrix` in C++, a matrix of strings in Julia, a cell matrix in MATLAB, `NDArray.ofStringRows` in
+  Lean and `outputs=` of `fit` and `score` in Mojo.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
@@ -341,6 +349,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - `KNeighborsClassifier`, `RandomForestClassifier`, `DecisionTreeClassifier` and `ExtraTreesClassifier` fitted on
   several outputs of float labels are saved and loaded with each output's classes, and so is a `KNeighborsClassifier`
   fitted on one output of float labels or of int64 labels beyond int32.
+- A damaged saved model whose class count, or count of classes per output, is larger than its file can hold is refused in
+  words before memory is taken for it. The model file of a `StandardScaler` that keeps neither a mean nor a scale names
+  its columns.
 - A damaged saved model is refused in more places before anything of it is used: bytes after a section's last item, a
   yes or no word that is neither, a Gaussian process classifier whose kernel has no term, and a saved
   `ImportedTreeModel` without its model's text, which is never read from the path instead.

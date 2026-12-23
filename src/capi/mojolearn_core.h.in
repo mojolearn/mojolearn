@@ -1038,7 +1038,8 @@ typedef struct mojolearn_table {
  * in its saved state) and answers every label of that fit in it, as scikit-learn answers predict in the dtype of
  * classes_: a RESULT's TEXT field of labels has word 14 of its directory entry (mojolearn_result_fields) =
  * MOJOLEARN_TEXT_FIXED for a fixed-width text array, -1 for objects; a PRESENT_TEXTS attribute form
- * (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or 0 for classes_ of a fit on object labels.
+ * (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or -1 for classes_ of a fit on object labels;
+ * classes_ of a fit on several outputs of TEXT labels is a PRESENT_LIST of texts (word 5 TEXT) with that word 3.
  * A language with one text type (R, Julia, Go, Rust, C++, MATLAB, Lean) reads neither. (core/member_present.mojo
  * MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED) */
 #define MOJOLEARN_TEXT_OBJECTS @mojo
