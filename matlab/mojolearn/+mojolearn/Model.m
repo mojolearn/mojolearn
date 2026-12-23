@@ -1640,9 +1640,8 @@ classdef Model < handle
                 % count 0, an EMPTY mapping at that path, the core-forms AUDIT ADDENDA: an empty struct)
                 forms = double(meta.nesting_forms);
                 counts = double(meta.nesting_counts);
-                depth = cellfun(@(p) mojolearn.Model.path_depth(p), paths);
-                [~, order] = sort(depth, 'descend');
-                for k = order(:)'  % driver-loop: over the RESULT's nesting paths (a handful)
+                % (the core lists the deepest paths first; lane w712, deleted: path_depth and the sort by it here)
+                for k = 1:numel(paths)  % driver-loop: over the RESULT's nesting paths (a handful)
                     if forms(k) == 3
                         root = mojolearn.Model.tree_place(root, mojolearn.Model.path_parts(paths{k}), ...
                                                           struct('keys', {{}}, 'vals', {{}}));
@@ -1657,14 +1656,6 @@ classdef Model < handle
                 indptr = double(v.indptr(:));
                 r = repelem((1:numel(indptr) - 1).', diff(indptr));
                 v = sparse(r, double(v.indices(:)) + 1, double(v.data(:)), double(v.shape(1)), double(v.shape(2)));
-            end
-        end
-
-        function d = path_depth(p)
-            if isempty(p)
-                d = -1;
-            else
-                d = sum(p == '.');
             end
         end
 

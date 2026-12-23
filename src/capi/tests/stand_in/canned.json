@@ -418,8 +418,8 @@
       {"name": "0.1", "dtype": "I64", "shape": [4], "values": [0, 1, 2, 3]},
       {"name": "1.0", "dtype": "I64", "shape": [4], "values": [0, 1, 2, 3]},
       {"name": "1.1", "dtype": "I64", "shape": [4], "values": [4, 5, 6, 7]},
-      {"name": "@nesting", "dtype": "TEXT", "shape": [3], "texts": ["", "0", "1"]},
-      {"name": "@nesting_forms", "dtype": "I64", "shape": [3], "values": ["MOJOLEARN_NESTING_LIST", "MOJOLEARN_NESTING_TUPLE", "MOJOLEARN_NESTING_TUPLE"]},
+      {"name": "@nesting", "dtype": "TEXT", "shape": [3], "texts": ["0", "1", ""]},
+      {"name": "@nesting_forms", "dtype": "I64", "shape": [3], "values": ["MOJOLEARN_NESTING_TUPLE", "MOJOLEARN_NESTING_TUPLE", "MOJOLEARN_NESTING_LIST"]},
       {"name": "@nesting_counts", "dtype": "I64", "shape": [3], "values": [2, 2, 2]}
     ],
     "randstream_permutation": [

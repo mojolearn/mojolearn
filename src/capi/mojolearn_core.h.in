@@ -1906,7 +1906,8 @@ typedef struct mojolearn_table {
 /* ABI 14 (lane core-state, rows 13, 30): a RESULT whose fields are one nested value flattened by DOTTED NAMES (an
  * optimizer's state_dict) carries its form: "@nesting" (TEXT: the paths whose form is not a mapping / array, "" the
  * root), "@nesting_forms" (int64 per path: MOJOLEARN_NESTING_LIST 1, _TUPLE 2), "@nesting_counts" (int64 per path: its
- * item count). Grammar: core/result_store.mojo. */
+ * item count). The paths come DEEPEST FIRST, the root last (lane w712), so a reader that builds each listed container
+ * in this order finds its items built; no adapter sorts them. Grammar: core/result_store.mojo. */
 #define MOJOLEARN_NESTING_LIST @mojo
 #define MOJOLEARN_NESTING_TUPLE @mojo
 /* ABI 15 (audit core-forms, same bump): MOJOLEARN_NESTING_MAPPING (count 0) an EMPTY mapping at that path (it has no
