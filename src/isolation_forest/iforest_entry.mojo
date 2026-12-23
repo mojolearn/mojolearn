@@ -70,7 +70,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 
 # v4 (lane alm-forest, 2026-11-24): the RUN loop address (IF_A_LOOP).
-comptime IF_ENTRY_ABI = "mojolearn.iforest_entry.v4"
+# v5 (lane w707a): the warm start's words, IF_P_TREE_START among the RUN ints and the forest run's percentile float.
+comptime IF_ENTRY_ABI = "mojolearn.iforest_entry.v5"
 """v2 (round 4): IF_P_SINGLE joined the RUN ints; IF_OP_EXPORT and IF_OP_FOREST_RUN.
 v3 (sweep-b, 2026-11-21): IF_P_DEVICES and IF_P_DEVICE_COUNT joined the RUN ints
 (a member's device plan, MEMBER-ABI-V2 item 28)."""
@@ -128,7 +129,8 @@ comptime IF_P_TOKEN = 14
 comptime IF_P_SINGLE = 15
 comptime IF_P_DEVICES = 16       # address of `device_count` Int device ids (rank order); 0: none
 comptime IF_P_DEVICE_COUNT = 17
-comptime IF_RUN_INTS = 18
+comptime IF_P_TREE_START = 18    # the index of the forest's first tree (a warm start's kept tree count; 0 otherwise)
+comptime IF_RUN_INTS = 19
 # IF_OP_RUN floats.
 comptime IF_F_MAX_SAMPLES_FRAC = 0
 comptime IF_F_MAX_FEATURES_FRAC = 1
@@ -142,7 +144,11 @@ comptime IF_EXPORT_INFO = 6
 # IF_OP_FOREST_RUN.
 comptime IF_FOREST_ADDRESSES = 9
 comptime IF_FOREST_INTS = 7
-comptime IF_FOREST_FLOATS = 1
+comptime IF_FOREST_FLOATS = 2
+#: (lane w707a) the forest run's `want` that writes no score: info[0] = the `percentile`th percentile of the query rows'
+#: score_samples, a warm start's `offset_` under a contamination fraction (the fit's own quantile body over the joined
+#: forest); the forest is uploaded for this call alone (info[3] = 0, no token)
+comptime IF_WANT_QUANTILE = 6
 
 
 struct IFRunRequest(Copyable, Defaultable, Movable):
@@ -186,6 +192,8 @@ struct IFRunRequest(Copyable, Defaultable, Movable):
     """Address of `device_count` Int device ids in rank order (a member's
     `call.devices`); used when `device_count` > 1, before `single`."""
     var device_count: Int
+    var tree_start: Int
+    """The index of the forest's first tree (IF_P_TREE_START)."""
 
     def __init__(out self):
         self.train = 0
@@ -215,6 +223,7 @@ struct IFRunRequest(Copyable, Defaultable, Movable):
         self.single = False
         self.devices = 0
         self.device_count = 0
+        self.tree_start = 0
 
 
 @fieldwise_init
@@ -260,6 +269,8 @@ struct IFForestRunRequest(Copyable, Movable):
     var offset: Float64
     var want: Int
     var token: Int
+    var percentile: Float64
+    """Read under IF_WANT_QUANTILE only."""
 
 
 trait IFImage:
@@ -314,6 +325,7 @@ def _if_knobs_at(pp: Int, ff: Int) -> IFRunRequest:
     r.single = p[IF_P_SINGLE] != 0
     r.devices = p[IF_P_DEVICES]
     r.device_count = p[IF_P_DEVICE_COUNT]
+    r.tree_start = p[IF_P_TREE_START]
     r.max_samples_frac = f[IF_F_MAX_SAMPLES_FRAC]
     r.max_features_frac = f[IF_F_MAX_FEATURES_FRAC]
     r.contamination = f[IF_F_CONTAMINATION]
@@ -373,7 +385,7 @@ def if_forest_run_request_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
     var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
     var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
     var forest = IFForestSpans(a[0], a[1], a[2], a[3], a[4], p[0], p[1])
-    var r = IFForestRunRequest(forest^, a[5], a[6], a[7], a[8], p[2], p[3], p[4], f[0], p[5], p[6])
+    var r = IFForestRunRequest(forest^, a[5], a[6], a[7], a[8], p[2], p[3], p[4], f[0], p[5], p[6], f[1])
     if r.info == 0 or r.query == 0:
         raise Error("iforest_forest_run: the query or info address is null")
     if r.n_features <= 0 or r.n_query <= 0:
@@ -496,7 +508,7 @@ def if_entry_run(entry: EntryRef, request: IFRunRequest) raises -> Int:
         request.max_features_mode, request.max_features_int, 1 if request.bootstrap else 0,
         request.random_state, 1 if request.contamination_auto else 0, request.want,
         1 if request.resident else 0, request.token, 1 if request.single else 0,
-        request.devices, request.device_count,
+        request.devices, request.device_count, request.tree_start,
     ]
     var f: Array[Float64, IF_RUN_FLOATS] = [request.max_samples_frac, request.max_features_frac,
                                             request.contamination]
@@ -516,7 +528,7 @@ def if_entry_export(entry: EntryRef, request: IFRunRequest, forest: IFForestSpan
         request.max_features_mode, request.max_features_int, 1 if request.bootstrap else 0,
         request.random_state, 1 if request.contamination_auto else 0, request.want,
         1 if request.resident else 0, request.token, 1 if request.single else 0,
-        request.devices, request.device_count, forest.trees, forest.total,
+        request.devices, request.device_count, request.tree_start, forest.trees, forest.total,
     ]
     var f: Array[Float64, IF_RUN_FLOATS] = [request.max_samples_frac, request.max_features_frac,
                                             request.contamination]
@@ -532,7 +544,7 @@ def if_entry_forest_run(entry: EntryRef, request: IFForestRunRequest) raises -> 
     ]
     var p: Array[Int, IF_FOREST_INTS] = [request.forest.trees, request.forest.total, request.n_features,
                                          request.n_query, request.max_samples, request.want, request.token]
-    var f: Array[Float64, IF_FOREST_FLOATS] = [request.offset]
+    var f: Array[Float64, IF_FOREST_FLOATS] = [request.offset, request.percentile]
     return entry_ref_call(entry, IF_OP_FOREST_RUN, a, p, f)
 
 

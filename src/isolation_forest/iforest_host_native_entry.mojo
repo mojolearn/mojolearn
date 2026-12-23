@@ -44,7 +44,7 @@ from ensemble.forest_fit_request import fit_loop_put
 from core.hostptr import f64_ptr
 from isolation_forest.iforest_entry import (
     IFEntryOwner, IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_RESIDENT,
-    if_entry_dispatch, if_entry_publish,
+    IF_WANT_QUANTILE, if_entry_dispatch, if_entry_publish,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.shared_slot import SharedSlot
@@ -65,6 +65,7 @@ from isolation_forest.iforest_host_impl import (
     if_host_resident_put,
     if_host_resident_release,
     if_host_resident_take,
+    iforest_host_forest_quantile,
     iforest_run_host,
     iforest_run_host_resident,
 )
@@ -92,7 +93,7 @@ def iforest_host_native_run(r: IFRunRequest) raises -> Int:
             r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
             r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
             r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-            r.contamination_auto, r.contamination,
+            r.contamination_auto, r.contamination, r.tree_start,
         )
         var held = if_host_resident_take(r.token, key)
         var new_token = 0
@@ -118,7 +119,7 @@ def iforest_host_native_run(r: IFRunRequest) raises -> Int:
         r.train, r.query, r.n_train, r.n_features, r.n_query, r.n_estimators,
         r.max_samples_mode, r.max_samples_int, r.max_samples_frac, r.max_depth,
         r.max_features_mode, r.max_features_int, r.max_features_frac, r.bootstrap,
-        r.random_state, r.contamination_auto, r.contamination, want,
+        r.random_state, r.contamination_auto, r.contamination, want, r.tree_start,
     )
     iforest_host_outputs_run(run, want, out_i32_address, out_f32_address, r.n_query, r.n_features, ip)
     fit_loop_put(r.loop, run.fit_loop)
@@ -139,7 +140,7 @@ def iforest_host_native_export(request: IFExportRequest) raises -> Int:
         r.train, r.n_train, r.n_features, r.n_estimators, r.max_samples_mode,
         r.max_samples_int, r.max_samples_frac, r.max_depth, r.max_features_mode,
         r.max_features_int, r.max_features_frac, r.bootstrap, r.random_state,
-        r.contamination_auto, r.contamination,
+        r.contamination_auto, r.contamination, r.tree_start,
     )
     var write = request.forest.offsets != 0
     var dst = _forest_words(request.forest)
@@ -187,6 +188,15 @@ def iforest_host_native_forest_run(r: IFForestRunRequest) raises -> Int:
     var n_features = r.n_features
     var n_query = r.n_query
     var want = r.want
+    if want == IF_WANT_QUANTILE:
+        # (lane w707a) a warm start's `offset_`: the forest imported for this call alone (its offset is not known yet)
+        var joined = List[IForestHostEntry]()
+        if_host_imported_if_empty(joined, if_imported_key(forest, n_features, r.max_samples, r.offset), 0, forest,
+                                  n_features, r.max_samples, r.offset)
+        var words = f64_ptr(r.info)
+        words[0] = iforest_host_forest_quantile(joined[0].fitted, r.query, n_query, n_features, r.percentile)
+        words[3] = 0.0
+        return n_query
     if want < 0 or want > IF_WANT_PREDICT:
         raise Error("iforest_forest_run: want=" + String(want) + " is not one of 0, 1, 2")
     var out_f32_address = 0
