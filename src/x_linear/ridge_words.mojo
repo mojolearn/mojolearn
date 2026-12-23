@@ -21,3 +21,6 @@ comptime RIDGE_LOO_KEEP = 1
 #: RidgeCV / RidgeClassifierCV with cv=None: the leave-one-out for every alpha, one alpha too, for best_score_ alone
 #: (scikit-learn's _RidgeGCV scores every alpha it is given, a single one included); nothing kept per sample.
 comptime RIDGE_LOO_SCORE = 2
+#: RidgeCV / RidgeClassifierCV with a `scoring` and cv=None (lane w708a): as RIDGE_LOO_KEEP, each word the sample's
+#: leave-one-out PREDICTION, y less its leave-one-out error, which the scorer reads (scikit-learn's _RidgeGCV).
+comptime RIDGE_LOO_PREDICT = 3

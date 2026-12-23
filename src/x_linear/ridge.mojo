@@ -151,6 +151,14 @@ def ridge_cv_cell(la: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int,
     st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
 
 
+@always_inline
+def ridge_predict_cell(y: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int, res: FP, at: Int):
+    """RIDGE_LOO_PREDICT's word of the same place: y[i, tt] less its leave-one-out error lb[tt n + i] in y's own units
+    (the centring cancels: the error of the centred target is the target's), rounded once."""
+    var i = cell // t_n
+    st(res, at + cell * a_n + a, fs(ld(y, cell), ld(lb, (cell - i * t_n) * n + i)))
+
+
 # ------------------------------------------------ alpha_per_target (lane w708)
 @always_inline
 def ridge_per_target_at(n: Int, d: Int, t_n: Int, a_n: Int, store: Bool) -> Int:

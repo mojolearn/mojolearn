@@ -62,7 +62,8 @@ from x_linear.ridge import (
 from x_linear.ridge_positive import (  # positive=True (lane w708)
     NN_RUN, NN_UNTRUSTED, NN_CUT, nn_words, nn_ff_words, nn_step, nn_take, nn_ff_step, nn_ff_take,
 )
-from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
+from x_linear.ridge import ridge_predict_cell  # `scoring` with cv=None (lane w708a)
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 
 
 @fieldwise_init
@@ -282,7 +283,8 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
     # leave-one-out for one alpha too (scikit-learn's _RidgeGCV scores every alpha it is given); KEEP
     # (store_cv_results) keeps every sample's error as well
     var loo_word = ldi(ip, RIDGE_IP_STORE)
-    var store = loo_word == RIDGE_LOO_KEEP
+    var predicted = loo_word == RIDGE_LOO_PREDICT  # (lane w708a) the predictions a scorer reads, in the errors' place
+    var store = loo_word == RIDGE_LOO_KEEP or predicted
     var cv_at = ridge_cv_at(d, t_n, a_n)
     # the per-target choices' words (PER_TARGET only)
     var pt = ridge_per_target_at(n, d, t_n, a_n, store)
@@ -340,7 +342,11 @@ def _ridge_fit_host[PER_TARGET: Bool](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 var resp = res
 
                 def rows_cv(lo: Int, hi: Int) {imm fwp, imm la, imm lb, imm n, imm t_n, imm a_n, imm a, imm resp,
-                                               imm cv_at}:
+                                               imm cv_at, imm predicted, imm y}:
+                    if predicted:  # one compare a row block
+                        for c in range(lo, hi):
+                            ridge_predict_cell(y, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
+                        return
                     for c in range(lo, hi):  # the block's (sample, target) cells
                         ridge_cv_cell(fwp + la, fwp + lb, n, t_n, a_n, a, c, resp, cv_at)
 

@@ -42,7 +42,8 @@ from x_linear.ridge_positive import (
     NN_RUN, NN_DONE, NN_UNTRUSTED, NN_CUT, NN_LAUNCH_STEPS, nn_words, nn_control, nn_step, nn_take,
     nn_ff_words, nn_ff_control, nn_ff_step, nn_ff_take,
 )
-from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
+from x_linear.ridge import ridge_predict_cell  # `scoring` with cv=None (lane w708a)
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 
 comptime RG_TPB = 256
 comptime RS_TRUST = 0
@@ -219,6 +220,16 @@ def ra_cv_store_kernel(n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, la
     var u = _gid()
     if u < Int(n) * Int(t_n) and ld(state, RS_TRUST) != Float32(0):
         ridge_cv_cell(la, lb, Int(n), Int(t_n), Int(a_n), Int(a), u, res, Int(at))
+    witness_end(wf, woff, nonce)
+
+
+def ra_cv_predict_kernel(y: FP, n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, lb: FP, state: FP, res: FP,
+                         wf: IP, woff: Int32, nonce: Int32):
+    """`ra_cv_store_kernel` with RIDGE_LOO_PREDICT: the leave-one-out prediction (`ridge_predict_cell`, the host's
+    body); launched only for a `scoring` with cv=None."""
+    var u = _gid()
+    if u < Int(n) * Int(t_n) and ld(state, RS_TRUST) != Float32(0):
+        ridge_predict_cell(y, lb, Int(n), Int(t_n), Int(a_n), Int(a), u, res, Int(at))
     witness_end(wf, woff, nonce)
 
 
@@ -400,7 +411,8 @@ def ridge_fit_grid[PER_TARGET: Bool](
     # KEEP (store_cv_results) adds one launch per alpha that keeps every sample's error (the host's rule,
     # x_linear/ridge_host.mojo)
     var loo_word = Int(ip[RIDGE_IP_STORE]) if len(ip) > RIDGE_IP_STORE else RIDGE_LOO_NONE
-    var store = loo_word == RIDGE_LOO_KEEP
+    var predicted = loo_word == RIDGE_LOO_PREDICT  # (lane w708a) the predictions a scorer reads, in the errors' place
+    var store = loo_word == RIDGE_LOO_KEEP or predicted
     var cv_at = ridge_cv_at(d, t_n, a_n)
     var pt = ridge_per_target_at(n, d, t_n, a_n, store)  # the per-target choices' words (PER_TARGET only)
     var loo = a_n > 1 or loo_word != RIDGE_LOO_NONE or PER_TARGET
@@ -501,10 +513,15 @@ def ridge_fit_grid[PER_TARGET: Bool](
                                                   block_dim=RG_TPB)
         wo += _rb(nb * t_n)
         if store:
-            ctx.enqueue_function[ra_cv_store_kernel](Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
-                                                     dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dout.unsafe_ptr(),
-                                                     wit.p(), Int32(wo), nonce, grid_dim=_rb(n * t_n),
-                                                     block_dim=RG_TPB)
+            if predicted:
+                ctx.enqueue_function[ra_cv_predict_kernel](yp, Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                           dlb.unsafe_ptr(), stp, dout.unsafe_ptr(), wit.p(), Int32(wo),
+                                                           nonce, grid_dim=_rb(n * t_n), block_dim=RG_TPB)
+            else:
+                ctx.enqueue_function[ra_cv_store_kernel](Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                         dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dout.unsafe_ptr(),
+                                                         wit.p(), Int32(wo), nonce, grid_dim=_rb(n * t_n),
+                                                         block_dim=RG_TPB)
             wo += _rb(n * t_n)
         comptime if PER_TARGET:
             ctx.enqueue_function[ra_take_kernel](Int32(nb), nf, Int32(a), Int32(d), Int32(t_n), Int32(fi), Int32(pt),
