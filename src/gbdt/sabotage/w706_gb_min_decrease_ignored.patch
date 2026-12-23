@@ -1,0 +1,12 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -1765,7 +1765,7 @@
+                 total += Float64(w[i])
+         if wfrac > 0.0:
+             bound = max(bound, identical_mul64(wfrac, total))
+-        if decrease > 0.0:
++        if False:  # SABOTAGE w706-gb-min-decrease-ignored: every split is kept whatever min_impurity_decrease says
+             _sk_set_min_gain(slot[].config, decrease, total)
+     if slot[].kind == _KIND_CLASSIFIER and call[].classes > 2:
+         var classes = call[].classes

@@ -276,8 +276,8 @@ comptime GB_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 10
 #: `_sk_words`), kept whole in the slot's `sk` at these indices: max_features' form and number, n_iter_no_change (0:
 #: no early stopping), validation_fraction (a fraction in (0, 1); -k: k rows; 0: None, the training rows), early
 #: stopping (0 off, 1 on, 2 'auto': on above 10000 rows), the family (1 GradientBoosting*, 2 HistGradientBoosting*),
-#: min_samples_leaf, min_weight_fraction_leaf.
-comptime _SK_WORDS = 8
+#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease.
+comptime _SK_WORDS = 9
 comptime _SK_W_MF_FORM = 0
 comptime _SK_W_MF_VALUE = 1
 comptime _SK_W_ITER = 2
@@ -286,6 +286,7 @@ comptime _SK_W_EARLY = 4
 comptime _SK_W_FAMILY = 5
 comptime _SK_W_LEAF = 6
 comptime _SK_W_WFRAC = 7
+comptime _SK_W_MIN_DECREASE = 8
 comptime _SK_GB = 1
 comptime _SK_HGB = 2
 #: early stopping 'auto' is on above this many rows (scikit-learn's HistGradientBoosting `n_samples > 10000`)
@@ -742,7 +743,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var early = Int(sk[_SK_W_EARLY])
         if (form < _SK_MF_ALL or form > _SK_MF_LOG2 or sk[_SK_W_ITER] < 0.0 or not (sk[_SK_W_VFRAC] < 1.0)
                 or early < 0 or early > 2 or (family != _SK_GB and family != _SK_HGB) or not (sk[_SK_W_LEAF] >= 1.0)
-                or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5)):
+                or not (sk[_SK_W_WFRAC] >= 0.0 and sk[_SK_W_WFRAC] <= 0.5) or not (sk[_SK_W_MIN_DECREASE] >= 0.0)):
             raise Error("member ABI: a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1711,6 +1712,25 @@ def _sk_set_child_bound(mut config: GbdtConfig, bound: Float64):
     config.tail = t^
 
 
+def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64):
+    """min_impurity_decrease (lane w706) as the learner's split bound (min_split_gain, the config's first tail word).
+    scikit-learn 1.9.1 (tree/_tree.pyx) makes a node a leaf when `improvement + EPSILON < min_impurity_decrease`, with
+    improvement = N_t / N (impurity - N_tR / N_t right - N_tL / N_t left) of the squared error of the negative gradients,
+    which is (S_L^2 / W_L + S_R^2 / W_R - S^2 / W_t) / N: the learner's first-order L2 gain over N, the summed weights
+    the tree is fitted on. So a split is kept when gain > (decrease - EPSILON) N. N is `total`, times the subsample
+    (scikit-learn's in-bag count; the learner's bag holds that many rows on average). The learner's absolute-error
+    gradient is +-1/2 where scikit-learn's is +-1 (its quantile loss at 0.5): a quarter of the gain. Once per fit."""
+    var bound = identical_mul64(max(decrease - 2.220446049250313e-16, 0.0), total)
+    if config.bootstrap == "Bernoulli":
+        bound = identical_mul64(bound, config.subsample)
+    if config.loss == "MAE":
+        bound = identical_mul64(bound, 0.25)
+    var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
+    var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
+    var t: List[Float64] = [bound, hessian, fraction]
+    config.tail = t^
+
+
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf with sample_weight):
@@ -1722,6 +1742,7 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
       as it is (scikit-learn's factor 1);
     - min_weight_fraction_leaf: the child bound becomes max(min_samples_leaf, fraction * the summed weights), as
       scikit-learn requires both;
+    - min_impurity_decrease: the learner's split bound (`_sk_set_min_gain`), two classes or a regression;
     - early stopping off (`_fit` decides 'auto': on above 10000 rows, scikit-learn's rule): the detector cleared;
     - max_features resolved against X's width (scikit-learn's counts: int, int(fraction * n), int(sqrt(n)),
       int(log2(n)), each at least 1) into the learner's per-tree feature fraction. The count it returns is
@@ -1733,7 +1754,8 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     var leaf = slot[].sk[_SK_W_LEAF]
     var bound = leaf
     var wfrac = slot[].sk[_SK_W_WFRAC]
-    if wfrac > 0.0:
+    var decrease = slot[].sk[_SK_W_MIN_DECREASE]
+    if wfrac > 0.0 or decrease > 0.0:
         var total = Float64(rows)
         if call[].weights.rows > 0:
             _dense(call[].weights, MEMBER_F32, "sample weights")
@@ -1741,9 +1763,16 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr) raises -> Int:
             total = 0.0
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
                 total += Float64(w[i])
-        bound = max(bound, identical_mul64(wfrac, total))
+        if wfrac > 0.0:
+            bound = max(bound, identical_mul64(wfrac, total))
+        if decrease > 0.0:
+            _sk_set_min_gain(slot[].config, decrease, total)
     if slot[].kind == _KIND_CLASSIFIER and call[].classes > 2:
         var classes = call[].classes
+        if decrease > 0.0:
+            raise Error("NotImplementedError: min_impurity_decrease=" + String(decrease) + " is taken for two classes "
+                + "only: with " + String(classes) + " classes the trees are symmetric (one split per level), so no "
+                + "node's own impurity decrease decides its split. Pass min_impurity_decrease=0.0.")
         if slot[].config.min_data_in_leaf != 1:
             raise Error("NotImplementedError: min_samples_split=" + String(slot[].config.min_data_in_leaf + 1)
                 + " is taken for two classes only: with " + String(classes) + " classes the trees are symmetric (one "

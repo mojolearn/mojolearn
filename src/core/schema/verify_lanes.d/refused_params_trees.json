@@ -1,0 +1,10 @@
+{"source": "lane w706 (docs/plans/refused_params_2026-12-23.tsv, the boosting rows that were refused): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w706-*.",
+ "lanes": [
+  {"lane": "identity.gb-min-impurity-decrease", "old_case": "lane w706: GradientBoostingRegressor(min_impurity_decrease=1.0)", "profile": "identity",
+   "note": "GradientBoostingRegressor(n_estimators=1, learning_rate=1, max_depth=2, min_impurity_decrease=1.0) on X = [0, 1, 2, 3], y = [0, 2, 10, 12]. The start is the mean 6, the gradients [-6, -4, 4, 6]. The root's best split is in the middle: its impurity decrease is (S_L^2 / 2 + S_R^2 / 2 - 0) / 4 = (50 + 50) / 4 = 25, at least 1: split. Each child's one split decreases the impurity by (36 + 16 - 100 / 2) / 4 = 0.5, below 1: not split. The leaves are the means -5 and 5, predict = [1, 1, 11, 11] exactly. Without the bound every row has its own leaf and predict is y.",
+   "expect": {"values": [1.0, 1.0, 11.0, 11.0], "atol": 0},
+   "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 1, "learning_rate": 1.0, "max_depth": 2, "min_impurity_decrease": 1.0, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 2.0, 10.0, 12.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]}
+ ]
+}

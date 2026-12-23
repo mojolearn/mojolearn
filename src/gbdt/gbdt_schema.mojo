@@ -621,9 +621,10 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 #: The words the four append to their NEW words before the feature-list tail (gbdt/gbdt_member.mojo `_SK_WORDS`):
 #: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
 #: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
-#: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf].
+#: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
+#: min_impurity_decrease (lane w706)].
 #: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 8
+comptime GBDT_SK_WORDS = 9
 comptime _SK_MF_ALL = 0
 comptime _SK_MF_COUNT = 1
 comptime _SK_MF_FRACTION = 2
@@ -942,6 +943,8 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     words.append(_sk_leaf_count(_host_value(e, finals, "min_samples_leaf")))
     var fraction = _host_value(e, finals, "min_weight_fraction_leaf")
     words.append(_float_or(fraction, 0.0) if family == _SK_GB else 0.0)
+    # lane w706: the GradientBoosting pair's min_impurity_decrease (HistGradientBoosting has none)
+    words.append(_float_or(_host_value(e, finals, "min_impurity_decrease"), 0.0) if family == _SK_GB else 0.0)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)

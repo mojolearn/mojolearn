@@ -23,6 +23,19 @@
      {"attribute": "intercept_", "expect": [{"values": [0.0], "tolerance": 0}]},
      {"attribute": "C_", "expect": [{"values": [2.1972245773362196], "tolerance": 1e-12}]},
      {"attribute": "n_iter_", "expect": [{"values": [0]}]}
+   ]},
+  {"name": "w706_gb_min_impurity_decrease_at_the_bound",
+   "fixture": "worked by hand (identity.gb-min-impurity-decrease's rows, y = [0, 2, 10, 12]): each child's split decreases the impurity by exactly 0.5, and scikit-learn keeps a split whose decrease equals the bound (improvement + EPSILON < min_impurity_decrease makes the leaf), so min_impurity_decrease=0.5 grows a leaf a row and predict is y; best-first growth (max_leaf_nodes) keeps the same rule: at 0.75 it stops at two leaves. More than two classes refuse it in words",
+   "estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "min_impurity_decrease", "kind": "float", "value": 0.5}],
+   "calls": [
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 4}, {"param": "min_impurity_decrease", "kind": "float", "value": 0.75}]}, "as": "$bf"},
+     {"make": {"estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "min_impurity_decrease", "kind": "float", "value": 0.5}]}, "as": "$c"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"values": [0.0, 2.0, 10.0, 12.0], "tolerance": 0}]},
+     {"method": "fit", "on": "$bf", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 2.0, 10.0, 12.0]}]},
+     {"method": "predict", "on": "$bf", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"values": [1.0, 1.0, 11.0, 11.0], "tolerance": 0}]},
+     {"method": "fit", "on": "$c", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+      "refusal": {"contains": "is taken for two classes only"}}
    ]}
  ]
 }
