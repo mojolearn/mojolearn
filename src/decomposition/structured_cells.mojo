@@ -29,7 +29,8 @@ from core.d64_words import (
 )
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.soft_f64 import sf64_from_i64
-from x_decomp.cells import I32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.eigh_tridiag_cells import tf_add, tf_mul, tf_sub
 
 comptime StPtr = MutPointer[UInt64, MutAnyOrigin]
 
@@ -303,6 +304,23 @@ def cr_value(t: Int, n: Int, w: MutPointer[UInt32, MutAnyOrigin], w_step: Int, o
     return UInt32(0)
 
 
+@always_inline
+def cr_vector(t: Int, n: Int, v: F32Ptr, v_step: Int, other: I32Ptr) -> Float32:
+    """Word t of the stack of real vectors V u, u's block of a pair [[i, 1], [-i, 1]] / 2: the pair's first column is
+    (Im v_k - Im v_j) / 2, its second (Re v_j + Re v_k) / 2; a real eigenvalue's column is its real part."""
+    var r = t // n
+    var j = t - r * n
+    var k = Int(other.unsafe_load((r // n) * n + j))
+    if k == j:
+        return v.unsafe_load(v_step * t)
+    var to = r * n + k
+    if j > k:
+        return tf_mul(Float32(0.5), tf_add(v.unsafe_load(v_step * t), v.unsafe_load(v_step * to)))
+    if v_step == 2:
+        return tf_mul(Float32(0.5), tf_sub(v.unsafe_load(2 * to + 1), v.unsafe_load(2 * t + 1)))
+    return Float32(0.0)
+
+
 # ---------------------------------------------------------------- the structure tests
 
 
@@ -534,9 +552,9 @@ def su_unit[OP: Int](i: Int, j: Int, a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p
 
 comptime TM_BAND_LU = 0  # a: the systems; st: ST_BAND + n words a system. p0 n, p1 l, p2 u, p3 the rows kept
 comptime TM_BAND_CHOLESKY = 1  # the same words. p0 n, p1 lower, p2 u, p3 the rows kept (u + 1)
-comptime TM_LU_SOLVE = 2  # a, st: the factors; b: one line of n words a right-hand side, map[line] its system
+comptime TM_LU_SOLVE = 2  # a, st: the factors; b: one line of n words a right-hand side, mp[line] its system
 comptime TM_CHOLESKY_SOLVE = 3
-comptime TM_LEVINSON = 4  # a: the first columns, b: the first rows, c: the lines; map: two words a line. p0 n
+comptime TM_LEVINSON = 4  # a: the first columns, b: the first rows, c: the lines; mp: two words a line. p0 n
 comptime TM_TURN_W = 5  # a: Q (p0 x p1), b: R (p2 x p3), c: w, d: the rotation. w becomes a multiple of e1
 comptime TM_TURN_ROW = 6  # row p4 of Q becomes a multiple of e1
 comptime TM_RESTORE = 7  # R with p5 entries below the diagonal of the columns from p4 becomes upper trapezoidal
@@ -550,7 +568,7 @@ comptime ST_BAND = 2
 
 #: Levinson's sums: LV_LANES runs of consecutive terms, folded in order; a line's words are x's right-hand side (n), x,
 #: g, h (n each), then the runs of the five sums, then the step's scalars
-comptime LV_LANES = 32
+comptime LV_LANES = 64
 comptime LV_SCALARS = 4
 
 

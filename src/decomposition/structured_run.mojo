@@ -1,0 +1,1016 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE RUN OF linalg's STRUCTURED SOLVES, QR UPDATES, SPECIAL MATRICES AND STRUCTURE TESTS (lane w746a, 2026-12-23) on the
+host column and on this library's GPU, through the one body decomposition/structured_cells.mojo. Every unit is a function
+of that file, called by the host's tasks and by the kernels alike, so every column makes the same words.
+
+THE GPU. An entry, a row or a line is one thread of one launch over the whole stack (`sgk_`, `bdk_`, `sfk_`, `suk_`).
+Pascal's triangle is one launch per wave. A CHAIN (a banded factorization or substitution, Levinson's recursion, the
+rotations of a QR update) is one team of ST_TEAM threads per system, right-hand side or matrix: the team walks the steps,
+shares each phase's units and meets at a barrier after it (`tmk_kernel`), ST_STEPS steps a launch, so no launch, wait or
+host read is paid per step. One upload of the inputs, one download of the answers with the failure words beside them;
+qr_insert of a column into an economic Q reads one word per column, whether the column lies in Q's span.
+THE HOST COLUMN. Rows, entries and lines are split over the cores; one long chain splits a phase whose work is worth it.
+
+CARE: once per call. A caller's lists are read through their addresses until the run's last wait: the caller names them
+after it. No state: a second binary compiling this file holds nothing; the device context is the tridiagonal functions'
+(decomposition/tridiag_fn_run.mojo TD_CTX_SLOT)."""
+from std.memory import bitcast, unsafe_memcpy
+from max.gpu import block_idx, thread_idx
+from max.gpu.host import DeviceBuffer
+
+from core.d64_words import D64, D64_ONE, dcanon, dto_f32
+from core.fn_entry_kit import FN_C64
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.neural_context import process_ctx
+from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.structured_cells import (
+    BD_WORDS, PA_SYMMETRIC, SF_INVHILBERT_WHOLE, ST_BAND, ST_FAILED, StIntPtr, StPtr, SU_ADD_ROW,
+    SU_BAND_IN, SU_CHUNK, SU_DOT_FOLD, SU_DOT_PART, SU_FINISH_Q, SU_FINISH_R, SU_LENGTH, SU_LESS, SU_LINE_IN, SU_OPEN,
+    SU_OUTSIDE, SU_PUT_COLUMN, SU_PUT_ROW, SU_PUT_SIZE, SU_RESIZE, SU_REST, SU_SCALE, SU_SIGN, SU_SQUARE_PART, SU_UNIT,
+    TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_LEVINSON, TM_LU_SOLVE, TM_RESTORE, TM_TURN_COLUMN, TM_TURN_NEW,
+    TM_TURN_ROW, TM_TURN_W, bd_block, bd_word, cr_value, cr_vector, lv_words, pa_out_word, pa_units, pa_wave_unit, pa_waves,
+    sf_word, sg_word, ss_band_unit, ss_symmetric_unit, su_chunks, su_unit, tm_count, tm_phases, tm_steps, tm_unit,
+)
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.jacobi2 import dev_barrier
+
+#: The threads of a team, and the steps it takes in one launch (a launch stays short of a display GPU's time limit)
+comptime ST_TEAM = 64
+comptime ST_STEPS = 256
+#: Float64 operations of a phase below which the host does not look for a second core
+comptime ST_HOST_PHASE = 32768
+
+
+# ---------------------------------------------------------------- the words of a run
+
+
+struct StWords[T: DType, DEVICE: Bool](Movable):
+    """`count` words of the run on its own column: a list on the host, a buffer on the GPU. A GPU buffer is named after
+    the wait that ends its last launch (`keep`)."""
+    var count: Int
+    var host: List[Scalar[Self.T]]
+    var held: List[DeviceBuffer[Self.T]]
+
+    def __init__(out self, count: Int, address: Int = 0) raises:
+        """The words at `address` (borrowed until the run's wait), or zeros."""
+        self.count = max(count, 1)
+        self.host = List[Scalar[Self.T]]()
+        self.held = List[DeviceBuffer[Self.T]]()
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            self.held.append(ctx.enqueue_create_buffer[Self.T](self.count))
+            if address == 0 or count == 0:
+                self.held[0].enqueue_fill(Scalar[Self.T](0))
+        else:
+            self.host = List[Scalar[Self.T]](length=self.count, fill=Scalar[Self.T](0))
+        if address != 0 and count > 0:
+            self.load(address, count)
+
+    def load(mut self, address: Int, count: Int) raises:
+        """The first `count` words from `address` (borrowed until the run's wait on the GPU)."""
+        var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            var part = self.held[0].create_sub_buffer[Self.T](0, count)
+            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+        else:
+            var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
+            unsafe_memcpy(dest=dst, src=src, count=count)
+
+    @always_inline
+    def at(self) -> MutPointer[Scalar[Self.T], MutAnyOrigin]:
+        comptime if Self.DEVICE:
+            return self.held[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        else:
+            return MutPointer[Scalar[Self.T], MutAnyOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
+
+    def store(self, address: Int, count: Int) raises:
+        """The first `count` words to `address` (there after the run's wait)."""
+        var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
+        comptime if Self.DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            var part = self.held[0].create_sub_buffer[Self.T](0, count)
+            ctx.enqueue_copy(dst_ptr=dst, src_buf=part)
+        else:
+            var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
+            unsafe_memcpy(dest=dst, src=src, count=count)
+
+    def keep(self):
+        """Named after the wait."""
+        pass
+
+
+def st_wait[DEVICE: Bool]() raises:
+    """The end of the queued launches and copies."""
+    comptime if DEVICE:
+        process_ctx[TD_CTX_SLOT]().synchronize()
+
+
+@always_inline
+def _published[T: DType](w: D64) -> Scalar[T]:
+    """A float64 word as the answer's word: rounded once to float32 (T uint32), or itself; one NaN."""
+    comptime if T == DType.uint32:
+        return bitcast[DType.uint32](dto_f32(dcanon(w))).cast[T]()
+    else:
+        return dcanon(w).cast[T]()
+
+
+def _i32_at(words: List[Int32]) -> Int:
+    return Int(words.unsafe_ptr())
+
+
+# ---------------------------------------------------------------- copied entries
+
+
+def sgk_kernel[OP: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], b: MutPointer[Scalar[T], MutAnyOrigin],
+                                  ao: I32Ptr, bo: I32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin], rows: Int64,
+                                  cols: Int64, na: Int64, nb: Int64, shift: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var r = t // Int(cols)
+        var k = r // Int(rows)
+        dst.unsafe_store(t, sg_word[OP, T](k, r - k * Int(rows), t - r * Int(cols), a, b, ao, bo, Int(na), Int(nb),
+                                           Int(shift)))
+
+
+def sg_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_lines: Int, na: Int, b_at: Int, b_lines: Int, nb: Int,
+                                            a_of: List[Int32], b_of: List[Int32], rows: Int, cols: Int, shift: Int,
+                                            dst: Int) raises:
+    """The stack of len(a_of) matrices of `sg_word` (a's a_lines lines of na words at a_at, b's at b_at; nb 0: no b) at
+    dst."""
+    var items = len(a_of)
+    var total = items * rows * cols
+    if total == 0:
+        return
+    comptime P = MutPointer[Scalar[T], MutAnyOrigin]
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var ab = StWords[T, True](a_lines * na, a_at)
+        var bb = StWords[T, True](b_lines * nb, b_at)
+        var ao = StWords[DType.int32, True](items, _i32_at(a_of))
+        var bo = StWords[DType.int32, True](len(b_of), _i32_at(b_of))
+        var db = ctx.enqueue_create_buffer[T](total)
+        var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[sgk_kernel[OP, T]](ab.at(), bb.at(), ao.at(), bo.at(), dp, Int64(rows), Int64(cols),
+                                                Int64(na), Int64(nb), Int64(shift), Int64(total), grid_dim=_grid(total),
+                                                block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        ctx.synchronize()
+        ab.keep()
+        bb.keep()
+        ao.keep()
+        bo.keep()
+        _ = db^
+    else:
+        var a = P(unsafe_from_address=a_at)
+        var b = P(unsafe_from_address=b_at if nb > 0 else a_at)
+        var ao = I32Ptr(unsafe_from_address=_i32_at(a_of))
+        var bo = I32Ptr(unsafe_from_address=_i32_at(b_of))
+        var dp = P(unsafe_from_address=dst)
+
+        def row(r: Int) {imm a, imm b, imm ao, imm bo, imm dp, imm rows, imm cols, imm na, imm nb, imm shift}:
+            var k = r // rows
+            for j in range(cols):  # parallel: this task's row
+                dp.unsafe_store(r * cols + j, sg_word[OP, T](k, r - k * rows, j, a, b, ao, bo, na, nb, shift))
+
+        host_parallelize(row, items * rows, total)
+    _ = len(a_of)  # read through their pointers above
+    _ = len(b_of)
+
+
+def bdk_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], table: StIntPtr, items: I32Ptr,
+                         dst: MutPointer[Scalar[T], MutAnyOrigin], blocks: Int64, rows: Int64, cols: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var r = t // Int(cols)
+        var k = r // Int(rows)
+        var i = r - k * Int(rows)
+        dst.unsafe_store(t, bd_word[T](bd_block(i, table, Int(blocks)), k, i, t - r * Int(cols), src, table, items,
+                                       Int(blocks)))
+
+
+def bd_run[T: DType, DEVICE: Bool](src: Int, words: Int, table: List[Int64], items: List[Int32], stack: Int, rows: Int,
+                                   cols: Int, dst: Int) raises:
+    """block_diag: the blocks' words one after another at src, `table` BD_WORDS words a block, items[k blocks + b] the
+    matrix of block b's stack that matrix k of the answer holds."""
+    var total = stack * rows * cols
+    if total == 0:
+        return
+    var blocks = len(table) // BD_WORDS
+    comptime P = MutPointer[Scalar[T], MutAnyOrigin]
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var sb = StWords[T, True](words, src)
+        var tb = StWords[DType.int64, True](len(table), Int(table.unsafe_ptr()))
+        var ib = StWords[DType.int32, True](len(items), _i32_at(items))
+        var db = ctx.enqueue_create_buffer[T](total)
+        var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[bdk_kernel[T]](sb.at(), tb.at(), ib.at(), dp, Int64(blocks), Int64(rows), Int64(cols),
+                                            Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        ctx.synchronize()
+        sb.keep()
+        tb.keep()
+        ib.keep()
+        _ = db^
+    else:
+        var sp = P(unsafe_from_address=src)
+        var tp = StIntPtr(unsafe_from_address=Int(table.unsafe_ptr()))
+        var ip = I32Ptr(unsafe_from_address=_i32_at(items))
+        var dp = P(unsafe_from_address=dst)
+
+        def row(r: Int) {imm sp, imm tp, imm ip, imm dp, imm blocks, imm rows, imm cols}:
+            var k = r // rows
+            var i = r - k * rows
+            var which = bd_block(i, tp, blocks)
+            for j in range(cols):  # parallel: this task's row
+                dp.unsafe_store(r * cols + j, bd_word[T](which, k, i, j, sp, tp, ip, blocks))
+
+        host_parallelize(row, stack * rows, total)
+    _ = len(table)  # read through their pointers above
+    _ = len(items)
+
+
+# ---------------------------------------------------------------- formulas
+
+
+@always_inline
+def _formula[OP: Int, T: DType](k: Int, i: Int, j: Int, a: StPtr, b: StPtr, ao: I32Ptr, bo: I32Ptr, p0: Int,
+                                p1: Int) -> Scalar[T]:
+    comptime if OP == SF_INVHILBERT_WHOLE:
+        return sf_word[OP](k, i, j, a, b, ao, bo, p0, p1).cast[T]()
+    else:
+        return _published[T](sf_word[OP](k, i, j, a, b, ao, bo, p0, p1))
+
+
+def sfk_kernel[OP: Int, T: DType](a: StPtr, b: StPtr, ao: I32Ptr, bo: I32Ptr, dst: MutPointer[Scalar[T], MutAnyOrigin],
+                                  rows: Int64, cols: Int64, p0: Int64, p1: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var r = t // Int(cols)
+        var k = r // Int(rows)
+        dst.unsafe_store(t, _formula[OP, T](k, r - k * Int(rows), t - r * Int(cols), a, b, ao, bo, Int(p0), Int(p1)))
+
+
+def sf_run[OP: Int, T: DType, DEVICE: Bool](a_at: Int, a_words: Int, b_at: Int, b_words: Int, a_of: List[Int32],
+                                            b_of: List[Int32], rows: Int, cols: Int, p0: Int, p1: Int, work: Int,
+                                            dst: Int) raises:
+    """The stack of len(a_of) matrices of `sf_word` at dst, float32 (T uint32) or 8 byte words; a and b float64 words
+    (address 0: none). work: about how many operations an entry takes."""
+    var items = len(a_of)
+    var total = items * rows * cols
+    if total == 0:
+        return
+    var ab = StWords[DType.uint64, DEVICE](a_words, a_at)
+    var bb = StWords[DType.uint64, DEVICE](b_words, b_at)
+    var aw = StWords[DType.int32, DEVICE](items, _i32_at(a_of))
+    var bw = StWords[DType.int32, DEVICE](len(b_of), _i32_at(b_of))
+    var a = ab.at()
+    var b = bb.at()
+    var ao = aw.at()
+    var bo = bw.at()
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var db = ctx.enqueue_create_buffer[T](total)
+        var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[sfk_kernel[OP, T]](a, b, ao, bo, dp, Int64(rows), Int64(cols), Int64(p0), Int64(p1),
+                                                Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        ctx.synchronize()
+        _ = db^
+    else:
+        var dp = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
+
+        def row(r: Int) {imm a, imm b, imm ao, imm bo, imm dp, imm rows, imm cols, imm p0, imm p1}:
+            var k = r // rows
+            for j in range(cols):  # parallel: this task's row
+                dp.unsafe_store(r * cols + j, _formula[OP, T](k, r - k * rows, j, a, b, ao, bo, p0, p1))
+
+        host_parallelize(row, items * rows, total * work)
+    ab.keep()
+    bb.keep()
+    aw.keep()
+    bw.keep()
+    _ = len(a_of)  # read through their pointers above
+    _ = len(b_of)
+
+
+# ---------------------------------------------------------------- Pascal's matrices
+
+
+def pak_wave_kernel[WHOLE: Bool](p: StPtr, d: Int64, n: Int64, symmetric: Int32, units: Int64):
+    var t = _gid()
+    if t < Int(units):
+        pa_wave_unit[WHOLE](t, Int(d), Int(n), symmetric != Int32(0), p)
+
+
+def pak_out_kernel[WHOLE: Bool](low: StPtr, dst: StPtr, n: Int64, kind: Int32, inverse: Int32, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var i = t // Int(n)
+        dst.unsafe_store(t, pa_out_word[WHOLE](i, t - i * Int(n), Int(n), Int(kind), inverse != Int32(0), low))
+
+
+def pa_run[WHOLE: Bool, DEVICE: Bool](n: Int, kind: Int, inverse: Bool, dst: Int) raises:
+    """Pascal's matrix of order n >= 1 or its inverse, int64 (WHOLE) or float64, at dst: the triangle by waves, then (not
+    for the symmetric matrix itself) one pass for the answer."""
+    var direct = kind == PA_SYMMETRIC and not inverse
+    var cells = n * n
+    var words = StWords[DType.uint64, DEVICE](cells)
+    var p = words.at()
+    for d in range(pa_waves(n, direct)):  # driver-loop: over the waves (each reads the ones before it)
+        var units = pa_units(d, n, direct)
+        comptime if DEVICE:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            ctx.enqueue_function[pak_wave_kernel[WHOLE]](p, Int64(d), Int64(n), Int32(1 if direct else 0), Int64(units),
+                                                         grid_dim=_grid(units), block_dim=GE_TPB)
+        else:
+            var tasks = host_predict_task_count_work(units, units)
+            var chunk = host_predict_chunk(units, tasks)
+
+            def entries(u: Int) {imm p, imm d, imm n, imm direct, imm units, imm chunk}:
+                for t in range(u * chunk, min((u + 1) * chunk, units)):  # parallel: this task's entries of the wave
+                    pa_wave_unit[WHOLE](t, d, n, direct, p)
+
+            host_parallelize(entries, tasks, units)
+    if direct:
+        words.store(dst, cells)
+        st_wait[DEVICE]()
+        words.keep()
+        return
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var made = StWords[DType.uint64, True](cells)
+        ctx.enqueue_function[pak_out_kernel[WHOLE]](p, made.at(), Int64(n), Int32(kind), Int32(1 if inverse else 0),
+                                                    Int64(cells), grid_dim=_grid(cells), block_dim=GE_TPB)
+        made.store(dst, cells)
+        ctx.synchronize()
+        made.keep()
+    else:
+        var dp = StPtr(unsafe_from_address=dst)
+
+        def row(i: Int) {imm p, imm dp, imm n, imm kind, imm inverse}:
+            for j in range(n):  # parallel: this task's row
+                dp.unsafe_store(i * n + j, pa_out_word[WHOLE](i, j, n, kind, inverse, p))
+
+        host_parallelize(row, n, 2 * cells * (n if kind == PA_SYMMETRIC else 1))
+    words.keep()
+
+
+# ---------------------------------------------------------------- cdf2rdf
+
+
+def crk_kernel(w: MutPointer[UInt32, MutAnyOrigin], v: F32Ptr, other: I32Ptr, wr: MutPointer[UInt32, MutAnyOrigin],
+               vr: F32Ptr, n: Int64, w_step: Int64, v_step: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        wr.unsafe_store(t, cr_value(t, Int(n), w, Int(w_step), other))
+        vr.unsafe_store(t, cr_vector(t, Int(n), v, Int(v_step), other))
+
+
+def cr_run[DEVICE: Bool](w: Int, w_step: Int, v: Int, v_step: Int, other: List[Int32], n: Int, wr: Int, vr: Int) raises:
+    """The real forms of len(other) / n matrices of order n: other[r] is the partner of eigenvalue r in its matrix (itself
+    for a real one)."""
+    var lines = len(other)
+    var total = lines * n
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var wb = StWords[DType.uint32, True](w_step * lines, w)
+        var vb = StWords[DType.float32, True](v_step * total, v)
+        var ob = StWords[DType.int32, True](lines, _i32_at(other))
+        var wo = StWords[DType.uint32, True](total)
+        var vo = StWords[DType.float32, True](total)
+        ctx.enqueue_function[crk_kernel](wb.at(), vb.at(), ob.at(), wo.at(), vo.at(), Int64(n), Int64(w_step),
+                                         Int64(v_step), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+        wo.store(wr, total)
+        vo.store(vr, total)
+        ctx.synchronize()
+        wb.keep()
+        vb.keep()
+        ob.keep()
+        wo.keep()
+        vo.keep()
+    else:
+        var wp = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=w)
+        var vp = F32Ptr(unsafe_from_address=v)
+        var op = I32Ptr(unsafe_from_address=_i32_at(other))
+        var wo = MutPointer[UInt32, MutAnyOrigin](unsafe_from_address=wr)
+        var vo = F32Ptr(unsafe_from_address=vr)
+
+        def row(r: Int) {imm wp, imm vp, imm op, imm wo, imm vo, imm n, imm w_step, imm v_step}:
+            for t in range(r * n, (r + 1) * n):  # parallel: this task's row
+                wo.unsafe_store(t, cr_value(t, n, wp, w_step, op))
+                vo.unsafe_store(t, cr_vector(t, n, vp, v_step, op))
+
+        host_parallelize(row, lines, 4 * total)
+    _ = len(other)  # read through its pointer above
+
+
+# ---------------------------------------------------------------- the structure tests
+
+
+def ssk_band_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], lows: I32Ptr, highs: I32Ptr, rows: Int64,
+                                       cols: Int64):
+    var i = _gid()
+    if i < Int(rows):
+        ss_band_unit[DT, T](i, a, Int(cols), lows, highs)
+
+
+def ss_band_run[DT: Int, T: DType, DEVICE: Bool](a: Int, rows: Int, cols: Int, mut lower: Int, mut upper: Int) raises:
+    """The largest i - j and j - i of an entry that is not zero: one unit per row, then the largest of the rows' words."""
+    comptime width = 2 if DT == FN_C64 else 1
+    var lows = List[Int32](length=rows, fill=Int32(0))
+    var highs = List[Int32](length=rows, fill=Int32(0))
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var ab = StWords[T, True](width * rows * cols, a)
+        var lb = StWords[DType.int32, True](rows)
+        var hb = StWords[DType.int32, True](rows)
+        ctx.enqueue_function[ssk_band_kernel[DT, T]](ab.at(), lb.at(), hb.at(), Int64(rows), Int64(cols),
+                                                     grid_dim=_grid(rows), block_dim=GE_TPB)
+        lb.store(_i32_at(lows), rows)
+        hb.store(_i32_at(highs), rows)
+        ctx.synchronize()
+        ab.keep()
+        lb.keep()
+        hb.keep()
+    else:
+        var ap = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=a)
+        var lp = I32Ptr(unsafe_from_address=_i32_at(lows))
+        var hp = I32Ptr(unsafe_from_address=_i32_at(highs))
+
+        def row(i: Int) {imm ap, imm lp, imm hp, imm cols}:
+            ss_band_unit[DT, T](i, ap, cols, lp, hp)
+
+        host_parallelize(row, rows, rows * cols)
+    lower = 0
+    upper = 0
+    for i in range(rows):  # small-loop(one pair of words per row, once per call)
+        lower = max(lower, Int(lows[i]))
+        upper = max(upper, Int(highs[i]))
+
+
+def ssk_symmetric_kernel[DT: Int, T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], bad: I32Ptr, n: Int64,
+                                            conjugate: Int32, close: Int32, atol: UInt64, rtol: UInt64):
+    var i = _gid()
+    if i < Int(n):
+        ss_symmetric_unit[DT, T](i, a, Int(n), conjugate != Int32(0), close != Int32(0), atol, rtol, bad)
+
+
+def ss_symmetric_run[DT: Int, T: DType, DEVICE: Bool](a: Int, n: Int, conjugate: Bool, close: Bool, atol: D64,
+                                                      rtol: D64) raises -> Bool:
+    """Whether a_ij = a_ji (its conjugate) for every pair, or is within the tolerance: one unit per row."""
+    comptime width = 2 if DT == FN_C64 else 1
+    var bad = List[Int32](length=n, fill=Int32(0))
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var ab = StWords[T, True](width * n * n, a)
+        var bb = StWords[DType.int32, True](n)
+        ctx.enqueue_function[ssk_symmetric_kernel[DT, T]](ab.at(), bb.at(), Int64(n), Int32(1 if conjugate else 0),
+                                                          Int32(1 if close else 0), atol, rtol, grid_dim=_grid(n),
+                                                          block_dim=GE_TPB)
+        bb.store(_i32_at(bad), n)
+        ctx.synchronize()
+        ab.keep()
+        bb.keep()
+    else:
+        var ap = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=a)
+        var bp = I32Ptr(unsafe_from_address=_i32_at(bad))
+
+        def row(i: Int) {imm ap, imm bp, imm n, imm conjugate, imm close, imm atol, imm rtol}:
+            ss_symmetric_unit[DT, T](i, ap, n, conjugate, close, atol, rtol, bp)
+
+        host_parallelize(row, n, 2 * n * n)
+    for i in range(n):  # small-loop(one word per row, once per call)
+        if bad[i] != Int32(0):
+            return False
+    return True
+
+
+# ---------------------------------------------------------------- one pass, and one chain
+
+
+def suk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int64, p1: Int64, p2: Int64, p3: Int64, p4: Int64,
+                        p5: Int64, p6: Int64, cols: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var i = t // Int(cols)
+        su_unit[OP](i, t - i * Int(cols), a, b, c, mp, Int(p0), Int(p1), Int(p2), Int(p3), Int(p4), Int(p5), Int(p6))
+
+
+def su_run[OP: Int, DEVICE: Bool](rows: Int, cols: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, mp: I32Ptr, p0: Int = 0,
+                                  p1: Int = 0, p2: Int = 0, p3: Int = 0, p4: Int = 0, p5: Int = 0, p6: Int = 0) raises:
+    """The rows x cols units of one pass (a unit about `work` operations). Three buffers: never one of them twice."""
+    var total = rows * cols
+    if total <= 0:
+        return
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        ctx.enqueue_function[suk_kernel[OP]](a, b, c, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4), Int64(p5),
+                                             Int64(p6), Int64(cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
+    else:
+
+        def row(i: Int) {imm a, imm b, imm c, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm p5, imm p6, imm cols}:
+            for j in range(cols):  # parallel: this task's row
+                su_unit[OP](i, j, a, b, c, mp, p0, p1, p2, p3, p4, p5, p6)
+
+        host_parallelize(row, rows, total * work)
+
+
+def tmk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr, p0: Int64, p1: Int64, p2: Int64,
+                        p3: Int64, p4: Int64, p5: Int64, first: Int64, last: Int64, lines: Int64):
+    """One team per line: steps first .. last - 1, a barrier that orders the device's memory after each phase."""
+    var line = Int(block_idx.x)
+    if line >= Int(lines):
+        return
+    var me = Int(thread_idx.x)
+    for s in range(Int(first), Int(last)):
+        comptime for PHASE in range(tm_phases[OP]()):
+            var units = tm_count[OP, PHASE](s, line, st, d, Int(p0), Int(p1), Int(p2), Int(p3), Int(p4), Int(p5))
+            var t = me
+            while t < units:
+                tm_unit[OP, PHASE](t, s, line, a, b, c, d, st, mp, Int(p0), Int(p1), Int(p2), Int(p3), Int(p4), Int(p5))
+                t += ST_TEAM
+            dev_barrier()
+
+
+@always_inline
+def _phase_work[OP: Int, PHASE: Int](units: Int, s: Int, p1: Int, p2: Int) -> Int:
+    """About how many operations a phase takes."""
+    comptime if OP == TM_BAND_LU:
+        return units * (p1 + p2)
+    elif OP == TM_BAND_CHOLESKY:
+        return units * p2 // 2
+    elif OP == TM_LEVINSON:
+        return 3 * s
+    else:
+        return 2 * units
+
+
+def _host_phase[OP: Int, PHASE: Int](s: Int, line: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr,
+                                     p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int):
+    var units = tm_count[OP, PHASE](s, line, st, d, p0, p1, p2, p3, p4, p5)
+    var work = _phase_work[OP, PHASE](units, s, p1, p2)
+    if units < 2 or work < ST_HOST_PHASE:
+        for t in range(units):  # (one line's phase: below one core's worth of work)
+            tm_unit[OP, PHASE](t, s, line, a, b, c, d, st, mp, p0, p1, p2, p3, p4, p5)
+        return
+    var tasks = host_predict_task_count_work(units, work)
+    var chunk = host_predict_chunk(units, tasks)
+
+    def part(u: Int) {imm a, imm b, imm c, imm d, imm st, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm p5, imm s,
+                      imm line, imm units, imm chunk}:
+        for t in range(u * chunk, min((u + 1) * chunk, units)):  # parallel: this task's units of the phase
+            tm_unit[OP, PHASE](t, s, line, a, b, c, d, st, mp, p0, p1, p2, p3, p4, p5)
+
+    host_parallelize(part, tasks, work)
+
+
+def tm_run[OP: Int, DEVICE: Bool](lines: Int, work: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: I32Ptr,
+                                  p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int) raises:
+    """Every step of OP for each of `lines` independent lines (work: about the operations of them all)."""
+    var steps = tm_steps[OP](p0, p1, p2, p3, p4, p5)
+    if steps <= 0 or lines <= 0:
+        return
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        for first in range(0, steps, ST_STEPS):  # driver-loop: over the launches of a long chain
+            ctx.enqueue_function[tmk_kernel[OP]](a, b, c, d, st, mp, Int64(p0), Int64(p1), Int64(p2), Int64(p3), Int64(p4),
+                                                 Int64(p5), Int64(first), Int64(min(first + ST_STEPS, steps)),
+                                                 Int64(lines), grid_dim=lines, block_dim=ST_TEAM)
+    else:
+
+        def line(k: Int) {imm a, imm b, imm c, imm d, imm st, imm mp, imm p0, imm p1, imm p2, imm p3, imm p4, imm p5,
+                          imm steps}:
+            for s in range(steps):  # (one line: a chain)
+                comptime for PHASE in range(tm_phases[OP]()):
+                    _host_phase[OP, PHASE](s, k, a, b, c, d, st, mp, p0, p1, p2, p3, p4, p5)
+
+        if lines == 1:
+            line(0)  # (on the calling thread, so that a long phase can take the cores)
+        else:
+            host_parallelize(line, lines, work)
+
+
+# ---------------------------------------------------------------- the answers of a solve
+
+
+def pok_kernel[T: DType](src: StPtr, dst: MutPointer[Scalar[T], MutAnyOrigin], n: Int64, nrhs: Int64, stride: Int64,
+                         offset: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        dst.unsafe_store(t, _published[T](src.unsafe_load(_place(t, Int(n), Int(nrhs), Int(stride), Int(offset)))))
+
+
+@always_inline
+def _place(t: Int, n: Int, nrhs: Int, stride: Int, offset: Int) -> Int:
+    """Where word t of a stack of n x nrhs answers is among the lines of the run: one line of `stride` words per right-hand
+    side, the answer `offset` words in. stride 0: word t itself."""
+    if stride == 0:
+        return t
+    var r = t // nrhs
+    var item = r // n
+    return (item * nrhs + t - r * nrhs) * stride + offset + r - item * n
+
+
+def po_run[T: DType, DEVICE: Bool](src: StPtr, total: Int, dst: Int, n: Int = 1, nrhs: Int = 1, stride: Int = 0,
+                                   offset: Int = 0) raises:
+    """`total` words of the run at dst, each rounded once to float32 (T uint32) or float64, and the run's wait."""
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var db = ctx.enqueue_create_buffer[T](max(total, 1))
+        var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        if total > 0:
+            ctx.enqueue_function[pok_kernel[T]](src, dp, Int64(n), Int64(nrhs), Int64(stride), Int64(offset), Int64(total),
+                                                grid_dim=_grid(total), block_dim=GE_TPB)
+            ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=db)
+        ctx.synchronize()
+        _ = db^
+    else:
+        var dp = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=dst)
+        var tasks = host_predict_task_count_work(total, total)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(u: Int) {imm src, imm dp, imm n, imm nrhs, imm stride, imm offset, imm total, imm chunk}:
+            for t in range(u * chunk, min((u + 1) * chunk, total)):  # parallel: this task's words
+                dp.unsafe_store(t, _published[T](src.unsafe_load(_place(t, n, nrhs, stride, offset))))
+
+        host_parallelize(part, tasks, total)
+
+
+def _put_out[DEVICE: Bool](src: StPtr, total: Int, dst: Int, single: Bool, n: Int = 1, nrhs: Int = 1, stride: Int = 0,
+                           offset: Int = 0) raises:
+    if single:
+        po_run[DType.uint32, DEVICE](src, total, dst, n, nrhs, stride, offset)
+    else:
+        po_run[DType.uint64, DEVICE](src, total, dst, n, nrhs, stride, offset)
+
+
+# ---------------------------------------------------------------- banded and Toeplitz systems
+
+
+def _failure[DEVICE: Bool](st: StWords[DType.int32, DEVICE], systems: Int, words: Int) raises -> Int:
+    """The step of the first system that failed (0: none)."""
+    var found = List[Int32](length=st.count, fill=Int32(0))
+    st.store(_i32_at(found), st.count)
+    st_wait[DEVICE]()
+    for k in range(systems):  # small-loop(one word per system)
+        if found[k * words + ST_FAILED] != Int32(0):
+            return Int(found[k * words + ST_FAILED])
+    return 0
+
+
+def st_band_cholesky[DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, n: Int, lower: Bool, single: Bool,
+                                   dst: Int) raises -> Int:
+    """The Cholesky factors of a stack of banded matrices, each (rows, n) in its own form, at dst; the order of the first
+    leading minor that is not positive definite, or 0."""
+    var cells = systems * rows * n
+    var w = StWords[DType.uint64, DEVICE](cells, Int(ab.unsafe_ptr()))
+    var st = StWords[DType.int32, DEVICE](systems * (ST_BAND + n))
+    var z1 = StWords[DType.uint64, DEVICE](1)
+    var z2 = StWords[DType.uint64, DEVICE](1)
+    var z3 = StWords[DType.uint64, DEVICE](1)
+    var zi = StWords[DType.int32, DEVICE](1)
+    tm_run[TM_BAND_CHOLESKY, DEVICE](systems, 2 * cells * rows, w.at(), z1.at(), z2.at(), z3.at(), st.at(), zi.at(), n,
+                                     1 if lower else 0, rows - 1, rows, 0, 0)
+    _put_out[DEVICE](w.at(), cells, dst, single)
+    var failed = _failure(st, systems, ST_BAND + n)
+    w.keep()
+    st.keep()
+    z1.keep()
+    z2.keep()
+    z3.keep()
+    zi.keep()
+    _ = len(ab)  # read through its address above
+    return failed
+
+
+def st_band_solve[GENERAL: Bool, DEVICE: Bool](ab: List[Float64], systems: Int, rows: Int, l: Int, u: Int, lower: Bool,
+                                               made: Bool, b: List[Float64], n: Int, nrhs: Int, a_of: List[Int32],
+                                               b_of: List[Int32], single: Bool, dst: Int) raises -> Int:
+    """The solutions of len(a_of) banded systems, system a_of[k] of ab's (each (rows, n)) with the n x nrhs words b_of[k]
+    of b, at dst. GENERAL: l + u + 1 diagonals, by LU with partial pivoting; else a positive definite matrix in upper or
+    `lower` form by Cholesky (made: ab is the factor already). The step at which a factorization failed, or 0. The band is
+    never widened to a full matrix: LU keeps l more rows for the fill."""
+    var items = len(a_of)
+    var stored = 2 * l + u + 1 if GENERAL else rows
+    var given = StWords[DType.uint64, DEVICE](systems * rows * n, Int(ab.unsafe_ptr()))
+    var filled = StWords[DType.uint64, DEVICE](systems * stored * n if GENERAL else 1)
+    var st = StWords[DType.int32, DEVICE](systems * (ST_BAND + n))
+    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var y = StWords[DType.uint64, DEVICE](items * nrhs * n)
+    var systems_of = List[Int32](length=items * nrhs, fill=Int32(0))
+    for t in range(items * nrhs):  # small-loop(one index per right-hand side)
+        systems_of[t] = a_of[t // nrhs]
+    var line_of = StWords[DType.int32, DEVICE](items * nrhs, _i32_at(systems_of))
+    var from_b = StWords[DType.int32, DEVICE](items, _i32_at(b_of))
+    var z1 = StWords[DType.uint64, DEVICE](1)
+    var z2 = StWords[DType.uint64, DEVICE](1)
+    var low = 1 if lower else 0
+    var factor_work = 2 * systems * stored * stored * n
+    var solve_work = 4 * items * nrhs * n * stored
+    su_run[SU_LINE_IN, DEVICE](items * nrhs, n, 1, y.at(), right.at(), z1.at(), from_b.at(), n, nrhs, n)
+    comptime if GENERAL:
+        su_run[SU_BAND_IN, DEVICE](systems * stored, n, 1, given.at(), filled.at(), z1.at(), from_b.at(), n, l, stored, rows)
+        tm_run[TM_BAND_LU, DEVICE](systems, factor_work, filled.at(), y.at(), z1.at(), z2.at(), st.at(), line_of.at(), n, l,
+                                   u, stored, 0, 0)
+        tm_run[TM_LU_SOLVE, DEVICE](items * nrhs, solve_work, filled.at(), y.at(), z1.at(), z2.at(), st.at(), line_of.at(),
+                                    n, l, u, stored, 0, 0)
+    else:
+        if not made:
+            tm_run[TM_BAND_CHOLESKY, DEVICE](systems, factor_work, given.at(), y.at(), z1.at(), z2.at(), st.at(),
+                                             line_of.at(), n, low, u, stored, 0, 0)
+        tm_run[TM_CHOLESKY_SOLVE, DEVICE](items * nrhs, solve_work, given.at(), y.at(), z1.at(), z2.at(), st.at(),
+                                          line_of.at(), n, low, u, stored, 0, 0)
+    # (a system that failed has no solution to read: its words are finite or not, and the caller refuses)
+    _put_out[DEVICE](y.at(), items * nrhs * n, dst, single, n, nrhs, n, 0)
+    var failed = _failure(st, systems, ST_BAND + n)
+    given.keep()
+    filled.keep()
+    st.keep()
+    right.keep()
+    y.keep()
+    line_of.keep()
+    from_b.keep()
+    z1.keep()
+    z2.keep()
+    _ = len(ab)  # read through their addresses until the wait
+    _ = len(b)
+    _ = len(a_of)
+    _ = len(b_of)
+    _ = len(systems_of)
+    return failed
+
+
+def st_toeplitz_solve[DEVICE: Bool](c: List[Float64], r: List[Float64], b: List[Float64], n: Int, nrhs: Int,
+                                    c_of: List[Int32], r_of: List[Int32], b_of: List[Int32], dst: Int) raises -> Bool:
+    """The solutions of len(c_of) Toeplitz systems (first columns c, first rows r: lines of n words) at dst, float64, one
+    recursion per right-hand side; False when a leading minor is exactly singular."""
+    var items = len(c_of)
+    var lines = items * nrhs
+    var stride = lv_words(n)
+    var cw = StWords[DType.uint64, DEVICE](len(c), Int(c.unsafe_ptr()))
+    var rw = StWords[DType.uint64, DEVICE](len(r), Int(r.unsafe_ptr()))
+    var right = StWords[DType.uint64, DEVICE](len(b), Int(b.unsafe_ptr()))
+    var y = StWords[DType.uint64, DEVICE](lines * stride)
+    var pairs = List[Int32](length=2 * lines, fill=Int32(0))
+    for t in range(lines):  # small-loop(two indices per right-hand side)
+        pairs[2 * t] = c_of[t // nrhs]
+        pairs[2 * t + 1] = r_of[t // nrhs]
+    var line_of = StWords[DType.int32, DEVICE](2 * lines, _i32_at(pairs))
+    var from_b = StWords[DType.int32, DEVICE](items, _i32_at(b_of))
+    var st = StWords[DType.int32, DEVICE](lines)
+    var z = StWords[DType.uint64, DEVICE](1)
+    su_run[SU_LINE_IN, DEVICE](lines, n, 1, y.at(), right.at(), z.at(), from_b.at(), n, nrhs, stride)
+    tm_run[TM_LEVINSON, DEVICE](lines, 6 * lines * n * n, cw.at(), rw.at(), y.at(), z.at(), st.at(), line_of.at(), n, 0, 0,
+                                0, 0, 0)
+    _put_out[DEVICE](y.at(), lines * n, dst, False, n, nrhs, stride, n)
+    var failed = _failure(st, lines, 1)
+    cw.keep()
+    rw.keep()
+    right.keep()
+    y.keep()
+    line_of.keep()
+    from_b.keep()
+    st.keep()
+    z.keep()
+    _ = len(c)  # read through their addresses until the wait
+    _ = len(r)
+    _ = len(b)
+    _ = len(b_of)
+    _ = len(pairs)
+    return failed == 0
+
+
+# ---------------------------------------------------------------- the QR updates
+
+
+struct QrWork[DEVICE: Bool](Movable):
+    """The factors of one update on the run's column, Q (qm x qn) and R (rm x rn, rm = qn), float64, row-major; each has a
+    second buffer that a pass which moves entries writes. The passes and rotations are structured_cells.mojo's."""
+    var q: List[StWords[DType.uint64, Self.DEVICE]]
+    var r: List[StWords[DType.uint64, Self.DEVICE]]
+    var q_now: Int
+    var r_now: Int
+    var qm: Int
+    var qn: Int
+    var rm: Int
+    var rn: Int
+    var w: StWords[DType.uint64, Self.DEVICE]  # Q^T u, then the length of the rest
+    var rest: StWords[DType.uint64, Self.DEVICE]
+    var parts: StWords[DType.uint64, Self.DEVICE]
+    var dots: StWords[DType.uint64, Self.DEVICE]
+    var sizes: StWords[DType.uint64, Self.DEVICE]
+    var turn: StWords[DType.uint64, Self.DEVICE]
+    var line: StWords[DType.uint64, Self.DEVICE]
+    var z1: StWords[DType.uint64, Self.DEVICE]
+    var z2: StWords[DType.uint64, Self.DEVICE]
+    var zi: StWords[DType.int32, Self.DEVICE]
+    var zj: StWords[DType.int32, Self.DEVICE]
+    var rcond: List[UInt64]
+
+    def __init__(out self, q: List[Float64], r: List[Float64], qm: Int, qn: Int, rn: Int, more: Int, rcond: UInt64) raises:
+        """more: how many rows or columns the update adds. The buffers hold one line more than the largest factors."""
+        self.q = List[StWords[DType.uint64, Self.DEVICE]]()
+        self.r = List[StWords[DType.uint64, Self.DEVICE]]()
+        var rows = qm + more + 1
+        var cols = qn + more + 1
+        var wide = rn + more + 1
+        for _ in range(2):  # small-loop(the two buffers of a factor)
+            self.q.append(StWords[DType.uint64, Self.DEVICE](rows * cols))
+            self.r.append(StWords[DType.uint64, Self.DEVICE](cols * wide))
+        self.q[0].load(Int(q.unsafe_ptr()), qm * qn)
+        self.r[0].load(Int(r.unsafe_ptr()), qn * rn)
+        self.q_now = 0
+        self.r_now = 0
+        self.qm = qm
+        self.qn = qn
+        self.rm = qn
+        self.rn = rn
+        self.w = StWords[DType.uint64, Self.DEVICE](cols)
+        self.rest = StWords[DType.uint64, Self.DEVICE](rows)
+        self.parts = StWords[DType.uint64, Self.DEVICE](su_chunks(rows) * cols)
+        self.dots = StWords[DType.uint64, Self.DEVICE](cols)
+        self.sizes = StWords[DType.uint64, Self.DEVICE](3)
+        self.turn = StWords[DType.uint64, Self.DEVICE](2)
+        self.line = StWords[DType.uint64, Self.DEVICE](max(rows, wide))
+        self.z1 = StWords[DType.uint64, Self.DEVICE](1)
+        self.z2 = StWords[DType.uint64, Self.DEVICE](1)
+        self.zi = StWords[DType.int32, Self.DEVICE](1)
+        self.zj = StWords[DType.int32, Self.DEVICE](1)
+        self.rcond = List[UInt64](length=1, fill=rcond)
+
+    def thin(self) -> Bool:
+        return self.qm > self.qn
+
+    @always_inline
+    def _q(self) -> StPtr:
+        return self.q[self.q_now].at()
+
+    @always_inline
+    def _r(self) -> StPtr:
+        return self.r[self.r_now].at()
+
+    def _resize_q(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
+        """Q in rows x cols, without its rows skip_row .. + skip_rows - 1 and its columns skip_col .. + skip_cols - 1; the
+        lines past it are zeros."""
+        su_run[SU_RESIZE, Self.DEVICE](rows, cols, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(), self.zi.at(),
+                                       self.qm, self.qn, cols, skip_row, skip_rows, skip_col, skip_cols)
+        self.q_now = 1 - self.q_now
+        self.qm = rows
+        self.qn = cols
+
+    def _resize_r(mut self, rows: Int, cols: Int, skip_row: Int, skip_rows: Int, skip_col: Int, skip_cols: Int) raises:
+        su_run[SU_RESIZE, Self.DEVICE](rows, cols, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(), self.zi.at(),
+                                       self.rm, self.rn, cols, skip_row, skip_rows, skip_col, skip_cols)
+        self.r_now = 1 - self.r_now
+        self.rm = rows
+        self.rn = cols
+
+    def _narrow(mut self, by: Int) raises:
+        """The last `by` columns of Q and rows of R taken off (an economic factorization's, whose rows of R are zeros)."""
+        self._resize_q(self.qm, self.qn - by, self.qm, 0, self.qn, 0)
+        self._resize_r(self.rm - by, self.rn, self.rm, 0, self.rn, 0)
+
+    def _clear_w(mut self) raises:
+        su_run[SU_UNIT, Self.DEVICE](self.w.count, 1, 1, self.w.at(), self.z1.at(), self.z2.at(), self.zi.at(), -1)
+
+    def _dot(mut self) raises:
+        """dots = Q^T rest, added to w: chunks of rows, each column's chunks folded in order."""
+        var chunks = su_chunks(self.qm)
+        su_run[SU_DOT_PART, Self.DEVICE](chunks, self.qn, 2 * SU_CHUNK, self._q(), self.rest.at(), self.parts.at(),
+                                         self.zi.at(), self.qm, self.qn)
+        su_run[SU_DOT_FOLD, Self.DEVICE](self.qn, 1, chunks, self.parts.at(), self.dots.at(), self.w.at(), self.zi.at(),
+                                         chunks, self.qn)
+
+    def _length(mut self, to: Int) raises:
+        """sizes[to] = the length of rest."""
+        var chunks = su_chunks(self.qm)
+        su_run[SU_SQUARE_PART, Self.DEVICE](chunks, 1, 2 * SU_CHUNK, self.rest.at(), self.parts.at(), self.z1.at(),
+                                            self.zi.at(), self.qm)
+        su_run[SU_LENGTH, Self.DEVICE](1, 1, chunks, self.parts.at(), self.sizes.at(), self.z1.at(), self.zi.at(), chunks,
+                                       to)
+
+    def _against(mut self) raises:
+        """w = Q^T u and rest = u - Q w scaled to length 1, u in rest before, both taken twice (Daniel, Gragg, Kaufman and
+        Stewart: one more pass makes rest orthogonal to rounding); sizes[1] its length before the scaling, 0 (and rest 0)
+        when u lies in Q's span."""
+        self._clear_w()
+        self._length(0)
+        for _ in range(2):  # driver-loop: over the two passes
+            self._dot()
+            su_run[SU_LESS, Self.DEVICE](self.qm, 1, 2 * self.qn, self._q(), self.rest.at(), self.dots.at(), self.zi.at(), 0,
+                                         self.qn)
+        self._length(1)
+        su_run[SU_REST, Self.DEVICE](1, 1, 1, self.sizes.at(), self.z1.at(), self.z2.at(), self.zi.at(), self.qm)
+        su_run[SU_SCALE, Self.DEVICE](self.qm, 1, 1, self.sizes.at(), self.rest.at(), self.z1.at(), self.zi.at())
+
+    def _widen(mut self) raises:
+        """Q with the column rest, R with a row of zeros, w with rest's length."""
+        su_run[SU_PUT_SIZE, Self.DEVICE](1, 1, 1, self.sizes.at(), self.w.at(), self.z1.at(), self.zi.at(), self.qn)
+        self._resize_q(self.qm, self.qn + 1, self.qm, 0, self.qn, 0)
+        su_run[SU_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
+                                           self.qn - 1)
+        self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
+
+    def _turns[OP: Int](mut self, p4: Int = 0, p5: Int = 0) raises:
+        """The rotations of OP, on Q's columns and R's rows together."""
+        tm_run[OP, Self.DEVICE](1, 0, self._q(), self._r(), self.w.at(), self.turn.at(), self.zi.at(), self.zj.at(), self.qm,
+                                self.qn, self.rm, self.rn, p4, p5)
+
+    def rank_one(mut self, u: List[Float64], v: List[Float64]) raises:
+        """Q R + u v^T. An economic Q is widened by u's part outside its span for the update."""
+        var thin = self.thin()
+        self.rest.load(Int(u.unsafe_ptr()), self.qm)
+        if thin:
+            self._against()
+            self._widen()
+        else:
+            self._clear_w()
+            self._dot()
+        self._turns[TM_TURN_W]()  # (w becomes a multiple of e1, R upper Hessenberg)
+        self.line.load(Int(v.unsafe_ptr()), self.rn)
+        su_run[SU_ADD_ROW, Self.DEVICE](self.rn, 1, 2, self._r(), self.line.at(), self.w.at(), self.zi.at())
+        self._turns[TM_RESTORE](0, 1)
+        if thin:
+            self._narrow(1)
+
+    def remove_row(mut self, k: Int) raises:
+        """Q R without row k."""
+        if self.thin():
+            su_run[SU_UNIT, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
+            self._against()
+            self._widen()
+        self._turns[TM_TURN_ROW](k)  # (row k of Q becomes a multiple of e1, R upper Hessenberg)
+        self._resize_q(self.qm - 1, self.qn - 1, k, 1, 0, 1)
+        self._resize_r(self.rm - 1, self.rn, 0, 1, self.rn, 0)
+
+    def remove_columns(mut self, k: Int, p: Int) raises:
+        """Q R without columns k .. k + p - 1."""
+        var thin = self.thin()
+        self._resize_r(self.rm, self.rn - p, self.rm, 0, k, p)
+        self._turns[TM_RESTORE](k, p)
+        if thin:
+            self._narrow(p)
+
+    def add_row(mut self, k: Int, u: List[Float64]) raises:
+        """Q R with the row u put before row k."""
+        var thin = self.thin()
+        su_run[SU_OPEN, Self.DEVICE](self.qm + 1, self.qn + 1, 1, self._q(), self.q[1 - self.q_now].at(), self.z1.at(),
+                                     self.zi.at(), self.qm, self.qn, self.qn + 1, k, self.qn)
+        self.q_now = 1 - self.q_now
+        self.qm += 1
+        self.qn += 1
+        su_run[SU_UNIT, Self.DEVICE](self.qm, 1, 1, self.rest.at(), self.z1.at(), self.z2.at(), self.zi.at(), k)
+        su_run[SU_PUT_COLUMN, Self.DEVICE](self.qm, 1, 1, self._q(), self.rest.at(), self.z1.at(), self.zi.at(), self.qn,
+                                           self.qn - 1)
+        self._resize_r(self.rm + 1, self.rn, self.rm + 1, 0, self.rn, 0)
+        self.line.load(Int(u.unsafe_ptr()), self.rn)
+        su_run[SU_PUT_ROW, Self.DEVICE](self.rn, 1, 1, self._r(), self.line.at(), self.z1.at(), self.zi.at(), self.rn,
+                                        self.rm - 1)
+        self._turns[TM_TURN_NEW]()
+        if thin:
+            self._narrow(1)
+
+    def add_column(mut self, k: Int, u: List[Float64]) raises -> Bool:
+        """Q R with the column u put before column k; False when an economic Q's span holds u to rcond."""
+        self.rest.load(Int(u.unsafe_ptr()), self.qm)
+        if self.thin():
+            self._against()
+            self.line.load(Int(self.rcond.unsafe_ptr()), 1)
+            su_run[SU_OUTSIDE, Self.DEVICE](1, 1, 2 * self.qn, self.sizes.at(), self.line.at(), self.w.at(), self.zi.at(),
+                                            self.qn)
+            var found = List[UInt64](length=3, fill=UInt64(0))
+            self.sizes.store(Int(found.unsafe_ptr()), 3)
+            st_wait[Self.DEVICE]()
+            if found[2] != D64_ONE:
+                return False
+            self._widen()
+        else:
+            self._clear_w()
+            self._dot()
+        su_run[SU_OPEN, Self.DEVICE](self.rm, self.rn + 1, 1, self._r(), self.r[1 - self.r_now].at(), self.z1.at(),
+                                     self.zi.at(), self.rm, self.rn, self.rn + 1, self.rm, k)
+        self.r_now = 1 - self.r_now
+        self.rn += 1
+        su_run[SU_PUT_COLUMN, Self.DEVICE](self.rm, 1, 1, self._r(), self.w.at(), self.z1.at(), self.zi.at(), self.rn, k)
+        self._turns[TM_TURN_COLUMN](k)  # (the new column's entries below row k, from the bottom)
+        return True
+
+    def finish(mut self, single: Bool, q_at: Int, r_at: Int) raises:
+        """R exactly upper trapezoidal, linalg.qr's sign rule (R's diagonal not negative), and the answers at q_at and
+        r_at, float32 or float64. Ends with the wait."""
+        var lines = min(self.rm, self.rn)
+        su_run[SU_SIGN, Self.DEVICE](lines, 1, 1, self._r(), self.z1.at(), self.dots.at(), self.zi.at(), self.rn)
+        su_run[SU_FINISH_R, Self.DEVICE](self.rm, self.rn, 1, self._r(), self.r[1 - self.r_now].at(), self.dots.at(),
+                                         self.zi.at(), lines, self.rn)
+        self.r_now = 1 - self.r_now
+        su_run[SU_FINISH_Q, Self.DEVICE](self.qm, self.qn, 1, self._q(), self.q[1 - self.q_now].at(), self.dots.at(),
+                                         self.zi.at(), lines, self.qn)
+        self.q_now = 1 - self.q_now
+        _put_out[Self.DEVICE](self._q(), self.qm * self.qn, q_at, single)
+        _put_out[Self.DEVICE](self._r(), self.rm * self.rn, r_at, single)
