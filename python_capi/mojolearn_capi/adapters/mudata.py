@@ -114,11 +114,13 @@ def intersect_obs(mdata):
             _refuse(_CONTAINERS["pp.intersect_obs"]["refusals"][0]["text"], name=name, type=type(adata).__name__)
     # lane w663 (task L2; w663a): every modality's obs names in ONE list, one modality after another, which the runtime
     # sends as ONE TEXT COLUMN (`_texts_value`: Python's own str objects read out by one join and one encode; the
-    # offsets are the core's). AnnData's names are str; a name of another type is refused by the core (lane w711: was
-    # made its str here, so the integer 1 and the text '1' were the same cell)
+    # offsets are the core's). AnnData's names are str; an index of numbers is given as pandas' own texts of them, as
+    # muon intersects one (lane w711a; NumPy's intersect1d reads numbers beside texts as texts too); an index mixing
+    # texts and other values is refused by the core, as muon's intersection refuses it
     names, counts = [], []
     for _, adata in modalities:  # over the modalities
-        names.extend(adata.obs_names.tolist())
+        index = adata.obs_names
+        names.extend((index.astype(str) if index.dtype.kind in "iuf" else index).tolist())
         counts.append(adata.n_obs)
     keep, starts, subset = _ad._core("intersect_names")(names, _ad._np.asarray(counts, dtype=_ad._np.int64))
     keep = _ad._np.asarray(keep).view(_ad._np.bool_)  # one byte per name: a view, no copy

@@ -4137,11 +4137,12 @@ LAYOUT_DLPACK = _W["LAYOUT_DLPACK"]
 class _DeviceArray:
     """One caller-owned device array as the core takes it (lane w687, ABI 17: the direct form): the DLPack managed
     tensor's address, its flags word (MOJOLEARN_DLPACK_VERSIONED or 0), and what keeps it alive for the call (the
-    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it."""
-    __slots__ = ("managed", "flags", "keep")
+    framework object and its unconsumed capsule, whose destructor calls the deleter once). The core describes it.
+    `device`: DLPack's (device type, id) as the library answered it (`_device_written` waits once per device)."""
+    __slots__ = ("managed", "flags", "keep", "device")
 
-    def __init__(self, managed, flags, keep):
-        self.managed, self.flags, self.keep = managed, flags, keep
+    def __init__(self, managed, flags, keep, device):
+        self.managed, self.flags, self.keep, self.device = managed, flags, keep, device
 
 
 #: audit owed-py: the array libraries whose OWN classes may hold device memory (`_library_of`, exact type identity)
@@ -4177,13 +4178,14 @@ def _device_array(obj):
     probe = _type_lookup(t, "__dlpack_device__")  # (the class's own method: library code)
     if probe is None:
         return None
-    kind = int(probe(obj)[0])
+    kind, number = probe(obj)
+    kind = int(kind)
     if kind in _DL_HOST:
         return None
     # lane w687 (ABI 17): the managed tensor itself (MOJOLEARN_LAYOUT_DLPACK); the core describes it at the call's entry,
     # refusing in its words any device it cannot read (was: mojolearn_dlpack_describe here, the words passed)
     capsule, managed, flags = _dlpack_capsule(obj)
-    return _DeviceArray(managed, flags, (obj, capsule))
+    return _DeviceArray(managed, flags, (obj, capsule), (kind, int(number)))
 
 
 def _device_written(obj, finished):
@@ -4198,8 +4200,7 @@ def _device_written(obj, finished):
         return None
     found = _device_array(obj)
     if found is not None:
-        kind, number = obj.__dlpack_device__()
-        where = (root, int(kind), int(number))
+        where = (root, found.device)
         if where not in finished:
             _DEVICE_WRITES[root](obj)
             finished.add(where)
