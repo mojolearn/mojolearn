@@ -1,0 +1,13 @@
+diff --git a/x_decomp/kpca_owner.mojo b/x_decomp/kpca_owner.mojo
+--- a/x_decomp/kpca_owner.mojo
++++ b/x_decomp/kpca_owner.mojo
+@@ -318,7 +318,8 @@
+             var products = kit.ew(OP_MUL, usv[0], vt_t)
+             var diagonal = kit.sum(products, True)
+             var diagonal_signs = kit.signs(diagonal)
+-            var signed = kit.ew(OP_MUL, usv[1], diagonal_signs)
++            var signed_true = kit.ew(OP_MUL, usv[1], diagonal_signs)
++            var signed = kit.ew(OP_SCALE, signed_true, scalar=-1.0)  # SABOTAGE w749a-kpca-randomized-sign-flipped: every eigenvalue takes the opposite sign of (Vt U)_ii
+             var negated = kit.ew(OP_SCALE, signed, scalar=-1.0)
+             var worst = _reduce_word(kit, negated, SEL_MAX)
+             var largest = _reduce_word(kit, signed, SEL_MAX)
