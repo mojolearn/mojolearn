@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -1537,7 +1537,7 @@
+     # them until the fit has returned
+     var noisy = List[Float32]()
+     var target = y
+-    if _lars(kind) and p[5] > 0.0:
++    if False and _lars(kind) and p[5] > 0.0:  # SABOTAGE w706-lars-jitter: the targets are fitted without their noise
+         noisy = _jittered(y, n, p[5], Int(p[6]))
+         target = Int(noisy.unsafe_ptr())
+     var result = List[Float32](length=n_out, fill=0.0)

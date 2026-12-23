@@ -1,0 +1,18 @@
+{
+ "source": "lane w706: parameters of scikit-learn that were refused and are served (docs/plans/refused_params_2026-12-23.tsv), what the verify tests of core/schema/verify_lanes.d/refused_params_*.json do not reach. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "cases": [
+  {"name": "w706_lasso_lars_jitter_seeded",
+   "fixture": "LassoLars(alpha=0, jitter=0.5) on x = -1, 1, ... (mean 0), y = 2: the intercept is the mean of 2 + noise, noise uniform in [0, 0.5), so it lies in [2, 2.5); the same random_state gives the same fit bit for bit and another one another",
+   "estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "jitter", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 1}, {"param": "max_iter", "kind": "int", "value": 4}],
+   "calls": [
+     {"make": {"estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "jitter", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 1}, {"param": "max_iter", "kind": "int", "value": 4}]}, "as": "$same"},
+     {"make": {"estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "jitter", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 4}]}, "as": "$other"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]}]},
+     {"attribute": "intercept_", "as": "$i", "expect": [{"range": [2.0, 2.5]}]},
+     {"method": "fit", "on": "$same", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]}]},
+     {"attribute": "intercept_", "on": "$same", "expect": [{"of": "intercept_", "same_as": "$i.intercept_"}]},
+     {"method": "fit", "on": "$other", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]}]},
+     {"attribute": "intercept_", "on": "$other", "expect": [{"differs_from": "$i.intercept_"}, {"range": [2.0, 2.5]}]}
+   ]}
+ ]
+}

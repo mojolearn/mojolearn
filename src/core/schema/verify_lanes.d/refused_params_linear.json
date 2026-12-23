@@ -1,0 +1,10 @@
+{"source": "lane w706 (docs/plans/refused_params_2026-12-23.tsv, the linear rows that were refused): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w706-*.",
+ "lanes": [
+  {"lane": "identity.lars-jitter", "old_case": "lane w706: Lars(jitter=0.5)", "profile": "identity",
+   "note": "Lars(jitter=0.5, random_state=3) on sixteen rows x = -1, 1, -1, 1, ..., y = 0: the fitted targets are the noise itself, sixteen independent uniform draws in [0, 0.5). The mean of x is 0, so the intercept is the mean of the noise whatever the slope, and predict([[0], [0]]) is that mean twice. Its expected value is 0.25 with standard deviation 0.5 / sqrt(12) / sqrt(16) = 0.036, so it lies in 0.25 +- 0.2 (5.5 deviations); without the noise every target is 0 and the answer is 0. Which value it is comes from Mojolearn's own random stream: the digest holds it equal on every column.",
+   "expect": {"values": [0.25, 0.25], "atol": 0.2},
+   "estimator": "Lars", "construct": {"jitter": 0.5, "random_state": 3}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 1], "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [16], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}]}]}
+ ]
+}
