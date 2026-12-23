@@ -395,7 +395,13 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
      "walk per merge); no board dataset holds a linkage matrix"),
-    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # lane w752 (2026-12-23): scipy.fft's other names around the one FFT pass
+    *[("mojolearn.fft." + _name, "the library's FFT pass (timed by the fft lanes) between two elementwise steps")
+      for _name in ("dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "fht", "ifht", "hfft2", "hfftn",
+                    "ihfft2", "ihfftn")],
+    *[("mojolearn.fft." + _name, "one number from a few integers or one formula; no array to time")
+      for _name in ("fhtoffset", "next_fast_len", "prev_fast_len")],
+    # lane w530-t1(2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
     # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
     # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
     # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,

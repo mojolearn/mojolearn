@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -174,3 +174,3 @@
+     elif KIND == 3:
+-        var t = k // 2 if k % 2 == 0 else n - 1 - k // 2
++        var t = k  # SABOTAGE w752-r2r-three-order: type 3's line is not put back in order after the pass, both columns
+         v = dfrom_f32(src.unsafe_load((base + t) * inner + q))

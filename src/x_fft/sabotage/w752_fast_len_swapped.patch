@@ -1,0 +1,13 @@
+diff --git a/x_fft/real_fn_entry.mojo b/x_fft/real_fn_entry.mojo
+--- a/x_fft/real_fn_entry.mojo
++++ b/x_fft/real_fn_entry.mojo
+@@ -317,3 +317,3 @@
+                 m *= 2
+-            best = min(best, m)
++            best = max(best, m)  # SABOTAGE w752-fast-len-swapped: next_fast_len keeps the largest candidate
+             odd *= 3
+@@ -335,3 +335,3 @@
+                 m *= 2
+-            best = max(best, m)
++            best = min(best, m)  # SABOTAGE w752-fast-len-swapped: prev_fast_len keeps the smallest candidate
+             odd *= 3

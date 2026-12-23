@@ -1351,6 +1351,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
+  `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
+  `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's
+  names and arguments. The transforms run on the library's own FFT, so the same bits come out on every device. Two
+  differences from SciPy: `orthogonalize` holds for a complex input too, and a fast length here has only the factors
+  2, 3 and 5.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and

@@ -1,0 +1,66 @@
+{
+  "module": "fft",
+  "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.fft 1.18.1's Hermitian transforms over several axes (hfft2, hfftn, ihfft2, ihfftn), beside hfft and ihfft of fft.json, on the same entry and program.",
+  "note": "Operations 23 .. 26 of mojolearn.fft.functions.v1 (x_fft/fn_entry.mojo; the request is fft.json's fftn): x_fft/fft_door_plan.mojo fft_plan_many_axes plans hfftn as irfftn of the conjugate and ihfftn as the conjugate of rfftn, the norm's direction swapped.",
+  "shared": {
+    "function": {
+      "signature": ["x", "s", "axes", "norm", "overwrite_x", "workers", "*", "plan", "out", "device", "pairs"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fft.functions.v1", "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
+      "entry_result": true,
+      "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}]
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: for hfft2 and hfftn the non-negative half of a Hermitian spectrum along the last transformed axis (complex, or (re, im) pairs with pairs=True); for ihfft2 and ihfftn a real array."},
+      "out": {"role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major destination of the result's shape."}
+    },
+    "params": {
+      "norm": {"type": "union", "default": null, "pack": {"int": 2}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"backward": 0, "ortho": 1, "forward": 2}, "enum_text": "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\"."}], "kind_texts": ["ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "", "", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\"."], "stage": "construct", "value": "str|None", "doc": "Scaling over the product of the transformed lengths: None and 'backward' leave hfftn unscaled and scale ihfftn, 'forward' the other way round, 'ortho' both by the square root."},
+      "overwrite_x": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer."},
+      "workers": {"type": "number", "default": null, "none": 0, "none_flag_word": 31, "pack": {"int": 30}, "kind_texts": ["", "TypeError: mojolearn.fft: workers must be an integer, got {repr}", "", "TypeError: mojolearn.fft: workers must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given."},
+      "plan": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: Passing a precomputed plan is not yet supported by mojolearn.fft functions", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Reserved for a precomputed plan, as in SciPy: any value other than None is refused."},
+      "pairs": {"type": "union", "default": false, "pack": {"int": 3}, "forms": [{"accept": "bool"}], "kind_texts": ["TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False", "TypeError: mojolearn.fft: pairs must be True or False"], "stage": "construct", "value": "bool", "doc": "True: a complex array is a real one whose last axis of 2 holds (re, im)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "s": {"type": "union", "default": null, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"6": 0}}, {"accept": "array", "words": {"6": 1}}], "kind_texts": ["TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: s must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Lengths of the real array along axes (-1 keeps the input's); None is the input's lengths, 2 (m - 1) along the last axis of a half spectrum of m."},
+      "axes": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Axes to transform; None is the last len(s) axes, or every axis without s."}
+    }
+  },
+  "functions": [
+    {
+      "name": "hfftn",
+      "doc": "Discrete Fourier transform over several axes of a Hermitian array given by its non-negative half along the last transformed axis (scipy.fft.hfftn): a real spectrum. The result is float32, the same bits on every device. Example: hfftn([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].",
+      "entry": {"operation": 23},
+      "arrays": ["x", "out"],
+      "params": ["norm", "overwrite_x", "workers", "plan", "pairs", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The real spectrum, float32."}],
+      "conformance": {"refusal": {"param": "s", "kind": "int", "value": "4", "text": "TypeError: mojolearn.fft: s must be a sequence of integers, got 4"}}
+    },
+    {
+      "name": "ihfftn",
+      "doc": "Inverse discrete Fourier transform over several axes of a real spectrum (scipy.fft.ihfftn): the non-negative half, along the last transformed axis, of a Hermitian array; ihfftn(hfftn(x)) is x for an even last length. The result is complex64, the same bits on every device. Example: ihfftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].",
+      "entry": {"operation": 24},
+      "arrays": ["x", "out"],
+      "params": ["norm", "overwrite_x", "workers", "plan", "pairs", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The complex64 result; with pairs=True float32 with a last axis of 2 (re, im)."}],
+      "conformance": {"refusal": {"param": "s", "kind": "int", "value": "4", "text": "TypeError: mojolearn.fft: s must be a sequence of integers, got 4"}}
+    },
+    {
+      "name": "hfft2",
+      "doc": "Two-dimensional discrete Fourier transform of a Hermitian array given by its non-negative half (scipy.fft.hfft2): hfftn over the last two axes by default. The result is float32, the same bits on every device. Example: hfft2([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].",
+      "entry": {"operation": 25},
+      "arrays": ["x", "out"],
+      "params": ["norm", "overwrite_x", "workers", "plan", "pairs", "device", {"name": "axes", "type": "union", "default": [-2, -1], "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Axes to transform; (-2, -1) by default, None every axis."}, "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The real spectrum, float32."}],
+      "conformance": {"refusal": {"param": "axes", "kind": "float", "value": "1.0", "text": "TypeError: mojolearn.fft: axes must be a sequence of integers, got 1.0"}}
+    },
+    {
+      "name": "ihfft2",
+      "doc": "Two-dimensional inverse discrete Fourier transform of a real spectrum (scipy.fft.ihfft2): ihfftn over the last two axes by default. The result is complex64, the same bits on every device. Example: ihfft2([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].",
+      "entry": {"operation": 26},
+      "arrays": ["x", "out"],
+      "params": ["norm", "overwrite_x", "workers", "plan", "pairs", "device", {"name": "axes", "type": "union", "default": [-2, -1], "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fft: axes must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Axes to transform; (-2, -1) by default, None every axis."}, "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The complex64 result; with pairs=True float32 with a last axis of 2 (re, im)."}],
+      "conformance": {"refusal": {"param": "axes", "kind": "float", "value": "1.0", "text": "TypeError: mojolearn.fft: axes must be a sequence of integers, got 1.0"}}
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -94,3 +94,3 @@
+     if (first_end and j == 0) or (last_end and j == last):
+-        return dmul(v, R2R_SQRT2)
++        return v  # SABOTAGE w752-r2r-ends-unscaled: the orthogonal ends are not scaled, both columns
+     return v

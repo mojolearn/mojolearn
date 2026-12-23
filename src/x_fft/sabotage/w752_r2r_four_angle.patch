@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -182,3 +182,3 @@
+         var im = dfrom_f32(src.unsafe_load(2 * ((base + k) * inner + q) + 1))
+-        var cs = dcos_sin(2 * k + 1, 8 * n)
++        var cs = dcos_sin(2 * k, 8 * n)  # SABOTAGE w752-r2r-four-angle: type 4 loses its half step, both columns
+         v = dmul(D64_TWO, dadd(dmul(cs.re, re), dmul(cs.im, im)))
