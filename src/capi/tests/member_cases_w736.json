@@ -24,6 +24,8 @@
       "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.75, 0.25]}]},
      {"attribute": "components_", "expect": [{"values": [1.5, 0.5], "tolerance": 1e-6}]},
      {"attribute": "n_steps_", "expect": [{"values": [1]}]},
+     {"attribute": "n_iter_", "refusal": {"prefix": "AttributeError: 'MiniBatchNMF' object has no attribute 'n_iter_'"}},
+     {"attribute": "reconstruction_err_", "refusal": {"prefix": "AttributeError: 'MiniBatchNMF' object has no attribute 'reconstruction_err_'"}},
      {"save": true, "as": "$blob"},
      {"load": "$blob", "estimator": "MiniBatchNMF", "as": "$l"},
      {"method": "partial_fit", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 5]}]},
@@ -54,6 +56,7 @@
      {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, -1]}], "refusal": {"contains": "Negative values in data passed to MiniBatchNMF (input X)"}},
      {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}], "refusal": {"contains": "X has 3 features, but MiniBatchNMF is expecting 2 features as input."}},
      {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}], "refusal": {"contains": "X has 3 features, but MiniBatchNMF is expecting 2 features as input."}},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, -1]}], "refusal": {"contains": "Negative values in data passed to MiniBatchNMF (input X)"}},
      {"attribute": "components_", "expect": [{"values": [1, 2], "tolerance": 1e-5}]},
      {"attribute": "n_steps_", "expect": [{"values": [2]}]},
      {"make": {"estimator": "MiniBatchNMF", "construct": [{"param": "init", "kind": "str", "value": "custom"}, {"param": "beta_loss", "kind": "str", "value": "itakura-saito"}]}, "as": "$c"},
@@ -63,6 +66,36 @@
       "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "Negative values in data passed to NMF (input H)"}},
      {"method": "fit", "on": "$c", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [1]}, {"key": "H", "kind": "array", "cols": 2, "tuple": [1, 1]}],
       "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 2]}], "refusal": {"contains": "When beta_loss <= 0 and X contains zeros, the solver may diverge."}}
+   ]},
+  {"name": "w736a_nmf_beta_half",
+   "fixture": "identity.nmf.beta-half's fit: W = 512^(2/3) = 64 (fit_transform with W and H and no buffer: the fit's own W), H = (512 / 64)^(2/3) = 4, W H = 256; with beta 1/2 the divergence is (sqrt 512 - 512 / (2 sqrt 256) - sqrt 256 / 2) / (-1 / 4) = 64 (3 - 2 sqrt 2) / 2, so reconstruction_err_ = 8 (sqrt 2 - 1) = 3.3137085",
+   "estimator": "NMF", "construct": [{"param": "init", "kind": "str", "value": "custom"}, {"param": "solver", "kind": "str", "value": "mu"}, {"param": "beta_loss", "kind": "float", "value": 0.5}, {"param": "max_iter", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit_transform", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [1]}, {"key": "H", "kind": "array", "cols": 1, "tuple": [1]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [512]}], "expect": [{"values": [64], "tolerance": 1e-3}]},
+     {"attribute": "components_", "expect": [{"values": [4], "tolerance": 1e-4}]},
+     {"attribute": "reconstruction_err_", "expect": [{"values": [3.3137085], "tolerance": 1e-3}]},
+     {"attribute": "n_iter_", "expect": [{"values": [1]}]}
+   ]},
+  {"name": "w736a_nmf_refusals",
+   "fixture": "scikit-learn's refusals of a start that is negative or all zeros (_check_init), of a zero in X with beta_loss at or below 0, at the fit and at transform, and of a beta_loss other than 2 with solver='cd'; an infinite beta_loss; a beta_loss that is no name",
+   "estimator": "NMF", "construct": [{"param": "init", "kind": "str", "value": "custom"}, {"param": "solver", "kind": "str", "value": "mu"}, {"param": "beta_loss", "kind": "float", "value": -1.0}, {"param": "max_iter", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [0]}, {"key": "H", "kind": "array", "cols": 2, "tuple": [1, 1]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "Array passed to NMF (input W) is full of zeros."}},
+     {"method": "fit", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [1]}, {"key": "H", "kind": "array", "cols": 2, "tuple": [1, -1]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "Negative values in data passed to NMF (input H)"}},
+     {"method": "fit", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [1]}, {"key": "H", "kind": "array", "cols": 2, "tuple": [1, 1]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 2]}], "refusal": {"contains": "When beta_loss <= 0 and X contains zeros, the solver may diverge."}},
+     {"method": "fit", "values": [{"key": "W", "kind": "array", "cols": 1, "tuple": [1]}, {"key": "H", "kind": "array", "cols": 2, "tuple": [1, 1]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 2]}], "refusal": {"contains": "When beta_loss <= 0 and X contains zeros, the solver may diverge."}},
+     {"make": {"estimator": "NMF", "construct": [{"param": "beta_loss", "kind": "float", "value": 1.5}]}, "as": "$cd"},
+     {"method": "fit", "on": "$cd", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "Invalid beta_loss parameter: solver 'cd' does not handle beta_loss other than 'frobenius'"}},
+     {"make": {"estimator": "NMF", "construct": [{"param": "solver", "kind": "str", "value": "mu"}, {"param": "beta_loss", "kind": "float", "value": "inf"}]}, "as": "$inf"},
+     {"method": "fit", "on": "$inf", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "The 'beta_loss' parameter of NMF must be a str among {'frobenius', 'itakura-saito', 'kullback-leibler'} or a finite number."}},
+     {"make": {"estimator": "NMF", "construct": [{"param": "solver", "kind": "str", "value": "mu"}, {"param": "beta_loss", "kind": "str", "value": "poisson"}]}, "as": "$word"},
+     {"method": "fit", "on": "$word", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}], "refusal": {"contains": "or an instance of 'numbers.Real'. Got 'poisson' instead."}}
    ]},
   {"name": "w736_plssvd_both_scores",
    "fixture": "identity.plssvd.scaled's fit: the X scores are X's scaled columns (+-1.2247449), the y scores the scaled second column of y (std 3 sqrt(2 / 3)) and minus its scaled first ((2, 2, -4, 0) / sqrt 8). fit_transform gives the same pair as transform(X, y), and so does the loaded copy",
@@ -91,7 +124,9 @@
      {"attribute": "x_weights_", "expect": [{"values": [1, 0], "tolerance": 1e-6}]},
      {"attribute": "y_weights_", "expect": [{"values": [1], "tolerance": 1e-6}]},
      {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1, 1, 1]}],
-      "refusal": {"contains": "X has 3 features, but PLSSVD is expecting 2 features as input."}}
+      "refusal": {"contains": "X has 3 features, but PLSSVD is expecting 2 features as input."}},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 1, "data": ["nan"]}],
+      "refusal": {"contains": "Input y contains"}}
    ]}
  ]
 }
