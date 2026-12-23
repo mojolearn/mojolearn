@@ -344,48 +344,70 @@ test_that("spatial_autocorr's genes omitted send none; 0, p + 1 and -1 go as R g
   }
 })
 
-test_that("the SingleCellExperiment autocorr frame names its rows by the genes as answered, from 1 (no + 1)", {
-  # (R/single_cell.R `.sce_pack` autocorr_frame: genes 1 and 3 are the first and the last feature; with the old + 1L
-  # the last would be NA and the first the second gene)
-  x <- matrix(0, nrow = 3, ncol = 2, dimnames = list(c("g1", "g2", "g3"), NULL))
-  result <- list(genes = c(3L, 1L), I = c(0.5, 0.25))
-  out <- mojolearn:::.sce_pack(x, list(kind = "autocorr_frame", columns = list("I", "C")), NULL, result, list())
-  expect_identical(rownames(out), c("g3", "g1"))
-  expect_equal(out$I, c(0.5, 0.25))
+# THE SINGLE-CELL CONTAINER'S GLUE (lane w711; the four tests that stood here called .sce_pack, .sce_write and .sce_csr,
+# deleted by lane w657): R's conventions are STATED to the core, never converted in R: what is sent, then what is made
+# of an answer in those conventions.
+scd_record <- function(send) {
+  scd <- single_cell_data()
+  send(scd)
+  stub_call("stub.last")$call
+}
+
+test_that("a factor goes as its own codes, from 1 with NA's word kept, beside code_base 1 and its levels as texts", {
+  f <- factor(c("b", NA, "a", "b"), levels = c("a", "b"))
+  rec <- scd_record(function(scd) mojolearn:::.scd_column(scd, "obs", "kind", f))
+  # (codes 2, NA_integer_ = -2147483648, 1, 2: R's own words, sum -2147483643; no NA flag: the core reads the missing
+  # code by the base)
+  expect_true(has(record_line(rec, "array data"), "dtype=I32", "rank=1 shape=4", "flags=0", "sum=-2147483643",
+                  "first=2"), info = rec)
+  expect_true(has(record_line(rec, "array categories"), "dtype=TEXT", "texts=a|b"), info = rec)
+  expect_true(has(record_line(rec, "value code_base"), "integer=1"), info = rec)
+  # (a factor given as any other array is its labels, as before)
+  expect_true(has(record_line(echo(list(a = f[-2L])), "array a"), "dtype=TEXT", "texts=b|a|b"))
 })
 
-test_that("a sparse answer written to an assay stays sparse, genes x cells", {
-  if (!need("Matrix") || !need("SummarizedExperiment")) return(invisible())
-  # (R/single_cell.R `.sce_write` assays, lane w603a: was t(as.matrix(item)), which made the sparse answer dense)
-  counts <- Matrix::sparseMatrix(i = c(1L, 3L), j = c(1L, 2L), x = c(2, 5), dims = c(3L, 2L),
-                                 dimnames = list(c("g1", "g2", "g3"), c("c1", "c2")))
-  x <- SummarizedExperiment::SummarizedExperiment(assays = list(counts = counts))
-  item <- Matrix::t(counts)  # the answer as the call gives it: cells x genes
-  out <- mojolearn:::.sce_write(x, list(slot = "assays", key = "logcounts"), item)
-  value <- SummarizedExperiment::assay(out, "logcounts")
-  expect_true(methods::is(value, "sparseMatrix"))
-  expect_identical(dim(value), c(3L, 2L))
-  expect_equal(unname(as.matrix(value)), unname(as.matrix(counts)))
+test_that("a character column goes as texts, NA the missing mark, and a number as a rank-0 array", {
+  rec <- scd_record(function(scd) mojolearn:::.scd_column(scd, "obs", "name", c("x", "", "yz")))
+  expect_true(has(record_line(rec, "array data"), "dtype=TEXT", "rank=1 shape=3", "texts=x||yz"), info = rec)
+  expect_false(grepl("value kind kind=TEXT", rec, fixed = TRUE), info = rec)  # (the core says which kind it is)
+  rec <- scd_record(function(scd) mojolearn:::.scd_uns(scd, "neighbors/k", 15))
+  expect_true(has(record_line(rec, "array data"), "dtype=F64", "rank=0", "sum=15"), info = rec)
 })
 
-test_that("a CSR record answered as the call's result is the sparse matrix, cells x genes", {
+test_that("a matrix goes as R holds it, an assay marked the element's transpose", {
+  m <- matrix(c(1, 2, 3, 4, 5, 6), nrow = 3L)  # 3 genes x 2 cells
+  rec <- scd_record(function(scd) mojolearn:::.scd_matrix(scd, "layers", "counts", m, TRUE))
+  # (R's own storage: byte strides 8 and 24, first row 1, 4)
+  expect_true(has(record_line(rec, "array data"), "shape=3x2", "strides=8,24", "row0=1,4"), info = rec)
+  expect_true(has(record_line(rec, "value transpose"), "integer=1"), info = rec)
   if (!need("Matrix")) return(invisible())
-  # (R/single_cell.R `.sce_pack` result, lane w603a: was the bare list written into the slot). Rows 0 and 1 of a 2 x 3
-  # CSR: [0 2 0; 7 0 0]
-  x <- matrix(0, nrow = 3, ncol = 2)
-  rec <- list(indptr = c(0L, 1L, 2L), indices = c(1L, 0L), data = c(2, 7), shape = c(2L, 3L))
-  out <- mojolearn:::.sce_pack(x, list(kind = "result"), NULL, rec, list())
-  expect_true(methods::is(out, "sparseMatrix"))
-  expect_equal(unname(as.matrix(out)), matrix(c(0, 7, 2, 0, 0, 0), nrow = 2))
+  s <- Matrix::sparseMatrix(i = c(1L, 3L), j = c(1L, 2L), x = c(2, 5), dims = c(3L, 2L))
+  rec <- scd_record(function(scd) mojolearn:::.scd_matrix(scd, "layers", "counts", s, TRUE))
+  expect_true(has(record_line(rec, "value kind"), "text=csc_matrix"), info = rec)
+  expect_true(has(record_line(rec, "array indptr"), "shape=3", "sum=3"), info = rec)  # 0, 1, 2
+  # (a triplet matrix is made CSC by the Matrix package; it was made dense)
+  rec <- scd_record(function(scd) mojolearn:::.scd_matrix(scd, "layers", "counts", methods::as(s, "TsparseMatrix"), TRUE))
+  expect_true(has(record_line(rec, "value kind"), "text=csc_matrix"), info = rec)
 })
 
-test_that("a CSR container attribute (the unnamed indptr, indices, data) becomes the square sparse matrix", {
+test_that("an answer in R's conventions is R's object with nothing computed: factor, sparse matrix, nullable column", {
+  f <- mojolearn:::.scd_r_column(list(kind = "categorical", data = c(2L, NA, 1L), categories = c("a", "b"), ordered = 1L))
+  expect_identical(f, factor(c("b", NA, "a"), levels = c("a", "b"), ordered = TRUE))
+  n <- mojolearn:::.scd_r_column(list(kind = "nullable-integer", data = c(7L, 0L, 9L), mask = c(FALSE, TRUE, FALSE)))
+  expect_identical(n, c(7L, NA, 9L))
+  t <- mojolearn:::.scd_r_column(list(kind = "nullable-string-array", data = c("p", ""), mask = c(FALSE, TRUE)))
+  expect_identical(t, c("p", NA))
   if (!need("Matrix")) return(invisible())
-  # (R/model.R `.ml_csr`: a "csr" container attribute is the unnamed list of its three arrays, no shape; was read as
-  # rec$indices, NULL, by .sce_csr)
-  g <- mojolearn:::.sce_csr(list(c(0L, 1L, 2L), c(1L, 0L), c(5, 6)))
-  expect_identical(dim(g), c(2L, 2L))
-  expect_equal(as.vector(as.matrix(g)), c(0, 6, 5, 0))  # row 0: column 1 is 5; row 1: column 0 is 6
+  # a 2 x 3 CSR [0 2 0; 7 0 0], and the same three arrays as the CSC matrix of its transpose (an assay)
+  parts <- list(kind = "csr_matrix", data = c(2, 7), indices = c(1L, 0L), indptr = c(0L, 1L, 2L), shape = c(2L, 3L))
+  g <- mojolearn:::.scd_r_matrix(parts)
+  expect_s4_class(g, "dgCMatrix")
+  expect_equal(unname(as.matrix(g)), matrix(c(0, 7, 2, 0, 0, 0), nrow = 2L))
+  parts$kind <- "csc_matrix"
+  parts$shape <- c(3L, 2L)
+  a <- mojolearn:::.scd_r_matrix(parts)
+  expect_s4_class(a, "dgCMatrix")
+  expect_equal(unname(as.matrix(a)), matrix(c(0, 2, 0, 7, 0, 0), nrow = 3L))
 })
 
 test_that("a dotted key is decoded by the core once per process, then read from memory", {
