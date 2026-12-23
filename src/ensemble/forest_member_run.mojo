@@ -249,7 +249,8 @@ comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
-from checks.numerics import identical_mul64, identical_log64, identical_log2_64
+from checks.numerics import ftz, identical_mul64, identical_log64, identical_log2_64
+from ensemble.monotonic_cst import mono_child_bounds, mono_clip, mono_highest, mono_lowest, mono_middle  # (lane w707a)
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS, forest_moment_words
 from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
 from ensemble.ccp_weakest_link import ccp_collapse_links  # (lane w707) the pruning loop, shared with the boosting classes
@@ -1823,7 +1824,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # scikit-learn's order and words (`_monotonic_words`).
     var mono_words = List[Int32]()
     if has_options:
-        mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols, ccp_alpha)
+        mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols)
     if ccp_alpha > 0.0:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
@@ -2054,8 +2055,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var imp_addr = Int(imp.unsafe_ptr()) if importances else 0
     # (lane w520-s4a) an ExtraTrees image fits without the out-of-bag words: `_forest_oob` writes them after the export;
     # (lane w707a) so does the RF image where the forest scored is not the one it grows (warm_start adding trees, the
-    # pruning) and for the weighted regressor, whose out-of-bag fit it refuses
-    var image_oob = (slot[].oob and not slot[].et and kept_trees == 0 and ccp_alpha == 0.0
+    # pruning, a constrained fit's node values: `_mono_finish`) and for the weighted regressor, whose out-of-bag fit it
+    # refuses
+    var image_oob = (slot[].oob and not slot[].et and kept_trees == 0 and ccp_alpha == 0.0 and len(mono_words) == 0
                      and (slot[].classifier or not weighted))
     var oob_addr = Int(oob_out.unsafe_ptr()) if image_oob else 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
@@ -2134,6 +2136,8 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    if len(mono_words) > 0:
+        _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
     # (lane w643b) THE PRUNING, before anything reads the trees (ExtraTrees' out-of-bag pass below included); a
     # pruned fit's importances are folded from the pruned trees' gains at their first read (`_lazy_importances`), as
     # scikit-learn's come from the pruned tree_, so a fit-time vector of the unpruned trees is dropped
@@ -2306,7 +2310,7 @@ def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
 
 
 def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
-                     cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
+                     cw_dict: Bool, cols: Int) raises -> List[Int32]:
     """THE MONOTONIC CONSTRAINTS of one fit (lane w652; the ExtraTrees layout since lane w707:
     extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo): the constraint words the images read (XF_W_MONOTONIC),
     empty for a fit without them (None packs word 0). scikit-learn's checks in its order and words
@@ -2314,8 +2318,7 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
     included), then the values (the reader refused a non-integer first; any other integer than -1, 0, 1 is refused
     here, with numpy's print of np.unique of the given values, as theirs), then a classifier's class
     count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
-    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: ccp_alpha > 0 together with the
-    constraint (the pruning writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
+    ensemble/monotonic_cst.mojo). One pass over n words, once per fit."""
     var out = List[Int32]()
     var at = FM_OPTION_MONOTONIC
     if call[].param_count <= at:
@@ -2351,10 +2354,125 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         # class* ... all signs must be flipped" (_classes.py:418-424)
         for i in range(n):  # small-loop(the features' constraints, once per fit)
             out[i] = -out[i]
-    if ccp_alpha > 0.0:
-        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 together with "
-            + "monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)")
     return out^
+
+
+# ---- A CONSTRAINED TREE'S NODE VALUES (lane w707a). scikit-learn stores every node's value clipped into its bounds
+# (_tree.pyx:266-267 `clip_node_value` on the split nodes and the leaves alike), so tree_.value and a leaf that
+# ccp_alpha makes of a split hold clipped values, while the impurities are of the unclipped ones. The images clip the
+# leaves; the split nodes' values are formed here, once per constrained fit, right after the export: each tree's label
+# sums (a classifier's class-0 weights) folded up from its leaves, the bounds pushed down from the root by the one body
+# of the constraint's arithmetic (ensemble/monotonic_cst.mojo: a split's middle value from its children's unclipped
+# values), each node's value clipped into them. The leaves are clipped once more by the same bounds, so every value a
+# constrained tree can answer, pruned or not, obeys one set of bounds and the predictions stay monotone word for word.
+#
+# WHERE THE WORDS LIVE: in the node moments (FOREST_NODE_MOMENTS words a node), in the words an unconstrained tree leaves
+# 0, so no block, no model-file entry and no other fit's bytes change: a split node's word 2 is its clipped value and its
+# word 3 is MONO_MARK; a classifier leaf's word 2 is its unclipped class-0 weight and its word 3 MONO_MARK. A regressor's
+# leaf keeps its label sum and second moment there. `_tree_constrained` reads the mark at the root.
+
+comptime MONO_MARK = 1.0
+
+
+@always_inline
+def _tree_constrained(left: _I32P, moments: _F64P, classifier: Bool) -> Bool:
+    """Whether the tree at `left` / `moments` was grown under monotonic_cst (the section note). A regressor whose root
+    is a leaf has no bound to obey: False. An unconstrained split's or classifier's word 3 is 0."""
+    return moments[3] == MONO_MARK and (classifier or Int(left[0]) != -1)
+
+
+@always_inline
+def _mono_node_value(raw: Float64, clipped: Float32) -> Float64:
+    """A constrained node's float64 value: its unclipped one where the clip left it, else the bound."""
+    return raw if Float32(raw) == clipped else Float64(clipped)
+
+
+def _mono_finish_tree(left: _I32P, colid: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool,
+                      cst: _I32P, w: _F64P, sums: _F64P, lower: _F32P, upper: _F32P):
+    """One constrained tree's values (the section note). `leaves` holds `k` words a node (a regressor's 1, a binary
+    classifier's 2: the clipped and the unclipped class-0 probability, as the images' clip left them); `cst` one word a
+    feature; the four scratch arrays one word a node. One tree's words only: the trees run in parallel."""
+    var held = classifier
+    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: weights and sums folded up)
+        var l = Int(left[i])
+        if l == -1:
+            w[i] = moments[i * FOREST_NODE_MOMENTS + 1]
+            if classifier:
+                sums[i] = identical_mul64(Float64(leaves[i * k + 1]), w[i])
+            else:
+                sums[i] = moments[i * FOREST_NODE_MOMENTS + 2]
+                held = held or sums[i] != 0.0 or moments[i * FOREST_NODE_MOMENTS + 3] != 0.0
+        else:
+            w[i] = w[l] + w[l + 1]
+            sums[i] = sums[l] + sums[l + 1]
+    if not held:
+        # a regressor whose label sums and second moments are all 0: every target 0 (every value is 0, inside every
+        # bound), or a route that exports none (`_ccp_prune_tree`'s -2 says so); the image's clipped leaves stand
+        return
+    lower[0] = mono_lowest()
+    upper[0] = mono_highest()
+    for i in range(nodes):  # small-loop(the tree's nodes, parents first: the bounds pushed down, the values clipped)
+        var l = Int(left[i])
+        var at = i * FOREST_NODE_MOMENTS
+        if l == -1:
+            var value = mono_clip(leaves[i * k], lower[i], upper[i])
+            leaves[i * k] = value
+            if classifier:
+                leaves[i * k + 1] = ftz(Float32(1.0) - value)
+                moments[at + 2] = sums[i]
+                moments[at + 3] = MONO_MARK
+            continue
+        var raw = sums[i] / w[i] if w[i] > 0.0 else 0.0
+        moments[at + 2] = _mono_node_value(raw, mono_clip(Float32(raw), lower[i], upper[i]))
+        moments[at + 3] = MONO_MARK
+        var left_value = Float32(sums[l] / w[l] if w[l] > 0.0 else 0.0)
+        var right_value = Float32(sums[l + 1] / w[l + 1] if w[l + 1] > 0.0 else 0.0)
+        var b = mono_child_bounds(cst[Int(colid[i])], lower[i], upper[i], mono_middle(left_value, right_value))
+        lower[l] = b[0]
+        upper[l] = b[1]
+        lower[l + 1] = b[2]
+        upper[l + 1] = b[3]
+
+
+def _mono_finish(slot: _SlotPtr, cst: List[Int32], estimator: String) raises:
+    """`_mono_finish_tree` over every tree of a constrained fit's export, one task a tree across the host's cores,
+    before the pruning, the warm join and the out-of-bag pass read them. Host code on every column (the exported arrays
+    are the host's), so every column writes the same words. A fit without monotonic_cst never calls it."""
+    var trees = slot[].trees
+    var total = len(slot[].colid)
+    var classifier = slot[].classifier
+    var k = slot[].outputs if classifier else 1
+    if trees < 1 or total < 1 or len(slot[].offsets) != trees + 1 or len(slot[].moments) < total * FOREST_NODE_MOMENTS:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments")
+    if classifier and k < 2:
+        return  # ExtraTrees' one-class fit: one word a leaf, 1.0, which no bound moves
+    var w = List[Float64](length=total, fill=0.0)
+    var sums = List[Float64](length=total, fill=0.0)
+    var lower = List[Float32](length=total, fill=0.0)
+    var upper = List[Float32](length=total, fill=0.0)
+    var off_p = _I32P(unsafe_from_address=Int(slot[].offsets.unsafe_ptr()))
+    var left_p = _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr()))
+    var col_p = _I32P(unsafe_from_address=Int(slot[].colid.unsafe_ptr()))
+    var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    var leaf_p = _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr()))
+    var cst_p = _I32P(unsafe_from_address=Int(cst.unsafe_ptr()))
+    var w_p = _F64P(unsafe_from_address=Int(w.unsafe_ptr()))
+    var s_p = _F64P(unsafe_from_address=Int(sums.unsafe_ptr()))
+    var lo_p = _F32P(unsafe_from_address=Int(lower.unsafe_ptr()))
+    var hi_p = _F32P(unsafe_from_address=Int(upper.unsafe_ptr()))
+
+    def finish_task(t: Int) {imm off_p, imm left_p, imm col_p, imm mom_p, imm leaf_p, imm cst_p, imm w_p, imm s_p,
+                             imm lo_p, imm hi_p, imm k, imm classifier}:
+        var base = Int(off_p[t])
+        _mono_finish_tree(left_p + base, col_p + base, mom_p + base * FOREST_NODE_MOMENTS, leaf_p + base * k,
+            Int(off_p[t + 1]) - base, k, classifier, cst_p, w_p + base, s_p + base, lo_p + base, hi_p + base)
+
+    host_parallelize(finish_task, trees, total)
+    _ = len(w)  # read through their addresses by the split above
+    _ = len(sums)
+    _ = len(lower)
+    _ = len(upper)
+    _ = len(cst)
 
 
 def _fitted_criterion(slot: _SlotPtr) -> Int:
@@ -2373,7 +2491,20 @@ def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k
     fractions times its weight), folded up from the leaves in decreasing node order (children follow their parent).
     `left` holds the tree's own child indices, `moments` its FOREST_NODE_MOMENTS words a node, `leaves` its k words a
     node. Moved unchanged out of `_tree_arrays` (lane w643b) so tree_ and the cost-complexity pruning read one body.
-    Once per model read or per pruned tree; nothing per row."""
+    A constrained binary classifier's class weights are the unclipped ones (lane w707a: `_tree_constrained`, word 2 of
+    a leaf's moments), asked once a tree. Once per model read or per pruned tree; nothing per row."""
+    if classifier and k == 2 and _tree_constrained(left, moments, True):
+        for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
+            var l = Int(left[i])
+            if l == -1:
+                w[i] = moments[i * FOREST_NODE_MOMENTS + 1]
+                cw[i * 2] = moments[i * FOREST_NODE_MOMENTS + 2]
+                cw[i * 2 + 1] = w[i] - cw[i * 2]
+            else:
+                w[i] = w[l] + w[l + 1]
+                cw[i * 2] = cw[l * 2] + cw[(l + 1) * 2]
+                cw[i * 2 + 1] = cw[l * 2 + 1] + cw[(l + 1) * 2 + 1]
+        return
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: the fold up)
         var l = Int(left[i])
         if l == -1:
@@ -2518,9 +2649,11 @@ def _ccp_prune_tree[MULTI: Bool](
                     return -2
     else:
         _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
-    if not classifier and not by_target:
+    if not classifier and not by_target and not _tree_constrained(left, moments, False):
         # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
         # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+        # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of zero
+        # targets clipped to a bound above 0 has none)
         for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
             if Int(left[i]) == -1 and w[i] > 0.0 and sy[i] == 0.0 and syy[i] == 0.0 and leaves[i] != Float32(0.0):
                 return -2
@@ -2662,6 +2795,7 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
         var base = Int(off_p[t])
         var n = Int(off_p[t + 1]) - base
         var dst_base = Int(new_p[t])
+        var constrained = _tree_constrained(left_p + base, mom_p + base * words, classifier)  # once a tree
         var rank = 0
         for i in range(n):  # small-loop(the tree's nodes: each kept node's new index, reusing its leaf-count word)
             if keep_p[base + i] != 0:
@@ -2725,6 +2859,13 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                 mom2[d * words + 1] = wt
                 mom2[d * words + 2] = sy_p[g]
                 mom2[d * words + 3] = syy_p[g]
+                if constrained:
+                    # (lane w707a) the node's clipped value, held at its split's word 2 (`_mono_finish_tree`)
+                    leaves2[d * k] = Float32(mom_p[g * words + 2])
+                    if classifier:
+                        leaves2[d * k + 1] = ftz(Float32(1.0) - leaves2[d * k])
+                        mom2[d * words + 2] = cw_p[base * ck + i * k]
+                        mom2[d * words + 3] = MONO_MARK
 
     host_parallelize(write_task, trees, total)
     _ = len(w)  # read through their addresses by both splits above
@@ -2861,6 +3002,17 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                     value[i * k + o] = sy[o * nodes + i] / w[i]
             if impurity_known:
                 impurity[i] = _node_impurity_targets(i, nodes, k, w_p, sy_p, syy_p, cw_p)
+    elif k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+                                      _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), slot[].classifier):
+        # (lane w707a) a tree grown under monotonic_cst: every node's value clipped into its bounds, as scikit-learn
+        # stores it (`_mono_finish_tree`); the impurities above are of the unclipped values, as theirs
+        for i in range(nodes):  # small-loop(the tree's nodes)
+            var v = slot[].moments[i * width + 2]
+            if Int(slot[].left[i]) == -1:
+                v = _mono_node_value(value[i * k], slot[].leaves[i * k])
+            value[i * k] = v
+            if k == 2:
+                value[i * k + 1] = 1.0 - v
     # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
     # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
     # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second

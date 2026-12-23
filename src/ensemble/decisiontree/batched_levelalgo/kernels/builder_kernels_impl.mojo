@@ -4127,8 +4127,10 @@ def mono_clip_leaves_kernel[
 ):
     """scikit-learn's `clip_node_value` on every leaf of a constrained tree, after the leaf pass and before the
     leaves are read: the leaf's value (a classifier's class-0 probability) clipped into the node's bounds
-    `bounds[2 i ..]` (ensemble/monotonic_cst.mojo `mono_clip`); a binary classifier's class-1 probability is then
-    `1 - p0`, as theirs sets it on every clipped node. One thread a node; an internal node's zeros are left."""
+    `bounds[2 i ..]` (ensemble/monotonic_cst.mojo `mono_clip`); a binary classifier's second word then holds its
+    UNCLIPPED class-0 probability (lane w707a: tree_'s impurities and ccp_alpha need the class weights), which the
+    forest member turns into `1 - p0` right after the export (ensemble/forest_member_run.mojo `_mono_finish`). One
+    thread a node; an internal node's zeros are left."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_nodes):
         return
@@ -4137,10 +4139,11 @@ def mono_clip_leaves_kernel[
     var at = i * Int(n_out)
     var lower = bounds[unsafe_offset = 2 * i]
     var upper = bounds[unsafe_offset = 2 * i + 1]
-    var v0 = mono_clip(leaves[unsafe_offset=at].cast[DType.float32](), lower, upper)
+    var raw = leaves[unsafe_offset=at].cast[DType.float32]()
+    var v0 = mono_clip(raw, lower, upper)
     leaves[unsafe_offset=at] = v0.cast[dtype]()
     comptime if CLASSIFIER:
-        leaves[unsafe_offset = at + 1] = ftz(Float32(1.0) - v0).cast[dtype]()
+        leaves[unsafe_offset = at + 1] = raw.cast[dtype]()
 
 
 # (Sweep 2026-11-15: merge_split_candidates_parallel_kernel, launched only under the folded T07, removed.)
