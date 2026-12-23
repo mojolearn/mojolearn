@@ -288,11 +288,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `GradScaler`) refuses it.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
-- **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
-- **`Sequential.compile(weight=...)`** weights the classes of `cross_entropy` and `nll` as PyTorch's `weight`: each
+- **`nn.CrossEntropyLoss(ignore_index=-100)`** and `nn.NLLLoss` show PyTorch's default (`Sequential.compile`'s was
+  `None`, which already meant -100).
+- **`nn.CrossEntropyLoss(weight=...)`** and `nn.NLLLoss(weight=...)` weight the classes as PyTorch's `weight`: each
   sample's loss is scaled by its class's weight and the mean divides by the sum of the weights of the targets that
   are not ignored. The weights are saved and restored with the model (checkpoints and recipes). Float32 models; a
-  fit with `devices=` refuses them. Bits change only for models compiled with `weight=`.
+  fit with `devices=` refuses them. Bits change only for models configured with a class weight.
 - **`Sequential.conv1d` / `conv2d` take PyTorch's order**: `conv2d(out_channels, kernel_size, stride=1, padding=0,
   dilation=1, groups=1, bias=True, padding_mode='zeros')`, as `torch.nn.LazyConv2d` (the input channels come from the
   previous layer). The fifth positional argument was `bias` and is now `dilation`. `dilation` is served (on the CPU
