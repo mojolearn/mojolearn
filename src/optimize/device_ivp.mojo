@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""solve_ivp on the device (lane w741): operation 6 of the table (optimize/words.mojo), one thread per initial state as
+the pharmacometric subjects run (pkpd/kernels.mojo); the arithmetic is optimize/ivp_body.mojo's, the host column's.
+The method is a compile-time parameter of the kernel. A launch takes at most IV_STEPS steps of a state, so that no
+launch runs without bound, and the launches repeat until every state has ended or its record is full; between two of
+them only the states' ints are read. The caller sends at most `opt_range` states a call."""
+from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
+from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_i32, _download, opt_words32
+from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
+from optimize.linalg_body import PF, PI
+from optimize.words import (
+    IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
+    IV_RESUME, IN_STATE, IVP_RUNNING, IVP_FULL,
+)
+from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_BDF
+
+comptime _INT_POOL = ("MojolearnOptimizeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL
+                      else "MojolearnOptimizeIntStagesFastV1")
+
+
+def ivp_kernel[M: Int](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: PF, count: Int32, start: Int32,
+                       fresh: Int32):
+    """State t on thread t, its slices t of the workspace, the ints, the states at t_eval and the record."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[IV_N])
+    var ne = Int(spec[IV_NE])
+    var words = ivp_words(M, n, ne, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_EVENT_SLOTS]))
+    var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]))
+    ivp_problem[M](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(n, ne), yev + t * Int(spec[IV_NT]) * n,
+                   rec + t * row, start != Int32(0), fresh != Int32(0))
+
+
+def _run[M: Int](a: List[Int], p: List[Int]) raises:
+    var n = p[IV_N]
+    var ne = p[IV_NE]
+    var count = p[IV_COUNT]
+    var resume = p[IV_RESUME] != 0
+    var ctx = _opt_ctx()
+    var words = count * ivp_words(M, n, ne, p[IV_FUN_SLOTS], p[IV_EVENT_SLOTS])
+    var ints = count * ivp_ints(n, ne)
+    var states = count * p[IV_NT] * n
+    var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
+    var host_ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
+    var plan = opt_words32(p)
+    var dspec = _up_i32(ctx, plan)
+    var dprm = _up(ctx, a[1], p[IV_FLOATS])
+    var dy0 = _up(ctx, a[0], 0 if resume else count * n)
+    var drec = ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
+    var dyev: DeviceBuffer[DType.float32]
+    var ws: DeviceBuffer[DType.float32]
+    var iw: DeviceBuffer[DType.int32]
+    if resume:
+        dyev = _up(ctx, a[2], states)
+        ws = _up(ctx, a[4], words)
+        iw = transfer_upload_ptr[DType.int32](ctx, host_ints, ints, ints)
+    else:
+        dyev = ctx.enqueue_create_buffer[DType.float32](max(states, 1))
+        ws = ctx.enqueue_create_buffer[DType.float32](words)
+        iw = ctx.enqueue_create_buffer[DType.int32](ints)
+    var start = not resume
+    var fresh = True
+    var full = False
+    var running = True
+    while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
+        ctx.enqueue_function[ivp_kernel[M]](
+            dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+            dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        transfer_download_i32_into[_INT_POOL](ctx, iw, ints, host_ints)  # waits for the launch
+        start = False
+        fresh = False
+        running = False
+        for t in range(count):  # driver-loop: over the states' status words (what the next launch has to do)
+            var state = Int(host_ints[t * ivp_ints(n, ne) + IN_STATE])
+            running = running or state == IVP_RUNNING
+            full = full or state == IVP_FULL
+    if full:
+        _download(ctx, ws, words, a[4])
+    if states > 0:
+        _download(ctx, dyev, states, a[2])
+    if rows > 0:
+        _download(ctx, drec, rows, a[3])
+    _ = dy0^
+    _ = dprm^
+    _ = dspec^
+    _ = ws^
+    _ = iw^
+    _ = dyev^
+    _ = drec^
+    _ = plan^
+
+
+def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
+    """Operation 6: the integrations by p[IV_METHOD]."""
+    var method = p[IV_METHOD]
+    if method == PK_METHOD_RK45:
+        _run[PK_METHOD_RK45](a, p)
+    elif method == PK_METHOD_RK23:
+        _run[PK_METHOD_RK23](a, p)
+    elif method == PK_METHOD_DOP853:
+        _run[PK_METHOD_DOP853](a, p)
+    else:
+        _run[PK_METHOD_BDF](a, p)
