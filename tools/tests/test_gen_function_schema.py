@@ -353,7 +353,7 @@ def test_a_row_of_a_template_is_written_out_whole():
     # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a verify
     # test for every fit (lane w774: none is refused any more)
     rows = sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))
-    assert len(rows) == 42
+    assert len(rows) == 43
     codes = set()
     for path in rows:
         whole = fsf.expand(json.loads(path.read_text(encoding="utf-8")))
