@@ -20,7 +20,7 @@ per process, at its plan."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from decomposition.member_route_rows_fam2e import _xdecomp_present
+from x_decomp.kit_present import xdecomp_present as _xdecomp_present
 from x_decomp.fn_entry import (
     decomp_fn_entry_v1, DECOMP_FN_ABI, DECOMP_FN_OPERATION_COUNT, DECOMP_FN_KIT_RESIDENT, DECOMP_FN_KIT_SHIFT,
 )
