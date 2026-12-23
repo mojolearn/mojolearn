@@ -159,6 +159,7 @@ from autograd.nn_conv_blocks import (
     LAYER_ADAPTIVE_MAXPOOL1D, LAYER_GLOBAL_MAXPOOL, LAYER_CONSTANT_PAD, LAYER_REFLECTION_PAD, LAYER_REPLICATION_PAD,
     LAYER_UPSAMPLE, LAYER_PIXEL_SHUFFLE,
 )
+from autograd.nn_conv import nn_adaptive_avg_pool1d  # lane w716a: PyTorch's windows of any output length
 from autograd.nn_conv3d_layers import LAYER_CONV3D, LAYER_MAXPOOL3D, LAYER_AVGPOOL3D, LAYER_ADAPTIVE_AVGPOOL3D
 from autograd.nn_layers3d import LAYER_UPSAMPLE3D
 from autograd.model_blocks import LAYER_FLIP  # fp16-infer-2: Flip copies words (exact on half values)
@@ -259,7 +260,7 @@ comptime LAYER_AVGPOOL2D = 14    # (kernel, stride); input (C, H, W)
 comptime LAYER_CONV1D = 15       # (out_channels, kernel, stride, padding, bias 0/1, groups; 0 = 1)
 comptime LAYER_MAXPOOL1D = 16    # (kernel, stride, padding)
 comptime LAYER_AVGPOOL1D = 17    # (kernel, stride, padding)
-comptime LAYER_ADAPTIVE_AVGPOOL1D = 18  # (output_size): (C, L) -> (C, output_size), output_size divides L
+comptime LAYER_ADAPTIVE_AVGPOOL1D = 18  # (output_size): (C, L) -> (C, output_size), any output_size >= 1
 # Branches (the containers' flat form): a layer reads an earlier output, not only the previous one.
 comptime LAYER_BRANCH = 19       # (source): the output is source's output (-1 the model input)
 comptime LAYER_CONCAT = 20       # (sources..., -2 pads): earlier outputs joined on the sample's first axis
@@ -690,9 +691,8 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
             var ch = c
             var ol: Int
             if k == LAYER_ADAPTIVE_AVGPOOL1D:
-                if a0 < 1 or length % a0 != 0:
-                    raise Error(_layer_name(i) + " (AdaptiveAvgPool1d): output_size must be positive and divide "
-                                + "the length " + String(length))
+                if a0 < 1:
+                    raise Error(_layer_name(i) + " (AdaptiveAvgPool1d): output_size must be positive")
                 ol = a0
             else:
                 var ks: Int
@@ -2106,6 +2106,11 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
                 # the global mean of each (sample, channel) row: one blocked fold over the length
                 # (the (B C, L) matrix view), parallel over rows and blocks
                 h = tape.mean(ex, h, 1)
+            elif length % spec.arg0[i] != 0:
+                # lane w716a: PyTorch's windows floor(o L / S) .. ceil((o + 1) L / S), which may overlap (the adaptive
+                # bodies the 2-D layer and the session's operation run: the windows' bounds are the kernel's, from
+                # one descriptor of six words). An output that divides the length pays this one remainder a forward
+                h = nn_adaptive_avg_pool1d(tape, ex, h, spec.arg0[i])
             else:
                 # output_size divides the length: equal windows, an average pool
                 var win = length // spec.arg0[i]
