@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTANCE TRANSFORMS' ARITHMETIC (lane w753, 2026-12-23; exact words since lane w753a): scipy.ndimage's
 distance_transform_edt, _cdt and _bf, written once for the kernels (image/ndi_distance_device.mojo) and the host loops
-(image/host/ndi_distance_host.mojo).
+(image/host/ndi_distance_host.mojo). medimg's surface distances run `ndi_envelope_line` too, with whole-number weights.
 
 SEPARABLE METRICS. The distance of an element to the nearest 0 separates over the axes, so one pass an axis over whole
 lines gives it; with g the answer of the axes done so far (0 at a 0, "none" elsewhere at the start),
@@ -103,8 +103,10 @@ struct NdiDistance(Movable):
 @always_inline
 def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
     src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin], near: ImgI32Ptr,
-    nearest: ImgI32Ptr, v: ImgI32Ptr, z: ImgI32Ptr, base: Int, stride: Int, n: Int):
-    """The squared Euclidean distance: v[k] the sites of the envelope, z[k] the first element each is the nearest of."""
+    nearest: ImgI32Ptr, v: ImgI32Ptr, z: ImgI32Ptr, base: Int, stride: Int, n: Int, weight: Int = 1):
+    """The squared Euclidean distance: v[k] the sites of the envelope, z[k] the first element each is the nearest of. A
+    step along this axis counts `weight` squared (a whole number, at least 1: medimg/plan.mojo `MiSquares`; the caller
+    keeps weight times the axis' length squared, and every sum of them, below 2^62)."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)
         var here = Int(src[base + q * stride])
@@ -113,11 +115,11 @@ def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
         var start = 0
         while k >= 0:  # native data loop (the sites it hides: each leaves the envelope once)
             var u = Int(v[k])
-            # u is no farther than q at x while 2 x (q - u) <= g(q) - g(u) + q^2 - u^2
-            var lead = here - Int(src[base + u * stride]) + (q - u) * (q + u)
+            # u is no farther than q at x while 2 w x (q - u) <= g(q) - g(u) + w (q^2 - u^2)
+            var lead = here - Int(src[base + u * stride]) + weight * ((q - u) * (q + u))
             comptime if LAST:
                 lead -= 1
-            start = lead // (2 * (q - u)) + 1
+            start = lead // (2 * weight * (q - u)) + 1
             if start > Int(z[k]):
                 break
             k -= 1
@@ -137,7 +139,7 @@ def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
         while j < k and Int(z[j + 1]) <= x:  # native data loop (the envelope's sites, each passed once)
             j += 1
         var q = Int(v[j])
-        dst[base + x * stride] = Scalar[T]((x - q) * (x - q) + Int(src[base + q * stride]))
+        dst[base + x * stride] = Scalar[T](weight * ((x - q) * (x - q)) + Int(src[base + q * stride]))
         comptime if FROM:
             nearest[base + x * stride] = near[base + q * stride]
 

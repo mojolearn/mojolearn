@@ -61,6 +61,7 @@ in that order, G = B (C - c0) of them. `kind` 0 is the Hausdorff distance (the m
 is not negative), 1 the average surface distance. s0..s2 are the voxel spacings of the padded axes (1 on a padding
 axis). The operation returns 0.
 """
+from checks.numerics import identical_mul64
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 
@@ -208,6 +209,69 @@ def mi_check_dims(rank: Int, d0: Int, d1: Int, d2: Int) raises:
         raise Error("ValueError: medimg: a padding axis must have length 1")
     if rank < 2 and d1 != 1:
         raise Error("ValueError: medimg: a padding axis must have length 1")
+
+
+#: The squared distances of a call stay below this (2^61; a rounded weight's half steps aside), so that no sum of
+#: image/ndi_distance.mojo `ndi_envelope_line` leaves an int64.
+comptime _SQUARES_REACH = Float64(2305843009213693952.0)
+
+
+struct MiSquares(Movable):
+    """The squared distances of one surface call as WHOLE NUMBERS: a step of k elements along axis a counts
+    weights[a] k^2, and a distance is `root` times the square root of the sum. One spacing on every real axis: the
+    weights are 1 and `root` is the spacing. Otherwise weights[a] = (spacing[a] / root)^2 with `root` the power of two
+    that leaves them no fraction, or, where int64 words cannot hold that, the most bits they can (at least 59 for the
+    array's own diagonal): rounded once, here, the same for every element and every column. Formed once per call."""
+    var weights: List[Int]
+    var root: Float32
+    var wide: Bool  # the words are int64, not int32
+
+    def __init__(out self, f: List[Float64], dims: List[Int]):
+        """`f`: the call's floats (SF_SPACING); `dims`: the padded lengths."""
+        self.weights = List[Int](length=MI_MAX_RANK, fill=1)
+        var most = Float64(0)
+        var least = Float64(0)
+        for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK axes)
+            if dims[a] > 1:
+                least = f[SF_SPACING + a] if most == 0.0 else min(least, f[SF_SPACING + a])
+                most = max(most, f[SF_SPACING + a])
+        var root = most if most > 0.0 else Float64(1)
+        if least != most and most - most == 0.0:
+            root = Float64(1)
+            while most >= 2.0 * root:  # small-loop(a power of two up to the largest spacing)
+                root *= 2.0
+            while most < root:  # small-loop(a power of two down to it)
+                root *= 0.5
+            var squares = List[Float64](length=MI_MAX_RANK, fill=Float64(0))
+            var reach = Float64(0)
+            for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK axes)
+                if dims[a] > 1:
+                    var share = f[SF_SPACING + a] / root
+                    squares[a] = identical_mul64(share, share)
+                    reach += identical_mul64(squares[a], identical_mul64(Float64(dims[a] - 1), Float64(dims[a] - 1)))
+            var unit = Float64(1)
+            while identical_mul64(reach, unit) >= _SQUARES_REACH:  # small-loop(a power of four)
+                unit *= 0.25
+                root *= 2.0
+            while identical_mul64(reach, 4.0 * unit) < _SQUARES_REACH:  # small-loop(a power of four)
+                unit *= 4.0
+                root *= 0.5
+            var spare = True
+            for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK axes)
+                if dims[a] > 1:
+                    self.weights[a] = max(Int(identical_mul64(squares[a], unit) + 0.5), 1)
+                    spare = spare and self.weights[a] % 4 == 0
+            while spare:  # small-loop(the factors of four all the weights share: at most 30)
+                root *= 2.0
+                for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK axes)
+                    if dims[a] > 1:
+                        self.weights[a] = self.weights[a] // 4
+                        spare = spare and self.weights[a] % 4 == 0
+        self.root = Float32(root)
+        var across = 0
+        for a in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK axes)
+            across += self.weights[a] * ((dims[a] - 1) * (dims[a] - 1))
+        self.wide = across > 2147483647
 
 
 struct MedimgRegion(Movable):
