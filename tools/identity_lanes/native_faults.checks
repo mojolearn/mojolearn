@@ -1117,6 +1117,15 @@ checks/native_tests/core_state_check.mojo	core/sabotage/safe_input_fold_ends.pat
 # faults-safe-input-foreign-depth: core/member_meta_archive.mojo _foreign_inside lets files nest in one another without end
 # (both columns). Caught by test_hostile_saved_values_are_refused
 checks/native_tests/core_state_check.mojo	core/sabotage/safe_input_foreign_depth.patch
+# faults-w727-node-end-unchecked: core/member_meta_archive.mojo _Reader.done passes over bytes after a node's last item (both
+# columns). Caught by test_hostile_saved_values_are_refused
+checks/native_tests/core_state_check.mojo	core/sabotage/w727_node_end_unchecked.patch
+# faults-w727-gp-file-part-record: gaussian_process/archive_member_gp.mojo archive_load_gpr takes an optimizer record without
+# its runs (both columns). Caught by test_gp_file_sections_are_refused
+checks/native_tests/core_state_check.mojo	gaussian_process/sabotage/w727_gp_file_part_record.patch
+# faults-w727-outputs-labels-from-first: core/archive_load_state.mojo _outputs_labels reads every output's class table from the
+# first label (both columns). Caught by test_label_tables_of_several_outputs
+checks/native_tests/core_state_check.mojo	core/sabotage/w727_outputs_labels_from_first.patch
 # ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
 # (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
 # faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as
