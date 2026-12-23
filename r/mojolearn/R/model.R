@@ -3170,6 +3170,91 @@ mojolearn_restore_state <- function(saved) {
   model
 }
 
+# ---- THE OBJECTS THAT HOLD A FIT (lane w779: scipy.interpolate's classes; the generated tables .ml_objects and
+# .ml_object_kinds, from the manifest's "objects"). An object is a function of the points, `s(t)`, that holds what its fit
+# answered and the arguments its methods take: `s$derivative()`, `s$c`. Each method is one call of a public function of
+# the core with them; nothing is computed here, and an object costs what the function's own call costs.
+
+# One function called with the arguments `given` (a named list): its outputs by name.
+.ml_object_ask <- function(path, given) {
+  array <- names(given) %in% .ml_fn_spec(path)$arrays
+  .ml_function_outputs(path, given[array], given[!array], list())
+}
+
+# What an argument that was not given is: the first rule about it that holds (`when`: an argument and its text).
+.ml_object_rules <- function(held, rules, seen, over = FALSE) {
+  done <- if (over) character(0) else names(held)[!vapply(held, is.null, logical(1))]
+  for (r in rules) {  # small-loop(the schema's rules, at most two)
+    if (r$param %in% done || (!is.null(r$when) && !identical(seen[[r$when[[1L]]]], r$when[[2L]]))) next
+    held[[r$param]] <- r$value
+    done <- c(done, r$param)
+  }
+  held
+}
+
+.ml_object_keep <- function(held, name, answer) {
+  o <- .ml_objects[[name]]
+  for (k in o$keeps) held[[k]] <- if (k %in% o$numbers) as.integer(answer[[k]]) else answer[[k]]
+  held
+}
+
+# An object made: `name` its row, `args` the arguments the caller gave.
+.ml_object_new <- function(name, args, ...) {
+  if (...length() > 0L) stop(sprintf("%s takes its other arguments by name", sub(".*\\.", "", name)), call. = FALSE)
+  o <- .ml_objects[[name]]
+  held <- .ml_object_rules(args[intersect(o$holds, names(args))], o$defaults, args)
+  if (!is.null(o$fit)) held <- .ml_object_keep(held, name, .ml_object_ask(o$fit, args[intersect(o$fit_takes, names(args))]))
+  .ml_object_made(o$makes, held)
+}
+
+.ml_object_made <- function(kind, held) {
+  structure(function(...) .ml_object_call(kind, held, "__call__", list(...)), kind = kind, held = held,
+            class = "mojolearn_object")
+}
+
+# A method's call: its arguments by position or by name, one that is also held standing for the held one when given.
+.ml_object_call <- function(kind, held, name, args) {
+  m <- .ml_object_kinds[[kind]][[name]]
+  where <- if (name == "__call__") sub(".*\\.", "", kind) else name
+  nm <- if (is.null(names(args))) rep("", length(args)) else names(args)
+  free <- setdiff(names(m$own), nm)
+  blank <- which(nm == "")
+  if (length(blank) > length(free)) {
+    stop(sprintf("%s takes at most %d arguments", where, length(m$own)), call. = FALSE)
+  }
+  nm[blank] <- free[seq_along(blank)]
+  if (length(setdiff(nm, names(m$own))) > 0L) {
+    stop(sprintf("%s got an unexpected argument '%s'", where, setdiff(nm, names(m$own))[[1L]]), call. = FALSE)
+  }
+  if (length(setdiff(m$required, nm)) > 0L) {
+    stop(sprintf("argument \"%s\" is missing, with no default", setdiff(m$required, nm)[[1L]]), call. = FALSE)
+  }
+  given <- held[intersect(m$held, names(held))]
+  for (i in seq_along(args)) {  # small-loop(the method's arguments)
+    if (!(nm[[i]] %in% m$falls && is.null(args[[i]]))) given[m$own[[nm[[i]]]]] <- args[i]
+  }
+  out <- .ml_object_ask(m$path, given)
+  if (is.null(m$answers)) return(if (length(out) == 1L) out[[1L]] else out)
+  .ml_object_made(m$answers, .ml_object_keep(.ml_object_rules(held, m$sets, held, TRUE), kind, out))
+}
+
+`$.mojolearn_object` <- function(x, name) {
+  held <- attr(x, "held", exact = TRUE)
+  kind <- attr(x, "kind", exact = TRUE)
+  if (name %in% names(held)) return(held[[name]])
+  if (is.null(.ml_object_kinds[[kind]][[name]])) {
+    stop(sprintf("a %s has no '%s'", sub(".*\\.", "", kind), name), call. = FALSE)
+  }
+  function(...) .ml_object_call(kind, held, name, list(...))
+}
+
+print.mojolearn_object <- function(x, ...) {
+  kind <- attr(x, "kind", exact = TRUE)
+  cat(sprintf("<mojolearn %s>: x(points); its methods: %s\n", kind,
+              paste(setdiff(names(.ml_object_kinds[[kind]]), "__call__"), collapse = ", ")))
+  invisible(x)
+}
+
 print.mojolearn_saved_state <- function(x, ...) {
   cat(sprintf("<mojolearn saved %s state>: %d bytes; mojolearn_restore_state() brings it back\n",
               x$model$estimator, length(x$blob)))

@@ -835,7 +835,8 @@ def attach_objects(gen, functions, module, rows, where):
             if kind is None:
                 continue
             kinds[row["name"]] = kind
-        lacking = [h for h in kind["required"] if h not in keeps and h not in names]
+        ruled = [r.get("param") for r in row.get("defaults") or [] if isinstance(r, dict)]
+        lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled]
         if lacking:
             gen.problem(at, "its methods need %s, which it does not hold" % lacking)
         held = [n for n in names if n in kind["arrays"] + kind["values"] and n not in keeps]
@@ -866,9 +867,9 @@ def required_names(f):
 
 
 def object_kind(gen, by_name, row, available, at):
-    """What an object with methods holds, from the functions they call (`attach_objects`): its arrays and values, the ones
-    a method cannot do without, the methods' records and the function of `__call__`."""
-    arrays, values, required, methods, call = [], [], [], [], None
+    """What an object with methods holds, from the functions they call (`attach_objects`): its arrays and values, the
+    methods' records and the function of `__call__`."""
+    arrays, values, methods, call = [], [], [], None
     for m in row["methods"]:
         if not isinstance(m, dict) or not gen._keys(m, OBJECT_METHOD_KEYS, at + " method"):
             return None
@@ -894,8 +895,6 @@ def object_kind(gen, by_name, row, available, at):
                 gen.problem(at, "%s is an array of one method's function and a value of another's" % n)
             if n not in into:
                 into.append(n)
-            if n in required_names(f) and n not in own and n not in required:
-                required.append(n)
         methods.append({"name": m["name"], "function": f["_path"],
                         "own": [{"name": n, "argument": target, "array": target in is_array,
                                  "required": target in required_names(f), "held": n in held} for n, target in own.items()],
@@ -907,7 +906,7 @@ def object_kind(gen, by_name, row, available, at):
         return None
     for m in methods:
         m["sets"] = _object_rules(gen, m["sets"], set(values), at)
-    return {"arrays": arrays, "values": values, "required": required, "methods": methods, "call": call}
+    return {"arrays": arrays, "values": values, "methods": methods, "call": call}
 
 
 def frozen_problems(gen, doc, where):

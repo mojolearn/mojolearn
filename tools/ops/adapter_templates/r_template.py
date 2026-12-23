@@ -1469,6 +1469,74 @@ def frozen_text(module, fs):
              "}", ""])
 
 
+def objects_text(functions):
+    """lane w779 (plan.objects): scipy.interpolate's classes as R's callable objects, `s <- interpolate$CubicSpline(x, y,
+    bc_type = "natural"); s(t); s$derivative()`. The generated part is data: `.ml_objects`, a row an object (its fit, what
+    it keeps and holds, its rules), `.ml_object_kinds`, a list of methods an object that has its own, and one constructor
+    each in its module's environment, its formals the reference's; R/model.R `.ml_object_new` reads them. A row with its
+    fit's own name (make_interp_spline) is Python's: here the function answers t, c and k, which BSpline takes. []
+    without objects."""
+    rows = [o for o in plan.objects(functions) if not o["same_name"]]
+    if not rows:
+        return []
+
+    def texts(names):
+        return "c(%s)" % ", ".join(json.dumps(n) for n in names) if names else "character(0)"
+
+    def rules(items):
+        return "list(%s)" % ", ".join("list(param = %s, value = %s, when = %s)" % (
+            json.dumps(r["param"]), r_value(r["value"]), texts(r["when"]) if r["when"] else "NULL") for r in items)
+    out = ["# ---- the objects that hold a fit (lane w779; R/model.R .ml_object_new, .ml_object_call)", "",
+           ".ml_objects <- list("]
+    lines = []
+    for o in rows:
+        lines.append("  %s = list(makes = %s, fit = %s, fit_takes = %s, keeps = %s, numbers = %s, holds = %s, defaults = %s)" % (
+            json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps("%s.%s" % (o["module"], o["makes"])),
+            json.dumps(o["fit"]["path"]) if o["fit"] else "NULL", texts(o["fit_takes"]),
+            texts([k for k, _ in o["keeps"]]), texts([k for k, value in o["keeps"] if value]), texts(o["holds"]),
+            rules(o["defaults"])))
+    out += [",\n".join(lines), ")", ".ml_object_kinds <- list("]
+    lines = []
+    for o in rows:
+        if o["makes"] != o["name"]:
+            continue
+        methods = []
+        for m in o["kind"]["methods"]:
+            methods.append("    %s = list(path = %s, own = c(%s), required = %s, falls = %s, held = %s, answers = %s, "
+                           "sets = %s)" % (
+                               json.dumps(m["name"]), json.dumps(m["function"]["path"]),
+                               ", ".join("%s = %s" % (r_key(a["name"]), json.dumps(a["argument"])) for a in m["own"]),
+                               texts([a["name"] for a in m["own"] if a["required"]]),
+                               texts([a["name"] for a in m["own"] if a["held"]]), texts(m["held"]),
+                               json.dumps("%s.%s" % (o["module"], m["answers"])) if m["answers"] else "NULL",
+                               rules(m["sets"])))
+        lines.append("  %s = list(\n%s)" % (json.dumps("%s.%s" % (o["module"], o["name"])), ",\n".join(methods)))
+    out += [",\n".join(lines), ")", ""]
+    for o in rows:
+        out += ["# %s" % object_doc(o), "%s$%s <- function(%s) .ml_object_new(%s, %s, ...)" % (
+            module_env(o["module"]), r_function_name(o["name"], o["module"]), object_formals(o),
+            json.dumps("%s.%s" % (o["module"], o["name"])),
+            given_list([(s["name"], r_sym(s["name"])) for s in o["signature"]])), ""]
+    return out
+
+
+def object_formals(o):
+    """The R formals of an object's constructor: the reference's names and order, the keyword-only ones after `...`."""
+    positional, keyword = [], []
+    for s in o["signature"]:
+        is_array, spec = plan.object_spec(o, s["name"])
+        text = (r_sym(s["name"]) + (" = NULL" if spec["optional"] else "")) if is_array else formal(spec)
+        (keyword if s["keyword_only"] else positional).append(text)
+    return ", ".join(positional + ["..."] + keyword)
+
+
+def object_doc(o):
+    """An object's doc line, with its methods."""
+    return doc_line(o["doc"]) + " Methods: %s." % ", ".join(
+        ["called with (%s)" % ", ".join(a["name"] for a in m["own"]) if m["name"] == "__call__" else "%s(%s)" % (
+            m["name"], ", ".join(a["name"] for a in m["own"])) for m in o["kind"]["methods"]])
+
+
 def r_value(v):
     """A manifest constant as an R value: NULL, TRUE / FALSE, an integer (L), a double, a string; a list of
     strings or numbers a vector, any other list a list, a dict a named list."""
@@ -1555,6 +1623,7 @@ def functions_r(plans):
         out += function_text(f)
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
         out += frozen_text(module, fs)
+    out += objects_text(functions)
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])
         if c["module"]:
@@ -1644,6 +1713,8 @@ def function_pages(plans):
         # lane w656 (T9): the module's frozen form (`frozen_text`)
         items += ["frozen(...): %s" % frozen_doc(m, fs) for module, (_holds, fs) in
                   plan.frozen_modules(functions).items() if module == m]
+        items += ["%s(%s): %s" % (r_function_name(o["name"], m), object_formals(o), object_doc(o))
+                  for o in plan.objects(functions) if o["module"] == m and not o["same_name"]]  # lane w779
         pages[env] = "\n".join([
             "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
             "\\name{%s}" % env, "\\alias{%s}" % env, "\\docType{data}",
@@ -1888,6 +1959,8 @@ def namespace(plans):
     out.append("")
     s3 = list(S3) + [(g, "mojolearn_model") for g in ACCESSORS if (g, "mojolearn_model") not in S3]
     s3.append(("coef", "mojolearn_model"))
+    if plan.objects(r_functions(plans)[0]):
+        s3 += [('"$"', "mojolearn_object"), ("print", "mojolearn_object")]  # lane w779 (R/model.R; `objects_text`)
     s3 += [(g, "mojolearn_model") for g in extra]
     # the protocol methods, registered for their classes only (R_PROTOCOL; "[[" quoted)
     s3 += [(json.dumps(g) if g in ("[[", "$") else g, "mojolearn_" + snake(e["name"])) for e in estimators
@@ -2507,6 +2580,10 @@ def identifiers(plans):
     # lane w656 (T9): each module's frozen form (`frozen_text`)
     for module in plan.frozen_modules(functions):
         out.append(("env:%s" % module, "function", module + ".frozen", "frozen"))
+    for o in plan.objects(functions):  # lane w779 (`objects_text`)
+        if not o["same_name"]:
+            out.append(("env:%s" % o["module"], "function", "%s.%s" % (o["module"], o["name"]),
+                        r_function_name(o["name"], o["module"])))
     out += [("file:man", "file", core, name) for name, core in pages]
     return out
 
