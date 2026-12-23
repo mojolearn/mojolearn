@@ -46,3 +46,4 @@ KNeighborsTransformer
 RadiusNeighborsTransformer
 DummyClassifier
 DummyRegressor
+BernoulliRBM

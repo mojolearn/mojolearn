@@ -1,0 +1,11 @@
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -2851,7 +2851,7 @@
+         var model: RbmModel
+         if goes_on:
+             model = RbmModel(kit.borrow(_address(slot, 0), k, d), kit.borrow(_address(slot, 1), 1, k),
+-                             kit.borrow(_address(slot, 2), 1, d), kit.borrow(_address(slot, 3), batch, k),
++                             kit.borrow(_address(slot, 2), 1, d), kit.zeros(batch, k),  # SABOTAGE w743-rbm-chain-restart
+                              Int(slot[].scalars[2]))
+         else:
+             model = rbm_start(kit, k, d, batch, seed)

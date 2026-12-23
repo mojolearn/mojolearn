@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -188,7 +188,7 @@
+     # the update
+     _gemm(kit, w.h_pos, v, w.positive, k, rows, d, True, False)
+     _gemm(kit, w.h_neg, w.v_neg, w.negative, k, batch, d, True, False)
+-    _ew(kit, OP_SUB, w.positive, w.negative, _FULL, k * d, w.one, _ONE, 1, w.change, k * d, d)
++    _ew(kit, OP_ADD, w.positive, w.negative, _FULL, k * d, w.one, _ONE, 1, w.change, k * d, d)  # SABOTAGE w743-rbm-negative-added
+     _ew(kit, OP_AXPY, weights, w.change, _FULL, k * d, w.one, _ONE, 1, w.weights[to], k * d, d, rate)
+     _intercept_step(kit, w, w.h_pos, rows, w.h_neg, k, hidden, w.hidden[to], rate)
+     _intercept_step(kit, w, v, rows, w.v_neg, d, w.visible[side], w.visible[to], rate)

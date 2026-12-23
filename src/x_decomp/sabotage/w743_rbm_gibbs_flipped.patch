@@ -1,0 +1,13 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -267,8 +267,8 @@
+     var n = kit.nrows(x)
+     var p = rbm_hidden(kit, x, weights, hidden)
+     var h = kit.ew(OP_DRAW, kit.rand(n, kit.ncols(p), seed, 2 * step + 2, _UNIFORM), p)
+-    return kit.ew(OP_DRAW_SIGMOID, kit.rand(n, kit.ncols(x), seed, 2 * step + 1, _UNIFORM), kit.mm(h, weights),
+-                  visible)
++    return kit.ew(OP_DRAW_SIGMOID, kit.rand(n, kit.ncols(x), seed, 2 * step + 1, _UNIFORM),
++                  kit.ew(OP_SCALE, kit.mm(h, weights), scalar=-4.0), visible)  # SABOTAGE w743-rbm-gibbs-flipped
+
+
+ def rbm_pseudo_likelihood(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int) raises -> Int:
