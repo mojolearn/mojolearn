@@ -220,7 +220,8 @@ comptime TEXT_WORD = MEMBER_LAYOUT_STRIDED | CAPI_DTYPE_TEXT
 
 struct PackedTexts(Copyable, Movable):
     """Texts packed for the core in ONE block: the 22 words of their `mojolearn_strided` (capi/mojolearn_core.h
-    "DESCRIBED TEXTS": TEXT, rank 1, the byte count, the value count), then their NUL-ended UTF-8 bytes. The data word
+    "DESCRIBED TEXTS": TEXT, rank 1 and the value count, or rank 2 and the rows and outputs of several outputs' labels,
+    with the byte count), then their NUL-ended UTF-8 bytes. The data word
     names this value's own bytes: a move keeps the block where it is, a copy names its own (lane w712a: was a list whose
     data word was written through a pointer to an argument given as read-only, at every call)."""
     var block: List[Int64]
@@ -229,14 +230,19 @@ struct PackedTexts(Copyable, Movable):
         """No texts (nothing allocated)."""
         self.block = List[Int64]()
 
-    def __init__(out self, values: Int, total: Int):
-        """Room for `values` texts of `total` bytes, their NULs included, every byte zero."""
+    def __init__(out self, values: Int, total: Int, outputs: Int = 1):
+        """Room for `values` texts of `total` bytes, their NULs included, every byte zero; `outputs` of them a row."""
         self.block = List[Int64](length=ADMIT_STRIDED_WORDS + (total + 7) // 8, fill=0)
         self.block[0] = Int64(self.bytes_at())
         self.block[1] = Int64(CAPI_DTYPE_TEXT)
-        self.block[2] = 1
         self.block[5] = Int64(total)
-        self.block[6] = Int64(values)
+        if outputs > 1:
+            self.block[2] = 2
+            self.block[6] = Int64(values // outputs)
+            self.block[7] = Int64(outputs)
+        else:
+            self.block[2] = 1
+            self.block[6] = Int64(values)
 
     def __init__(out self, *, copy: Self):
         self.block = copy.block.copy()
@@ -255,16 +261,19 @@ struct PackedTexts(Copyable, Movable):
         return Int(self.block.unsafe_ptr()) + ADMIT_STRIDED_WORDS * 8
 
 
-def text_labels(y: List[String]) raises -> PackedTexts:
+def text_labels(y: List[String], outputs: Int = 1) raises -> PackedTexts:
     """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
     the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT), after the words that
     describe it with its byte count, by which the core refuses a label holding a NUL (lane w712; deleted: the read of
     every byte for one and this adapter's own words). The caller keeps the buffer alive past the call that reads it
-    (`text_matrix`)."""
+    (`text_matrix`). `outputs` above 1: the labels of several outputs, `outputs` a row, row by row."""
+    if outputs < 1 or len(y) % outputs != 0:
+        raise mojo_api_error("y holds " + String(len(y)) + " labels, not a whole number of rows of " + String(outputs)
+            + " outputs")
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += y[i].byte_length() + 1
-    var packed = PackedTexts(len(y), total)  # the NULs are the fill
+    var packed = PackedTexts(len(y), total, outputs)  # the NULs are the fill
     var base = packed.bytes_at()
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
@@ -303,10 +312,10 @@ def text_labels(y: List[Optional[String]]) raises -> PackedTexts:
     return packed^
 
 
-def text_matrix(packed: PackedTexts, rows: Int) -> MemberMatrix:
-    """A `text_labels` block of `rows` values as y's view (rows x 1, described texts). An empty list of texts is GIVEN
+def text_matrix(packed: PackedTexts, rows: Int, outputs: Int = 1) -> MemberMatrix:
+    """A `text_labels` block of `rows` x `outputs` values as y's view (described texts). An empty list of texts is GIVEN
     and empty: its descriptor's address is never NULL (f32_matrix's given-empty rule; lane w675, item 3)."""
-    return MemberMatrix(packed.address(), rows, 1, TEXT_WORD)
+    return MemberMatrix(packed.address(), rows, outputs, TEXT_WORD)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
@@ -1918,12 +1927,13 @@ struct Member(Movable):
         _ = answer.value
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
-                 fit_values: List[SchemaValue]) raises:
+                 fit_values: List[SchemaValue], outputs: Int = 1) raises:
         """`fit` on TEXT labels (THE LABELS RULE): `y` packed once (`text_labels`) and handed AS GIVEN
-        (MEMBER_CLASSES_GIVEN, routed by the core: a classifier's labels encoded, Python's str encoder)."""
-        var packed = text_labels(y)
-        self._fit(x, text_matrix(packed, len(y)), weights, MEMBER_CLASSES_GIVEN, MEMBER_OP_FIT, 0, MemberMatrix(),
-                  fit_keys, fit_values)
+        (MEMBER_CLASSES_GIVEN, routed by the core: a classifier's labels encoded, Python's str encoder). `outputs`
+        above 1: the labels of several outputs, `outputs` a row, row by row."""
+        var packed = text_labels(y, outputs)
+        self._fit(x, text_matrix(packed, len(y) // outputs, outputs), weights, MEMBER_CLASSES_GIVEN, MEMBER_OP_FIT, 0,
+                  MemberMatrix(), fit_keys, fit_values)
         _ = len(packed)  # read through y's view above: alive past the fit (AGENTS.md part 6)
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
@@ -2013,17 +2023,20 @@ struct Member(Movable):
         """`score` with sample_weight (`MemberMatrix()`: none)."""
         return self._call(operation, -1, x, y, weights, MemberMatrix())
 
-    def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix) raises -> Float64:
-        """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss)."""
-        var packed = text_labels(y)
-        var value = self._call(operation, -1, x, text_matrix(packed, len(y)), weights, MemberMatrix())
+    def score_text(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix,
+                   outputs: Int = 1) raises -> Float64:
+        """SCORE of a fit on TEXT labels with its y as TEXT (packed once; a label the fit did not see is a miss);
+        `outputs` as `fit_text`'s."""
+        var packed = text_labels(y, outputs)
+        var value = self._call(operation, -1, x, text_matrix(packed, len(y) // outputs, outputs), weights,
+                               MemberMatrix())
         _ = len(packed)  # read through y's view above
         return value
 
     def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
         """PREDICT (or a label transformer's inverse_transform) of a fit on TEXT labels: the labels themselves, which the
         core writes into a TEXT field of the call's RESULT (mojolearn_member_call_named, no dst). A numeric output is
-        refused in words."""
+        refused in words. Of a fit on several outputs: one label per row and output, row by row."""
         return self.predict_text(operation, x, List[String](), List[SchemaValue]())
 
     def predict_text(mut self, operation: Int, x: MemberMatrix, keys: List[String],
@@ -2881,10 +2894,11 @@ struct Member(Movable):
         return answer.value
 
     def score_keyworded(mut self, operation: Int, x: MemberMatrix, y: List[String], weights: MemberMatrix,
-                        keys: List[String], values: List[SchemaValue]) raises -> Float64:
+                        keys: List[String], values: List[SchemaValue], outputs: Int = 1) raises -> Float64:
         """`score_keyworded` of a fit on TEXT labels with its y as TEXT (packed once, as `score_text` packs it)."""
-        var packed = text_labels(y)
-        var value = self.score_keyworded(operation, x, text_matrix(packed, len(y)), weights, keys, values)
+        var packed = text_labels(y, outputs)
+        var value = self.score_keyworded(operation, x, text_matrix(packed, len(y) // outputs, outputs), weights, keys,
+                                         values)
         _ = len(packed)  # read through y's view above
         return value
 

@@ -570,6 +570,16 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     // own buffer)
     let texts = PackedText::new(&["a", "b\0c"]).unwrap().clone();
     has(&line(&record(&[("a", (&texts).into())], &[]), "array a"), &["dtype=TEXT", "shape=2", "bytes=6"]);
+    // the text labels of several outputs: one buffer, row by row, with its extents
+    let several = PackedText::matrix(&["a", "x", "b", "yy", "a", "x"], 3, 2).unwrap().clone();
+    assert_eq!((several.len(), several.outputs()), (6, 2));
+    has(&line(&record(&[("a", (&several).into())], &[]), "array a"), &["dtype=TEXT", "rank=2 shape=3x2", "texts=a|x|b|yy|a|x"]);
+    assert!(PackedText::matrix(&["a", "x", "b"], 2, 2).is_err(), "3 texts are not 2 x 2");
+    let mut knn = Estimator::new("KNeighborsClassifier", &Params::new()).unwrap();
+    let points = [1.0f32; 6];
+    knn.fit(MatrixView::new(&points, 3, 2).unwrap(), Some((&several).into()), &Options::new()).unwrap();
+    has(&line(&record_last(), "array y"), &["dtype=TEXT", "rank=2 shape=3x2"]);
+    knn.release().unwrap();
     // (lane w712: a list of models' names described with their byte count, so one may hold the unit separator)
     let steps = Value::named_estimators(&[("a\u{1f}b", Nested::Drop), ("c", Nested::Drop)]);
     has(&line(&record(&[], &[("steps", steps)]), "value steps"), &["kind=ESTIMATOR_LIST", "count=2 bytes=6"]);

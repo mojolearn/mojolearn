@@ -253,8 +253,8 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
 
 
 # TOMBSTONE: RadiusNeighbors (merged into NearestNeighbors, plan P10) deleted 2026-12-20 by lane w520-s2: its writer
-# `native_archive_radius_members` (`mojolearn-radius-1`) is recoverable at 064887f131; the reader
-# (core/native_archive_reader.mojo native_archive_radius_plan) still loads such a file, as a NearestNeighbors.
+# `native_archive_radius_members` (`mojolearn-radius-1`) is recoverable at 064887f131; its reader was deleted by lane
+# w728a (such a file is refused by its version, core/archive_words.mojo).
 # Restore: experiments/removed/RadiusNeighbors.patch
 
 
@@ -365,7 +365,7 @@ def native_archive_agglomerative_members(var admitted: List[NativeArchiveMember]
 def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                p: Float64, meta: List[Int], radius: Float64) -> List[NativeArchiveMember]:
     """NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor save
-    (`mojolearn-knn-1`; read by native_archive_knn_plan). `admitted` in name
+    (`mojolearn-knn-2`; read by native_archive_knn_plan). `admitted` in name
     order: algorithm (text), class_counts <i8 and classes (the classifier's
     labels, one output after the other: <i8, <f8 or a list of str), index,
     metric (text), weights (text: the parameter, or "uniform" when it is
@@ -373,8 +373,8 @@ def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimato
     regressor's targets <f4). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
     n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1].
     `radius` (w520-s2, NearestNeighbors only: its radius_neighbors' default radius, which RadiusNeighbors' file kept
-    before the merge, plan P10): radius <f8 [radius] when given (>= 0); the reader takes a file without it as before."""
-    archive_head_named(admitted, "mojolearn-knn-1", estimator, fast)
+    before the merge, plan P10): radius <f8 [radius] when given (>= 0), which the reader requires of its file."""
+    archive_head_named(admitted, "mojolearn-knn-2", estimator, fast)
     var one: List[Float64] = [p]
     archive_add_named(admitted, archive_f64_words("p", one))
     archive_add_named(admitted, archive_i64_words("meta", meta))

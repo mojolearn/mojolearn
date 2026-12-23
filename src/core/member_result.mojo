@@ -125,9 +125,10 @@ def member_result_text_labels(var name: String, labels: List[MemberLabels], code
     field's TEXT form word (ResultArray.unit, capi MOJOLEARN_TEXT_FIXED: the fit's labels were a fixed-width text array,
     so the answer is one; -1 objects: core/member_present.mojo `member_present_text_form`, lane w14-core item 1).
     `matrix`: the field is rows x cols (rank 2: a recurrent classifier's one label a step, core/member_present.mojo
-    `member_present_step_rank`), the same values in the same order; else one vector of rows * cols. Once per call."""
+    `member_present_step_rank`), the same values in the same order; so is a fit's of several outputs (one label table
+    an output: rows x outputs); else one vector of rows * cols. Once per call."""
     var bytes = member_labels_text_values(labels, codes, codes_dtype, rows, cols)
-    var two = matrix and cols > 1
+    var two = (matrix or len(labels) > 1) and cols > 1
     var field = ResultArray(name^, SCHEMA_DTYPE_TEXT, 2 if two else 1, rows if two else rows * cols, cols if two else 0,
                             bytes^)
     field.unit = form

@@ -1265,10 +1265,18 @@ is_live <- function(model) {
 
 # Any y (a fit's, a score's) in the R type the glue passes, nothing routed (ABI 14, lane adapters2: the core routes y
 # by the method's schema, MOJOLEARN_CLASSES_GIVEN): character labels as they are (the glue packs them once into one
-# UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
+# UTF-8 TEXT buffer; a character matrix, or a data frame of text and factor columns, is the labels of several outputs,
+# one column each); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
 # R holds it (BOOL32: classes_ and predictions come back logical); integers as R holds them (int32); other numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
 .ml_y <- function(y) {
-  if (is.factor(y)) return(as.character(y))
+  if (is.factor(y)) {
+    labels <- as.character(y)
+    dim(labels) <- dim(y)
+    return(labels)
+  }
+  if (is.data.frame(y) && length(y) > 0L && all(vapply(y, function(v) is.character(v) || is.factor(v), logical(1)))) {
+    return(as.matrix(y))
+  }
   if (is.character(y)) return(y)
   # adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a plain list (Python's object array) goes as R holds
   # it, read value by value by the glue (`ml_text`); the core refuses a value that is no string among the labels in
@@ -1374,6 +1382,7 @@ is_live <- function(model) {
 # An output as R gives it, in the core's presented form (ABI 14 mojolearn_member_output_form: its rank, a vector or a
 # matrix, and its dtype; lane adapters2): a classifier's predictions (the class role) of a fit on text labels -> a
 # factor whose levels are classes_ (the core answers the labels themselves, read once after the fit for the levels),
+# of a fit on the text labels of several outputs -> a character matrix, one column per output,
 # of a fit on logical labels -> logical, of a fit on numbers -> the numbers the core wrote; cluster labels as the core
 # wrote them; a vector -> named by the rows of X; a matrix of X's width under the manifest's "[n,d]" -> X's dimnames;
 # any other matrix -> the rows' names.
@@ -1381,6 +1390,10 @@ is_live <- function(model) {
   # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix).
   # lane forms-c: a table X (a data frame) names them as its matrix would: its own row names only (`.ml_table_rows`)
   rn <- if (is.data.frame(X)) .ml_table_rows(X) else rownames(X)
+  if (role == .ml_roles[["class_codes"]] && is.character(out) && is.matrix(out)) {
+    if (!is.null(X) && nrow(out) == NROW(X)) rownames(out) <- rn
+    return(out)
+  }
   if (role == .ml_roles[["class_codes"]] && !is.null(model$classes)) {
     f <- factor(as.vector(out), levels = model$classes)
     names(f) <- rn
@@ -1586,7 +1599,7 @@ is_live <- function(model) {
   model$state <- state
   # text labels: classes_ read ONCE here (TEXT, the core's order), the LEVELS of the factor predict returns (the core
   # answers the labels themselves). Only an estimator that HAS classes_ (a classifier, LabelEncoder): HighlyVariableGenes'
-  # text batch labels keep no classes_ (lane AUDIT-A2-R)
+  # text batch labels keep no classes_ (lane AUDIT-A2-R). Of several outputs: a list of one character vector an output
   model$classes <- if (is.character(y) && "classes_" %in% .ml_spec(model$estimator)$attributes) {
     .Call(C_ml_attribute, state, "classes_")
   } else if (.partial) model$classes else NULL
@@ -2804,11 +2817,13 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
     return(list(a, as.integer(d), TRUE, form))
   }
   if (is.character(a)) {
-    # (lane w675a: ONE rule of a text array in every language, as Python's and MATLAB's: one axis of values; a one-column
-    # matrix is its values; any other matrix or array of texts refused in words naming the argument)
+    # (lane w675a: ONE rule of a text array in every language: a one-column matrix is its values; a matrix of texts goes
+    # with its extents, taken by the core as the labels of several outputs (cross_val_predict's y, train_test_split's
+    # stratify) and refused by it for every other array; an array of more axes is refused here, naming the argument)
     d <- dim(a)
-    if (!is.null(d) && length(d) > 1L && !(length(d) == 2L && d[[2L]] == 1L)) {
-      stop(sprintf("%sa text array is one list of texts (one axis of values); a %s array of texts is not taken: give its values as as.vector(a) or one character vector per column",
+    if (length(d) == 2L && d[[2L]] != 1L) return(list(as.vector(a), as.integer(d), TRUE, "text"))
+    if (length(d) > 2L) {
+      stop(sprintf("%sa text array is a character vector or matrix; a %s array of texts is not taken",
                    if (is.null(key) || !nzchar(key)) "" else paste0(key, ": "), paste(d, collapse = " x ")),
            call. = FALSE)
     }

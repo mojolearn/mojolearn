@@ -1,0 +1,12 @@
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -220,7 +220,7 @@ def member_labels_encode_text_rows(y: MemberMatrix, mut codes: List[Int32]) raises -> Int:
+     # serial by nature: a row starts where the row before it ends (the encode that follows runs over the host's cores)
+     for i in range(rows):  # native input marshaling: one joined text a row
+         var start = len(joined.points)
+-        for j in range(cols):  # native input marshaling: the row's values
++        for j in range(1):  # SABOTAGE w728a-joined-first-column: a row's label is its first value alone
+             if j > 0:
+                 joined.points.append(UInt32(32))
+             var v = i * row_step + j * col_step

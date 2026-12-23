@@ -666,6 +666,23 @@ func TestStubFormsAMatrixSampleWeightKeepsItsShape(t *testing.T) {
 	mustHave(t, recordLine(t, stubLast(t), "array sample_weight"), "dtype=F64 layout=C", "rank=1 shape=2", "sum=2")
 }
 
+// TestStubFormsTextLabelsOfSeveralOutputs: a LabelMatrix goes as one text buffer, row by row, with its two extents; one
+// that does not hold its shape is refused here.
+func TestStubFormsTextLabelsOfSeveralOutputs(t *testing.T) {
+	knn, err := NewKNeighborsClassifier(KNeighborsClassifierParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer knn.Release()
+	y := &LabelMatrix{Rows: 3, Cols: 2, Data: []string{"a", "x", "b", "yy", "a", "x"}}
+	if err := knn.Fit(NewMatrix[float64](3, 2), y); err != nil {
+		t.Fatalf("fit on the text labels of two outputs: %v", err)
+	}
+	mustHave(t, recordLine(t, stubLast(t), "array y"), "dtype=TEXT", "rank=2 shape=3x2", "texts=a|x|b|yy|a|x")
+	y.Rows = 2
+	expectOwnRefusal(t, knn.Fit(NewMatrix[float64](2, 2), y), "ValueError", "a 2 x 2 LabelMatrix holds 6 labels")
+}
+
 // TestStubFormsARandomStreamIsGivenAsASeed (core/seed_stream.mojo): random_state takes the RandomStream itself, a
 // field of several kinds (Opt[Value]: Some(Nested(rng)), Some(Int(42))), sent as the stream's handle; SetParams too.
 func TestStubFormsARandomStreamIsGivenAsASeed(t *testing.T) {

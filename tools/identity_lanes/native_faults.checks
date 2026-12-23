@@ -1126,6 +1126,21 @@ checks/native_tests/core_state_check.mojo	gaussian_process/sabotage/w727_gp_file
 # faults-w727-outputs-labels-from-first: core/archive_load_state.mojo _outputs_labels reads every output's class table from the
 # first label (both columns). Caught by test_label_tables_of_several_outputs
 checks/native_tests/core_state_check.mojo	core/sabotage/w727_outputs_labels_from_first.patch
+# faults-w728-class-counts-unbounded: core/member_meta_archive.mojo _class_counts_held holds a class count to int32 alone,
+# never to the file's bytes (both columns). Caught by test_hostile_saved_values_are_refused
+checks/native_tests/core_state_check.mojo	core/sabotage/w728_class_counts_unbounded.patch
+# faults-w728-outputs-text-one-class: core/member_labels.mojo _encode_text_columns writes the smallest label of the fit as
+# every class of an output (both columns). Caught by test_encode_columns, cases 5 and 6
+checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728_outputs_text_one_class.patch
+# faults-w728-outputs-text-first-table: core/member_labels.mojo member_labels_text_values reads every output's codes in output
+# 0's classes (both columns). Caught by test_encode_columns, cases 5 and 6
+checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728_outputs_text_first_table.patch
+# faults-w728a-joined-first-column: core/member_labels.mojo member_labels_encode_text_rows labels a row by its first value alone
+# (both columns). Caught by test_encode_columns, cases 8 and 9
+checks/native_tests/labels_encode_columns.mojo	core/sabotage/w728a_joined_first_column.patch
+# faults-w728a-class-room-dropped: core/member_meta_archive.mojo _save_member writes no byte a class for a member that states
+# more classes than its file has bytes (both columns). Caught by test_more_classes_than_bytes_loads
+checks/native_tests/core_state_check.mojo	core/sabotage/w728a_class_room_dropped.patch
 # ---- core-admission (lane core-admission, 2026-12-07): array admission, digest object rule and feature names in core
 # (docs/plans/NOT_IN_CORE_2026-12-07.md rows 1-3, 10, 32)
 # faults-core-admission-datetime-seconds: core/admission_array.mojo:360 admission_datetime_ns scales seconds as

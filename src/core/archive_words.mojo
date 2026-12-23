@@ -22,6 +22,10 @@ def archive_pending(tag: String) -> String:
             + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
             + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library; "
             + "refit the model in this version instead of loading the file")
+    if tag == "mojolearn-knn-1" or tag == "mojolearn-radius-1":
+        # knn-1 held a classifier's labels where knn-2 holds its class codes; radius-1 was RadiusNeighbors' file
+        return ("ValueError: mojolearn: the model file is " + tag + "; this library reads mojolearn-knn-2: fit the "
+            + "model again and save it")
     return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
         + "state yet, so the file cannot be read; refit the model in this version instead of loading the file")
 
@@ -64,7 +68,7 @@ def archive_tag_family(tag: String) -> Int:
         return MEMBER_FAMILY_HIERARCHY
     if tag == "mojolearn-spectral-1":
         return MEMBER_FAMILY_SPECTRAL
-    if (tag == "mojolearn-knn-1" or tag == "mojolearn-radius-1" or tag == "mojolearn-ivf-flat-1"
+    if (tag == "mojolearn-knn-2" or tag == "mojolearn-ivf-flat-1"
             or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-cagra-2" or tag == "mojolearn-ivf-sq-1"
             or tag == "mojolearn-ivf-rabitq-1"):
         return MEMBER_FAMILY_NEIGHBORS

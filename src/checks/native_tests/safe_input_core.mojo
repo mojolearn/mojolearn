@@ -336,7 +336,7 @@ def _gap(which: Int) raises:
         value.keys = [String("one")]
         archive_value_whole(value)
     elif which == 13:
-        archive_shape_whole([4, 1, _HUGE])
+        archive_shape_whole([4, 1, 65], 64)  # more classes than the arrays that hold the model have bytes
     elif which == 14:
         # two kernel nodes whose scale counts are -1 and 2: they sum to the table's 1
         var members = List[NativeArchiveMember]()

@@ -386,7 +386,10 @@ def archive_load_module(members: List[NativeArchiveDecoded], saved: String) rais
     var s = _find(members, String("fitted_shape"))
     if s >= 0 and members[s].layout.kind == 0 and members[s].layout.dtype == "<i8" and members[s].layout.count == 3:
         load.fitted_shape(archive_i64(members[s], 0), archive_i64(members[s], 1), archive_i64(members[s], 2))
-        archive_shape_whole(load.shape)
+        var held = 0
+        for i in range(len(members)):  # small-loop(the file's members, once per load)
+            held += members[i].layout.payload.size
+        archive_shape_whole(load.shape, held)
     return load^
 
 

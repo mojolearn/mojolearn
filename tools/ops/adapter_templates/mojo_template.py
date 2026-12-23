@@ -749,6 +749,8 @@ def data_args(m, weighted, labels=False, no_y=False):
             args.append("y: List[String]")
             y_view = "y"
             classes = "MEMBER_CLASSES_GIVEN"
+            if text_outputs(m):
+                tail.append("outputs: Int = 1")
         elif y["class_codes"] and labels:
             args.append("y: List[Float64]")
             y_view = 'labels_matrix(y, rows, "y")'
@@ -771,6 +773,15 @@ def data_args(m, weighted, labels=False, no_y=False):
         args.append("sample_weight: List[Float32]")
         w_view = "weights_matrix(sample_weight, rows)"
     return args + tail, y_view, w_view, classes
+
+
+def text_outputs(m):
+    """True when the method's TEXT labels form takes the labels of several outputs, `outputs` a row, row by row (a fit of
+    X and y, a score: Member.fit_text / score_text / score_keyworded); the core refuses more than one where the
+    estimator takes one. A result fit packs its own y (result_fit_lines), a y-only fit has no rows to divide."""
+    if not any(i["name"] == "X" for i in m["inputs"]):
+        return False
+    return m["op"] != "FIT" and m["output_form"] == "scalar" or m["op"] == "FIT" and not m.get("result_read")
 
 
 def y_only_args(y, labels):
@@ -1186,9 +1197,10 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
-                    ["        self.member.fit_text(%s, y, %s, %s, %s)" % (
+                    ["        self.member.fit_text(%s, y, %s, %s, %s%s)" % (
                         x_view, w_view, "fit_keys" if kw_args else "List[String]()",
-                        "fit_values" if kw_args else "List[SchemaValue]()")])
+                        "fit_values" if kw_args else "List[SchemaValue]()",
+                        ", outputs" if text_outputs(m) else "")])
         if kw_args:
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
                     ["        self.member.fit(%s, %s, %s, %s, fit_keys, fit_values)" % (x_view, y_view, w_view, classes)])
@@ -1231,11 +1243,12 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         # overload's count, kept for the fit overload's argument shape, is written unnamed, `_classes`; it was named
         # `classes` and never sent, which mojo_unused_parameters now fails)
         args = ["_classes: Int" if a == "classes: Int" else a for a in args]
-        kcall = ["return self.member.score_keyworded(%s, %s, %s, %s, fit_keys, fit_values)" % (
-            op, x_view, "y" if labels == TEXT else y_view, w_view)]
+        several = ", outputs" if labels == TEXT and text_outputs(m) else ""
+        kcall = ["return self.member.score_keyworded(%s, %s, %s, %s, fit_keys, fit_values%s)" % (
+            op, x_view, "y" if labels == TEXT else y_view, w_view, several)]
         if labels == TEXT:
             block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
-                     "        return self.member.score_text(%s, %s, y, %s)" % (op, x_view, w_view)]
+                     "        return self.member.score_text(%s, %s, y, %s%s)" % (op, x_view, w_view, several)]
         else:
             block = ["    def %s(mut self, %s) raises -> Float64:" % (m["name"], ", ".join(args)), doc,
                      "        return self.member.score(%s, %s, %s, %s)" % (op, x_view, y_view, w_view)]
@@ -1329,7 +1342,7 @@ def method_names(m):
     inputs = {i["name"] for i in m["inputs"]}
     taken = {"x", "rows", "cols", "fit_keys", "fit_values"}
     if "y" in inputs:
-        taken |= {"y", "targets", "classes"}
+        taken |= {"y", "targets", "classes", "outputs"}
     if "sample_weight" in inputs:
         taken.add("sample_weight")
     if "exog" in inputs:

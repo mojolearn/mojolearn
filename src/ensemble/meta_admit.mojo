@@ -1012,8 +1012,8 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     """A MULTI-OUTPUT classifier fit's labels (MultiOutputClassifier: the Python door encodes each output's column
     on its own): THE ONE column encode, core/member_labels.mojo `member_labels_encode_columns` (lane labels-2d: this
     body was its first copy; the k-NN classifiers' labelled fit runs the same one), each output's labels and class
-    count kept, the rows x outputs codes the member reads. TEXT labels are one column (the C ABI's TEXT y): refused in
-    words for several outputs. Once per fit; the outputs encoded across the host's cores."""
+    count kept, the rows x outputs codes the member reads. Once per fit; the outputs encoded across the host's
+    cores."""
     var outputs = y.cols
     var rows = y.rows
     if outputs < 2:

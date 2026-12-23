@@ -204,6 +204,23 @@ def test_y_only_fit_of_labels_in_each_form():
     assert "LE.fit: a method without X" not in text
 
 
+def test_text_labels_of_a_fit_and_a_score_take_the_outputs_of_a_row():
+    # lane w728: the labels of several outputs, `outputs` a row; numeric labels keep their form
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": True}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"])
+    score = method("score", "SCORE", "scalar", inputs=[x_input(), y], positional=["X", "y"])
+    text = render(manifest([estimator("C", role="classifier", methods=[fit, score])]))[OUT]
+    assert ("    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises:"
+            in text)
+    assert ('        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), '
+            'List[SchemaValue](), outputs)') in text
+    assert ("    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises "
+            "-> Float64:") in text
+    assert ('        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), '
+            'outputs)') in text
+    assert "    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:" in text
+
+
 def test_xless_fit_without_a_result_object_is_written():
     # audit mojo-fit-result: every X-less fit (VAR, ExponentialSmoothing, MixedLM, MCMC.run, ...) is the one Member fit
     # with no data and its keywords; it was LEFT "a method without X" (the lane wrote the X-less form for STL only)

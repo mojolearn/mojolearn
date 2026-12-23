@@ -262,6 +262,10 @@ def _direct_word_check(word: Int, what: String) raises:
 comptime _TEXT_CODE = 5
 comptime _TEXT_DESCRIBED = ADMIT_LAYOUT_STRIDED | _TEXT_CODE
 comptime _TEXT_DESCRIBED_MASK = ADMIT_LAYOUT_STRIDED | 255
+#: set by the lowering in the word of a FUNCTION's described TEXT array of rank 2: its extents are rows x columns of
+#: texts. A plain TEXT array of rank 2 is [values, bytes] (capi header), and once lowered the two would look alike
+#: (the caller's-matrix bit of a member's y, core/member_present.mojo MEMBER_Y_MATRIX)
+comptime LOWERED_TEXT_MATRIX = 4096
 
 
 def _text_lowered(desc: Int, what: String, check: Bool) raises -> Int:
@@ -324,10 +328,11 @@ struct DLPackLowered(Movable):
 
 
 def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
-                       check_text: Bool = True) raises -> DLPackLowered:
+                       check_text: Bool = True, mark_matrix: Bool = False) raises -> DLPackLowered:
     """The array block of one C call (n entries: data addresses, int64 ranks, shape addresses, int64 dtype words; `keys`
     the names or 0) with every DLPack entry lowered (module note: THE DIRECT FORM), and every described TEXT entry
-    (`_text_lowered`; `check_text` False for a sizing ask). A caller's own device record
+    (`_text_lowered`; `check_text` False for a sizing ask; `mark_matrix`, a function's call: rank 2 sets
+    LOWERED_TEXT_MATRIX). A caller's own device record
     (MOJOLEARN_LAYOUT_DEVICE without MOJOLEARN_LAYOUT_DLPACK) is refused in words: a device array is given as its DLPack
     tensor, one public way. Two compares per entry for a block with none; refusals name the array."""
     var low = DLPackLowered(arrays, ranks, shapes, dtypes)
@@ -365,8 +370,9 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
         if word >= 0 and (word & _TEXT_DESCRIBED_MASK) == _TEXT_DESCRIBED:
             var texts = low.ptr_copy[i]
             low.ptr_copy[i] = _text_lowered(texts, _c_name(keys, i), check_text)
-            low.dtype_copy[i] = Int64(word & ~ADMIT_LAYOUT_STRIDED)
             low.rank_copy[i] = _I64P(unsafe_from_address=texts)[2]
+            low.dtype_copy[i] = Int64((word & ~ADMIT_LAYOUT_STRIDED)
+                                      | (LOWERED_TEXT_MATRIX if mark_matrix and low.rank_copy[i] == 2 else 0))
             low.shape_copy[i] = texts + 6 * 8  # the caller's descriptor's extents, borrowed as its data is
             continue
         if word < 0 or (word & DLPACK_LAYOUT_DLPACK) == 0:

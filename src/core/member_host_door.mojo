@@ -434,7 +434,9 @@ def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> Me
     a column-major matrix of several columns is reordered ONCE into `held` in its own dtype (core/member_convert.mojo,
     row tasks; a dtype the converter does not write is refused in words, as `member_host_cast` refuses it). A sparse view
     passes through. The member then takes or refuses the dtype in its own words (split / TargetEncoder y, Pelt's signal,
-    ProphetForecaster's t, the survival kinds). Once per call of an opted-in state; nothing for any other state."""
+    ProphetForecaster's t, the survival kinds). A column-major matrix of TEXTS keeps its bit: its values have no one
+    width to reorder by, and the reader of several text columns (a splitter's y) reads them by the layout. Once per call
+    of an opted-in state; nothing for any other state."""
     if (view.dtype & MEMBER_LAYOUT_SPARSE) != 0 or (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) == 0:
         return view
     var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
@@ -442,6 +444,8 @@ def member_host_as_given(view: MemberMatrix, mut held: List[UInt8]) raises -> Me
     same.dtype = dtype
     if not view.given() or view.rows <= 1 or view.cols <= 1:
         return same
+    if dtype == MEMBER_LABELS_TEXT:
+        return view
     held = List[UInt8](unsafe_uninit_length=view.rows * view.cols * _reorder_bytes(dtype))
     return _reorder_once(view, dtype, Int(held.unsafe_ptr()))
 

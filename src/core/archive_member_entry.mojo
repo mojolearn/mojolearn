@@ -26,13 +26,13 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
 `mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
   served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
     tsvd-1, kernel-ridge-1, nystroem-1, rbf-sampler-1, randomforest-1 (+ groves), extratrees-1 (+ groves),
-    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-1, and (lane
+    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-2, and (lane
     AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo), and (lane
     lack-a2) gbdt-1 (core/archive_member_gbdt.mojo: GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq;
     the two scikit-learn adapters refuse save in the Python package's words), arima-1 / arima-2, gp-1,
     mojolearn.gpc.v1 (lane lack-a2) and holtwinters-1 (lane lack-a3, core/archive_member_forecast.mojo: the
     component file, no endog, no refit) and hdbscan-2 (lane lack-a3, core/archive_member_cluster.mojo: the owned
-    state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
+    state's read and write, no fit); ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
   and (lane onnx-port) "onnx" (load only, core/onnx_ml_import.mojo): an ONNX-ML model of one TreeEnsemble* /
@@ -182,9 +182,7 @@ def archive_class_format(name: String) -> String:
     if name == "SpectralClustering":
         return String("mojolearn-spectral-1")
     if name == "NearestNeighbors" or name == "KNeighborsClassifier" or name == "KNeighborsRegressor":
-        return String("mojolearn-knn-1")
-    # (w520-s2: RadiusNeighbors, merged into NearestNeighbors (plan P10), saves no mojolearn-radius-1 any more; the
-    # reader still takes such a file as a NearestNeighbors)
+        return String("mojolearn-knn-2")
     if name == "IVFIndex":
         return String("mojolearn-ivf-flat-1")  # lane lack-b2
     if name == "IVFPQIndex":

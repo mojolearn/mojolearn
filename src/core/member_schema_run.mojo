@@ -500,8 +500,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             return SchemaAttributeRead(_code_fit_classes(k), MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
-            # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`
-            return _text_read(record.labels[0].text_bytes())
+            # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`. A multi-output fit's
+            # are every output's classes in turn, as its numeric ones below
+            var shown = record.labels[0].text_bytes()
+            for j in range(1, len(record.labels)):  # small-loop(the other outputs)
+                shown.extend(record.labels[j].text_bytes())
+            return _text_read(shown^)
         if len(record.labels) > 1:
             # audit labels-2d D5: a MULTI-OUTPUT fit's whole classes_ is every output's classes in turn (the columns of
             # its predict_proba, sum k_j), never output 0's alone; each output's by item (`schema_attribute_item`,
@@ -1027,7 +1031,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
             var per = _code_fit_output_counts(plan, state, e)
             return SchemaAttributeRead(_code_fit_classes(per[item]), MEMBER_I64)
         if len(record.labels) > 1:
-            # lane labels-2d: output `item`'s classes of a multi-output fit (numeric: TEXT labels are one column)
+            # lane labels-2d: output `item`'s classes of a multi-output fit; TEXT classes as their NUL-ended values
+            if record.labels[item].is_text():
+                return _text_read(record.labels[item].text_bytes())
             return SchemaAttributeRead(record.labels[item].words.copy(), record.labels[item].dtype)
         return _text_read(record.labels[0].text_item(item))  # one TEXT class, NUL-ended (lane P3-W1B)
     if a.has_none_sentinel:

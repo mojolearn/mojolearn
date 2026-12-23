@@ -1868,7 +1868,8 @@ def _is_text_labels(y):
     kind; a one-dimensional array of numpy's OBJECT dtype (an ndarray, a pandas object Series) whatever its values
     (adapters-a-owed: a value that is no str travels as MOJOLEARN_TEXT_MIXED and the core refuses it in np.unique's
     words; was: its first value decided, and an object array starting with a number met `_describe`'s own TypeError);
-    another object dtype (a pandas Categorical) by its first value. Types are read with type(), never isinstance(),
+    a two-dimensional one (the labels of several outputs) by its first value, as scikit-learn's type_of_target reads
+    it; another object dtype (a pandas Categorical) by its first value. Types are read with type(), never isinstance(),
     which reads a caller's `__class__` hook (audit cxb)."""
     dtype = getattr(y, "dtype", None)
     kind = getattr(dtype, "kind", None)
@@ -1876,7 +1877,8 @@ def _is_text_labels(y):
         return True
     if kind == "O":
         if _np is not None and issubclass(type(dtype), _np.dtype):
-            return getattr(y, "ndim", 1) == 1
+            ndim = getattr(y, "ndim", 1)
+            return ndim == 1 or (ndim == 2 and y.size > 0 and issubclass(type(y.flat[0]), str))
         return issubclass(type(next(iter(y), None)), str)  # (indexed by label: iterate, never y[0])
     return False
 
@@ -1890,16 +1892,22 @@ def _fixed_text_in(arr, what):
     """A NumPy array of fixed-width texts (dtype kind U or S) as the core's TEXT elements, by one core call over its own
     cells (mojolearn_text_values: the encode, the padding, a NUL inside a value and text that is no UTF-8 are the core's;
     lane w711: was one Python str per value, their join and its encode). A 2-D array goes as its rows x cols values in
-    C order, rank 2 (a recurrent classifier's one label a step). The buffer is not zeroed first."""
+    C order, rank 2 (the labels of several outputs, a recurrent classifier's one label a step), DESCRIBED as `_text_in`'s
+    is: a plain TEXT array of rank 2 is [values, bytes] to a function. The buffer is not zeroed first."""
     flat = arr.reshape(-1)  # (row by row; a copy only for an array that is not C order)
     n, held = int(flat.shape[0]), []
     buf = _np.empty(n * (int(flat.dtype.itemsize) + 1), dtype=_np.uint8)
     address = buf.__array_interface__["data"][0]
-    rc = _text_values(ctypes.addressof(_fixed_piece(flat, 0, held)), what.encode("utf-8"), address, buf.nbytes, None)
+    d = _Strided() if arr.ndim == 2 else None
+    written = c_int64(0)
+    rc = _text_values(ctypes.addressof(_fixed_piece(flat, 0, held)), what.encode("utf-8"), address, buf.nbytes,
+                      None if d is None else ctypes.byref(written))
     if rc:
         _raise("mojolearn_text_values", rc)
-    if arr.ndim == 2:
-        return _In(address, int(arr.shape[0]), int(arr.shape[1]), DTYPE_TEXT, buf, True, 2)
+    if d is not None:
+        d.data, d.dtype, d.count = address, DTYPE_TEXT, written.value
+        d.rank, d.extents[0], d.extents[1] = 2, int(arr.shape[0]), int(arr.shape[1])
+        return _In(ctypes.addressof(d), int(arr.shape[0]), int(arr.shape[1]), LAYOUT_STRIDED | DTYPE_TEXT, (d, buf), True, 2)
     return _In(address, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
@@ -1950,6 +1958,17 @@ def _is_text_in(found):
     return found.dtype & 255 == DTYPE_TEXT
 
 
+def _frame_texts(y):
+    """A pandas DataFrame of text columns (the labels of several outputs) as the one object array pandas lays it out as,
+    or None for anything else."""
+    if (_library_of(type(y)) or "").startswith("pandas") and getattr(y, "ndim", 0) == 2 and not all(
+            _pandas_numeric(dtype) for dtype in y.dtypes):
+        arr = y.to_numpy(dtype=object)
+        if _is_text_labels(arr):
+            return arr
+    return None
+
+
 def _y_in(y, what="y"):
     """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
     function's label array, `_function_array`): text labels as one TEXT buffer (`_text_in`), any other array its
@@ -1998,6 +2017,9 @@ def _y_in(y, what="y"):
         return _laid_in(y, arr, "y")
     if _is_text_labels(y):
         return _text_in(y, what=what)
+    arr = _frame_texts(y)
+    if arr is not None:
+        return _text_in(arr, what=what)
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
@@ -7173,8 +7195,9 @@ class _Estimator:
             return _NO_IN
         found = _y_in(y)
         if (_is_text_in(found) and slot.op in (OP_FIT, OP_PARTIAL_FIT)
-                and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
-            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
+                and (getattr(getattr(y, "dtype", None), "kind", None) == "O" or hasattr(y, "dtypes"))):
+            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column or a
+            # DataFrame of them) say so
             # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
             # it. A list or a '<U' / '<S' array is a fixed-width text array, as np.asarray lays it out. Fits only
             found.dtype |= TEXT_OBJECTS
@@ -7984,7 +8007,11 @@ class _Estimator:
                 return None
             if kind in (_W["PRESENT_LIST"], _W["PRESENT_OPTIONAL"]):
                 n = form[2]
-                return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+                items = [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+                if code == DTYPE_TEXT and form[3] < 0 and _np is not None:
+                    # classes_ of a fit on several outputs of object labels (word 3 is -1): each output's as objects
+                    return [_np.asarray(item, dtype=object) for item in items]
+                return items
             if kind == _W["PRESENT_TEXTS"] and form[3] != TEXT_FIXED and _np is not None:
                 # lane w14-core item 1: the core's TEXT form word (word 3): classes_ of a fit on object labels is objects
                 return _np.asarray(self._read_present(h, key, -1, kind, ext, code), dtype=object)
@@ -8699,17 +8726,13 @@ def _function_array(a, key):
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
         if _is_text_in(found):
-            # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
-            # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
-            # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as
-            # [values, bytes] or as the labels' [values, 1]: its first `rows` values only, or a refusal of the bytes. Now
-            # an (n, 1) column goes as its n values; any other 2-D array of str is refused here, in words, as R refuses
-            # a character matrix ("a text array argument is a vector"): no function takes a matrix of str (resample's
-            # text item is one column of values, digest's text value one list). One compare per text array.
+            # lane w675 (item 4): one list of str is rank 1; an (n, 1) column goes as its n values. A matrix of str goes
+            # as its rows x cols DESCRIBED texts: the core takes it as the labels of several outputs (cross_val_predict's
+            # y, train_test_split's stratify) and refuses it, in words, for every array of one axis of texts
             if found.ndim == 2 and found.cols != 1:
-                raise ValueError("%s: a text array is one list of str (one axis of values); a %d x %d array of str is "
-                                 "not taken: give its values as a.ravel() or one list of str per column"
-                                 % (key, found.rows, found.cols))
+                return found, 2, (found.rows, found.cols)
+            if found.ndim == 2:
+                _descriptor(found).rank = 1  # (the descriptor this call made: its rank is the array's)
             return found, 1, (found.rows,)
         d = _descriptor(found)
         return found, d.rank, tuple(d.extents[:d.rank])
@@ -8722,6 +8745,9 @@ def _function_array(a, key):
     found = _arrow_in(a, key)
     if found is not None:
         return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
+    texts = None if type(a) is _NDARRAY else _frame_texts(a)
+    if texts is not None:
+        return _function_array(texts, key)  # a DataFrame of text columns: its one array of texts, once
     found = _array_in(a, key)
     if found.dtype & LAYOUT_DLPACK:
         # lane w691 (ABI 17): a DLPack tensor in the direct form: rank 0 and no shape (the tensor states them; the

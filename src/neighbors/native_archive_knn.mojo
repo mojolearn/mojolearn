@@ -24,7 +24,7 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     targets, and a classifier's class counts, which must name its class table.
     blocks: index, y_cols (-1 for kind 0), then (kind 1) the class table;
     ints: the six meta words, then (kind 1) the per-output class counts;
-    reals: p, then (kind 0) the radius when saved."""
+    reals: p, then (kind 0) the radius."""
     var plan = NativeArchivePlan()
     var meta = archive_count(members, "meta", "<i8", 6, True)
     var parameter = archive_count(members, "p", "<f8", 1, True)
@@ -69,14 +69,12 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     plan.reals = [p]
     plan.blocks = [index, -1]
     if kind == 0:
-        # w520-s2: NearestNeighbors' radius (radius_neighbors' default), reals[1] when the file holds it (files of
-        # before have none: the loaded model keeps the constructor's default)
-        if archive_has(members, "radius"):
-            var saved_radius = archive_count(members, "radius", "<f8", 1)
-            var r = archive_f64(members[saved_radius], 0)
-            if not isfinite(r) or not (r > 0.0):
-                raise Error("saved NearestNeighbors radius must be positive and finite")
-            plan.reals.append(r)
+        # w520-s2: NearestNeighbors' radius (radius_neighbors' default), reals[1]
+        var saved_radius = archive_count(members, "radius", "<f8", 1)
+        var r = archive_f64(members[saved_radius], 0)
+        if not isfinite(r) or not (r > 0.0):
+            raise Error("saved NearestNeighbors radius must be positive and finite")
+        plan.reals.append(r)
         return plan^
     var outputs = plan.ints[5]
     if outputs < 1:

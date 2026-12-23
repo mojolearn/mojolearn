@@ -148,7 +148,9 @@ body (`cpp/cmake/mojolearn_target.cmake`).
   back and lists them in `classes_()`. It takes text labels too (`std::vector<std::string>`, or a
   `mojolearn::TextLabels` you pack once and reuse): `classes_text()` lists the classes in Python's order (sorted by
   code point), `predict_text(X)` returns the predicted texts, `score(X, texts)` scores against texts, and `predict(X)`
-  returns each row's class index into `classes_text()`.
+  returns each row's class index into `classes_text()`. The text labels of several outputs are
+  `mojolearn::TextLabels::matrix(labels, rows, outputs)`, row by row, and `predict_text(X)` answers a
+  `mojolearn::LabelMatrix`: the texts in that order, with `rows()`, `cols()` and `(i, j)`.
 - **Saving.** `model.save_model("model.bin")` writes the same model file Python's `save` writes (Python loads it, and a file
   Python saved loads here): `auto km = mojolearn::load<mojolearn::KMeans>("model.bin")`, or
   `mojolearn::load("model.bin")` for an `Estimator` of the file's own class; `save_bytes()` / `load_bytes` keep it in

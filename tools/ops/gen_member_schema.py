@@ -11309,13 +11309,16 @@ def lane_expect_oracles(ex):
     Lane w695b: a named oracle of a TEXT field states its exact text in place of values ({"name", "text": a string},
     core VERIFY_EXPECT_TEXT: HFConfig.get's JSON text, which no numeric read reaches). Lane w719: a named oracle may
     state its field's extents alone ({"name", "shape": [extents]}, core VERIFY_EXPECT_SHAPE): what the definition
-    fixes of an answer whose values are drawn (the rows a ShuffleSplit tests: how many, never which)."""
+    fixes of an answer whose values are drawn (the rows a ShuffleSplit tests: how many, never which). A named oracle of
+    a TEXT field of several values states them with a newline after each ({"name", "contains": a string}, core
+    VERIFY_EXPECT_CONTAINS, which reads the field's NULs as newlines: a predict of text labels); "text" reads the first
+    value only."""
     oracles = ex if isinstance(ex, list) else [ex]
     if not oracles:
         return None
     out = []
     for o in oracles:
-        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape"}:
+        if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
             return None
@@ -11323,6 +11326,11 @@ def lane_expect_oracles(ex):
             if set(o) != {"name", "text"} or not isinstance(o["text"], str):
                 return None
             out.append({"name": o["name"], "text": o["text"]})
+            continue
+        if "contains" in o:
+            if set(o) != {"name", "contains"} or not isinstance(o["contains"], str) or not o["contains"]:
+                return None
+            out.append({"name": o["name"], "contains": o["contains"]})
             continue
         if "shape" in o:
             if (set(o) != {"name", "shape"} or not isinstance(o["shape"], list)
@@ -11544,7 +11552,8 @@ def check_verify_lanes(estimators, functions=()):
             if oracles is None:
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
                            "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
-                           "{\"name\", \"text\": a TEXT field's exact text}, or a nonempty list of them")
+                           "{\"name\", \"text\": a TEXT field's exact text}, or {\"name\", \"contains\": a TEXT field's "
+                           "values, a newline after each}, or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

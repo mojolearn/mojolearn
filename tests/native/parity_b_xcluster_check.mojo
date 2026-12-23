@@ -57,9 +57,10 @@ from std.math import isfinite, nan
 from checks.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
-from mojo_api.capi_extern import SCHEMA_VALUE_NONE
+from std.memory import bitcast
+from mojo_api.capi_extern import SCHEMA_VALUE_NONE, CAPI_DTYPE_TEXT, MEMBER_F32
 from native.parity_b_common import (
-    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y_rows_refusal, pb_fit_y2, pb_fit_predict, pb_fit_transform, pb_call, pb_attr,
+    Kw, Failures, pb_new, pb_new0, pb_free, pb_fit, pb_fit_y_rows_refusal, pb_fit_y2, pb_fit_y2_as, pb_fit_predict, pb_fit_transform, pb_call, pb_attr,
     pb_param, pb_made_fit_refusal, f64s, det, fl, same_values, all_close, has_words, shown, normals,
 )
 
@@ -539,6 +540,22 @@ def check_harmony_covariates() raises:
         pb_fit_y2(h, z, 600, 8, two, 2)
         require(len(pb_attr(h, String("embedding_"))) == 4800, "embedding_ is not 600 x 8")
         require(len(pb_attr(h, String("R_"))) == 6000, "R_ is not 600 x 10")
+        # the same two covariates column by column (R's, Julia's and MATLAB's matrices), as float32 and as texts whose
+        # code-point order is the numbers' ("0" .. "3"): the same codes, so the same embedding
+        var want = pb_attr(h, String("embedding_"))
+        var numbers = List[UInt8](capacity=4800)
+        var texts = List[UInt8](capacity=2400)
+        for c in range(2):  # small-loop(two covariates)
+            for i in range(600):  # small-loop(600 rows)
+                var bits = bitcast[DType.uint32](two[i * 2 + c])
+                for k in range(4):  # small-loop(one little-endian float32)
+                    numbers.append(UInt8((bits >> UInt32(8 * k)) & UInt32(255)))
+                texts.append(UInt8(48 + Int(two[i * 2 + c])))
+                texts.append(UInt8(0))
+        pb_fit_y2_as(h, z, 600, 8, numbers, 2, MEMBER_F32 | 256)
+        require(same_values(pb_attr(h, String("embedding_")), want), "a column-major batch of numbers differs")
+        pb_fit_y2_as(h, z, 600, 8, texts, 2, CAPI_DTYPE_TEXT | 256)
+        require(same_values(pb_attr(h, String("embedding_")), want), "a column-major batch of texts differs")
     finally:
         pb_free(h)
 

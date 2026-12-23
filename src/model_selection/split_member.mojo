@@ -98,7 +98,7 @@ from core.member_store import MemberStore
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
-from core.member_labels import MEMBER_LABELS_TEXT, member_labels_encode_text
+from core.member_labels import MEMBER_LABELS_TEXT, member_labels_encode_text, member_labels_encode_text_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SPLIT_LEAST
 from core.member_schema_text import schema_float_repr, schema_repr_text, schema_parse_int
 from core.member_schema_types import (
@@ -816,8 +816,9 @@ def _y_at(y: MemberMatrix, i: Int) -> Float64:
 
 
 def _y_kind(y: MemberMatrix, name: String) raises:
+    # (several columns of TEXT may be column-major: core/member_host_door.mojo `member_host_as_given` keeps that bit)
     if (y.dtype != MEMBER_F32 and y.dtype != MEMBER_F64 and y.dtype != MEMBER_I32 and y.dtype != MEMBER_I64
-            and y.dtype != MEMBER_LABELS_TEXT):
+            and (y.dtype & 255) != MEMBER_LABELS_TEXT):
         raise Error("TypeError: mojolearn core C API: " + name + ".split reads y as float32, float64, int32, int64 or"
                     + " TEXT labels, got dtype " + String(y.dtype))
     _dense(y, "y")
@@ -827,7 +828,7 @@ def _multi_output_refusal(y: MemberMatrix) raises:
     """`_strat_multi_output_refusal` (bindings/msel_split_door.mojo:1161-1204): scikit-learn's type_of_target of a 2-D
     numeric y of several columns (TEXT labels: 'multiclass-multioutput', the door's rule for str items). Refusal path
     only."""
-    if y.dtype == MEMBER_LABELS_TEXT:
+    if (y.dtype & 255) == MEMBER_LABELS_TEXT:
         raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got 'multiclass-multioutput' "
                     + "instead.")
     var integral = True
@@ -865,16 +866,19 @@ def _y_codes(y: MemberMatrix, n: Int) raises -> MselTargetCodes:
     return msel_target_codes_run(0, n, y.data, given)
 
 
-def _joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
+def split_joined_codes(y: MemberMatrix, name: String) raises -> MselTargetCodes:
     """StratifiedShuffleSplit's labels of a 2-D y (scikit-learn 1.9: each row's values' str joined by one space, then
     np.unique: `_strat_joined_rows` and `msel_joined_row_codes`): NumPy's str of an int is its decimal, of a float64
     Python's repr; a float32's is NumPy's float32 str, printed here only for whole values below 2**24 (where it is the
-    float64 repr: c_pending otherwise). The rows' texts are built across the host's workers."""
+    float64 repr: c_pending otherwise). The rows' texts are built across the host's workers. TEXT labels (either layout)
+    are their own str (core/member_labels.mojo `member_labels_encode_text_rows`). train_test_split(stratify=) of a 2-D
+    array reads this body too (model_selection/msel_fn_entry.mojo)."""
     var n = y.rows
     var cols = y.cols
-    if y.dtype == MEMBER_LABELS_TEXT:
-        raise Error("NotImplementedError: mojolearn core C API: " + name + " takes TEXT labels as one column (the C "
-                    + "call's TEXT y is y_rows labels x 1); a 2-D TEXT y is not supported yet, so pass one column")
+    if (y.dtype & 255) == MEMBER_LABELS_TEXT:
+        var out = MselTargetCodes()
+        out.m = member_labels_encode_text_rows(y, out.codes)
+        return out^
     var rows_text = List[String](length=n, fill=String(""))
     var at = Int(rows_text.unsafe_ptr())
     var data = y.data
@@ -1007,7 +1011,7 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     var classes = 0
     if y_used:
         if kind == MSEL_SPEC_STRATIFIED_SHUFFLE and y.cols > 1:
-            coded = _joined_codes(y, name)
+            coded = split_joined_codes(y, name)
         else:
             if y.cols > 1:
                 raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got a 2-D y of "

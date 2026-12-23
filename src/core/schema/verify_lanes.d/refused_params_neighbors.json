@@ -58,5 +58,17 @@
    "expect": {"values": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0], "atol": 0},
    "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false, "roundtrip": true,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "shape": [4, 2], "data": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
+  {"lane": "identity.outputs-text-labels.knn", "old_case": "lane w728: KNeighborsClassifier fitted on two outputs of text labels, through the model file", "profile": "identity",
+   "note": "KNeighborsClassifier(n_neighbors=1) fitted on x = 0, 1, 2, 3 with two outputs of text labels, row by row (b, U+00E9), (a, b), (B, z), (b, b). By code point output 0's classes are B (U+0042), a (U+0061), b (U+0062) and output 1's are b, z (U+007A), U+00E9: the label b is class 2 of output 0 and class 0 of output 1. Each row is its own nearest neighbour, so predict(X) is y: 4 x 2 labels, row by row. roundtrip: the loaded state's classes_ and predictions are the fitted one's. Fault arms: w728-outputs-text-one-class, w728-outputs-text-first-table.",
+   "expect": [{"name": "predict", "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n"}, {"name": "predict", "shape": [4, 2]}],
+   "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 1}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
+  {"lane": "identity.outputs-text-labels.tree", "old_case": "lane w728: DecisionTreeClassifier fitted on two outputs of text labels, through the model file", "profile": "identity",
+   "note": "DecisionTreeClassifier() on identity.outputs-text-labels.knn's rows and labels: the x are distinct and the depth is free, so the tree grows until every leaf is pure in both outputs and predict(X) is y: 4 x 2 labels, row by row. roundtrip: through the forest file. Fault arms: w728-outputs-text-one-class, w728-outputs-text-first-table.",
+   "expect": [{"name": "predict", "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n"}, {"name": "predict", "shape": [4, 2]}],
+   "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]}
  ]}

@@ -69,7 +69,8 @@ Exactly one form word per call; `on` (default `"$self"`) names the state; `as` n
 Arrays: an array the method's manifest entry declares in `"arrays"` goes into the call's ARRAY BLOCK under its key; `X`,
 `y` and `sample_weight` of its `"inputs"` go to the x / y / weights descriptors (the normalized record says which:
 `"to": "block" | "x" | "y" | "weights"`). X of rank 1 is n x 1, rank 2 rows x cols, rank 3 (n, t, f) n x t*f with
-`MOJOLEARN_X_STEPS(t)`; a TEXT array is its n texts back to back, each NUL-ended (rows n, cols 1). A fit whose `y`
+`MOJOLEARN_X_STEPS(t)`; a TEXT array is its n texts back to back, each NUL-ended (rows n, cols 1; a TEXT `y` of shape
+[n, k] its n x k texts row by row, rows n, cols k). A fit whose `y`
 input is class codes gets `classes` = -1 (MOJOLEARN_CLASSES_LABELS: the core encodes the caller's labels) unless the
 call states `classes`. Every input array stays alive until the case ends (the header's BORROWED INPUTS rule).
 

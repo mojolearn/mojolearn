@@ -2143,6 +2143,21 @@ def test_text_labels_go_as_one_text_buffer_with_its_byte_count():
     assert "dtype=TEXT" in line(last_call(), "array y") and "bytes=14" in line(last_call(), "array y")
 
 
+def test_text_labels_of_several_outputs_go_row_by_row_with_their_extents():
+    rows = [["b", "x"], ["a", "yy"], ["b", ""]]
+    objects = np.array(rows, dtype=object)
+    for y in (rows, tuple(map(tuple, rows)), np.array(rows), np.asfortranarray(np.array(rows)), objects, objects.T.copy().T):
+        found = rt._y_in(y)
+        assert rt._is_text_in(found) and (found.ndim, found.rows, found.cols) == (2, 3, 2), y
+    assert rt._y_in(objects).keep[1] == b"b\0x\0a\0yy\0b\0\0"
+    assert not rt._is_text_labels(np.array([[1, 2]], dtype=object))  # (numbers held as objects are no labels of text)
+    import pandas as pd
+    found = rt._y_in(pd.DataFrame(rows, columns=["u", "v"]))
+    assert rt._is_text_in(found) and (found.rows, found.cols) == (3, 2) and found.keep[1] == b"b\0x\0a\0yy\0b\0\0"
+    ml.KNeighborsClassifier(n_neighbors=1).fit(_FX, [["a", "b"], ["c", "d"]] * 3)
+    assert "dtype=TEXT" in line(last_call(), "array y") and "rank=2 shape=6x2" in line(last_call(), "array y")
+
+
 def test_fixed_width_labels_are_encoded_by_the_core():
     # lane w711 (mojolearn_text_values): NumPy's '<U' and 'S' labels are given by their cells: the same bytes as a list
     # of the same texts, whatever the step, the order of the rows or the byte order; a NUL inside a value and bytes that
@@ -2154,8 +2169,11 @@ def test_fixed_width_labels_are_encoded_by_the_core():
     for y in (fixed, fixed[::-1][::-1], np.repeat(fixed, 2)[::2], fixed.astype(fixed.dtype.newbyteorder(">")),
               np.array([w.encode("utf-8") for w in words]), grid.T):
         found = rt._y_in(y)
-        assert found.dtype == rt.DTYPE_TEXT and bytes(found.keep[:len(want)]) == want, y
+        # (a matrix of texts is described, with its extents and its byte count)
+        held = found.keep[1] if y.ndim == 2 else found.keep
+        assert found.dtype & 255 == rt.DTYPE_TEXT and bytes(held[:len(want)]) == want, y
         assert (found.ndim, found.rows, found.cols) == ((2, 2, 2) if y.ndim == 2 else (1, 4, 1))
+        assert y.ndim == 1 or rt._descriptor(found).count == len(want)
     described = rt._y_in(words)
     assert described.keep[1] == want and rt._descriptor(described).count == len(want)
     with pytest.raises(ValueError, match=r"labels holds a text value with a NUL character \(value 1\)"):
@@ -2622,16 +2640,22 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
 def test_a_text_array_has_one_axis_of_values():
     # lane w675 (item 4): a function's TEXT array is one list of str, as every other language sends it (rank 1; the
     # header's rank 2 is [values, bytes], never a second axis): numpy's 1-D str array is digest's TEXT value; an (n, 1)
-    # column goes as its n values; any other 2-D array of str is refused in words, never sent as rank 2 (rows, cols)
+    # column goes as its n values; any other 2-D array of str as its rows x cols DESCRIBED texts, which the core takes as
+    # the labels of several outputs or refuses (src/capi/tests/function_conformance_model_selection.json)
     words = np.asarray(["a", "bb", ""])
     tree, items, whole = rt._digest_tree(words)
     assert tree is None and items is None and whole is words
     found, rank, shape = rt._function_array(words, "value")
     assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (3,)
-    found, rank, shape = rt._function_array(np.asarray([["a"], ["bb"]]), "value")
-    assert found.dtype == rt.DTYPE_TEXT and rank == 1 and shape == (2,)
-    with pytest.raises(ValueError, match="value: a text array is one list of str .* a 2 x 2 array of str is not taken"):
-        rt._function_array(np.asarray([["a", "b"], ["c", "d"]]), "value")
+    for column in (np.asarray([["a"], ["bb"]]), np.asarray([["a"], ["bb"]], dtype=object)):
+        found, rank, shape = rt._function_array(column, "value")
+        assert found.dtype & 255 == rt.DTYPE_TEXT and rank == 1 and shape == (2,)
+        assert rt._descriptor(found).rank == 1 and rt._descriptor(found).extents[0] == 2
+    for matrix in (np.asarray([["a", "b"], ["c", "d"]]), [["a", "b"], ["c", "d"]]):
+        found, rank, shape = rt._function_array(matrix, "y")
+        d = rt._descriptor(found)
+        assert found.dtype == rt.LAYOUT_STRIDED | rt.DTYPE_TEXT and rank == 2 and shape == (2, 2)
+        assert (d.rank, d.extents[0], d.extents[1], d.count) == (2, 2, 2, 8)
     with pytest.raises(ValueError, match=r"digest\(\): a 2-dimensional array of str is not hashed"):
         rt._digest_tree(np.asarray([["a", "b"], ["c", "d"]]))
 

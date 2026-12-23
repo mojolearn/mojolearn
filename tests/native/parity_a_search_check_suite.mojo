@@ -74,6 +74,9 @@ fields train, train_ends, test, test_ends; n_splits).
        fits; predict_proba is (12, 3) and each row sums to 1
     21 fitadm7 `test_stacking_unknown_stack_method_is_the_doors_words`: StackingClassifier(stack_method='bogus'):
        "stack_method must be auto, predict_proba, decision_function or predict"
+    22 lane w728a, a matrix of texts given to a function: train_test_split(stratify=) of two columns makes each distinct
+       row one class (scikit-learn's StratifiedShuffleSplit joins a row's str by a space); cross_val_predict of a
+       k-NN classifier of two text outputs answers the labels; check_cv of a y of two columns is KFold
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
@@ -94,7 +97,7 @@ from mojo_api.capi_extern import (
     MEMBER_CLASSES_GIVEN, SCHEMA_VALUE_NONE,
 )
 
-comptime PARITY_SEARCH_CASES = 22
+comptime PARITY_SEARCH_CASES = 23
 
 
 def _x(n: Int) -> List[Float32]:
@@ -1050,6 +1053,63 @@ def _stack_method() raises:
     _ = lr.handle
 
 
+def _joined_rows_split(stratify: FunctionArray, what: String) raises:
+    """train_test_split of rows 0 .. 3 in halves, rows 0 and 1 one class of `stratify` and rows 2 and 3 another: each
+    side holds one of each."""
+    var keys: List[String] = ["test_size", "random_state"]
+    var values = List[SchemaValue]()
+    values.append(named_int(2))
+    values.append(named_int(0))
+    var ak: List[String] = ["arrays", "stratify"]
+    var arrays = List[FunctionArray]()
+    var ids: List[Float64] = [0.0, 1.0, 2.0, 3.0]
+    arrays.append(FunctionArray.f64(ids^, 4, 0))
+    arrays.append(stratify.copy())
+    var got = call(String("model_selection.train_test_split"), keys, values, ak, arrays)
+    var sides: List[String] = ["arrays_train_0", "arrays_test_0"]
+    for s in range(2):  # small-loop(the two sides)
+        var rows = got.get(sides[s])
+        require(len(rows) == 2 and (rows[0] < 2.0) != (rows[1] < 2.0), what + ": " + sides[s]
+                + " does not hold one row of each class")
+
+
+def _text_matrices() raises:
+    # rows 0 and 1 join alike ("a b c"), rows 2 and 3 too ("a x"): coded by cell, or by the first column alone, a class
+    # of rows 0 and 1 has one row or none
+    var labels: List[String] = ["a", "b c", "a b", "c", "a", "x", "a", "x"]
+    _joined_rows_split(FunctionArray.text(labels, 2), String("stratify of two text columns"))
+    var numbers: List[Float64] = [1.0, 2.0, 1.0, 2.0, 1.0, 3.0, 1.0, 3.0]
+    _joined_rows_split(FunctionArray.f64(numbers^, 4, 2), String("stratify of two number columns"))
+    # KFold(2): each test row's nearest training row (0.1 apart, the others 10) has its own two labels
+    var x: List[Float32] = [0.0, 10.0, 0.1, 10.1]
+    var y: List[String] = ["b", "é", "a", "b", "b", "é", "a", "b"]
+    var knc = made(String("KNeighborsClassifier"), one_key("n_neighbors"), one_value(named_int(1)))
+    var keys: List[String] = ["estimator", "cv"]
+    var values = List[SchemaValue]()
+    values.append(knc.estimator_value())
+    values.append(named_int(2))
+    var ak: List[String] = ["X", "y"]
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.f32(x.copy(), 4, 1))
+    arrays.append(FunctionArray.text(y, 2))
+    var got = call(String("model_selection.cross_val_predict"), keys, values, ak, arrays).text(String("predictions"))
+    _ = knc.handle
+    require(len(got) == 8, "cross_val_predict of two text outputs: " + String(len(got)) + " labels, 8 expected")
+    for i in range(8):  # small-loop(the labels)
+        require(got[i] == y[i], "cross_val_predict of two text outputs: label " + String(i) + " is " + got[i])
+    # check_cv: a y of several columns is neither binary nor multiclass: KFold, whose split reads no y
+    var cv_keys: List[String] = ["cv", "classifier"]
+    var cv_values = List[SchemaValue]()
+    cv_values.append(named_int(2))
+    cv_values.append(named_bool(True))
+    var cv_arrays = List[FunctionArray]()
+    cv_arrays.append(FunctionArray.text(y, 2))
+    var made_cv = call(String("model_selection.check_cv"), cv_keys, cv_values, one_key("y"), cv_arrays)
+    var splitter = adopt_answered(made_cv.take_handle(String("cv"), 57))
+    var folds = _split_member(splitter, x, 4, 1)
+    require(len(folds[1]) == 2 and folds[1][0][0] == 0 and folds[1][0][1] == 1, "check_cv of two text columns: not KFold")
+
+
 def search_case(which: Int) raises:
     if which == 0:
         _stratified_multi()
@@ -1093,6 +1153,8 @@ def search_case(which: Int) raises:
         _group_counts()
     elif which == 20:
         _calibrated_search()
+    elif which == 22:
+        _text_matrices()
     else:
         _stack_method()
 

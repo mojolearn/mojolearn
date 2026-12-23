@@ -1320,13 +1320,14 @@ impl<'a> From<&'a PackedText> for View<'a> {
     /// A TEXT X (a text vectorizer's or a tokenizer's documents: x_dtype MOJOLEARN_DTYPE_TEXT, rows its value count,
     /// one column; the NUL-ended values back to back), borrowed. A method that takes no text X refuses it in words.
     fn from(t: &'a PackedText) -> View<'a> {
+        let (rank, rows, cols) = t.extents();
         View {
             data: t.described(),
-            rows: t.count as i64, // PackedText::new checked the count fits int64
-            cols: 1,
+            rows,
+            cols,
             dtype: TEXT_DESCRIBED,
             steps: 0,
-            matrix: false,
+            matrix: rank == 2,
             _borrow: PhantomData,
         }
     }
@@ -1365,7 +1366,7 @@ impl<'a, T: Element> From<&'a Matrix<T>> for View<'a> {
 pub enum Target<'a> {
     /// Numbers: a regressor's targets or a classifier's numeric labels.
     Numeric(View<'a>),
-    /// Text labels, one per row, packed once ([`PackedText::new`]).
+    /// Text labels packed once: one per row ([`PackedText::new`]) or one per row and output ([`PackedText::matrix`]).
     Text(&'a PackedText),
     /// Class codes 0 .. classes-1 and the class count.
     Codes {
@@ -1410,9 +1411,11 @@ impl<'a> From<&'a PackedText> for Target<'a> {
 pub struct PackedText {
     bytes: Vec<u8>,
     count: usize,
-    /// The words of the buffer's `mojolearn_strided` (the header's "DESCRIBED TEXTS": its address, TEXT, rank 1, its
-    /// byte count, its value count), passed where the texts go. The buffer is never changed after `new`, so its
-    /// address holds while this value lives, wherever the value itself is moved.
+    /// The values of one row: 1 (rank 1), or the outputs of [`PackedText::matrix`] (rank 2).
+    outputs: usize,
+    /// The words of the buffer's `mojolearn_strided` (the header's "DESCRIBED TEXTS": its address, TEXT, its rank, its
+    /// byte count, its value count or its rows and columns), passed where the texts go. The buffer is never changed
+    /// after it is made, so its address holds while this value lives, wherever the value itself is moved.
     desc: [i64; sys::MOJOLEARN_STRIDED_WORDS as usize],
 }
 
@@ -1421,28 +1424,35 @@ const TEXT_DESCRIBED: i64 = sys::MOJOLEARN_LAYOUT_STRIDED | sys::MOJOLEARN_DTYPE
 
 impl Clone for PackedText {
     fn clone(&self) -> PackedText {
-        PackedText::over(self.bytes.clone(), self.count) // (its own buffer's address, never this one's)
+        PackedText::over(self.bytes.clone(), self.count, self.outputs) // (its own buffer's address, never this one's)
     }
 }
 
 impl PartialEq for PackedText {
     fn eq(&self, other: &PackedText) -> bool {
-        self.count == other.count && self.bytes == other.bytes
+        self.count == other.count && self.outputs == other.outputs && self.bytes == other.bytes
     }
 }
 
 impl Eq for PackedText {}
 
 impl PackedText {
-    /// The packed buffer of `count` values with its description.
-    fn over(bytes: Vec<u8>, count: usize) -> PackedText {
+    /// The packed buffer of `count` values, `outputs` a row, with its description.
+    fn over(bytes: Vec<u8>, count: usize, outputs: usize) -> PackedText {
         let mut desc = [0i64; sys::MOJOLEARN_STRIDED_WORDS as usize];
         desc[0] = bytes.as_ptr() as usize as i64;
         desc[1] = sys::MOJOLEARN_DTYPE_TEXT;
-        desc[2] = 1;
+        desc[2] = if outputs > 1 { 2 } else { 1 };
         desc[5] = bytes.len() as i64;
-        desc[6] = count as i64; // `new` checked the count fits int64
-        PackedText { bytes, count, desc }
+        desc[6] = (count / outputs) as i64; // `new` checked the count fits int64
+        desc[7] = if outputs > 1 { outputs as i64 } else { 0 };
+        PackedText { bytes, count, outputs, desc }
+    }
+
+    /// The extents an array of these values has: rank 1, [count], or rank 2, [rows, outputs].
+    fn extents(&self) -> (i64, i64, i64) {
+        // (rank, rows, columns): `new` checked the count, which bounds both, fits int64
+        (self.desc[2], self.desc[6], self.outputs as i64)
     }
 
     /// The descriptor's address, given with the dtype word [`TEXT_DESCRIBED`] for as long as `self` is borrowed.
@@ -1468,10 +1478,24 @@ impl PackedText {
             bytes.extend_from_slice(v.as_ref().as_bytes());
             bytes.push(0);
         }
-        Ok(PackedText::over(bytes, values.len()))
+        Ok(PackedText::over(bytes, values.len(), 1))
     }
 
-    /// The number of values.
+    /// The text labels of SEVERAL OUTPUTS: `values` a row-major rows x `outputs` matrix of texts, packed as
+    /// [`PackedText::new`] packs one output's (scikit-learn's 2-D y of str; the core encodes each output's classes). A
+    /// length that is no rows x outputs is refused.
+    pub fn matrix<S: AsRef<str>>(values: &[S], rows: usize, outputs: usize) -> Result<PackedText> {
+        shape_check(values.len(), rows, outputs, "PackedText::matrix")?;
+        let packed = PackedText::new(values)?;
+        Ok(PackedText::over(packed.bytes, packed.count, outputs.max(1)))
+    }
+
+    /// The values of one row: 1, or the outputs given to [`PackedText::matrix`].
+    pub fn outputs(&self) -> usize {
+        self.outputs
+    }
+
+    /// The number of values (rows x outputs).
     pub fn len(&self) -> usize {
         self.count
     }
@@ -1597,17 +1621,24 @@ impl Labels {
 }
 
 /// Text labels a classifier fitted on text gives back: the LABELS the core wrote (ABI 14, lane adapters2;
-/// core-labels-out row 5: mojolearn_member_output_form answers them in a RESULT field), one per row. (Deleted: the class
+/// core-labels-out row 5: mojolearn_member_output_form answers them in a RESULT field), one per row, or one per row
+/// and output, row by row, of a fit on several outputs ([`TextLabels::outputs`]). (Deleted: the class
 /// indices and the classes_ this crate mapped them through.)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextLabels {
     labels: Vec<String>,
+    outputs: usize,
 }
 
 impl TextLabels {
-    /// The number of labels.
+    /// The number of labels (rows x outputs).
     pub fn len(&self) -> usize {
         self.labels.len()
+    }
+
+    /// The labels of one row: 1, or the outputs of a fit on several.
+    pub fn outputs(&self) -> usize {
+        self.outputs
     }
 
     /// True when there are none.
@@ -1615,7 +1646,7 @@ impl TextLabels {
         self.labels.is_empty()
     }
 
-    /// Label `row`, or None outside.
+    /// Label `row` (of several outputs: label row x outputs + output), or None outside.
     pub fn get(&self, row: usize) -> Option<&str> {
         self.labels.get(row).map(String::as_str)
     }
@@ -3565,13 +3596,14 @@ impl YArg {
         }
     }
 
-    /// A TEXT y (header "THE LABELS RULE": y_dtype MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, the packed buffer
-    /// borrowed as it is).
+    /// A TEXT y (header "THE LABELS RULE": y_dtype MOJOLEARN_DTYPE_TEXT, y_rows x y_cols its outputs, the packed
+    /// buffer borrowed as it is).
     fn text(t: &PackedText, classes: i64) -> Result<Self> {
+        let (_, rows, cols) = t.extents();
         Ok(YArg {
             data: t.described(),
-            rows: word(t.count, "y's rows")?,
-            cols: 1,
+            rows,
+            cols,
             dtype: TEXT_DESCRIBED,
             classes,
             matrix: false,
@@ -3734,10 +3766,11 @@ fn labels_of(result: i64) -> Result<Labels> {
     }
     let name = read.name_at(0);
     let none = || Error::adapter("RuntimeError", "mojolearn core answered a None labels field");
-    Ok(match read.entry_at(0).dtype {
+    let entry = read.entry_at(0);
+    Ok(match entry.dtype {
         sys::MOJOLEARN_DTYPE_TEXT => match read.field_at(0)? {
-            Some(FunctionOutput::Texts(t)) => Labels::Text(TextLabels { labels: t }),
-            Some(FunctionOutput::Text(t)) => Labels::Text(TextLabels { labels: vec![t] }),
+            Some(FunctionOutput::Texts(t)) => Labels::Text(TextLabels { labels: t, outputs: entry.outputs()? }),
+            Some(FunctionOutput::Text(t)) => Labels::Text(TextLabels { labels: vec![t], outputs: 1 }),
             _ => return Err(none()),
         },
         sys::MOJOLEARN_DTYPE_I64 => Labels::I64(read.field_as::<i64>(name)?.ok_or_else(none)?),
@@ -5388,8 +5421,9 @@ impl Estimator {
         // a CONTAINER attribute's form is PRESENT_RESULT with the TEXT dtype (ExtraTreesClassifier / GPC classes_ of a fit
         // on text, core/member_container_result.mojo), read as every TEXT attribute is, as Go's Model.attribute (was
         // copied as float64: "a TEXT attribute ... is copied as stored: pass dst_dtype -1 or MOJOLEARN_DTYPE_TEXT, not 1")
+        // (classes_ of a fit on several outputs: every output's in turn; `present` answers one list an output)
         if form[0] == sys::MOJOLEARN_PRESENT_TEXTS || form[5] == sys::MOJOLEARN_DTYPE_TEXT {
-            return Ok(Labels::Text(TextLabels { labels: result_texts(&self.attr_bytes(attribute, rows, cols)?)? }));
+            return Ok(Labels::Text(TextLabels { labels: result_texts(&self.attr_bytes(attribute, rows, cols)?)?, outputs: 1 }));
         }
         match form[5] {
             sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_I32 => {
@@ -7050,14 +7084,16 @@ impl<'a, T: Element> From<&'a Vec<T>> for ArrayRef<'a> {
 }
 
 /// (lane w669, task L2 (A)) A list of texts where an array goes (`SingleCellData::set`'s `data` or `categories`: a
-/// text column): the [`PackedText`]'s one buffer as a TEXT array of rank 1, [count] (capi/mojolearn_core.h "THE LABELS
+/// text column): the [`PackedText`]'s one buffer as a TEXT array of its extents (capi/mojolearn_core.h "THE LABELS
 /// RULE"), borrowed for the call; nothing is copied here (the packing was the one copy) and the core copies it once
 /// into its container.
 impl<'a> From<&'a PackedText> for ArrayRef<'a> {
     fn from(t: &'a PackedText) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
-        shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.described(), rank: 1, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData }
+        let (rank, rows, cols) = t.extents();
+        shape[0] = rows;
+        shape[1] = if rank == 2 { cols } else { 0 };
+        ArrayRef { data: t.described(), rank, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData }
     }
 }
 
@@ -7640,6 +7676,17 @@ struct FieldEntry {
     zero_width: bool,
     /// word 14: a DATETIME / TIMEDELTA field's unit word (a TEXT / U8 field's form mark)
     unit: i64,
+}
+
+impl FieldEntry {
+    /// The values of one row: a rank-2 field's columns, 1 of any other.
+    fn outputs(&self) -> Result<usize> {
+        if self.rank == 2 {
+            whole(self.extents[1], "a labels field's columns")
+        } else {
+            Ok(1)
+        }
+    }
 }
 
 /// THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form words, then the

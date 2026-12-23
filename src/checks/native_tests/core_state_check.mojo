@@ -51,10 +51,10 @@ from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
 from core.member_meta_archive import (
-    _Head, _Reader, _Writer, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
+    _Head, _Reader, _Writer, _class_counts_held, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
     META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
 )
-from core.archive_member_common import ArchiveLoad
+from core.archive_member_common import ArchiveLoad, archive_shape_whole
 from core.archive_load_state import archive_load_state
 from core.member_abi import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
@@ -168,13 +168,48 @@ def test_fitted_blob_round_trips_bit_for_bit() raises:
         require(len(before) == len(after) and len(before) > 0, "the walks hold " + String(len(before)) + " and "
                 + String(len(after)) + " blocks")
         for b in range(len(before)):
-            require(len(before[b]) == len(after[b]), "block " + String(b) + " changed length")
-            for k in range(len(before[b])):
-                require(before[b][k] == after[b][k], "block " + String(b) + " byte " + String(k) + " differs")
+            _same_block(before[b], after[b], b)
     finally:
         member_state_free(member_state_find(br)[].family, br)
         if back != 0:
             member_state_free(member_state_find(back)[].family, back)
+
+
+def test_more_classes_than_bytes_loads() raises:
+    """A classifier fitted on three class codes of 50000 stated classes: more classes than its rows and settings have
+    bytes, and still a model the bound on a saved class count takes, with every block as fitted."""
+    var x: List[Float32] = [0.0, 10.0, 20.0]
+    var y: List[Int32] = [0, 49999, 7]
+    var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
+                                     List[SchemaValue]())
+    var back = 0
+    try:
+        var entry = member_state_find(knc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I32)
+        fit.classes = 50000
+        member_state_fit(entry, fit, 0, 3, 1, List[String](), List[SchemaValue]())
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        back = _restore(blob, String("RadiusNeighborsClassifier"))
+        var before = _walk(knc)
+        var after = _walk(back)
+        require(len(before) == len(after) and len(before) > 0, "the walks hold " + String(len(before)) + " and "
+                + String(len(after)) + " blocks")
+        for b in range(len(before)):  # small-loop(the state's blocks)
+            _same_block(before[b], after[b], b)
+    finally:
+        member_state_free(member_state_find(knc)[].family, knc)
+        if back != 0:
+            member_state_free(member_state_find(back)[].family, back)
+        _ = len(x)  # a neighbors state reads the caller's rows and codes where they lie
+        _ = len(y)
+
+
+def _same_block(before: List[UInt8], after: List[UInt8], b: Int) raises:
+    require(len(before) == len(after), "block " + String(b) + " changed length")
+    for k in range(len(before)):  # small-loop(one block's bytes)
+        require(before[k] == after[k], "block " + String(b) + " byte " + String(k) + " differs")
 
 
 def test_settings_blob_round_trips_unfitted() raises:
@@ -337,6 +372,13 @@ def _hostile(which: Int) raises:
         _ = r.mark("a mark")
         r.done("a node")
         _ = len(bytes)
+    elif which == 11:
+        # counts that each fit a file of 64 bytes and together do not: the import marks every class of every output
+        _class_counts_held([40, 40], 64)
+    elif which == 12:
+        _class_counts_held([(1 << 30) + 2], 1024)  # two classes with one bit of the count changed: a gigabyte a core
+    elif which == 13:
+        archive_shape_whole([4, 1, (1 << 30) + 2], 1024)  # classes_ of a fit on class codes lists them
     else:
         var tree = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
         for _ in range(300):  # lists of 2^55 children each: the count of nodes owed wrapped
@@ -350,9 +392,11 @@ def _hostile(which: Int) raises:
 def test_hostile_saved_values_are_refused() raises:
     _folds_whole([Int64(0), Int64(1), Int64(2)], [1, 1, 3])  # whole folds, one of them empty
     _folds_whole(List[Int64](), List[Int]())
+    _class_counts_held([24, 40], 64)  # as many classes as the file has bytes
     var words: List[String] = ["fold 1 ends", "fold 1 ends", "a saved fold holds", "of other libraries", "fewer class labels",
         "which no meta-estimator fits", "more children", "grid dict index", "fewer than their saved classes",
-        "hold 0 texts of it", "8 bytes follow the end of a node"]
+        "hold 0 texts of it", "8 bytes follow the end of a node", "(40 classes, in a file of 64 bytes)",
+        "(1073741826 classes, in a file of 1024 bytes)", "the fitted shape holds 1073741826"]
     for which in range(len(words)):  # a few compares each
         var said = String("")
         try:

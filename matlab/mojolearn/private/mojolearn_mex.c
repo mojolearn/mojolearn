@@ -2545,7 +2545,22 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
             if (n > 0 && buf[n - 1] == '\0') n--;
             return ml_str(buf, n);
         }
-        return ml_split(buf, cols);
+        mxArray *texts = ml_split(buf, cols);
+        if (rank == 2 && shape[1] > 0 && (int64_t)mxGetNumberOfElements(texts) == shape[0] * shape[1]) {
+            /* the labels of several outputs (a recurrent classifier's one label a step): the row-by-row values as a
+             * rows x cols cell, whose storage is column by column (each cell moved, no text copied) */
+            mxArray *m = mxCreateCellMatrix((mwSize)shape[0], (mwSize)shape[1]);
+            for (int64_t i = 0; i < shape[0]; i++) {
+                for (int64_t j = 0; j < shape[1]; j++) {
+                    mwIndex from = (mwIndex)(i * shape[1] + j);
+                    mxSetCell(m, (mwIndex)(i + j * shape[0]), mxGetCell(texts, from));
+                    mxSetCell(texts, from, NULL);
+                }
+            }
+            mxDestroyArray(texts);
+            return m;
+        }
+        return texts;
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && g_ml_given) {
         /* (an answer's nested estimator: the handles the caller gave, their words; never held, never adopted) */
@@ -4615,18 +4630,20 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     }
     size_t numel = mxGetNumberOfElements(a);
     if (mxIsCell(a)) {
-        /* lane w675 (item 4): a function's TEXT array is ONE list of texts (the header: rank 1 [values], or rank 2
-         * [values, bytes]); a cell MATRIX went as its values in MATLAB's column-major order, a list of another shape.
-         * Refused in words, as R refuses a character matrix and Python a 2-D array of str (a row or a column cell is
-         * the list it holds) */
-        if (mxGetNumberOfDimensions(a) > 2 || (mxGetM(a) > 1 && mxGetN(a) > 1)) {
-            ml_fail("%s: a text array is one list of texts (one axis of values); a %d x %d cell of texts is not taken: "
-                    "give its values as a(:)' or one cell per column", key, (int)mxGetM(a), (int)mxGetN(a));
-        }
+        /* lane w675 (item 4): a row or a column cell is the list of texts it holds; a cell MATRIX goes with its two
+         * extents, its values in MATLAB's column-major order, said so: the core takes it as the labels of several
+         * outputs (cross_val_predict's y, train_test_split's stratify) and refuses it for every other array */
+        if (mxGetNumberOfDimensions(a) > 2) ml_fail("%s: a text array is a cell vector or matrix of texts", key);
+        f->dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
         f->rank = 1;
         f->shape[0] = (int64_t)numel;
-        f->data = ml_pack_texts(a, key, 1, f->shape);
-        f->dtype = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT;
+        if (mxGetM(a) > 1 && mxGetN(a) > 1) {
+            f->rank = 2;
+            f->shape[0] = (int64_t)mxGetM(a);
+            f->shape[1] = (int64_t)mxGetN(a);
+            f->dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        }
+        f->data = ml_pack_texts(a, key, (int)f->rank, f->shape);
         return;
     }
     if (mxIsSparse(a) || (!mxIsNumeric(a) && !mxIsLogical(a))) ml_fail("%s: an array is numeric, logical or a cell of texts",

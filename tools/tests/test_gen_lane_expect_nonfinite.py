@@ -66,6 +66,17 @@ def test_a_named_oracle_may_state_its_extents_alone():
     assert "    lane.expect_ranks.append(1)" in lines and "    lane.expect_extents.append(2)" in lines
 
 
+def test_a_named_oracle_states_a_text_fields_values():
+    # the labels a predict answers, a newline after each
+    got = GEN.lane_expect_oracles([{"name": "predict", "contains": "b\na\n"}, {"name": "predict", "shape": [1, 2]}])
+    assert got == [{"name": "predict", "contains": "b\na\n"}, {"name": "predict", "shape": [1, 2]}]
+    for bad in ({"contains": "b\n"}, {"name": "predict", "contains": ""}, {"name": "predict", "contains": 1},
+                {"name": "predict", "contains": "b\n", "values": [1.0]}):
+        assert GEN.lane_expect_oracles(bad) is None, bad
+    lines = TABLE.oracle_lines([], 0.0, "predict", None, None, "b\na\n")
+    assert "    lane.expect_forms.append(%d)" % TABLE.EXPECT_CONTAINS in lines
+
+
 def test_the_table_writes_the_nan_as_its_ieee_word():
     lines = TABLE.oracle_lines(["nan"], 0.0)
     word = struct.unpack("<Q", struct.pack("<d", math.nan))[0]

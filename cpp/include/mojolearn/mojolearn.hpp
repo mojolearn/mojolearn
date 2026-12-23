@@ -925,6 +925,27 @@ private:
     std::unique_ptr<T[]> data_;
 };
 
+/// The text labels a classifier answers (predict_text): the texts themselves, one per row, as a
+/// std::vector<std::string>; those of a fit on SEVERAL OUTPUTS are rows() x cols() texts, row by row, label (i, j) by
+/// operator(), as a Matrix holds the numeric ones. Given back as a y (a score), its extents go with it.
+class LabelMatrix : public std::vector<std::string> {
+public:
+    LabelMatrix() = default;
+    explicit LabelMatrix(std::vector<std::string> labels, std::int64_t cols = 1)
+        : std::vector<std::string>(std::move(labels)), cols_(cols > 0 ? cols : 1) {}
+
+    std::int64_t rows() const noexcept { return static_cast<std::int64_t>(size()) / cols_; }
+    /// The labels of one row: 1, or the outputs of the fit.
+    std::int64_t cols() const noexcept { return cols_; }
+    /// Label (i, j) (no bounds check).
+    const std::string &operator()(std::int64_t i, std::int64_t j) const noexcept {
+        return (*this)[static_cast<std::size_t>(i * cols_ + j)];
+    }
+
+private:
+    std::int64_t cols_ = 1;
+};
+
 /// A classifier's TEXT class labels as the core takes them (capi/mojolearn_core.h "THE LABELS RULE"): the values'
 /// UTF-8 bytes in ONE buffer, each followed by a NUL byte, packed once here (the one copy a language holding its strings
 /// elsewhere makes). Nothing is sorted or encoded here: the core sorts them as Python sorts str (by code point) and
@@ -937,10 +958,29 @@ public:
     TextLabels() = default;
     TextLabels(const std::vector<std::string> &labels) { pack(labels.begin(), labels.end(), labels.size()); }
     TextLabels(const std::vector<std::string_view> &labels) { pack(labels.begin(), labels.end(), labels.size()); }
+    /// The labels a predict_text answered, with their extents when they are of several outputs.
+    TextLabels(const LabelMatrix &labels) {
+        pack(labels.begin(), labels.end(), labels.size(), labels.cols() > 1 ? labels.rows() : -1, labels.cols());
+    }
     TextLabels(std::initializer_list<std::string_view> labels) { pack(labels.begin(), labels.end(), labels.size()); }
 
-    /// The number of labels.
+    /// The labels of SEVERAL OUTPUTS: a row-major rows x cols matrix of texts, one column per output, packed as one
+    /// output's are; the core encodes each output's classes. A count that is not rows x cols is refused.
+    static TextLabels matrix(const std::vector<std::string> &labels, std::int64_t rows, std::int64_t cols) {
+        if (rows < 0 || cols < 0 || detail::checked_count(rows, cols) != static_cast<std::int64_t>(labels.size())) {
+            throw Error("ValueError: mojolearn: " + std::to_string(labels.size()) + " labels are not a " +
+                        std::to_string(rows) + " x " + std::to_string(cols) + " matrix");
+        }
+        TextLabels made;
+        made.pack(labels.begin(), labels.end(), labels.size(), rows, cols);
+        return made;
+    }
+
+    /// The number of rows (of labels, for one output).
     std::int64_t size() const noexcept { return packed_ ? packed_->words.extent0 : 0; }
+    /// The rank of the labels: 1, or 2 for those of `matrix`, with cols() labels a row.
+    int rank() const noexcept { return packed_ ? static_cast<int>(packed_->words.rank) : 1; }
+    std::int64_t cols() const noexcept { return rank() == 2 ? packed_->words.extent1 : 1; }
     /// The packed buffer: every label's bytes and its NUL, one after the other.
     const char *data() const noexcept { return packed_ ? packed_->bytes.data() : ""; }
     std::int64_t bytes() const noexcept { return packed_ ? packed_->words.count : 0; }
@@ -959,8 +999,9 @@ private:
         mojolearn_strided words{};
     };
 
+    /// `n` labels as rank 1, or as rank 2 [rows, cols] when `rows` is given (not negative).
     template <class It>
-    void pack(It first, It last, std::size_t n) {
+    void pack(It first, It last, std::size_t n, std::int64_t rows = -1, std::int64_t cols = 1) {
         auto p = std::make_shared<Packed>();
         std::size_t total = 0;
         for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
@@ -970,8 +1011,8 @@ private:
             p->bytes.append(label.data(), label.size());
             p->bytes.push_back('\0');
         }
-        const std::int64_t count = static_cast<std::int64_t>(n);
-        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, 1, &count, nullptr, 1);
+        const std::int64_t extents[2] = {rows >= 0 ? rows : static_cast<std::int64_t>(n), cols};
+        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, rows >= 0 ? 2 : 1, extents, nullptr, 1);
         p->words.count = static_cast<std::int64_t>(p->bytes.size());
         packed_ = std::move(p);
     }
@@ -1469,15 +1510,19 @@ public:
         shape_[1] = t.cols();
     }
 
-    /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values.
+    /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values, or of
+    /// labels.size() rows x labels.cols() outputs (TextLabels::matrix).
     Input(const TextLabels &labels) noexcept
-        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(1) {
+        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(labels.rank()) {
         shape_[0] = labels.size();
+        if (labels.rank() == 2) shape_[1] = labels.cols();
     }
 
     /// Text class labels, packed ONCE into one buffer this Input owns for the call. (make_shared of the non-const
     /// type: std::allocator<const T>, which make_shared<const T> would need, is not portable: libc++ removed it.)
     Input(const std::vector<std::string> &labels)
+        : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
+    Input(const LabelMatrix &labels)
         : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
     Input(const std::vector<std::string_view> &labels)
         : Input(std::shared_ptr<const TextLabels>(std::make_shared<TextLabels>(labels))) {}
@@ -3062,6 +3107,7 @@ public:
         // string: `text` holds it and `is_text` is set (`texts` holds it too, as its one value)
         std::string text;
         bool is_text = false;
+        std::int64_t text_cols = 1;  // the texts of one row: a rank-2 TEXT field's columns (labels of several outputs)
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
         // lane adapters-thin (THE CORE FORMS, rows 1, 2, 10, 20): a NESTED output (its fields "<name>.<...>" nested by
@@ -3837,6 +3883,9 @@ inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles
                 e.is_text = true;
                 e.text = raw.substr(0, !raw.empty() && raw.back() == '\0' ? raw.size() - 1 : raw.size());
             }
+            if (rank == 2 && shape[1] > 0 && static_cast<std::int64_t>(e.texts.size()) == shape[0] * shape[1]) {
+                e.text_cols = shape[1];
+            }
             entries.push_back(std::move(e));
             continue;
         }
@@ -4279,7 +4328,8 @@ public:
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
 
     /// The classes_ of a fit on TEXT labels, in the core's order (Python's sorted str: by code point), read from the
-    /// state (the core presents it as texts, ABI 14); empty for any other model. predict_proba's columns are in this
+    /// state (the core presents it as texts, ABI 14); empty for any other model. Of a fit on several outputs, every
+    /// output's classes in turn (`present("classes_")` answers one list an output). predict_proba's columns are in this
     /// order. (ABI 14, lane adapters2: no copy is kept on the model; predict_text answers the core's labels.)
     std::vector<std::string> classes_text() {
         require();
@@ -4293,7 +4343,9 @@ public:
             collect_texts(nested_attribute("classes_"), out);
             return out;
         }
-        if (form[0] != MOJOLEARN_PRESENT_TEXTS) return {};
+        // (a fit on several outputs presents a LIST of texts: read whole, every output's classes in turn)
+        const bool several = form[0] == MOJOLEARN_PRESENT_LIST && form[5] == MOJOLEARN_DTYPE_TEXT;
+        if (form[0] != MOJOLEARN_PRESENT_TEXTS && !several) return {};
         return split_texts(read_raw("classes_"));
     }
 
@@ -5136,8 +5188,8 @@ protected:
     /// WRITES (ABI 14, lane adapters2; core-labels-out row 5: mojolearn_member_output_form answers
     /// MOJOLEARN_CALL_FORM_RESULT, the RESULT's field holds the labels). (Deleted: the class-index map through
     /// classes_text().)
-    std::vector<std::string> call_labels(const detail::Method &m, const Input &X, const Keywords &keywords,
-                                         std::initializer_list<detail::Named> extra = {}) {
+    LabelMatrix call_labels(const detail::Method &m, const Input &X, const Keywords &keywords,
+                            std::initializer_list<detail::Named> extra = {}) {
         require();
         Outputs out;
         {
@@ -5150,7 +5202,7 @@ protected:
             out = named_result(m, X, Input(), Input(), keywords, extra);
         }
         // (lane adapters-thin: the RESULT lists its public fields only: the labels are its one field)
-        if (out.size() == 1 && out[0].present) return out[0].texts;
+        if (out.size() == 1 && out[0].present) return LabelMatrix(out[0].texts, out[0].text_cols);
         throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                     " model was not fitted on text labels: its predict answers its labels themselves");
     }
@@ -5771,8 +5823,9 @@ public:
         return call_rows<T>(method(method_name), X, keywords);
     }
 
-    /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts.
-    std::vector<std::string> call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
+    /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts, one per row (of a
+    /// fit on several outputs rows() x cols() of them, row by row).
+    LabelMatrix call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
         return call_labels(method(method_name), X, keywords);
     }
 
@@ -6383,6 +6436,7 @@ private:
             visible->texts = std::move(field.texts);
             visible->text = std::move(field.text);
             visible->is_text = field.is_text;
+            visible->text_cols = field.text_cols;
             visible->states = std::move(field.states);
             visible->tree = std::move(field.tree);  // lane adapters-thin: a nested output (its fields "<name>.<...>")
         }

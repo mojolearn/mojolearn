@@ -1971,7 +1971,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
     if bad.byte_length() == 0 and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
             (classes != MEMBER_CLASSES_LABELS and classes != MEMBER_CLASSES_GIVEN) or y_cols < 1):
         # TEXT labels (lane P3-W1B): y_rows NUL-ended UTF-8 values packed in one buffer, encoded by the core
-        bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column with classes = MOJOLEARN_CLASSES_LABELS "
+        bad = ("a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows x y_cols labels with classes = MOJOLEARN_CLASSES_LABELS "
             + "(the core encodes them), got classes " + String(classes) + " and y_cols " + String(y_cols))
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_fit: " + bad)
@@ -2561,7 +2561,7 @@ def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: In
 #|  * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
 #|  * keyword arrays (n_arrays > 0), is taken here with result NULL (lane behind-c-a, E1: ONE CALL ENTRY: every fit, partial
 #|  * step and call an adapter makes is this call; mojolearn_member_fit and mojolearn_member_call stay for C callers). A
-#|  * fit's TEXT y is its labels (y_rows x 1; n x c TEXT columns only for a y taken as given), a whole fit and a fit output
+#|  * fit's TEXT y is its labels (y_rows x 1, or y_rows x k outputs: "THE LABELS RULE"), a whole fit and a fit output
 #|  * written into its dsts answer MOJOLEARN_NOTICED as mojolearn_member_fit does, and MOJOLEARN_CALL_CHECK_DST is taken as
 #|  * mojolearn_member_call takes it. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
 #|  * and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
@@ -2569,8 +2569,8 @@ def _state_outputs(entry: MemberStatePtr, handle: Int, operation: Int, query: In
 #|  * (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
 #|  * as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
 #|  * operation runs on the fitted state): ask it
-#|  * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
-#|  * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
+#|  * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1; SCORE's y_rows x k for a fit on k outputs) is
+#|  * SCORE's or TRANSFORM's (a label transformer, a splitter; StratifiedShuffleSplit's y_rows x k). The keywords:
 #|  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
 #|  * keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
 #|  * them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array
@@ -3175,12 +3175,12 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # lane w520-d2a: a state with `devices` (or a set_params waiting for the next fit, which may give them):
             # the drivers' entry published for the core's routing below (`_devices_publish`). Two compares otherwise
             _devices_publish()
-        if fitting and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
-                y_cols < 1 or (y_cols != 1 and not entry[].record.y_raw)):
-            # lane behind-c-a (E1): a fit's TEXT y as mojolearn_member_fit checks it (its words): y_rows labels x 1
-            # column, n x c TEXT columns only for a y taken as given (Harmony's batch). One compare for a y not TEXT
-            return _arguments("mojolearn_member_call_named: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column "
-                + "(n x c TEXT columns only for a y taken as given: Harmony's batch), got y_cols " + String(y_cols))
+        if fitting and y_rows > 0 and y_cols < 1 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT:
+            # lane behind-c-a (E1): a fit's TEXT y as mojolearn_member_fit checks it: y_rows x y_cols values. The core
+            # reads several columns by the estimator (several outputs' labels, one label a step, a y taken as given)
+            # and refuses them in its words where the estimator takes one. One compare for a y that has columns
+            return _arguments("mojolearn_member_call_named: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows x y_cols labels "
+                + "(y_cols 1 for one label a row), got y_cols " + String(y_cols))
         if family == MEMBER_FAMILY_LM_CAUSAL and op == MEMBER_OP_PREDICT and query == CAUSAL_CHECK_QUERY + 1:
             # lane thin7-core item 3 (wired by lane capi-root2): CausalLM.check is the core check of this state
             # (`_causal_check_call`, the check function's route row). One compare for every other state
@@ -10334,7 +10334,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # nothing copied); the description lives to the end of this entry (`low.kept()` below)
     var low = DLPackLowered(arrays, ranks, shapes, dtypes)
     try:
-        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes)
+        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes, mark_matrix=True)
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))

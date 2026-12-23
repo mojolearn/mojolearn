@@ -50,7 +50,8 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        f: 0 test_size kind (MSEL_SIZE_*), 1 its value, 2 train_size kind, 3 its value, 4 1: random_state
                        is None, 5 1: random_state is not None or an int (refused at the first draw)
                        a 8 (audit p3-f8): the ARRAY LIST of *arrays (MSEL_FN_LIST_SLOT: its table's words are at that
-                       comptime); when given, X / y and their outputs are not read and every array keeps its dtype
+                       comptime); when given, X / y and their outputs are not read, every array keeps its dtype and q 7
+                       is stratify's columns (several: each row's values one class)
   2 check_cv           a: 0 y (0: none), 1 random_state's UTF-8 bytes when it is a str; q: 0 n, 1 y's dtype, 2 cv (0:
                        None; an int; a state handle, >= 2**32), 3 classifier, 4 shuffle, 5 random_state's int64, 6 the
                        str's byte count, 7 y's columns (a 2-D y); f: 0 1: shuffle is no bool (refused for an int cv
@@ -121,6 +122,7 @@ from model_selection.msel_scope_codes import msel_scope_helper_codes_id
 from core.seed_none import SEED_NONE_SPLITTER
 from model_selection.split_member import (
     split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
+    split_joined_codes,
 )
 from model_selection.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
@@ -446,7 +448,13 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises:
         var codes = 0
         var classes = 0
         if a[2] != 0:
-            held = _codes(a[2], q[6], n)
+            # a stratify of several columns: each row's values joined into one class, as StratifiedShuffleSplit's 2-D y
+            # (scikit-learn's train_test_split hands it to that splitter)
+            var columns = max(q[7], 1) if a[MSEL_FN_LIST_SLOT] != 0 else 1
+            if columns > 1:
+                held = split_joined_codes(MemberMatrix(a[2], n, columns, q[6]), String("train_test_split"))
+            else:
+                held = _codes(a[2], q[6], n)
             codes = Int(held.codes.unsafe_ptr())
             classes = held.m
         var sides = msel_spec_sides(spec, n, codes, classes, MselGroupCodes())
@@ -568,9 +576,10 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("TypeError: shuffle must be True or False")
     var stratify = False
     if q[3] != 0 and a[0] != 0:
-        # `msel_native_discrete` / its flattened fallback (:1395-1415): integer labels, or float labels that are all
-        # whole numbers, over EVERY value of a 1-D or 2-D y (strings have no C form yet: SHARED NEED W1C TEXT arrays)
-        stratify = _all_whole(a[0], q[1], q[0] * max(q[7], 1))
+        # `msel_native_discrete` (:1395-1415): TEXT or integer labels, or float labels that are all whole numbers. A y of
+        # several columns is never stratified: scikit-learn's check_cv stratifies a type_of_target of 'binary' or
+        # 'multiclass' only (a 2-D y made a StratifiedKFold, whose split then refused that very y)
+        stratify = q[7] <= 1 and _all_whole(a[0], q[1], q[0])
     var keys = List[String]()
     var values = List[SchemaValue]()
     keys.append(String("n_splits"))

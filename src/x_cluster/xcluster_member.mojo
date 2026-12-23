@@ -1995,16 +1995,18 @@ def _column_bytes(y: MemberMatrix, cc: Int) -> List[UInt8]:
     var words = List[UInt8](length=max(n * element, 1), fill=UInt8(0))
     var src = y.data
     var dst = Int(words.unsafe_ptr())
-    var cols = y.cols
+    # row r's value is r * step + first: a column-major batch (its layout bit) was read as a row-major one
+    var step = y.cols if (y.dtype & 256) == 0 else 1
+    var first = cc if (y.dtype & 256) == 0 else cc * n
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
 
-    def _rows(t: Int) {imm src, imm dst, imm cols, imm cc, imm element, imm n, imm chunk}:
+    def _rows(t: Int) {imm src, imm dst, imm step, imm first, imm element, imm n, imm chunk}:
         var lo = t * chunk
         var hi = min(lo + chunk, n)
         for r in range(lo, hi):  # native gather: this task's rows of one batch column
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + r * element),
-                src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + (r * cols + cc) * element),
+                src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + (r * step + first) * element),
                 count=element)
 
     if tasks <= 1:
@@ -2015,8 +2017,9 @@ def _column_bytes(y: MemberMatrix, cc: Int) -> List[UInt8]:
 
 
 def _harmony_text_covariate(y: MemberMatrix, c: Int, cc: Int, mut codes: List[Int32]) raises -> MemberLabels:
-    """Covariate `cc` of an n x c TEXT batch (audit M-XCL): the `y.rows * c` NUL-ended UTF-8 values packed row-major at
-    `y.data` (W1b's TEXT form, core/member_labels.mojo module note), value r * c + cc being row r's. Its values are
+    """Covariate `cc` of an n x c TEXT batch (audit M-XCL): the `y.rows * c` NUL-ended UTF-8 values packed at `y.data`
+    (W1b's TEXT form, core/member_labels.mojo module note), value r * c + cc being row r's, or in a column-major matrix
+    (its layout bit: R's, Julia's, MATLAB's) value cc * n + r. Its values are
     gathered into one str-label table (their bytes as points, W1b's rule: for valid UTF-8 the byte order IS the
     code-point order) and encoded by THE str-label encoder (core/str_labels_native_run.mojo `_str_unique_native`, the
     one `member_labels_encode_text` and the Python door's `classical_encode_labels` of a list of str run): the classes
@@ -2029,8 +2032,11 @@ def _harmony_text_covariate(y: MemberMatrix, c: Int, cc: Int, mut codes: List[In
     table.starts = List[Int](capacity=n)
     table.lengths = List[Int](capacity=n)
     var at = 0
+    var step = c if (y.dtype & 256) == 0 else 1  # between two values of the covariate, and its first and last
+    var first = cc if (y.dtype & 256) == 0 else cc * n
+    var last = first + (n - 1) * step
     for v in range(n * c):  # native input marshaling: one scan over the packed values (boundaries are sequential)
-        var mine = (v % c) == cc
+        var mine = v >= first and v <= last and (v - first) % step == 0
         var start = len(table.points)
         while src[at] != 0:  # native input marshaling: the bytes of one value
             if mine:

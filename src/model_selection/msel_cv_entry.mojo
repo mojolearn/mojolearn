@@ -94,8 +94,10 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, member_outputs,
 )
 from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
-from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_decode_rows
+from core.member_labels import MEMBER_CLASSES_LABELS, member_labels_decode_rows
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
+from core.member_present import member_present_text_form
+from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberFitKept
@@ -118,7 +120,7 @@ from model_selection.msel_route_entries import meta_route_entries  # lane untang
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.result_store import ResultNesting  # lane w27-core: a multi-output predict_proba's LIST
 from core.fn_entry_kit import (
-    fn_text, fn_numbers, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,
+    fn_text, fn_numbers, field_bytes, field_vector, field_matrix, field_f64, field_i64,
 )
 from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_float_fixed
@@ -869,22 +871,26 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 if len(labels) != outputs:
                     raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier kept "
                                 + String(len(labels)) + " label lists for " + String(outputs) + " outputs")
-                var out_dtype = MEMBER_F64
-                var every_int = True
-                for j in range(outputs):  # small-loop(the outputs: their labels' dtype)
-                    every_int = every_int and labels[j].dtype == MEMBER_I64
-                if every_int:
-                    out_dtype = MEMBER_I64
-                var data = field_bytes(n * outputs, out_dtype)
-                member_labels_decode_columns(labels, Int(buffer.unsafe_ptr()), Int(data.unsafe_ptr()), out_dtype, n,
-                                             outputs, False, MEMBER_I64)
-                fields.append(field_matrix(String("predictions"), out_dtype, n, outputs, data^))
+                var codes_at = Int(buffer.unsafe_ptr())
+                if labels[0].is_text():
+                    fields.append(member_result_text_labels(String("predictions"), labels, codes_at, MEMBER_I64, n,
+                                                            outputs, member_present_text_form(entry[].record)))
+                else:
+                    var out_dtype = MEMBER_F64
+                    var every_int = True
+                    for j in range(outputs):  # small-loop(the outputs: their labels' dtype)
+                        every_int = every_int and labels[j].dtype == MEMBER_I64
+                    if every_int:
+                        out_dtype = MEMBER_I64
+                    var data = field_bytes(n * outputs, out_dtype)
+                    member_labels_decode_columns(labels, codes_at, Int(data.unsafe_ptr()), out_dtype, n, outputs, False,
+                                                 MEMBER_I64)
+                    fields.append(field_matrix(String("predictions"), out_dtype, n, outputs, data^))
             elif labels[0].is_text():
-                var names = List[String](capacity=n)
-                var codes = _I64P(unsafe_from_address=Int(buffer.unsafe_ptr()))
-                for i in range(n):  # driver-loop: over the rows (each one's label text, PACK)
-                    names.append(_label_text(labels[0], Int(codes[i])))
-                fields.append(field_text(String("predictions"), names))
+                # (the one writer of TEXT labels, over the host's cores, in the text form predict answers: was a String a
+                # row in a serial loop, answered as objects)
+                fields.append(member_result_text_labels(String("predictions"), labels, Int(buffer.unsafe_ptr()),
+                                                        MEMBER_I64, n, 1, member_present_text_form(entry[].record)))
             else:
                 var out_dtype = MEMBER_I64 if labels[0].dtype == MEMBER_I64 else MEMBER_F64
                 var data = field_bytes(n, out_dtype)
@@ -915,20 +921,6 @@ def _asked_plan(handle: Int) raises -> MemberPlan:
     if len(entry[].record.words) > 0:
         plan.params = entry[].record.words.copy()
     return plan^
-
-
-def _label_text(labels: MemberLabels, c: Int) -> String:
-    """TEXT class c's label (`labels.text` from `labels.words[c]` to its NUL)."""
-    if c < 0 or c >= len(labels.words):
-        return String("")
-    var start = Int(labels.words[c])
-    var end = start
-    while end < len(labels.text) and labels.text[end] != 0:  # small-loop(one label's bytes)
-        end += 1
-    var bytes = List[UInt8](capacity=end - start)
-    for i in range(start, end):  # small-loop(one label's bytes)
-        bytes.append(labels.text[i])
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
 
 
 # ---------------------------------------------------------------- 3 validation_curve
