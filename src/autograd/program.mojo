@@ -43,6 +43,7 @@ CKPT_SECTION_PROGRAM checkpoint (autograd/model_checkpoint.mojo), so a
 program saved on one install loads and runs on any other, the CPU-only
 install included.
 """
+from autograd.program_literals import ProgramLiterals, program_literals_read
 from autograd.rankn import RN_MAX_RANK, ShapeN
 from autograd.rankn_api import rn_dims, rn_shape
 
@@ -116,6 +117,8 @@ struct OpsLog(Movable):
     var ints: List[Int]
     var f_at: List[Int]
     var fs: List[Float32]
+    #: the numbers of fs that float32 does not hold (autograd/program_literals.mojo)
+    var literals: ProgramLiterals
 
     def __init__(out self):
         self.code = List[Int]()
@@ -126,6 +129,7 @@ struct OpsLog(Movable):
         self.ints = List[Int]()
         self.f_at = List[Int]()
         self.fs = List[Float32]()
+        self.literals = ProgramLiterals()
         self.h_at.append(0)
         self.i_at.append(0)
         self.f_at.append(0)
@@ -142,6 +146,7 @@ struct OpsLog(Movable):
         self.ints.clear()
         self.f_at.clear()
         self.fs.clear()
+        self.literals.clear()
         self.h_at.append(0)
         self.i_at.append(0)
         self.f_at.append(0)
@@ -158,6 +163,11 @@ struct OpsLog(Movable):
         self.h_at.append(len(self.hs))
         self.i_at.append(len(self.ints))
         self.f_at.append(len(self.fs))
+
+    def keep_literal(mut self, value: Float64):
+        """The number the last entry's last float argument was rounded from."""
+        var at = len(self.fs) - 1
+        self.literals.keep(at, self.fs[at], value)
 
 
 struct OpsProgram(Copyable, Movable):
@@ -180,6 +190,9 @@ struct OpsProgram(Copyable, Movable):
     var ints: List[Int]
     var f_at: List[Int]
     var fs: List[Float32]
+    #: the numbers of fs that float32 does not hold (autograd/program_literals.mojo); read by 64-bit evaluations of a
+    #: saved program only, never by a replay
+    var literals: ProgramLiterals
     var outs: List[Int]
     var out_shapes: List[ShapeN]
 
@@ -198,6 +211,7 @@ struct OpsProgram(Copyable, Movable):
         self.ints = List[Int]()
         self.f_at = List[Int]()
         self.fs = List[Float32]()
+        self.literals = ProgramLiterals()
         self.outs = List[Int]()
         self.out_shapes = List[ShapeN]()
         self.a_at.append(0)
@@ -268,7 +282,9 @@ def program_words(p: OpsProgram) -> Tuple[List[Int64], List[Float32]]:
     only) one kind word per input, n_params,
     (ndim, dims...) per parameter, n_nodes, per node (code, n_args, the
     refs, n_ints, the ints, n_floats), n_out, the output refs, (ndim,
-    dims...) per output]; floats every node's float arguments in node order."""
+    dims...) per output, then the numbers float32 does not hold, if any
+    (autograd/program_literals.mojo)]; floats every node's float arguments in
+    node order."""
     var xi = List[Int64]()
     var any_ids = False
     for k in range(len(p.in_kinds)):  # driver-loop: over program inputs
@@ -312,6 +328,7 @@ def program_words(p: OpsProgram) -> Tuple[List[Int64], List[Float32]]:
         xi.append(Int64(p.outs[k]))
     for k in range(len(p.outs)):  # driver-loop: over program outputs
         _put_shape(xi, p.out_shapes[k])
+    p.literals.put(xi)
     return (xi^, p.fs.copy())
 
 
@@ -424,6 +441,5 @@ def program_from_words(xi: List[Int64], xf: List[Float32], what: String) raises 
         p.outs.append(rf)
     for _ in range(no):  # driver-loop: over program outputs
         p.out_shapes.append(r.shape(xi, what))
-    if r.at != len(xi):
-        raise Error(what + ": the program record holds extra words")
+    p.literals = program_literals_read(xi, r.at, xf, what)
     return p^

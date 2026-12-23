@@ -148,7 +148,7 @@ def _opk[E: Exec & Movable & Deinitable](mut s: OpsSession[E], code: Int, x: Int
 
 def _full[E: Exec & Movable & Deinitable](mut s: OpsSession[E], dims: List[Int], v: Float64) raises -> Int:
     var fs: List[Float32] = [Float32(v)]
-    return s.op(OPS_FULL, List[Int](), dims, fs)
+    return s.op_literal(OPS_FULL, List[Int](), dims, fs, v)
 
 
 def _scalar[E: Exec & Movable & Deinitable](mut s: OpsSession[E], v: Float64) raises -> Int:
@@ -159,7 +159,7 @@ def _scalar[E: Exec & Movable & Deinitable](mut s: OpsSession[E], v: Float64) ra
 def _scale[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, f: Float64) raises -> Int:
     var hs: List[Int] = [x]
     var fs: List[Float32] = [Float32(f)]
-    return s.op(OPS_SCALE, hs, _no_ints(), fs)
+    return s.op_literal(OPS_SCALE, hs, _no_ints(), fs, f)
 
 
 def _reshape[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, dims: List[Int]) raises -> Int:
