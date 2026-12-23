@@ -99,63 +99,91 @@ def px_jacobi(n: Int, alpha_in: D64, beta_in: D64, gap: D64, below: Bool) -> D64
     return _signed(value, below and (n & 1) != 0)
 
 
+def px_legendre_middle(n: Int, x: D64) -> SIMD[DType.uint64, 2]:
+    """(P_n(x), P_n-1(x)) by the recurrence on the values, n >= 1: for |x| < 1/2."""
+    var low = D64_ONE
+    var high = x
+    for i in range(1, n):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
+        var next = dsub(dmul(dmul(dfrom_int(2 * i + 1), x), high), dmul(dfrom_int(i), low))
+        low = high
+        high = ddiv(next, dfrom_int(i + 1))
+    return SIMD[DType.uint64, 2](high, low)
+
+
+def px_legendre_end(n: Int, gap: D64) -> SIMD[DType.uint64, 2]:
+    """(P_n(x), P_n(x) - P_n-1(x)) of x = 1 - gap by the recurrence on the differences, n >= 1."""
+    var y = dneg(gap)
+    var d = y
+    var p = dadd(D64_ONE, y)
+    for i in range(1, n):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
+        d = ddiv(dadd(dmul(dmul(dfrom_int(2 * i + 1), y), p), dmul(dfrom_int(i), d)), dfrom_int(i + 1))
+        p = dadd(p, d)
+        if _sd_is_inf(p):
+            break
+    return SIMD[DType.uint64, 2](p, d)
+
+
 def px_legendre(n_in: Int, x: D64, gap: D64) -> D64:
     """P_n(x), gap = 1 - |x|; P_-n-1 = P_n."""
     var n = -n_in - 1 if n_in < 0 else n_in
     if n == 0:
         return D64_ONE
     if dlt(dabs(x), D64_HALF):
-        var low = D64_ONE
-        var high = x
-        for i in range(1, n):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
-            var next = dsub(dmul(dmul(dfrom_int(2 * i + 1), x), high), dmul(dfrom_int(i), low))
-            low = high
-            high = ddiv(next, dfrom_int(i + 1))
-        return high
-    var y = dneg(gap)
-    var d = y
-    var p = dadd(D64_ONE, y)
-    for i in range(1, n):  # small-loop(as above)
-        d = ddiv(dadd(dmul(dmul(dfrom_int(2 * i + 1), y), p), dmul(dfrom_int(i), d)), dfrom_int(i + 1))
-        p = dadd(p, d)
-        if _sd_is_inf(p):
-            break
-    return _signed(p, dlt(x, D64_ZERO) and (n & 1) != 0)
+        return px_legendre_middle(n, x)[0]
+    return _signed(px_legendre_end(n, gap)[0], dlt(x, D64_ZERO) and (n & 1) != 0)
+
+
+@always_inline
+def px_gegenbauer_is_middle(alpha: D64, x: D64) -> Bool:
+    """The recurrence runs on the values; else on the differences of C_k(x) / C_k(1), with C_k(1) = (2 alpha)_k / k! beside
+    them."""
+    return dlt(dabs(x), D64_HALF) or not dgt(alpha, dneg(D64_HALF))
+
+
+#: C_0 as `px_gegenbauer_step` carries it, in either form: (C_-1, C_0, ..), or (last difference, value over C_0(1), C_0(1), ..)
+comptime PX_GEGENBAUER_START = SIMD[DType.uint64, 4](D64_ZERO, D64_ONE, D64_ONE, D64_ZERO)
+
+
+@always_inline
+def px_gegenbauer_step(state: SIMD[DType.uint64, 4], k: Int, alpha: D64, twice: D64, x: D64,
+                       middle: Bool) -> SIMD[DType.uint64, 4]:
+    """The state of degree k >= 1 from that of k - 1, `twice` = 2 alpha and `middle` `px_gegenbauer_is_middle`'s answer; one
+    whose value is infinite stays."""
+    if _sd_is_inf(state[1]):
+        return state
+    var before = dfrom_int(k - 1)
+    if middle:
+        if k == 1:
+            return SIMD[DType.uint64, 4](D64_ONE, dmul(twice, x), D64_ONE, D64_ZERO)
+        var up = dmul(dmul(dmul(D64_TWO, dadd(before, alpha)), x), state[1])
+        var next = ddiv(dsub(up, dmul(dadd(dfrom_int(k - 2), twice), state[0])), dfrom_int(k))
+        return SIMD[DType.uint64, 4](state[1], next, D64_ONE, D64_ZERO)
+    var y = dsub(dabs(x), D64_ONE)
+    if k == 1:
+        return SIMD[DType.uint64, 4](y, dabs(x), twice, D64_ZERO)
+    var under = dadd(before, twice)
+    var d = ddiv(dadd(dmul(dmul(dmul(D64_TWO, dadd(before, alpha)), y), state[1]), dmul(before, state[0])), under)
+    return SIMD[DType.uint64, 4](d, dadd(state[1], d), dmul(state[2], ddiv(under, dfrom_int(k))), D64_ZERO)
+
+
+@always_inline
+def px_gegenbauer_value(state: SIMD[DType.uint64, 4], n: Int, x: D64, middle: Bool) -> D64:
+    """C_n^(alpha)(x) from the state of degree n >= 0."""
+    if n == 0 or middle:
+        return state[1]
+    return _signed(dmul(state[2], state[1]), dlt(x, D64_ZERO) and (n & 1) != 0)
 
 
 def px_gegenbauer(n: Int, alpha: D64, x: D64) -> D64:
     """C_n^(alpha)(x); 0 for n < 0, and for n > 0 at alpha = 0."""
     if n < 0:
         return D64_ZERO
-    if n == 0:
-        return D64_ONE
+    var state = PX_GEGENBAUER_START
+    var middle = px_gegenbauer_is_middle(alpha, x)
     var twice = dmul(D64_TWO, alpha)
-    if dlt(dabs(x), D64_HALF) or not dgt(alpha, dneg(D64_HALF)):
-        var low = D64_ONE
-        var high = dmul(twice, x)
-        for i in range(2, n + 1):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
-            var k = dfrom_int(i)
-            var up = dmul(dmul(dmul(D64_TWO, dadd(dfrom_int(i - 1), alpha)), x), high)
-            var next = ddiv(dsub(up, dmul(dadd(dfrom_int(i - 2), twice), low)), k)
-            low = high
-            high = next
-            if _sd_is_inf(high):
-                break
-        return high
-    # C_n(x) / C_n(1) by differences, and C_n(1) = (2 alpha)_n / n! beside it
-    var y = dsub(dabs(x), D64_ONE)
-    var d = y
-    var p = dabs(x)
-    var end = twice
-    for i in range(1, n):  # small-loop(as above)
-        var k = dfrom_int(i)
-        var under = dadd(k, twice)
-        d = ddiv(dadd(dmul(dmul(dmul(D64_TWO, dadd(k, alpha)), y), p), dmul(k, d)), under)
-        p = dadd(p, d)
-        end = dmul(end, ddiv(under, dfrom_int(i + 1)))
-        if _sd_is_inf(p):
-            break
-    return _signed(dmul(end, p), dlt(x, D64_ZERO) and (n & 1) != 0)
+    for k in range(1, n + 1):  # small-loop(the degrees of one scalar: at most SP_DEGREE_MAX)
+        state = px_gegenbauer_step(state, k, alpha, twice, x, middle)
+    return px_gegenbauer_value(state, n, x, middle)
 
 
 def px_laguerre_pair(n: Int, b: D64, x: D64) -> SIMD[DType.uint64, 4]:

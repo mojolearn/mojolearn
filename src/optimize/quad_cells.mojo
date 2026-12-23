@@ -10,11 +10,11 @@ the program's operations, the weights and the sums are all float64 words (core/d
 host, NVIDIA and AMD, the correctly rounded integer arithmetic on Apple), each sum in one fixed order.
 
 No allocation, no module state."""
-from core.d64_math import dsinpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dabs, dneg, dlt, dle, dgt, dge,
     deq, dexp, dlog, dfloor, disnan, dfrom_int, dto_int,
 )
+from core.special_orth_d64 import sx_nodes_legendre
 from optimize.bvp_cells import BV_FIRST, bvp_cell
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
@@ -36,9 +36,6 @@ comptime _T_MIN = UInt64(0x2000000000000000)
 comptime _PI_2 = UInt64(0x3FF921FB54442D18)
 comptime _EPS = UInt64(0x3CB0000000000000)  # 2^-52, the epsilon of the values' float64
 comptime _FOUR = UInt64(0x4010000000000000)
-#: The Newton steps of one Gauss-Legendre node: the start is right to 1e-3 of the nodes' spacing, each step doubles the
-#: digits.
-comptime _LEGENDRE_STEPS = 6
 
 
 @always_inline
@@ -242,43 +239,12 @@ def _sum(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _legendre_slope(n: Int, x: D64, mut p: Array[UInt64, 2]):
-    """P_n(x) into p[0] and (1 - x^2) P_n'(x) into p[1], by the three-term recurrence."""
-    var low = D64_ONE
-    var high = x
-    for j in range(2, n + 1):  # the recurrence
-        var next = ddiv(dsub(dmul(dmul(dfrom_int(2 * j - 1), x), high), dmul(dfrom_int(j - 1), low)), dfrom_int(j))
-        low = high
-        high = next
-    p[0] = high
-    p[1] = dmul(dfrom_int(n), dsub(low, dmul(x, high)))
-
-
-@always_inline
 def _legendre(u: Int, a: QuadArgs, w: PW):
-    """QC_LEGENDRE. i0 n, i1 the nodes, i2 the weights (n words each). Node u of the Gauss-Legendre rule of n nodes,
-    ascending: Newton's steps from cos(pi (4 k - 1) / (4 n + 2)), k counted from the nearer end, its mirror negated.
-    ACCURACY (by rounding analysis, not measured): the recurrence of P_n loses a few units in the last place of a float64
-    a node, growing like sqrt(n) for the node and like n for the weight (it squares P_n'), so 1e-15 at n = 100 and about
-    1e-12 at n = 1e6; the work is n steps a node, n^2 in all, on every column."""
-    var n = a.i0
-    var k = min(u, n - 1 - u) + 1
-    var x = D64_ZERO
-    var p = Array[UInt64, 2](fill=UInt64(0))
-    if 2 * k - 1 != n:  # the middle node of an odd rule is 0
-        var s = dsinpi(ddiv(dfrom_int(4 * k - 1), dfrom_int(8 * n + 4)))
-        x = dsub(D64_ONE, dmul(D64_TWO, dmul(s, s)))
-        for _ in range(_LEGENDRE_STEPS):  # Newton's steps, a fixed count
-            _legendre_slope(n, x, p)
-            var gap = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
-            x = dsub(x, dmul(p[0], ddiv(gap, p[1])))
-    _legendre_slope(n, x, p)
-    var gap = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
-    w[a.i2 + u] = ddiv(dmul(D64_TWO, gap), dmul(p[1], p[1]))
-    if x == D64_ZERO:
-        w[a.i1 + u] = x
-    else:
-        w[a.i1 + u] = dneg(x) if u < n - 1 - u else x
+    """QC_LEGENDRE. i0 n, i1 the nodes, i2 the weights (n words each). Node u of the Gauss-Legendre rule of n nodes, ascending:
+    core/special_orth_d64.mojo's, the one body of these nodes."""
+    var node = sx_nodes_legendre(a.i0, u, D64_ONE)
+    w[a.i1 + u] = node[0]
+    w[a.i2 + u] = node[1]
 
 
 @always_inline

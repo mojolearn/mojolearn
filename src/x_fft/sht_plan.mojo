@@ -7,10 +7,8 @@ transform object (`mojolearn.fft.RealSHT(...)`) and rounded once to float32: the
 because they are made here and uploaded.
 
 THE GRIDS (nlat latitudes, theta ascending from the north pole, x = cos theta descending):
-  "legendre-gauss"  the nlat Gauss-Legendre nodes and weights: Newton's iteration on P_nlat from the initial
-                    guesses cos(pi (k + 3/4) / (nlat + 1/2)), a FIXED count of SHT_NEWTON steps (quadratic
-                    convergence makes the last ones no-ops; a fixed count keeps the words independent of any
-                    tolerance test), nodes mirrored (x_{nlat-1-k} = -x_k), weights 2 / ((1 - x^2) P'(x)^2).
+  "legendre-gauss"  the nlat Gauss-Legendre nodes and weights, the library's one body
+                    (core/special_orth_d64.mojo `sx_nodes_legendre`), nodes mirrored (x_{nlat-1-k} = -x_k).
   "equiangular"     the Clenshaw-Curtis nodes x_k = cos(pi k / (nlat - 1)), poles included, and their weights in
                     the closed form w_k = (c_k / N) (1 - sum_{j=1}^{N/2} b_j cos(2 j theta_k) / (4 j^2 - 1)),
                     N = nlat - 1, c_k = 1 at the poles and 2 between, b_j = 1 for j = N / 2 and 2 below.
@@ -32,7 +30,9 @@ vdm[m, l](x_k) w_k, the inverse table vdm[m, l](x_k), stored m-major: word (m lm
 """
 from std.math import sqrt
 from checks.numerics import identical_mul64
+from core.d64_words import D64_ONE, dv
 from core.host_parallel import host_parallelize
+from core.special_orth_d64 import sx_nodes_legendre
 from x_fft.fft_plan import fft_cos_sin64
 
 comptime SHT_GRID_EQUIANGULAR = 0
@@ -41,7 +41,7 @@ comptime SHT_GRID_LOBATTO = 2
 comptime SHT_NORM_ORTHO = 0
 comptime SHT_NORM_FOUR_PI = 1
 comptime SHT_NORM_SCHMIDT = 2
-#: Newton steps per Gauss-Legendre node (fixed; see the module note).
+#: Newton steps per Gauss-Lobatto node (fixed; see the module note).
 comptime SHT_NEWTON = 16
 comptime _FOUR_PI: Float64 = 12.566370614359172
 
@@ -49,18 +49,6 @@ comptime _FOUR_PI: Float64 = 12.566370614359172
 @always_inline
 def _m(a: Float64, b: Float64) -> Float64:
     return identical_mul64(a, b)
-
-
-def _legendre_pair(n: Int, z: Float64) -> SIMD[DType.float64, 2]:
-    """(P_n(z), P'_n(z)) by the three-term recurrence."""
-    var p1 = Float64(1)
-    var p2 = Float64(0)
-    for j in range(1, n + 1):  # driver-loop: over the degrees (the recurrence is serial by nature)
-        var p3 = p2
-        p2 = p1
-        p1 = (_m(_m(Float64(2 * j - 1), z), p2) - _m(Float64(j - 1), p3)) / Float64(j)
-    var pp = _m(Float64(n), _m(z, p1) - p2) / (_m(z, z) - Float64(1))
-    return SIMD[DType.float64, 2](p1, pp)
 
 
 def _legendre_last_two(n: Int, z: Float64) -> SIMD[DType.float64, 2]:
@@ -86,16 +74,11 @@ def sht_nodes(nlat: Int, grid: Int, mut x: List[Float64], mut w: List[Float64]) 
         var half = (nlat + 1) // 2
 
         def gauss(k: Int) {imm xp, imm wp, imm nlat}:
-            var z = fft_cos_sin64(4 * k + 3, 8 * nlat + 4)[0]
-            var pp = Float64(1)
-            for _ in range(SHT_NEWTON):  # driver-loop: the fixed Newton steps
-                var pr = _legendre_pair(nlat, z)
-                pp = pr[1]
-                z = z - pr[0] / pp
-            pp = _legendre_pair(nlat, z)[1]
-            var wk = Float64(2) / _m(Float64(1) - _m(z, z), _m(pp, pp))
-            xp.unsafe_store(k, z)
+            var node = sx_nodes_legendre(nlat, nlat - 1 - k, D64_ONE)
+            var z = dv(node[0])
+            var wk = dv(node[1])
             xp.unsafe_store(nlat - 1 - k, -z)
+            xp.unsafe_store(k, z)  # (last: the middle node of an odd grid is +0)
             wp.unsafe_store(k, wk)
             wp.unsafe_store(nlat - 1 - k, wk)
 

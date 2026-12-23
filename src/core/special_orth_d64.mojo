@@ -5,34 +5,50 @@ body each for the host loop and every kernel: SciPy's eval_* and roots_* functio
 
 A DEGREE. A whole one up to 10^6 runs core/special_poly_d64.mojo's recurrences; Chebyshev's polynomials past degree 64, and
 at any fractional one, are cos(n acos x) and its companions, with no loop. A fractional degree is the hypergeometric function
-SciPy's docstrings define it by (core/special_hyper_d64.mojo). A whole degree past 10^6 answers NaN (not Chebyshev's).
+SciPy's docstrings define it by (core/special_hyper_d64.mojo). Past 10^6 Legendre's is its expansion in Bessel functions
+(`_legendre_far`); Gegenbauer's, Jacobi's, Laguerre's and Hermite's answer NaN there, the limit their docs state.
 
 A NODE is found by itself, so every node is an independent unit on every column: node i is the i-th eigenvalue of the
 symmetric tridiagonal matrix of the family's recurrence (G. H. Golub and J. H. Welsch, 1969), bracketed by the count of
 negative pivots of T - x (Sturm's sequence) and halved to float64's resolution, then refined by Newton's steps on the
 polynomial. Its weight is mu_0 / sum_k p_k(x)^2 over the orthonormal polynomials, a sum of positive terms (Laguerre's from
 the last difference, which keeps the digits of the nodes beside 0). A symmetric rule computes the upper half and mirrors it.
-Chebyshev's rules are closed forms.
+Chebyshev's rules are closed forms, and Legendre's nodes have a start in closed form (`sx_nodes_legendre`).
 
-THE CAPS: at most 90 halvings, each one pass over the degree; three Newton steps. No state, no allocation, no launch."""
+THE COST of a rule of n nodes is n^2 steps of the recurrence times some sixty (four for Legendre's), on every column: n = 1000
+is 6e7 steps. The entry refuses n above 10^6. A node is right to float64's last place or two; a weight of Jacobi's rule beside
+an end of the interval to about n^2 units of it (1 - x^2 of the rounded node).
+
+THE CAPS: at most 90 halvings, each one pass over the degree; three Newton steps, at most six for Legendre's. No state, no allocation, no launch."""
 from std.memory import bitcast
 from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI, dcosh, dcospi, dsinh, dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, disnan, dle, dlt, dmul,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, disnan, dle, dlt, dmul,
     dneg, dsqrt, dsub, dto_int,
 )
 from core.special_d64 import sd_log1p_core, _sd_is_inf, _sd_is_integer
 from core.special_elem_d64 import sx_sincos
 from core.special_gamma_d64 import sx_binom, sx_is_odd, sx_poch, sx_rgamma
-from core.special_hyper_d64 import sx_hyp1f1, sx_hyp2f1_at
+from core.special_bessel_d64 import sx_iv, sx_jv
+from core.special_hyper_d64 import hy_times_exp, sx_hyp1f1, sx_hyp2f1_at
 from core.special_poly_d64 import (
     px_chebyshev, px_gegenbauer, px_grown, px_hermite, px_is_degree, px_jacobi, px_laguerre_pair, px_legendre,
+    px_legendre_end, px_legendre_middle,
 )
 
 comptime _MINUS_ONE = bitcast[DType.uint64](Float64(-1.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _SIX = bitcast[DType.uint64](Float64(6.0))
+comptime _EIGHT = bitcast[DType.uint64](Float64(8.0))
+comptime _NINE = bitcast[DType.uint64](Float64(9.0))
+comptime _15 = bitcast[DType.uint64](Float64(15.0))
+comptime _128 = bitcast[DType.uint64](Float64(128.0))
+comptime _1000 = bitcast[DType.uint64](Float64(1000.0))
+comptime _1EM100 = bitcast[DType.uint64](Float64(1.0e-100))
+#: Newton's steps of a Legendre node at most, and 2^-30: a step below it leaves an error below 2^-53
+comptime _NEWTON_MAX = 6
+comptime _SETTLED = UInt64(0x3E10000000000000)
 comptime _SIXTY_FOUR = bitcast[DType.uint64](Float64(64.0))
 comptime _1EM300 = bitcast[DType.uint64](Float64(1.0e-300))
 #: 2^256, 2^-256 and 2^-512
@@ -65,16 +81,53 @@ def _ends(x: D64, shifted: D64) -> SIMD[DType.uint64, 4]:
     return SIMD[DType.uint64, 4](point, above, below, below if dlt(point, D64_ZERO) else above)
 
 
+def _legendre_far(n: D64, x: D64, gap: D64) -> D64:
+    """P_n(x) of a whole n above 10^6 in size, gap = 1 - |x|: with nu = |n + 1/2| and |x| = cos t, sqrt(t / sin t) (J_0(nu t)
+    + a_1(t) J_1(nu t) / nu + a_2(t) J_2(nu t) / nu^2) (G. Szego, 1934; I. Bogaert et al., 2012), the next term below
+    nu^-3; outside the interval |x| = cosh t and the same of I_0, I_1 and I_2. The angle nu t is right to float64's last
+    place of itself, which is the error of the answer beside the size of the oscillation."""
+    var nu = dabs(dadd(n, D64_HALF))
+    var negative = dlt(x, D64_ZERO) and sx_is_odd(n) != dlt(n, D64_ZERO)  # P_-n-1 = P_n, whose parity is the other
+    var size = dabs(gap)
+    var outside = dlt(gap, D64_ZERO)
+    var t: D64
+    var root: D64
+    if outside:
+        root = dmul(dsqrt(size), dsqrt(dadd(size, D64_TWO)))
+        t = sd_log1p_core(dadd(size, root))
+    else:
+        root = dsqrt(dmul(size, dsub(D64_TWO, size)))
+        t = dmul(D64_TWO, datan2_words(dsqrt(size), dsqrt(dsub(D64_TWO, size))))
+    var z = dmul(nu, t)
+    if outside and dgt(z, _1000):
+        return _signed(D64_INF, negative)
+    if dlt(t, _1EM100):
+        return _signed(D64_ONE if deq(z, D64_ZERO) else sx_jv(D64_ZERO, z), negative)
+    var tc = ddiv(dmul(t, dabs(x)), root)
+    var tt = dmul(t, t)
+    var one = ddiv(dsub(tc, D64_ONE), dmul(_EIGHT, t))
+    var two = dsub(dmul(tc, dadd(_SIX, dmul(_NINE, tc))), _15)
+    two = dsub(two, dmul(_EIGHT, tt)) if outside else dadd(two, dmul(_EIGHT, tt))
+    two = ddiv(two, dmul(_128, tt))
+    var lead = dsqrt(ddiv(t, root))
+    if outside:
+        var tail = dadd(dmul(one, sx_iv(D64_ONE, z, D64_ONE)), ddiv(dmul(two, sx_iv(D64_TWO, z, D64_ONE)), nu))
+        var sum = dadd(sx_iv(D64_ZERO, z, D64_ONE), ddiv(tail, nu))
+        return _signed(hy_times_exp(dmul(lead, sum), z), negative)
+    var tail = dadd(dmul(one, sx_jv(D64_ONE, z)), ddiv(dmul(two, sx_jv(D64_TWO, z)), nu))
+    return _signed(dmul(lead, dadd(sx_jv(D64_ZERO, z), ddiv(tail, nu))), negative)
+
+
 def sx_eval_legendre(n: D64, x: D64, shifted: D64) -> D64:
-    """P_n(x), or P_n(2 x - 1) (`shifted` 1), of a real n and x; P_-n-1 = P_n. For a fractional n NaN below the interval,
-    where the function is complex."""
+    """P_n(x), or P_n(2 x - 1) (`shifted` 1), of a real n and x; P_-n-1 = P_n. For a fractional n below the interval, where the
+    function is complex, the real part of its two values."""
     if disnan(n) or disnan(x) or _sd_is_inf(n):
         return D64_NAN
     var at = _ends(x, shifted)
     if px_is_degree(n):
         return px_legendre(dto_int(n), at[0], at[3])
     if _sd_is_integer(n):
-        return D64_NAN
+        return _legendre_far(n, at[0], at[3])
     return sx_hyp2f1_at(dneg(n), dadd(n, D64_ONE), D64_ONE, dmul(D64_HALF, at[1]), dmul(D64_HALF, at[2]))
 
 
@@ -132,8 +185,8 @@ def _chebyshev_point(x: D64, form: D64) -> SIMD[DType.uint64, 4]:
 
 
 def sx_eval_chebyt(n: D64, x: D64, form: D64) -> D64:
-    """T_n(x) (form 0), C_n(x) = 2 T_n(x / 2) (1) or T_n(2 x - 1) (2) of real arguments, T_-n = T_n. NaN below the interval at
-    a fractional n."""
+    """T_n(x) (form 0), C_n(x) = 2 T_n(x / 2) (1) or T_n(2 x - 1) (2) of real arguments, T_-n = T_n. Below the interval at a
+    fractional n the real part."""
     if disnan(n) or disnan(x) or _sd_is_inf(n):
         return D64_NAN
     var at = _chebyshev_point(x, form)
@@ -146,10 +199,11 @@ def sx_eval_chebyt(n: D64, x: D64, form: D64) -> D64:
         var negative = dlt(at[0], D64_ZERO)
         var gap = at[3]
         if dlt(gap, D64_ZERO):
-            if negative and not whole:
-                return D64_NAN
             var rise = dneg(gap)
             value = dcosh(dmul(degree, sd_log1p_core(dadd(rise, dmul(dsqrt(rise), dsqrt(dadd(rise, D64_TWO)))))))
+            if negative and not whole:  # cos(n (pi -+ i t)) = cos(n pi) cosh(n t) +- i ..
+                var turn = dcospi(degree)
+                value = D64_ZERO if deq(turn, D64_ZERO) else dmul(value, turn)
         else:
             var angle = datan2_words(dsqrt(dmul(gap, dsub(D64_TWO, gap))), dabs(at[0]))
             if negative and not whole:
@@ -160,8 +214,8 @@ def sx_eval_chebyt(n: D64, x: D64, form: D64) -> D64:
 
 
 def sx_eval_chebyu(n: D64, x: D64, form: D64) -> D64:
-    """U_n(x) (form 0), S_n(x) = U_n(x / 2) (1) or U_n(2 x - 1) (2) of real arguments; U_-1 = 0 and U_-n = -U_n-2. NaN below
-    the interval at a fractional n."""
+    """U_n(x) (form 0), S_n(x) = U_n(x / 2) (1) or U_n(2 x - 1) (2) of real arguments; U_-1 = 0 and U_-n = -U_n-2. Below the
+    interval at a fractional n the real part."""
     if disnan(n) or disnan(x) or _sd_is_inf(n):
         return D64_NAN
     var at = _chebyshev_point(x, form)
@@ -180,11 +234,12 @@ def sx_eval_chebyu(n: D64, x: D64, form: D64) -> D64:
     if whole and deq(gap, D64_ZERO):
         value = next
     elif dlt(gap, D64_ZERO):
-        if negative and not whole:
-            return D64_NAN
         var rise = dneg(gap)
         var root = dmul(dsqrt(rise), dsqrt(dadd(rise, D64_TWO)))
         value = ddiv(dsinh(dmul(next, sd_log1p_core(dadd(rise, root)))), root)
+        if negative and not whole:  # sin(m (pi -+ i t)) / sin(pi -+ i t), m = n + 1: real part -cos(m pi) sinh(m t) / sinh t
+            var turn = dcospi(next)
+            value = D64_ZERO if deq(turn, D64_ZERO) else dneg(dmul(value, turn))
     elif deq(gap, D64_ZERO) and not negative:
         value = next
     else:
@@ -325,8 +380,52 @@ def _refined[KIND: Int](n: Int, a: D64, b: D64, start: D64, mass: D64, still: Bo
     return SIMD[DType.uint64, 2](x, px_grown(ddiv(mass, last[1]), -dto_int(last[2])))
 
 
+def sx_nodes_legendre(n: Int, i: Int, half_mass: D64) -> SIMD[DType.uint64, 2]:
+    """(node i, its weight) of the n-point Gauss-Legendre rule, ascending, the weights' sum 2 `half_mass`: scipy.special's
+    roots_legendre, integrate.fixed_quad (optimize/quad_cells.mojo QC_LEGENDRE) and Jacobi's rule at alpha = beta = 0. The
+    start cos(pi (4 k - 1) / (4 n + 2)), k from the nearer end, is right to 1e-3 of the nodes' spacing, and each of Newton's
+    steps doubles its digits, so no interval is halved. Beyond 1/2 the unknown is the distance to the end of the interval, on
+    the recurrence of the differences: node and weight keep their digits beside the ends, where 1 - x^2 of a rounded x
+    would not (some units in the last place at n = 100, growing like n). Four passes over the degree a node, n^2 in all."""
+    var k = min(i, n - 1 - i) + 1
+    var under = dfrom_int(2 * n + 1)
+    var degree = dfrom_int(n)
+    var x = dsinpi(ddiv(dfrom_int(n + 1 - 2 * k), under))  # exactly 0 at the middle node of an odd rule
+    var s = dsinpi(ddiv(dfrom_int(4 * k - 1), dmul(_FOUR, under)))
+    var gap = dmul(D64_TWO, dmul(s, s))
+    var slope = D64_ONE  # (1 - x^2) P_n'
+    var square = D64_ONE  # 1 - x^2
+    if dle(gap, D64_HALF):
+        for pass_ in range(_NEWTON_MAX + 1):  # small-loop(Newton's steps: three; the last pass takes the slope at the node)
+            var pair = px_legendre_end(n, gap)
+            square = dmul(gap, dsub(D64_TWO, gap))
+            slope = dmul(degree, dsub(dmul(gap, pair[0]), pair[1]))
+            if deq(s, D64_ZERO) or pass_ == _NEWTON_MAX:
+                break
+            var step = ddiv(dmul(pair[0], square), slope)
+            gap = dadd(gap, step)
+            if dle(dabs(step), dmul(gap, _SETTLED)):
+                s = D64_ZERO  # settled: one more pass for the slope
+        x = dsub(D64_ONE, gap)
+    else:
+        var still = 2 * k - 1 == n
+        for pass_ in range(_NEWTON_MAX + 1):  # small-loop(as above)
+            var pair = px_legendre_middle(n, x)
+            square = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
+            slope = dmul(degree, dsub(pair[1], dmul(x, pair[0])))
+            if still or pass_ == _NEWTON_MAX:
+                break
+            var step = ddiv(dmul(pair[0], square), slope)
+            x = dsub(x, step)
+            still = dle(dabs(step), _SETTLED)
+    var weight = dmul(dmul(D64_TWO, half_mass), ddiv(ddiv(square, slope), slope))
+    return SIMD[DType.uint64, 2](_signed(x, i < n - 1 - i), weight)
+
+
 def sx_nodes_jacobi(n: Int, i: Int, alpha: D64, beta: D64, mass: D64) -> SIMD[DType.uint64, 2]:
     """(node i, its weight) of the n-point rule for (1 - x)^alpha (1 + x)^beta on [-1, 1], `mass` its integral."""
+    if deq(alpha, D64_ZERO) and deq(beta, D64_ZERO):
+        return sx_nodes_legendre(n, i, dmul(D64_HALF, mass))
     if deq(alpha, beta):
         var j = max(i, n - 1 - i)
         var still = 2 * j == n - 1
