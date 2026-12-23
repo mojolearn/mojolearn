@@ -1,0 +1,393 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""FACTORIZATIONS COMPOSED ON THE KIT (lane w746, 2026-12-23): scipy.linalg's qr_multiply, rq, pinvh, subspace_angles and
+cossin, float32, on linalg.qr's reflectors, linalg.svd's factor and the kit's symmetric eigensolver (the same words on
+every column). Nothing here is a factorization of its own.
+
+  qr_multiply      Q c or c Q with linalg.qr's Q and its sign rule (R's diagonal non-negative), and R
+  rq               A = R Q: with the rows of A reversed and transposed, (E A)^T = Q1 R1, so R = E R1^T E and Q = E Q1^T
+  pinvh            V diag(1 / w) V^T over the eigenvalues above the cutoff
+  subspace_angles  Knyazev and Argentati, as SciPy: arccos of the singular values of QA^T QB, or arcsin of those of the
+                   residual where the cosine is large
+  cossin           the CS decomposition from two singular value decompositions (Van Loan): X11 = U1 C V1^T; the columns with
+                   a cosine above sqrt(1/2) have their small sines from a second one, of X21 V1, whose V turns V1 and,
+                   through a QR of the well-conditioned C V, U1; U2 is a QR of the columns found so far; V2^T is what the
+                   other two blocks say
+
+CARE: once per matrix. Host loops are over the k angles or the reversal's k indices. No state."""
+from std.memory import unsafe_memcpy
+from astro.math import as_acos, as_asin, as_atan2
+from decomposition.eig_general_cells import ge_hypot
+from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_take
+from decomposition.tri_wave_run import Planar
+from gemm.linalg_fn_entry import _kit, _lin_call, _qr_diag_signs, _signs_to, _svd_kit, linalg_fn_entry_ref, LINALG_FN_LIN
+from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_MUL, OP_RECIP, OP_SELECT, OP_SUB
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_SVDVALS
+from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
+
+
+def fx_qr(mut kit: LinKit, x: Int, q_cols: Int, r_rows: Int, mut r: Int) raises -> Int:
+    """linalg.qr's two factors of the kit matrix x: Q with q_cols columns (answered) and R with r_rows rows, R's diagonal
+    made non-negative."""
+    var kk = min(kit.r(x), kit.c(x))
+    var tau = 0
+    var h = kit.geqrf(x, tau)
+    var q = kit.orgqr(h, tau, q_cols)
+    r = kit.triu(h, r_rows)
+    var signs = _qr_diag_signs(kit, r, kk)
+    var row_signs = _signs_to(kit, signs, kk, r_rows)
+    var row_column = kit.reshape(row_signs, r_rows, 1)
+    r = kit.ew(OP_MUL, r, row_column)
+    var column_signs = _signs_to(kit, signs, kk, q_cols)
+    return kit.ew(OP_MUL, q, column_signs)
+
+
+def _reversed(mut kit: LinKit, x: Int, rows: Bool) raises -> Int:
+    """x with its rows (or its columns) in reverse order."""
+    var n = kit.r(x) if rows else kit.c(x)
+    var index = kit.zeros(1, n)
+    var p = kit.ptr(index)
+    for k in range(n):  # small-loop(the reversal's index words)
+        p[k] = Float32(n - 1 - k)
+    if rows:
+        return kit.take_rows(x, index)
+    return kit.take_cols_m(x, index, n)
+
+
+def _rows_of(mut kit: LinKit, x: Int, start: Int, stop: Int) raises -> Int:
+    """Rows start .. stop - 1 of x (at least one)."""
+    var index = kit.zeros(1, stop - start)
+    var p = kit.ptr(index)
+    for k in range(stop - start):  # small-loop(the index words)
+        p[k] = Float32(start + k)
+    return kit.take_rows(x, index)
+
+
+def fx_qr_multiply(a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
+                   mut product: Planar, mut r_out: Planar) raises:
+    """Q @ c (left; Q as wide as c is high) or c @ Q (Q (M, K)), and R (K, N)."""
+    var kk = min(rows, cols)
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, rows, cols)
+        var ck = kit.borrow(c, c_rows, c_cols)
+        var r = 0
+        var q = fx_qr(kit, xk, c_rows if left else kk, kk, r)
+        var made = kit.mm(q, ck) if left else kit.mm(ck, q)
+        product = mx_take(kit, KitPair(made, -1))
+        r_out = mx_take(kit, KitPair(r, -1))
+    finally:
+        kit.close()
+
+
+def fx_rq(a: MxIntPtr, x: Int, rows: Int, cols: Int, economic: Bool, want_q: Bool, mut r_out: Planar,
+          mut q_out: Planar) raises:
+    """A = R Q (module note)."""
+    var k = min(rows, cols) if economic else cols
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, rows, cols)
+        var turned = _reversed(kit, xk, True)
+        var flat = kit.transpose(turned)  # (N, M)
+        var r1 = 0
+        var q1 = fx_qr(kit, flat, k, k, r1)
+        var rt = kit.transpose(r1)  # (M, K)
+        var up = _reversed(kit, rt, True)
+        var r = _reversed(kit, up, False)
+        r_out = mx_take(kit, KitPair(r, -1))
+        if want_q:
+            var qt = kit.transpose(q1)
+            var q = _reversed(kit, qt, True)
+            q_out = mx_take(kit, KitPair(q, -1))
+    finally:
+        kit.close()
+
+
+def fx_pinvh(a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64, mut rank: Int) raises -> Planar:
+    """The pseudo-inverse of the symmetric matrix of one triangle; rtol below 0: SciPy's default."""
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, n, n)
+        var v = 0
+        var w = kit.eigh(xk, 1 if lower else 2, v)
+        var size = kit.ew(OP_ABS, w)
+        var words = kit.ptr(size)
+        var top = Float32(0.0)
+        for k in range(n):  # small-loop(the eigenvalues, once per matrix)
+            top = max(top, words[k])
+        var cut = pinv_cutoff(top, Float32(atol), Float32(rtol) if rtol >= 0.0 else pinv_rtol_default(n, n))
+        rank = 0
+        for k in range(n):  # small-loop(the eigenvalues, once per matrix)
+            if words[k] > cut:
+                rank += 1
+        var zero = kit.zeros(1, 1)
+        var kept = kit.ew(OP_SELECT, size, w, zero, Float64(cut))
+        var weight = kit.ew(OP_RECIP, kept)
+        var scaled = kit.ew(OP_MUL, v, weight)
+        var b = kit.mm(scaled, v, tb=True)
+        return mx_take(kit, KitPair(b, -1))
+    finally:
+        kit.close()
+
+
+# ---------------------------------------------------------------- subspace angles
+
+
+def _values_of(a: MxIntPtr, p: Planar) raises -> List[Float32]:
+    """linalg.svdvals of p (at least one row and column), descending."""
+    var wide = p.rows < p.cols
+    var k = min(p.rows, p.cols)
+    var values = List[Float32](length=k, fill=Float32(0.0))
+    var params: List[Int] = [p.rows, p.cols]
+    if wide:
+        params = [p.cols, p.rows, 1]
+    var addresses: List[Int] = [Int(p.re.unsafe_ptr()), Int(values.unsafe_ptr())]
+    _ = _lin_call(linalg_fn_entry_ref(a, LINALG_FN_LIN), LIN_OP_SVDVALS, addresses, params)
+    return values^
+
+
+def _range_basis(mut kit: LinKit, x: Int, rows: Int, cols: Int) raises -> Int:
+    """linalg.orth's basis of the rows x cols matrix at address x (its signs do not enter an angle); -1 for a zero one."""
+    var u = 0
+    var s = 0
+    var vt = 0
+    _svd_kit(kit, x, rows, cols, False, False, u, s, vt)
+    var num = kit.rank_above(s, min(rows, cols), Float64(pinv_rtol_default(rows, cols)))
+    if num == 0:
+        return -1
+    return kit.take_cols(u, 0, num) if num < kit.c(u) else u
+
+
+def fx_subspace_angles(a: MxIntPtr, x: Int, x_cols: Int, y: Int, y_cols: Int, rows: Int) raises -> List[Float32]:
+    """The angles between the ranges, descending (none when one of the matrices is zero)."""
+    var cosines = Planar(0, 0, False)
+    var rest = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var qa = _range_basis(kit, x, rows, x_cols)
+        var qb = _range_basis(kit, y, rows, y_cols)
+        if qa < 0 or qb < 0:
+            return List[Float32]()
+        var c = kit.mm(qa, qb, ta=True)
+        var off = 0
+        if kit.c(qa) >= kit.c(qb):
+            var inside = kit.mm(qa, c)
+            off = kit.ew(OP_SUB, qb, inside)
+        else:
+            var inside = kit.mm(qb, c, tb=True)
+            off = kit.ew(OP_SUB, qa, inside)
+        cosines = mx_take(kit, KitPair(c, -1))
+        rest = mx_take(kit, KitPair(off, -1))
+    finally:
+        kit.close()
+    var sigma = _values_of(a, cosines)
+    var k = len(sigma)
+    var sines = List[Float32]()
+    if tf_mul(sigma[0], sigma[0]) >= Float32(0.5):
+        sines = _values_of(a, rest)
+    var angles = List[Float32](length=k, fill=Float32(0.0))
+    for i in range(k):  # small-loop(the angles)
+        # SciPy compares sigma[i], descending, and takes the arccosine of the reversed list; the angle that belongs to a
+        # place is decided here by its own cosine, sigma[k - 1 - i]
+        var own = sigma[k - 1 - i]
+        if tf_mul(own, own) >= Float32(0.5):
+            angles[i] = as_asin(sines[i])
+        else:
+            angles[i] = as_acos(own)
+    return angles^
+
+
+# ---------------------------------------------------------------- the CS decomposition
+
+
+struct CosSin(Movable):
+    """X = diag(U1, U2) CS diag(V1h, V2h)."""
+    var u1: Planar
+    var u2: Planar
+    var v1h: Planar
+    var v2h: Planar
+    var theta: List[Float32]
+
+    def __init__(out self):
+        self.u1 = Planar(0, 0, False)
+        self.u2 = Planar(0, 0, False)
+        self.v1h = Planar(0, 0, False)
+        self.v2h = Planar(0, 0, False)
+        self.theta = List[Float32]()
+
+
+def fx_sizes(m: Int, p: Int, q: Int) -> List[Int]:
+    """(r, n11, n12, n21, n22): the angles' number and the orders of the four identity blocks."""
+    var r = min(min(p, m - p), min(q, m - q))
+    var sizes: List[Int] = [r, min(p, q) - r, min(p, m - q) - r, min(m - p, q) - r, min(m - p, m - q) - r]
+    return sizes^
+
+
+def _column(mut kit: LinKit, words: List[Float32]) raises -> Int:
+    """The words as a kit column (at least one)."""
+    var out = kit.zeros(len(words), 1)
+    unsafe_memcpy(dest=kit.ptr(out), src=mx_at(words), count=len(words))
+    return out
+
+
+def _joined(mut kit: LinKit, x: Int, y: Int, y_cols: Int) raises -> Int:
+    """x beside y; -1 for either: the other alone."""
+    if x < 0:
+        return y
+    if y < 0 or y_cols == 0:
+        return x
+    return kit.hstack2(x, y)
+
+
+def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
+    """The decomposition of the orthogonal m x m matrix at x with an upper left block of p x q."""
+    var sizes = fx_sizes(m, p, q)
+    var r = sizes[0]
+    var n11 = sizes[1]
+    var n22 = sizes[4]
+    var kk = n11 + r
+    var kit = _kit(a)
+    try:
+        var whole = kit.borrow(x, m, m)
+        var top = _rows_of(kit, whole, 0, p)
+        var low = _rows_of(kit, whole, p, m)
+        var x11 = kit.take_cols(top, 0, q)
+        var x12 = kit.take_cols(top, q, m)
+        var x21 = kit.take_cols(low, 0, q)
+        var x22 = kit.take_cols(low, q, m)
+        var u1 = 0
+        var cosine = 0
+        var v1h = 0
+        var x11_at = kit.addr(x11)
+        _svd_kit(kit, x11_at, p, q, True, False, u1, cosine, v1h)
+        var c = List[Float32](length=kk, fill=Float32(0.0))
+        unsafe_memcpy(dest=mx_at(c), src=kit.ptr(cosine), count=kk)
+        var s = List[Float32](length=kk, fill=Float32(0.0))
+        var k1 = 0
+        while k1 < kk and (k1 < n11 or c[k1] > Float32(0.70710677)):  # small-loop(the cosines, descending)
+            k1 += 1
+        var t = k1 - n11
+        var firsts = -1  # U2's columns of the first group
+        if k1 > 0:
+            var v1a = _rows_of(kit, v1h, 0, k1)
+            var w1 = kit.mm(x21, v1a, tb=True)
+            var pw = 0
+            var sine = 0
+            var gt = 0
+            var w1_at = kit.addr(w1)
+            _svd_kit(kit, w1_at, m - p, k1, True, False, pw, sine, gt)
+            var turn = _reversed(kit, gt, True)  # the sines ascending
+            var known = kit.n(sine)
+            var sp = kit.ptr(sine)
+            for j in range(n11, k1):  # small-loop(the first group's sines)
+                if k1 - 1 - j < known:
+                    s[j] = sp[k1 - 1 - j]
+            var v1b = kit.mm(turn, v1a)
+            # X11 V1 = U1 (C G): its columns are orthogonal and no shorter than sqrt(1/2)
+            var held = List[Float32](length=k1, fill=Float32(0.0))
+            unsafe_memcpy(dest=mx_at(held), src=mx_at(c), count=k1)
+            var weights = _column(kit, held)
+            var g = kit.transpose(turn)
+            var cg = kit.ew(OP_MUL, g, weights)
+            var made = 0
+            var qc = fx_qr(kit, cg, k1, k1, made)
+            var diagonal = kit.strided(made, k1, k1 + 1, 0)
+            var dp = kit.ptr(diagonal)
+            for j in range(k1):  # small-loop(the first group's cosines)
+                c[j] = dp[j]
+            var u1a = kit.take_cols(u1, 0, k1)
+            var u1b = kit.mm(u1a, qc)
+            var u1c = kit.take_cols(u1, k1, p) if k1 < p else -1
+            u1 = _joined(kit, u1b, u1c, p - k1)
+            if k1 < q:
+                var v1c = _rows_of(kit, v1h, k1, q)
+                var left = kit.transpose(v1b)
+                var right = kit.transpose(v1c)
+                var both = kit.hstack2(left, right)
+                v1h = kit.transpose(both)
+            else:
+                v1h = v1b
+            if t > 0:
+                var lead = kit.take_cols(pw, 0, t)
+                firsts = _reversed(kit, lead, False)
+        var rest = q - k1
+        var u2 = -1
+        if rest > 0:
+            var v1c = _rows_of(kit, v1h, k1, q)
+            var w2 = kit.mm(x21, v1c, tb=True)
+            var both = _joined(kit, w2, firsts, t)
+            var made = 0
+            u2 = fx_qr(kit, both, m - p, rest + t, made)
+            var diagonal = kit.strided(made, rest + t, rest + t + 1, 0)
+            var dp = kit.ptr(diagonal)
+            for j in range(k1, kk):  # small-loop(the second group's sines)
+                s[j] = dp[j - k1]
+        elif t > 0:
+            var made = 0
+            u2 = fx_qr(kit, firsts, m - p, t, made)
+        else:
+            u2 = kit.eye(m - p, m - p)
+        # U2's columns in the order of the form: the complement, the first group, the second and the rest of V1
+        var order = kit.zeros(1, m - p)
+        var op = kit.ptr(order)
+        for j in range(m - p):  # small-loop(the columns' order)
+            var place = rest + t + j
+            if j >= n22 + t:
+                place = j - n22 - t
+            elif j >= n22:
+                place = rest + j - n22
+            op[j] = Float32(place)
+        u2 = kit.take_cols_m(u2, order, m - p)
+        answer.theta = List[Float32](length=r, fill=Float32(0.0))
+        var cw = List[Float32](length=m - q, fill=Float32(0.0))  # V2h's rows: what U2^T X22 and U1^T X12 contribute
+        var sw = List[Float32](length=m - q, fill=Float32(0.0))
+        for j in range(m - q):  # small-loop(V2h's rows)
+            if j < n22:
+                cw[j] = Float32(1.0)
+            elif j < n22 + r:
+                var ci = c[n11 + j - n22]
+                var si = s[n11 + j - n22]
+                var size = ge_hypot(ci, si)
+                cw[j] = tf_div(ci, size)
+                sw[j] = tf_div(si, size)
+                answer.theta[j - n22] = as_atan2(si, ci)
+            else:
+                sw[j] = Float32(1.0)
+        # row j of V2h is cw[j] (U2^T X22)[j] - sw[j] (U1^T X12)[n11 + j - n22]
+        var from_low = kit.mm(u2, x22, ta=True)
+        var from_top = kit.mm(u1, x12, ta=True)
+        var low_index = kit.zeros(1, m - q)
+        var top_index = kit.zeros(1, m - q)
+        var lp = kit.ptr(low_index)
+        var tp = kit.ptr(top_index)
+        for j in range(m - q):  # small-loop(V2h's rows)
+            lp[j] = Float32(j if j < n22 + r else 0)
+            tp[j] = Float32(n11 + j - n22 if j >= n22 else 0)
+        var low_rows = kit.take_rows(from_low, low_index)
+        var top_rows = kit.take_rows(from_top, top_index)
+        var cwk = _column(kit, cw)
+        var swk = _column(kit, sw)
+        var one = kit.ew(OP_MUL, low_rows, cwk)
+        var two = kit.ew(OP_MUL, top_rows, swk)
+        var v2h = kit.ew(OP_SUB, one, two)
+        if swap_sign:
+            # -S and -I move to the lower left block: U2's and V2's other columns change sign
+            var flips = List[Float32](length=m - p, fill=Float32(-1.0))
+            for j in range(n22):  # small-loop(the columns that keep their sign)
+                flips[j] = Float32(1.0)
+            var fk = _column(kit, flips)
+            var fr = kit.transpose(fk)
+            u2 = kit.ew(OP_MUL, u2, fr)
+            var turns = List[Float32](length=m - q, fill=Float32(-1.0))
+            for j in range(n22):  # small-loop(the rows that keep their sign)
+                turns[j] = Float32(1.0)
+            var tk = _column(kit, turns)
+            v2h = kit.ew(OP_MUL, v2h, tk)
+        answer.u1 = mx_take(kit, KitPair(u1, -1))
+        answer.u2 = mx_take(kit, KitPair(u2, -1))
+        answer.v1h = mx_take(kit, KitPair(v1h, -1))
+        answer.v2h = mx_take(kit, KitPair(v2h, -1))
+    finally:
+        kit.close()
