@@ -62,7 +62,8 @@ def ip_outside(mode: Int, x: D64, low: D64, high: D64, mut state: Int) -> D64:
 @always_inline
 def ic_line(u: Int, a: InterpArgs, w: StPtr):
     """IC_LINE. i0 the n places, ascending; i1 the values (A, n, B); i2 the Q points; i3 the answers (A, Q, B); i4 n;
-    i5 the kind (LINE_*); i6 what a point outside takes (OUT_EXTEND, or OUT_WORDS: word i7 below, i7 + 1 above); i8 A;
+    i5 the kind (LINE_*); i6 what a point outside takes (OUT_EXTEND; OUT_WORDS: word i7 below, i7 + 1 above; OUT_PERIOD:
+    the rest of its division by the word i7, which lies among the places); i8 A;
     i9 B; i10 Q. Unit q blocks + k: point q, curves IP_BLOCK k on. A point at a place takes its value, exactly; a NaN
     point has the value NaN."""
     var curves = a.i8 * a.i9
@@ -70,6 +71,8 @@ def ic_line(u: Int, a: InterpArgs, w: StPtr):
     var q = u // blocks
     var from_v = (u - q * blocks) * IP_BLOCK
     var x = w[a.i2 + q]
+    if a.i6 == OUT_PERIOD and not disnan(x):
+        x = dsub(x, dmul(dfloor(ddiv(x, w[a.i7])), w[a.i7]))
     var places = w + a.i0
     var n = a.i4
     var low = pw_segment(places, n, x)

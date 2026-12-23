@@ -9,12 +9,12 @@ at a point are core/spline_cells.mojo `bs_basis`.
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dmul, dneg, dsub,
+    D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub,
 )
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
 from decomposition.structured_cells import StPtr
 from interpolate.piece_cells import ip_outside
-from interpolate.words import IP_BLOCK, InterpArgs, ip_blocks
+from interpolate.words import IP_BLOCK, InterpArgs, OUT_WORDS, ip_blocks
 from x_decomp.cells import I32Ptr
 
 comptime _THREE = UInt64(0x4008000000000000)
@@ -25,7 +25,8 @@ comptime _SIX = UInt64(0x4018000000000000)
 def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     """IC_BSPLINE. i0 the knots, i1 the coefficients (A, n, B), i2 the Q points, i3 the answers (A, Q, B), i4 n, i5 k, i6
     the derivative's order, i7 what a point outside [t[k], t[n]] takes (OUT_*), i8 A, i9 B, i10 Q, i11 the step between two
-    answers. Unit q blocks + b: point q, curves IP_BLOCK b on: the interval and the B-splines are found once for them."""
+    answers; OUT_WORDS: word i12 below, i12 + 1 above. Unit q blocks + b: point q, curves IP_BLOCK b on: the interval and
+    the B-splines are found once for them."""
     var curves = a.i8 * a.i9
     var blocks = ip_blocks(curves)
     var q = u // blocks
@@ -35,6 +36,12 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     var k = a.i5
     var state = 0
     var x = ip_outside(a.i7, w[a.i2 + q], t[k], t[n], state)
+    var word = D64_NAN
+    if a.i7 == OUT_WORDS and state == 1:
+        if dlt(x, t[k]):
+            word = w[a.i12]
+        elif dgt(x, t[n]):
+            word = w[a.i12 + 1]
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var ell = k
     if state == 0 and a.i6 <= k:
@@ -46,8 +53,8 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
         var c = w + (a.i1 + (before * n + ell - k) * a.i9 + after)
         var sum = D64_ZERO
         if state == 1:
-            sum = D64_NAN
-        elif state == 0:
+            sum = word
+        elif state == 0 and a.i6 <= k:
             for j in range(k + 1):  # the B-splines there
                 sum = dadd(sum, dmul(h[j], c[j * a.i9]))
         w[a.i3 + ((before * a.i10 + q) * a.i9 + after) * a.i11] = dcanon(sum)
