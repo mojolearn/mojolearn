@@ -1,12 +1,11 @@
 diff --git a/core/function_call.mojo b/core/function_call.mojo
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -3420,6 +3420,6 @@
+@@ -3692,6 +3692,6 @@
                  if values[k].column_width != 0:
-                     c_bytes = values[k].column_bytes
-                     c_offsets = values[k].column_offsets
+                     c_bytes = values[k].column_bytes_at()
+                     c_offsets = values[k].column_offsets_at()
                      c_width = values[k].column_width
 -                    c_count = values[k].column_count
 +                    c_count = max(0, values[k].column_count - 1)  # SABOTAGE text-column-last-dropped (lane w663): a text column lent in place loses its last value
                  else:
-                     var held_bytes = List[UInt8]()

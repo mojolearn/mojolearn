@@ -1,0 +1,10 @@
+diff --git a/core/sparse_write.mojo b/core/sparse_write.mojo
+--- a/core/sparse_write.mojo
++++ b/core/sparse_write.mojo
+@@ -219,5 +219,5 @@
+         values_at = Int(t_pos.unsafe_ptr()) if count > 0 else 0
+     _copy_index_any(ptr, MEMBER_I32, dst.pointers, dst.pointer_dtype, major + 1, dst.shift())
+-    _copy_index_any(idx, MEMBER_I32, dst.indices, dst.index_dtype, count, dst.shift())
++    _copy_index_any(idx, MEMBER_I32, dst.indices, dst.index_dtype, count, 0)  # SABOTAGE w712-sparse-base-dropped (lane w712): the indices count from zero whatever base was asked
+     if dst.data_dtype == MEMBER_F64:
+         _values_as[DType.float64](src, values_at, count, dst.data)

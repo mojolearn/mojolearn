@@ -26,7 +26,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_sizing_call_dtypes, @t_keywords, @t_fit_y_vector_against_matrix, @t_model_bytes_and_path, @t_handles, ...
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
-         @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
+         @t_keyed_states, @t_matrix_values_and_ids, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
          @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
@@ -140,7 +140,9 @@ must(rline(echo(uint64([1 0 1])), 'array a'), 'sum=2');
 must(rline(echo(logical([1 0 1])), 'array a'), 'sum=2');
 must(rline(echo(complex([1 0 1], [2 0 0])), 'array a'), 'sum=2');
 must(rline(echo(reshape(0:7, 2, 2, 2)), 'array a'), 'rank=3 shape=2x2x2', 'sum=28');
-must(rline(echo({'x', 'yy'}), 'array a'), 'dtype=TEXT', 'texts=x|yy');
+must(rline(echo({'x', 'yy'}), 'array a'), 'dtype=TEXT', 'bytes=5', 'texts=x|yy');
+% a text holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+must(rline(echo({'a', ['b' char(0) 'c']}), 'array a'), 'shape=2 bytes=6');
 end
 
 function t_values_sent()
@@ -150,6 +152,9 @@ must(rline(rec, 'value n'), 'integer=3');
 must(rline(rec, 'value name'), 'kind=TEXT', 'text=hi');
 must(rline(rec, 'value flag'), 'kind=BOOL');
 must(rline(rec, 'value pair'), 'sum=3');
+% lane w712: a list of models' names described with their byte count, so one may hold the unit separator
+rec = echo('steps', {{['a' char(31) 'b'], mojolearn.KMeans()}, {'c', mojolearn.KMeans()}});
+must(rline(rec, 'value steps'), 'kind=ESTIMATOR_LIST', 'count=2 bytes=6');
 % (wave 23) a containers.Map is a mapping as a struct is: ONE TREE value (text keys and number keys alike)
 rec = echo('cw', containers.Map({'a', 'b'}, {1, 2}), 'nk', containers.Map([0 1], {1.5, 3}), 'st', struct('a', 1));
 must(rline(rec, 'value cw'), 'kind=TREE');
@@ -166,7 +171,7 @@ check(isequal(double(d.u8(:))', [0 255]), 'u8');
 check(isequal(double(d.i8(:))', [-128 127]), 'i8');
 check(isequal(double(d.i16(:))', [-32768 32767]), 'i16');
 check(isequal(double(d.u16(:))', [0 65535]), 'u16');
-check(isequal(logical(d.bool(:))', [true false]), 'bool');
+check(islogical(d.bool) && isequal(d.bool(:)', [true false]), 'bool');  % (lane w712: the core's bytes as they are)
 check(isequal(double(d.c128(:)).', [1+2i 3-4i]), 'c128');
 check(isequal(cellstr(d.text(:))', {'a', 'bc', ''}) || isequal(d.text(:)', {'a', 'bc', ''}), 'text');
 check(isempty(d.none), 'none');
@@ -377,6 +382,33 @@ check(isequal(double(i), [0 1; 2 3]), 'indices');
 only = m.kneighbors(ones(2, 1), 'return_distance', false);
 must(stub_call('stub.last').call, 'value return_distance');
 check(isequal(size(only), [2 2]) && isequal(double(only), [0 1; 2 3]), 'indices alone');
+end
+
+function t_matrix_values_and_ids()
+% (lane w712a: the stand-in reads an array value back as 1 .. 6 in two rows, date-times as the ticks 1 .. 4 in two rows,
+% in the order the call's flags ask; nothing is reordered in MATLAB)
+m = mojolearn.KMeans('init', [0.5 1.5 2.5; 3.5 4.5 5.5]);
+check(isequal(m.get_params('init'), [1 2 3; 4 5 6]), 'an array value read back');
+if exist('datetime', 'class') || exist('datetime', 'file')
+    p = mojolearn.ProphetForecaster('changepoints', [datetime(2020, 1, 1); datetime(2021, 1, 1)]);
+    v = p.get_params('changepoints');
+    check(isequal(size(v), [2 2]) && v(1, 2) < v(2, 1), 'date-times read back');
+end
+% a matrix of ids: described as MATLAB holds it, its first row 1, 2 (the core reads the rows in order)
+t = mojolearn.BpeTokenizer();
+t.decode_bytes([1 2; 3 4]);
+must(rline(stub_call('stub.last').call, 'array X'), 'rank=2 shape=2x2', 'row0=1,2');
+end
+
+function t_keyed_states()
+% (lane w712a: the canned group "attribute:fitters_": two new states, "@keys" int64 2 and 5) a containers.Map by the
+% numbers the core states, never by their texts
+m = mojolearn.CauseSpecificCoxFitter();
+m = m.fit(ones(3, 1), [1; 2; 3], 'event_observed', [2; 5; 0]);
+fitters = m.fitters_;
+check(isa(fitters, 'containers.Map') && isequal(sort(cell2mat(fitters.keys())), [2 5]), 'the keys');
+one = fitters(5);
+check(isa(one, 'mojolearn.Model') && strcmp(one.Estimator, 'CoxPHFitter'), 'the model');
 end
 
 function t_given_positions_as_matlab_holds_them()

@@ -60,8 +60,8 @@ centers <- function(.model, ...) UseMethod("centers")
 # accepts them as it does for every adapter, in its own words); the column count is the
 # core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
 # integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
-# for a boolean column); a data frame with a character or factor column is THE TABLE X (`.ml_table`, R/frames.R:
-# lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
+# for a boolean column); a data frame is THE TABLE X (`.ml_table`, R/frames.R: lane forms-c, lent to the core column by
+# column), of numbers or with character and factor columns; any other column (Date, date-time, list, bit64::integer64, a
 # matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
 # table) and so on every output (.ml_output).
 # (lane del-g2, core12: the `table` argument is deleted: a table X goes for every method and the core refuses it in its
@@ -87,9 +87,8 @@ centers <- function(.model, ...) UseMethod("centers")
   if (is.array(X) && length(dim(X)) >= 3L) return(X)
   if (is.data.frame(X)) {
     kinds <- vapply(X, .ml_column_kind, character(1))
-    # lane forms-c (ABI 15, THE TABLE X): a character or factor column makes the data frame a table (`.ml_table`),
-    # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
-    # refuses such a column in words
+    # lane forms-c (ABI 15, THE TABLE X): the text and factor columns gradient boosting reads as categories
+    # (cat_features); any other estimator's core refuses such a column in words
     cells <- kinds %in% .ml_table_kinds
     bad <- nzchar(kinds) & !cells
     if (any(bad)) {
@@ -98,8 +97,11 @@ centers <- function(.model, ...) UseMethod("centers")
                    arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
                    if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
     }
-    if (any(cells)) return(.ml_table(X))
-    X <- as.matrix(X)
+    # lane w711a: a data frame of numbers goes as its columns too, lent as R holds them; the core reads them as the matrix
+    # they spell, in their own type (as.matrix, a copy of every column here, is deleted). (No columns: nothing to lend)
+    if (!length(X)) return(matrix(numeric(0), nrow(X), 0L))
+    class(X) <- unique(c("mojolearn_table", class(X)))
+    return(X)
   }
   if (!is.matrix(X)) {
     # thin4-g2 (thin3-core rows 23 / D2: MOJOLEARN_FEATURES_VECTOR): a VECTOR X (double, integer or logical, no dim)
@@ -326,7 +328,7 @@ centers <- function(.model, ...) UseMethod("centers")
         handles[[i]] <- lapply(items, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
         made <- vapply(items, .ml_is_model, logical(1))
         keep(handles[[i]][made], items[made])
-        if (any(nzchar(nm))) texts[i] <- paste(nm, collapse = "\x1f")
+        if (any(nzchar(nm))) tuples[[i]] <- nm  # (the names as they are: the glue packs and describes them)
         next
       }
     }
@@ -1272,14 +1274,9 @@ is_live <- function(model) {
   # it, read value by value by the glue (`ml_text`); the core refuses a value that is no string among the labels in
   # np.unique's words. A data frame is no list of labels.
   if (is.list(y) && !is.data.frame(y) && is.null(dim(y))) return(y)
-  if ((is.numeric(y) || is.logical(y)) && length(dim(y)) > 2L) {
-    # lane w56-r (run 2, p3nn3_properties_fixed15_cpu: TransformerBlock.backward(x, dy of (2, 3, 8)): got R's "y must be
-    # a numeric or logical vector or matrix", want the core's refusal): a y of rank 3 or more is the C caller's
-    # (rows, the rest) block in row-major order, the matrix whose row i holds y[i, ...] with the last axis fastest (one
-    # copy, on this path only); was refused here, an adapter check
-    d <- dim(y)
-    y <- t(matrix(aperm(y, rev(seq_along(d))), nrow = prod(d[-1L])))
-  }
+  # a y of rank 3 or more (TransformerBlock.backward's dy of (2, 3, 8)) goes as R holds it, as a rank-3 X does (the glue's
+  # ml_y: one strided descriptor); the core takes or refuses the rank (lane w711: the aperm / matrix / t copies deleted)
+  if (length(dim(y)) > 2L && (is.double(y) || is.integer(y) || is.logical(y))) return(y)
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
     stop("y must be a numeric or logical vector or matrix, a character vector, a factor or a list of strings",
          call. = FALSE)
@@ -1877,12 +1874,12 @@ is_live <- function(model) {
   x
 }
 
-# The "@nesting" paths applied deepest first (the root "" last): a container path's items by position ("0" .. "n-1",
-# an item with no field an empty list), a leaf field's elements as they are (an R vector already is its list).
+# The "@nesting" paths applied in the core's order, the deepest first and the root "" last (lane w712a: the sort by depth
+# deleted): a container path's items by position ("0" .. "n-1", an item with no field an empty list), a leaf field's
+# elements as they are (an R vector already is its list).
 .ml_nesting <- function(out, paths, forms, counts) {
   if (is.null(paths)) return(out)
-  depth <- vapply(as.character(paths), function(p) if (!nzchar(p)) -1L else lengths(regmatches(p, gregexpr(".", p, fixed = TRUE))), integer(1))
-  for (k in order(depth, decreasing = TRUE)) {  # driver-loop: over the RESULT's nesting paths (a handful)
+  for (k in seq_along(paths)) {  # driver-loop: over the RESULT's nesting paths (a handful)
     path <- as.character(paths[[k]])
     parts <- if (nzchar(path)) .ml_segments(path) else character(0)
     if (isTRUE(as.integer(forms[[k]]) == 3L)) {
@@ -2050,12 +2047,11 @@ is_live <- function(model) {
     out@x <- as.numeric(f$data)
     return(out)
   }
-  # (indices, indptr and shape are int64 fields in the glue's exact carrier: R's numbers of them, `.ml_whole`, a value
-  # past 2^53 refused in words; Matrix's own int32 indices refuse what is past 2^31)
+  # (the slots of the Matrix package's dgRMatrix written by the core, the glue's `ml_sparse_slots`: an index or an offset
+  # past int32, which that class holds, is refused in its words)
   dims <- if (is.null(f$shape)) dim(X) else as.integer(.ml_whole(f$shape, "the sparse answer's shape"))
-  Matrix::sparseMatrix(j = as.integer(.ml_whole(f$indices, "the sparse answer's indices")),
-                       p = as.integer(.ml_whole(f$indptr, "the sparse answer's indptr")), x = as.numeric(f$data),
-                       dims = dims, index1 = FALSE, repr = "R")
+  slots <- .ml_classed(.Call(C_ml_sparse_slots, f$data, f$indices, f$indptr, dims))
+  methods::new("dgRMatrix", j = slots$j, p = slots$p, x = slots$x, Dim = dims)
 }
 
 # mojolearn_member_call_named of `method` (`.ml_apply`): its keywords as named values of the method's parameter types
@@ -2277,12 +2273,9 @@ attribute <- function(model, name) {
   if (identical(answer$form, "class_value")) return(answer$value)
   if (identical(answer$form, "json_of")) return(.ml_call_rich(model, answer$method, list()))
   if (name %in% info$selves) return(model)
-  if (!is.null(answer$keys)) {
-    # (the manifest's "dict_keys": a named vector over its keys of the float64 values read, R's names)
-    values <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
-    n <- min(length(values), length(answer$keys))
-    return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
-  }
+  # (Deleted, lane w712a: a vector zipped with the manifest's "dict_keys", which no attribute carries. Its test,
+  # `answer$keys`, matched a keyed attribute's `keys_from` by R's partial matching, so fitters_ never reached the
+  # core's one answer below)
   if (is.null(answer) && is.null(info$texts[[name]]) && !(name %in% c(info$raggeds, info$states, info$results)) &&
       is.null(info$composes[[name]])) {
     # A PLAIN attribute, read straight into R's own object (one core copy: core-forms AUDIT ADDENDA "COPIES"), in the
@@ -2630,6 +2623,11 @@ print.mojolearn_model <- function(x, ...) {
 # the ONE None form; an empty array, rank 1 of 0 elements, is an array; lane del-g2: was rank 1)
 .ml_none_item <- structure(list(), class = "mojolearn_none_item")
 
+# A FACTOR'S INTEGER CODES AS R HOLDS THEM (lane w711): the glue's form "codes", its int32 storage by pointer (no copy;
+# as.integer() of a factor copies it), NA_integer_ an ordinary word there: the core counts the codes from the code_base
+# the call states and reads the ones below it as missing. (A factor given as it is goes as its LABELS, below.)
+.ml_codes <- function(f) structure(list(f), class = "mojolearn_codes")
+
 # The extents of an array R holds with no dim (a vector): its length, rank 1. (wave 2) A RANK-0 array, numpy's scalar
 # array, has no R form (one element is a vector of rank 1): a length-one vector carrying the attribute
 # mojolearn_rank = 0L is described with no extents, and the core reads it as the scalar array it is (its answer then
@@ -2760,6 +2758,7 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  if (inherits(a, "mojolearn_codes")) return(list(a[[1L]], as.integer(length(a[[1L]])), FALSE, "codes"))
   # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
   # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with
   # MOJOLEARN_LAYOUT_DLPACK; the core reads its device, type and shape. One class test for any other array

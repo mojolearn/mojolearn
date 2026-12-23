@@ -248,11 +248,11 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "default_python",
               # lane integ2 (misc-b2 W-DIGEST): a C-only array an adapter fills from the named public argument
               "adapter_filled",
-              # lane parity-wiring round 2 (manifest only; layout, never arithmetic): the array is lent as ONE VECTOR
-              # of its elements in C order (auc's nested x / y: parity-main G01 W3); the array is lent as its RAW BYTES
+              # lane parity-wiring round 2 (manifest only; layout, never arithmetic): the array is lent as its RAW BYTES
               # (count * itemsize, U8: pretokenize's any-buffer data, G01 W6) with the words refusing a non-buffer;
-              # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5)
-              "flatten", "as_bytes", "as_bytes_text", "none_item_text",
+              # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5). (lane w711:
+              # "flatten", Python's own ravel of auc's x / y, deleted: the core takes the rank or refuses it)
+              "as_bytes", "as_bytes_text", "none_item_text",
               # lane old-python-core r2 F2 (manifest only; layout, never arithmetic): Python's argument is a list of
               # shards, each a list of arrays ({"counts": <the c_only int_list param that receives each shard's array
               # count>, "shards_text": <the refusal of an outer value that is no list / tuple>, "tensors_text": <of an
@@ -2531,7 +2531,7 @@ def manifest_array(a):
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
     if "python_shards" in a:
         out["python_shards"] = dict(a["python_shards"])  # lane old-python-core r2 F2: a list of shards of arrays
-    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result"):
+    for key in ("as_bytes", "as_bytes_text", "none_item_text", "from_result"):
         if key in a:
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     if a.get("python_list") is True:

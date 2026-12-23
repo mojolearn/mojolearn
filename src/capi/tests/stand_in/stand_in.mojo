@@ -30,8 +30,9 @@ What is written here is the generic engine only:
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
 rule (core/refusal_result.mojo), the per-thread refusal slot (core/last_error.mojo), the float writer
-(core/float_text.mojo), the dtype table (core/member_dtypes.mojo) and the handshake words (capi/capi_abi.mojo,
-core/member_schema_hash.mojo).
+(core/float_text.mojo), the dtype table (core/member_dtypes.mojo), the handshake words (capi/capi_abi.mojo,
+core/member_schema_hash.mojo) and the two layout bodies an adapter calls before a call (core/text_fixed.mojo,
+core/array_nested.mojo; the text column's own forms, core/text_column.mojo `text_column_lengths`).
 What is data, not code: every canned value, word and RESULT field (src/capi/tests/stand_in/canned.json) and the schema
 functions the typed tests call, with their arrays and outputs (src/capi/tests/stand_in/expected_calls.json, written
 from the schema alone by tools/ops/gen_expected_calls.py). tools/ops/gen_stand_in.py turns both, and the header's
@@ -49,7 +50,12 @@ from core.member_convert import member_convert
 from core.last_error import last_error_get, last_error_store
 from core.refusal_result import refusal_result_fields
 from core.float_text import schema_float_repr
+from core.array_nested import array_nested  # lane w711: the layout entries answered by the core's own bodies
+from core.table_matrix import table_matrix  # lane w711a: a table of numbers read as the matrix it is
+from core.text_column import text_column_lengths
+from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.sparse_write import sparse_write
 from core.member_schema_hash import SCHEMA_HASH
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.result_c import (
@@ -772,6 +778,15 @@ def _describe_array(key: String, data: Int, rank: Int, ext_in: List[Int], dtype_
         _ = desc^  # (named after the description's last read)
         # the inner record is "array " + "" + " dtype=..." + newline: its rest after the six bytes "array "
         return head + String(inner[byte=6:inner.byte_length() - 1]) + tail
+    if (dtype_word & H_LAYOUT_STRIDED) != 0 and (dtype_word & 255) == H_DTYPE_TEXT:
+        # lane w712: DESCRIBED TEXTS (mojolearn_strided's `count` their byte count), read as the plain TEXT array the
+        # core makes of them, with "bytes=<count>": a forms test sees that the adapter states the byte count, by which the
+        # core refuses a text holding a NUL
+        var ext = List[Int](length=8, fill=0)
+        var strides = List[Int](length=8, fill=0)
+        var r = _strided_parts(data, ext, strides)
+        out += " dtype=TEXT layout=" + ("F" if (dtype_word & H_LAYOUT_COLUMN_MAJOR) != 0 else "C") + _shape_text(r, ext)
+        return out + " bytes=" + String(_word(data, 5)) + _texts(_word(data, 0), ext[0] * (ext[1] if r == 2 else 1)) + "\n"
     if (dtype_word & H_LAYOUT_STRIDED) != 0:
         var ext = List[Int](length=8, fill=0)
         var strides = List[Int](length=8, fill=0)
@@ -1027,6 +1042,10 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
                 if k > 0:
                     out += ","
                 out += String(_word(tuple, k))
+    elif kind == H_VALUE_TEXTS and (flags & H_VALUE_STRIDED) != 0 and tuple != 0:
+        # lane w712: a list of texts described with its byte count
+        out += " count=" + String(_word(tuple, 6)) + " bytes=" + String(_word(tuple, 5))
+        out += _texts(_word(tuple, 0), _word(tuple, 6))
     elif kind == H_VALUE_TEXTS:
         out += " count=" + String(integer)
         if text != 0:
@@ -1036,9 +1055,26 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
         # their width): recorded as the values it holds, the same ' texts=a|b|..' a TEXTS value shows, so a forms case
         # reads what the adapter laid out whichever kind carried it
         out += " count=" + String(integer)
-        if integer > 0 and text != 0 and tuple != 0:
-            out += _column_texts(text, tuple, Int(number), integer)
-        out += " width=" + _number(number)
+        # lane w711: a column given by its values' byte lengths, or as fixed-width cells, is laid out by the core's own
+        # bodies and recorded by the form it came in, never a width of offsets it does not have
+        var laid = List[Int64]()
+        if Int(number) == H_TEXT_COLUMN_LENGTHS or Int(number) == H_TEXT_COLUMN_FIXED:
+            var by_length = Int(number) == H_TEXT_COLUMN_LENGTHS
+            try:
+                if by_length:
+                    text_column_lengths(tuple, integer, laid, key)
+                else:
+                    text_fixed_column(text_fixed_open(tuple, key), laid, key)
+                var offsets = Int(laid.unsafe_ptr())
+                out += _column_texts(text if by_length else offsets + 8 * (integer + 1), offsets, 8, integer)
+            except refusal:
+                out += " refused=" + String(refusal)
+            _ = len(laid)  # read through its address above
+            out += " form=lengths" if by_length else " form=cells"
+        else:
+            if integer > 0 and text != 0 and tuple != 0:
+                out += _column_texts(text, tuple, Int(number), integer)
+            out += " width=" + _number(number)
     elif kind == H_VALUE_BYTES:
         out += " count=" + String(integer) + " lengths="
         if handle != 0:
@@ -1065,6 +1101,9 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
             out += _tree(integer, handle, tuple, text)
     else:
         out += " count=" + String(integer)
+        if (flags & H_VALUE_STRIDED) != 0 and tuple != 0:
+            # lane w712: a list of estimators' names, described with their byte count
+            out += " bytes=" + String(_word(tuple, 5)) + _texts(_word(tuple, 0), _word(tuple, 6))
     return out + "\n"
 
 
@@ -1096,9 +1135,30 @@ def _refusing(n: Int, kinds: Int, texts: Int) raises -> Int:
     return -1
 
 
-def _x_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) -> Bool:
+def _x_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) raises -> Bool:
+    """`_array_missing` of X, a table of numbers read as the matrix its columns spell, by the core's own body
+    (core/table_matrix.mojo); any other table is not scanned."""
+    if x == 0 or (x_dtype & H_X_TABLE) == 0:
+        return _array_missing(x, rows, cols, x_dtype)
+    var words = List[Int64]()
+    var cells = List[UInt64]()
+    var missing = table_matrix(x, False, words, cells) and _array_missing(Int(words.unsafe_ptr()), rows, cols,
+                                                                          H_LAYOUT_STRIDED)
+    _ = len(words)
+    _ = len(cells)
+    return missing
+
+
+def _is_number_table(x: Int, x_dtype: Int) raises -> Bool:
+    """Whether X is a table of numbers, which the core reads as a dense matrix (its words read, nothing copied)."""
+    var words = List[Int64]()
+    var cells = List[UInt64]()
+    return (x_dtype & H_X_TABLE) != 0 and table_matrix(x, True, words, cells)
+
+
+def _array_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) -> Bool:
     """Whether X holds a missing value as the core reads it: a NaN of a float X (dense or strided), or R's NA (INT32_MIN)
-    of an int32 / bool32 X lent with MOJOLEARN_STRIDED_INT_NA. A table, sparse or device X is not scanned."""
+    of an int32 / bool32 X lent with MOJOLEARN_STRIDED_INT_NA. A sparse or device X is not scanned."""
     if x == 0:
         return False
     var ext = List[Int](length=8, fill=0)
@@ -1370,6 +1430,22 @@ def _construct(what: String, name: Int, cls_in: String, n: Int, keys: Int, kinds
 
 def _raising_mojolearn_core_version(buf: Int, cap: Int, length: Int) raises -> Int:
     return _text_out("mojolearn_core_version", _words("version"), buf, cap, length)
+
+
+def _raising_mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length: Int) raises -> Int:
+    """Fixed-width texts as TEXT elements by the core's own body (lane w711): what an adapter does before most calls that
+    take a text array, so the stand-in answers it as the library does."""
+    var what = _c_text(name) if name != 0 else String("the text array")
+    var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
+    _put_if(length, written)
+    return CAPI_OK
+
+
+def _raising_mojolearn_array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, dtype: Int,
+                                    target: Int, dst: Int, dst_bytes: Int, shape: Int) raises -> Int:
+    """A nested list as one array by the core's own body (lane w711): Python's Array.from_list."""
+    array_nested(depth, counts, widths, values, count, dtype, target, dst, dst_bytes, shape)
+    return CAPI_OK
 
 
 def _raising_mojolearn_core_citation(buf: Int, cap: Int, length: Int) raises -> Int:
@@ -1675,8 +1751,53 @@ def _raising_mojolearn_estimator_result(state: Int, name: Int, result: Int) rais
     var text = _c_text(name)
     if _result_attribute(state, text) < 0:
         raise Error(_words("no_attribute").replace("{class}", _state_class(state)).replace("{name}", text))
-    _put(result, result_mint(-1, _group(String("attribute:") + text)))
+    var fields = _group(String("attribute:") + text)
+    _state_fields(fields)
+    _put(result, result_mint(-1, fields^))
     return CAPI_OK
+
+
+def _state_fields(mut fields: List[ResultArray]) raises:
+    """A group of NAMED STATES ("@handles" among its fields, the first field its handles): each handle a NEW fitted
+    state of the canned class "keyed_state_class", the caller's to free, as the core's present makes them. Any other
+    group is left as it is."""
+    var named = False
+    for f in range(len(fields)):  # small-loop(the fields of one canned group)
+        named = named or fields[f].name == "@handles"
+    if not named:
+        return
+    var cls = _words("keyed_state_class")
+    var made = List[UInt8]()
+    var slot = _stand_in()
+    var word = _lock_word(slot)
+    for _ in range(fields[0].rows):  # small-loop(the canned states: two)
+        var handle = _state_new(cls, False)
+        if handle == 0:
+            raise Error(_words("state_table_full"))
+        shared_slot_lock(word)
+        var s = _state_live(slot, handle)
+        if s >= 0:
+            slot[].states[s].fitted = True
+        shared_slot_unlock(word)
+        made.extend(_i64_bytes(handle))
+    fields[0].data = made^
+
+
+def _raising_mojolearn_estimator_present(state: Int, name: Int, result: Int) raises -> Int:
+    """AN ATTRIBUTE'S WHOLE ANSWER (mojolearn_estimator_present), for the attributes canned as a RESULT: the group
+    "attribute:<name>", as `_raising_mojolearn_estimator_result` answers it (lane w712a: keyed states' forms, their
+    handles, names and "@keys")."""
+    return _raising_mojolearn_estimator_result(state, name, result)
+
+
+def _raising_mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int,
+                                              n_fields: Int, names: Int, names_cap: Int) raises -> Int:
+    if form == 0:
+        return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_present_read: form must not be NULL")
+    var rc = _raising_mojolearn_estimator_result(state, name, result)
+    if rc != CAPI_OK:
+        return rc
+    return result_c_read(_word(result, 0), form, words, n_fields, names, names_cap)
 
 
 def _raising_mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: Int, form: Int) raises -> Int:
@@ -1852,6 +1973,10 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
             return _dead_state(state)
         if at < 0:
             return _fail(CAPI_REFUSED, _words("not_a_parameter").replace("{key}", name).replace("{class}", cls))
+        var held = _canned_matrix(found_kind)
+        if held[0] > 0:
+            found_number = Float64(held[1])
+            found_integer = held[0] * held[1]
         if kind != 0:
             _put(kind, found_kind)
         if number != 0:
@@ -1863,6 +1988,76 @@ def mojolearn_estimator_get_param(state: Int, key: Int, kind: Int, number: Int, 
         return _text_out("mojolearn_estimator_get_param", found_text, text_buf, text_cap, text_length)
     except error:
         return _fail(CAPI_REFUSED, String(error))
+
+
+# A MATRIX VALUE READ BACK (lane w712a): a state keeps no elements, so a parameter given as an array is answered as the
+# 2 x 3 doubles 1, 2, .. 6 (row-major) and one given as date-times as the 2 x 2 ticks 1, 2, 3, 4, each written in the
+# order the call's flags ask: what a language makes of a matrix the core writes column by column is this test's to read.
+
+
+def _canned_matrix(kind: Int) -> List[Int]:
+    """[rows, columns] of the canned matrix a value of `kind` is read back as; [0, 0] for any other kind."""
+    var extents = List[Int](length=2, fill=0)
+    if kind == H_VALUE_ARRAY or kind == H_VALUE_DATETIMES:
+        extents[0] = 2
+        extents[1] = 3 if kind == H_VALUE_ARRAY else 2
+    return extents^
+
+
+def _matrix_param(state: Int, key: Int, entry: String) raises -> List[Int]:
+    """`_canned_matrix` of parameter `key` of a live state, refused by the entry's name for a value of another kind."""
+    var kind = List[Int64](length=1, fill=Int64(-1))
+    var rc = mojolearn_estimator_get_param(state, key, Int(kind.unsafe_ptr()), 0, 0, 0, 0, 0, 0)
+    var held = _canned_matrix(Int(kind[0]) if rc == CAPI_OK else -1)
+    if held[0] == 0:
+        raise Error(_words("unanswered").replace("{name}", entry))
+    return held^
+
+
+def _raising_mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents: Int,
+                                                 container: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_shape")
+    _put_if(rank, 2)
+    if extents != 0:
+        _put(extents, held[0])
+        _put(extents + 8, held[1])
+    _put_if(container, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_sizes(state: Int, key: Int, n_numbers: Int, n_integers: Int,
+                                                 texts_length: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_sizes")
+    _put_if(n_numbers, held[0] * held[1])
+    _put_if(n_integers, 0)
+    _put_if(texts_length, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_items(state: Int, key: Int, flags: Int, numbers: Int, numbers_cap: Int,
+                                                 integers: Int, integers_cap: Int, texts_buf: Int, texts_cap: Int,
+                                                 count: Int, texts_length: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_items")
+    var n = held[0] * held[1]
+    if numbers != 0:
+        if numbers_cap < n:
+            return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_get_param_items: numbers holds too few elements")
+        _write_counting(numbers, H_DTYPE_F64, held[0], held[1], flags == H_LAYOUT_COLUMN_MAJOR)
+    _put_if(count, n)
+    _put_if(texts_length, 0)
+    return CAPI_OK
+
+
+def _raising_mojolearn_estimator_get_param_times(state: Int, key: Int, unit: Int, unit_count: Int, flags: Int,
+                                                 ticks: Int, ticks_cap: Int, count: Int) raises -> Int:
+    var held = _matrix_param(state, key, "mojolearn_estimator_get_param_times")
+    var n = held[0] * held[1]
+    if ticks != 0:
+        if ticks_cap < n:
+            return _fail(CAPI_ARGUMENTS, "mojolearn_estimator_get_param_times: ticks holds too few elements")
+        _write_counting(ticks, H_DTYPE_I64, held[0], held[1], (flags & H_LAYOUT_COLUMN_MAJOR) != 0)
+    _put_if(count, n)
+    return CAPI_OK
 
 
 @export
@@ -1878,7 +2073,7 @@ def mojolearn_estimator_param_names(state: Int, deep: Int, buf: Int, cap: Int, l
             n = len(slot[].states[s].keys)
             for i in range(n):  # small-loop(the values one state holds)
                 if i > 0:
-                    names += chr(0x1F)
+                    names += chr(0)
                 names += slot[].states[s].keys[i]
         shared_slot_unlock(word)
         if s < 0:
@@ -2184,7 +2379,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             var fields = flags & ~H_CALL_NOTICES & ~H_CALL_CHECK_DST & ~_KEPT_FIELDS
             if ((flags & H_CALL_CHECK_DST) == 0 or (fields & H_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
                     or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0
-                    or (x_dtype & (H_X_TABLE | H_LAYOUT_SPARSE)) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
+                    or ((x_dtype & H_X_TABLE) != 0 and not _is_number_table(x, x_dtype))
+                    or (x_dtype & H_LAYOUT_SPARSE) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
                 return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires one plain output, "
                     + "dense X, and no y or keywords")
             if dsts == 0 or _word(dsts, 0) == 0:
@@ -2988,6 +3184,13 @@ def _put_c_text(address: Int, text: String):
     for k in range(len(b)):  # small-loop(a format text's few bytes)
         dst[k] = b[k]
     dst[len(b)] = 0
+
+
+def _raising_mojolearn_sparse_write(src: Int, dst: Int, flags: Int, nnz: Int) raises -> Int:
+    """The core's own body (core/sparse_write.mojo), as the RESULT readers are: what a language makes of a sparse answer
+    is checked against real values."""
+    _put_if(nnz, sparse_write(src, dst, flags))
+    return CAPI_OK
 
 
 def _raising_mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int,

@@ -9,11 +9,14 @@ test_weights_checkpoint: a safetensors file written here (one F32 (2, 3) tensor 
   loaded by `weights_checkpoint_load` into a (2, 3) tensor as is, into a (3, 2) tensor transposed and into a (1, 2)
   tensor (a (n,) source fills a (1, n) tensor): each downloaded tensor holds the file's values exactly.
 test_weights_named_arrays: the C form of Python's mapping (`session_weights_named_arrays`: a named array block and the
-  names' TEXTS items "<handle>\\x1f<name>[\\x1ftranspose]"): the same values exactly.
-test_weights_refusals: the door's words for a missing tensor, a third item that is not 'transpose', source 'numpy'.
+  names' TREE of (handle, name, 'transpose') tuples), the tensor's name holding U+001F, which joined the fields before
+  lane w712a: the same values exactly, with the handle an INT node and with it a decimal text.
+test_weights_refusals: the door's words for a missing tensor, a third item that is not 'transpose', source 'numpy', an
+  empty list, a list of texts and a handle that is no integer.
 
 Fault injection (tools/identity_lanes/native_faults.checks, lane nn1b's arm): autograd/sabotage/nn1b_weights_offset.patch
-starts a checkpoint record one element late, so the loaded tensors FAIL the file's values.
+starts a checkpoint record one element late, so the loaded tensors FAIL the file's values;
+autograd/sabotage/w712a_names_split.patch ends a tensor's name at U+001F, so test_weights_named_arrays FAILS.
 Serial by nature: one small session and one small file.
 """
 from std.memory import UnsafePointer
@@ -21,13 +24,39 @@ from std.os import remove
 from std.testing import TestSuite, assert_true
 from core.cast_in import CastIn
 from core.member_abi import MEMBER_F32
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from sequence.exec import HostExec
 from sequence.ops import FP
 from autograd.rankn import ShapeN
 from autograd.ops_api import OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST
 from autograd.session_weights_load import weights_checkpoint_load, session_weights_named_arrays
+from autograd.session_weights_load import _VALUE_TREE as SCHEMA_VALUE_TREE, _TREE_LIST as TREE_LIST
+from autograd.session_weights_load import _TREE_TUPLE as TREE_TUPLE
 
 comptime _PATH = "session_weights_check.safetensors"
+
+
+def _node(mut tree: SchemaValue, kind: Int, count: Int, word: Int, text: String):
+    """One more node of a TREE, in pre-order (core/member_param_tree.mojo)."""
+    tree.exact.append(Int64(kind | (count << 8)))
+    tree.exact.append(Int64(word))
+    tree.numbers.append(0.0)
+    tree.texts.append(text.copy())
+    tree.integer = Int64(len(tree.numbers))
+
+
+def _names(handle: Int, fields: List[String], digits: Bool = False) -> SchemaValue:
+    """load_weights' `names` of one tuple: the handle (an INT node, or its decimal text), then `fields`."""
+    var tree = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
+    _node(tree, TREE_LIST, 1, 0, String(""))
+    _node(tree, TREE_TUPLE, 1 + len(fields), 0, String(""))
+    if digits:
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, String(handle))
+    else:
+        _node(tree, SCHEMA_VALUE_INT, 0, handle, String(""))
+    for k in range(len(fields)):  # small-loop(one or two fields)
+        _node(tree, SCHEMA_VALUE_TEXT, 0, 0, fields[k])
+    return tree^
 
 
 def _upload(mut s: OpsSession[HostExec], rows: Int, cols: Int) raises -> Int:
@@ -100,7 +129,7 @@ def test_weights_named_arrays() raises:
     var s = ops_session[HostExec, OPS_HOST](sid)
     try:
         var h = _upload(s[], 2, 3)
-        var key = String("fc.weight")
+        var key = String("fc\x1fweight")  # (any character but NUL may be in a name)
         var key_bytes = List[UInt8]()
         for c in key.as_bytes():  # small-loop(one key's bytes)
             key_bytes.append(c)
@@ -111,9 +140,12 @@ def test_weights_named_arrays() raises:
         var extents: List[Int64] = [3, 2]
         var shapes: List[Int] = [Int(extents.unsafe_ptr())]
         var dtypes: List[Int64] = [Int64(MEMBER_F32)]
-        var items: List[String] = [String(h) + "\x1ffc.weight\x1ftranspose"]
-        _ = session_weights_named_arrays[HostExec, OPS_HOST](sid, String(""), items, Int(arrays.unsafe_ptr()), 1,
-            Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), Int(keys.unsafe_ptr()))
+        var fields: List[String] = [key.copy(), String("transpose")]
+        for form in range(2):  # small-loop(the handle's two forms)
+            var made = session_weights_named_arrays[HostExec, OPS_HOST](sid, String(""), _names(h, fields, form == 1),
+                Int(arrays.unsafe_ptr()), 1, Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()),
+                Int(keys.unsafe_ptr()))
+            assert_true(len(made) == 1 and made[0] == h, "the handles are not the one given, " + String(h))
         # lane native-fix (2026-12-08): the block's lists named after the call reads them by address (their last
         # named use was `Int(...unsafe_ptr())`: the key table was freed: 'a tensor name must be a string' at
         # de88929710)
@@ -135,7 +167,7 @@ def test_weights_named_arrays() raises:
     ops_session_close[HostExec, OPS_HOST](sid)
 
 
-def _refused(words: String, source: String, item: String) raises:
+def _refused(words: String, source: String, names: SchemaValue) raises:
     var src: List[Float32] = [1.0, 2.0]
     var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
     var refused = False
@@ -147,8 +179,7 @@ def _refused(words: String, source: String, item: String) raises:
         var extents: List[Int64] = [2]
         var shapes: List[Int] = [Int(extents.unsafe_ptr())]
         var dtypes: List[Int64] = [Int64(MEMBER_F32)]
-        var items: List[String] = [item]
-        _ = session_weights_named_arrays[HostExec, OPS_HOST](sid, source, items, Int(arrays.unsafe_ptr()), 1,
+        _ = session_weights_named_arrays[HostExec, OPS_HOST](sid, source, names, Int(arrays.unsafe_ptr()), 1,
             Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), Int(keys.unsafe_ptr()))
         _ = len(keys)  # lane native-fix: the block's lists outlive the call that reads them by address
         _ = len(arrays)
@@ -166,9 +197,21 @@ def _refused(words: String, source: String, item: String) raises:
 
 
 def test_weights_refusals() raises:
-    _refused("ValueError: load_weights source has no tensor 'b'", String(""), String("1\x1fb"))
-    _refused("ValueError: the third item of a names entry must be 'transpose'", String(""), String("1\x1fa\x1fflip"))
-    _refused("ValueError: source must be 'torch' or 'safetensors'", String("numpy"), String("1\x1fa"))
+    var a: List[String] = ["a"]
+    var b: List[String] = ["b"]
+    var flip: List[String] = ["a", "flip"]
+    _refused("ValueError: load_weights source has no tensor 'b'", String(""), _names(1, b))
+    _refused("ValueError: the third item of a names entry must be 'transpose'", String(""), _names(1, flip))
+    _refused("ValueError: source must be 'torch' or 'safetensors'", String("numpy"), _names(1, a))
+    var none = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
+    _node(none, TREE_LIST, 0, 0, String(""))
+    _refused("ValueError: names must hold at least one (handle, name) pair", String(""), none)
+    var texts = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("a"))
+    texts.texts.append(String("a"))
+    _refused("ValueError: names takes (handle, name) or (handle, name, 'transpose') pairs", String(""), texts)
+    var real = _names(1, a)
+    real.exact[4] = Int64(SCHEMA_VALUE_FLOAT)  # (the handle's node: 1.0)
+    _refused("TypeError: handle must be an integer", String(""), real)
 
 
 def main() raises:

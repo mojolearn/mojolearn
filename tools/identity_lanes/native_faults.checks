@@ -864,6 +864,9 @@ training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_named_column_str
 # Python door, which now calls the same body) and Sequential.load_state_dict with a path
 # C smoke: capi/tests/smoke_p3nn1b.h's safetensors case (the loaded tensor against the file's values) catches it
 checks/native_tests/session_weights_check.mojo	autograd/sabotage/nn1b_weights_offset.patch
+# w712a-names-split: autograd/session_weights_load.mojo ends a tensor's name at U+001F, as the joined form did;
+# test_weights_named_arrays and capi/tests/smoke_p3nn1b.h's named case FAIL
+checks/native_tests/session_weights_check.mojo	autograd/sabotage/w712a_names_split.patch
 # ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (parallel/parallel_drive.mojo). Driver
 # checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
 # holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,
@@ -2510,3 +2513,29 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# colu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
 checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch
+# ---- lane w712 (2026-12-22): what the Julia, MATLAB, Go, Rust, C++, Lean and Mojo adapters computed, one core body
+# w712-text-count-unchecked: core/text_values.mojo takes a text holding a NUL as two; test_described_texts_are_held_to_their_count FAILS
+checks/native_tests/text_values_check.mojo	core/sabotage/w712_text_count_unchecked.patch
+# w712-sparse-base-dropped: core/sparse_write.mojo writes indices from zero whatever base was asked; test_a_csr_answer_as_a_one_based_csc FAILS
+checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_base_dropped.patch
+# w712-sparse-kept-positions: core/sparse_write.mojo reads the values at their places before the zeros went; test_a_stored_zero_is_left_out FAILS
+checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_kept_positions.patch
+# w712-keys-truncated: core/answer_fields.mojo answers the key 0.5 as the integer 0; test_keyed_states_numeric_keys_travel_as_numbers FAILS
+checks/native_tests/core_forms_check.mojo	core/sabotage/w712_keys_truncated.patch
+# w712-ids-column-order: core/member_call_forms.mojo reads a column-major matrix's ids column by column; test_ids_edge_cases FAILS
+checks/native_tests/core10_check.mojo	core/sabotage/w712_ids_column_order.patch
+# w712-nesting-gathered-order: core/result_array.mojo lists the root before the paths below it; test_nesting_fields_list_each_path_once FAILS
+checks/native_tests/core_state_nesting_check.mojo	core/sabotage/w712_nesting_gathered_order.patch
+# ---- lane w711 (2026-12-22): what the Python and R adapters computed, one core body for every language; each arm is
+# caught by checks/native_tests/adapters_core_check.mojo
+# w711-text-fixed-offset: core/text_fixed.mojo ends a fixed-width text one byte early; test_fixed_width_texts_as_a_column FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_fixed_offset.patch
+# w711-text-lengths-shift: core/text_column.mojo `text_column_lengths` answers the end of the value before; test_a_columns_offsets_from_its_lengths FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_lengths_shift.patch
+# w711-nested-rect-unchecked: core/array_nested.mojo takes lists of unequal lengths as rows; test_a_nested_list_is_one_array FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unchecked.patch
+# w711a-table-matrix-reversed: core/table_matrix.mojo lays a table of numbers out with its columns last first;
+# test_a_table_of_numbers_is_the_matrix_its_columns_spell FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711a_table_matrix_reversed.patch
+# w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch

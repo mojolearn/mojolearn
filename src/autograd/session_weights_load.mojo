@@ -14,16 +14,17 @@ written, then one cast launch per tensor (float16 / bfloat16 exactly, float64 ro
                                        each file's header admitted once (transformer/safetensors_core.mojo
                                        `st_file_open`, THE ONE header reader) and the file MAPPED read-only (the door's
                                        mmap: no byte of a tensor is copied on the host; the cast reads the mapping)
-  session_weights_checkpoint(sid, path, source, items)          the C form of a path: `source` checked, the
-                                       (handle, name[, 'transpose']) items parsed, then the load above
-  session_weights_named_arrays(sid, source, items, block...)    the C form of Python's mapping (source='torch', a
+  session_weights_checkpoint(sid, path, source, names)          the C form of a path: `source` checked, the
+                                       (handle, name[, 'transpose']) tuples read, then the load above
+  session_weights_named_arrays(sid, source, names, block...)    the C form of Python's mapping (source='torch', a
                                        state_dict of tensors): the caller's NAMED array block (C54 "named": each array
                                        a tensor, its name the caller's key), each array read in place by its address,
                                        shape and dtype word (no copy)
 
-THE NAMES (C form): a TEXTS value, one item per pair, its fields joined by "\\x1f" (the unit separator the C value
-forms use): "<handle>\\x1f<name>" or "<handle>\\x1f<name>\\x1ftranspose" (a list of tuples has no other C spelling;
-the adapters write it from the schema's "tuple_items": WIRING W4).
+THE NAMES (C form): one TREE value (core/member_param_tree.mojo), a list of (handle, name[, 'transpose']) tuples as
+the caller holds it, the handle an INT node or, from a language whose tuple holds texts alone, its decimal text. The
+fields are read from their nodes, so a tensor's name may hold any character (lane w712a: every tuple's fields were joined
+by "\\x1f" and split at it again, here and in Python, so a name holding that character was refused).
 
 THE WORDS are the door's (bindings/autograd_weight_frontend_pyapi_pack.mojo, its file:line beside each), so a C caller
 is refused as a Python caller is. A malformed header is refused in the one header reader's words
@@ -43,6 +44,7 @@ from sequence.exec_trait import Exec
 from core.native_json_value import JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_member, json_count, json_item
 from core.import_formats_table import IMPORT_SAFETENSORS_INDEX_NAME, IMPORT_SAFETENSORS_SINGLE_NAME
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_BF16, MEMBER_DTYPE_MASK
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from transformer.safetensors_core import StFile, st_file_open
 from autograd.autograd_weight_frontend_run import _dtype
 from autograd.weight_import import (
@@ -56,8 +58,12 @@ comptime _U8P = UnsafePointer[UInt8, MutUntrackedOrigin]
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_F16 and MOJOLEARN_LAYOUT_COLUMN_MAJOR (the C dtype word of an array)
 comptime _DTYPE_F16 = 6
 comptime _LAYOUT_COLUMN_MAJOR = 256
-#: the field separator of one names item (the C value forms' unit separator)
-comptime _SEP = "\x1f"
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE (restated as transformer/causal_member.mojo
+#: does: that module imports the host door, which this module does not take)
+comptime _VALUE_TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _NAMES_FORM = "ValueError: names takes (handle, name) or (handle, name, 'transpose') pairs"
 
 
 struct WeightsNames(Movable):
@@ -72,31 +78,58 @@ struct WeightsNames(Movable):
         self.layouts = List[Int]()
 
 
-def weights_names_parse(items: List[String]) raises -> WeightsNames:
+def _names_handle(v: SchemaValue, leaf: Int) raises -> Int:
+    """A pair's tensor handle: its INT node, or its TEXT node's decimal digits."""
+    var kind = Int(v.exact[2 * leaf]) & 255
+    if kind == SCHEMA_VALUE_INT:
+        return Int(v.exact[2 * leaf + 1])
+    if kind == SCHEMA_VALUE_TEXT:
+        try:
+            return Int(atol(v.texts[leaf]))
+        except:
+            pass
+    raise Error("TypeError: handle must be an integer")
+
+
+def weights_names_parse(v: SchemaValue) raises -> WeightsNames:
     """The C form of `names` (module note) as typed triples, refused in the door's words
-    (bindings/autograd_weight_frontend_pyapi_pack.mojo:192-210). Once per call, one split per item."""
-    if len(items) == 0:
+    (bindings/autograd_weight_frontend_pyapi_pack.mojo:192-210). Once per call, one read per field."""
+    var n = len(v.numbers)
+    if v.kind != _VALUE_TREE:
+        if v.kind == SCHEMA_VALUE_TEXT or n > 0:
+            raise Error(_NAMES_FORM)  # (a text, a list of texts or of numbers)
+        raise Error("ValueError: names must hold at least one (handle, name) pair")
+    if n == 0 or len(v.exact) != 2 * n or len(v.texts) != n:
+        raise Error(_NAMES_FORM)
+    var root = Int(v.exact[0]) & 255
+    if root != _TREE_LIST and root != _TREE_TUPLE:
+        raise Error(_NAMES_FORM)
+    var pairs = Int(v.exact[0]) >> 8
+    if pairs == 0:
         raise Error("ValueError: names must hold at least one (handle, name) pair")
     var out = WeightsNames()
-    for k in range(len(items)):  # driver-loop: over the requested named tensors (metadata)
-        var fields = items[k].split(_SEP)
-        if len(fields) != 2 and len(fields) != 3:
-            raise Error("ValueError: names takes (handle, name) or (handle, name, 'transpose') pairs")
-        var handle = 0
-        try:
-            handle = Int(atol(String(fields[0])))
-        except:
-            raise Error("TypeError: handle must be an integer")
+    var at = 1
+    for _ in range(pairs):  # driver-loop: over the requested named tensors (metadata)
+        if at >= n:
+            raise Error(_NAMES_FORM)
+        var kind = Int(v.exact[2 * at]) & 255
+        var fields = Int(v.exact[2 * at]) >> 8
+        if (kind != _TREE_LIST and kind != _TREE_TUPLE) or (fields != 2 and fields != 3) or at + fields >= n:
+            raise Error(_NAMES_FORM)
+        var handle = _names_handle(v, at + 1)
         if handle < 1:
             raise Error("ValueError: handle must be >= 1")
+        if (Int(v.exact[2 * (at + 2)]) & 255) != SCHEMA_VALUE_TEXT:
+            raise Error("TypeError: a tensor name must be a string")
         var layout = WI_LAYOUT_AS_IS
-        if len(fields) == 3:
-            if String(fields[2]) != "transpose":
+        if fields == 3:
+            if (Int(v.exact[2 * (at + 3)]) & 255) != SCHEMA_VALUE_TEXT or v.texts[at + 3] != "transpose":
                 raise Error("ValueError: the third item of a names entry must be 'transpose'")
             layout = WI_LAYOUT_TRANSPOSE
         out.handles.append(handle)
-        out.names.append(String(fields[1]))
+        out.names.append(v.texts[at + 2].copy())
         out.layouts.append(layout)
+        at += 1 + fields
     return out^
 
 
@@ -321,12 +354,12 @@ def weights_checkpoint_load[E: Exec & Movable & Deinitable, KIND: Int](
 
 
 def session_weights_checkpoint[E: Exec & Movable & Deinitable, KIND: Int](
-    sid: Int, path: String, source: String, items: List[String],
+    sid: Int, path: String, source: String, names: SchemaValue,
 ) raises -> List[Int]:
     """Session.load_weights(path, names, source=) through the C library for a path: the door's source rule, the names'
     C form parsed, then `weights_checkpoint_load`."""
     _ = _source_kind(source, True)
-    var parsed = weights_names_parse(items)
+    var parsed = weights_names_parse(names)
     return weights_checkpoint_load[E, KIND](sid, path, parsed.handles, parsed.names, parsed.layouts)
 
 
@@ -349,7 +382,7 @@ def _array_name(keys: Int, i: Int) raises -> String:
 
 
 def session_weights_named_arrays[E: Exec & Movable & Deinitable, KIND: Int](
-    sid: Int, source: String, items: List[String], arrays: Int, count: Int, ranks: Int, shapes: Int, dtypes: Int,
+    sid: Int, source: String, names: SchemaValue, arrays: Int, count: Int, ranks: Int, shapes: Int, dtypes: Int,
     keys: Int,
 ) raises -> List[Int]:
     """Session.load_weights(None, names, source='torch') through the C library: Python's mapping of names to tensors
@@ -362,7 +395,7 @@ def session_weights_named_arrays[E: Exec & Movable & Deinitable, KIND: Int](
     var by_name = Dict[String, Int]()
     for j in range(count):  # driver-loop: over the caller's named arrays (their names, once)
         by_name[_array_name(keys, j)] = j
-    var parsed = weights_names_parse(items)
+    var parsed = weights_names_parse(names)
     var recs = List[Int]()
     for k in range(len(parsed.names)):  # driver-loop: over the requested named tensors (one record each, metadata)
         var at = by_name.get(parsed.names[k])

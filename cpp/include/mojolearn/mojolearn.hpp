@@ -940,34 +940,43 @@ public:
     TextLabels(std::initializer_list<std::string_view> labels) { pack(labels.begin(), labels.end(), labels.size()); }
 
     /// The number of labels.
-    std::int64_t size() const noexcept { return count_; }
+    std::int64_t size() const noexcept { return packed_ ? packed_->words.extent0 : 0; }
     /// The packed buffer: every label's bytes and its NUL, one after the other.
-    const char *data() const noexcept { return bytes_.data(); }
-    std::int64_t bytes() const noexcept { return static_cast<std::int64_t>(bytes_.size()); }
-
-private:
-    template <class It>
-    void pack(It first, It last, std::size_t n) {
-        std::size_t total = 0;
-        for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
-        bytes_.reserve(total);
-        std::size_t k = 0;
-        for (It it = first; it != last; ++it, ++k) {
-            const std::string_view label(*it);
-            // A NUL ends a value in the core's buffer, so a label holding one cannot be passed (the header's words);
-            // the core never sees the language's string, so this refusal is the adapter's.
-            if (label.find('\0') != std::string_view::npos) {
-                throw Error("ValueError: mojolearn: text label " + std::to_string(k) +
-                            " holds a NUL byte, which a text label passed to the library cannot hold");
-            }
-            bytes_.append(label.data(), label.size());
-            bytes_.push_back('\0');
-        }
-        count_ = static_cast<std::int64_t>(n);
+    const char *data() const noexcept { return packed_ ? packed_->bytes.data() : ""; }
+    std::int64_t bytes() const noexcept { return packed_ ? packed_->words.count : 0; }
+    /// The buffer's `mojolearn_strided` with its byte count (the header's "DESCRIBED TEXTS"), by which the core refuses
+    /// a label holding a NUL character; it lives as long as this value or a copy of it.
+    const mojolearn_strided *described() const noexcept {
+        static const mojolearn_strided none = detail::describe("", MOJOLEARN_DTYPE_TEXT, 1, no_values, nullptr, 1);
+        return packed_ ? &packed_->words : &none;
     }
 
-    std::string bytes_;
-    std::int64_t count_ = 0;
+private:
+    static constexpr std::int64_t no_values[1] = {0};
+    // the buffer and its description, never changed once packed: copies of a TextLabels share it, so its address holds
+    struct Packed {
+        std::string bytes;
+        mojolearn_strided words{};
+    };
+
+    template <class It>
+    void pack(It first, It last, std::size_t n) {
+        auto p = std::make_shared<Packed>();
+        std::size_t total = 0;
+        for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
+        p->bytes.reserve(total);
+        for (It it = first; it != last; ++it) {
+            const std::string_view label(*it);
+            p->bytes.append(label.data(), label.size());
+            p->bytes.push_back('\0');
+        }
+        const std::int64_t count = static_cast<std::int64_t>(n);
+        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, 1, &count, nullptr, 1);
+        p->words.count = static_cast<std::int64_t>(p->bytes.size());
+        packed_ = std::move(p);
+    }
+
+    std::shared_ptr<const Packed> packed_;
 };
 
 /// A SPARSE MATRIX as the core takes it (capi/mojolearn_core.h `mojolearn_sparse`, ABI 10 decision (g)): the caller's
@@ -1461,7 +1470,8 @@ public:
     }
 
     /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values.
-    Input(const TextLabels &labels) noexcept : data_(labels.data()), dtype_(MOJOLEARN_DTYPE_TEXT), rank_(1) {
+    Input(const TextLabels &labels) noexcept
+        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(1) {
         shape_[0] = labels.size();
     }
 
@@ -2025,15 +2035,12 @@ public:
         return v;
     }
 
-    /// A boolean mask (lane wiring-rows, ABI 15: MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked MOJOLEARN_VALUE_BOOLS), as
-    /// Python's NumPy bool array: a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask.
+    /// A boolean mask (lane wiring-rows, ABI 15: MOJOLEARN_VALUE_INTEGERS marked MOJOLEARN_VALUE_BOOLS), as Python's NumPy
+    /// bool array: a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask. Described as
+    /// one byte a bool (`shaped`: a std::vector<bool> packs bits, so its elements are copied once; lane w712: were made
+    /// int64).
     static Value bools(const std::vector<bool> &mask) {
-        std::vector<std::int64_t> words;
-        words.reserve(mask.size());
-        for (bool b : mask) {
-            words.push_back(b ? 1 : 0);
-        }
-        Value v = integers(std::move(words));
+        Value v = shaped(mask, {static_cast<std::int64_t>(mask.size())});
         v.bools_ = true;
         return v;
     }
@@ -2189,72 +2196,45 @@ public:
     }
 
     /// lane adapt2 (nn1b W4, offer.tuple_texts: a keyword whose manifest "tuple_items" lists item types, Python's list of
-    /// tuples): ONE TEXTS value, each tuple one text, its fields joined by the unit separator "\x1f" (give an int field as
-    /// its decimal text, std::to_string). The core splits them.
+    /// tuples; give an int field as its decimal text, std::to_string): ONE nested value, a list of tuples of texts, which
+    /// the core reads (lane w712, deleted: each tuple's fields joined by a separator here).
     static Value tuple_texts(const std::vector<std::vector<std::string>> &tuples) {
-        std::vector<std::string> joined;
-        joined.reserve(tuples.size());
-        for (const std::vector<std::string> &fields : tuples) {  // driver-loop: over the caller's tuples (one join each)
-            std::string t;
-            for (std::size_t k = 0; k < fields.size(); ++k) {
-                if (k > 0) t += '\x1f';
-                t += fields[k];
-            }
-            joined.push_back(std::move(t));
-        }
-        return texts(joined);
+        std::vector<Value> rows;
+        rows.reserve(tuples.size());
+        for (const std::vector<std::string> &fields : tuples)  // driver-loop: over the caller's tuples
+            rows.push_back(tuple(std::vector<Value>(fields.begin(), fields.end())));
+        return list(rows);
     }
 
     /// lane adapt2 (nn2b2 W2, a function param marked "lent_text"): an integer beyond int64 (a seed up to 2^64 - 1) as
     /// its DECIMAL TEXT; the core reads the digits (nothing converted here).
     static Value decimal(std::string digits) { return Value(std::move(digits)); }
 
-    /// A dict of text keys and numbers ({"a": 1.0}).
+    /// A dict of text keys and numbers ({"a": 1.0}), sent as ONE nested value like `map`: the core reads it as the dict it
+    /// is (lane w712, deleted: the keys joined by separators here and the refusals of a key holding one).
     static Value dict(const std::vector<std::pair<std::string, double>> &entries) {
         Value v;
-        v.kind_ = MOJOLEARN_VALUE_DICT;
-        v.has_text_ = true;
-        v.integer_ = static_cast<std::int64_t>(entries.size());
-        v.numbers_.reserve(entries.size());
-        for (std::size_t k = 0; k < entries.size(); ++k) {
-            if (entries[k].first.find('\x1f') != std::string::npos) {
-                throw Error("ValueError: mojolearn: a dict key holds the unit separator (\\x1f)");
-            }
-            no_nul(entries[k].first);
-            if (k > 0) v.text_ += '\x1f';
-            v.text_ += entries[k].first;
-            v.numbers_.push_back(entries[k].second);
+        v.tree_begin(MOJOLEARN_TREE_DICT, entries.size());
+        for (const auto &e : entries) {  // driver-loop: over the dict's entries (its structure, once)
+            v.tree_add(Value(e.first));
+            v.tree_add(Value(e.second));
         }
         return v;
     }
 
     /// A dict of text keys whose values are numbers or texts ({"type": "linear", "factor": 2.0}): key k's value is the
-    /// text texts[k] when that is not empty, else the number numbers[k] (capi/mojolearn_core.h MOJOLEARN_VALUE_DICT, ABI
-    /// 13: the keys, "\x1e", the value texts, joined by "\x1f"; NaN in place of a text value). The core reads it.
+    /// text texts[k] when that is not empty, else the number numbers[k], sent as ONE nested value like `map`.
     static Value dict(const std::vector<std::string> &keys, const std::vector<double> &numbers,
                       const std::vector<std::string> &texts) {
         if (numbers.size() != keys.size() || texts.size() != keys.size()) {
             throw Error("ValueError: mojolearn: a dict of " + std::to_string(keys.size()) + " keys needs one number and "
                         "one text per key");
         }
-        std::vector<std::pair<std::string, double>> entries;
-        entries.reserve(keys.size());
-        bool any = false;
+        Value v;
+        v.tree_begin(MOJOLEARN_TREE_DICT, keys.size());
         for (std::size_t k = 0; k < keys.size(); ++k) {  // driver-loop: over the dict's entries (its structure, once)
-            any = any || !texts[k].empty();
-            entries.emplace_back(keys[k], texts[k].empty() ? numbers[k] : std::numeric_limits<double>::quiet_NaN());
-        }
-        Value v = dict(entries);
-        if (any) {
-            v.text_ += '\x1e';
-            for (std::size_t k = 0; k < texts.size(); ++k) {  // driver-loop: over the dict's entries
-                if (texts[k].find('\x1f') != std::string::npos || texts[k].find('\x1e') != std::string::npos) {
-                    throw Error("ValueError: mojolearn: a dict value holds a separator (\\x1f or \\x1e)");
-                }
-                no_nul(texts[k]);
-                if (k > 0) v.text_ += '\x1f';
-                v.text_ += texts[k];
-            }
+            v.tree_add(Value(keys[k]));
+            v.tree_add(texts[k].empty() ? Value(numbers[k]) : Value(texts[k]));
         }
         return v;
     }
@@ -2285,10 +2265,7 @@ public:
         for (std::size_t k = 0; k < items.size(); ++k) {
             v.handles_.push_back(items[k].handle);
             v.nested_lent_.insert(v.nested_lent_.end(), items[k].lent.begin(), items[k].lent.end());
-            if (v.has_text_) {
-                if (k > 0) v.text_ += '\x1f';
-                v.text_ += items[k].name;
-            }
+            if (v.has_text_) v.text_.append(items[k].name).push_back('\0');  // (described by the pack)
         }
         return v;
     }
@@ -2398,16 +2375,12 @@ public:
                 out.emplace_back(text_, static_cast<std::size_t>(o[k]), static_cast<std::size_t>(o[k + 1] - o[k]));
             return out;
         }
-        const char sep = kind_ == MOJOLEARN_VALUE_TEXTS ? '\0' : '\x1f';
-        if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && text_.empty())) return out;
-        std::size_t start = 0;
-        while (start <= text_.size()) {
-            std::size_t end = text_.find(sep, start);
-            if (end == std::string::npos) end = text_.size();
-            if (kind_ == MOJOLEARN_VALUE_TEXTS && end == text_.size()) break;  // past the last NUL
-            out.emplace_back(text_, start, end - start);
-            start = end + 1;
-        }
+        // each ended by its NUL, back to back
+        if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && kind_ != MOJOLEARN_VALUE_ESTIMATOR_LIST &&
+                           kind_ != MOJOLEARN_VALUE_DICT))
+            return out;
+        for (std::size_t start = 0, end; (end = text_.find('\0', start)) != std::string::npos; start = end + 1)
+            out.emplace_back(text_, start, end - start);  // small-loop(the value's texts)
         return out;
     }
 
@@ -2641,6 +2614,17 @@ public:
             add(key, *held_.back());
             return;
         }
+        if (v.kind_ == MOJOLEARN_VALUE_DICT && v.has_text_) {
+            // a dict of text keys as get_param answered it (its keys NUL-ended): sent as `Value::dict` sends one
+            const std::vector<std::string> names = v.items();
+            std::vector<std::pair<std::string, double>> entries;
+            entries.reserve(names.size());
+            for (std::size_t k = 0; k < names.size() && k < v.numbers_.size(); ++k)  // small-loop(the dict's entries)
+                entries.emplace_back(names[k], v.numbers_[k]);
+            held_.push_back(std::make_shared<const Value>(Value::dict(entries)));
+            add(key, *held_.back());
+            return;
+        }
         keys_.push_back(key);
         std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);
@@ -2657,6 +2641,9 @@ public:
             tuples_.push_back(reinterpret_cast<const double *>(d.get()));
             descs_.push_back(std::move(d));
             shaped_.push_back(v.shaped_bytes_);
+            if (v.bools_) {
+                kind |= MOJOLEARN_VALUE_BOOLS;  // lane wiring-rows: a boolean mask, never positions
+            }
         } else if (v.kind_ == (MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED) && v.f32_) {
             // lane forms-a (ABI 15, Value::float32): tuples[i] is one mojolearn_strided over the shared float32 buffer
             // (row-major; a vector rank 1), held by this pack for the call; a lending pack LENDS it (the core decides
@@ -2672,6 +2659,15 @@ public:
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(f32_lent_key(key), std::shared_ptr<const void>(v.f32_));
             }
+        } else if (v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST && v.has_text_) {
+            // lane w712: tuples[i] is the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"), held
+            // by this pack for the call: a name may hold any character but NUL, which the core refuses
+            auto d = std::make_shared<mojolearn_strided>(
+                detail::describe(v.text_.data(), MOJOLEARN_DTYPE_TEXT, 1, &v.integer_, nullptr, 1));
+            d->count = static_cast<std::int64_t>(v.text_.size());
+            tuples_.push_back(reinterpret_cast<const double *>(d.get()));
+            descs_.push_back(std::move(d));
+            kind |= MOJOLEARN_VALUE_STRIDED;
         } else if (v.kind_ == MOJOLEARN_VALUE_TEXT_COLUMN) {
             // lane w663 (task L2): a TEXT COLUMN: texts[i] its bytes (above), tuples[i] its int64 offsets, numbers[i] 8
             tuples_.push_back(v.offsets_ ? reinterpret_cast<const double *>(v.offsets_->data()) : nullptr);
@@ -2681,9 +2677,6 @@ public:
             // buffer kept
             tuples_.push_back(v.exact_ && !v.exact_->empty() ? reinterpret_cast<const double *>(v.exact_->data())
                                                              : nullptr);
-            if (v.bools_) {
-                kind |= MOJOLEARN_VALUE_BOOLS;  // lane wiring-rows: a boolean mask's 0 / 1 elements
-            }
         } else if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
             // the ARRAY's shared buffer IS contiguous row-major float64 (Value::array takes a row-major vector, or
             // copies a Matrix<double> row-major once), so it is lent as it is, every size (the core views or copies)
@@ -5373,12 +5366,11 @@ private:
         std::vector<std::int64_t> integers(static_cast<std::size_t>(n_integers < 0 ? 0 : n_integers));
         std::string texts(texts_length > 0 ? static_cast<std::size_t>(texts_length) + 1 : 0, '\0');
         detail::check(mojolearn_estimator_get_param_items(
-                          state_, key, numbers.empty() ? nullptr : numbers.data(),
+                          state_, key, 0, numbers.empty() ? nullptr : numbers.data(),
                           static_cast<std::int64_t>(numbers.size()), integers.empty() ? nullptr : integers.data(),
                           static_cast<std::int64_t>(integers.size()), texts.empty() ? nullptr : &texts[0],
                           static_cast<std::int64_t>(texts.size()), &count, &texts_length),
                       "estimator_get_param_items");
-        texts.resize(static_cast<std::size_t>(texts_length > 0 ? texts_length : 0));
         v.integer_ = count;
         if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
             v.array_ = std::make_shared<std::vector<double>>(std::move(numbers));
@@ -5391,14 +5383,11 @@ private:
             v.handles_ = std::move(integers);
         }
         if (v.kind_ == MOJOLEARN_VALUE_TEXTS) {
-            // the items come joined by "\x1f"; a TEXTS Value holds them NUL-ended back to back, as it is passed
-            v.text_.clear();
+            // the items NUL-ended back to back, as the core wrote them (lane w712, deleted: the unit separators between
+            // them turned into NULs here, one inside an item too); one empty item has no byte to size: its NUL
+            v.text_ = texts.empty() && count > 0 ? std::string(1, '\0') : std::move(texts);
             v.has_text_ = true;
-            if (count > 0) {
-                for (char ch : texts) v.text_.push_back(ch == '\x1f' ? '\0' : ch);
-                v.text_.push_back('\0');
-            }
-        } else if (!texts.empty()) {
+        } else if (!texts.empty()) {  // (a DICT's keys, a list's names: the same form)
             v.text_ = std::move(texts);
             v.has_text_ = true;
         }
@@ -5684,21 +5673,6 @@ protected:
     /// record): no fitted read.
     Value param_attribute(const char *name) { return get_param(name); }
 
-    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the manifest's
-    /// keys (no values: empty). Decoding only.
-    std::vector<std::pair<std::string, double>> dict_attribute(const char *name,
-                                                               std::initializer_list<const char *> keys) {
-        const Matrix<double> values = attribute<double>(name);
-        std::vector<std::pair<std::string, double>> out;
-        std::size_t k = 0;
-        for (const char *key : keys) {  // driver-loop: over the manifest's keys (a few)
-            if (k >= static_cast<std::size_t>(values.size())) break;
-            out.emplace_back(key, values.data()[k]);
-            ++k;
-        }
-        return out;
-    }
-
     /// An OPTIONAL list attribute (ABI 14, lane adapters2; core-labels-out row 9: the core's MOJOLEARN_PRESENT_OPTIONAL
     /// form, the manifest's "none_sentinel": OneHotEncoder.drop_idx_): each item std::nullopt (MOJOLEARN_DTYPE_NONE:
     /// Python's None) or its integer; an attribute that is None (MOJOLEARN_PRESENT_NONE) is std::nullopt as a whole.
@@ -5943,11 +5917,11 @@ template <class K>
 inline std::map<K, Estimator> Model::keyed_states(const char *name) {
     require();
     std::vector<detail::Adopted> states;
-    std::vector<std::string> keys;
+    std::vector<K> keys;
     {
         // lane adopt-go-cpp (core-forms B1): ONE mojolearn_estimator_present, the NAMED_STATES form: the new states in
-        // the field "@handles" names and their keys' texts in the field "@names" names (a whole number its digits, a
-        // float Python's repr). (Was: the keys attribute read, then estimators_attribute's read: two reads.)
+        // the field "@handles" names and their keys, numbers in "@keys" and texts in the field "@names" names. (Was: the
+        // keys attribute read, then estimators_attribute's read: two reads; then a number parsed from its text here.)
         detail::ResultGuard kept;
         // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: "@handles" /
         // "@names" among its form fields, the states and the names field copied from it; was present, then two calls
@@ -5961,26 +5935,23 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
         const std::string names = read.text("@names");
         if (handles.empty()) handles = name;
         states = adopted_states(read, handles);
-        if (!names.empty()) {
-            // the names field alone, its TEXT bytes once (never the whole RESULT through read_result, which would take
-            // the states a second time)
-            const std::int64_t k = read.index_of(names);
-            std::string raw;
-            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_TEXT) {
-                raw.assign(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0)), '\0');
-                if (!raw.empty()) read.copy_to(k, &raw[0], read.at(k)[11]);
-            } else {
-                std::int64_t rows = 0, cols = 0, dtype = 0;
-                detail::check(mojolearn_result_get(kept.handle, names.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
-                              "result_get");
-                raw.assign(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
-                if (!raw.empty()) {
-                    detail::check(mojolearn_result_get(kept.handle, names.c_str(), &raw[0], cols, -1, &rows, &cols,
-                                                       &dtype),
-                                  "result_get");
+        // the one field alone, once (never the whole RESULT through read_result, which would take the states a second time)
+        if constexpr (std::is_same_v<K, std::string>) {
+            keys = detail::read_texts(read, names);
+        } else {
+            const std::int64_t k = read.index_of("@keys");
+            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_F64) {
+                if constexpr (std::is_integral_v<K>) {
+                    throw Error("TypeError: mojolearn: " + std::string(name) + " has keys that are not whole numbers");
                 }
+                std::vector<double> numbers(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0) / 8));
+                if (!numbers.empty()) read.copy_to(k, numbers.data(), read.at(k)[11]);
+                keys.assign(numbers.begin(), numbers.end());
+            } else {
+                const std::vector<std::int64_t> whole = detail::read_words(read, "@keys");
+                keys.reserve(whole.size());
+                for (const std::int64_t v : whole) keys.push_back(static_cast<K>(v));  // small-loop(the dict's keys)
             }
-            keys = split_texts(raw);
         }
     }
     if (keys.size() != states.size()) {
@@ -5989,11 +5960,7 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
     }
     std::map<K, Estimator> out;
     for (std::size_t k = 0; k < keys.size(); ++k) {  // small-loop(the dict's entries)
-        if constexpr (std::is_same_v<K, std::string>) {
-            out.emplace(std::move(keys[k]), Estimator(std::move(states[k])));
-        } else {
-            out.emplace(static_cast<K>(std::stod(keys[k])), Estimator(std::move(states[k])));
-        }
+        out.emplace(std::move(keys[k]), Estimator(std::move(states[k])));
     }
     return out;
 }

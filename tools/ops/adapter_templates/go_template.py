@@ -120,20 +120,19 @@ RUNTIME_NAMES = {
     "dataSized", "caseFit", "firstLabel", "sameShape",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
-    "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
+    "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
     "TupleTexts", "Decimal", "heldArrays",
-    "deliverNamed", "dictAttribute", "OptionalItems", "ValueList", "ValueDict", "GridParam",
+    "deliverNamed", "OptionalItems", "ValueList", "ValueDict", "GridParam",
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
     # (lane thin6-g1: itemOf, tupleOf, rowWidth, rowsOf, tupleRowsOf and containerOf deleted, thin6-core M1)
-    "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "vectorOf", "textsOf",
-    "attributeItems", "attributeTexts",
-    "dictOf", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
+    "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "textsOf",
+    "attributeTexts", "keysAs", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
     "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "nestOutputs",
     # lane fields-form (runtime.go: THE ONE READ OF A RESULT, mojolearn_result_read; readNesting became its method)
@@ -1730,10 +1729,6 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
             "}", ""]
 
 
-#: lane forms-a (plan.container_of): the Go element type of a container's one item type
-GO_ITEM = {"int": "int64", "float": "float64", "": "float64"}
-
-
 def method_output_nested(o):
     """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
     split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
@@ -1746,11 +1741,13 @@ def container_parts(a):
     """(Go type, expression, doc tail) of an attribute the CORE answers nested (lane adapters-thin, K4: plan attribute
     "nested", any container in plan.CORE_CONTAINERS, records / named / ragged / rows_tuple included: ONE mojolearn_estimator_result read by the one nested reader,
     attributeNested: an Output whose Items are the items in their stated types, or whose Sparse is the CSR matrix), the
-    keyed state map (plan "keyed_states": DICT_BODY, two reads), or None. (Deleted: attributeTuple / attributeRows /
+    keyed state map (plan "keyed_states": runtime_forms.go keyedStates, ONE mojolearn_estimator_present), or None. (Deleted: attributeTuple / attributeRows /
     attributeTupleRows / csrAttribute: the core writes each item's type, the rows' width and the CSR's shape.)"""
     key = go_str(a["name"])
     if a.get("keyed_states"):
-        return dict_type(a), DICT_BODY, " Python's dict keyed by %s." % a["keyed_states"]
+        kind = plan.keyed_key(a, {"int": "int64", "str": "string", "float": "float64"})
+        return ("map[%s]Estimator" % kind, "keyedStates[%s](modelOf(e), %s)" % (kind, key),
+                " Python's dict keyed by %s." % a["keyed_states"])
     if a.get("nested") and not a.get("state"):
         return ("Output", "attributeNested(modelOf(e), %s)" % key,
                 " Python's %s as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) "
@@ -1788,40 +1785,6 @@ def function_forms(f):
     return "[]outputForm{%s}" % ", ".join(items) if items else ""
 
 
-#: the expression accessor_parts answers for a "dict" container: accessor_go writes the two reads (dict_body)
-DICT_BODY = "<dict>"
-
-
-def dict_type(a):
-    """The Go map of a keyed state attribute (plan "keyed_states"): keys of the stated item type (int64 / string /
-    float64; this kept row only), values the fitted models (Estimator)."""
-    items = list(a.get("item_types") or [])
-    key = {"int": "int64", "str": "string"}.get(items[0] if items else "", "float64")
-    return "map[%s]%s" % (key, "Estimator" if a.get("state") else "float64")
-
-
-def dict_body(a):
-    """The body of a keyed state attribute's accessor: a map of STATES is the core's one answer (lane adopt-go-cpp,
-    core-forms B1: runtime_forms.go keyedStates, ONE mojolearn_estimator_present; was the keys read, the states read and
-    dictOf); a map of numbers the keys read (keys_from, in the key type) and the values read, paired by dictOf (Python's
-    dict(zip(keys, values)))."""
-    items = list(a.get("item_types") or [])
-    kword = items[0] if items else ""
-    if a.get("state"):
-        key = {"int": "int64", "str": "string"}.get(kword, "float64")
-        return ["\treturn keyedStates[%s](modelOf(e), %s)" % (key, go_str(a["name"]))]
-    keys = go_str(a["keyed_states"])
-    if kword == "str":
-        read_keys = "attributeTexts(modelOf(e), %s)" % keys
-    else:
-        read_keys = "attributeItems[%s](modelOf(e), %s)" % (GO_ITEM.get(kword, "float64"), keys)
-    read_values = ("modelOf(e).TypedEstimators(%s)" % go_str(a["name"]) if a.get("state")
-                   else "attributeItems[float64](modelOf(e), %s)" % go_str(a["name"]))
-    return ["\tkeys, err := %s" % read_keys, "\tif err != nil {", "\t\treturn nil, err", "\t}",
-            "\tvalues, err := %s" % read_values, "\tif err != nil {", "\t\treturn nil, err", "\t}",
-            "\treturn dictOf(keys, values)"]
-
-
 def accessor_parts(a, known):
     """(Go result type, the expression that reads it from `e`, a doc tail) of an attribute's accessor; `known`: the
     estimator's attributes by name (a composed attribute's fields)."""
@@ -1831,9 +1794,7 @@ def accessor_parts(a, known):
         return "string", "%s, nil" % go_str(str(a["class_value"])), " The class's constant (no core read)."
     if answer == "param":
         return "any", "modelOf(e).Param(%s)" % key, " The construction value (the record; no fitted read)."
-    if answer == "dict_keys":
-        return ("map[string]float64", "dictAttribute(modelOf(e), %s, []string{%s})" % (
-            key, ", ".join(go_str(k) for k in a["dict_keys"])), " Python's dict over the manifest's keys.")
+    # (Deleted, lane w712: the "dict_keys" answer and runtime_admit.go dictAttribute: the core answers a mapping)
     if answer == "none_sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
         return ("[]*int64", "modelOf(e).OptionalItems(%s)" % key,
@@ -1859,11 +1820,6 @@ def accessor_parts(a, known):
         # misc-b W5 ("self": Python's attribute is the estimator itself: UnobservedComponents' model)
         return "Estimator", "e, nil", " The model itself."
     dt = a.get("as") or a["dtype"]
-    if a.get("text") == "json" and dt != "text":
-        # lm1 G2: a U8 attribute holding a JSON document, as Go's raw JSON value
-        return "JSON", "jsonText(attributeVector[uint8](modelOf(e), %s))" % key, " A JSON document."
-    if a.get("text") == "utf8" and dt != "text":
-        return "string", "utf8Text(attributeVector[uint8](modelOf(e), %s))" % key, ""
     if a.get("state"):
         # ABI 10 decision (d) / ABI 11: new models the caller owns and closes, each the generated type of its class
         return ("[]Estimator", "modelOf(e).TypedEstimators(%s)" % key,
@@ -1901,9 +1857,6 @@ def accessor_go(t, a, compose=None):
                     a["compose"]["class"] if a["compose_class_given"] else struct, struct),
                 "func (e *%s) %s() (*%s, error) { return e.%s() }" % (t, go, struct, builder), ""]
     ret, expr, tail = accessor_parts(a, None)
-    if expr == DICT_BODY:
-        # lane forms-a (plan.container_of "dict"): the keys read and the values read, paired
-        return [doc + tail, "func (e *%s) %s() (%s, error) {" % (t, go, ret)] + dict_body(a) + ["}", ""]
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
 
 
@@ -2408,8 +2361,7 @@ def estimator_go(names, e):
             answer = None
             if pa.get("form") == "attribute" and pa.get("values") in offered_attrs:
                 ret, expr, _tail = accessor_parts(attrs[pa["values"]], attrs)
-                if expr != DICT_BODY:
-                    answer = (pa["values"], ret, expr)
+                answer = (pa["values"], ret, expr)
             out += self_method_go(names, t, m, var, call_made, call_options[:1] if keywords else [], answer)
             out += input_lines
             continue

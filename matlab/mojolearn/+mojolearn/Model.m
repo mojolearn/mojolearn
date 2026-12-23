@@ -1472,29 +1472,7 @@ classdef Model < handle
         % private/mojolearn_mex.c ml_tree_node with the leaf kinds (ml_tree_leaf, the same reading order). Last at
         % f1322d801b.)
 
-        function v = text_value(v, form)
-            % lane wire-gen (G2): bytes the core answers as a text: 'utf8' and 'json' a char row (a JSON document is
-            % its text, as the core answers it and every other language returns it; wave 2: the jsondecode here is
-            % deleted, GNU Octave has none and the cases compare the text), 'bool' logical, 'uint8' the bytes; any
-            % other form as given
-            if isempty(form)
-                return;
-            end
-            % (thin4-g2: a text output of several values is ONE rank-0 TEXT from the core, a char row; the strjoin of a
-            % cell of texts here is deleted)
-            if isa(v, 'uint8') && any(strcmp(form, {'utf8', 'json'}))
-                n = find(v ~= 0, 1, 'last');
-                v = native2unicode(v(1:max([n, 0])), 'UTF-8');
-            end
-            switch form
-                case 'json'
-                    v = char(v);
-                case 'bool'
-                    v = logical(v);
-                case 'uint8'
-                    v = uint8(v);
-            end
-        end
+        % (Deleted, lane w712: `text_value`, a second decoding of what the core answers as a text or a bool.)
 
         % (wave 27: the static `warn` moved to +internal/ml_warn.m, a package function the MEX's mexCallMATLAB
         % reaches under GNU Octave; every caller here calls it by its full name)
@@ -1640,9 +1618,8 @@ classdef Model < handle
                 % count 0, an EMPTY mapping at that path, the core-forms AUDIT ADDENDA: an empty struct)
                 forms = double(meta.nesting_forms);
                 counts = double(meta.nesting_counts);
-                depth = cellfun(@(p) mojolearn.Model.path_depth(p), paths);
-                [~, order] = sort(depth, 'descend');
-                for k = order(:)'  % driver-loop: over the RESULT's nesting paths (a handful)
+                % (the core lists the deepest paths first; lane w712, deleted: path_depth and the sort by it here)
+                for k = 1:numel(paths)  % driver-loop: over the RESULT's nesting paths (a handful)
                     if forms(k) == 3
                         root = mojolearn.Model.tree_place(root, mojolearn.Model.path_parts(paths{k}), ...
                                                           struct('keys', {{}}, 'vals', {{}}));
@@ -1653,18 +1630,9 @@ classdef Model < handle
             end
             v = mojolearn.Model.tree_read(root);
             if kind == 5 && isstruct(v) && all(isfield(v, {'data', 'indices', 'indptr', 'shape'}))
-                % MOJOLEARN_RESULT_FORM_CSR: the logical matrix's 0-based CSR as MATLAB's sparse matrix
-                indptr = double(v.indptr(:));
-                r = repelem((1:numel(indptr) - 1).', diff(indptr));
-                v = sparse(r, double(v.indices(:)) + 1, double(v.data(:)), double(v.shape(1)), double(v.shape(2)));
-            end
-        end
-
-        function d = path_depth(p)
-            if isempty(p)
-                d = -1;
-            else
-                d = sum(p == '.');
+                % MOJOLEARN_RESULT_FORM_CSR: the logical matrix's 0-based CSR as MATLAB's sparse matrix, written by the
+                % core (the gateway's 'sparse')
+                v = mojolearn.internal.mojolearn_mex('sparse', v.data, v.indices, v.indptr, v.shape);
             end
         end
 
@@ -1889,7 +1857,7 @@ classdef Model < handle
                             return;
                         case 'param'
                             present = true;
-                        otherwise  % 'json_of': the hidden method's one JSON output, its text (`text_value`)
+                        otherwise  % 'json_of': the hidden method's one JSON output, its text
                             method = s.answer_values{k};
                             v = obj.call_rich(mojolearn.Model.core_method(obj.Estimator, method), ...
                                               mojolearn.Model.method_schema(s, method), {});
@@ -1903,7 +1871,7 @@ classdef Model < handle
             end
             % lane adopt-r-matlab (core-forms B1): EVERY OTHER ANSWER THE CORE ASSEMBLES is one 'present'
             % (mojolearn_estimator_present): the construction's value as get_params writes it, a composed object
-            % (monitor_: a struct of its fields), a byte text ("text": utf8 and json a char row, `text_value`), a
+            % (monitor_: a struct of its fields), a text ("text": a char row), a
             % list of byte strings ("ragged_lengths": a column cell of uint8 rows), keyed states (a containers.Map), a
             % handle-valued attribute's models, a meta-estimator's RESULT attribute. (Deleted: `compose`'s 1 + 2k reads,
             % 'attribute_raw' reads, `keyed_map`'s two reads, `attribute_models`' 'attribute_states'.)
@@ -1913,20 +1881,6 @@ classdef Model < handle
                     (isfield(s, 'keyed_names') && any(strcmp(s.keyed_names, name)))
                 v = obj.present_value(name, s, present, ragged);
                 return;
-            end
-            % lane wire-gen2: a float64 block answered as a struct over its keys (lack-b3 W-DICT: "dict_keys"; no
-            % values: an empty struct); decoding the core's answer, never computing
-            if isfield(s, 'dict_names')
-                k = find(strcmp(s.dict_names, name), 1);
-                if ~isempty(k)
-                    raw = mojolearn.internal.mojolearn_mex('attribute', obj.live(), obj.Estimator, name, 0, -1);
-                    keys = s.dict_keys{k};
-                    v = struct();
-                    for j = 1:min(numel(keys), numel(raw))
-                        v.(keys{j}) = raw(j);
-                    end
-                    return;
-                end
             end
             h = obj.live();
             want = -1;
@@ -2084,18 +2038,14 @@ classdef Model < handle
             for k = 1:numel(fn)
                 f(fn{k}) = fv{k};
             end
-            data = [];
-            if isKey(f, 'data'), data = double(f('data')); end
+            % (written by the core into a new MATLAB sparse matrix, the gateway's 'sparse')
             if ~isKey(f, 'indptr') || ~isKey(f, 'indices')
-                [i, j] = find(X);
-                v = sparse(i, j, data(:), size(X, 1), size(X, 2));
+                v = mojolearn.internal.mojolearn_mex('sparse', f('data'), X);
                 return;
             end
             shape = size(X);
-            if isKey(f, 'shape'), shape = double(f('shape')); end
-            p = double(f('indptr'));
-            r = repelem((1:shape(1)).', diff(p(:)));
-            v = sparse(r, double(f('indices')) + 1, data(:), shape(1), shape(2));
+            if isKey(f, 'shape'), shape = f('shape'); end
+            v = mojolearn.internal.mojolearn_mex('sparse', f('data'), f('indices'), f('indptr'), shape);
         end
 
         function varargout = call_rich(obj, core, mi, args, held_names)
@@ -2189,10 +2139,9 @@ classdef Model < handle
                 X = [];
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
-            elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
-                % (lane thin9-g2, core10 item 4: ids as MATLAB holds them, a double / int32 / int64 row; the core casts
-                % them to int64 once and refuses a non-whole id in words. Deleted: the int64() copy here)
-                X = X(:).';
+            % (lane thin9-g2, core10 item 4; lane w712: ids go as MATLAB holds them, a vector or a matrix of any numeric
+            % class: the core reads a matrix's ids in row-major order, casts them to int64 once and refuses a non-whole id
+            % in words. Deleted: the int64() copy, and X(:).' here, a copy that gave a matrix's ids column by column)
             elseif isa(X, 'table')
                 % (lane forms-c: a fit given eval_set keeps a table X; lane del-g2: for every method, the core refuses)
                 X = mojolearn.Model.table_in(X);
@@ -2374,7 +2323,7 @@ classdef Model < handle
                     otherwise
                         v = [];
                         if ~isempty(j)
-                            v = mojolearn.Model.text_value(fv{j}, r.out_texts{k});
+                            v = fv{j};
                         elseif strcmp(kind, 'array')
                             % (wave 27: the method's one form output, matlab_template.py `rich_info`, that the RESULT
                             % does not hold is no output, as R's `.ml_call_rich` drops it: the model of a fit, else [],
@@ -2502,12 +2451,11 @@ classdef Model < handle
             % lane adopt-r-matlab (core-forms B1): an attribute's answer as the core assembles it (the gateway's
             % 'present', mojolearn_estimator_present: ONE core call) in MATLAB's form: an answer of states as models
             % (`present_models`), any other by the one nested reader, a nested estimator the model given
-            % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text's form
-            % MATLAB's to present ("json" its text, `text_value`); a list of byte strings (`ragged`) a column cell.
-            % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 a byte text or byte
-            % strings, uint8; every other answer's estimators NEW states the gateway holds and Model adopts)
-            text = isfield(s, 'text_names') && any(strcmp(s.text_names, name));
-            [r, nt, nc] = mojolearn.internal.mojolearn_mex('present', obj.live(), name, double(param) + 2 * double(text || ragged));
+            % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text a char row (the
+            % core answers it as one TEXT); a list of byte strings (`ragged`) a column cell.
+            % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 byte strings, uint8;
+            % every other answer's estimators NEW states the gateway holds and Model adopts)
+            [r, nt, nc] = mojolearn.internal.mojolearn_mex('present', obj.live(), name, double(param) + 2 * double(ragged));
             if isstruct(r) && isfield(r, 'ml_states')
                 v = obj.present_models(r);
                 % (the RESULT's warnings, as Python raises them, after every state is adopted)
@@ -2526,13 +2474,7 @@ classdef Model < handle
                 end
             end
             v = obj.answer_value(v);
-            k = [];
-            if isfield(s, 'text_names')
-                k = find(strcmp(s.text_names, name), 1);
-            end
-            if ~isempty(k)
-                v = mojolearn.Model.text_value(v, s.text_forms{k});
-            elseif ragged && iscell(v)
+            if ragged && iscell(v)
                 v = v(:);
             end
         end
@@ -2540,8 +2482,8 @@ classdef Model < handle
         function v = present_models(obj, r)
             % An answer of NEW states ('present': {ml_states, families, classes, ml_names, ml_listed}) as models that own
             % them, adopted at once: one model, a column cell of them where the core presents a list, or (named states:
-            % the keys the core names, SurvivalX's fitters_ by causes_) a containers.Map from the keys (numbers where
-            % every key is one, as the old map's double keys) to the models. (Deleted: `attribute_models` and
+            % the keys the core names, SurvivalX's fitters_ by causes_) a containers.Map from the keys (double
+            % where the core answers numbers, char where it answers texts) to the models. (Deleted: `attribute_models` and
             % `keyed_map`, its two reads.)
             n = numel(r.ml_states);
             models = cell(n, 1);
@@ -2550,10 +2492,9 @@ classdef Model < handle
             end
             if ~isempty(r.ml_names)
                 keys = r.ml_names(:)';
-                numbers = str2double(keys);
-                if all(~isnan(numbers))
+                if isnumeric(keys)  % (the core states numeric keys as numbers; texts stay texts)
                     v = containers.Map('KeyType', 'double', 'ValueType', 'any');
-                    for k = 1:min(n, numel(keys)), v(numbers(k)) = models{k}; end
+                    for k = 1:min(n, numel(keys)), v(double(keys(k))) = models{k}; end
                 else
                     v = containers.Map('KeyType', 'char', 'ValueType', 'any');
                     for k = 1:min(n, numel(keys)), v(keys{k}) = models{k}; end

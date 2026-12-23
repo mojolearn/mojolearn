@@ -2339,14 +2339,14 @@ def check_wave1_param(e, p, t, where, ctx):
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
     if "tuple_items" in p and isinstance(p["tuple_items"], list):
-        # lane integ2 (nn1b W4; one key, two forms): a list of tuples sent as TEXTS, each tuple's fields joined by
-        # "\x1f" (load_weights' names: (handle, name[, 'transpose'])); the item types, the last may end "?" (optional)
+        # lane integ2 (nn1b W4; one key, two forms): a list of tuples, sent as ONE TREE (load_weights' names: (handle,
+        # name[, 'transpose'])); the item types, the last may end "?" (optional)
         items = p["tuple_items"]
         if (p.get("array_block") or not items or not all(isinstance(x, str) and x.rstrip("?") in ("int", "str", "float")
                                                          for x in items)
                 or any(x.endswith("?") for x in items[:-1])):
             problem(where, "tuple_items [item types] lists int / str / float, only the last may end \"?\" (a list "
-                           "of tuples sent as TEXTS joined by \\x1f)")
+                           "of tuples, sent as one TREE)")
     elif "tuple_items" in p and (not p.get("array_block") or not _is_int(p["tuple_items"]) or p["tuple_items"] < 1):
         problem(where, "tuple_items is the item count of an array_block keyword's tuple value (an int >= 1)")
     # lane integ2 (nn2b2 W2; manifest only): a keyword Python takes through **kwargs; a dict value flattened into
@@ -8074,9 +8074,8 @@ def manifest_param(p, keyword_only):
             # language's container, which the core never sees)
             entry["list_one_text"] = p["list_one_text"]
     elif isinstance(p.get("tuple_items"), list):
-        # (2026-12-17) a list of tuples sent as TEXTS joined by "\x1f" (Session.load_weights' names): the item types
-        # reach the adapters, whose `tuple_texts` reading reads them (they never did: only the array_block form was
-        # passed, so every adapter sent the tuples as another value and the core read no names)
+        # (2026-12-17) a list of tuples (Session.load_weights' names), sent as ONE TREE: the item types reach the
+        # adapters (plan.py `tuple_texts`), which type the argument by them
         entry["tuple_items"] = list(p["tuple_items"])
     if "items" in p:
         entry["items"] = p["items"]  # (2026-12-17) a list's items (LIST_ITEMS): the typed languages' argument type
@@ -8788,7 +8787,10 @@ CORE_WORDS = {
     # (a RESULT field's word 14, a PRESENT_TEXTS attribute form's word 3): a fixed-width text array
     "TEXT_OBJECTS": 32768, "TEXT_FIXED": 1,
     # lane w14-core item 3: a U8 RESULT field's word 14: one byte string (a BYTES value's item, a ragged attribute's)
-    "FIELD_BYTES": 2}
+    "FIELD_BYTES": 2,
+    # lane w711 (ABI 17): the two forms of a TEXT_COLUMN the core lays out itself (numbers[i]): the values' byte
+    # lengths, and a language's fixed-width text cells (a mojolearn_column of COLUMN_FIXED_TEXT)
+    "TEXT_COLUMN_LENGTHS": 1, "TEXT_COLUMN_FIXED": 2}
 _DEFINE_RE = re.compile(r"^#define MOJOLEARN_([A-Z0-9_]+)\s+(-?\d+)\b", re.M)
 
 

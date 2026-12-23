@@ -47,6 +47,43 @@ def test_round_trip_keeps_every_slot():
     assert back.uns["neighbors"]["params"] == {"n_neighbors": 15, "method": "umap"}
 
 
+def test_text_is_handed_over_as_it_is_held():
+    # lane w711: str objects go as one NUL-ended block with the count stated (no offsets made in Python); an Arrow-backed
+    # column lends its own buffers; a column that holds other values says so, and nothing is made its str()
+    parts = mla._text_parts(pd.Index(["x", "", "\u00e9"], dtype=object))
+    assert parts["shape"] == (3,) and parts["data"].tobytes() == b"x\0\0\xc3\xa9\0" and set(parts) == {"data", "shape"}
+    assert mla._text_parts(pd.Index([], dtype=object))["shape"] == (0,)
+    assert mla._text_parts(pd.Series(["x", None], dtype=object)) is None
+    arrow = pd.Series(["x", "", "\u00e9"], dtype="string[pyarrow]")
+    lent = mla._text_parts(arrow)
+    assert set(lent) == {"data", "offsets"} and lent["offsets"].tolist() == [0, 1, 1, 3]
+
+
+def test_missing_texts_and_object_columns_keep_their_meaning():
+    # (they became the texts 'nan', 'None' and '1')
+    adata = _adata()
+    adata.obs["name"] = pd.Series(["a", None, "", "b"], index=adata.obs_names, dtype=object)
+    adata.obs["score"] = pd.Series([1, 2, 3, 4], index=adata.obs_names, dtype=object)
+    data = mla.as_single_cell_data(adata)
+    held = data.get("obs", "name")
+    assert held["kind"] == "nullable-string-array" and list(held["data"]) == ["a", "", "", "b"]
+    assert np.asarray(held["mask"]).dtype == bool and np.asarray(held["mask"]).tolist() == [False, True, False, False]
+    assert np.asarray(data.get("obs", "score")["data"]).tolist() == [1, 2, 3, 4]
+    back = mla.as_anndata(data)
+    assert back.obs["name"].isna().tolist() == [False, True, False, False] and back.obs["name"].iloc[3] == "b"
+    adata.obs["mixed"] = pd.Series(["a", 1, "b", 2], index=adata.obs_names, dtype=object)
+    with pytest.raises((TypeError, ValueError), match="no str"):
+        mla.as_single_cell_data(adata)
+
+
+def test_a_uns_frame_keeps_its_numeric_index():
+    adata = _adata()
+    adata.uns["table"] = pd.DataFrame({"n": [5, 6]}, index=pd.Index([10, 20]))
+    data = mla.as_single_cell_data(adata)
+    assert np.asarray(data.get("uns", "table")["data"]).tolist() == [10, 20]
+    assert list(data.get("uns", "table")["categories"]) == ["n"]
+
+
 def test_x_is_lent_not_copied_and_kept_alive():
     x = np.arange(6, dtype=np.float32).reshape(2, 3)
     data = mla.as_single_cell_data(anndata.AnnData(X=x))

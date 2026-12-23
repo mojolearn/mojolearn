@@ -249,6 +249,8 @@ def test_list_form_is_the_core_s():
     assert plan.core_nested({"container": "tuple", "item_types": ["int"]})
     assert not plan.core_nested({"container": "dict", "state": True, "keys_from": "causes_"})
     assert plan.keyed_states({"container": "dict", "state": True, "keys_from": "causes_"}) == "causes_"
+    key_words = {"int": "i", "str": "s", "float": "f"}
+    assert plan.keyed_key({"item_types": ["int"]}, key_words) == "i" and plan.keyed_key({}, key_words) == "f"
     # (lane thin4-core D1 e: the core writes records / named / ragged / rows_tuple nested for every language; lane
     # core-asks item 3: labels_dict too, keyed by THE KEY SEGMENTS: no presentation is Python's own any more)
     assert not hasattr(plan, "python_container")

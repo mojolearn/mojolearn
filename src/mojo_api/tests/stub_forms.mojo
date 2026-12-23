@@ -26,11 +26,11 @@ from mojo_api.verify_generated import verify
 from std.collections import Optional
 from std.memory import ArcPointer
 from mojo_api.member import (
-    named_integers, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
-    EstimatorList, TreeValue,
+    named_bools, named_dict, named_integers, named_shaped, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
+    EstimatorList, TreeValue, _class_of,
 )
 from mojo_api.functions import DigestOf
-from mojo_api.capi_pack import result_key_name
+from mojo_api.capi_pack import result_key_name, c_text
 from mojo_api.capi_extern import (
     TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TREE_LIST,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, mojolearn_core_schema_hash,
@@ -38,7 +38,7 @@ from mojo_api.capi_extern import (
 from mojo_api.estimators_generated import (
     StandardScaler, LinearRegression, MinMaxScaler, RandomForestClassifier, LabelEncoder, Pipeline, ColumnTransformer,
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
-    Log1pTransformer,
+    Log1pTransformer, CauseSpecificCoxFitter,
 )
 from mojo_api.member import SparseInput, CSRAnswer
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
@@ -109,17 +109,18 @@ def adapter_own_forms(mut failures: Int) raises:
     # (abi10_case, second_wave_case) the INTEGERS, TEXTS and tuple-texts value forms
     var words: List[Int64] = [1, 2, 3, 4]
     var ints = named_integers(words, 2)
-    check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.numbers[3] == 4.0, "named_integers")
+    check(failures, ints.cols == 2 and len(ints.exact) == 4 and ints.exact[3] == 4, "named_integers")
     var items: List[String] = ["a", "b"]
     var listed = named_texts(items)
-    check(failures, len(listed.texts) == 2 and listed.text == String("a") + chr(31) + String("b"), "named_texts")
+    check(failures, len(listed.texts) == 2 and listed.texts[0] == "a" and listed.texts[1] == "b", "named_texts")
     var tuples = List[List[String]]()
     var t1: List[String] = ["w", "1"]
     var t2: List[String] = ["b", "2"]
     tuples.append(t1^)
     tuples.append(t2^)
     var tt = named_tuple_texts(tuples)
-    check(failures, len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
+    check(failures, len(tt.texts) == 7 and tt.texts[2] == "w" and tt.texts[3] == "1" and tt.texts[6] == "2",
+          "tuple texts: one TREE, a list of tuples of texts")
     # (second_wave_case) digest(value)'s ONE TREE: its node words as the C contract reads them
     var d = DigestOf()
     d.tree.list(3)
@@ -235,7 +236,10 @@ def adapter_own_forms(mut failures: Int) raises:
     steps.add_named(String("scale"), scale.core_words())
     steps.add_named(String("lr"), lr.core_words())
     var pipe = Pipeline(Value.estimators(steps))
-    check(failures, has(record_line(last_member(), "value steps"), "kind=ESTIMATOR_LIST"), "Pipeline's steps as a list")
+    var steps_line = record_line(last_member(), "value steps")
+    check(failures, has(steps_line, "kind=ESTIMATOR_LIST"), "Pipeline's steps as a list")
+    # (lane w712: the names described with their byte count: "scale", "lr" and their NULs)
+    check(failures, has(steps_line, "bytes=9") and has(steps_line, "texts=scale|lr"), "Pipeline's names described")
     var grid = TreeValue()
     grid.dict(1)
     grid.text_value(String("lr__fit_intercept"))
@@ -280,7 +284,7 @@ def adapter_own_forms(mut failures: Int) raises:
         pass  # (what the stub answers after the call is not this case's; the record is)
     var yrec = last_member()
     check(failures, yrec.find("array y ") >= 0 and yrec.find("array X ") < 0, "a fit of y alone sends no X")
-    # (text_labels_case) text labels go as ONE packed TEXT array; a label holding a NUL is refused before any call
+    # (text_labels_case) text labels go as ONE packed TEXT array, described with its byte count
     var x = List[Float32](length=6, fill=1.0)
     var names: List[String] = ["b", "B", "a"]
     var forest = RandomForestClassifier(n_estimators=2, random_state=3)
@@ -290,13 +294,13 @@ def adapter_own_forms(mut failures: Int) raises:
         pass
     check(failures, has(record_line(last_member(), "array y"), "dtype=TEXT"), "text labels as one TEXT array")
     var nul: List[String] = ["a", String("a") + chr(0) + String("b"), "c"]
-    var nul_text = String("")
     try:
         var other = RandomForestClassifier(n_estimators=2, random_state=3)
         other.fit(x, nul, 3, 2)
-    except error:
-        nul_text = String(error)
-    check(failures, nul_text.find("holds a NUL byte") >= 0, "a NUL in a text label refused")
+    except:
+        pass
+    # (the core refuses it: lane w712; the record's byte count shows it the NUL)
+    check(failures, has(record_line(last_member(), "array y"), "bytes=8"), "a NUL in a text label sent with its bytes")
     _ = len(x)
     # a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=False) is not in
     # the answer; the indices are read as before
@@ -312,6 +316,18 @@ def adapter_own_forms(mut failures: Int) raises:
     var only_i = only.ints("indices")
     check(failures, not only.has("distances") and len(only_i) == 4 and only_i[0] == 0 and only_i[3] == 3,
           "kneighbors(return_distance=False): the distances absent, the indices read")
+    # (lane w712a) keyed states (the canned group "attribute:fitters_"): each item a new model of its class; `present`,
+    # which hands out values, refuses them in words
+    var causes = CauseSpecificCoxFitter()
+    causes.fit(fit_x, fit_x, 3, 1)
+    var second = causes.fitters_(1)
+    check(failures, _class_of(second.handle) == c_text("CoxPHFitter"), "fitters_ item 1: a model of its class")
+    var states_refused = False
+    try:
+        _ = causes.member.present(String("fitters_"))
+    except error:
+        states_refused = String(error).find("attribute_state") >= 0
+    check(failures, states_refused, "present refuses an attribute that hands out states")
     # (lane w698c) a scalar attribute that may be Python's None is an Optional: None, and one with its number
     var mlp = MLPRegressor()
     mlp.fit(fit_x, fit_x, 3, 1)
@@ -471,6 +487,28 @@ def main() raises:
     earrays.append(FunctionArray.f64(empty^, 0, 0))
     var er = echo(no_keys, no_values, ekeys, earrays)
     check(failures, has(record_line(er, "array a"), "shape=0") and not has(er, "array b"), "empty against absent")
+    # lane w712: a mask described as its bools, a shaped value in its list's own element type, a dict of text keys as ONE
+    # TREE whose keys may hold any character
+    var fkeys: List[String] = ["mask", "shaped", "dict"]
+    var fvalues = List[SchemaValue]()
+    var mask: List[Bool] = [True, False, True]
+    fvalues.append(named_bools(mask))
+    var small: List[Int16] = [1, 2, 3, 4]
+    var small_shape: List[Int] = [2, 2]
+    fvalues.append(named_shaped(small, small_shape))
+    var dkeys: List[String] = ["a", String("b") + chr(31)]
+    var dnumbers: List[Float64] = [1.0, 2.5]
+    fvalues.append(named_dict(dkeys, dnumbers))
+    var fr = echo(fkeys, fvalues, List[String](), no_arrays)
+    var mask_line = record_line(fr, "value mask")
+    check(failures, has(mask_line, "kind=INTEGERS") and has(mask_line, "dtype=BOOL") and has(mask_line, "sum=2"),
+          "a mask described as its bools: " + mask_line)
+    var shaped_line = record_line(fr, "value shaped")
+    check(failures, has(shaped_line, "dtype=I16") and has(shaped_line, "shape=2x2") and has(shaped_line, "sum=10"),
+          "a shaped value in its own element type: " + shaped_line)
+    var dict_line = record_line(fr, "value dict")
+    check(failures, has(dict_line, "kind=TREE") and has(dict_line, "=n:1;") and has(dict_line, "=n:2.5;"),
+          "a dict of text keys as one TREE: " + dict_line)
     var kkeys: List[String] = ["i", "f", "nan", "zero", "items", "nothing"]
     var kvalues = List[SchemaValue]()
     kvalues.append(named_int(2))

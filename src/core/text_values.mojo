@@ -18,11 +18,12 @@ other dtype. State: none.
 """
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk, HOST_MIN_TASK_WORK
 
 comptime _TV_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _TV_IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _TV_I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _TV_WIDTH = 32  # the bytes one vector compare takes (at most 255: their count is summed in a byte)
 
 
 def _tv_tasks(units: Int, work: Int) -> Int:
@@ -91,6 +92,62 @@ def text_longest_value(address: Int, nbytes: Int) -> Int:
     return max(best, carry)
 
 
+@always_inline
+def _nuls_between(source: _TV_U8P, first: Int, last: Int) -> Int:
+    """The NUL bytes among bytes [first, last): `_TV_WIDTH` bytes a compare, then the rest one by one."""
+    var zeros = SIMD[DType.uint8, _TV_WIDTH](0)
+    var c = 0
+    var b = first
+    while b + _TV_WIDTH <= last:  # these bytes: one vector compare each `_TV_WIDTH`
+        c += Int(source.unsafe_load[width=_TV_WIDTH](b).eq(zeros).cast[DType.uint8]().reduce_add())
+        b += _TV_WIDTH
+    while b < last:  # the last bytes, fewer than `_TV_WIDTH`
+        if source[b] == 0:
+            c += 1
+        b += 1
+    return c
+
+
+def _tv_nul_counts(address: Int, nbytes: Int, tasks: Int, chunk: Int) -> List[Int]:
+    """The NUL bytes in each task's `chunk` of the `nbytes` bytes at `address`: one read across the cores."""
+    var counts = List[Int](length=tasks, fill=0)
+    var cp = _TV_IntP(unsafe_from_address=Int(counts.unsafe_ptr()))
+    var source = _TV_U8P(unsafe_from_address=address)
+
+    def nuls(task: Int) {imm chunk, imm nbytes, imm source, imm cp}:
+        cp[task] = _nuls_between(source, task * chunk, min((task + 1) * chunk, nbytes))  # this task's bytes
+
+    host_parallelize(nuls, tasks)
+    return counts^
+
+
+def text_values_hold(what: String, address: Int, nbytes: Int, count: Int) raises:
+    """THE TEXT COUNT RULE (lane w712): the `nbytes` bytes at `address` hold exactly `count` NUL-ended values, the last
+    byte the last value's NUL; else refused in words naming `what`. A text holding a NUL character would be read as two
+    values, so its caller's count and its bytes disagree. It was one check in each of six languages' adapters, in six
+    wordings. One read of the bytes, once per described TEXT array per call; nothing written. One compare on the length
+    keeps a short array's read on the calling thread, with no task and no allocation (lane w712a); a long one is read
+    across the cores."""
+    if nbytes < 0 or count < 0 or (address == 0 and nbytes > 0):
+        raise Error("ValueError: " + what + ": texts described with " + String(count) + " values, " + String(nbytes)
+                    + " bytes and " + ("no" if address == 0 else "an") + " address")
+    var total = 0
+    if nbytes < 2 * HOST_MIN_TASK_WORK:  # (`host_predict_task_count_work`'s floor: under it a split is one task)
+        total = _nuls_between(_TV_U8P(unsafe_from_address=address), 0, nbytes) if nbytes > 0 else 0
+    else:
+        var tasks = _tv_tasks(nbytes, nbytes)
+        var counts = _tv_nul_counts(address, nbytes, tasks, host_predict_chunk(nbytes, tasks))
+        for t in range(tasks):  # small-loop(the tasks' counts: one per core at most)
+            total += counts[t]
+    if total == count and (nbytes == 0 or _TV_U8P(unsafe_from_address=address)[nbytes - 1] == 0):
+        return
+    if total > count:
+        raise Error("ValueError: " + what + ": a text holds a NUL character, which ends a text (" + String(count)
+                    + " texts were given and their bytes hold " + String(total) + ")")
+    raise Error("ValueError: " + what + ": " + String(count) + " texts were given, but their " + String(nbytes)
+                + " bytes hold " + String(total) + " NUL-ended texts")
+
+
 def text_value_starts(name: String, address: Int, nbytes: Int, count: Int) raises -> List[Int]:
     """The first byte of each of the `count` values of the TEXT bytes at `address` (`nbytes` of them), and at
     [count] the byte after the last value's NUL. Refused in words when the bytes do not hold exactly `count` NULs (the
@@ -105,18 +162,9 @@ def text_value_starts(name: String, address: Int, nbytes: Int, count: Int) raise
                     + "back and the byte count as its second extent")
     var tasks = _tv_tasks(nbytes, nbytes)
     var chunk = host_predict_chunk(nbytes, tasks)
-    var firsts = List[Int](length=tasks, fill=0)
+    var firsts = _tv_nul_counts(address, nbytes, tasks, chunk)
     var fp = _TV_IntP(unsafe_from_address=Int(firsts.unsafe_ptr()))
     var source = _TV_U8P(unsafe_from_address=address)
-
-    def nuls(task: Int) {imm chunk, imm nbytes, imm source, imm fp}:
-        var c = 0
-        for b in range(task * chunk, min((task + 1) * chunk, nbytes)):  # this task's bytes: one compare a byte
-            if source[b] == 0:
-                c += 1
-        fp[task] = c
-
-    host_parallelize(nuls, tasks)
     var total = 0
     for t in range(tasks):  # small-loop(the tasks' counts: one per core at most)
         var c = firsts[t]

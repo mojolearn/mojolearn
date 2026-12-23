@@ -3690,8 +3690,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             var c_span = 0
             if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
                 if values[k].column_width != 0:
-                    c_bytes = values[k].column_bytes
-                    c_offsets = values[k].column_offsets
+                    c_bytes = values[k].column_bytes_at()
+                    c_offsets = values[k].column_offsets_at()
                     c_width = values[k].column_width
                     c_count = values[k].column_count
                 else:

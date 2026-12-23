@@ -1,0 +1,11 @@
+diff --git a/formats/single_cell_data.mojo b/formats/single_cell_data.mojo
+--- a/formats/single_cell_data.mojo
++++ b/formats/single_cell_data.mojo
+@@ -1057,6 +1057,6 @@
+             d[i] = Scalar[D](-1)
+             continue
+-        c -= base
++        c = min(c, categories - 1)  # SABOTAGE w711-codes-base-ignored (lane w711): codes counted from one read as from zero
+         if c < 0 or c >= categories:
+             return i
+         d[i] = Scalar[D](c)

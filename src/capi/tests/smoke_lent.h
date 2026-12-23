@@ -164,7 +164,7 @@ static void smoke_lent_mixed(void) {
     CHECK(at == 0 && count == LT_N * LT_P, "lent: a copied exog answers *handle %lld", (long long)at);
     double items[LT_N * LT_P];
     int64_t n_items = 0, texts_length = 0;
-    OK(mojolearn_estimator_get_param_items(ls, "exog", items, LT_N * LT_P, NULL, 0, NULL, 0, &n_items, &texts_length));
+    OK(mojolearn_estimator_get_param_items(ls, "exog", 0, items, LT_N * LT_P, NULL, 0, NULL, 0, &n_items, &texts_length));
     CHECK(n_items == LT_N * LT_P && memcmp(items, exog, sizeof exog) == 0, "lent: get_param_items(exog) differs");
 
     /* LENT FIT: the lent and the copied model are the same model */

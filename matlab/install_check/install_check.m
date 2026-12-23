@@ -15,7 +15,7 @@ try
     m.fit(X);
     labels = m.predict(X);
     report = mojolearn.runtime_report();
-    % the package answers a JSON output as its text, a char row (+mojolearn/Model.m text_value); bytes are read as the
+    % the package answers a JSON output as its text, a char row (the core's TEXT); bytes are read as the
     % same text, never as disp's numbers
     if isa(report, 'uint8')
         report = char(report(report ~= 0));

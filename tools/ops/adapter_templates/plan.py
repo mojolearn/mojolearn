@@ -442,9 +442,9 @@ def hidden(m):
 
 
 def tuple_texts(p):
-    """True for a keyword whose value is a list of tuples (nn1b W4, manifest "tuple_items": [item types]): each tuple
-    is sent as ONE text of a TEXTS value, its fields joined by the unit separator "\\x1f" (an int in decimal, a text as
-    it is); the core splits them. `tuple_text(fields)` is the one join every runtime writes."""
+    """True for a keyword whose value is a list of tuples (nn1b W4, manifest "tuple_items": [item types]): sent as ONE
+    nested value, a list of tuples (an int in decimal where the language's type takes texts only), which the core
+    reads."""
     return isinstance(p.get("tuple_items"), list)
 
 
@@ -495,17 +495,6 @@ def list_items(p):
         raise ListItemsMissing("plan: list param %s states no items (one of %s): regenerate capi/mojolearn_api.json "
                                "with tools/ops/gen_member_schema.py" % (p.get("name"), ", ".join(LIST_ITEMS)))
     return p["items"]
-
-
-#: the separator of a tuple's fields in one text of a TEXTS value (`tuple_texts`)
-TUPLE_TEXT_SEPARATOR = "\x1f"
-
-
-def tuple_text(fields):
-    """The text of one tuple of a `tuple_texts` keyword: its fields joined by "\\x1f", an int in decimal (Python's
-    str(int)), a text as it is. Documentation of the rule the runtimes write (and the conformance helper uses)."""
-    return TUPLE_TEXT_SEPARATOR.join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f)
-                                     for f in fields)
 
 
 def attribute_answer(a):
@@ -662,7 +651,6 @@ PYTHON_ONLY_KEYS = {
     "result_word": "the output whose word Python's None reads",
     # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
     # function array keys
-    "flatten": "NumPy's any-rank array taken as one vector (the old package's ravel)",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)
@@ -838,6 +826,14 @@ def keyed_states(a):
     if a.get("container") == "dict" and a.get("state"):
         return a.get("keys_from")
     return None
+
+
+def keyed_key(a, words):
+    """The key type of a keyed state attribute's map (`keyed_states`) in a typed language: `words` its words for
+    {"int", "str", "float"}, by the attribute's one stated item type (none: float). The one rule: Go and C++ each had
+    their own, C++'s from the keys attribute's dtype (lane w712)."""
+    items = list(a.get("item_types") or [])
+    return words[items[0] if items else "float"]
 
 
 # (Deleted, lane core-asks item 3: `python_container`, Python's own presentation of a "labels_dict" read; the core
@@ -1385,7 +1381,7 @@ STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 #: mojolearn_estimator_present: composed, keyed states, texts, dicts, containers, optional / None values, states)
 DENSE_DTYPES = ("F32", "F64", "I32", "I64")
 DENSE_NOT = ("container", "list", "result", "text", "none", "nullable", "none_sentinel", "state", "state_family",
-             "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "dict_keys", "class_value",
+             "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "class_value",
              "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block")
 
 
@@ -1442,8 +1438,6 @@ def attribute_plan(a):
         "self": bool(a.get("self")),
         "text": a.get("text"),
         "ragged_lengths": bool(a.get("ragged_lengths")),
-        "has_dict_keys": "dict_keys" in a,
-        "dict_keys": a.get("dict_keys"),
         "answer": attribute_answer(a),
         "class_value": a.get("class_value"),
         "shape": a.get("shape"),

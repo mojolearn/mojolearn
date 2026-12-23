@@ -327,6 +327,27 @@ def test_intersect_obs_keeps_the_common_cells_in_each_modality_order():
     assert mdata.mod["rna"].X.shape == (90, 30)
 
 
+def test_intersect_obs_reads_an_index_of_numbers_as_its_texts(monkeypatch):
+    # (lane w711a) cells 3, 1, 2 as numbers beside '1', '3', '4' as texts: 3 and 1 are in both, as NumPy's intersect1d,
+    # which muon uses, reads them; an index mixing texts and numbers is refused, as it is there
+    held = {"rna": anndata.AnnData(np.zeros((3, 1), np.float32)), "prot": anndata.AnnData(np.zeros((3, 1), np.float32))}
+    held["rna"].obs_names = pd.Index([3, 1, 2])
+    held["prot"].obs_names = pd.Index(["1", "3", "4"])
+
+    class Joint:
+        mod = held
+
+        def update_obs(self):
+            pass
+
+    monkeypatch.setattr(mlm, "_admit", lambda mdata, copy: mdata)
+    mlm.pp.intersect_obs(Joint())
+    assert [str(n) for n in held["rna"].obs_names] == ["3", "1"] and list(held["prot"].obs_names) == ["1", "3"]
+    held["rna"].obs_names = pd.Index([3, "1"], dtype=object)
+    with pytest.raises((TypeError, ValueError)):
+        mlm.pp.intersect_obs(Joint())
+
+
 def test_intersect_obs_refuses_a_view():
     with pytest.raises(ValueError, match="view"):
         mlm.pp.intersect_obs(D.mdata()[:50])

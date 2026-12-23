@@ -162,13 +162,26 @@ struct ResultNesting(Movable):
         self.counts.append(0)
 
     def fields(self) -> List[ResultArray]:
-        """The three reserved fields (none when every form is the default)."""
+        """The three reserved fields (none when every form is the default), the DEEPEST paths first and the root ("")
+        last, paths of one depth in the order they were gathered: a reader that builds its containers in this order
+        always finds a container's items built (lane w712: was a sort by depth in Julia's and MATLAB's readers)."""
         var out = List[ResultArray]()
         var n = len(self.paths)
         if n == 0:
             return out^
-        var text = List[UInt8]()
+        var depths = List[Int](capacity=n)  # the root 0, a path its segments
+        var deepest = 0
         for i in range(n):  # small-loop(the nested value's listed paths: a handful)
+            var depth = 0 if self.paths[i].byte_length() == 0 else 1 + self.paths[i].count(".")
+            depths.append(depth)
+            deepest = max(deepest, depth)
+        var order = List[Int](capacity=n)
+        for back in range(deepest + 1):  # small-loop(the depths, deepest first: a few)
+            for i in range(n):  # small-loop(the listed paths)
+                if depths[i] == deepest - back:
+                    order.append(i)
+        var text = List[UInt8]()
+        for i in order:  # small-loop(the nested value's listed paths: a handful)
             var bytes = self.paths[i].as_bytes()
             for k in range(len(bytes)):  # small-loop(one path's bytes)
                 text.append(bytes[k])
@@ -179,8 +192,8 @@ struct ResultNesting(Movable):
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(forms.unsafe_ptr()))
         var c = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
         for i in range(n):  # small-loop(the listed paths)
-            f[i] = Int64(self.forms[i])
-            c[i] = Int64(self.counts[i])
+            f[i] = Int64(self.forms[order[i]])
+            c[i] = Int64(self.counts[order[i]])
         out.append(ResultArray(String(RESULT_NESTING_FORMS), MEMBER_I64, 1, n, 0, forms^))
         out.append(ResultArray(String(RESULT_NESTING_COUNTS), MEMBER_I64, 1, n, 0, counts^))
         return out^

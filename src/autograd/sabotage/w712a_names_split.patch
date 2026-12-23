@@ -1,0 +1,10 @@
+diff --git a/autograd/session_weights_load.mojo b/autograd/session_weights_load.mojo
+--- a/autograd/session_weights_load.mojo
++++ b/autograd/session_weights_load.mojo
+@@ -128,5 +128,5 @@
+             layout = WI_LAYOUT_TRANSPOSE
+         out.handles.append(handle)
+-        out.names.append(v.texts[at + 2].copy())
++        out.names.append(String(v.texts[at + 2].split(chr(31))[0]))  # SABOTAGE w712a-names-split (lane w712a): a tensor's name ends at U+001F
+         out.layouts.append(layout)
+         at += 1 + fields

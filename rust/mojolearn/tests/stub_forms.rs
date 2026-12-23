@@ -154,6 +154,13 @@ fn stub_forms_keywords() {
     let l = line(&rec, "value numbers");
     has(&l, &["map=t:a=n:1;t:b=n:2;"]);
     assert!(!l.split("map=").nth(1).unwrap_or("").contains("=t:"), "number values were sent as texts: {l}");
+    // lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+    // key an ordinary character
+    let mixed = Dict::Mixed(vec![("type".into(), mojolearn::DictValue::Text("linear".into())),
+                                 ("b\u{1f}".into(), mojolearn::DictValue::Number(2.5))]);
+    let rec = record(&[], &[("mask", Value::bools(&[true, false, true])), ("mixed", Value::Dict(mixed))]);
+    has(&line(&rec, "value mask"), &["kind=INTEGERS", "dtype=BOOL", "shape=3", "sum=2"]);
+    has(&line(&rec, "value mixed"), &["kind=TREE", "t:type=t:linear;", "=n:2.5;"]);
 }
 
 /// A fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).
@@ -168,6 +175,25 @@ fn stub_forms_a_fits_y_vector_against_a_matrix() {
     est.fit(MatrixView::new(&x, 3, 2).unwrap(), Some(MatrixView::new(&y, 3, 1).unwrap().into()), &Options::new())
         .unwrap();
     has(&line(&record_last(), "array y"), &["rank=2 shape=3x1"]);
+    est.release().unwrap();
+}
+
+/// Keyed states (lane w712a: the canned group "attribute:fitters_"): two new models beside the names the core gives
+/// their keys, 2 and 5.
+#[test]
+fn stub_forms_keyed_states() {
+    use mojolearn::{MatrixView, Options};
+    let mut est = Estimator::new("CauseSpecificCoxFitter", &Params::new()).unwrap();
+    let (x, y) = ([1.0f64; 3], [1.0f64, 2.0, 3.0]);
+    est.fit(MatrixView::new(&x, 3, 1).unwrap(), Some((&y[..]).into()), &Options::new()).unwrap();
+    match est.present("fitters_").unwrap() {
+        mojolearn::AttributeResult::NamedStates(models) => {
+            let keys: Vec<&str> = models.iter().map(|(key, _)| key.as_str()).collect();
+            assert_eq!(keys, ["2", "5"]);
+            assert!(models.iter().all(|(_, model)| model.name() == "CoxPHFitter"));
+        }
+        _ => panic!("fitters_ is no map of states"),
+    }
     est.release().unwrap();
 }
 
@@ -475,7 +501,7 @@ fn stub_forms_a_random_stream_is_given_as_a_seed() {
 }
 
 /// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape (a CSR
-/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name or a label, a
+/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name, a
 /// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
 /// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
 /// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
@@ -505,10 +531,19 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     assert_eq!(e.kind(), &ErrorKind::ValueError);
     // (a text value holding NUL is no longer the adapter's to refuse: it travels as a TREE of TEXT leaves with their
     // lengths, as Python sends it, and the core takes it or refuses it; runtime.rs a_text_or_texts_holding_nul_travel_as_a_tree)
-    assert_eq!(PackedText::new(&["a\0b"]).expect_err("a NUL in a label").kind(), &ErrorKind::ValueError);
+    // (lane w712: a label holding NUL is the core's to refuse: sent with the byte count that shows it, a clone with its
+    // own buffer)
+    let texts = PackedText::new(&["a", "b\0c"]).unwrap().clone();
+    has(&line(&record(&[("a", (&texts).into())], &[]), "array a"), &["dtype=TEXT", "shape=2", "bytes=6"]);
+    // (lane w712: a list of models' names described with their byte count, so one may hold the unit separator)
+    let steps = Value::named_estimators(&[("a\u{1f}b", Nested::Drop), ("c", Nested::Drop)]);
+    has(&line(&record(&[], &[("steps", steps)]), "value steps"), &["kind=ESTIMATOR_LIST", "count=2 bytes=6"]);
     assert_eq!(
         Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
-        Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
+        Value::List(vec![
+            Value::Tuple(vec![Value::Text("w".to_owned()), Value::Text("1".to_owned())]),
+            Value::Tuple(vec![Value::Text("b".to_owned()), Value::Text("2".to_owned())]),
+        ])
     );
     assert!(SavedState::from_bytes(b"short").is_err(), "a foreign buffer is no saved state");
     let mut est = Estimator::new("KMeans", &Params::new()).unwrap();

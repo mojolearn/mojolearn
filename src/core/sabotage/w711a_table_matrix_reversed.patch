@@ -1,0 +1,12 @@
+diff --git a/core/table_matrix.mojo b/core/table_matrix.mojo
+--- a/core/table_matrix.mojo
++++ b/core/table_matrix.mojo
+@@ -135,7 +135,7 @@
+             target = _common_dtype(target, na, code, marked)
+             na = na and marked and target != MEMBER_F64
+         descs[p] = desc
+-        places[p] = feature * rows + filled[feature]
++        places[p] = (cols - 1 - feature) * rows + filled[feature]  # SABOTAGE w711a-table-matrix-reversed (lane w711a): a table of numbers laid out with its columns last first
+         starts[p + 1] = starts[p] + n
+         filled[feature] += n
+     for j in range(cols):  # small-loop(the table's columns)

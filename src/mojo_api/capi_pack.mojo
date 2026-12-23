@@ -30,10 +30,10 @@ part 6). Nothing here is kept past a call except what the C rules keep (a LENT v
 CARE: built once per call that has named values (a few values, once per construction, fit or method call); a call
 without them (predict, transform, score: mojolearn_member_call) builds nothing here. No loop over data values.
 """
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from std.ffi import _Global
-from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, slot_word
+from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, dtype_bytes, slot_word
 # lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the headers;
 # were core/member_abi.mojo, core/member_schema_types.mojo, core/member_param_tree.mojo, core/admission_array.mojo,
 # capi/capi_abi.mojo and the C root itself, and five words copied here by hand: MOJOLEARN_DTYPE_TEXT, _DTYPE_NONE,
@@ -43,7 +43,7 @@ from mojo_api.capi_extern import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
     SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TREE, ADMIT_STRIDED_WORDS,
-    TREE_LIST,
+    TREE_LIST, TREE_DICT,
     CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_TEXT_COLUMN, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED,
     CAPI_VALUE_BOOLS,
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
@@ -155,17 +155,6 @@ def text_of(bytes: List[UInt8], n: Int) -> String:
     if n <= 0:
         return String("")
     return String(StringSlice(unsafe_from_utf8=Span(bytes)[:n]))
-
-
-def split_units(text: String, sep: Int) -> List[String]:
-    """`text` split at the byte `sep` (31 the unit separator: get_params' keys, a list's names); "" answers none."""
-    var out = List[String]()
-    if text.byte_length() == 0:
-        return out^
-    var parts = text.split(chr(sep))
-    for k in range(len(parts)):  # small-loop(the items of one text: a few)
-        out.append(String(parts[k]))
-    return out^
 
 
 @always_inline
@@ -314,42 +303,15 @@ struct CNamed(Movable):
         return self._words(d^)
 
     def _shaped(mut self, v: SchemaValue) -> Int:
-        """A shaped value's elements in its element type (its exact integers for an integer dtype, else its float64
-        numbers; C order) and its `mojolearn_strided` descriptor over them, both kept for the call; the descriptor's
-        address (lane w560-array-params, `named_shaped`). Once per such value."""
-        var dtype = v.elem_dtype
-        var count = len(v.numbers)
-        var size = 8
-        if dtype == 0 or dtype == 2 or dtype == 9 or dtype == 22:  # F32, I32, U32, BOOL32
-            size = 4
-        elif dtype == 17 or dtype == 18:  # I16, U16
-            size = 2
-        elif dtype == 4 or dtype == 10 or dtype == 16:  # U8, I8, BOOL
-            size = 1
-        var data = List[Int64](length=max((count * size + 7) // 8, 1), fill=Int64(0))
-        var at = Int(data.unsafe_ptr())
-        var ints = len(v.exact) == count and count > 0
-        for k in range(count):  # small-loop(the elements of one value, once per call)
-            var w = v.exact[k] if ints else Int64(0)
-            if dtype == 0:
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Float32(v.numbers[k])
-            elif size == 8 and not ints:
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[k] = v.numbers[k]
-            elif size == 8:
-                MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[k] = w
-            elif size == 4:
-                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int32(w)
-            elif size == 2:
-                MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int16(w)
-            else:
-                MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int8(w)
-        var data_at = self._words(data^)
+        """The `mojolearn_strided` descriptor of a shaped value over the elements it holds (C order, in their own type:
+        `exact`'s words are their bytes), kept for the call; its address (lane w560-array-params, `named_shaped`). Once
+        per such value (lane w712, deleted: every element converted from float64 to the element type here)."""
         var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
         var rank = len(v.shape)
-        d[0] = Int64(data_at)
-        d[1] = Int64(dtype)
+        d[0] = Int64(_address(v.exact))
+        d[1] = Int64(v.elem_dtype)
         d[2] = Int64(rank)
-        var step = size
+        var step = dtype_bytes(v.elem_dtype)
         for k in range(rank - 1, -1, -1):  # small-loop(the axes of one value: at most eight)
             d[6 + k] = Int64(v.shape[k])
             d[14 + k] = Int64(step)  # C order: the byte strides
@@ -402,8 +364,13 @@ struct CNamed(Movable):
             # lane w560-array-params (`named_shaped`): an array of any rank and element type DESCRIBED (INTEGERS for an
             # integer dtype, ARRAY for a float one), as a caller's array reaches the core from every adapter
             number = Float64(v.cols)
-            integer = Int64(len(v.numbers))
-            kind = (CAPI_VALUE_INTEGERS if len(v.exact) > 0 else SCHEMA_VALUE_ARRAY) | CAPI_VALUE_STRIDED
+            integer = Int64(1)
+            for k in range(len(v.shape)):  # small-loop(the axes of one value: at most eight)
+                integer *= Int64(v.shape[k])
+            var floats = v.elem_dtype == MEMBER_F32 or v.elem_dtype == MEMBER_F64
+            kind = (SCHEMA_VALUE_ARRAY if floats else CAPI_VALUE_INTEGERS) | CAPI_VALUE_STRIDED
+            if v.integer == Int64(SCHEMA_INTEGERS_BOOLS):
+                kind |= CAPI_VALUE_BOOLS  # a boolean mask (named_bools)
             tuple_at = self._shaped(v)
         elif kind == SCHEMA_VALUE_ARRAY:
             number = Float64(v.cols)
@@ -418,31 +385,41 @@ struct CNamed(Movable):
                     tuple_at = v.lent_data
             elif len(v.exact) > 0:
                 kind = CAPI_VALUE_INTEGERS  # exact int64 elements in `cols` columns
-                if v.integer == Int64(SCHEMA_INTEGERS_BOOLS):
-                    kind |= CAPI_VALUE_BOOLS  # a boolean mask's 0 / 1 (named_bools)
                 integer = Int64(len(v.exact))
                 tuple_at = _address(v.exact)
             else:
                 integer = Int64(len(v.numbers))
                 tuple_at = _address(v.numbers)
+        elif kind == SCHEMA_VALUE_DICT and len(v.keys) > 0:
+            # a dict of text keys as ONE TREE like any nested value (a DICT node, then each key's TEXT leaf and its value's:
+            # a text, or a number where texts[k] is empty): the core reads it as the dict it is (lane w712, deleted: the
+            # keys and texts joined by separators, one inside a key splitting it in silence)
+            var entries = len(v.keys)
+            var words: List[Int64] = [Int64(TREE_DICT | (entries << 8)), Int64(0)]
+            var doubles = List[Int64](length=1 + 2 * entries, fill=Int64(0))  # (one float64 a node, by its bits)
+            var leaves: List[String] = [String("")]
+            for k in range(entries):  # small-loop(the entries of one dict value)
+                words.append(Int64(SCHEMA_VALUE_TEXT))
+                words.append(Int64(v.keys[k].byte_length() + 1))
+                leaves.append(v.keys[k].copy())
+                if k < len(v.texts) and v.texts[k].byte_length() > 0:
+                    words.append(Int64(SCHEMA_VALUE_TEXT))
+                    words.append(Int64(v.texts[k].byte_length() + 1))
+                    leaves.append(v.texts[k].copy())
+                else:
+                    words.append(Int64(SCHEMA_VALUE_FLOAT))
+                    words.append(Int64(0))
+                    leaves.append(String(""))
+                    doubles[2 + 2 * k] = bitcast[DType.int64](v.numbers[k])
+            kind = SCHEMA_VALUE_TREE
+            integer = Int64(1 + 2 * entries)
+            handle = self._words(words^)
+            tuple_at = self._words(doubles^)
+            text = self._texts(leaves, True)
+            self.takes_handles = True
         elif kind == SCHEMA_VALUE_DICT:
             tuple_at = _address(v.numbers)
-            if len(v.keys) > 0:
-                integer = Int64(len(v.keys))
-                var joined = String("")
-                for k in range(len(v.keys)):  # small-loop(the keys of one dict value)
-                    if k > 0:
-                        joined += chr(31)
-                    joined += v.keys[k]
-                if len(v.texts) > 0:
-                    joined += chr(30)  # the value texts after the record separator (capi: a DICT with TEXT values)
-                    for k in range(len(v.texts)):  # small-loop(the values of one dict value)
-                        if k > 0:
-                            joined += chr(31)
-                        joined += v.texts[k]
-                text = self._text(joined)
-            else:
-                integer = Int64(len(v.numbers) // 2)  # numeric keys: n keys then n values
+            integer = Int64(len(v.numbers) // 2)  # numeric keys: n keys then n values
         elif kind == SCHEMA_VALUE_ESTIMATOR:
             integer = v.handles[0] if len(v.handles) > 0 else v.integer
             self.takes_handles = True
@@ -450,12 +427,19 @@ struct CNamed(Movable):
             integer = Int64(len(v.handles))
             handle = _address(v.handles)
             if len(v.keys) > 0:
-                var names = String("")
+                # lane w712: the names NUL-ended and DESCRIBED with their byte count: any character but NUL may be in a
+                # name, and the core refuses a NUL (was: joined at a separator, one inside a name splitting it)
+                kind = SCHEMA_VALUE_ESTIMATOR_LIST | CAPI_VALUE_STRIDED
+                var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+                d[0] = Int64(self._texts(v.keys, True))
+                d[1] = Int64(CAPI_DTYPE_TEXT)
+                d[2] = 1
+                var total = 0
                 for k in range(len(v.keys)):  # small-loop(the names of one list value)
-                    if k > 0:
-                        names += chr(31)
-                    names += v.keys[k]
-                text = self._text(names)
+                    total += v.keys[k].byte_length() + 1
+                d[5] = Int64(total)
+                d[6] = Int64(len(v.keys))
+                tuple_at = self._words(d^)
             self.takes_handles = True
         elif kind == SCHEMA_VALUE_DATETIMES:
             number = Float64(v.cols)

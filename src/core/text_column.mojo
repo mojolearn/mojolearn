@@ -257,3 +257,30 @@ def text_column_pack(items: List[String], mut bytes: List[UInt8], mut offsets: L
     host_parallelize(copy, tasks)
     _ = len(sources)  # read through `sp` above
     _ = items
+
+
+def text_column_lengths(lengths: Int, count: Int, mut offsets: List[Int64], what: String) raises:
+    """A column given by its values' BYTE LENGTHS (`count` int64 at `lengths`; capi MOJOLEARN_TEXT_COLUMN_LENGTHS), made
+    the column's own form: `count` + 1 int64 offsets into `offsets` (emptied first), the running sum a language had to
+    make itself. A negative length, or a sum past an Int, is refused. One serial add per value: each offset needs the one
+    before it, and an add is less than the fork of a parallel prefix below millions of values. Admitted after this as
+    any other column is (`text_column_admit`)."""
+    if count < 0 or count > TEXT_COLUMN_MAX:
+        raise Error("ValueError: " + what + " is a text column of " + String(count) + " values (0 .. "
+            + String(TEXT_COLUMN_MAX) + ")")
+    if count > 0 and lengths == 0:
+        raise Error("ValueError: " + what + " is a text column of " + String(count) + " values at NULL lengths")
+    offsets = List[Int64](length=count + 1, fill=Int64(0))
+    if count == 0:
+        return
+    var src = _TC_I64P(unsafe_from_address=lengths)
+    var dst = _TC_I64P(unsafe_from_address=Int(offsets.unsafe_ptr()))
+    var total = 0
+    for k in range(count):  # the running sum (serial by nature: see above)
+        var length = Int(src[k])
+        if length < 0 or length > Int.MAX - total:
+            raise Error("ValueError: " + what + " is a text column whose value " + String(k) + " has the length "
+                + String(length))
+        total += length
+        dst[k + 1] = Int64(total)
+    _ = len(offsets)

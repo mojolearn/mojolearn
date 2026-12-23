@@ -205,7 +205,7 @@ MODEL_MEMBERS = {
     # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
-    "held", "held_", "held_block", "param_attribute", "dict_attribute", "optional_attribute",
+    "held", "held_", "held_block", "param_attribute", "optional_attribute",
     "call_admit", "call_sparse",
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
     "held_of", "call_rows_any",
@@ -1570,15 +1570,13 @@ def attribute_nested(a):
     return bool(a.get("nested")) and not a.get("state")
 
 
-def keyed_state_cpp(a, attributes):
+def keyed_state_cpp(a):
     """(C++ map type, expression) of a STATE attribute keyed by another (plan "keyed_states": SurvivalX's fitters_ by
     causes_): Model::keyed_states, the core's one answer (lane adopt-go-cpp, core-forms B1: mojolearn_estimator_present;
-    was the keys read and the states read), or None. The key type is the keys attribute's (a text one std::string)."""
-    keys = a.get("keyed_states")
-    if not keys:
+    was the keys read and the states read), or None. The key type is the stated one (plan.keyed_key)."""
+    if not a.get("keyed_states"):
         return None
-    source = next((x for x in attributes if x.get("name") == keys), {})
-    ktype = "std::string" if source.get("dtype") == "text" else "double"
+    ktype = plan.keyed_key(a, {"int": "std::int64_t", "str": "std::string", "float": "double"})
     return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
@@ -1728,11 +1726,6 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "param":
         out.append("    /// The construction value (get_params()[%s]: the record, no fitted read)." % key)
         out.append("    Value %s() { return param_attribute(%s); }" % (name, key))
-    elif form == "dict_keys":
-        out.append("    /// Python's dict over the keys %s of the float64 values read (none read: empty)." % ", ".join(
-            a["dict_keys"]))
-        out.append("    std::vector<std::pair<std::string, double>> %s() { return dict_attribute(%s, {%s}); }" % (
-            name, key, ", ".join(cstr(k) for k in a["dict_keys"])))
     elif form == "none_sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core's OPTIONAL items, no sentinel compared here
         out.append("    /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.")
@@ -2148,8 +2141,7 @@ def class_lines(e, top, left_classes=None):
     for a, form, element in e["cpp_attributes"]:
         # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
-            # (the keys' C++ type from the keys attribute's dtype: lane adapters-thin, plan "keyed_states")
-            a = dict(a, _keyed_cpp=keyed_state_cpp(a, e.get("attributes") or []))
+            a = dict(a, _keyed_cpp=keyed_state_cpp(a))
         try:
             out += attribute_lines(cls, a, form, element, names)
         except (Refused, KeyError) as why:

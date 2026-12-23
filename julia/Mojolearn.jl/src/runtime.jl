@@ -240,6 +240,7 @@ const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
 # called once (lane w691: the describe entry deleted, ABI 17: a DLPackOwner goes as itself)
 const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_dlpack_lend = Ref{Ptr{Cvoid}}(C_NULL)  # lane w691: a Julia array lent as a CPU DLPack tensor (`dlpack_lend`)
+const _fp_sparse_write = Ref{Ptr{Cvoid}}(C_NULL)  # lane w712: a sparse answer in SparseMatrixCSC's form (`_sparse_write`)
 const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
 # lane w687 (L4): a RESULT field on the device handed out as a DLPack tensor
 const _fp_result_dlpack = Ref{Ptr{Cvoid}}(C_NULL)
@@ -322,6 +323,7 @@ const _ENTRIES = (
     :mojolearn_result_read => _fp_result_read,
     :mojolearn_dlpack_free => _fp_dlpack_free,
     :mojolearn_dlpack_lend => _fp_dlpack_lend,
+    :mojolearn_sparse_write => _fp_sparse_write,
     :mojolearn_arrow_release => _fp_arrow_release,
     :mojolearn_result_dlpack => _fp_result_dlpack,
     :mojolearn_core_version => _fp_core_version,
@@ -946,10 +948,10 @@ function _push!(v::_Named, key::String, kind::Integer; number::Float64 = 0.0, in
                 tuple::Union{Nothing,Vector{Float64},Vector{Int64}} = nothing,
                 handles::Union{Nothing,Vector{Int64}} = nothing)
     occursin('\0', key) && throw(ArgumentError("a parameter name holds a NUL character"))
-    # every text travels as a NUL-terminated C string (a TEXT value, a dict's or an estimator list's joined names): a
+    # every text travels as a NUL-terminated C string (a TEXT value): a
     # NUL inside would cut it short without a word. A text value or a list of texts holding NUL never reaches here:
     # `_pack!` sends it as a TREE whose TEXT leaves carry their lengths; what remains (a callable's repr has its NULs
-    # replaced, an estimator list's names, a big integer's digits) is refused
+    # replaced, a big integer's digits) is refused
     text isa String && occursin('\0', text) && throw(ArgumentError("$key holds a NUL character"))
     push!(v.keys, key)
     push!(v.kinds, Int64(kind))
@@ -978,7 +980,7 @@ function _estimator_list(x)
     # scikit-learn's all-dropped words; a plain list counts only with one model in it)
     all(named, x) || any(e -> e isa AbstractEstimator, items) || return nothing
     all(e -> e isa AbstractEstimator || _is_word(e), items) || return nothing
-    return items, any(named, x) ? join((named(e) ? String(first(e)) : "" for e in x), '\x1f') : nothing
+    return items, any(named, x) ? String[named(e) ? String(first(e)) : "" for e in x] : nothing
 end
 
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
@@ -1035,7 +1037,12 @@ function _pack!(v::_Named, key::String, x)
         for e in items
             e isa AbstractEstimator && push!(v.nested, e)
         end
-        _push!(v, key, _VALUE.estimator_list; integer = Int64(length(items)), text = names, handles = handles)
+        # lane w712: the names as DESCRIBED TEXTS (a label array's one form): any character but NUL may be in a name,
+        # and the core refuses a NUL (was: joined by a separator, one inside a name splitting it)
+        d = names === nothing ? nothing : _text_labels_arg(names).data
+        d === nothing || push!(v.keep, d)
+        _push!(v, key, _VALUE.estimator_list | (d === nothing ? Int64(0) : _VALUE_STRIDED);
+               integer = Int64(length(items)), tuple = d === nothing ? nothing : d.words, handles = handles)
     elseif x isa Tuple && all(e -> e isa Real, x)
         # a Python tuple of numbers (MinMaxScaler's feature_range)
         t = Float64[Float64(e) for e in x]
@@ -1934,6 +1941,11 @@ struct _SparseHold
     keep::Any                       # the arrays the descriptor points into
 end
 _data_ptr(h::_SparseHold) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{_Sparse}, h.ref))
+# The matrix `src` describes written by the core into the arrays `dst` describes, in dst's layout, base and dtypes
+# (capi/mojolearn_core.h mojolearn_sparse_write). The caller keeps both descriptors' arrays alive.
+_sparse_write(src::_Sparse, dst::_Sparse) =
+    _check("sparse_write", ccall(_fp_sparse_write[], Int64, (Ref{_Sparse}, Ref{_Sparse}, Int64, Ptr{Int64}),
+                                 src, dst, Int64(0), C_NULL))
 # without the extension no X is sparse here: a sparse matrix is an AbstractMatrix, laid out once by `_describe`
 _sparse_descriptor(X) = nothing
 # or-ed into a mojolearn_sparse's flags (ABI 14, core-admission row 34): the core makes the matrix dense for a method that
@@ -2147,8 +2159,7 @@ _inout(xa::_Arr, op::Int64) =
 #     described); a matrix y (one column per target) is DESCRIBED (rank 2 says it is a matrix).
 #   - TEXT: strings, Symbols or Chars (any AbstractString, Symbol or AbstractChar element) are copied ONCE into one
 #     buffer of NUL-ended UTF-8 values (y_dtype MOJOLEARN_DTYPE_TEXT, rows x 1; `_text_labels_arg`): the C library's one
-#     form for text. A label holding a NUL character cannot be passed (refused in words: the one check the core cannot
-#     make). predict on text labels answers the LABELS themselves (mojolearn_member_call_form's
+#     form for text, described with its byte count (the core refuses a label holding a NUL character). predict on text labels answers the LABELS themselves (mojolearn_member_call_form's
 #     MOJOLEARN_CALL_FORM_RESULT). (Deleted: `_label_map`, `_target_arg`, `_fit_y`'s routing and its NotImplementedError.)
 
 const _TextLabel = Union{AbstractString,Symbol,AbstractChar}
@@ -2171,10 +2182,8 @@ function _y_arg(y)
     _is_text_labels(y) && return _text_labels_arg(y)
     if y isa AbstractMatrix && eltype(y) <: _TextLabel
         # a MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in Julia's column-major
-        # order (`vec`), said so with its extents, as a numeric matrix is; the core reads it by its layout
-        packed = _text_labels_arg(vec(y))
-        return _Arr(packed.data, Int64(size(y, 1)), Int64(size(y, 2)), _DTYPE_TEXT | _LAYOUT_COLUMN_MAJOR, true,
-                    Int64(2))
+        # order, said so with its extents, as a numeric matrix is; the core reads it by its layout
+        return _text_labels_arg(y)
     end
     return _array_arg(y, "y")
 end
@@ -2185,7 +2194,10 @@ end
 # is the one byte 0xFF, the missing label. adapters-a-owed (MOJOLEARN_TEXT_MIXED): any other value that is no text label
 # (a number among strings) is the byte 0xFE and its type's name; the core refuses either in np.unique's words where it
 # takes labels (was: this adapter's own ArgumentError for a value of another type).
-function _text_labels_arg(labels::AbstractVector)
+# Lane w712: the buffer is DESCRIBED with its byte count (capi/mojolearn_core.h "DESCRIBED TEXTS"), so the core refuses a
+# label holding a NUL character, in one set of words (deleted: the count of the buffer's NULs and this adapter's
+# ArgumentError). A matrix's values go in Julia's own column-major order, its descriptor's extents its own.
+function _text_labels_arg(labels::AbstractArray)
     io = IOBuffer(; sizehint = 8 * length(labels))
     for v in labels
         if v === missing || v === nothing
@@ -2199,10 +2211,15 @@ function _text_labels_arg(labels::AbstractVector)
         write(io, 0x00)
     end
     buf = take!(io)
-    # one NUL per label, else a label held a NUL and the core would read it as two
-    count(iszero, buf) == length(labels) ||
-        throw(ArgumentError("a text label holds a NUL character: the core takes each label as a NUL-ended string"))
-    return _Arr(buf, Int64(length(labels)), Int64(1), _DTYPE_TEXT, true, Int64(1))
+    w = zeros(Int64, _STRIDED_WORDS)
+    w[1] = reinterpret(Int64, UInt64(UInt(_data_ptr(buf))))
+    w[2], w[3], w[6] = _DTYPE_TEXT, Int64(ndims(labels)), Int64(length(buf))
+    for k in 1:ndims(labels)
+        w[6 + k] = Int64(size(labels, k))
+    end
+    return _Arr(_Desc(w, buf), Int64(size(labels, 1)), Int64(size(labels, 2)),
+                _LAYOUT_STRIDED | _DTYPE_TEXT | (ndims(labels) == 2 ? _LAYOUT_COLUMN_MAJOR : Int64(0)), true,
+                Int64(ndims(labels)))
 end
 
 # (lane behind-c-b, E2: `_y_word`, the y word of the sizing ask, deleted: mojolearn_member_call_form takes y as the call
@@ -2368,20 +2385,20 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     elseif r.x_dtype === :U8 && X !== nothing
         # (wave 5, julia.log p3lm1 encode 'String(::Matrix{UInt8})': a byte text held as a one-row or one-column UInt8
         # matrix, the C form (1, n), is its bytes in order; any other matrix is no text and String refuses it)
-        bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) :
-                X isa AbstractMatrix{UInt8} && min(size(X)...) <= 1 ? Vector{UInt8}(vec(X)) :
-                Vector{UInt8}(codeunits(String(X)))
-        xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
+        # (lane w712: a caller's own bytes described as they are held; deleted: the copy of them. A text's bytes are
+        # read out of the String once, an empty X its one row of none)
+        X isa AbstractMatrix{UInt8} && min(size(X)...) <= 1 && (X = vec(X))
+        if X isa AbstractVector{UInt8} && !isempty(X)
+            xa = _array_arg(X, "X")
+        else
+            bytes = X isa AbstractVector{UInt8} ? UInt8[] : Vector{UInt8}(codeunits(String(X)))
+            xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
+        end
     elseif r.x_dtype === :I64 && X !== nothing
-        # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /
-        # Float32 by pointer; the core casts them to int64 once and refuses a non-whole id in words. Any other form is
-        # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
-        # (wave 17, julia.log decode 'Vector{Int64}(::Matrix{Int64})': ids held as a one-row or one-column matrix, the
-        # C form (1, n), are its ids in order: `vec` views the same memory, no copy; any other matrix is copied once
-        # in row-major order, as the C caller lays it out)
-        X isa AbstractMatrix && (X = min(size(X)...) <= 1 ? vec(X) : vec(permutedims(X)))
-        ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
-        xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
+        # (lane thin9-g2, core10 item 4: ids as the caller holds them; lane w712: any vector or matrix of them DESCRIBED,
+        # as every array is: the core reads a matrix's ids in row-major order, casts them to int64 once and refuses a
+        # non-whole id in words. Deleted: the permuted copy of a matrix and the Vector{Int64} copy of every other form)
+        xa = isempty(X) ? _Arr(Int64[], Int64(1), Int64(0), _DTYPE_I64, true) : _array_arg(X, "X")
     end
     # (audit r8-jrlo: a plain X and the weights are described after the plain-fit branch below, so a fit that takes
     # that branch describes them once, in `_fit!`; was: here, and again in `_fit!`)
@@ -3191,7 +3208,7 @@ _one_text(x) = x isa AbstractString ? String(x) : String(x[1])
 # assembly of the manifest's tables, `_compose` / `_text_value` / `_raw_attribute` / `_dict_attribute` / the :keyed
 # branch / `_attribute_value` / `_read_present` / `_read_item`, two C calls per read and 1 + 2k for a composed object).
 # The RESULT by its form: STATE / STATES / NAMED_STATES the NEW states the core made, wrapped as this runtime's models
-# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, a key a whole number an Int); any other the one
+# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, the keys as the core answers them); any other the one
 # nested reader's value (`_result_value`; `dicts` a construction value's dicts as Dicts), every container's int item an
 # Int64 (`_int64_items`), each model the caller gave its own (`_given`). The RESULT freed on every path.
 function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Bool = false)
@@ -3213,8 +3230,9 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
                 handles = _read_field(rd, _one_text(_read_field(rd, "@handles")))
                 families = _read_field(rd, "family")
                 keys = try
-                    form[1] == _RESULT_FORM_NAMED_STATES ? _read_field(rd, _one_text(_read_field(rd, "@names"))) :
-                    nothing
+                    # (numeric keys as the numbers the core states in "@keys"; else the texts of the field named)
+                    form[1] != _RESULT_FORM_NAMED_STATES ? nothing :
+                    _read_field(rd, haskey(rd.index, "@keys") ? "@keys" : _one_text(_read_field(rd, "@names")))
                 catch
                     # (the NEW states are this call's: freed before the refusal is raised)
                     for (hd, f) in zip(handles isa AbstractArray ? vec(handles) : [handles],
@@ -3240,8 +3258,8 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
     handles, families, keys = got
     models = _wrap_states(m, handles, families)
     keys === nothing && return models
-    # NAMED_STATES: the names the key attribute's values (a text as given, a whole number its digits)
-    return Dict{Any,Any}((occursin(r"^-?[0-9]+$", k) ? parse(Int, k) : k) => mo
+    # NAMED_STATES: the keys as the core answers them, numbers or texts
+    return Dict{Any,Any}(k => mo
                          for (k, mo) in zip(keys isa AbstractArray ? vec(keys) : [keys], models isa AbstractArray ?
                                                                                            models : [models]))
 end
@@ -3440,7 +3458,7 @@ function _get_params(@nospecialize(m::Estimator),key::Union{Symbol,AbstractStrin
     kd == _VALUE.bool && return number[] != 0
     kd == _VALUE.str && return String(resize!(buf, len[]))
     kd == _VALUE.None && return nothing
-    kd == _VALUE.texts && return String[String(t) for t in split(String(resize!(buf, len[])), '\x1f')]
+    kd == _VALUE.texts && return _param_texts(m, h, k, len[])
     # lane thin8-g2 (core8 g2 #6): a nested value (a param_grid, param groups) whole, as the core holds it
     # (and a DICT: core9 item 4, the core answers it as a TREE_DICT of its text / number keys and values; deleted: the
     # dict branch of `_param_items`, its text / numeric key split)
@@ -3479,17 +3497,34 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     _serially(m) do
         GC.@preserve nums ints _check("estimator_get_param_items",
             ccall(_fp_estimator_get_param_items[], Int64,
-                  (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
-                  h, k, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), length(nums),
+                  (Int64, Cstring, Int64, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64},
+                   Ptr{Int64}),
+                  h, k, _LAYOUT_COLUMN_MAJOR, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), length(nums),
                   isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
     end
+    # (a matrix value is written column-major by the core; lane w712, deleted: permutedims of it here)
     if kind == _VALUE.integers
-        return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
+        return cols > 0 ? reshape(ints, :, cols) : ints
     elseif kind == _VALUE.array
-        return cols > 0 ? permutedims(reshape(nums, cols, :)) : nums
+        return cols > 0 ? reshape(nums, :, cols) : nums
     end
     # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
     return container[] == 1 ? Tuple(nums) : nums
+end
+
+# A list of texts, `len` bytes without the last NUL, each ended by its NUL as the core writes them (lane w712; was split
+# at the unit separator, which a text may hold). One call.
+function _param_texts(@nospecialize(m::Estimator), h::Int64, k::String, len::Int64)
+    buf = Vector{UInt8}(undef, len + 1)
+    n, tlen = Ref{Int64}(0), Ref{Int64}(0)
+    _serially(m) do
+        GC.@preserve buf _check("estimator_get_param_items",
+            ccall(_fp_estimator_get_param_items[], Int64,
+                  (Int64, Cstring, Int64, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64},
+                   Ptr{Int64}),
+                  h, k, 0, Ptr{Float64}(C_NULL), 0, Ptr{Int64}(C_NULL), 0, pointer(buf), length(buf), n, tlen))
+    end
+    return n[] == 0 ? String[] : _split_texts(buf)
 end
 
 # A DATETIMES get_params value of `count` elements (`cols` > 0: a matrix of that many columns) in Julia's own ticks
@@ -3503,11 +3538,11 @@ function _param_times(@nospecialize(m::Estimator),h::Int64, k::String, cols::Int
         GC.@preserve ticks _check("estimator_get_param_times",
             ccall(_fp_estimator_get_param_times[], Int64,
                   (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
-                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
+                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE | _LAYOUT_COLUMN_MAJOR,
                   isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
     end
     dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-    return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
+    return cols > 0 ? reshape(dts, :, cols) : dts   # (written column-major by the core; lane w712)
 end
 
 # ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)
@@ -3975,7 +4010,7 @@ end
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its "state" outputs (two int64 words: family,
 # handle) the models of their class, and its result class's "parts" (Python's nested result object: QPResult.info) a
 # NamedTuple of their fields under the part's name. (thin3-g2, thin2-core row 32: its text outputs are no longer decoded
-# here: the core answers them as one TEXT value, a String, or as BOOL, a BitArray: `_Function`'s `texts`)
+# here: the core answers them as one TEXT value, a String, or as BOOL, an Array of Bools: `_Function`'s `texts`)
 function _function_finish(out; states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
     names = out isa NamedTuple ? collect(String.(keys(out))) : String[]
     vals = out isa NamedTuple ? Any[v for v in values(out)] : Any[out]
@@ -4069,7 +4104,7 @@ function _function_array(a, key::AbstractString)
         # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels
         # test of a y, so a value that is no text among them is the core's to refuse)
         t = _text_labels_arg(a)
-        return (t.data, Int64(1), Int64[t.rows], _DTYPE_TEXT)
+        return (t.data, Int64(1), Int64[t.rows], t.dtype)
     end
     a isa AbstractArray || throw(ArgumentError("$key: an array argument is a number, an array or a vector of text " *
                                                "labels; got $(typeof(a))"))
@@ -4517,17 +4552,16 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
         return rank == 0 ? _Given(hs[1]) : _Given.(hs)
     end
     (times !== nothing && dtype == _DTYPE_DATETIME_NS) && return _result_field(rd.r, name; times = times)
-    is_bool = dtype == _DTYPE_BOOL
-    # (lane w8-core: a DATETIME / TIMEDELTA field is its Int64 ticks, its unit word w[15] beside them)
-    code = is_bool ? _DTYPE_U8 : dtype in _TICK_DTYPES ? _DTYPE_I64 : dtype
-    if rank <= 1 && w[14] == 0 && (is_bool || code in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
+    # (lane w8-core: a DATETIME / TIMEDELTA field is its Int64 ticks, its unit word w[15] beside them; lane w712: a BOOL
+    # field's bytes, 0 or 1, are Julia's Bools as they are; deleted: a second pass and copy into a BitArray)
+    code = dtype in _TICK_DTYPES ? _DTYPE_I64 : dtype
+    if rank <= 1 && w[14] == 0 && (code == _DTYPE_BOOL || code in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
         n = rank == 0 ? 1 : Int(w[4])
         T = _io_type(code)
         A = Vector{T}(undef, n)
         nbytes == n * sizeof(T) || return _result_field(rd.r, name; times = times)
         n > 0 && unsafe_copyto!(Ptr{UInt8}(pointer(A)), Ptr{UInt8}(UInt(addr)), nbytes)
-        value = _function_value(A, rank)
-        return is_bool ? value .!= 0x00 : value
+        return _function_value(A, rank)
     end
     return _result_field(rd.r, name; times = times)
 end
@@ -4636,8 +4670,8 @@ function _nesting!(rd::_ResultRead, root; typed::Bool = false)
     paths = _items_of(_read_field(rd, "@nesting"))
     forms = _items_of(_read_field(rd, "@nesting_forms"))
     counts = _items_of(_read_field(rd, "@nesting_counts"))
-    order = sortperm([isempty(p) ? -1 : count(==('.'), p) for p in paths]; rev = true)
-    for k in order  # driver-loop: over the RESULT's nesting paths (a handful per call)
+    # (the core lists the deepest paths first; lane w712, deleted: the sort of them by depth here)
+    for k in eachindex(paths)  # driver-loop: over the RESULT's nesting paths (a handful per call)
         path = String(paths[k])
         parent, key, node = nothing, "", root
         for seg in (isempty(path) ? SubString{String}[] : split(path, '.'))
@@ -4807,11 +4841,10 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                             result, name, pointer(hs), 8n, -1, rows, cols, dtype))
         return rank[] == 0 ? _Given(hs[1]) : _Given.(hs)
     end
-    # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
-    # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
-    is_bool = dtype[] == _DTYPE_BOOL
-    code = is_bool ? _DTYPE_U8 : dtype[] in _TICK_DTYPES ? _DTYPE_I64 :  # (lane w8-core: ticks as Int64)
-           dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
+    # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool, written by
+    # the core into an Array of them (rank 0 a Bool)
+    code = dtype[] in _TICK_DTYPES ? _DTYPE_I64 :  # (lane w8-core: ticks as Int64)
+           dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS || dtype[] == _DTYPE_BOOL ? dtype[] : _DTYPE_F64
     r = rank[]
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
@@ -4819,11 +4852,9 @@ function _result_field(result::Int64, name::String; times = nothing)
     # lane adopt-jl-lean (core-forms B6): a field of rank above 2 of a core real, uint8 or bool is asked COLUMN-MAJOR
     # (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core writes Julia's own order in its one copy) into a plain Array of its
     # extents; was row-major memory viewed through a PermutedDimsArray. Any other dtype keeps that view.
-    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8)
+    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8 || code == _DTYPE_BOOL)
     A, dst_dtype = cm ? (Array{_io_type(code)}(undef, Tuple(Int.(extents))...), code | _LAYOUT_COLUMN_MAJOR) :
                         _function_dst(code, r, extents)
-    # (a BOOL field asked as stored, BOOL, with the layout word the UInt8 array takes: its bytes, no conversion)
-    is_bool && (dst_dtype = _DTYPE_BOOL | (dst_dtype & ~Int64(255)))
     if length(A) > 0
         GC.@preserve A _check("result_get", ccall(_fp_result_get[], Int64,
                                                   (Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64},
@@ -4831,6 +4862,5 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                   result, name, pointer(A), length(A) * sizeof(eltype(A)), dst_dtype,
                                                   rows, cols, dtype))
     end
-    value = cm ? A : _function_value(A, r)
-    return is_bool ? value .!= 0x00 : value
+    return cm ? A : _function_value(A, r)
 end

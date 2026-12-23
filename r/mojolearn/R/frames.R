@@ -12,8 +12,9 @@
 # solve the right-hand sides): their columns are never matched by name.
 .ml_positional_methods <- c("inverse_transform", "solve")
 
-# THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r"): a data frame with a
-# character or factor column goes to the core as ONE table, column by column (src/mojolearn_glue.c `ml_table`):
+# THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r"): a data frame goes to the
+# core as ONE table, column by column (src/mojolearn_glue.c `ml_table`); one of numbers alone is read there as the matrix
+# its columns spell (lane w711a):
 # double columns by pointer, integer and logical columns by pointer as R's int32 (MOJOLEARN_STRIDED_INT_NA: the core
 # reads NA as NaN; lane old-python-core r3 NA, no double copy here), factors by their integer codes (from 1, NA
 # missing: MOJOLEARN_COLUMN_ONE_BASED) and their levels, character columns laid out once by the glue as text cells

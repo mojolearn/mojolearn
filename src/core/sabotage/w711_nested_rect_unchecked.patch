@@ -1,0 +1,10 @@
+diff --git a/core/array_nested.mojo b/core/array_nested.mojo
+--- a/core/array_nested.mojo
++++ b/core/array_nested.mojo
+@@ -43,5 +43,5 @@
+     def compare(t: Int) {imm chunk, imm n, imm p, imm want, imm wp}:
+         for k in range(t * chunk, min((t + 1) * chunk, n)):  # this task's lists
+-            if Int(p[k]) != want:
++            if Int(p[k]) != want and Int(p[k]) < 0:  # SABOTAGE w711-nested-rect-unchecked (lane w711): lists of unequal lengths taken as rows
+                 wp[t] = 1
+                 return

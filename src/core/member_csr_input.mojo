@@ -68,6 +68,8 @@ comptime MEMBER_SPARSE_DENSIFY = 4  # core/sparse_admit.mojo SPARSE_DENSIFY (lan
 #: old-python-core r2 F11)
 comptime MEMBER_SPARSE_COUNTED = 8
 comptime MEMBER_SPARSE_STRIDED_PARTS = 16  # core/sparse_strided_parts.mojo SPARSE_STRIDED_PARTS (lane core12): the parts may be strided descriptors
+#: a flag of mojolearn_sparse_write, never of a descriptor (core/sparse_write.mojo, lane w712): zero values left out
+comptime MEMBER_SPARSE_WRITE_NONZERO = 1
 #: The descriptor's twelve int64 words and the admitted form's four Int words (`MemberCsr.words`: indptr int64,
 #: indices int32, data float32 addresses, nnz).
 comptime MEMBER_SPARSE_WORDS = 12

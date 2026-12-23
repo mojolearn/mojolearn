@@ -48,23 +48,34 @@ function _hold(A::SparseMatrixCSC, layout::Int64, rows::Int, cols::Int)
 end
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the answer of a method that keeps a sparse X's form, from
-# the RESULT's fields: `data` in X's stored order when the core keeps X's structure (no indices / indptr given: a
-# SparseMatrixCSC on copies of X's own colptr and rowval), else the logical matrix's 0-based CSR (indptr rows + 1,
-# indices the columns), which is the CSC of its transpose (one conversion to 1-based indices, one transpose copy).
+# the RESULT's fields: `data` in X's stored order when the core keeps X's structure (no indices / indptr given: X's own
+# colptr and rowval, the structure `_hold` lent), else the logical matrix's 0-based CSR (indptr rows + 1, indices the
+# columns). Either is described as it is and written by the core into the three arrays of a new SparseMatrixCSC
+# (mojolearn_sparse_write; lane w712, deleted: the shift of the indices, the widening of the values and the transpose
+# here, up to five copies). A matrix of X's structure keeps X's index type.
 _field(fields, k::Symbol) = fields isa NamedTuple && haskey(fields, k) ? getfield(fields, k) : nothing
 
 function _answer(A::SparseMatrixCSC, fields, transposed::Bool)
-    data = Vector{Float64}(something(_field(fields, :data), Float64[]))
-    indptr = _field(fields, :indptr)
-    indices = _field(fields, :indices)
-    if indptr === nothing || indices === nothing
-        B = SparseMatrixCSC(size(A, 1), size(A, 2), copy(A.colptr), copy(A.rowval), data)
-        return transposed ? copy(transpose(B)) : B
+    data = something(_field(fields, :data), Float64[])
+    pointers, indices, shape = _field(fields, :indptr), _field(fields, :indices), _field(fields, :shape)
+    layout, base, Ti, n = M._SPARSE_CSR, Int64(0), Int64, length(data)
+    if pointers === nothing || indices === nothing
+        # (a SparseMatrixCSC's rowval may be longer than its stored entries)
+        pointers, indices, shape = A.colptr, view(A.rowval, 1:n), nothing
+        layout, base = transposed ? M._SPARSE_CSR : M._SPARSE_CSC, M._SPARSE_ONE_BASED
+        eltype(indices) <: Union{Int32,Int64} && (Ti = eltype(indices))
     end
-    shape = _field(fields, :shape)
     rows, cols = shape === nothing ? (transposed ? (size(A, 2), size(A, 1)) : size(A)) : (Int(shape[1]), Int(shape[2]))
-    T = SparseMatrixCSC(cols, rows, Vector{Int64}(indptr) .+ 1, Vector{Int64}(indices) .+ 1, data)
-    return copy(transpose(T))
+    dd, di, dp = M._describe(data, "data"), M._describe(indices, "indices"), M._describe(pointers, "indptr")
+    colptr, rowval, nzval = Vector{Ti}(undef, cols + 1), Vector{Ti}(undef, n), Vector{Float64}(undef, n)
+    GC.@preserve dd di dp colptr rowval nzval begin
+        src = M._Sparse(layout, rows, cols, n, M._data_ptr(dd), Int64(0), M._data_ptr(di), Int64(0),
+                        M._data_ptr(dp), Int64(0), base | M._SPARSE_STRIDED_PARTS, 0, 0, 0, 0)
+        dst = M._Sparse(M._SPARSE_CSC, rows, cols, n, M._data_ptr(nzval), M._code(Float64), M._data_ptr(rowval),
+                        M._code(Ti), M._data_ptr(colptr), M._code(Ti), M._SPARSE_ONE_BASED, 0, 0, 0, 0)
+        M._sparse_write(src, dst)
+    end
+    return SparseMatrixCSC(rows, cols, colptr, rowval, nzval)
 end
 
 # (thin2-g2: deleted `_csr`, the CSR container attribute's SparseMatrixCSC maker, and the `_answer` method for an answer

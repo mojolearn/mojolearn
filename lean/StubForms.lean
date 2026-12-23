@@ -76,8 +76,19 @@ def main : IO UInt32 := do
     let a := bytesOf dt [1, 0, 1] #[3]
     check s!"{name} sent" (has (lineOf (← echo #[("a", some a)]) "array a") [s!"dtype={name} ", "sum=2"])
   match NDArray.ofStrings #["x", "yy"] with
-  | .ok labels => check "text labels sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["texts=x|yy"])
+  | .ok labels => check "text labels sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["bytes=5 texts=x|yy"])
   | .error e => check s!"text labels packed: {e}" false
+  -- a text holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+  match NDArray.ofStrings #["a", "b\x00c"] with
+  | .ok labels =>
+    check "a text with a NUL sent" (has (lineOf (← echo #[("a", some labels)]) "array a") ["shape=2 bytes=6"])
+    check "a list of texts described" (has (lineOf (← echo #[] #[("names", .array labels)]) "value names")
+      ["kind=TEXTS", "count=2 bytes=6"])
+  | .error e => check s!"text labels packed: {e}" false
+  -- lane w712: a list of models' names described with their byte count, so one may hold the unit separator
+  check "names of a list of models described"
+    (has (lineOf (← echo #[] #[("steps", .estimators #["a\x1fb", "c"] #[.drop, .drop])]) "value steps")
+      ["kind=ESTIMATOR_LIST", "count=2 bytes=6"])
   -- SENT: named values
   let rec_ ← echo #[] #[("alpha", .float 0.5), ("n", .int 3), ("name", .text "hi"), ("flag", .bool true),
                        ("nothing", .none)]
@@ -289,6 +300,19 @@ def main : IO UInt32 := do
       | .array a => a.dtype == .i64 && ints a == [0, 1, 2, 3]
       | _ => false
     return withDist && sent && alone
+  -- keyed states (lane w712a: the canned group "attribute:fitters_"): two new models under the names of their keys
+  case "keyed states by their keys' names" do
+    let est ← Estimator.make "CauseSpecificCoxFitter"
+    Estimator.fit est (NDArray.ofFloatArray ⟨#[1, 1, 1]⟩ #[3, 1]) (some (NDArray.ofFloatArray ⟨#[1, 2, 3]⟩ #[3]))
+    match ← Runtime.attr est "fitters_" with
+    | .fields fs =>
+      let mut cox := fs.map (·.1) == #["2", "5"]
+      for (_, v) in fs do
+        match v with
+        | .estimator e => cox := cox && (← Estimator.className e) == "CoxPHFitter"
+        | _ => cox := false
+      return cox
+    | _ => return false
   -- a model loaded from bytes and from a path (Lean loads a file by reading its bytes, IO.FS.readBinFile, the documented
   -- form): the same bytes reach the core
   case "a model from bytes and from a path" do

@@ -244,7 +244,7 @@ def answer_byte_string(var name: String, var raw: List[UInt8]) -> ResultArray:
 
 def answer_key_texts(attr: SchemaAttributeRead) raises -> List[String]:
     """A keys read (keyed states' keys_from) as texts: a TEXT read its values, a numeric read each element's digits
-    when whole, else Python's repr (`answer_number_key`). One copy of the read."""
+    when whole (integers from their own words), else Python's repr (`answer_number_key`). One copy of the read."""
     var out = List[String]()
     if attr.none:
         return out^
@@ -259,18 +259,58 @@ def answer_key_texts(attr: SchemaAttributeRead) raises -> List[String]:
                 start = b + 1
         _ = len(raw)  # read through its address above
         return out^
-    var n = attr.rows * max(attr.cols, 1)
-    var values = List[Float64](length=n, fill=0.0)
-    if n > 0:
-        schema_attribute_copy(attr, Int(values.unsafe_ptr()), 8 * n, MEMBER_F64)
-    for k in range(n):  # small-loop(the keys, once per read)
+    if _integer_words(attr.dtype):
+        var integers = List[Int64](length=attr.rows * max(attr.cols, 1), fill=0)
+        schema_attribute_copy(attr, Int(integers.unsafe_ptr()), 8 * len(integers), MEMBER_I64)
+        for k in range(len(integers)):  # small-loop(the keys, once per read)
+            out.append(String(integers[k]))
+        return out^
+    var values = _key_doubles(attr)
+    for k in range(len(values)):  # small-loop(the keys, once per read)
         out.append(_number_key(values[k]))
     return out^
 
 
+def _integer_words(dtype: Int) -> Bool:
+    """Whether a keys read is stored as integers an int64 holds exactly (never read through float64)."""
+    return dtype == MEMBER_I64 or dtype == MEMBER_I32 or dtype == MEMBER_U32 or dtype == MEMBER_I8 or dtype == MEMBER_U8
+
+
+def _key_doubles(attr: SchemaAttributeRead) raises -> List[Float64]:
+    """The keys of a read stored as floats."""
+    var values = List[Float64](length=attr.rows * max(attr.cols, 1), fill=0.0)
+    schema_attribute_copy(attr, Int(values.unsafe_ptr()), 8 * len(values), MEMBER_F64)
+    return values^
+
+
+def answer_key_numbers(attr: SchemaAttributeRead, mut fields: List[ResultArray]) raises:
+    """THE NUMERIC KEYS OF KEYED STATES (lane w712): the form field "@keys" beside "@names", the keys as numbers, one per
+    state: int64 when every key is whole, else float64; none for text keys. The names alone do not say whether "7" is the
+    number 7 or a text, and Julia, MATLAB, Go and C++ each parsed them to guess. The read's one converter
+    (core/member_convert.mojo) writes them in that dtype: keys stored as integers at any size; keys stored as floats as
+    int64 only when every one is whole and inside +-9e18, where the conversion is exact (lane w712a: was the float64
+    buffer rewritten in place as int64, and an integer key above 2^53 read through float64)."""
+    if attr.none or attr.text:
+        return
+    var n = attr.rows * max(attr.cols, 1)
+    var whole = True
+    if not _integer_words(attr.dtype):
+        var numbers = _key_doubles(attr)
+        for k in range(n):  # small-loop(the keys, once per read)
+            whole = whole and _is_whole(numbers[k])
+    var words = List[UInt8](length=8 * n, fill=UInt8(0))
+    schema_attribute_copy(attr, Int(words.unsafe_ptr()), 8 * n, MEMBER_I64 if whole else MEMBER_F64)
+    fields.append(ResultArray(String("@keys"), MEMBER_I64 if whole else MEMBER_F64, 1, n, 0, words^))
+
+
+def _is_whole(x: Float64) -> Bool:
+    """A number an int64 holds exactly."""
+    return x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x
+
+
 def _number_key(x: Float64) -> String:
     """A numeric key: its decimal digits when whole, else Python's repr."""
-    if x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x:
+    if _is_whole(x):
         return String(Int64(x))
     return schema_float_repr(x)
 

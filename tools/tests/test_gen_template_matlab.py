@@ -253,9 +253,9 @@ def test_container_forms():
     files = render(manifest([estimator(attributes=attrs, methods=[fit(), method("predict"), shape])]))
     schema = files[PKG + "+internal/ml_schema_data.m"]
     # lane adapters-thin (K4): an attribute's container (tuple, rows, csr) is the core's nested RESULT: no spec; a
-    # keyed STATE attribute names its keys attribute (plan `keyed_states`)
+    # keyed STATE attribute is named (plan `keyed_states`)
     assert "s.container_names" not in schema and "'csr_shape'" not in schema
-    assert "s.keyed_names = {'fitters_'};" in schema and "s.keyed_from = {'causes_'};" in schema
+    assert "s.keyed_names = {'fitters_'};" in schema and "keyed_from" not in schema
     # (lane thin5-core D3, fixed at the merge: a method's one output container is the core's nested RESULT too
     # (member_result_container): no container spec is left in the schema data)
     assert "'container', struct(" not in schema

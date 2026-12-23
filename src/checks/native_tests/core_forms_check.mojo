@@ -31,6 +31,8 @@ from core.member_schema_types import (
 )
 from core.member_untyped import untyped_resolve, UNTYPED_MARK, UNTYPED_BOOLS_MARK
 from core.answer_fields import answer_grid_candidates, answer_value_fields, ANSWER_DTYPE_ESTIMATOR
+from core.answer_fields import answer_key_numbers, answer_key_texts
+from core.member_schema_run import SchemaAttributeRead
 from core.result_store import ResultArray, ResultNesting, RESULT_FORM_LIST, RESULT_FORM_MAPPING, result_copy_planes
 from core.admission_array import admission_array, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_STRIDED_WORDS
 from core.admission_array import ADMIT_STRIDED_IMAG_PLANE
@@ -280,6 +282,48 @@ def test_key_segments_and_the_empty_mapping() raises:
             listed = k
     require(listed >= 0 and nesting.forms[listed] == RESULT_FORM_MAPPING and nesting.counts[listed] == 0,
             "an empty dict is not listed as an empty mapping")
+
+
+def test_keyed_states_numeric_keys_travel_as_numbers() raises:
+    """Lane w712: "@keys" beside the key names. Hand answers: causes 1, 2 are int64 1, 2 and the texts "1", "2"; 0.5, 2
+    are float64 0.5, 2; text keys have no "@keys" (a text "7" stays a text)."""
+    var whole = SchemaAttributeRead(_key_words(1.0, 2.0), MEMBER_F64)
+    var fields = List[ResultArray]()
+    answer_key_numbers(whole, fields)
+    require(len(fields) == 1 and fields[0].name == "@keys" and fields[0].dtype == MEMBER_I64 and fields[0].rank == 1
+            and fields[0].count() == 2, "whole keys are not one int64 vector '@keys'")
+    var at = Int(fields[0].data.unsafe_ptr())
+    require(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] == 1
+            and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[1] == 2, "whole keys are not 1, 2")
+    var names = answer_key_texts(whole)
+    require(len(names) == 2 and names[0] == "1" and names[1] == "2", "whole keys' names are not '1', '2'")
+    var mixed = SchemaAttributeRead(_key_words(0.5, 2.0), MEMBER_F64)
+    answer_key_numbers(mixed, fields)
+    require(len(fields) == 2 and fields[1].dtype == MEMBER_F64 and _f64(fields[1]) == 0.5,
+            "a key that is not whole did not keep float64")
+    var texts = SchemaAttributeRead(_key_words(0.5, 2.0), MEMBER_F64)
+    texts.text = True
+    answer_key_numbers(texts, fields)
+    require(len(fields) == 2, "text keys were answered as numbers")
+    # (lane w712a: 2^53 + 1, which no float64 holds, stored as an int64: its own word and digits)
+    var stored: List[UInt64] = [UInt64(9007199254740993), UInt64(7)]
+    var wide = SchemaAttributeRead(stored^, MEMBER_I64)
+    answer_key_numbers(wide, fields)
+    var wide_at = Int(fields[2].data.unsafe_ptr())
+    require(fields[2].dtype == MEMBER_I64
+            and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wide_at)[0] == 9007199254740993,
+            "an int64 key above 2^53 changed")
+    var wide_names = answer_key_texts(wide)
+    require(wide_names[0] == "9007199254740993" and wide_names[1] == "7", "an int64 key's digits changed: " + wide_names[0])
+    _ = len(fields)  # read through its addresses above
+
+
+def _key_words(a: Float64, b: Float64) -> List[UInt64]:
+    var words = List[UInt64](length=2, fill=UInt64(0))
+    var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    p[0] = a
+    p[1] = b
+    return words^
 
 
 def main() raises:

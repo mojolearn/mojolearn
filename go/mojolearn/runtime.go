@@ -425,8 +425,9 @@ func (l Labels) Shape() []int { return []int{len(l), 1} }
 
 // view packs the labels ONCE into one buffer of NUL-ended UTF-8 values, the form the core reads (capi/mojolearn_core.h
 // "THE LABELS RULE": a TEXT y of len(l) rows x 1). It is Go memory holding no Go pointer, passed for the one call
-// like a number array: the only copy of the labels. A label holding a NUL byte cannot be passed in that form (the
-// header's words) and is refused here: the core cannot see where such a label ends.
+// like a number array: the only copy of the labels. It is described with its byte count (the header's "DESCRIBED
+// TEXTS"), so the core refuses a label holding a NUL byte (lane w712; deleted: this package's search of every label
+// for one and its own words).
 func (l Labels) view() (arrayView, error) {
 	if l == nil {
 		return arrayView{absent: true}, nil
@@ -435,34 +436,28 @@ func (l Labels) view() (arrayView, error) {
 		// Labels{}: given and empty (Python's y=[]: the core refuses it in its words)
 		return arrayView{rows: 0, cols: 1, dtype: int64(Text)}, nil
 	}
-	packed, err := packText(l)
-	if err != nil {
-		return arrayView{}, err
-	}
-	v := arrayView{rows: int64(len(l)), cols: 1, dtype: int64(Text)}
-	v.ptr = unsafe.Pointer(unsafe.SliceData(packed))
-	return v, nil
+	packed := packText(l)
+	data := unsafe.Pointer(unsafe.SliceData(packed))
+	d := describe(data, int64(Text), 0, int64(len(l)))
+	d.count = C.int64_t(len(packed))
+	return arrayView{rows: int64(len(l)), cols: 1, dtype: C.MOJOLEARN_LAYOUT_STRIDED | C.MOJOLEARN_DTYPE_TEXT,
+		ptr: unsafe.Pointer(d), pins: []unsafe.Pointer{data}}, nil
 }
 
 // packText is texts in the TEXT form the core reads: one buffer of NUL-ended UTF-8 values, built in one pass after
-// one pass for the size (the only copy). A text holding a NUL byte is refused: the core finds the values by their
-// NULs. A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
+// one pass for the size (the only copy). A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
 // (C.MOJOLEARN_TEXT_NA, C.MOJOLEARN_TEXT_MIXED: one leading byte 0xFF / 0xFE, never valid UTF-8) are never sent from
 // Go; a string a caller gives that starts with either byte is not valid UTF-8 and reaches the core as given.
-func packText(texts []string) ([]byte, error) {
+func packText(texts []string) []byte {
 	size := 0
 	for _, s := range texts {
 		size += len(s) + 1
 	}
 	packed := make([]byte, 0, size)
-	for i, s := range texts {
-		if strings.IndexByte(s, 0) >= 0 {
-			return nil, newError("ValueError", fmt.Sprintf("mojolearn: label %d holds a NUL byte, which a "+
-				"text label cannot hold", i))
-		}
+	for _, s := range texts {
 		packed = append(append(packed, s...), 0)
 	}
-	return packed, nil
+	return packed
 }
 
 // splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.
@@ -1199,16 +1194,17 @@ func Integers(v ...int64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(v)), ints: v}
 }
 
-// Bools is a boolean mask (Python's NumPy bool array or list of bools): MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked
-// MOJOLEARN_VALUE_BOOLS, so a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask.
+// Bools is a boolean mask (Python's NumPy bool array or list of bools): MOJOLEARN_VALUE_INTEGERS marked
+// MOJOLEARN_VALUE_BOOLS, so a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask. The
+// slice is described as it is (one byte a bool, MOJOLEARN_DTYPE_BOOL), read during the call that takes the value, not
+// copied (lane w712, deleted: each bool made an int64 here).
 func Bools(v ...bool) Value {
-	ints := make([]int64, len(v))
-	for i, b := range v {
-		if b {
-			ints[i] = 1
-		}
+	b := Value{kind: valueShapedIntsKind, integer: int64(len(v)), shape: []int64{int64(len(v))},
+		shapedDtype: C.MOJOLEARN_DTYPE_BOOL, bools: true}
+	if len(v) > 0 {
+		b.shaped = unsafe.Pointer(unsafe.SliceData(v))
 	}
-	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(ints)), ints: ints, bools: true}
+	return b
 }
 
 // IntegerMatrix is an exact matrix of whole numbers (MOJOLEARN_VALUE_INTEGERS of m.Cols columns), read during the
@@ -1323,11 +1319,15 @@ func untypedNumbers(v []float64) Value {
 	return Value{kind: valueUntypedNumbers, integer: int64(len(v)), tuple: v}
 }
 
-// Dict is a dict of text keys and number values, in this order (keys and values of one length; a dict of another
-// length is refused by the core).
+// Dict is a dict of text keys and number values, in this order (keys and values of one length), sent as ONE TREE like
+// any nested value: the core reads it as the dict it is (lane w712, deleted: the keys joined by separators here, so a
+// key may hold any character).
 func Dict(keys []string, values []float64) Value {
-	return Value{kind: C.MOJOLEARN_VALUE_DICT, integer: int64(len(values)), text: strings.Join(keys, "\x1f"),
-		hasText: true, tuple: values}
+	list := make([]Value, len(values))
+	for k, v := range values { // driver-loop: over the dict's entries (its structure, once)
+		list[k] = Float(v)
+	}
+	return Value{kind: treeDictKind, dictKeys: keys, list: list}
 }
 
 // NumberDict is a dict of number keys and number values, in this order. Its keys and values are copied once
@@ -1339,19 +1339,20 @@ func NumberDict(keys, values []float64) Value {
 }
 
 // MixedDict is a dict of text keys whose values are numbers or texts ({"type": "linear", "factor": 2.0}), in this
-// order: key k's value is texts[k] when that is not "", else numbers[k] (capi/mojolearn_core.h MOJOLEARN_VALUE_DICT,
-// ABI 13: the keys, "\x1e", the value texts, each joined by "\x1f"; NaN in place of a text value). lane thin9-g1.
+// order: key k's value is texts[k] when that is not "", else numbers[k], sent as Dict sends its own.
 func MixedDict(keys []string, numbers []float64, texts []string) Value {
-	values := make([]float64, len(keys))
+	list := make([]Value, len(keys))
 	for k := range keys { // driver-loop: over the dict's entries (its structure, once)
-		values[k] = math.NaN()
-		if k < len(texts) && texts[k] == "" && k < len(numbers) {
-			values[k] = numbers[k]
+		switch {
+		case k < len(texts) && texts[k] != "":
+			list[k] = Str(texts[k])
+		case k < len(numbers):
+			list[k] = Float(numbers[k])
+		default:
+			list[k] = None()
 		}
 	}
-	d := Dict(keys, values)
-	d.text += "\x1e" + strings.Join(texts, "\x1f")
-	return d
+	return Value{kind: treeDictKind, dictKeys: keys, list: list}
 }
 
 // Estimator is a model of this package given as the value of another estimator's parameter (a meta-estimator's
@@ -1878,7 +1879,17 @@ func (p *packed) list(i int, items []ListItem) error {
 	// (lane adapters-thin, row 36: a list naming some items but not all is sent as given, "" for an unnamed item; the
 	// core refuses it in its words)
 	if named > 0 {
-		p.texts[i] = p.cstring(strings.Join(names, "\x1f"))
+		// lane w712: tuples[i] is the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"): a name may
+		// hold any character but NUL, which the core refuses (was: joined by a separator, one inside a name splitting it)
+		packed := packText(names)
+		data := unsafe.Pointer(unsafe.SliceData(packed))
+		d := describe(data, int64(Text), 0, int64(len(names)))
+		d.count = C.int64_t(len(packed))
+		p.pin.Pin(data)
+		p.pin.Pin(d)
+		p.descs = append(p.descs, d)
+		p.tuples[i] = (*C.double)(unsafe.Pointer(d))
+		p.kinds[i] |= C.MOJOLEARN_VALUE_STRIDED
 	}
 	if len(words) > 0 {
 		p.pin.Pin(&words[0])
@@ -5122,6 +5133,22 @@ func (m *Model) readAnswerOf(read *resultRead, name string) (Outputs, error) {
 		}
 		return nil, err
 	}
+	if _, numeric := read.index["@keys"]; numeric {
+		// keyed states whose keys are numbers (header "@keys"): the names field as those numbers, never their texts
+		keys, kerr := read.field("@keys")
+		if kerr != nil {
+			for _, x := range models {
+				_ = x.Release()
+			}
+			return nil, kerr
+		}
+		names := read.text("@names")
+		for i := range rest { // small-loop(the answer's few fields)
+			if rest[i].Name == names {
+				rest[i].Array = keys
+			}
+		}
+	}
 	if form[0] == C.MOJOLEARN_RESULT_FORM_STATE && len(models) == 1 && models[0] == nil {
 		// one state Python holds as None (an absent handle): the attribute is None
 		return append(Outputs{{Name: name, Absent: true}}, rest...), nil
@@ -5518,7 +5545,7 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		ip = unsafe.Pointer(unsafe.SliceData(integers))
 	}
 	err = m.do("get_param_items", func() C.int64_t {
-		return C.mojolearn_estimator_get_param_items(state, ckey, (*C.double)(np), C.int64_t(len(numbers)),
+		return C.mojolearn_estimator_get_param_items(state, ckey, 0, (*C.double)(np), C.int64_t(len(numbers)),
 			(*C.int64_t)(ip), C.int64_t(len(integers)), bytesPtr(text), C.int64_t(len(text)), &n, &textLength)
 	})
 	if err != nil {
@@ -5527,7 +5554,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 	var words []string
 	if textLength > 0 || (kind == C.MOJOLEARN_VALUE_TEXTS && n > 0) {
 		// a TEXTS value of n items is n texts even when they are all empty (no bytes: one empty text per item)
-		words = strings.Split(string(text[:textLength]), "\x1f")
+		// (each text, name and key ended by its NUL)
+		words = strings.Split(string(text[:textLength]), "\x00")
 	}
 	switch kind {
 	case C.MOJOLEARN_VALUE_NUMBERS, C.MOJOLEARN_VALUE_ARRAY:

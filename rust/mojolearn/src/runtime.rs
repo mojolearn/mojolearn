@@ -1321,10 +1321,10 @@ impl<'a> From<&'a PackedText> for View<'a> {
     /// one column; the NUL-ended values back to back), borrowed. A method that takes no text X refuses it in words.
     fn from(t: &'a PackedText) -> View<'a> {
         View {
-            data: t.bytes.as_ptr().cast::<c_void>(),
+            data: t.described(),
             rows: t.count as i64, // PackedText::new checked the count fits int64
             cols: 1,
-            dtype: sys::MOJOLEARN_DTYPE_TEXT,
+            dtype: TEXT_DESCRIBED,
             steps: 0,
             matrix: false,
             _borrow: PhantomData,
@@ -1406,15 +1406,52 @@ impl<'a> From<&'a PackedText> for Target<'a> {
 /// UTF-8 bytes followed by a NUL byte. Rust's strings are not NUL-ended, so they are copied once, here, into that
 /// buffer; build it once and pass it by reference to every fit and score. The core sorts and encodes the labels
 /// (Python's order: by code point), not this crate.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct PackedText {
     bytes: Vec<u8>,
     count: usize,
+    /// The words of the buffer's `mojolearn_strided` (the header's "DESCRIBED TEXTS": its address, TEXT, rank 1, its
+    /// byte count, its value count), passed where the texts go. The buffer is never changed after `new`, so its
+    /// address holds while this value lives, wherever the value itself is moved.
+    desc: [i64; sys::MOJOLEARN_STRIDED_WORDS as usize],
 }
 
+/// The dtype word that goes with [`PackedText::described`].
+const TEXT_DESCRIBED: i64 = sys::MOJOLEARN_LAYOUT_STRIDED | sys::MOJOLEARN_DTYPE_TEXT;
+
+impl Clone for PackedText {
+    fn clone(&self) -> PackedText {
+        PackedText::over(self.bytes.clone(), self.count) // (its own buffer's address, never this one's)
+    }
+}
+
+impl PartialEq for PackedText {
+    fn eq(&self, other: &PackedText) -> bool {
+        self.count == other.count && self.bytes == other.bytes
+    }
+}
+
+impl Eq for PackedText {}
+
 impl PackedText {
-    /// The values packed into one buffer (one copy of their bytes). A value holding a NUL byte cannot be passed (the
-    /// NUL ends a value) and is refused.
+    /// The packed buffer of `count` values with its description.
+    fn over(bytes: Vec<u8>, count: usize) -> PackedText {
+        let mut desc = [0i64; sys::MOJOLEARN_STRIDED_WORDS as usize];
+        desc[0] = bytes.as_ptr() as usize as i64;
+        desc[1] = sys::MOJOLEARN_DTYPE_TEXT;
+        desc[2] = 1;
+        desc[5] = bytes.len() as i64;
+        desc[6] = count as i64; // `new` checked the count fits int64
+        PackedText { bytes, count, desc }
+    }
+
+    /// The descriptor's address, given with the dtype word [`TEXT_DESCRIBED`] for as long as `self` is borrowed.
+    fn described(&self) -> *const c_void {
+        self.desc.as_ptr().cast::<c_void>()
+    }
+
+    /// The values packed into one buffer (one copy of their bytes). A value holding a NUL byte, which ends a text, is
+    /// refused by the core where the texts are used: the buffer states its byte count.
     pub fn new<S: AsRef<str>>(values: &[S]) -> Result<PackedText> {
         let mut size = values.len();
         for v in values {
@@ -1428,14 +1465,10 @@ impl PackedText {
             .try_reserve_exact(size)
             .map_err(|_| Error::adapter("MemoryError", format!("the text labels: {size} bytes cannot be allocated")))?;
         for v in values {
-            let b = v.as_ref().as_bytes();
-            if b.contains(&0) {
-                return Err(Error::adapter("ValueError", format!("the label {:?} holds a NUL byte, which ends a C text", v.as_ref())));
-            }
-            bytes.extend_from_slice(b);
+            bytes.extend_from_slice(v.as_ref().as_bytes());
             bytes.push(0);
         }
-        Ok(PackedText { bytes, count: values.len() })
+        Ok(PackedText::over(bytes, values.len()))
     }
 
     /// The number of values.
@@ -1762,8 +1795,7 @@ pub enum Dict {
     Text(Vec<(String, f64)>),
     /// Numeric keys (`class_weight={0: 1.0, 1: 3.0}`).
     Numbers(Vec<(f64, f64)>),
-    /// Text keys whose values are numbers or texts (`rope_scaling={"type": "linear", "factor": 2.0}`; header
-    /// MOJOLEARN_VALUE_DICT, ABI 13: the value texts after "\x1e").
+    /// Text keys whose values are numbers or texts (`rope_scaling={"type": "linear", "factor": 2.0}`).
     Mixed(Vec<(String, DictValue)>),
 }
 
@@ -2009,6 +2041,14 @@ impl PartialEq for SharedF32 {
     }
 }
 
+/// One TEXT leaf of a TREE with its length (a dict's key, a text value): [`tree_node`]'s own form of a text.
+fn tree_text(s: &str, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts: &mut Vec<u8>) {
+    words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, s.len() as i64 + 1]); // (a str's length fits an isize)
+    nums.push(0.0);
+    texts.extend_from_slice(s.as_bytes());
+    texts.push(0);
+}
+
 /// A nested value laid out as the core reads a TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE): pre-order nodes,
 /// two int64 words each (kind | child count << 8; an INT's exact value or an ESTIMATOR's word), one f64 each (a FLOAT's
 /// / BOOL's value) and one NUL-ended text each (a TEXT's). Layout only: one walk of the value.
@@ -2044,6 +2084,8 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, NO_TEXT),
         Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
         Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
+        Value::Dict(Dict::Text(entries)) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
+        Value::Dict(Dict::Mixed(entries)) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
         }
@@ -2071,11 +2113,23 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::Map(entries) | Value::Record(_, entries) => {
             for (k, x) in entries {
                 // the key node (a TEXT leaf with its length, as above: a key holding NUL travels whole), then its value
-                words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, k.len() as i64 + 1]);
-                nums.push(0.0);
-                texts.extend_from_slice(k.as_bytes());
-                texts.push(0);
+                tree_text(k, words, nums, texts);
                 tree_node(x, words, nums, texts, nested)?;
+            }
+        }
+        Value::Dict(Dict::Text(entries)) => {
+            for (k, x) in entries {
+                tree_text(k, words, nums, texts);
+                tree_node(&Value::Float(*x), words, nums, texts, &mut Vec::new())?;
+            }
+        }
+        Value::Dict(Dict::Mixed(entries)) => {
+            for (k, x) in entries {
+                tree_text(k, words, nums, texts);
+                match x {
+                    DictValue::Number(n) => tree_node(&Value::Float(*n), words, nums, texts, &mut Vec::new())?,
+                    DictValue::Text(t) => tree_text(t, words, nums, texts),
+                }
             }
         }
         _ => {}
@@ -2126,11 +2180,12 @@ impl Value {
         Value::TextColumn { bytes, offsets }
     }
 
-    /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples): ONE
-    /// TEXTS value, each tuple one text, its fields joined by the unit separator `\x1f` (an int field as its decimal
-    /// text). The core splits them.
+    /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples; an int
+    /// field as its decimal text): ONE nested value, a list of tuples of texts, which the core reads (lane w712,
+    /// deleted: each tuple's fields joined by a separator here).
     pub fn tuple_texts<S: AsRef<str>>(tuples: &[&[S]]) -> Value {
-        Value::Texts(tuples.iter().map(|t| t.iter().map(AsRef::as_ref).collect::<Vec<&str>>().join("\u{1f}")).collect())
+        let row = |t: &[S]| Value::Tuple(t.iter().map(|s| Value::Text(s.as_ref().to_owned())).collect());
+        Value::List(tuples.iter().map(|t| row(t)).collect())
     }
 
     /// lane adapt2 (nn2b2 W2: a function parameter marked "lent_text"): an integer beyond i64 (a seed up to 2^64 - 1)
@@ -2823,21 +2878,6 @@ fn or_null_mut<T>(v: &mut [T]) -> *mut T {
     }
 }
 
-fn joined(parts: impl Iterator<Item = impl AsRef<str>>, what: &str) -> Result<CString> {
-    let mut text = String::new();
-    for (i, p) in parts.enumerate() {
-        let p = p.as_ref();
-        if p.contains('\u{1f}') {
-            return Err(Error::adapter("ValueError", format!("{what} {p:?} holds the unit separator (0x1f)")));
-        }
-        if i > 0 {
-            text.push('\u{1f}');
-        }
-        text.push_str(p);
-    }
-    c_string(&text, what)
-}
-
 impl<'v> Packed<'v> {
     /// The options' keywords packed once ([`Packed::params`]), or none (nothing allocated) without options.
     fn of(options: Option<&'v Options<'_>>) -> Result<Self> {
@@ -2976,42 +3016,13 @@ impl<'v> Packed<'v> {
                 let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
                 self.row(kind, *cols as f64, data.len() as i64, none, or_null(data), ptr::null())
             }
-            Value::Dict(Dict::Text(entries)) => {
-                let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
-                let values: Vec<f64> = entries.iter().map(|(_, v)| *v).collect();
-                let (k, v) = (keys.as_ptr(), values.as_ptr());
-                self.owned_text.push(keys);
-                self.owned_f64.push(values);
-                self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
-            }
-            Value::Dict(Dict::Mixed(entries)) => {
-                // the keys, "\x1e", the value texts ("" for a number), each list joined by "\x1f"; NaN for a text value
-                let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
-                let texts = joined(
-                    entries.iter().map(|(_, v)| match v {
-                        DictValue::Text(t) => t.as_str(),
-                        DictValue::Number(_) => "",
-                    }),
-                    "a dict value",
-                )?;
-                if keys.as_bytes().contains(&0x1e) || texts.as_bytes().contains(&0x1e) {
-                    return Err(Error::adapter("ValueError", "a dict key or value holds the record separator (0x1e)"));
-                }
-                let mut text = keys.into_bytes();
-                text.push(0x1e);
-                text.extend_from_slice(texts.as_bytes());
-                let c = CString::new(text).map_err(|_| nul_error("a dict"))?;
-                let values: Vec<f64> = entries
-                    .iter()
-                    .map(|(_, v)| match v {
-                        DictValue::Number(x) => *x,
-                        DictValue::Text(_) => f64::NAN,
-                    })
-                    .collect();
-                let (k, v) = (c.as_ptr(), values.as_ptr());
-                self.owned_text.push(c);
-                self.owned_f64.push(values);
-                self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
+            Value::Dict(Dict::Text(_) | Dict::Mixed(_)) => {
+                // ONE TREE like any nested value (`tree_node`): the core reads it as the dict it is (lane w712, deleted:
+                // the keys and texts joined by separators here, the NaN in place of a text, and the refusals of a key
+                // or text holding a separator)
+                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+                tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
+                self.tree_row(words, nums, texts);
             }
             Value::Dict(Dict::Numbers(entries)) => {
                 let mut flat: Vec<f64> = entries.iter().map(|(k, _)| *k).collect();
@@ -3033,18 +3044,24 @@ impl<'v> Packed<'v> {
                     }
                 }
                 let words: Vec<i64> = items.iter().map(Nested::word).collect();
-                let names_ptr = match names {
-                    Some(names) => {
-                        let c = joined(names.iter(), "an estimator name")?;
-                        let p = c.as_ptr();
-                        self.owned_text.push(c);
-                        p
-                    }
-                    None => none,
-                };
+                let mut kind = sys::MOJOLEARN_VALUE_ESTIMATOR_LIST;
+                let mut names_desc = ptr::null::<f64>();
+                if let Some(names) = names {
+                    // lane w712: tuples[i] the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"),
+                    // both kept for the call: a name may hold any character but NUL, which the core refuses (deleted:
+                    // the names joined by a separator here, and the refusal of a name holding it)
+                    let packed = PackedText::new(names)?;
+                    let data = packed.bytes.as_ptr().cast::<c_void>();
+                    let mut desc = Box::new(describe(data, sys::MOJOLEARN_DTYPE_TEXT, &[names.len() as i64], None, 1));
+                    desc.count = packed.bytes.len() as i64;
+                    names_desc = ptr::addr_of!(*desc).cast::<f64>();
+                    self.owned_bytes.push(packed.bytes);
+                    self.owned_desc.push(desc);
+                    kind |= sys::MOJOLEARN_VALUE_STRIDED;
+                }
                 let h = words.as_ptr();
                 self.owned_i64.push(words);
-                self.row(sys::MOJOLEARN_VALUE_ESTIMATOR_LIST, 0.0, items.len() as i64, names_ptr, ptr::null(), h);
+                self.row(kind, 0.0, items.len() as i64, none, names_desc, h);
             }
             Value::Integers { data, cols } => {
                 // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
@@ -3054,12 +3071,14 @@ impl<'v> Packed<'v> {
                 self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
             }
             Value::Bools(items) => {
-                // lane wiring-rows (ABI 15): the mask's 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (one copy)
-                let words: Vec<i64> = items.iter().map(|b| i64::from(*b)).collect();
-                let p = or_null(&words).cast::<f64>();
-                let n = words.len() as i64;
-                self.owned_i64.push(words);
-                self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
+                // lane wiring-rows (ABI 15): a mask, INTEGERS marked MOJOLEARN_VALUE_BOOLS, described as it is (a Rust
+                // bool is one byte 0 or 1; lane w712, deleted: each made an i64 here), alive with `value`
+                let n = items.len() as i64;
+                let desc = Box::new(describe(items.as_ptr().cast::<c_void>(), sys::MOJOLEARN_DTYPE_BOOL, &[n], None, 0));
+                let d = ptr::addr_of!(*desc).cast::<f64>();
+                self.owned_desc.push(desc);
+                let kind = sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS | sys::MOJOLEARN_VALUE_STRIDED;
+                self.row(kind, 0.0, n, none, d, ptr::null());
             }
             Value::Texts(items) => {
                 // ABI 16 (lane w663, task L2): ONE TEXT COLUMN, "texts[i] the bytes, tuples[i] the n + 1 offsets,
@@ -3550,10 +3569,10 @@ impl YArg {
     /// borrowed as it is).
     fn text(t: &PackedText, classes: i64) -> Result<Self> {
         Ok(YArg {
-            data: t.bytes.as_ptr().cast::<c_void>(),
+            data: t.described(),
             rows: word(t.count, "y's rows")?,
             cols: 1,
-            dtype: sys::MOJOLEARN_DTYPE_TEXT,
+            dtype: TEXT_DESCRIBED,
             classes,
             matrix: false,
         })
@@ -4453,7 +4472,7 @@ impl Estimator {
     /// sequence batch (its element word, column-major or not); its callers pass no y. Any other call (a fit, a query
     /// word, no X, a table, sparse, device, strided or text X) is asked every time: None.
     fn form_key(op: i64, flags: i64, x: &View<'_>, n_keywords: i64) -> Option<FormKey> {
-        let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0 && x.element() != sys::MOJOLEARN_DTYPE_TEXT;
+        let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0; // (a text X is described: not dense)
         if n_keywords != 0 || !plain_call(op, flags) || x.data.is_null() || !dense {
             return None;
         }
@@ -6151,30 +6170,30 @@ impl Estimator {
                 // SAFETY: each buffer holds the cap passed beside it (NULL with cap 0 where the kind has no such part);
                 // "a buffer too short for its part is refused before anything is written into any".
                 unsafe {
-                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, tw, &mut count, ptr::null_mut())
+                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), 0, np, nw, ip, iw, tp, tw, &mut count, ptr::null_mut())
                 }
             });
             check("estimator_get_param_items", rc)?;
         }
         let n = whole(count, "a value's item count")?;
-        let split = |bytes: &[u8]| -> Result<Vec<String>> {
-            let text = text_until_nul(bytes, "mojolearn_estimator_get_param_items")?;
-            Ok(if text.is_empty() && n == 0 { Vec::new() } else { text.split('\u{1f}').map(str::to_owned).collect() })
+        // a dict's keys, a list's texts and names: each ended by its NUL (`n` of them)
+        let ended = |bytes: &[u8]| -> Vec<String> {
+            bytes.split(|&b| b == 0).take(n).map(|t| String::from_utf8_lossy(t).into_owned()).collect()
         };
         let cols = if number.is_finite() && number >= 0.0 { number as usize } else { 0 };
         Ok(match kind {
             sys::MOJOLEARN_VALUE_NUMBERS => ParamValue::Numbers(numbers),
             sys::MOJOLEARN_VALUE_ARRAY => ParamValue::Array { data: numbers, cols },
             sys::MOJOLEARN_VALUE_INTEGERS => ParamValue::Integers { data: integers, cols },
-            sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(split(&texts)?),
-            sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(split(&texts)?.into_iter().zip(numbers).collect())),
+            sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(ended(&texts)),
+            sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(ended(&texts).into_iter().zip(numbers).collect())),
             sys::MOJOLEARN_VALUE_DICT => {
                 let (keys, values) = numbers.split_at(n.min(numbers.len()));
                 ParamValue::Dict(Dict::Numbers(keys.iter().copied().zip(values.iter().copied()).collect()))
             }
             _ => {
                 // ESTIMATOR_LIST: the handles as given (each mapped back to the StateRef this estimator was given)
-                let names = if texts_len > 0 { Some(split(&texts)?) } else { None };
+                let names = if texts_len > 0 { Some(ended(&texts)) } else { None };
                 let items = integers
                     .iter()
                     .map(|&h| match h {
@@ -6331,14 +6350,6 @@ impl SavedState {
         })?;
         Ok(SavedState { estimator: class, blob: bytes.to_vec() })
     }
-}
-
-
-/// The NUL-terminated text a call wrote into `buf`; a buffer with no NUL is refused, never read past.
-fn text_until_nul(buf: &[u8], call: &str) -> Result<String> {
-    CStr::from_bytes_until_nul(buf)
-        .map(|c| c.to_string_lossy().into_owned())
-        .map_err(|_| Error::adapter("RuntimeError", format!("mojolearn core: {call} wrote a text with no NUL")))
 }
 
 /// The node texts of a nested value's answer (mojolearn_estimator_get_param_tree: each followed by a NUL byte), as the
@@ -7046,7 +7057,7 @@ impl<'a> From<&'a PackedText> for ArrayRef<'a> {
     fn from(t: &'a PackedText) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
         shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
+        ArrayRef { data: t.described(), rank: 1, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData }
     }
 }
 
@@ -8426,7 +8437,7 @@ impl<'a> FunctionCall<'a> {
             // digest, the same as Python's digest of the list)
             TreeArg::Array(a)
                 if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64,
-                    sys::MOJOLEARN_DTYPE_TEXT]
+                    TEXT_DESCRIBED]
                     .contains(&a.dtype) =>
             {
                 self.array(source, a);

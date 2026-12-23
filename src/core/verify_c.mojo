@@ -119,7 +119,7 @@ comptime VERIFY_C_RESULT_DIGEST = 12  # mojolearn_result_digest (VerifyC5)
 comptime VERIFY_C_GET_PARAM = 13  # mojolearn_estimator_get_param (VerifyC9)
 comptime VERIFY_C_PARAM_NAMES = 14  # mojolearn_estimator_param_names (VerifyC6)
 comptime VERIFY_C_GET_PARAM_SIZES = 15  # mojolearn_estimator_get_param_sizes (VerifyC5)
-comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC10)
+comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC11)
 comptime VERIFY_C_ATTRIBUTE = 17  # mojolearn_estimator_attribute (VerifyC9)
 comptime VERIFY_C_STATE_SAVE = 18  # mojolearn_state_save (VerifyC5)
 comptime VERIFY_C_STATE_LOAD = 19  # mojolearn_state_load (VerifyC6)
@@ -422,6 +422,7 @@ struct _CNamed(Movable):
     var keys: _CKeys
     var words: List[Int64]
     var text_store: List[List[UInt8]]
+    var word_store: List[List[Int64]]
     var takes_handles: Bool
 
     def __init__(out self, keys: List[String]):
@@ -431,6 +432,7 @@ struct _CNamed(Movable):
         if self.n > 0:
             self.words = List[Int64](length=6 * self.n, fill=Int64(0))
         self.text_store = List[List[UInt8]]()
+        self.word_store = List[List[Int64]]()
         self.takes_handles = False
 
     @always_inline
@@ -472,17 +474,22 @@ struct _CNamed(Movable):
         self.text_store.append(bytes^)
         return at
 
+    def _words(mut self, var words: List[Int64]) -> Int:
+        """Keep `words` (offsets, a descriptor) for the call; their address, as `_keep_bytes`."""
+        var at = Int(words.unsafe_ptr())
+        self.word_store.append(words^)
+        return at
+
     def _column_offsets(mut self, items: List[String]) -> Int:
         """Lane w663 (task L2): the int64 offsets of `items` as a TEXT COLUMN's (`len(items)` + 1 of them, the first 0,
         each item's bytes after the one before: the bytes `_texts(items, False)` lays out), kept for the call."""
-        var words = List[UInt8](length=8 * (len(items) + 1), fill=UInt8(0))
-        var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+        var words = List[Int64](capacity=len(items) + 1)
         var at = 0
+        words.append(Int64(0))
         for k in range(len(items)):  # small-loop(the items of one value, once per call)
-            p[k] = Int64(at)
             at += items[k].byte_length()
-        p[len(items)] = Int64(at)
-        return self._keep_bytes(words^)
+            words.append(Int64(at))
+        return self._words(words^)
 
     def _texts(mut self, items: List[String], nul: Bool) -> Int:
         """Items back to back, each followed by a NUL (`nul`: a TEXTS value, a TREE's node texts) or not (BYTES, read
@@ -533,8 +540,7 @@ struct _CNamed(Movable):
             else:
                 MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=at)[k] = Int8(w)
         var data_at = self._keep_bytes(data^)
-        var desc = List[UInt8](length=8 * _STRIDED_WORDS, fill=UInt8(0))
-        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(desc.unsafe_ptr()))
+        var words = List[Int64](length=_STRIDED_WORDS, fill=Int64(0))
         var rank = len(v.shape)
         words[0] = Int64(data_at)
         words[1] = Int64(dtype)
@@ -544,7 +550,7 @@ struct _CNamed(Movable):
             words[6 + k] = Int64(v.shape[k])
             words[14 + k] = Int64(step)  # C order: the byte strides
             step *= v.shape[k]
-        return self._keep_bytes(desc^)
+        return self._words(words^)
 
     def add(mut self, i: Int, v: SchemaValue):
         """Value `v` in its C form as value `i` (capi `_c_named_into`, kind by kind; `verify_c_values_carried` said
@@ -621,12 +627,18 @@ struct _CNamed(Movable):
             integer = Int64(len(v.handles))
             handle = _address_i64(v.handles)
             if len(v.keys) > 0:
-                var names = String("")
+                # lane w712: the names described with their byte count, the form every adapter sends
+                kind = SCHEMA_VALUE_ESTIMATOR_LIST | VERIFY_C_VALUE_STRIDED
+                var d = List[Int64](length=_STRIDED_WORDS, fill=Int64(0))
+                d[0] = Int64(self._texts(v.keys, True))
+                d[1] = Int64(VERIFY_C_DTYPE_TEXT)
+                d[2] = 1
+                var total = 0
                 for k in range(len(v.keys)):  # small-loop(the names of one list value)
-                    if k > 0:
-                        names += chr(31)
-                    names += v.keys[k]
-                text = self._keep_bytes(_c_text(names))
+                    total += v.keys[k].byte_length() + 1
+                d[5] = Int64(total)
+                d[6] = Int64(len(v.keys))
+                tuple_at = self._words(d^)
             self.takes_handles = True
         elif kind == SCHEMA_VALUE_BYTES:
             kind = VERIFY_C_VALUE_BYTES
@@ -970,7 +982,7 @@ def verify_c_param_names(state: Int) raises -> String:
     _ = len(words)  # written through its address above
     var joined = _text_of(buf, n)
     _ = len(buf)  # written through its address above
-    return String(count) + "\n" + joined.replace(chr(31), "\n")
+    return String(count) + "\n" + joined.replace(chr(0), "\n")
 
 
 def verify_c_param_text(state: Int, key: String) raises -> String:
@@ -1011,7 +1023,7 @@ def verify_c_param_text(state: Int, key: String) raises -> String:
     var numbers = List[Int64](length=max(n_numbers, 1), fill=Int64(0))  # float64 words, read as their bits
     var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
     var texts = List[UInt8](length=texts_length + 1, fill=UInt8(0))
-    _check(column_call10(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at,
+    _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,  # (flags 0: a matrix row-major)
                          Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
                          Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers,
                          Int(texts.unsafe_ptr()) if texts_length > 0 else 0, len(texts) if texts_length > 0 else 0,

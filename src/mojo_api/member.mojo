@@ -61,6 +61,7 @@ from mojo_api.values import WritableMatrix  # lane w682c: an array the core writ
 # headers; were the core's modules and the C root itself, called in process)
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DATETIME_NS, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16, MEMBER_U32, MEMBER_U64,  # a shaped value's element types
     # lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, SCHEMA_OP_NAMES,
@@ -95,7 +96,7 @@ from mojo_api.capi_extern import (
     mojolearn_estimator_present_read, mojolearn_estimator_get_params_read,
 )
 from mojo_api.capi_pack import (
-    CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, capi_handshake, result_has, result_size,
+    CNamed, CArrays, c_named, c_text, text_of, capi_check, capi_handshake, result_has, result_size,
     result_rank, result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, TextBuffer,
     notices_into,
 )
@@ -213,25 +214,62 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
 
 
-def text_labels(y: List[String]) raises -> List[UInt8]:
+#: the dtype word of packed texts: MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT (capi/mojolearn_core.h "DESCRIBED TEXTS")
+comptime TEXT_WORD = MEMBER_LAYOUT_STRIDED | CAPI_DTYPE_TEXT
+
+
+struct PackedTexts(Copyable, Movable):
+    """Texts packed for the core in ONE block: the 22 words of their `mojolearn_strided` (capi/mojolearn_core.h
+    "DESCRIBED TEXTS": TEXT, rank 1, the byte count, the value count), then their NUL-ended UTF-8 bytes. The data word
+    names this value's own bytes: a move keeps the block where it is, a copy names its own (lane w712a: was a list whose
+    data word was written through a pointer to an argument given as read-only, at every call)."""
+    var block: List[Int64]
+
+    def __init__(out self):
+        """No texts (nothing allocated)."""
+        self.block = List[Int64]()
+
+    def __init__(out self, values: Int, total: Int):
+        """Room for `values` texts of `total` bytes, their NULs included, every byte zero."""
+        self.block = List[Int64](length=ADMIT_STRIDED_WORDS + (total + 7) // 8, fill=0)
+        self.block[0] = Int64(self.bytes_at())
+        self.block[1] = Int64(CAPI_DTYPE_TEXT)
+        self.block[2] = 1
+        self.block[5] = Int64(total)
+        self.block[6] = Int64(values)
+
+    def __init__(out self, *, copy: Self):
+        self.block = copy.block.copy()
+        if len(self.block) > 0:
+            self.block[0] = Int64(self.bytes_at())
+
+    def __len__(self) -> Int:
+        return len(self.block)
+
+    def address(self) -> Int:
+        """The descriptor's address, given with the dtype word TEXT_WORD while this value lives."""
+        return Int(self.block.unsafe_ptr())
+
+    def bytes_at(self) -> Int:
+        """The address of the first text's first byte."""
+        return Int(self.block.unsafe_ptr()) + ADMIT_STRIDED_WORDS * 8
+
+
+def text_labels(y: List[String]) raises -> PackedTexts:
     """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
-    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT). A label
-    holding a NUL byte is REFUSED here in words (the header: the adapter refuses it in its one packing copy, the one
-    check the core cannot make, which reads each value up to its NUL). The caller keeps the buffer alive past the call
-    that reads it (`text_matrix`)."""
+    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT), after the words that
+    describe it with its byte count, by which the core refuses a label holding a NUL (lane w712; deleted: the read of
+    every byte for one and this adapter's own words). The caller keeps the buffer alive past the call that reads it
+    (`text_matrix`)."""
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += y[i].byte_length() + 1
-    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
-    var base = Int(packed.unsafe_ptr())
+    var packed = PackedTexts(len(y), total)  # the NULs are the fill
+    var base = packed.bytes_at()
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         var view = y[i].as_bytes()
         var n = len(view)
-        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
-            if view[j] == 0:
-                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
-                    + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
                           src=view.unsafe_ptr(),
@@ -240,27 +278,23 @@ def text_labels(y: List[String]) raises -> List[UInt8]:
     return packed^
 
 
-def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
+def text_labels(y: List[Optional[String]]) raises -> PackedTexts:
     """`text_labels` of labels some of which are MISSING (Python's None; lane thin9-g3, core9 MOJOLEARN_TEXT_NA): a
     missing label packed as the one byte 255 and its NUL (capi/mojolearn_core.h MOJOLEARN_TEXT_NA), which the core
     refuses or admits in scikit-learn's words; every other label as `text_labels` packs it. One copy, as there."""
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += (y[i].value().byte_length() if y[i] else 1) + 1
-    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
-    var base = Int(packed.unsafe_ptr())
+    var packed = PackedTexts(len(y), total)  # the NULs are the fill
+    var base = packed.bytes_at()
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         if not y[i]:
-            packed[at] = UInt8(CAPI_TEXT_NA)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at)[] = UInt8(CAPI_TEXT_NA)
             at += 2
             continue
         var view = y[i].value().as_bytes()
         var n = len(view)
-        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
-            if view[j] == 0:
-                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
-                    + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
                           src=view.unsafe_ptr(),
@@ -269,13 +303,10 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
     return packed^
 
 
-def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
-    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT). An empty list of texts is
-    GIVEN and empty: a non-NULL address of no bytes (f32_matrix's given-empty rule; lane w675, item 3: it was 0, so
-    `set` of an empty list of str, or y=[], reached the core as a MISSING array, capi/mojolearn_core.h "A NULL array
-    is an absent optional one")."""
-    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else Int(UnsafePointer(to=packed)), rows, 1,
-                        CAPI_DTYPE_TEXT)
+def text_matrix(packed: PackedTexts, rows: Int) -> MemberMatrix:
+    """A `text_labels` block of `rows` values as y's view (rows x 1, described texts). An empty list of texts is GIVEN
+    and empty: its descriptor's address is never NULL (f32_matrix's given-empty rule; lane w675, item 3)."""
+    return MemberMatrix(packed.address(), rows, 1, TEXT_WORD)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
@@ -367,91 +398,111 @@ def named_dict(keys: List[Float64], values: List[Float64]) -> SchemaValue:
 
 def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
     """An EXACT int64 list (C MOJOLEARN_VALUE_INTEGERS): a vector (`cols` 0) or a matrix of `cols` columns row-major,
-    its float64 views beside the int64 elements themselves (`exact`)."""
+    its int64 elements themselves (`exact`). (Lane w712a, deleted: a float64 copy of each, which nothing read.)"""
     if cols < 0 or (cols > 0 and len(values) % cols != 0):
         raise mojo_api_error("an integers value of " + String(len(values)) + " elements in " + String(cols) + " columns")
-    var views = List[Float64](capacity=len(values))
-    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-        views.append(Float64(values[k]))
     var whole: SchemaValue
     if cols == 0:
-        whole = SchemaValue(views^)
+        whole = SchemaValue(List[Float64]())
     else:
-        whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, cols, List[String]())
+        whole = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), cols, List[String]())
     whole.exact = values.copy()
     return whole^
 
 
-def named_shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> SchemaValue:
+def _element_dtype[T: DType]() -> Int:
+    """The MOJOLEARN_DTYPE_* word of a Mojo element type, -1 for one a shaped value does not hold."""
+    comptime if T == DType.float64:
+        return MEMBER_F64
+    elif T == DType.float32:
+        return MEMBER_F32
+    elif T == DType.int64:
+        return MEMBER_I64
+    elif T == DType.int32:
+        return MEMBER_I32
+    elif T == DType.int16:
+        return MEMBER_I16
+    elif T == DType.int8:
+        return MEMBER_I8
+    elif T == DType.uint64:
+        return MEMBER_U64
+    elif T == DType.uint32:
+        return MEMBER_U32
+    elif T == DType.uint16:
+        return MEMBER_U16
+    elif T == DType.uint8:
+        return MEMBER_U8
+    else:
+        return -1
+
+
+def _described_value(address: Int, count: Int, shape: List[Int], dtype: Int) -> SchemaValue:
+    """An ARRAY value of any shape whose elements are the `count` elements of `dtype` at `address`, their bytes copied once
+    into `exact` (its words are storage, not integers: the packer describes them, mojo_api/capi_pack.mojo `CNamed.add`)."""
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), shape[len(shape) - 1] if len(shape) >= 2 else 0,
+                            List[String]())
+    var nbytes = count * dtype_bytes(dtype)
+    whole.exact = List[Int64](length=(nbytes + 7) // 8, fill=0)
+    if nbytes > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.exact.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address),
+                      count=nbytes)
+    whole.shape = shape.copy()
+    whole.elem_dtype = dtype
+    return whole^
+
+
+def named_shaped[T: DType](values: List[Scalar[T]], shape: List[Int]) raises -> SchemaValue:
     """AN ARRAY OF ANY SHAPE AND ELEMENT TYPE (lane w560-array-params): `values` in C (row-major) order, `shape` its
-    extents (rank 1 .. 8, product len(values)), `dtype` the element type the caller holds them in (MOJOLEARN_DTYPE_*:
-    float64 1, float32 0, an integer or bool type for whole numbers). DESCRIBED to the core as a caller's array is, so
-    its true shape and element type reach the parameter: one that reads them takes any rank (RandomStream's array
-    parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a rank above 2 in its
-    words."""
+    extents (rank 1 .. 8, product len(values)), T float64, float32 or an integer type. DESCRIBED to the core as a
+    caller's array is, so its true shape and element type reach the parameter: one that reads them takes any rank
+    (RandomStream's array parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a
+    rank above 2 in its words. The value holds one copy of the elements' bytes (lane w712: the list's own element type
+    is the array's; was float64 values converted here to a stated dtype, element by element, twice)."""
     var count = 1
     for k in range(len(shape)):  # small-loop(the axes of one value: at most eight)
         count *= shape[k]
-    var known = (dtype == 0 or dtype == 1 or dtype == 2 or dtype == 3 or dtype == 4 or dtype == 9 or dtype == 10
-                 or dtype == 16 or dtype == 17 or dtype == 18 or dtype == 19 or dtype == 22)
-    if len(shape) < 1 or len(shape) > 8 or count != len(values) or not known:
+    comptime DTYPE = _element_dtype[T]()
+    if len(shape) < 1 or len(shape) > 8 or count != len(values) or DTYPE < 0:
         raise mojo_api_error("a shaped value of " + String(len(values)) + " elements, " + String(len(shape))
-            + " extents holding " + String(count) + ", dtype " + String(dtype) + " (rank 1 .. 8, a real, integer or "
-            + "bool dtype)")
-    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, values.copy(), shape[len(shape) - 1] if len(shape) >= 2 else 0,
-                            List[String]())
-    whole.shape = shape.copy()
-    whole.elem_dtype = dtype
-    if dtype != 0 and dtype != 1:
-        var words = List[Int64](capacity=len(values))
-        for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-            words.append(Int64(values[k]))
-        whole.exact = words^
+            + " extents holding " + String(count) + " (rank 1 .. 8, a float32, float64 or integer element type)")
+    var whole = _described_value(Int(values.unsafe_ptr()), count, shape, DTYPE)
+    _ = len(values)  # read through its address above
     return whole^
 
 
 def named_bools(values: List[Bool]) raises -> SchemaValue:
-    """A BOOLEAN MASK (C MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS): its 0 / 1 as an INTEGERS value marked as a
-    boolean array's (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS): TotalCountNormalizer's columns reads a mask."""
-    var words = List[Int64](capacity=len(values))
-    var views = List[Float64](capacity=len(values))
-    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-        words.append(Int64(1) if values[k] else Int64(0))
-        views.append(1.0 if values[k] else 0.0)
-    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, 0, List[String]())
-    whole.exact = words^
+    """A BOOLEAN MASK (C MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS): its bools, one byte each, described as they
+    are and marked as a boolean array's (mojo_api/values.mojo SCHEMA_INTEGERS_BOOLS): TotalCountNormalizer's columns
+    reads a mask (lane w712: each bool was made an int64 and a float64 here)."""
+    var shape: List[Int] = [len(values)]
+    var whole = _described_value(Int(values.unsafe_ptr()), len(values), shape, MEMBER_BOOL)
+    _ = len(values)  # read through its address above
     whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)
     return whole^
 
 
 def named_texts(values: List[String]) raises -> SchemaValue:
     """A LIST OF TEXTS (C MOJOLEARN_VALUE_TEXTS: Harmony's reference values, a categories list, a partial_fit's text
-    classes, a tokenizer's encode_batch texts). A text holding a NUL byte is kept whole: the packer sends such a list
-    as a TREE of TEXT leaves with their lengths (mojo_api/capi_pack.mojo `CNamed.add`), as Python sends it, and the
-    core takes it where it can (a tokenizer's texts) and refuses it in its own words elsewhere. (Was: refused here,
-    which the packer's TREE form made wrong: encode_batch of a text holding NUL could not be given from Mojo.)"""
-    var joined = String("")
-    for k in range(len(values)):  # small-loop(the items of one parameter value, once per value)
-        if k > 0:
-            joined += chr(31)
-        joined += values[k]
-    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+    classes, a tokenizer's encode_batch texts), held as its items: the packer sends them as ONE TEXT COLUMN, their bytes
+    and offsets (mojo_api/capi_pack.mojo `CNamed.add`), so a text holding a NUL byte is kept whole; the core takes it
+    where it can (a tokenizer's texts) and refuses it in its own words elsewhere. (Lane w712a, deleted: a second copy of
+    the items joined at the unit separator, which nothing read.)"""
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
     listed.texts = values.copy()
     return listed^
 
 
 def named_tuple_texts(tuples: List[List[String]]) raises -> SchemaValue:
-    """A keyword whose Python value is a list of tuples (nn1b W4): ONE TEXTS value, each tuple one text of its fields
-    joined by the unit separator "\\x1f" (an int field as its decimal text). The core splits them."""
-    var joined = List[String](capacity=len(tuples))
+    """A keyword whose Python value is a list of tuples (nn1b W4; an int field as its decimal text): ONE TREE, a list of
+    tuples of texts, which the core reads (lane w712, deleted: each tuple's fields joined by a separator here)."""
+    var tree = TreeValue()
+    tree.list(len(tuples))
     for k in range(len(tuples)):  # small-loop(the tuples of one parameter value, once per value)
-        var t = String("")
-        for j in range(len(tuples[k])):
-            if j > 0:
-                t += chr(31)
-            t += tuples[k][j]
-        joined.append(t^)
-    return named_texts(joined)
+        tree.tuple(len(tuples[k]))
+        for j in range(len(tuples[k])):  # small-loop(one tuple's two or three fields)
+            tree.text_value(tuples[k][j])
+    return tree.value()
 
 
 def named_tensors(ids: List[Int64]) -> SchemaValue:
@@ -1185,10 +1236,10 @@ struct Value(Copyable, Movable):
         return Value(named_array(values, cols))
 
     @staticmethod
-    def shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> Value:
+    def shaped[T: DType](values: List[Scalar[T]], shape: List[Int]) raises -> Value:
         """An array of any shape (rank 1 .. 8) and element type (`named_shaped`): its true shape and dtype reach the
         parameter."""
-        return Value(named_shaped(values, shape, dtype))
+        return Value(named_shaped(values, shape))
 
     @staticmethod
     def estimator(model: MemberWords) -> Value:
@@ -2272,7 +2323,7 @@ struct Member(Movable):
     def present(self, name: String) raises -> NamedOutputs:
         """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`
         as ONE RESULT read by name: a class constant one text; a construction value as `get_params` writes it; a composed
-        object (monitor_) one field per Python field name and "@result_class"; a dict over keys (dict_keys) one field per
+        object (monitor_) one field per Python field name and "@result_class"; a mapping one field per
         key; a text form one text; a container its nested fields; any other attribute its presented value under its own
         name. An attribute that hands out NEW states (a keyed state map, a handle-valued one) is read with
         `attribute_state`: here its states are freed at once (each is a new state the caller owns) and the read is refused
@@ -2584,7 +2635,7 @@ struct Member(Movable):
         var integer = words[1]
         var text_length = Int(words[2])
         var text = String("")
-        if text_length > 0 and (kind == SCHEMA_VALUE_TEXT or kind == 12):  # TEXT / MOJOLEARN_VALUE_TEXTS
+        if text_length > 0 and kind == SCHEMA_VALUE_TEXT:
             var buf = List[UInt8](length=text_length + 1, fill=0)
             capi_check(mojolearn_estimator_get_param(self.handle, Int(k.unsafe_ptr()), 0, 0, 0, Int(buf.unsafe_ptr()),
                                                      text_length + 1, at + 16, 0))
@@ -2598,11 +2649,6 @@ struct Member(Movable):
         if kind == SCHEMA_VALUE_TEXT:
             _ = len(k)
             return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
-        if kind == 12:  # MOJOLEARN_VALUE_TEXTS: the items joined by "\x1f"
-            var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text.copy())
-            listed.texts = split_units(text, 31)
-            _ = len(k)
-            return listed^
         if kind == SCHEMA_VALUE_ESTIMATOR:
             var one: List[Int64] = [words[3]]
             _ = len(k)
@@ -2630,17 +2676,21 @@ struct Member(Movable):
         var ints = List[Int64](length=max(n_ints, 1), fill=Int64(0))
         var names = List[UInt8](length=n_texts + 1, fill=0)
         capi_check(mojolearn_estimator_get_param_items(
-            self.handle, Int(k.unsafe_ptr()), Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
-            Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints, Int(names.unsafe_ptr()), n_texts + 1, p, p + 8))
+            self.handle, Int(k.unsafe_ptr()), 0, Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+            Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints,
+            Int(names.unsafe_ptr()), n_texts + 1,  # (a list's texts and names each ended by its NUL)
+            p, p + 8))
         _ = len(k)
         var count = Int(parts[0])
-        var joined = text_of(names, n_texts)
+        if kind == 12:  # MOJOLEARN_VALUE_TEXTS
+            return named_texts(text_values(names) if count > 0 else List[String]())
         var cols = Int(number[0])
         if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
             var handles = List[Int64](capacity=count)
             for i in range(min(count, n_ints)):  # small-loop(the list's handles)
                 handles.append(ints[i])
-            return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, split_units(joined, 31))
+            return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^,
+                               text_values(names) if n_texts > 0 else List[String]())
         var views = List[Float64](capacity=count)
         for i in range(min(count, n_numbers)):  # small-loop(the value's elements, once per read)
             views.append(numbers[i])
@@ -2989,16 +3039,16 @@ struct Member(Movable):
         """`call_label_sets` of TEXT labels: each sample's labels packed once as NUL-ended UTF-8 (`text_labels`), one
         MOJOLEARN_DTYPE_TEXT vector per sample."""
         var n = len(sets)
-        var packed = List[List[UInt8]](capacity=n)
+        var packed = List[PackedTexts](capacity=n)
         var datas = List[Int](capacity=n)
         var shapes = List[List[Int]](capacity=n)
-        var dtypes = List[Int](length=n, fill=CAPI_DTYPE_TEXT)
+        var dtypes = List[Int](length=n, fill=TEXT_WORD)
         var names = List[String](length=n, fill=String("y"))
         for i in range(n):  # small-loop(the samples: one packing of each sample's labels)
             packed.append(text_labels(sets[i]))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         for i in range(n):  # small-loop(the addresses, after `packed` is full: no growth afterwards)
-            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else Int(UnsafePointer(to=packed[i])))
+            datas.append(packed[i].address())
         var words = List[Int64]()
         var made = List[Int]()
         var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),

@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <map>
 #include <optional>
 #include <string>
 #include <thread>
@@ -110,7 +111,10 @@ void arrays_sent() {
     const std::uint8_t bools[] = {1, 0, 1};
     CHECK(has(line(echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {3}, {})), "array a"), "dtype=BOOL "));
     const std::vector<std::string> labels = {"x", "yy"};
-    CHECK(has(line(echo(mojolearn::Input(labels)), "array a"), "texts=x|yy"));
+    CHECK(has(line(echo(mojolearn::Input(labels)), "array a"), "bytes=5 texts=x|yy"));
+    // a label holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+    const mojolearn::TextLabels nul({std::string_view("a"), std::string_view("b\0c", 3)});
+    CHECK(has(line(echo(mojolearn::Input(nul)), "array a"), "shape=2 bytes=6"));
 }
 
 void values_sent() {
@@ -388,6 +392,18 @@ void keywords_sent() {
     CHECK(has(ln, "map=t:a=n:1;t:b=n:2;"));
     // search past "map=" itself: its "=" before the first key's "t:" is not a text value
     CHECK(ln.find("=t:", ln.find("map=") + 4) == std::string::npos);
+    // lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+    // key an ordinary character
+    const std::vector<bool> mask = {true, false, true};
+    const std::vector<std::string> mixed_keys = {"type", "b\x1f"}, mixed_texts = {"linear", ""};
+    const std::string rm = echo(
+        mojolearn::Input(&one, {1}),
+        mojolearn::Keywords{{"mask", mojolearn::Value::bools(mask)},
+                            {"mixed", mojolearn::Value::dict(mixed_keys, std::vector<double>{0.0, 2.5}, mixed_texts)}});
+    CHECK(has(line(rm, "value mask"), "dtype=BOOL"));
+    CHECK(has(line(rm, "value mask"), "sum=2"));
+    CHECK(has(line(rm, "value mixed"), "t:type=t:linear;"));
+    CHECK(has(line(rm, "value mixed"), "=n:2.5;"));
 }
 
 // a fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX)
@@ -399,6 +415,21 @@ void a_fits_y_vector_against_a_matrix() {
     CHECK(has(line(last_call(), "array y"), "rank=1 shape=3"));
     est.fit(mojolearn::Input(x, 3, 2), mojolearn::Input(y, 3, 1));
     CHECK(has(line(last_call(), "array y"), "rank=2 shape=3x1"));
+}
+
+// keyed states (lane w712a: the canned group "attribute:fitters_"): the keys are the int64 2 and 5 the core states in
+// "@keys", each its own new model, freed with the map
+void keyed_states_by_the_cores_numbers() {
+    mojolearn::CauseSpecificCoxFitter est;
+    const double x[] = {1, 1, 1}, y[] = {1, 2, 3};
+    est.fit(mojolearn::Input(x, 3, 1), mojolearn::Input(y, {3}));
+    const std::int64_t before = stub_live_states();
+    {
+        const std::map<std::int64_t, mojolearn::Estimator> fitters = est.fitters_();
+        CHECK(fitters.size() == 2 && fitters.count(2) == 1 && fitters.count(5) == 1);
+        CHECK(stub_live_states() == before + 2);
+    }
+    CHECK(stub_live_states() == before);
 }
 
 // a sparse matrix's shape and entry count go into the descriptor as given, a negative one too: the core refuses it in
@@ -563,7 +594,20 @@ void the_adapters_own_forms() {
     const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop_step}});
     CHECK(list.kind() == MOJOLEARN_VALUE_ESTIMATOR_LIST && list.integer() == 2);
     CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() && list.handles()[1] == MOJOLEARN_HANDLE_DROP);
-    CHECK(list.text() == std::string("a\x1f" "b"));
+    CHECK(list.items() == std::vector<std::string>({"a", "b"}));
+    {
+        // lane w712: a list's names travel described with their byte count, so one may hold the unit separator
+        const Value odd = Value::estimators({{std::string("a\x1f") + "b", km}, {"c", mojolearn::drop_step}});
+        CHECK(odd.items() == std::vector<std::string>({std::string("a\x1f") + "b", "c"}));
+        mojolearn::detail::Pack described;
+        described.add("steps", odd);
+        CHECK(described.kinds()[0] == (MOJOLEARN_VALUE_ESTIMATOR_LIST | MOJOLEARN_VALUE_STRIDED));
+        const auto *d = reinterpret_cast<const mojolearn_strided *>(described.tuples()[0]);
+        CHECK(d->dtype == MOJOLEARN_DTYPE_TEXT && d->rank == 1 && d->extent0 == 2 && d->count == 6);
+        // a list of tuples is ONE nested value: list, tuple, two texts, tuple, two texts
+        const Value pairs = Value::tuple_texts({{"1", "w"}, {"2", "b"}});
+        CHECK(pairs.kind() == MOJOLEARN_VALUE_TREE && pairs.integer() == 7);
+    }
 
     const std::vector<float> x = {1, 2, 3, 4, 5, 6};
     const mojolearn::Input v(x);
@@ -659,6 +703,7 @@ int main() {
         {"a_method_output_marked_absent_is_left_out", a_method_output_marked_absent_is_left_out},
         {"a_scalar_attribute_that_is_none", a_scalar_attribute_that_is_none},
         {"a_sparse_shape_goes_over_as_given", a_sparse_shape_goes_over_as_given},
+        {"keyed_states_by_the_cores_numbers", keyed_states_by_the_cores_numbers},
         {"handles_and_threads", handles_and_threads}, {"the_adapters_own_forms", the_adapters_own_forms},
         {"the_verify_call_and_its_rows", the_verify_call_and_its_rows},
         {"a_frozen_distribution_makes_its_function_forms_call", a_frozen_distribution_makes_its_function_forms_call}};

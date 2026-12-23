@@ -102,7 +102,7 @@ func TestStubFormsArraysSent(t *testing.T) {
 	scalar := &Tensor[float64]{Extents: []int{}, Data: []float64{2.5}}
 	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", scalar, rankAsGiven}}), "array a"), "rank=0", "sum=2.5")
 	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", Labels{"x", "yy"}, 1}}), "array a"),
-		"dtype=TEXT", "texts=x|yy")
+		"dtype=TEXT", "bytes=5", "texts=x|yy")
 }
 
 func TestStubFormsValuesSent(t *testing.T) {
@@ -114,6 +114,12 @@ func TestStubFormsValuesSent(t *testing.T) {
 	mustHave(t, recordLine(t, rec, "value flag"), "kind=BOOL", "number=1")
 	mustHave(t, recordLine(t, rec, "value nothing"), "kind=NONE")
 	mustHave(t, recordLine(t, rec, "value pair"), "sum=3")
+	// lane w712: a list of models' names described with their byte count, so one may hold the unit separator; a list of
+	// tuples one nested value
+	rec = stubRecord(t, nil, With("steps", NestedList(NamedDrop("a\x1fb"), NamedDrop("c"))),
+		With("pairs", TupleTexts([]string{"1", "w"})))
+	mustHave(t, recordLine(t, rec, "value steps"), "kind=ESTIMATOR_LIST", "count=2 bytes=6")
+	mustHave(t, recordLine(t, rec, "value pairs"), "kind=TREE", "count=4")
 }
 
 // expectOwnRefusal: an *Error of KIND holding PART (moved here with the adapter's own refusals below from the deleted
@@ -130,7 +136,7 @@ func expectOwnRefusal(t *testing.T, err error, kind, part string) {
 }
 
 // TestStubFormsTheAdaptersOwnRefusals: a closed model and a second Close, a nil model, a Matrix whose Data does not
-// match its shape and a label holding a NUL byte, each refused by the adapter in its words before (or, a closed model,
+// match its shape, each refused by the adapter in its words before (or, a closed model,
 // with the core's closed text) any call of the core's own work (moved from runtime_test.go, 2026-12-14).
 func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
 	x := NewMatrix[float64](3, 2)
@@ -163,7 +169,12 @@ func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rf.Release()
-	expectOwnRefusal(t, rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
+	// a label holding a NUL byte is the core's to refuse (lane w712): it is sent with the byte count that shows it
+	if err := rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}); err != nil {
+		t.Fatalf("the package refused a label itself: %v", err)
+	}
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", Labels{"a", "b\x00c"}, 1}}), "array a"),
+		"dtype=TEXT", "shape=2", "bytes=6")
 }
 
 // stubForm is the stub's record of the last sizing call (mojolearn_function_call_form), read through stub.form.
@@ -236,6 +247,12 @@ func TestStubFormsKeywords(t *testing.T) {
 	if strings.Contains(strings.SplitN(l, "map=", 2)[1], "=t:") {
 		t.Errorf("number values were sent as texts: %s", l)
 	}
+	// lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+	// key an ordinary character
+	rec = stubRecord(t, nil, With("mask", Bools(true, false, true)),
+		With("mixed", MixedDict([]string{"type", "b\x1f"}, []float64{0, 2.5}, []string{"linear", ""})))
+	mustHave(t, recordLine(t, rec, "value mask"), "kind=INTEGERS", "dtype=BOOL", "shape=3", "sum=2")
+	mustHave(t, recordLine(t, rec, "value mixed"), "kind=TREE", "t:type=t:linear;", "=n:2.5;")
 }
 
 // TestStubFormsAFitsYVectorAgainstAMatrix: y [n] goes as a vector, y [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).
@@ -277,6 +294,33 @@ func TestStubFormsAScalarAttributeThatIsNone(t *testing.T) {
 	score, err := mlp.BestValidationScore()
 	if err != nil || score == nil || *score != 0.75 {
 		t.Fatalf("BestValidationScore: %v, %v, want 0.75", score, err)
+	}
+}
+
+// TestStubFormsKeyedStates: a state map's keys are the numbers the core states in "@keys" (lane w712a: the canned group
+// "attribute:fitters_", two new states keyed 2 and 5), never read from their texts.
+func TestStubFormsKeyedStates(t *testing.T) {
+	m, err := NewCauseSpecificCoxFitter(CauseSpecificCoxFitterParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	if err := m.Fit(NewMatrix[float64](2, 1), Vector([]float64{1, 2})); err != nil {
+		t.Fatalf("fit: %v", err)
+	}
+	fitters, err := m.Fitters()
+	if err != nil {
+		t.Fatalf("Fitters: %v", err)
+	}
+	if len(fitters) != 2 {
+		t.Fatalf("Fitters: %d models, want 2", len(fitters))
+	}
+	for _, key := range []int64{2, 5} {
+		cox, ok := fitters[key].(*CoxPHFitter)
+		if !ok {
+			t.Fatalf("Fitters[%d]: %T, want *CoxPHFitter", key, fitters[key])
+		}
+		_ = cox.Release()
 	}
 }
 
