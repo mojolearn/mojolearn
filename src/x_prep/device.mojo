@@ -26,6 +26,7 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
+from x_prep.stage_split import STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -393,12 +394,12 @@ def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
 # front of every later family's stages (sc-cyto-1, sc-cyto-2 and stats-kit-1 each did). stats-kit-2 then built a
 # table of STAGE_KINDS launchers and kind flags on every program run (2 allocations, 834 stores per run, before
 # the first stage). lane perf-leftovers-1 (2026-11-29): the launch is a COMPILE-TIME BINARY DISPATCH over the op
-# word (`_launch_split`: ceil(log2(STAGE_KINDS)) = 9 compares, then the kind's comptime-generated launcher; a
-# refusing one in the holes between the families), with nothing built per run, so a one-stage program pays 9
-# compares where the chain paid up to 178 and the table 834 stores. The validity test is the families' range
+# word (`_launch_split`: 9 compares, then the kind's comptime-generated launcher), with nothing built per run, so a
+# one-stage program pays 9 compares where the chain paid up to 178 and the table 834 stores. lane w731a (2026-12-23):
+# the split halves the KINDS, not the range of op words (x_prep/stage_split.mojo), so the holes between the families
+# take no leaf and the 9 compares hold for 512 kinds. The validity test is the families' range
 # tests (`_stage_kind_valid`: a base kind 2 compares, the last family 12). The special routes above the generic
 # launch (sort_cols, the MI stages, the FAST tiles, ...) are unchanged.
-comptime STAGE_KINDS = ST_BASE + ST_N
 
 
 @always_inline
@@ -438,11 +439,14 @@ def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
 
 @always_inline
 def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's launcher (not inlined)."""
-    comptime if HI - LO == 1:
-        _launch_kind[LO](ctx, f, q, total)
+    """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
+    op's launcher (not inlined)."""
+    comptime KINDS = stage_kinds_in[LO, HI]()
+    comptime if KINDS <= 1:
+        comptime K = stage_first_kind[LO, HI]()
+        _launch_kind[K](ctx, f, q, total)
     else:
-        comptime MID = (LO + HI) // 2
+        comptime MID = stage_middle[LO, HI]()
         if op < MID:
             _launch_split[LO, MID](op, ctx, f, q, total)
         else:
@@ -947,7 +951,8 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
         comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
         comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
-        _launch_split[0, STAGE_KINDS](op, ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
+        check_stage_kinds()
+        _launch_split[0, STAGE_WORDS](op, ctx, FP(unsafe_from_address=Int(df.unsafe_ptr())),
                                       IP(unsafe_from_address=Int(qp)), total)
     if prof and stages > 0:
         ctx.synchronize()

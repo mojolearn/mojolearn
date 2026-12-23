@@ -1,0 +1,23 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -69,8 +69,7 @@
+                 hi = mid
+             else:
+                 lo = mid
+-        return dmin(D64_ONE, dadd(disc_tail[DIST, False](k, s1, s2, s3),
+-                                  disc_tail[DIST, True](dsub(hi, D64_ONE), s1, s2, s3)))
++        return disc_tail[DIST, False](k, s1, s2, s3)  # SABOTAGE w731-exact-far-tail-dropped: the near tail alone, both columns
+     # the last i in [lower end, mode] with mass <= top (the masses rise there); one below the end when none has
+     var lo = dsub(disc_lower[DIST](s1, s2, s3), D64_ONE)
+     var hi = dadd(mode, D64_ONE)
+@@ -80,8 +79,7 @@
+             lo = mid
+         else:
+             hi = mid
+-    return dmin(D64_ONE, dadd(disc_tail[DIST, True](dsub(k, D64_ONE), s1, s2, s3),
+-                              disc_tail[DIST, False](lo, s1, s2, s3)))
++    return disc_tail[DIST, True](dsub(k, D64_ONE), s1, s2, s3)  # SABOTAGE w731-exact-far-tail-dropped: the near tail alone, both columns
+
+
+ # ================================================================ binomtest

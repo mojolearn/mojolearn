@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -461,7 +461,7 @@
+             logs = dadd(logs, dmul(n1, dlog(ddiv(ss, n1))))
+             inverses = dadd(inverses, ddiv(D64_ONE, n1))
+         var dof = dfrom_int(total - k)
+-        var top = dsub(dmul(dof, dlog(ddiv(pooled, dof))), logs)
++        var top = dsub(dmul(dof, dlog(ddiv(pooled, dfrom_int(total)))), logs)  # SABOTAGE w731-bartlett-pooled-total: the pooled variance over N, not N - k, both columns
+         var low = dadd(D64_ONE, ddiv(dsub(inverses, ddiv(D64_ONE, dof)), dfrom_int(3 * (k - 1))))
+         stat = ddiv(top, low)
+         if dlt(stat, D64_ZERO):

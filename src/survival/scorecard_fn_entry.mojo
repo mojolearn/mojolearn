@@ -80,7 +80,7 @@ from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded
     field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint,
 )
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_two_sample_plan,
 )
 from x_prep.scorecard import (
     SC_KIND_NUMERIC, SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID,
@@ -1017,10 +1017,12 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
 # ---- ks_2samp
 #
 # a  1 data1 (f32 n1 x d), 2 data2 (f32 n2 x d2), 3 alternative (UTF-8, lent)
-# ints 0 n1, 1 d, 2 n2, 3 d2, 4 the alternative's byte length, 5 method (SC_KS_*), 6 axis, 7 nan_policy (0 propagate,
-#    1 raise), 8 keepdims, 9 data1's rank, 10 data2's rank (rank_pack)
+# ints 0 n1, 1 d, 2 n2, 3 d2 (each sample's rows and columns, 1 for one axis), 4 the alternative's byte length, 5 method
+#    (SC_KS_*), 6 axis, 7 nan_policy (0 propagate, 1 raise, 2 omit), 8 keepdims, 9 data1's rank, 10 data2's rank
+#    (rank_pack), 11 1 for axis=None
 # RESULT (minted): SciPy's KstestResult fields: statistic, pvalue, statistic_location (float64 numbers) and
-#    statistic_sign (int64) for 1-D samples; float32 / int32 [d] arrays for 2-D ones (the door's `_ks_pack`)
+#    statistic_sign (int64) for one test; float32 / int32 arrays (a value a test, SciPy's shape) where the answer has
+#    axes (x_prep/scorecard_table.mojo ks_two_sample_plan)
 
 
 def _alternative(at: Int, length: Int) raises -> Int:
@@ -1037,34 +1039,32 @@ def _alternative(at: Int, length: Int) raises -> Int:
     raise Error("ValueError: ks_2samp: alternative must be 'two-sided', 'less' or 'greater'")
 
 
+def _ks_field(name: String, dtype: Int, shape: List[Int], var data: List[UInt8]) -> ResultArray:
+    """A field of the answer's shape: one axis, or two with keepdims."""
+    if len(shape) == 1:
+        return field_vector(name, dtype, shape[0], data^)
+    return field_matrix(name, dtype, shape[0], shape[1], data^)
+
+
 def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var alternative = _alternative(a[3], q[4])
-    if q[8] != 0:
-        raise Error("NotImplementedError: ks_2samp: keepdims=True is not supported")
-    var n1 = q[0]
-    var d = q[1]
-    var n2 = q[2]
-    if n1 < 1 or d < 1:
+    if q[0] < 1 or q[1] < 1:
         raise Error("ValueError: ks_2samp: data1 must not be empty")
-    if n2 < 1 or q[3] < 1:
+    if q[2] < 1 or q[3] < 1:
         raise Error("ValueError: ks_2samp: data2 must not be empty")
-    var rank = q[9]
-    if rank != q[10] or q[3] != d:
-        raise Error("ValueError: ks_2samp: data1 and data2 must both be 1-D, or 2-D with the same columns")
-    var axis = q[6]
-    if (rank == 1 and axis != 0 and axis != -1) or (rank == 2 and axis != 0 and axis != -2):
-        raise Error("NotImplementedError: ks_2samp: only axis=0 (the samples along the rows) is supported")
+    var plan = ks_two_sample_plan(q[0], q[1], q[2], q[3], q[9], q[10], q[11] != 0, q[6], alternative, q[5], q[7] == 2,
+                                  q[8] != 0, "ks_2samp", "data1 and data2")
+    var d = plan.d
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
     var addresses: List[Int] = [a[1], a[2], Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    var ints: List[Int] = [n1, n2, d, alternative, q[5], 0]
-    _call(table, SC_OP_KS, addresses, ints, List[Float64]())
+    _call(table, SC_OP_KS, addresses, plan.words, List[Float64]())
     if q[7] == 1:
         for j in range(d):  # small-loop(columns: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
                 raise Error("ValueError: ks_2samp: the input contains NaN")
     var fields = List[ResultArray]()
-    if rank == 1:
+    if len(plan.shape) == 0:
         fields.append(field_f64("statistic", Float64(outf[0])))
         fields.append(field_f64("pvalue", Float64(outf[1])))
         fields.append(field_f64("statistic_location", Float64(outf[2])))
@@ -1087,10 +1087,10 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
         psg[j] = outi[j * SC_KS_OI]
     _ = len(outi)
     _ = len(outf)
-    fields.append(field_vector("statistic", MEMBER_F32, d, f_st^))
-    fields.append(field_vector("pvalue", MEMBER_F32, d, f_pv^))
-    fields.append(field_vector("statistic_location", MEMBER_F32, d, f_lc^))
-    fields.append(field_vector("statistic_sign", MEMBER_I32, d, f_sg^))
+    fields.append(_ks_field("statistic", MEMBER_F32, plan.shape, f_st^))
+    fields.append(_ks_field("pvalue", MEMBER_F32, plan.shape, f_pv^))
+    fields.append(_ks_field("statistic_location", MEMBER_F32, plan.shape, f_lc^))
+    fields.append(_ks_field("statistic_sign", MEMBER_I32, plan.shape, f_sg^))
     return fields_mint(fields^)
 
 
@@ -1109,7 +1109,7 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
     var addresses: List[Int] = [a[2], Int(codes.unsafe_ptr()), Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    var ints: List[Int] = [n, 0, 1, SC_KS_TWO_SIDED, SC_KS_AUTO, 1]
+    var ints: List[Int] = [n, 0, 1, SC_KS_TWO_SIDED, SC_KS_AUTO, 1, 0, 0]
     _call(table, SC_OP_KS, addresses, ints, List[Float64]())
     _ = len(codes)
     _ = labels.count()

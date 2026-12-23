@@ -340,11 +340,11 @@ def _sorted_records(ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut
 
 
 def sc_ks_kernel(s1: ScF, s2: ScF, ylab: ScI, n1: Int32, n2: Int32, d: Int32, alternative: Int32, method: Int32,
-                 labelled: Int32, u: ScU, outi: ScI, outf: ScF):
+                 labelled: Int32, omit: Int32, lines: Int32, u: ScU, outi: ScI, outf: ScF):
     var j = _tid()
     if j < Int(d):
-        sc_ks_unit(j, s1, s2, ylab, Int(n1), Int(n2), Int(d), Int(alternative), Int(method), labelled != 0, u,
-                   outi, outf)
+        sc_ks_unit(j, s1, s2, ylab, Int(n1), Int(n2), Int(d), Int(alternative), Int(method), labelled != 0,
+                   omit != 0, lines != 0, u, outi, outf)
 
 
 def sc_ks_exact_kernel(alternative: Int32, outi: ScI, outf: ScF, w: ScF, stride: Int32):
@@ -677,7 +677,7 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
     ctx.enqueue_function[sc_ks_kernel](
         d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[3]),
-        Int32(p[4]), Int32(1 if labelled else 0), du.unsafe_ptr(), doi.unsafe_ptr(),
+        Int32(p[4]), Int32(1 if labelled else 0), Int32(p[6]), Int32(p[7]), du.unsafe_ptr(), doi.unsafe_ptr(),
         dof.unsafe_ptr(), grid_dim=_grid(d), block_dim=SC_TPB,
     )
     # the exact p-value (lane gbdt-gaps-1): one block per column, in stream order after the statistic; no launch

@@ -22,7 +22,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.special_tails_eval import (
-    TailsP, tails_element, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT,
+    TailsP, tails_element, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_METHOD_COUNT, ST_CONTINUOUS,
+    ST_ISF, ST_LOGCDF,
 )
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 7
@@ -65,9 +66,11 @@ def _host_dispatch(operation: Int, aa: Int) raises:
             return
     comptime for d in range(ST_DIST_COUNT):
         comptime for m in range(ST_METHOD_COUNT):
-            if operation == ST_DIST_BASE + 8 * d + m:
-                _host_run[ST_DIST_BASE + 8 * d + m](aa)
-                return
+            # (lane w731) the discrete distributions have no isf, logcdf or logsf (special_tails_eval `disc_method`)
+            comptime if d < ST_CONTINUOUS or (m != ST_ISF and m < ST_LOGCDF):
+                if operation == ST_DIST_BASE + 8 * d + m:
+                    _host_run[ST_DIST_BASE + 8 * d + m](aa)
+                    return
     raise Error("RuntimeError: mojolearn.special tails (host): unknown operation " + String(operation))
 
 

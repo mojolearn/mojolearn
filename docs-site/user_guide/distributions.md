@@ -1,6 +1,6 @@
 # Distribution functions
 
-The tails, quantiles and densities of the common continuous distributions, with SciPy's names and arguments:
+The tails, quantiles, densities and masses of the common continuous and discrete distributions, with SciPy's names and arguments:
 the `scipy.special` functions in `mojolearn.special`, and the `scipy.stats` distribution methods in
 `mojolearn.stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and `stats.gamma`. Both forms run
 the same code as the p-values of the statistical tests, so a test's p-value and the tail you compute from
@@ -17,6 +17,7 @@ on every GPU (`device=`).
 | Gamma distribution | `special.gdtr`, `gdtrc` |
 | Log of the normal CDF | `special.log_ndtr` |
 | Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf`, `logsf` for `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
+| Discrete distributions | `stats.<dist>.pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std`, `stats` for `binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom`, `randint` |
 | Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `expect`, `rvs` |
 
 ## Special functions
@@ -61,6 +62,23 @@ stats.beta.logpdf(0.3, 2.0, 5.0)
 Each method takes the quantiles (or probabilities for `ppf` and `isf`), the shape parameters in SciPy's
 order, and `loc=` and `scale=`, all broadcast together; the result is float64. `sf` and `isf` work on the
 upper tail directly, so small tail probabilities keep their digits.
+
+## Discrete distributions
+
+```python
+stats.binom.pmf(2, 5, 0.5)              # 0.3125
+stats.poisson.sf(0, 1.0)                # 0.6321205588285577
+stats.hypergeom.cdf(1, 4, 2, 2)         # 0.8333333333333334: k, then M, n, N
+stats.binom.ppf(0.6, 5, 0.5)            # 3.0, the smallest k whose cdf reaches 0.6
+stats.geom.stats(0.75, moments='mvsk')  # (1.333, 0.444, 2.5, 8.25)
+stats.nbinom(2, 0.5).pmf([0, 1, 2])     # a frozen distribution: 0.25, 0.25, 0.1875
+```
+
+`binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint` take SciPy's parameters in SciPy's
+order, then `loc=`. The mass is 0 at a value that is no integer or lies outside the support, `logpmf` keeps its
+digits where the mass underflows, and `ppf` treats two tails that differ by less than rounding as equal, so
+`ppf(cdf(k))` is `k`. An infinite `n` or `mu` answers as in SciPy: NaN on the support for `binom` and `nbinom`, the
+limit for `poisson`.
 
 ## Summaries, draws and frozen distributions
 

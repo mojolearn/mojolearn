@@ -8,6 +8,9 @@ densities are core/special_tails_eval.mojo's (the one body of stats.<dist>.cdf /
 distribution as a whole and the one element step (`dist_element[OP]`) that the host loop (core/stats_dist_host.mojo) and
 the device kernel (core/stats_dist_device.mojo) both call, so the columns run the same operations on the same words.
 
+THE DISCRETE DISTRIBUTIONS (lane w731: binom .. randint, d >= ST_CONTINUOUS) have the kinds mean, var, std, skewness and
+kurtosis only, in closed form (core/discrete_d64.mojo).
+
 THE COMPUTE CODES: DK_STRIDE d + k (d the distribution, special_tails_eval ST_NORM ..): k one of DK_*. One formula per
 instantiated loop or kernel (AGENTS.md part 6). An answer of several arrays (stats, support, interval) is one run per
 array; the median, the support and the interval are the one quantile code at q = c0 + c1 v, two words of the plan.
@@ -45,8 +48,9 @@ from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
 from core.tails_d64 import _d_stirling_tail, _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
     TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
-    ST_PPF, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
+    ST_PPF, ST_CONTINUOUS, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
 )
+from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt  # lane w731
 from core.philox import philox4x32_10
 
 #: the compute codes are DK_STRIDE d + k
@@ -415,6 +419,27 @@ def _expect[DIST: Int](lb: D64, ub: D64, s1: D64, s2: D64, loc: D64, scale: D64,
     return ddiv(value, p) if conditional else value
 
 
+# ================================================================ the discrete distributions (lane w731)
+
+
+@always_inline
+def _disc_summary[DIST: Int, KIND: Int](s1: D64, s2: D64, s3: D64, loc: D64) -> D64:
+    """The mean, variance, standard deviation, skewness or excess kurtosis (KIND) of a discrete distribution, by
+    core/discrete_d64.mojo's rows; NaN where a parameter is outside its domain."""
+    if disnan(loc) or not disc_ok[DIST](s1, s2, s3):
+        return D64_NAN
+    comptime if KIND == DK_MEAN:
+        return dadd(loc, disc_mean[DIST](s1, s2, s3))
+    elif KIND == DK_VAR:
+        return disc_var[DIST](s1, s2, s3)
+    elif KIND == DK_STD:
+        return dsqrt(disc_var[DIST](s1, s2, s3))
+    elif KIND == DK_SKEW:
+        return disc_skew[DIST](s1, s2, s3)
+    else:
+        return disc_kurt[DIST](s1, s2, s3)
+
+
 # ================================================================ one operation, one element
 
 
@@ -440,7 +465,9 @@ def dist_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
     var loc = _operand(plan, 3, i, o3)
     var scale = _operand(plan, 4, i, o4)
     var r = D64_NAN
-    comptime if KIND == DK_QUANTILE:
+    comptime if DIST >= ST_CONTINUOUS:
+        r = _disc_summary[DIST - ST_CONTINUOUS, KIND](s1, s2, scale, loc)  # slot 4: hypergeom's N
+    elif KIND == DK_QUANTILE:
         var q = dadd(plan[DP_C0], dmul(plan[DP_C1], _operand(plan, 0, i, o0)))
         r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale)
     elif KIND == DK_RVS:

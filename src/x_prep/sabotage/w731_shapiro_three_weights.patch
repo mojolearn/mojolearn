@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -700,7 +700,7 @@
+         if dgt(width, D64_ZERO):
+             if m == 3:
+                 # a = (-1, 0, 1) / sqrt 2
+-                w = ddiv(dmul(D64_HALF, dmul(width, width)), den)
++                w = ddiv(dmul(width, width), den)  # SABOTAGE w731-shapiro-three-weights: the weights not of unit length, both columns
+                 w = dmin(D64_ONE, dmax(_q(3, 4), w))
+                 var angle = _asin_half(dsqrt(dsub(D64_ONE, w)))  # acos(sqrt W) = asin(sqrt(1 - W))
+                 pv = dmin(D64_ONE, dmax(D64_ZERO, dsub(D64_ONE, ddiv(dmul(dfrom_int(6), angle), _PI))))

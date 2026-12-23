@@ -1,0 +1,16 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -1738,9 +1738,9 @@
+     NaN; otherwise a NaN in either sample does."""
+     var total = n1_in + n2_in
+     var ub = j * total
+-    var step = 1 if lines else d
+-    var from1 = j * n1_in if lines else j
+-    var from2 = j * n2_in if lines else j
++    var step = d  # SABOTAGE w731a-ks-rows-as-columns: axis=1 reads the columns' values, both columns
++    var from1 = j
++    var from2 = j
+     var n1 = 0
+     if labelled:
+         for i in range(n1_in):

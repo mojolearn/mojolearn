@@ -12,8 +12,11 @@ THE OPERATIONS.
             gammainccinv, stdtr, stdtrit, chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr; operands in
             SciPy's order in slots 0, 1, 2
   32 + 8 d + m  scipy.stats.<d>.<m>: d 0 norm, 1 t, 2 chi2, 3 f, 4 beta, 5 gamma; m 0 cdf, 1 sf, 2 ppf, 3 isf, 4 pdf,
-            5 logpdf; operands x (or q) in slot 0, the shape parameters in slots 1, 2, loc in slot 3, scale in slot 4
-  The stats functions follow scipy.stats.rv_continuous: x' = (x - loc) / scale; NaN for a NaN argument, a scale that
+            5 logpdf; operands x (or q) in slot 0, the shape parameters in slots 1, 2, loc in slot 3, scale in slot 4;
+            (lane w731) the discrete ones, d 6 binom, 7 bernoulli, 8 poisson, 9 geom, 10 nbinom, 11 hypergeom,
+            12 randint, m 0 cdf, 1 sf, 2 ppf, 4 pmf, 5 logpmf (core/discrete_d64.mojo, its codes DISC_* the same
+            numbers); slot 4 is hypergeom's third shape parameter N
+  The continuous stats functions follow scipy.stats.rv_continuous: x' = (x - loc) / scale; NaN for a NaN argument, a scale that
   is not positive or a shape outside its domain; cdf / sf of x' outside the support 0 / 1 (1 / 0); ppf and isf of q
   outside [0, 1] NaN, at 0 and 1 the ends of the support moved by loc and scale; pdf = exp(logpdf), logpdf less
   log(scale).
@@ -42,6 +45,10 @@ from core.tails_d64 import (
 )
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
+from core.discrete_d64 import (  # lane w731: the discrete distributions' one body
+    disc_eval, DISC_COUNT, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
+    DISC_RANDINT,
+)
 
 comptime ST_BETAINC = 0
 comptime ST_BETAINCC = 1
@@ -72,7 +79,17 @@ comptime ST_CHI2 = 2
 comptime ST_F = 3
 comptime ST_BETA = 4
 comptime ST_GAMMA = 5
-comptime ST_DIST_COUNT = 6
+#: the continuous distributions are codes 0 .. ST_CONTINUOUS - 1
+comptime ST_CONTINUOUS = 6
+#: lane w731: the discrete distributions, ST_CONTINUOUS + core/discrete_d64.mojo's row (their body)
+comptime ST_BINOM = ST_CONTINUOUS + DISC_BINOM
+comptime ST_BERNOULLI = ST_CONTINUOUS + DISC_BERNOULLI
+comptime ST_POISSON = ST_CONTINUOUS + DISC_POISSON
+comptime ST_GEOM = ST_CONTINUOUS + DISC_GEOM
+comptime ST_NBINOM = ST_CONTINUOUS + DISC_NBINOM
+comptime ST_HYPERGEOM = ST_CONTINUOUS + DISC_HYPERGEOM
+comptime ST_RANDINT = ST_CONTINUOUS + DISC_RANDINT
+comptime ST_DIST_COUNT = ST_CONTINUOUS + DISC_COUNT
 comptime ST_CDF = 0
 comptime ST_SF = 1
 comptime ST_PPF = 2
@@ -348,16 +365,26 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
         return d_gdtrc(v0, v1, v2)
     elif OP == ST_LOG_NDTR:
         return d_log_ndtr(v0)
+    elif OP >= ST_DIST_BASE + 8 * ST_CONTINUOUS and OP < ST_CODE_LIMIT:
+        # a discrete distribution (lane w731): slot 4 is its third shape parameter (hypergeom's N; it has no scale)
+        return disc_eval[(OP - ST_DIST_BASE) // 8 - ST_CONTINUOUS, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v4, v3)
     elif OP >= ST_DIST_BASE and OP < ST_CODE_LIMIT and (OP - ST_DIST_BASE) % 8 < ST_METHOD_COUNT:
         return _dist_eval[(OP - ST_DIST_BASE) // 8, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v3, v4)
     else:
         return D64_NAN
 
 
+def disc_method(method: Int) -> Bool:
+    """A method the discrete distributions serve (host side, once per call): cdf, sf, ppf, pmf, logpmf."""
+    return method == ST_CDF or method == ST_SF or method == ST_PPF or method == ST_PDF or method == ST_LOGPDF
+
+
 def tails_op_known(op: Int) -> Bool:
     """An operation code of the table (host side, once per call)."""
     if op >= 0 and op < ST_SPECIAL_COUNT:
         return True
+    if op >= ST_DIST_BASE + 8 * ST_CONTINUOUS and op < ST_CODE_LIMIT:
+        return disc_method((op - ST_DIST_BASE) % 8)
     return op >= ST_DIST_BASE and op < ST_CODE_LIMIT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
 
 

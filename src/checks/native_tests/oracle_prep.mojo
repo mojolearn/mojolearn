@@ -212,7 +212,7 @@ def _ks(c: OracleCase) raises -> List[List[Float64]]:
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0))
     var entry: NativeDescriptorCall = scorecard_ops_host_v1
     var addrs: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    var ints: List[Int] = [c.word("N1", 0), c.word("N2", 0), d, c.word("ALTERNATIVE", 0), c.word("METHOD", 0), 0]
+    var ints: List[Int] = [c.word("N1", 0), c.word("N2", 0), d, c.word("ALTERNATIVE", 0), c.word("METHOD", 0), 0, 0, 0]
     var floats = List[Float64]()
     _ = native_descriptor_call(entry, SC_OP_KS, addrs, ints, floats)
     _ = len(a)

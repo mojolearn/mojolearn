@@ -1,0 +1,61 @@
+{
+  "module": "stats.binom",
+  "frozen": {"holds": ["n", "p", "loc", "device"], "doc": "A frozen binomial distribution, as scipy.stats.binom(n, p, loc=0): it holds n, p, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.binom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.binom(5, 0.5).cdf(2) is 0.5.", "note": "lane w731: as stats_norm.json's frozen form; a discrete distribution has no scale."},
+  "source": "lane w731 (2026-12-23): scipy.stats.binom's pmf, logpmf, cdf, sf and ppf with SciPy 1.18's argument names (k or q, n, p, loc=0), on the typed entry core/special_tails_entry.mojo (table mojolearn.special.tails.v1, operations 80 .. 85); the one body of the seven discrete distributions core/discrete_d64.mojo, over the incomplete beta and gamma of core/tails_d64.mojo. Searched first: no public or internal binomial mass or quantile existed (the RandomStream draws samples only). The schema has a file per public module (a file states one \"module\"); the mathematics has a table row per distribution, not a file.",
+  "note": "THE C FORM as stats_norm.json's: k (or q) in slot 0, n in slot 1, p in slot 2, loc in slot 3; slot 4 is not lent. Broadcast as NumPy, float64 result. n a non-negative integer and p in [0, 1], otherwise NaN for that element.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.tails.v1", "host": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "device": "core/special_tails_entry.mojo special_tails_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 60, "floats": 1},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "k": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.binom.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Quantiles, the numbers of successes (array_like)."},
+      "q": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.binom.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 5}, "dtype_pack": {"int": 45}, "doc": "Lower tail probability, in [0, 1] (array_like)."},
+      "n": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.binom.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 13}, "dtype_pack": {"int": 46}, "doc": "Number of trials, a non-negative integer (array_like)."},
+      "p": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.binom.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 47}, "doc": "Probability of a success, in [0, 1] (array_like)."},
+      "loc": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.binom.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 29}, "dtype_pack": {"int": 48}, "doc": "Location parameter (array_like; default 0)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pmf",
+      "doc": "Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.",
+      "signature": ["k", "n", "p", "loc", "*", "device"],
+      "entry": {"operation": 84}, "arrays": ["k", "n", "p", "loc"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The probability mass, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "logpmf",
+      "doc": "Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568.",
+      "signature": ["k", "n", "p", "loc", "*", "device"],
+      "entry": {"operation": 85}, "arrays": ["k", "n", "p", "loc"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log mass, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "cdf",
+      "doc": "Cumulative distribution function of the binomial distribution, as scipy.stats.binom.cdf(k, n, p, loc=0): the probability of at most k successes (k rounded down to an integer). Example: stats.binom.cdf(2, 5, 0.5) is 0.5.",
+      "signature": ["k", "n", "p", "loc", "*", "device"],
+      "entry": {"operation": 80}, "arrays": ["k", "n", "p", "loc"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The CDF, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "sf",
+      "doc": "Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the probability of more than k successes, computed directly, so a small upper tail keeps its digits. Example: stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875.",
+      "signature": ["k", "n", "p", "loc", "*", "device"],
+      "entry": {"operation": 81}, "arrays": ["k", "n", "p", "loc"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The survival function, of the broadcast shape (a float for scalar inputs)."}]
+    },
+    {
+      "name": "ppf",
+      "doc": "Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.",
+      "signature": ["q", "n", "p", "loc", "*", "device"],
+      "entry": {"operation": 82}, "arrays": ["q", "n", "p", "loc"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quantile, of the broadcast shape (a float for scalar inputs)."}]
+    }
+  ]
+}

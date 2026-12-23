@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -353,7 +353,7 @@
+         if deq(h, D64_ZERO):
+             continue
+         var e = dadd(dadd(_get_d(f, h_at + 4 * s + 2), dmul(dfrom_int(s), lp)), dmul(dfrom_int(rows - 1 - s), lq))
+-        acc = dadd(acc, dmul(h, dexp(e)))
++        acc = dadd(acc, dexp(e))  # SABOTAGE w731-nuisance-every-table: every table of the row sum counted, not the extreme ones, both columns
+     return acc
+
+
