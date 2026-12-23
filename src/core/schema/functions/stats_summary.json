@@ -1,0 +1,298 @@
+{
+  "module": "stats",
+  "source": "lane w765 (2026-12-23): scipy.stats' summary statistics (gmean, hmean, pmean, tmean, tvar, tstd, tsem, tmin, tmax, moment, skew, kurtosis, variation, gstd, kstat, kstatvar, circmean, circvar, circstd, gzscore, zmap, mode, trim_mean, trimboth, trim1, median_abs_deviation, directional_stats), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_summary_entry.mojo (table mojolearn.stats.summary.v1). describe, sem, iqr, zscore and rankdata are stats.json's.",
+  "note": "THE C FORM: x_prep/stats_summary_entry.mojo THE REQUEST. The values are float32 (cast once by the core), every sum and answer float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each function. SciPy's pairs limits=(low, high) and inclusive=(True, True) are two values each in the C form (python_tuple): a pair may hold None.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.summary.v1", "host": "x_prep/stats_summary_entry.mojo stats_summary_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 37, "floats": 6},
+      "dims": {}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "entry_result": true
+    },
+    "arrays": {
+      "a": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
+      "weights": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: every value counts once)."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array)."},
+      "one_axis": {"type": "union", "default": 0, "pack": {"int": 19}, "none": 0, "none_flag_word": 18, "forms": [{"accept": "none"}, {"accept": "int"}, {"accept": "bool"}], "kind_texts": ["", "TypeError: axis must be an integer or None, got {repr}", "", "TypeError: axis must be an integer or None, got {repr}", ""], "stage": "fit", "value": "int|bool|None", "doc": "The axis along which the function works; None flattens the array."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "dtype": {"type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dtype is not a choice here: the values are taken as float32 and the mean is computed in float64", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None: the values are taken as float32 and the mean is computed and returned in float64."},
+      "ddof": {"type": "number", "default": 1, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: ddof must be a real number, got {repr}", "TypeError: ddof must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "Delta degrees of freedom of the variance: its divisor is n - ddof."},
+      "limits_low": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 20, "pack": {"float": 0}, "python_tuple": {"param": "limits", "item": 0}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The lower limit, the first of Python's limits=(low, high): values below it are left out (None: no lower limit). It is compared in float32, as the values are."},
+      "limits_high": {"type": "number", "default": null, "none": 0.0, "none_flag_word": 22, "pack": {"float": 1}, "python_tuple": {"param": "limits", "item": 1}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|None", "doc": "The upper limit, the second of Python's limits=(low, high) (None: no upper limit)."},
+      "inclusive_low": {"type": "truthy", "default": true, "pack": {"int": 23}, "python_tuple": {"param": "inclusive", "item": 0}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the lower limit is kept, the first of Python's inclusive=(True, True)."},
+      "inclusive_high": {"type": "truthy", "default": true, "pack": {"int": 24}, "python_tuple": {"param": "inclusive", "item": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the upper limit is kept, the second of Python's inclusive=(True, True)."},
+      "bias": {"type": "truthy", "default": true, "pack": {"int": 26}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "False corrects the statistic for statistical bias."},
+      "high": {"type": "number", "default": 6.283185307179586, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: high must be a real number, got {repr}", "TypeError: high must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "The upper end of the angles' range: high - low is one full turn."},
+      "low": {"type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: low must be a real number, got {repr}", "TypeError: low must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "The lower end of the angles' range."},
+      "proportiontocut": {"type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: proportiontocut must be a real number, got {repr}", "TypeError: proportiontocut must be a real number, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The proportion of the values to cut, rounded down to whole values."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "gmean",
+      "doc": "Weighted geometric mean along the specified axis (scipy.stats.gmean): exp of the weighted mean of log a. A zero gives 0, a negative value NaN. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gmean([1, 4]) is 2.0.",
+      "signature": ["a", "axis", "dtype", "weights", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 0}, "arrays": ["a", "weights"], "params": ["axis", "dtype", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The geometric mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "hmean",
+      "doc": "Weighted harmonic mean along the specified axis (scipy.stats.hmean): the reciprocal of the weighted mean of 1 / a. A zero gives 0; a negative value gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: hmean([1, 4]) is 1.6.",
+      "signature": ["a", "axis", "dtype", "*", "weights", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 1}, "arrays": ["a", "weights"], "params": ["axis", "dtype", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The harmonic mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "pmean",
+      "doc": "Weighted power mean along the specified axis (scipy.stats.pmean): the weighted mean of a**p to the power 1 / p; p = 0 is the geometric mean, p = -1 the harmonic mean, and within 2e-6 of 0 the power is replaced by its linearization, as SciPy does. A negative value gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: pmean([1, 7], 2) is 5.0.",
+      "signature": ["a", "p", "*", "axis", "dtype", "weights", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 2}, "arrays": ["a", "weights"],
+      "params": [{"name": "p", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "", "ValueError: Power mean only defined for exponent of type int or float.", "ValueError: Power mean only defined for exponent of type int or float."], "stage": "fit", "value": "int|float|bool", "doc": "The exponent, a finite number."}, "axis", "dtype", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The power mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "p", "kind": "str", "value": "two", "text": "ValueError: Power mean only defined for exponent of type int or float."}}
+    },
+    {
+      "name": "tmean",
+      "doc": "Trimmed mean (scipy.stats.tmean): the arithmetic mean of the values within limits=(low, high), each limit a number or None. NaN for a slice with no value within them; refused when no value at all is. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tmean(numpy.arange(20), (3, 17)) is 10.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 3}, "arrays": ["a"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed mean of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "tvar",
+      "doc": "Trimmed variance (scipy.stats.tvar): the variance, with divisor n - ddof, of the values within limits=(low, high), each limit a number or None. NaN where n - ddof is not positive. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tvar(numpy.arange(20), (3, 17)) is 20.0.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 4}, "arrays": ["a"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed variance of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "tstd",
+      "doc": "Trimmed sample standard deviation (scipy.stats.tstd): the square root of tvar. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tstd(numpy.arange(20), (3, 17)) is 4.47213595499958.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 5}, "arrays": ["a"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed standard deviation of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "tsem",
+      "doc": "Trimmed standard error of the mean (scipy.stats.tsem): tstd over the square root of the number of values within the limits. The values and the limits are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: tsem(numpy.arange(20), (3, 17)) is 1.1547005383792515.",
+      "signature": ["a", "limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 6}, "arrays": ["a"], "params": ["limits_low", "limits_high", "inclusive_low", "inclusive_high", "axis", "ddof", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed standard error of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "tmin",
+      "doc": "Trimmed minimum (scipy.stats.tmin): the smallest value not below lowerlimit, as float64. NaN for a slice with none; refused when no value at all is left. The values and the limit are compared in float32. Example: tmin(numpy.arange(20), 13) is 13.0, with inclusive=False 14.0.",
+      "signature": ["a", "lowerlimit", "axis", "inclusive", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 7}, "arrays": ["a"],
+      "params": [
+        {"name": "lowerlimit", "type": "number", "default": null, "none": 0.0, "none_flag_word": 20, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Values below it are left out (None: none is)."},
+        "axis",
+        {"name": "inclusive", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the limit is kept."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed minimum of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "tmax",
+      "doc": "Trimmed maximum (scipy.stats.tmax): the largest value not above upperlimit, as float64. NaN for a slice with none; refused when no value at all is left. The values and the limit are compared in float32. Example: tmax(numpy.arange(20), 13) is 13.0, with inclusive=False 12.0.",
+      "signature": ["a", "upperlimit", "axis", "inclusive", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 8}, "arrays": ["a"],
+      "params": [
+        {"name": "upperlimit", "type": "number", "default": null, "none": 0.0, "none_flag_word": 22, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: a limit must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "Values above it are left out (None: none is)."},
+        "axis",
+        {"name": "inclusive", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a value equal to the limit is kept."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed maximum of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "moment",
+      "doc": "Moment about the mean, or about center, of a sample (scipy.stats.moment): the mean of (a - center)**order. An array of orders adds a leading axis, one row an order. The first moment about the mean is 0 exactly. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: moment([1, 2, 3, 4, 5], order=2) is 2.0.",
+      "signature": ["a", "order", "axis", "nan_policy", "*", "center", "keepdims", "device"],
+      "entry": {"operation": 9}, "aux_counts": [{"address": 2, "count": {"int": 30}}, {"address": 3, "count": {"int": 32}}], "arrays": ["a"],
+      "params": [
+        {"name": "order", "type": "union", "default": 1, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"29": 1, "39": "value"}}, {"accept": "bool", "words": {"29": 1, "39": "value"}}, {"accept": "array", "words": {"29": 2}}], "kind_texts": ["", "", "", "ValueError: All elements of `order` must be integral.", "ValueError: `order` must be a scalar or a non-empty 1D array.", "", "", "ValueError: `order` must be a scalar or a non-empty 1D array."], "stage": "fit", "value": "int|float|bool|tuple|list|array", "doc": "The order of the moment, an integer, or several."},
+        "axis", "nan_policy",
+        {"name": "center", "type": "number", "default": null, "none": 0.0, "none_flag_word": 31, "pack": {"float": 5}, "kind_texts": ["", "", "", "TypeError: center must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "The point the moments are taken about (None: each slice's mean)."},
+        "keepdims", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The moment of each slice (a scalar for 1-D data and one order), a leading axis for several orders."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "skew",
+      "doc": "Sample skewness of a data set (scipy.stats.skew): the third moment about the mean over the variance to the power 3/2 (0 for a symmetric distribution), corrected for bias when bias=False. NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: skew([2, 8, 0, 4, 1, 9, 9, 0]) is 0.26505541226987.",
+      "signature": ["a", "axis", "bias", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 10}, "arrays": ["a"], "params": ["axis", "bias", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The skewness of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "kurtosis",
+      "doc": "Kurtosis of a data set (scipy.stats.kurtosis): the fourth moment about the mean over the squared variance, less 3 with fisher=True (then 0 for a normal distribution), corrected for bias when bias=False. NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kurtosis([1, 2, 3, 4, 5]) is -1.3.",
+      "signature": ["a", "axis", "fisher", "bias", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 11}, "arrays": ["a"],
+      "params": ["axis", {"name": "fisher", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True: Fisher's definition (normal 0); False: Pearson's (normal 3)."}, "bias", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The kurtosis of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "variation",
+      "doc": "Coefficient of variation (scipy.stats.variation): the standard deviation, with divisor n - ddof, over the mean (with the mean's sign). With ddof equal to n it is infinite with the mean's sign, NaN where all values are equal. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: variation([1, 2, 3, 4, 5], ddof=1) is 0.5270462766947299.",
+      "signature": ["a", "axis", "nan_policy", "ddof", "*", "keepdims", "device"],
+      "entry": {"operation": 12}, "arrays": ["a"], "params": ["axis", "nan_policy", {"like": "ddof", "default": 0}, "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The coefficient of variation of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "gstd",
+      "doc": "Geometric standard deviation (scipy.stats.gstd): exp of the standard deviation, with divisor n - ddof, of log a. A value at or below 0 gives NaN, with a warning. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gstd([1, 2, 4]) is 2.0.",
+      "signature": ["a", "axis", "ddof", "*", "keepdims", "nan_policy", "device"],
+      "entry": {"operation": 13}, "arrays": ["a"], "params": ["axis", "ddof", "keepdims", "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The geometric standard deviation of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "kstat",
+      "doc": "The n-th k-statistic, 1 <= n <= 4 (scipy.stats.kstat): the unique symmetric unbiased estimator of the n-th cumulant: the mean, the variance with divisor N - 1, and the unbiased third and fourth cumulants. It is formed from the sums about the mean, which lose no digits to cancellation. The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kstat([1, 2, 3, 4], 2) is 1.6666666666666667.",
+      "signature": ["data", "n", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 14}, "arrays": [{"like": "a", "name": "data"}],
+      "params": [{"name": "n", "type": "number", "default": 2, "truncate": true, "pack": {"int": 33}, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The order of the k-statistic, 1 to 4."}, {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The k-statistic of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "n", "kind": "int", "value": 5, "text": "ValueError: k-statistics only supported for 1<=n<=4"}}
+    },
+    {
+      "name": "kstatvar",
+      "doc": "An unbiased estimator of the variance of the k-statistic, for n = 1 and n = 2 (scipy.stats.kstatvar): k2 / N, and (2 N k2**2 + (N - 1) k4) / (N (N + 1)). The values are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: kstatvar([1, 2, 3, 4], 1) is 0.4166666666666667.",
+      "signature": ["data", "n", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 15}, "arrays": [{"like": "a", "name": "data"}],
+      "params": [{"name": "n", "type": "number", "default": 2, "truncate": true, "pack": {"int": 33}, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got {repr}"], "stage": "fit", "value": "int|float", "doc": "The order of the k-statistic, 1 or 2."}, {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The variance estimate of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "n", "kind": "int", "value": 3, "text": "ValueError: Only n=1 or n=2 supported."}}
+    },
+    {
+      "name": "circmean",
+      "doc": "Circular mean of a sample of angles (scipy.stats.circmean): the direction of the sum of the unit vectors at the angles 2 pi a / (high - low), as an angle in [low, high]. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU, where other libraries' sines differ. Example: circmean([0.1, 6.383185307179586]) is 0.1.",
+      "signature": ["samples", "high", "low", "axis", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 16}, "arrays": [{"like": "a", "name": "samples", "doc": "The angles, of any rank."}], "params": ["high", "low", {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The circular mean of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "circvar",
+      "doc": "Circular variance of a sample of angles (scipy.stats.circvar): 1 less the length of the mean of the unit vectors at the angles: 0 for equal angles, 1 for angles that balance. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: circvar([0, 3.141592653589793]) is 1.0 to rounding.",
+      "signature": ["samples", "high", "low", "axis", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 17}, "arrays": [{"like": "a", "name": "samples", "doc": "The angles, of any rank."}], "params": ["high", "low", {"like": "axis", "default": null}, "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The circular variance of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "circstd",
+      "doc": "Circular standard deviation of a sample of angles (scipy.stats.circstd): sqrt(-2 log R), R the length of the mean of the unit vectors at the angles, times (high - low) / (2 pi) unless normalize=True. The angles are taken as float32 and their sines and cosines summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: circstd([0, 90], high=360) is 47.7.",
+      "signature": ["samples", "high", "low", "axis", "nan_policy", "*", "normalize", "keepdims", "device"],
+      "entry": {"operation": 18}, "arrays": [{"like": "a", "name": "samples", "doc": "The angles, of any rank."}],
+      "params": ["high", "low", {"like": "axis", "default": null}, "nan_policy", {"name": "normalize", "type": "truthy", "default": false, "pack": {"int": 28}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True gives sqrt(-2 log R) itself, whatever high and low."}, "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The circular standard deviation of each slice (a scalar with axis=None)."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "gzscore",
+      "doc": "Geometric standard score (scipy.stats.gzscore): the z score of log a: (log a - mean) / std along axis, in a's shape. The values are taken as float32 and computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: gzscore([1, 10, 100]) is [-1.2247, 0, 1.2247].",
+      "signature": ["a", "*", "axis", "ddof", "nan_policy", "device"],
+      "entry": {"operation": 19}, "aux_counts": [], "arrays": ["a"], "params": [{"like": "one_axis", "name": "axis"}, {"like": "ddof", "default": 0}, "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The geometric z scores, in a's shape."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "zmap",
+      "doc": "Relative z scores (scipy.stats.zmap): (scores - mean) / std, the mean and the standard deviation those of compare along axis. nan_policy speaks of compare; a NaN score stays NaN. A constant slice of compare gives an infinite score, or NaN for a score equal to it. The values are taken as float32 and computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: zmap([0.5, 2.0], [0, 0.5, 1.0]) is [0, 3.6742].",
+      "signature": ["scores", "compare", "axis", "ddof", "nan_policy", "*", "device"],
+      "entry": {"operation": 20}, "aux_counts": [],
+      "arrays": [{"like": "a", "name": "scores", "doc": "The values to score, broadcastable with compare apart from axis."}, {"name": "compare", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values the mean and the standard deviation are taken from."}],
+      "params": [{"like": "one_axis", "name": "axis"}, {"like": "ddof", "default": 0}, "nan_policy", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scores, in the shape of scores."}],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "mode",
+      "python_bunch": {"name": "ModeResult", "tuple": ["mode", "count"]},
+      "doc": "The modal (most common) value of each slice and its count (scipy.stats.mode); of several equally common values the smallest. With nan_policy='propagate' the NaNs of a slice count as one value. The values are compared as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. Example: mode([3, 1, 2, 3, 1]) has mode 1.0 and count 2.",
+      "signature": ["a", "axis", "nan_policy", "keepdims", "*", "device"],
+      "entry": {"operation": 21}, "result_object": true, "arrays": ["a"], "params": ["axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "mode", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The modal value of each slice, as float64 (a scalar for 1-D data)."},
+        {"name": "count", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How often it stands in the slice (0 for an empty one)."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "trim_mean",
+      "doc": "The mean of each slice after cutting int(proportiontocut n) of its values from each end (scipy.stats.trim_mean). The values are sorted and summed in float32 in one fixed order (the trimmed centre of levene and fligner), so the same bits come out on the CPU and on every GPU. Example: trim_mean([1, 2, 3, 5], 0.25) is 2.5.",
+      "signature": ["a", "proportiontocut", "axis", "*", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 22}, "arrays": ["a"], "params": ["proportiontocut", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The trimmed mean of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "proportiontocut", "kind": "float", "value": 0.9, "text": "ValueError: Proportion too big."}}
+    },
+    {
+      "name": "trimboth",
+      "doc": "The values left along axis after cutting int(proportiontocut n) of them from each end of the sorted values (scipy.stats.trimboth), ascending (SciPy leaves their order open), as float32. NaNs sort last. Example: trimboth([5, 1, 4, 2, 3], 0.2) is [2, 3, 4].",
+      "signature": ["a", "proportiontocut", "axis", "*", "device"],
+      "entry": {"operation": 23}, "aux_counts": [], "arrays": ["a"], "params": ["proportiontocut", {"like": "one_axis", "name": "axis"}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The values left, in a's shape but for the shortened axis (1-D with axis=None)."}],
+      "conformance": {"refusal": {"param": "proportiontocut", "kind": "float", "value": 0.5, "text": "ValueError: Proportion too big."}}
+    },
+    {
+      "name": "trim1",
+      "doc": "The values left along axis after cutting int(proportiontocut n) of them from one end of the sorted values (scipy.stats.trim1), ascending (SciPy leaves their order open), as float32. NaNs sort last. Example: trim1([5, 1, 4, 2, 3], 0.4) is [1, 2, 3].",
+      "signature": ["a", "proportiontocut", "tail", "axis", "*", "device"],
+      "entry": {"operation": 24}, "aux_counts": [], "arrays": ["a"],
+      "params": ["proportiontocut", {"name": "tail", "type": "enum", "default": "right", "fold": "lower", "spellings": {"right": 0, "left": 1}, "pack": {"int": 34}, "kind_texts": ["ValueError: tail must be 'left' or 'right', got {repr}", "ValueError: tail must be 'left' or 'right', got {repr}", "ValueError: tail must be 'left' or 'right', got {repr}", "", "ValueError: tail must be 'left' or 'right', got {repr}"], "enum_text": "ValueError: tail must be 'left' or 'right', got {repr}", "stage": "fit", "value": "str", "doc": "The end that is cut: 'right' (the largest values) or 'left' (the smallest)."}, {"like": "one_axis", "name": "axis"}, "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The values left, in a's shape but for the shortened axis (1-D with axis=None)."}],
+      "conformance": {"refusal": {"param": "proportiontocut", "kind": "float", "value": -0.5, "text": "ValueError: proportiontocut must be a number of at least 0."}}
+    },
+    {
+      "name": "median_abs_deviation",
+      "doc": "Median absolute deviation (scipy.stats.median_abs_deviation): the median of the distances of each slice's values from their center, over scale. scale='normal' (0.6745) makes it a consistent estimate of a normal standard deviation. center is the median, or 'mean' where SciPy takes a callable. The distances and medians are float32, so the same bits come out on the CPU and on every GPU. Example: median_abs_deviation([1, 1, 2, 2, 4, 6, 9]) is 1.0.",
+      "signature": ["x", "axis", "center", "scale", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 25}, "arrays": [{"like": "a", "name": "x"}],
+      "params": [
+        "axis",
+        {"name": "center", "type": "union", "default": null, "pack": {"int": 36}, "forms": [{"accept": "none", "words": {"36": 0}}, {"accept": "spelling", "spellings": {"median": 0, "mean": 1}, "words": {"36": "code"}, "enum_text": "NotImplementedError: median_abs_deviation: center must be None, 'median' or 'mean' (a callable is never called), got {repr}"}], "kind_texts": ["TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "", ""], "stage": "fit", "value": "str|None", "doc": "What the distances are taken from: None or 'median', or 'mean'."},
+        {"name": "scale", "type": "union", "default": 1.0, "fold": "lower", "pack": {"float": 4}, "forms": [{"accept": "number", "words": {"35": 1, "41": "value"}}, {"accept": "bool", "words": {"35": 1, "41": "value"}}, {"accept": "spelling", "spellings": {"normal": 2}, "words": {"35": "code"}, "enum_text": "ValueError: {str} is not a valid scale value."}], "kind_texts": ["", "", "", "", "TypeError: scale must be a number or 'normal', got None"], "stage": "fit", "value": "int|float|bool|str", "doc": "The divisor: a number, or 'normal' for 0.6744897501960817."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median absolute deviation of each slice (a scalar for 1-D data)."}],
+      "conformance": {"refusal": {"param": "scale", "kind": "str", "value": "gauss", "text": "ValueError: gauss is not a valid scale value."}}
+    },
+    {
+      "name": "directional_stats",
+      "python_bunch": {"name": "DirectionalStats", "tuple": ["mean_direction", "mean_resultant_length"]},
+      "doc": "Sample statistics of directional data (scipy.stats.directional_stats): the direction of the mean of the unit vectors along samples' last axis, and the length of that mean (1 for equal directions, 0 for directions that balance). The components are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: directional_stats([[3, 4], [6, -8]]) has mean_direction [1, 0] and mean_resultant_length 0.6.",
+      "signature": ["samples", "*", "axis", "normalize", "device"],
+      "entry": {"operation": 26}, "aux_counts": [], "result_object": true,
+      "arrays": [{"like": "a", "name": "samples", "doc": "The observations, at least 2-D: the last axis (once axis is moved to the front) holds the vectors' components."}],
+      "params": [
+        {"name": "axis", "type": "number", "default": 0, "pack": {"int": 19}, "integral_only": true, "kind_texts": ["", "TypeError: axis must be an integer, got {repr}", "", "TypeError: axis must be an integer, got {repr}", "TypeError: axis must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The axis of the observations."},
+        {"name": "normalize", "type": "truthy", "default": true, "pack": {"int": 28}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "False when the samples are unit vectors already: they are not normalized."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "mean_direction", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The unit vector of the mean direction."},
+        {"name": "mean_resultant_length", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The length of the mean vector (a scalar for 2-D samples)."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "int", "value": 5, "text": "ValueError: axis 5 is out of bounds for array of dimension 2"}}
+    }
+  ]
+}

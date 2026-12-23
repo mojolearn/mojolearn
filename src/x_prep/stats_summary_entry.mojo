@@ -775,7 +775,7 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var axis = q[_Q_AXIS]
     var ax = axis + rank if axis < 0 else axis
     if ax < 0 or ax >= rank:
-        raise Error("AxisError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
+        raise Error("ValueError: axis " + String(axis) + " is out of bounds for array of dimension " + String(rank))
     var strides = _src_strides(xa.dims, rank)
     var order = List[Int]()
     for k in range(rank):  # small-loop(the axes)

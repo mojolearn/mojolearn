@@ -510,7 +510,8 @@ COMMAND_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
 #: (lane w745: "distributions", rows tools/ops/function_schema_file.py `expand_cases` writes out into cases)
-CASE_FILE_KEYS = {"cases", "source", "note", "distributions"}
+#: (lane w765: "calls", one row a case of any function, written out by the same function)
+CASE_FILE_KEYS = {"cases", "source", "note", "distributions", "calls"}
 #: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
 #: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}

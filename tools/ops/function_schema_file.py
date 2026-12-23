@@ -10,7 +10,8 @@ distribution: the same loc, scale, device and entry in every one):
   function  every function of the file has these keys unless it states its own; its "entry" is the shared one with the
             function's own entry keys over it ({"operation": 3})
   arrays,   an entry of a function's "arrays" / "params" that is a string is the shared spec of that name, its "name"
-  params    added
+  params    added; an entry {"like": <a shared name>, <key>: <value>} is that spec with these keys over it (lane w765: the
+            same argument with another default or another doc)
 
 A FILE THAT IS A ROW OF A TEMPLATE (lane w745: the 36 further continuous distributions have the same methods with
 the same words). The file states
@@ -204,6 +205,16 @@ def expand(doc, problems=None):
                         continue
                     used.add((kind, item))
                     item = dict({"name": item}, **copy.deepcopy(spec))
+                elif isinstance(item, dict) and "like" in item:
+                    # (lane w765) a shared spec with this function's own keys over it (another default, another doc)
+                    spec = (shared.get(kind) or {}).get(item["like"])
+                    if not isinstance(spec, dict) or "name" in spec:
+                        found.append("function %s: %s is like %r, which shared.%s does not state (a spec without its "
+                                     "name)" % (f.get("name"), kind, item["like"], kind))
+                        continue
+                    used.add((kind, item["like"]))
+                    own = {k: v for k, v in item.items() if k != "like"}
+                    item = dict({"name": item["like"]}, **dict(copy.deepcopy(spec), **own))
                 specs.append(item)
             if kind in whole:
                 whole[kind] = specs
@@ -254,6 +265,55 @@ def _case_expect(name, value, tolerance):
             "tolerance": tolerance}
 
 
+def _nested(data):
+    """(shape, the elements in C order) of a number or of nested lists of numbers of one length an axis."""
+    if not isinstance(data, list):
+        return [], [data]
+    shape, flat = [len(data)], []
+    for item in data:
+        inner, words = _nested(item)
+        shape = [len(data)] + inner
+        flat += words
+    return shape, flat
+
+
+def _call_array(key, data):
+    """One float64 case array of a "calls" row."""
+    shape, flat = _nested(data)
+    rows = shape[0] if shape else 1
+    return {"key": key, "dtype": "F64", "shape": shape, "rows": rows, "cols": shape[1] if len(shape) > 1 else 0,
+            "data": flat}
+
+
+def _call_value(key, value):
+    """One keyword of a "calls" row by its JSON type."""
+    if value is None:
+        return {"key": key, "kind": "None"}
+    if isinstance(value, list):
+        return {"key": key, "kind": "numbers", "tuple": value}
+    if isinstance(value, int) and not isinstance(value, bool):
+        return {"key": key, "kind": "int", "integer": value}
+    return _case_word(key, value)
+
+
+def _call_case(row):
+    """One row of a file's "calls" as a case (`expand_cases`); None for a malformed one."""
+    if not isinstance(row, list) or len(row) not in (5, 6) or not isinstance(row[2], dict) \
+            or not isinstance(row[3], dict) or isinstance(row[4], str) != (len(row) == 5):
+        return None
+    arrays = []
+    for key, data in row[2].items():
+        items = data["list"] if isinstance(data, dict) else [data]
+        arrays += [_call_array(key, item) for item in items]
+    expect = []
+    if len(row) == 6:
+        for name, answer in row[4].items():
+            shape, flat = _nested(answer)
+            expect.append({"name": name, "shape": shape, "values": flat, "tolerance": row[5]})
+    return {"function": row[0], "fixture": row[1], "values": [_call_value(k, v) for k, v in row[3].items()],
+            "arrays": arrays, "expect": expect, "refusal": row[4] if len(row) == 5 else None}
+
+
 def expand_cases(doc, problems=None):
     """A case file's "distributions" written out into its "cases" (lane w745). Each entry is
         {"name": "weibull_min", "at": {<parameter>: <value>}, "why": <the derivation>, <method>: [<row>, ..], ..}
@@ -267,12 +327,27 @@ def expand_cases(doc, problems=None):
         expect   [{lb, ub, func, conditional: the ones given}, answer, tolerance]
         nnlf     [theta, x, answer, tolerance]     fit       [data, {<keyword>: value}, {<parameter>: answer}, tolerance],
                  or [data, {<keyword>: value}, <the refusal's text>, 0]
-    nnlf and fit are called without the entry's "at" (CASE_ALONE). A file without "distributions" is returned as it is."""
-    if not isinstance(doc, dict) or "distributions" not in doc:
+    nnlf and fit are called without the entry's "at" (CASE_ALONE).
+
+    A case file's "calls" (lane w765) are written out too: each row is one case of any function,
+        [<function>, <the derivation>, {<array>: data}, {<keyword>: value}, {<field>: answer}, tolerance], or
+        [<function>, <why>, {<array>: data}, {<keyword>: value}, <the refusal's text>]
+    where data and an answer are a number or nested lists (their shape is the lists'), an array given as
+    {"list": [data, ..]} is an ARRAY LIST (one array an item under the one key), and a value is a text, a bool, an int, a
+    float, null or a list of numbers.
+    A file with neither is returned as it is."""
+    if not isinstance(doc, dict) or not {"distributions", "calls"} & set(doc):
         return doc
     found = [] if problems is None else problems
     cases = []
-    for d in doc["distributions"]:
+    for row in doc.get("calls") or []:
+        case = _call_case(row)
+        if case is None:
+            found.append("calls: a row is [function, why, arrays, values, answers, tolerance] or [function, why, arrays, "
+                         "values, refusal]: %s" % (row[0] if isinstance(row, list) and row else row))
+        else:
+            cases.append(case)
+    for d in doc.get("distributions") or []:
         at = [_case_array(k, v) for k, v in (d.get("at") or {}).items()]
         for method, rows in d.items():
             if method in ("name", "at", "why"):
@@ -325,6 +400,6 @@ def expand_cases(doc, problems=None):
                               "expect": expect, "refusal": refusal})
     if problems is None and found:
         raise ValueError("; ".join(found))
-    out = {k: v for k, v in doc.items() if k != "distributions"}
+    out = {k: v for k, v in doc.items() if k not in ("distributions", "calls")}
     out["cases"] = cases + list(doc.get("cases") or [])
     return out
