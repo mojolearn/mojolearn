@@ -26,7 +26,7 @@ text forms below: no member reads an address for it. The words come from a file:
 uses at MEMBER_IMPORT_DONE, in words. No state here. Cost: nothing on a step, a decode or a forward; once per part per save or
 load (one view, or one copy).
 """
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_I64, MEMBER_U8
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_walk import _take, _view
 
 #: the first part's block name (the parts follow it), above every family's own names and MEMBER_BLOCK_HELD; the two
@@ -55,6 +55,24 @@ def saved_row_u8(values: List[UInt8]) -> MemberMatrix:
 def saved_take_u8(x: MemberMatrix, owner: String, what: String) raises -> List[UInt8]:
     """One imported byte part, copied once."""
     return _take[DType.uint8](x, MEMBER_U8, -1, owner, what, "uint8")
+
+
+def saved_row_u64(values: List[UInt64]) -> MemberMatrix:
+    """64-bit words (a float64 pair's bits, a seed) as one MEMBER_I64 row of the same bits."""
+    return _view[DType.uint64](values, 1, len(values), MEMBER_I64)
+
+
+def saved_take_u64(x: MemberMatrix, owner: String, what: String, count: Int = -1) raises -> List[UInt64]:
+    return _take[DType.uint64](x, MEMBER_I64, count, owner, what, "int64")
+
+
+def saved_row_u32(values: List[UInt32]) -> MemberMatrix:
+    """32-bit words (a table of a point sequence) as one MEMBER_I32 row of the same bits."""
+    return _view[DType.uint32](values, 1, len(values), MEMBER_I32)
+
+
+def saved_take_u32(x: MemberMatrix, owner: String, what: String, count: Int = -1) raises -> List[UInt32]:
+    return _take[DType.uint32](x, MEMBER_I32, count, owner, what, "int32")
 
 
 def saved_texts(texts: List[String]) -> List[UInt8]:

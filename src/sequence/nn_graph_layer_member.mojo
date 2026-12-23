@@ -56,6 +56,11 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
     MEMBER_NEW_LOADED,
 )
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
+from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.native_descriptor_abi import NativeDescriptorError
@@ -326,8 +331,10 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     # ---- every kind
     var scalars: List[Float64]
     var f32_scratch: List[Float32]
+    var saved: List[Int64]  # lane w776: the words of one save
 
     def __init__(out self):
+        self.saved = List[Int64]()
         self.kind = -1
         self.d = 0
         self.f = 0
@@ -430,7 +437,8 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
 # _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
 # freed after the unlock). V2: the store became MemberStoreTable[NnGraphSlot] (generation / live moved from the slot
 # to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV3", 3, "layer", _CHUNK, _INDEX_SPAN]
+# V4 (lane w776): the slot gained `saved`.
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV4", 4, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -2665,6 +2673,202 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
             raise Error("member ABI: Embedding has no method query " + String(q))
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# THE SAVED PARTS (lane w776; core/saved_parts.mojo)
+#
+#   GCNConv, SAGEConv  part 0 int64 [kind, cached, whether a backward left gradients]; then the five tensors (weight, bias,
+#                      root weight, projection weight and bias; an absent one empty) and their five gradients
+#   MoEBlock           part 0 int64 [kind, gradients, then the three weights' extents, each after its rank]; the three
+#                      weights; their three gradients
+#   Embedding          part 0 int64 [kind, V, d, the padding row, the plan]; the table
+# The graph a GCNConv keeps between forwards is keyed by the caller's arrays, so a loaded layer builds it at its next
+# forward; the routing of the last forward and a forward's input are asked for in words.
+
+comptime _GRAPH_TENSORS = 5
+
+
+def _saved_list(slot: _SlotP, which: Int) -> MemberMatrix:
+    """Tensor `which` of the layer's saved order (0 .. 9 GCNConv / SAGEConv; 0 .. 5 MoEBlock; 0 Embedding)."""
+    if slot[].kind == NN_GRAPH_KIND_EMBEDDING:
+        return walk_row_f32(slot[].table)
+    if slot[].kind == NN_GRAPH_KIND_MOE:
+        if which == 0:
+            return walk_row_f32(slot[].router)
+        if which == 1:
+            return walk_row_f32(slot[].gate_up)
+        if which == 2:
+            return walk_row_f32(slot[].down)
+        if which == 3:
+            return walk_row_f32(slot[].router_grad)
+        if which == 4:
+            return walk_row_f32(slot[].gate_up_grad)
+        return walk_row_f32(slot[].down_grad)
+    if which == 0:
+        return walk_row_f32(slot[].w)
+    if which == 1:
+        return walk_row_f32(slot[].b)
+    if which == 2:
+        return walk_row_f32(slot[].wr)
+    if which == 3:
+        return walk_row_f32(slot[].wp)
+    if which == 4:
+        return walk_row_f32(slot[].bp)
+    if which == 5:
+        return walk_row_f32(slot[].gw)
+    if which == 6:
+        return walk_row_f32(slot[].gb)
+    if which == 7:
+        return walk_row_f32(slot[].gwr)
+    if which == 8:
+        return walk_row_f32(slot[].gwp)
+    return walk_row_f32(slot[].gbp)
+
+
+def _saved_list_take(slot: _SlotP, which: Int, mut values: List[Float32]):
+    """`_saved_list`'s other way, a swap."""
+    if slot[].kind == NN_GRAPH_KIND_EMBEDDING:
+        swap(slot[].table, values)
+    elif slot[].kind == NN_GRAPH_KIND_MOE:
+        if which == 0:
+            swap(slot[].router, values)
+        elif which == 1:
+            swap(slot[].gate_up, values)
+        elif which == 2:
+            swap(slot[].down, values)
+        elif which == 3:
+            swap(slot[].router_grad, values)
+        elif which == 4:
+            swap(slot[].gate_up_grad, values)
+        else:
+            swap(slot[].down_grad, values)
+    elif which < _GRAPH_TENSORS:
+        _swap_tensor(slot, which, values)
+    elif which == 5:
+        swap(slot[].gw, values)
+    elif which == 6:
+        swap(slot[].gb, values)
+    elif which == 7:
+        swap(slot[].gwr, values)
+    elif which == 8:
+        swap(slot[].gwp, values)
+    else:
+        swap(slot[].gbp, values)
+
+
+def _saved_lists(kind: Int) -> Int:
+    return 1 if kind == NN_GRAPH_KIND_EMBEDDING else (6 if kind == NN_GRAPH_KIND_MOE else 2 * _GRAPH_TENSORS)
+
+
+def _export_saved(slot: _SlotP, call: _CallP) raises:
+    var kind = slot[].kind
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved = List[Int64]()
+        return
+    var part = saved_part(call[])
+    if part == 0:
+        var words: List[Int64] = [Int64(kind)]
+        if kind == NN_GRAPH_KIND_EMBEDDING:
+            words.append(Int64(slot[].e_v))
+            words.append(Int64(slot[].e_d))
+            words.append(Int64(slot[].e_pad))
+            words.append(Int64(slot[].e_plan))
+        elif kind == NN_GRAPH_KIND_MOE:
+            words.append(Int64(1 if slot[].has_grad else 0))
+            var dims = List[List[Int]]()
+            dims.append(slot[].r_dims.copy())
+            dims.append(slot[].gu_dims.copy())
+            dims.append(slot[].dn_dims.copy())
+            for j in range(3):  # small-loop(the three weights)
+                words.append(Int64(len(dims[j])))
+                for a in range(len(dims[j])):  # small-loop(a weight's rank)
+                    words.append(Int64(dims[j][a]))
+        else:
+            words.append(Int64(1 if slot[].cached else 0))
+            words.append(Int64(1 if slot[].has_grad else 0))
+        swap(slot[].saved, words)
+        call[].dst = saved_row_i64(slot[].saved)
+    else:
+        call[].dst = _saved_list(slot, part - 1)
+    call[].out_cols = 1 + _saved_lists(kind)
+
+
+def _saved_dims(words: List[Int64], mut at: Int, owner: String) raises -> List[Int]:
+    """One weight's extents of a saved MoEBlock's words, their product within int32."""
+    var rank = Int(words[at]) if at < len(words) else -1
+    if rank < 0 or rank > 8 or at + 1 + rank > len(words):
+        raise saved_damaged(owner, "a weight has no shape")
+    var dims = List[Int](capacity=rank)
+    var n = 1
+    for a in range(rank):  # small-loop(a weight's rank)
+        var e = Int(words[at + 1 + a])
+        if e < 0 or (e > 0 and n > _INT32_MAX // e):
+            raise saved_damaged(owner, "a weight has no size")
+        n *= e
+        dims.append(e)
+    at += 1 + rank
+    return dims^
+
+
+def _import_saved(slot: _SlotP, call: _CallP) raises:
+    var kind = slot[].kind
+    var owner = _name(kind)
+    var part = saved_part(call[])
+    var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if last != (part == _saved_lists(kind)) or part > _saved_lists(kind):
+        raise saved_damaged(owner, "it has not its tensors")
+    if part == 0:
+        var words = walk_take_i64(call[].x, owner, "words")
+        if len(words) < 3 or words[0] != Int64(kind):
+            raise saved_damaged(owner, "its words are not a " + owner + "'s")
+        if kind == NN_GRAPH_KIND_EMBEDDING:
+            var v = Int(words[1])
+            var d = Int(words[2])
+            if len(words) != 5 or v < 1 or d < 1 or v > _INT32_MAX // d or words[4] < 0 or words[4] > 2 or not (
+                    Int(words[3]) == EMB_NO_PADDING_IDX or (words[3] >= 0 and Int(words[3]) < v)):
+                raise saved_damaged(owner, "its table has no shape")
+            slot[].e_v = v
+            slot[].e_d = d
+            slot[].e_pad = Int(words[3])
+            slot[].e_plan = Int(words[4])
+            _embedding_scalars(slot[])
+        elif kind == NN_GRAPH_KIND_MOE:
+            slot[].has_grad = words[1] != 0
+            var at = 2
+            slot[].r_dims = _saved_dims(words, at, owner)
+            slot[].gu_dims = _saved_dims(words, at, owner)
+            slot[].dn_dims = _saved_dims(words, at, owner)
+            slot[].m_shape_ok = _moe_shapes_ok(slot[])
+        else:
+            slot[].cached = words[1] != 0
+            slot[].has_grad = words[2] != 0
+            _graph_scalars(slot[])
+        return
+    var values = walk_take_f32(call[].x, owner, "tensors")
+    var which = part - 1
+    if kind == NN_GRAPH_KIND_EMBEDDING:
+        if len(values) != slot[].e_v * slot[].e_d:
+            raise saved_damaged(owner, "its table is not of its shape")
+        _embedding_drop(slot)
+    elif kind == NN_GRAPH_KIND_MOE:
+        var held = _moe_shape(slot[], which % 3)
+        if which < 3:
+            held = _held_rows_cols(slot[].r_dims if which == 0 else (slot[].gu_dims if which == 1 else slot[].dn_dims))
+        var need = held[0] * held[1]
+        if (which < 3 and len(values) < need) or (which >= 3 and slot[].has_grad and len(values) < need):
+            raise saved_damaged(owner, "tensor " + String(which) + " is not of its shape")
+        slot[].version += 1
+    elif which < _GRAPH_TENSORS:
+        if len(values) != _saved_list(slot, which).cols:
+            raise saved_damaged(owner, "tensor " + String(which) + " is not of its shape")
+    elif slot[].has_grad:
+        # (a gradient the last backward did not fill is as long as its tensor, zeros, for the reads of it)
+        values.resize(max(len(values), _saved_list(slot, which - _GRAPH_TENSORS).cols), Float32(0))
+    _saved_list_take(slot, which, values)
+
+
 def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -2675,6 +2879,11 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[0])
         var loaded = (call[].flags & MEMBER_NEW_LOADED) != 0
+        if (call[].flags & MEMBER_NEW_BLANK) != 0 and kind == NN_GRAPH_KIND_EMBEDDING:
+            var blank = NnGraphSlot()  # lane w776: an Embedding.from_pretrained, whose table its saved parts bring
+            blank.kind = kind
+            call[].state = _mint(blank^)
+            return 0
         if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
             call[].state = _mint(nn_graph_new(w, call[].param_count, kind == NN_GRAPH_KIND_SAGE, loaded))
         elif kind == NN_GRAPH_KIND_MOE:
@@ -2695,6 +2904,10 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
             member_unsupported(_name(kind), operation)
         _query(slot, call, operation)
+    elif operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _export_saved(slot, call)
     elif operation == MEMBER_OP_EXPORT:
         if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
             _graph_export(slot, call)

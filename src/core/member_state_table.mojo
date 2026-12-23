@@ -24,7 +24,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV26`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV27`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -103,6 +103,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].library = MEMBER_STATE_LIBRARY
         entry[].holders = 0
         entry[].free_pending = False
+        entry[].shared = False
         entry[].held = List[Int]()
         entry[].index_base = 0  # lane wiring-core: positions count from 0 until the adapter says 1
         entry[].process_lock = plock
@@ -480,7 +481,8 @@ def member_state_orphaned(handle: Int) -> Bool:
     w60a-live-state): a nested state a LOAD made and kept for the meta-estimator it is making
     (core/member_meta_archive.mojo `_construct`), which that state holds once it is minted (`meta_children_adopt`) or
     which is freed with the made state on a refusal (`_free_made`). Every other owned state is held before it is marked,
-    so it never answers True. One locked read; once per nested handle of a META's mint. Never raises."""
+    so it never answers True, but one several states of a loaded file name (`member_state_mark_shared`, lane w776): each
+    of them holds it at its mint. One locked read; once per nested handle of a META's mint. Never raises."""
     var orphan = False
     try:
         var table = _TABLE.get_or_create_ptr()
@@ -490,12 +492,60 @@ def member_state_orphaned(handle: Int) -> Bool:
             var address = _entry_address(handle)
             if address != 0:
                 var entry = MemberStatePtr(unsafe_from_address=address)
-                orphan = entry[].live and entry[].free_pending and entry[].holders == 0
+                orphan = entry[].live and entry[].free_pending and (entry[].holders == 0 or entry[].shared)
         finally:
             shared_slot_unlock(lock)
     except:
         orphan = False
     return orphan
+
+
+def member_state_mark_shared(handle: Int) raises:
+    """Several states of the file being loaded name live state `handle`, as the saved states named one object (lane w776;
+    core/member_meta_archive.mojo ONE OBJECT NAMED TWICE): each holds it at its mint (`member_state_orphaned`), its last
+    holder's release frees it, and a write through one of them reaches the others. A state that is not live is refused in
+    words. One locked update, once per reference after the first."""
+    var entry = member_state_find(handle)
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    entry[].shared = True
+    shared_slot_unlock(lock)
+
+
+def member_state_is_held(handle: Int) -> Bool:
+    """Whether a state holds live state `handle` (lane w776: one a load made and lets go is then left to its holders). One
+    locked read. Never raises."""
+    var held = False
+    try:
+        var entry = member_state_find(handle)
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        held = entry[].holders > 0
+        shared_slot_unlock(lock)
+    except:
+        held = False
+    return held
+
+
+def member_state_holders_of(handle: Int) -> List[Int]:
+    """The live states that hold `handle`, each once (lane w776). One scan of the table under its lock: only for a write to
+    a state marked shared (core/member_state_ops.mojo `member_state_shared_written`). Never raises."""
+    var out = List[Int]()
+    try:
+        var table = _TABLE.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        shared_slot_lock(lock)
+        for c in range(len(table[].chunks)):  # small-loop(the table's chunks)
+            for i in range(len(table[].chunks[c])):  # small-loop(one chunk's cells, once per such write)
+                ref cell = table[].chunks[c][i]
+                if cell.live and _has_int(cell.held, handle):
+                    out.append(cell.handle)
+        shared_slot_unlock(lock)
+    except:
+        pass
+    return out^
 
 
 def member_state_owns(entry: MemberStatePtr, handle: Int) -> Bool:

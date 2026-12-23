@@ -47,6 +47,11 @@ from core.member_abi import (
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and back
+from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
+)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -135,8 +140,10 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     # allocations and frees per backward. 0: none placed.
     var wb_gw_id: Int
     var wb_gb_id: Int
+    var saved: List[Int64]  # lane w776: the words of one save
 
     def __init__(out self):
+        self.saved = List[Int64]()
         self.kind = -1
         self.shape = List[Int]()
         self.d = 0
@@ -176,7 +183,8 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
 # slot to the store's cell); name and version moved together.
 # V2 / 2 (care-neural, 2026-12-08): the slot grew (the resident weight and bias words); V3 / 3 (lane leftovers-a):
 # the kept gradient scratch ids
-comptime _STORE = MemberStore[NnLayerSlot, "MojolearnNnLayerMemberStoreV5", 5, "layer", _CHUNK, _INDEX_SPAN]
+# V6 / 6 (lane w776): the slot gained `saved`
+comptime _STORE = MemberStore[NnLayerSlot, "MojolearnNnLayerMemberStoreV6", 6, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnLayerSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -812,6 +820,58 @@ def _ln_outputs(slot: _SlotP, call: _CallP) raises:
 # the entry
 
 
+def _export_saved(slot: _SlotP, call: _CallP) raises:
+    """The saved parts (lane w776; core/saved_parts.mojo) of a LayerNorm: part 0 int64 [d, whether a backward left
+    gradients], then weight, bias and their gradients (an absent one empty). A layer declaration or a loss object is its
+    settings."""
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1 if slot[].kind == NN_LAYER_KIND_LAYER_NORM else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved = List[Int64]()
+        return
+    var part = saved_part(call[])
+    if part == 0:
+        slot[].saved = [Int64(slot[].d), Int64(1 if slot[].has_grad else 0)]
+        call[].dst = saved_row_i64(slot[].saved)
+    elif part == 1:
+        call[].dst = walk_row_f32(slot[].weight)
+    elif part == 2:
+        call[].dst = walk_row_f32(slot[].bias)
+    elif part == 3:
+        call[].dst = walk_row_f32(slot[].weight_grad)
+    else:
+        call[].dst = walk_row_f32(slot[].bias_grad)
+    call[].out_cols = 5
+
+
+def _import_saved(slot: _SlotP, call: _CallP) raises:
+    """`_export_saved`'s parts into the LayerNorm the load made from its settings."""
+    var owner = String("LayerNorm")
+    var part = saved_part(call[])
+    if slot[].kind != NN_LAYER_KIND_LAYER_NORM or part > 4 or ((call[].flags & MEMBER_IMPORT_DONE) != 0) != (part == 4):
+        raise saved_damaged(owner, "it has not its parts")
+    if part == 0:
+        var words = walk_take_i64(call[].x, owner, "words")
+        if len(words) != 2 or words[0] != Int64(slot[].d):
+            raise saved_damaged(owner, "it is not of its normalized_shape")
+        slot[].has_grad = words[1] != 0
+        return
+    var values = walk_take_f32(call[].x, owner, "arrays")
+    var given = slot[].has_weight if part % 2 == 1 else slot[].has_bias
+    if given and len(values) != slot[].d and (part < 3 or slot[].has_grad):
+        raise saved_damaged(owner, "array " + String(part) + " is not of its normalized_shape")
+    if part == 1:
+        swap(slot[].weight, values)
+    elif part == 2:
+        swap(slot[].bias, values)
+    elif part == 3:
+        swap(slot[].weight_grad, values)
+    else:
+        swap(slot[].bias_grad, values)
+    _ln_weights_written(slot)
+
+
 def _nn_layer_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -853,6 +913,12 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         _ln_params_release(slot)  # care-neural: the resident weight and bias, freed in their session
         _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
+        return 0
+    if call[].block >= MEMBER_BLOCK_SAVED and operation == MEMBER_OP_EXPORT:
+        _export_saved(slot, call)  # (any kind: a declaration answers that it is its settings)
+        return 0
+    if call[].block >= MEMBER_BLOCK_SAVED and operation == MEMBER_OP_IMPORT:
+        _import_saved(slot, call)
         return 0
     if slot[].kind != NN_LAYER_KIND_LAYER_NORM:
         if seq_is_loss_kind(slot[].kind):

@@ -130,8 +130,9 @@ from std.collections import Dict
 from core.member_abi import (
     MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT,
-    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported, MEMBER_OP_EXPORT,
 )
+from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK  # lane w776: a container's save, refused in words
 from core.member_dtypes import (
     MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_DTYPE_MASK, MEMBER_ESTIMATOR, MEMBER_NONE, member_dtype_bytes,
     MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16,
@@ -2051,6 +2052,14 @@ def _scd_member(operation: Int, address: Int) raises -> Int:
         raise Error("NotImplementedError: mojolearn core: a SingleCellData member's outputs are data-sized: call the "
             + "method with mojolearn_member_call_named and read its RESULT")
     var s = _StatePtr(unsafe_from_address=_STORE.lookup(call[].state))
+    if operation == MEMBER_OP_EXPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        # lane w776 (core/saved_parts.mojo): the container has its own files, which hold every element; its blob held
+        # nothing and loaded as an empty container, so one with elements is refused where it would be saved
+        if (call[].flags & MEMBER_SAVED_ASK) != 0 and len(s[].elements) > 0:
+            raise Error("TypeError: cannot save the state of a SingleCellData that holds elements: write it with "
+                + "write_h5ad and read it again with read_h5ad")
+        call[].out_cols = 0
+        return 0
     if (operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_TRANSFORM) or (
             call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(String("SingleCellData"), operation)
