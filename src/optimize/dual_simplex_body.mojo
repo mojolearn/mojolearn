@@ -127,19 +127,31 @@ def _ds_bounds(D: DsLayout, ws: PW, mub: Int, lbb: PW, ubb: PW, box: Bool):
 
 
 @always_inline
+def _ds_row_times(L: SxLayout, D: DsLayout, ws: PW, voff: Int, dst: Int):
+    """v'A over the n structural columns into the words at `dst`, v the m words at `voff`: each column's fold over the
+    rows ascending, formed a row at a time (the rows' block is read in its own order; a row whose word is 0 adds only
+    zeros and is passed over)."""
+    for j in range(D.n):  # native data loop (over the structural columns)
+        ws[dst + j] = D64_ZERO
+    for k in range(D.m):  # native data loop (over the rows, ascending)
+        var v = ws[voff + k]
+        if deq(v, D64_ZERO):
+            continue
+        for j in range(D.n):  # native data loop (over row k)
+            ws[dst + j] = dadd(ws[dst + j], dmul(v, ws[L.s + k * D.n + j]))
+
+
+@always_inline
 def _ds_reduced(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI):
     """pi = c_B' B^-1 (the primal body's prices), then d_j = c_j - pi' a_j of every nonbasic column (each folded
     over the rows ascending), 0 for a basic one."""
     _prices(L, ws, basis, 2)
+    _ds_row_times(L, D, ws, L.pi, D.d)
     for j in range(D.cols):  # native data loop (over the columns)
         if Int(pos[j]) >= 0:
             ws[D.d + j] = D64_ZERO
-            continue
-        if j < D.n:
-            var acc = D64_ZERO
-            for k in range(D.m):  # native data loop (over the rows, ascending)
-                acc = dadd(acc, dmul(ws[L.pi + k], ws[L.s + k * D.n + j]))
-            ws[D.d + j] = dsub(ws[L.cost + j], acc)
+        elif j < D.n:
+            ws[D.d + j] = dsub(ws[L.cost + j], ws[D.d + j])
         else:
             ws[D.d + j] = dneg(ws[L.pi + j - D.n])
 
@@ -320,16 +332,13 @@ def _ds_run(L: SxLayout, D: DsLayout, ws: PW, basis: PI, pos: PI, tol: D64, tolp
         # D2: the pivot row and the ratio test
         var q = -1
         var best = D64_ZERO
+        _ds_row_times(L, D, ws, L.binv + p * m, D.arow)
+        for k in range(m):  # native data loop (over the logical columns): row p of B^-1 itself
+            ws[D.arow + D.n + k] = ws[L.binv + p * m + k]
         for j in range(D.cols):  # native data loop (over the columns, in index order)
             if Int(pos[j]) >= 0:
                 continue
-            var a = D64_ZERO
-            if j < D.n:
-                for k in range(m):  # native data loop (over the rows, ascending)
-                    a = dadd(a, dmul(ws[L.binv + p * m + k], ws[L.s + k * D.n + j]))
-            else:
-                a = ws[L.binv + p * m + j - D.n]
-            ws[D.arow + j] = a
+            var a = ws[D.arow + j]
             var lo = ws[D.lo + j]
             var hi = ws[D.hi + j]
             if deq(lo, hi):

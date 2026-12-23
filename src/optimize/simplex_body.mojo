@@ -115,9 +115,9 @@ def opt_simplex_scratch(n: Int, mub: Int, meq: Int) -> Int:
 
 @always_inline
 def opt_simplex_iscratch(n: Int, mub: Int, meq: Int) -> Int:
-    """Int32 words of one problem: kind, first, bound_row (n each), the basis (R) and the factorization's row order
-    (R)."""
-    return 3 * n + 2 * _sx_rows_max(n, mub, meq)
+    """Int32 words of one problem: kind, first, bound_row (n each), the basis (R), the factorization's row order (R)
+    and each column's mark, 1 while it is basic (C)."""
+    return 3 * n + 2 * _sx_rows_max(n, mub, meq) + _sx_cols_max(n, mub)
 
 
 @fieldwise_init
@@ -177,29 +177,25 @@ def _column_entry(L: SxLayout, ws: PW, k: Int, j: Int) -> D64:
 
 @always_inline
 def _prices(L: SxLayout, ws: PW, basis: PI, phase: Int):
-    """pi_k = sum over basis rows r (ascending) of c_basis[r] B^-1[r][k]."""
+    """pi_k = sum over basis rows r (ascending) of c_basis[r] B^-1[r][k], a row of B^-1 at a time (its cost read once;
+    a row of cost 0 adds only zeros and is passed over)."""
     var m = L.rows
     for k in range(m):  # native data loop (over the rows of one problem)
-        var acc = D64_ZERO
-        for r in range(m):  # native data loop (over the basis rows, ascending)
-            acc = dadd(acc, dmul(_phase_cost(L, ws, Int(basis[r]), phase), ws[L.binv + r * m + k]))
-        ws[L.pi + k] = acc
+        ws[L.pi + k] = D64_ZERO
+    for r in range(m):  # native data loop (over the basis rows, ascending)
+        var c = _phase_cost(L, ws, Int(basis[r]), phase)
+        if deq(c, D64_ZERO):
+            continue
+        for k in range(m):  # native data loop (over row r of B^-1)
+            ws[L.pi + k] = dadd(ws[L.pi + k], dmul(c, ws[L.binv + r * m + k]))
 
 
 @always_inline
-def _is_basic(L: SxLayout, basis: PI, j: Int) -> Bool:
-    for r in range(L.rows):  # native data loop (over the basis)
-        if Int(basis[r]) == j:
-            return True
-    return False
-
-
-@always_inline
-def _entering(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64) -> Int:
-    """S1: the smallest nonbasic nonartificial column with d_j < -tol, or -1."""
+def _entering(L: SxLayout, ws: PW, mark: PI, phase: Int, tol: D64) -> Int:
+    """S1: the smallest nonbasic nonartificial column with d_j < -tol, or -1. `mark`: 1 for a basic column."""
     var m = L.rows
     for j in range(L.cols):  # native data loop (over the columns, in index order: Bland)
-        if _is_basic(L, basis, j):
+        if mark[j] != Int32(0):
             continue
         var acc = D64_ZERO
         for k in range(m):  # native data loop (over the rows, ascending)
@@ -212,13 +208,26 @@ def _entering(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64) -> Int:
 
 @always_inline
 def _load_column(L: SxLayout, ws: PW, q: Int):
-    """col = B^-1 S_q, each row folded over k ascending."""
+    """col = B^-1 S_q, each row folded over k ascending; an artificial or logical q (the identity's column) takes its
+    column of B^-1. S_q is gathered once, into the factorization's words (free between two `sx_refactor` calls)."""
     var m = L.rows
+    if q >= L.cols:
+        for r in range(m):  # native data loop (over the rows)
+            ws[L.col + r] = dadd(D64_ZERO, ws[L.binv + r * m + q - L.cols])  # + 0: the fold's word of a -0
+        return
+    for k in range(m):  # native data loop (over the rows)
+        ws[L.lu + k] = ws[L.s + k * L.cols + q]
     for r in range(m):  # native data loop (over the rows)
-        var acc = D64_ZERO
-        for k in range(m):  # native data loop (over the rows, ascending)
-            acc = dadd(acc, dmul(ws[L.binv + r * m + k], _column_entry(L, ws, k, q)))
-        ws[L.col + r] = acc
+        ws[L.col + r] = _binv_row(L, ws, r)
+
+
+@always_inline
+def _binv_row(L: SxLayout, ws: PW, r: Int) -> D64:
+    """Row r of B^-1 against the column gathered in the factorization's words, ascending."""
+    var acc = D64_ZERO
+    for k in range(L.rows):  # native data loop (over the rows, ascending)
+        acc = dadd(acc, dmul(ws[L.binv + r * L.rows + k], ws[L.lu + k]))
+    return acc
 
 
 @always_inline
@@ -263,6 +272,16 @@ def _pivot(L: SxLayout, ws: PW, basis: PI, p: Int, q: Int):
 
 
 @always_inline
+def _exchange(L: SxLayout, ws: PW, basis: PI, mark: PI, p: Int, q: Int):
+    """`_pivot`, the marks of the leaving column (an artificial has none) and the entering one with it."""
+    var gone = Int(basis[p])
+    if gone < L.cols:
+        mark[gone] = Int32(0)
+    mark[q] = Int32(1)
+    _pivot(L, ws, basis, p, q)
+
+
+@always_inline
 def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
     """S6: B^-1 again from the basis columns (module note): B (its column r the basis column of row r; an artificial
     or logical column the identity's) into the layout's own `lu` words, eliminated with partial pivoting (`perm` the
@@ -271,10 +290,15 @@ def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
     (optimize/dual_simplex_body.mojo `_ds_run`) and through it every node of optimize/milp_body.mojo and the
     interior-point method's crossover."""
     var m = L.rows
-    for k in range(m):  # native data loop (over the rows of B)
-        for r in range(m):  # native data loop (over the basis)
-            ws[L.lu + k * m + r] = _column_entry(L, ws, k, Int(basis[r]))
-        perm[k] = Int32(k)
+    for r in range(m):  # native data loop (over the basis)
+        var j = Int(basis[r])
+        if j < L.cols:
+            for k in range(m):  # native data loop (over the rows of B)
+                ws[L.lu + k * m + r] = ws[L.s + k * L.cols + j]
+        else:
+            for k in range(m):  # native data loop (over the rows of B)
+                ws[L.lu + k * m + r] = D64_ONE if j - L.cols == k else D64_ZERO
+        perm[r] = Int32(r)
     for j in range(m):  # native data loop (over the columns of the factors)
         var p = j
         var big = dabs(ws[L.lu + j * m + j])
@@ -302,11 +326,14 @@ def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
             for k in range(j + 1, m):  # native data loop (over row i, ascending)
                 ws[L.lu + i * m + k] = dsub(ws[L.lu + i * m + k], dmul(mult, ws[L.lu + j * m + k]))
     for kc in range(m):  # native data loop (over the columns of B^-1): L U z = P e_kc
-        for i in range(m):  # native data loop (forward substitution)
+        var start = 0  # P e_kc is 0 above its one: so is z, and the substitution begins there
+        while start < m - 1 and Int(perm[start]) != kc:  # native data loop (over the rows, to the one)
+            ws[L.col + start] = D64_ZERO
+            start += 1
+        ws[L.col + start] = D64_ONE
+        for i in range(start + 1, m):  # native data loop (forward substitution)
             var t = D64_ZERO
-            if Int(perm[i]) == kc:
-                t = D64_ONE
-            for k in range(i):  # native data loop (over the solved components, ascending)
+            for k in range(start, i):  # native data loop (over the solved components, ascending)
                 t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
             ws[L.col + i] = t
         for ii in range(m):  # native data loop (back substitution, last row first)
@@ -347,15 +374,16 @@ def _sx_residual(L: SxLayout, ws: PW, basis: PI) -> D64:
 
 
 @always_inline
-def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, rlimit: D64, maxiter: Int,
+def _run_phase(L: SxLayout, ws: PW, basis: PI, mark: PI, phase: Int, tol: D64, rlimit: D64, maxiter: Int,
                mut nit: Int) -> Int:
     """Pivots until optimal (0), unbounded (LP_UNBOUNDED) or the iteration limit (LP_ITERATION_LIMIT). `rlimit` is
-    S5's residual limit; the basis is factored again as S5 says (one integer compare a pivot otherwise)."""
+    S5's residual limit; the basis is factored again as S5 says (one integer compare a pivot otherwise). `mark`: 1 for
+    a basic column, kept by the pivots."""
     var m = L.rows
     var since = 0
     while True:  # native data loop (over the pivots of one phase, at most maxiter in all)
         _prices(L, ws, basis, phase)
-        var q = _entering(L, ws, basis, phase, tol)
+        var q = _entering(L, ws, mark, phase, tol)
         if q < 0:
             return 0
         if nit >= maxiter:
@@ -364,7 +392,7 @@ def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, rlimit: D64
         var p = _leaving(L, ws, basis, tol)
         if p < 0:
             return LP_UNBOUNDED
-        _pivot(L, ws, basis, p, q)
+        _exchange(L, ws, basis, mark, p, q)
         nit += 1
         since += 1
         var again = since >= m
@@ -424,6 +452,9 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     var rows = mub + nb + meq
     var cols = ncol + mub + nb
     var L = _layout(rows, cols)
+    var mark = basis + 2 * rows  # after the basis and the factorization's row order
+    for j in range(cols):  # native data loop (over the columns): the first basis is the artificial one
+        mark[j] = Int32(0)
     # a fresh tableau: zeros, signs +1
     for k in range(L.vals + cols):  # native data loop (over this problem's words)
         ws[k] = D64_ZERO
@@ -489,7 +520,7 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     if dgt(rhs_sum, D64_ONE):
         scale = rhs_sum
     var feas_tol = dmul(pf[SF_PRIMAL], scale)
-    var status = _run_phase(L, ws, basis, 1, tol, feas_tol, maxiter, nit)
+    var status = _run_phase(L, ws, basis, mark, 1, tol, feas_tol, maxiter, nit)
     var w = D64_ZERO
     for r in range(rows):  # native data loop (over the basis): the artificial sum
         if Int(basis[r]) >= cols:
@@ -502,14 +533,16 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
             if Int(basis[r]) < cols:
                 continue
             for j in range(cols):  # native data loop (over the columns, in index order)
-                if _is_basic(L, basis, j):
+                if mark[j] != Int32(0):
                     continue
-                _load_column(L, ws, j)
-                var a = ws[L.col + r]
+                for k in range(rows):  # native data loop (over the rows): the column, for its one entry of row r
+                    ws[L.lu + k] = ws[L.s + k * cols + j]
+                var a = _binv_row(L, ws, r)
                 if dgt(a, tol) or dlt(a, dneg(tol)):
-                    _pivot(L, ws, basis, r, j)
+                    _load_column(L, ws, j)
+                    _exchange(L, ws, basis, mark, r, j)
                     break
-        status = _run_phase(L, ws, basis, 2, tol, feas_tol, maxiter, nit)
+        status = _run_phase(L, ws, basis, mark, 2, tol, feas_tol, maxiter, nit)
     # the standard-form values, then x
     for r in range(rows):  # native data loop (over the basis)
         if Int(basis[r]) < cols:
