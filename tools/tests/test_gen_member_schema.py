@@ -490,6 +490,21 @@ def test_attribute_named_twice():
     assert any("attribute names appear twice: ['x_']" in x for x in gen._PROBLEMS)
 
 
+@pytest.mark.parametrize("change, accepted", [
+    ({}, True),
+    ({"item_keys": ["split{}_a", "split{}_b"]}, False),
+    ({"container": "mapping"}, False),
+    ({"list": {"count": 3}}, False),
+])
+def test_named_container_numbers_the_items_the_other_keys_leave(change, accepted):
+    a = {"name": "cv_results_", "block": "FAMILY+16", "list": {"count_at": 6}, "container": "named",
+         "item_keys": ["alphas", "mean", "std", "split{}_test_score"], "shape": "[m]", "dtype": "F64", "doc": "C."}
+    a.update(change)
+    del gen._PROBLEMS[:]
+    gen.check_attribute(est([param()]), a, "T")
+    assert any("one item key may hold {}" in x for x in gen._PROBLEMS) is not accepted
+
+
 def test_attribute_block_plus_k():
     a = {"name": "x_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "X."}
     words = gen.attribute_words(a, ABI)

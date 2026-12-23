@@ -19,12 +19,14 @@ the functions, through their programs (covariance/run.mojo) on the host x_prep t
   * error_norm of covariance_ + diag(1, 0) against covariance_: frobenius squared scaled 1/2, spectral squared
     scaled 1/2, frobenius unscaled not squared 1.
   * log_likelihood(I, 2I) = (-4 + log 4 - 2 log 2 pi) / 2.
+And what no case of the C functions reaches of the graphical lasso (covariance/glasso_run.mojo): splits that repeat a
+row, a fit that goes on in a second program, alpha=inf.
 The shared bodies (covariance/body.mojo) are checked alone too (lw_lambda, oas_lambda, shrunk_value). Agreement with
 scikit-learn on random data: checks/native_tests/oracle_finance.mojo.
 
     pixi run mojo run -I . checks/native_tests/finance_covariance.mojo
 """
-from std.math import log
+from std.math import inf, log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from x_prep.prep_classify_prog_run import ClsBorrowed
@@ -36,6 +38,9 @@ from covariance.run import (
     CovFitted, cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_error_norm_run, cov_shrunk_run, cov_loglik_run,
 )
 from covariance.fn_entry import cov_fn_plan
+from covariance.glasso_run import (
+    CovGlassoSearch, GlassoOptions, cov_glasso_cv_run, cov_glasso_fit_run, cov_glasso_given,
+)
 
 comptime _LOG_2PI = 1.8378770664093453
 
@@ -172,6 +177,77 @@ def test_functions() raises:
     _ = len(out)
     _ = len(eye)
     _ = len(two)
+
+
+def _glasso_options() -> GlassoOptions:
+    """scikit-learn's defaults: tol, enet_tol, eps, max_iter, mode='cd'."""
+    return GlassoOptions(1e-4, 1e-4, 2.220446049250313e-16, 100, False)
+
+
+def test_graphical_lasso_splits_that_repeat_rows() raises:
+    """GraphicalLassoCV's splits taken as named (lane w734a). The rows 0 .. 3 are (3,1), (1,3), (-1,-3), (-3,-1), the
+    rows 4 .. 7 have covariance [[5, -3], [-3, 5]] and mean 0. Split 0 trains on rows 0 and 3 twice and 1 and 2 once:
+    mean 0, covariance [[38, 18], [18, 22]] / 6 = [[19/3, 3], [3, 11/3]]; alpha 4 leaves its diagonal, whose score on rows
+    4 .. 7 is (-15/19 - 15/11 + ln(9/209) - 2 ln 2 pi) / 2; alpha 0 its inverse, determinant 128/9: (-68 x 9/128 -
+    ln(128/9) - 2 ln 2 pi) / 2. Split 1 has rows 4 .. 7 on both sides: (-2 - ln 25 - 2 ln 2 pi) / 2 at alpha 4 and
+    (-2 - ln 16 - 2 ln 2 pi) / 2 at alpha 0."""
+    var x: List[Float32] = [3.0, 1.0, 1.0, 3.0, -1.0, -3.0, -3.0, -1.0, 3.0, -1.0, 1.0, -3.0, -1.0, 3.0, -3.0, 1.0]
+    var doubled: List[Int64] = [0, 3, 0, 3, 1, 2]
+    var last: List[Int64] = [4, 5, 6, 7]
+    var doubled_at = Int64(Int(doubled.unsafe_ptr()))
+    var last_at = Int64(Int(last.unsafe_ptr()))
+    var rows: List[Int64] = [doubled_at, 6, last_at, 4, last_at, 4, last_at, 4]
+    var splits = cov_glasso_given(8, 2, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())),
+                                  2)
+    _ = len(rows)  # read, with the two row lists, through their addresses above
+    _ = len(doubled)
+    _ = len(last)
+    var alphas: List[Float64] = [4.0]
+    var search = CovGlassoSearch()
+    var kept = 0
+    _ = cov_glasso_cv_run(cov_fn_plan[False](), ClsBorrowed(Int(x.unsafe_ptr()), 16, 0, 0, 0, 0), 8, 2, False, splits,
+                          alphas, 1, 1, _glasso_options(), -1, kept, search)
+    _ = len(x)
+    require(search.rows == 5 and search.cols == 2, "cv_results_: two splits, alpha 4 and alpha 0")
+    var two = 2.0 * _LOG_2PI
+    _close(search.table[2], 0.5 * (-15.0 / 19.0 - 15.0 / 11.0 + log(9.0 / 209.0) - two), 1e-6, "split 0, alpha 4")
+    _close(search.table[3], 0.5 * (-68.0 * 9.0 / 128.0 - log(128.0 / 9.0) - two), 1e-6, "split 0, alpha 0")
+    _close(search.table[4], 0.5 * (-2.0 - log(25.0) - two), 1e-6, "split 1, alpha 4")
+    _close(search.table[5], 0.5 * (-2.0 - log(16.0) - two), 1e-6, "split 1, alpha 0")
+
+
+def test_graphical_lasso_goes_on_in_a_second_program() raises:
+    """S = [[5, 3], [3, 5]] at alpha 1 takes two sweeps (worked by hand in core/schema/verify_lanes.d/graphical_lasso.json):
+    one program of two and two programs of one answer the same words."""
+    var s: List[Float32] = [5.0, 3.0, 3.0, 5.0]
+    var kept = 0
+    var source = ClsBorrowed(Int(s.unsafe_ptr()), 4, 0, 0, 0, 0)
+    var plan = cov_fn_plan[False]()
+    var whole = cov_glasso_fit_run(plan, source, 2, 2, True, True, 1.0, _glasso_options(), -1, kept)
+    var cut = cov_glasso_fit_run(plan, source, 2, 2, True, True, 1.0, _glasso_options(), -1, kept, 1)
+    _ = len(s)
+    require(whole.n_iter == 2 and cut.n_iter == 2 and whole.passed and cut.passed, "two sweeps, the gap passed")
+    require(len(whole.costs) == 4 and len(cut.costs) == 4, "costs_ of both sweeps")
+    _close(Float64(cut.costs[1]), 0.1048606, 1e-5, "the first sweep's gap")
+    _close(Float64(cut.precision[0]), 5.0 / 21.0, 1e-6, "precision_[0,0]")
+    for i in range(4):  # small-loop(four words of each answer)
+        require(whole.costs[i] == cut.costs[i] and whole.covariance[i] == cut.covariance[i]
+                and whole.precision[i] == cut.precision[i], "word " + String(i) + " of the two forms")
+
+
+def test_graphical_lasso_infinite_alpha() raises:
+    """alpha=inf is admitted, as by scikit-learn: every coefficient is 0 and inf x 0 makes the gap and the objective
+    NaN, which the second sweep refuses as its "Non SPD result"."""
+    var s: List[Float32] = [5.0, 3.0, 3.0, 5.0]
+    var kept = 0
+    var said = String("")
+    try:
+        _ = cov_glasso_fit_run(cov_fn_plan[False](), ClsBorrowed(Int(s.unsafe_ptr()), 4, 0, 0, 0, 0), 2, 2, True, True,
+                               inf[DType.float64](), _glasso_options(), -1, kept)
+    except error:
+        said = String(error)
+    _ = len(s)
+    require("Non SPD result" in said, "alpha=inf: " + said)
 
 
 def main() raises:

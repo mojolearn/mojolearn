@@ -1,0 +1,12 @@
+diff --git a/covariance/glasso_body.mojo b/covariance/glasso_body.mojo
+--- a/covariance/glasso_body.mojo
++++ b/covariance/glasso_body.mojo
+@@ -156,7 +156,7 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
+             else:
+                 # W differs from the last column's in the row and the column of feature idx - 1 only
+                 var di = idx - 1
+-                for b in range(t.tid, m, t.nt):
++                for b in range(m, m, t.nt):  # SABOTAGE w734-glasso-sub-stale: the sub-matrix of column 0 serves every column
+                     var j = _other(b, idx)
+                     st(f, sub + di * m + b, ld(f, c + di * d + j))
+                     st(f, sub + b * m + di, ld(f, c + j * d + di))

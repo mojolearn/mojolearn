@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The Covariance family as MEMBERS (core/member_abi.mojo; lane new-finance, 2026-12-06): scikit-learn's covariance
-estimators EmpiricalCovariance (kind 0), ShrunkCovariance (1), LedoitWolf (2) and OAS (3)
-(`sklearn.covariance`; covariance/words.mojo COV_KIND_*).
+estimators EmpiricalCovariance (kind 0), ShrunkCovariance (1), LedoitWolf (2) and OAS (3), and since lane w734
+GraphicalLasso (4) and GraphicalLassoCV (5) (`sklearn.covariance`; covariance/words.mojo COV_KIND_*). They differ in
+FIT; score, mahalanobis, error_norm and get_precision are the one set below, as scikit-learn's classes inherit them
+from EmpiricalCovariance.
 
 One entry, `covariance_member_v2`, routed by the C library (core/member_route_rows_new_finance.mojo) on the x_prep
 transport of its column, as the Discriminant members are (core/member_route_rows_fam2b.mojo:174-176, :194-196):
-every operation is one x_prep program of covariance/run.mojo run by `cls_borrowed_run` over the transport the
+every operation is one x_prep program of covariance/run.mojo (the graphical lasso's fits: of covariance/glasso_run.mojo;
+GraphicalLassoCV's several) run by `cls_borrowed_run` over the transport the
 `DeviceRoute` names. No Python, no kernel of its own.
 
 MEMBER_OP_NEW parameters (Float64 words, COV_PARAM_WORDS):
@@ -16,6 +19,13 @@ MEMBER_OP_NEW parameters (Float64 words, COV_PARAM_WORDS):
   [3] shrinkage (ShrunkCovariance; in [0, 1]: the schema's range; not read by the other kinds)
   [4] block_size (LedoitWolf; an int >= 1, the schema's range; accepted for scikit-learn's signature and not read:
       covariance/run.mojo module note)
+The graphical lasso's (lane w734): [0] kind, [1] 1 (precision_ is always published), [2] assume_centered, [3] mode (0
+'cd', 1 'lars'), [4] tol, [5] enet_tol, [6] max_iter, [7] eps, then
+  GraphicalLasso (COV_GLASSO_WORDS)       [8] alpha, [9] covariance (0 None, 1 'precomputed')
+  GraphicalLassoCV (COV_GLASSO_CV_WORDS)  [8] n_refinements, [9] cv (None: 5; an int: its folds; negative: a splitter,
+                   whose splits the caller hands as MEMBER_SPLITS_GIVEN rows), [10] the grid's size, or the count of the
+                   given alphas, [11] 1 when the alphas are given; then their tail (the values, or with a negative count
+                   the address of lent float64 values)
 
 Views: X dense row-major host float32 (finite: the caller's admission tests it, as the Discriminant members'); y
 not read (scikit-learn's `fit(X, y=None)`); no sample weights. `call.row_index`, `call.scope` / `call.pin`: as the
@@ -35,12 +45,19 @@ The operations:
   OUTPUTS, EXPORT, IMPORT, CAPABILITIES, FREE
 
 Fitted-state blocks (EXPORT / IMPORT), by index:
-  0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, shrinkage_]
+  0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, shrinkage_]; the graphical lasso's go on [n_iter_, alpha_, the arrays
+                           of cv_results_ (0: none), the alphas it holds]
   1 `COV_BLOCK_LOCATION`    float32 1 x d        location_
   2 `COV_BLOCK_COVARIANCE`  float32 d x d        covariance_
   3 `COV_BLOCK_PRECISION`   float32 d x d        precision_ (an empty view when store_precision is False: None)
-  4 `COV_BLOCK_EIGENVALUES` float32 1 x d        the covariance's eigenvalues (the score's log-determinant)
+  4 `COV_BLOCK_EIGENVALUES` float32 1 x d        the covariance's eigenvalues (the score's log-determinant); the graphical
+                                                 lasso's: the precision's own
   5 `COV_BLOCK_PINV`        float32 d x d        the precision the queries read (always; the words of block 3)
+  6 `COV_BLOCK_COSTS`       float32 sweeps x 2   costs_ (the graphical lasso only)
+  7 `COV_BLOCK_SEARCH`      float64 (F + 3) x A  cv_results_: the alphas, each split's scores, their mean, their standard
+                                                 deviation (the graphical lasso only; empty without a cross-validation)
+By name only: `COV_BLOCK_SEARCH_ROW` + i, row i of block 7 as a vector (cv_results_' item i); MEMBER_BLOCK_NOTICES, the
+last fit's warnings.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (the Discriminant member's store). Serial by
 nature here: the store's bookkeeping; the programs are the family's and run on the route's device.
@@ -62,13 +79,27 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from covariance.words import (
-    COV_KIND_EMPIRICAL, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS, COV_KINDS, COV_NORM_FROBENIUS,
+    COV_KIND_EMPIRICAL, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_NORM_FROBENIUS,
     COV_NORM_SPECTRAL, cov_kind_name,
 )
 from covariance.run import cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_error_norm_run
+# lane w734: the graphical lasso's two kinds, their splits, their warning
+from core.member_abi import (
+    MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SPLITS_GIVEN, MEMBER_I64,
+)
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT
+from covariance.words import COV_KIND_GLASSO, COV_KIND_GLASSO_CV, COV_MEMBER_KINDS
+from covariance.glasso_run import (
+    CovGlassoFitted, CovGlassoSearch, GlassoOptions, cov_glasso_fit_run, cov_glasso_cv_run, cov_glasso_kfold,
+    cov_glasso_given, GlassoSplits,
+)
 
 comptime COV_PARAM_WORDS = 5
 comptime COV_SCALARS = 2
+comptime COV_GLASSO_WORDS = 10
+comptime COV_GLASSO_CV_WORDS = 12
+comptime COV_GLASSO_SCALARS = 6
 
 comptime COV_BLOCK_LOCATION = MEMBER_BLOCK_FAMILY
 comptime COV_BLOCK_COVARIANCE = MEMBER_BLOCK_FAMILY + 1
@@ -77,6 +108,12 @@ comptime COV_BLOCK_EIGENVALUES = MEMBER_BLOCK_FAMILY + 3
 comptime COV_BLOCK_PINV = MEMBER_BLOCK_FAMILY + 4
 #: The family blocks (the scalars block is index 0 before them).
 comptime COV_BLOCKS = 5
+comptime COV_BLOCK_COSTS = MEMBER_BLOCK_FAMILY + 5
+comptime COV_BLOCK_SEARCH = MEMBER_BLOCK_FAMILY + 6
+#: The graphical lasso's family blocks.
+comptime COV_GLASSO_BLOCKS = 7
+#: cv_results_' item i, by name: row i of COV_BLOCK_SEARCH.
+comptime COV_BLOCK_SEARCH_ROW = MEMBER_BLOCK_FAMILY + 16
 
 #: Family queries (call.block with MEMBER_FAMILY_QUERY): SCORE's error_norm, PREDICT's get_precision.
 comptime COV_QUERY_ERROR_NORM = 1
@@ -92,8 +129,14 @@ struct CovarianceMemberSlot(Copyable, Movable, Defaultable):
     var fitted: Bool
     var features: Int
     var shrinkage: Float64
-    #: MEMBER_BLOCK_SCALARS: [n_features_in_, shrinkage_] (set with the fit or the import)
+    #: MEMBER_BLOCK_SCALARS (set with the fit or the import; COV_GLASSO_SCALARS words for the graphical lasso)
     var scalars: List[Float64]
+    # lane w734, the graphical lasso only (empty for the other kinds): the given alphas, the last fit's notice words,
+    # costs_, and the table of cv_results_
+    var alphas: List[Float64]
+    var notices: List[Float64]
+    var costs: List[Float32]
+    var search: List[Float64]
     var location: List[Float32]
     var covariance: List[Float32]
     var precision: List[Float32]
@@ -105,6 +148,10 @@ struct CovarianceMemberSlot(Copyable, Movable, Defaultable):
         self.features = 0
         self.shrinkage = 0.0
         self.scalars = List[Float64](length=COV_SCALARS, fill=0.0)
+        self.alphas = List[Float64]()
+        self.notices = List[Float64]()
+        self.costs = List[Float32]()
+        self.search = List[Float64]()
         self.location = List[Float32]()
         self.covariance = List[Float32]()
         self.precision = List[Float32]()
@@ -119,10 +166,16 @@ struct CovarianceMemberSlot(Copyable, Movable, Defaultable):
     def assume_centered(self) -> Bool:
         return self.words[2] != 0.0
 
+    def glasso(self) -> Bool:
+        return self.kind() >= COV_KIND_GLASSO
+
     def clear(mut self):
         self.fitted = False
         self.features = 0
         self.shrinkage = 0.0
+        self.notices = List[Float64]()
+        self.costs = List[Float32]()
+        self.search = List[Float64]()
         self.location = List[Float32]()
         self.covariance = List[Float32]()
         self.precision = List[Float32]()
@@ -133,8 +186,8 @@ struct CovarianceMemberSlot(Copyable, Movable, Defaultable):
 # CovarianceMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's cleared lists are freed after the unlock). V3: the store became
 # MemberStoreTable[CovarianceMemberSlot] (generation / live moved from the slot to the store's cell); name and version
-# moved together.
-comptime _STORE = MemberStore[CovarianceMemberSlot, "MojolearnCovarianceMemberStoreV3", 3, "Covariance", _CHUNK, _INDEX_SPAN]
+# moved together. V4 (lane w734): the slot gained `alphas`, `notices`, `costs` and `search`.
+comptime _STORE = MemberStore[CovarianceMemberSlot, "MojolearnCovarianceMemberStoreV4", 4, "Covariance", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[CovarianceMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -150,7 +203,7 @@ def _mint(var words: List[Float64]) raises -> Int:
 
 def covariance_kind_published(kind: Int) -> Bool:
     """The kinds this entry serves."""
-    return kind >= COV_KIND_EMPIRICAL and kind < COV_KINDS
+    return kind >= COV_KIND_EMPIRICAL and kind < COV_MEMBER_KINDS
 
 
 def _family_capabilities(flags: Int) -> Int:
@@ -160,7 +213,7 @@ def _family_capabilities(flags: Int) -> Int:
     # now read: tables published once, core DeviceStores, the arena cache's lock, the context under the device-work
     # lock).
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_PREDICT
-                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE)
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         mask |= MEMBER_CAN_SCOPE
     if _route_gathers(flags):
@@ -173,6 +226,94 @@ def _not_fitted(estimator: String) raises:
                 + "arguments before using this estimator.")
 
 
+def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: Int) raises -> GlassoSplits:
+    """GraphicalLassoCV's splits (covariance/glasso_run.mojo): `splits`, the rows a splitter or explicit folds came as
+    (MEMBER_SPLITS_GIVEN), else KFold's contiguous folds of the cv word (None: 5), refused as scikit-learn's KFold
+    refuses them. Once per fit."""
+    if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+        if splits.dtype != MEMBER_I64 or splits.cols != 4 or splits.rows == 0:
+            raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
+        return cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data),
+                                splits.rows)
+    if word < 0.0:
+        raise Error("TypeError: mojolearn GraphicalLassoCV: a cv splitter reaches the fit as its splits; this call gave "
+                    + "none (construct the estimator with the splitter through the library)")
+    var folds = Int(word)
+    if folds < 2:
+        raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 "
+                    + "or more, got n_splits=" + String(folds) + ".")
+    if folds > n:
+        raise Error("ValueError: Cannot have number of splits n_splits=" + String(folds) + " greater than the number of "
+                    + "samples: n_samples=" + String(n) + ".")
+    return cov_glasso_kfold(n, folds)
+
+
+def _glasso_alphas_checked(slot: _Slot) raises:
+    """GraphicalLassoCV's given alphas, refused at the fit, where scikit-learn checks them one by one."""
+    if slot[].words[11] != 0.0:
+        if len(slot[].alphas) < 1:
+            raise Error("ValueError: GraphicalLassoCV: alphas must hold at least one value")
+        for a in range(len(slot[].alphas)):  # small-loop(the caller's alphas)
+            if not (slot[].alphas[a] > 0.0):
+                raise Error("ValueError: alpha == " + String(slot[].alphas[a]) + ", must be > 0.")
+
+
+def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
+    """GraphicalLasso's and GraphicalLassoCV's fit (covariance/glasso_run.mojo), its results moved into the slot. The
+    splits of the cross-validation come in `call.column_index`: set aside while X is read, then put back."""
+    var given = call[].column_index
+    var cv = kind == COV_KIND_GLASSO_CV
+    if cv:
+        _glasso_alphas_checked(slot)
+    var splits_given = cv and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
+    if splits_given:
+        call[].column_index = MemberMatrix()
+    var search = CovGlassoSearch()
+    var fitted = CovGlassoFitted()
+    var d = 0
+    var p = slot[].words.unsafe_ptr()
+    try:
+        var rows = _rows(call, estimator)
+        d = rows.d
+        var least = 1 if cv else 2  # scikit-learn's ensure_min_samples; two features for both
+        if rows.n < least:
+            raise Error("ValueError: Found array with " + String(rows.n) + " sample(s) (shape=(" + String(rows.n) + ", "
+                        + String(d) + ")) while a minimum of " + String(least) + " is required by " + estimator + ".")
+        if d < 2:
+            raise Error("ValueError: Found array with " + String(d) + " feature(s) (shape=(" + String(rows.n) + ", "
+                        + String(d) + ")) while a minimum of 2 is required by " + estimator + ".")
+        var options = GlassoOptions(p[4], p[5], p[7], Int(p[6]), p[3] != 0.0)
+        # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
+        if cv:
+            var splits = _glasso_splits(call, given, p[9], rows.n, d)
+            fitted = cov_glasso_cv_run(_run_plan(call), _x_source(call, rows), rows.n, d, slot[].assume_centered(),
+                                       splits, slot[].alphas, Int(p[10]), Int(p[8]), options, call[].scope,
+                                       call[].pin_kept, search)
+        else:
+            var precomputed = p[9] != 0.0
+            if precomputed and rows.n != d:
+                raise Error("ValueError: GraphicalLasso(covariance='precomputed') takes the square covariance matrix, "
+                            + "got shape (" + String(rows.n) + ", " + String(d) + ")")
+            fitted = cov_glasso_fit_run(_run_plan(call), _x_source(call, rows), rows.n, d, precomputed,
+                                        slot[].assume_centered(), p[8], options, call[].scope, call[].pin_kept)
+            search.alpha = p[8]
+    finally:
+        if splits_given:
+            call[].column_index = given
+    slot[].clear()
+    swap(slot[].location, fitted.location)  # the cleared state takes the fit (no copy); `fitted` stays destructible
+    swap(slot[].covariance, fitted.covariance)
+    swap(slot[].precision, fitted.precision)
+    swap(slot[].eigenvalues, fitted.eigenvalues)
+    swap(slot[].costs, fitted.costs)
+    swap(slot[].search, search.table)
+    if not fitted.passed:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_GLASSO_CUT, p[6], fitted.gap)
+    slot[].features = d
+    slot[].scalars = [Float64(d), 0.0, Float64(fitted.n_iter), search.alpha, Float64(search.rows), Float64(search.cols)]
+    slot[].fitted = True
+
+
 def _fit(slot: _Slot, call: _Call) raises:
     """The estimator's fit over the caller's views: one program (covariance/run.mojo `cov_fit_run`), its results
     copied into the slot."""
@@ -182,6 +323,9 @@ def _fit(slot: _Slot, call: _Call) raises:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: " + estimator + ".fit() got an unexpected keyword argument 'sample_weight'")
+    if kind >= COV_KIND_GLASSO:
+        _fit_glasso(slot, call, kind, estimator)
+        return
     var rows = _rows(call, estimator)
     if rows.n < 1:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(rows.d) + ")) while a minimum "
@@ -248,7 +392,7 @@ def _score(slot: _Slot, call: _Call) raises:
     var rows = _fitted_rows(slot, call, estimator)
     call[].value = cov_score_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d,
                                  Int(slot[].location.unsafe_ptr()), Int(slot[].precision.unsafe_ptr()),
-                                 Int(slot[].eigenvalues.unsafe_ptr()), call[].scope, call[].pin_kept)
+                                 Int(slot[].eigenvalues.unsafe_ptr()), call[].scope, call[].pin_kept, slot[].glasso())
 
 
 def _dense_dst(call: _Call, rows: Int, cols: Int, what: String) raises:
@@ -288,13 +432,14 @@ def _export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     var block = call[].block
+    var blocks = COV_GLASSO_BLOCKS if slot[].glasso() else COV_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > COV_BLOCKS:
+        if block < 0 or block > blocks:
             raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     var d = slot[].features
     if block == MEMBER_BLOCK_SCALARS:
-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, COV_SCALARS, MEMBER_F64)
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == COV_BLOCK_LOCATION:
         call[].dst = MemberMatrix(Int(slot[].location.unsafe_ptr()), 1, d)
     elif block == COV_BLOCK_COVARIANCE:
@@ -308,10 +453,32 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].eigenvalues.unsafe_ptr()), 1, d)
     elif block == COV_BLOCK_PINV:
         call[].dst = MemberMatrix(Int(slot[].precision.unsafe_ptr()), d, d)
+    elif slot[].glasso() and block == COV_BLOCK_COSTS:
+        var sweeps = len(slot[].costs) // 2
+        call[].dst = MemberMatrix(Int(slot[].costs.unsafe_ptr()), sweeps, 2) if sweeps > 0 else MemberMatrix(0, 0, 0)
+    elif slot[].glasso() and (block == COV_BLOCK_SEARCH or block >= COV_BLOCK_SEARCH_ROW):
+        var rows = Int(slot[].scalars[4])
+        var cols = Int(slot[].scalars[5])
+        if block == COV_BLOCK_SEARCH:
+            call[].dst = (MemberMatrix(Int(slot[].search.unsafe_ptr()), rows, cols, MEMBER_F64) if rows > 0
+                          else MemberMatrix(0, 0, 0))
+        else:
+            var row = block - COV_BLOCK_SEARCH_ROW
+            if row >= rows:
+                raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+            call[].dst = MemberMatrix(Int(slot[].search.unsafe_ptr()) + 8 * row * cols, 1, cols, MEMBER_F64)
     else:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = COV_BLOCKS + 1
+    call[].out_cols = blocks + 1
+
+
+def _float64_words(address: Int, count: Int) -> List[Float64]:
+    """`count` float64 words at `address`, copied."""
+    var words = List[Float64](length=count, fill=0.0)
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=address), count=count)
+    return words^
 
 
 def _import(slot: _Slot, call: _Call) raises:
@@ -322,14 +489,21 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     var size = call[].x.rows * call[].x.cols
     if block == MEMBER_BLOCK_SCALARS:
-        if not call[].x.dense_host(MEMBER_F64) or size != COV_SCALARS:
-            raise Error("member ABI: the " + estimator + " scalars block is two host float64 words "
-                        + "(n_features_in_, shrinkage_)")
-        var given = _F64P(unsafe_from_address=call[].x.data)
-        slot[].features = Int(given[0])
-        slot[].shrinkage = given[1]
-        slot[].scalars[0] = given[0]
-        slot[].scalars[1] = given[1]
+        var count = COV_GLASSO_SCALARS if slot[].glasso() else COV_SCALARS
+        if not call[].x.dense_host(MEMBER_F64) or size != count:
+            raise Error("member ABI: the " + estimator + " scalars block is " + String(count) + " host float64 words "
+                        + "(n_features_in_, shrinkage_, ...)")
+        slot[].scalars = _float64_words(call[].x.data, size)
+        slot[].features = Int(slot[].scalars[0])
+        slot[].shrinkage = slot[].scalars[1]
+    elif slot[].glasso() and block == COV_BLOCK_COSTS:
+        if size > 0 and not call[].x.dense_host(MEMBER_F32):
+            raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
+        slot[].costs = _copy_out(_F32P(unsafe_from_address=call[].x.data), size) if size > 0 else List[Float32]()
+    elif slot[].glasso() and block == COV_BLOCK_SEARCH:
+        if size > 0 and not call[].x.dense_host(MEMBER_F64):
+            raise Error("TypeError: a " + estimator + " member reads cv_results_ as a dense host float64 view")
+        slot[].search = _float64_words(call[].x.data, size)
     elif block >= COV_BLOCK_LOCATION and block <= COV_BLOCK_PINV:
         if size < 1 or not call[].x.dense_host(MEMBER_F32):
             raise Error("TypeError: a " + estimator + " member reads a fitted block as a dense host float32 view")
@@ -351,6 +525,8 @@ def _import(slot: _Slot, call: _Call) raises:
             or len(slot[].eigenvalues) != d):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars, location, covariance, "
                     + "eigenvalue and precision blocks, of the fitted sizes")
+    if slot[].glasso() and len(slot[].search) != Int(slot[].scalars[4]) * Int(slot[].scalars[5]):
+        raise Error("member ABI: a fitted " + estimator + " state's cv_results_ block has not the size its scalars name")
     slot[].fitted = True
 
 
@@ -378,14 +554,45 @@ def _outputs(call: _Call) raises:
     call[].out_dtype = MEMBER_F32
 
 
+def _new_glasso(call: _Call, source: _F64P, kind: Int) raises:
+    """A new GraphicalLasso / GraphicalLassoCV state: its words, and the given alphas read from the words' tail (their
+    values, or with a negative count the address of lent float64 values)."""
+    var estimator = cov_kind_name(kind)
+    var fixed = COV_GLASSO_CV_WORDS if kind == COV_KIND_GLASSO_CV else COV_GLASSO_WORDS
+    var total = call[].param_count
+    if total < fixed:
+        raise Error("member ABI: a " + estimator + " member takes " + String(fixed) + " parameter words")
+    var state = CovarianceMemberSlot()
+    state.words = List[Float64](length=fixed, fill=0.0)
+    for index in range(fixed):  # small-loop(the kind's parameter words)
+        state.words[index] = source[index]
+    if kind == COV_KIND_GLASSO_CV and source[11] != 0.0:
+        var count = Int(source[10])
+        var at = Int(call[].params) + 8 * COV_GLASSO_CV_WORDS
+        if count < 0:
+            if total < fixed + 1:
+                raise Error("member ABI: a GraphicalLassoCV member's lent alphas word is missing")
+            count = -count
+            at = Int(source[COV_GLASSO_CV_WORDS])
+        elif total < fixed + count:
+            raise Error("member ABI: a GraphicalLassoCV member's alphas end early")
+        state.alphas = _float64_words(at, count)
+    call[].state = _STORE.mint(state^)
+
+
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, flags) and kept in a new state."""
-    if call[].param_count != COV_PARAM_WORDS or not call[].params:
+    if call[].param_count < COV_PARAM_WORDS or not call[].params:
         raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[0])
     if Float64(kind) != source[0] or not covariance_kind_published(kind):
         raise Error("member ABI: Covariance member kind " + String(source[0]) + " is not published")
+    if kind >= COV_KIND_GLASSO:
+        _new_glasso(call, source, kind)
+        return
+    if call[].param_count != COV_PARAM_WORDS:
+        raise Error("member ABI: a Covariance member takes " + String(COV_PARAM_WORDS) + " parameter words")
     var estimator = cov_kind_name(kind)
     if kind == COV_KIND_SHRUNK and not (source[3] >= 0.0 and source[3] <= 1.0):
         raise Error("ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, "
@@ -429,6 +636,11 @@ def _covariance_member(operation: Int, address: Int) raises -> Int:
             _mahalanobis(slot, call)
         elif operation == MEMBER_OP_PREDICT:
             _get_precision(slot, call)
+        elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+                call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # the last fit's warnings (core/member_notices.mojo; lane w734), rows 0: none
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
         elif operation == MEMBER_OP_EXPORT:
             _export(slot, call)
         elif operation == MEMBER_OP_IMPORT:

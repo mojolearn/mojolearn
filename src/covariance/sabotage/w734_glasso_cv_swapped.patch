@@ -1,0 +1,13 @@
+diff --git a/covariance/glasso_run.mojo b/covariance/glasso_run.mojo
+--- a/covariance/glasso_run.mojo
++++ b/covariance/glasso_run.mojo
+@@ -540,7 +540,8 @@ def _path_run(plan: ClsRunPlan, splits: List[Float32], folds: Int, d: Int, alpha
+     var scores = program.alloc(len(alphas) * folds)
+     var w = _solver(program, folds, d, options, max_iter, max_iter, 0)
+     for a in range(len(alphas)):  # driver-loop: over the path's alphas (model structure)
+-        _solve_stages(program, w, folds, d, cov, 2 * dd, cov + dd, cov if a == 0 else c, 2 * dd if a == 0 else dd,
++        # SABOTAGE w734-glasso-cv-swapped: a split scores its training rows, not the held-out ones
++        _solve_stages(program, w, folds, d, cov, 2 * dd, cov, cov if a == 0 else c, 2 * dd if a == 0 else dd,
+                       alphas[a], c, pr, keep, CLS_NONE, scores + a * folds)
+     var sources = List[ClsBorrowed](capacity=1)
+     sources.append(ClsBorrowed(Int(splits.unsafe_ptr()), 2 * folds * dd, 0, 0, 0, 0))

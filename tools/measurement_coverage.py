@@ -168,7 +168,10 @@ INDIRECT = {
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
-    "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "
+    "mojolearn.GraphicalLasso": ("algos/enet-cv", "the enet-cv lane's Gram coordinate descent (solver/impl/"
+                                                  "cd_gram_rows.mojo), once per column of every sweep"),
+    "mojolearn.GraphicalLassoCV": ("algos/enet-cv", "GraphicalLasso's solve, one problem per split at once"),
+    "mojolearn.OrderedRMSE": ("trees/gbdt-ordered","a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
     "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
@@ -488,6 +491,7 @@ NOT_MEASURED = (
     ("mojolearn.cluster.spectral_clustering", "scikit-learn's function form of SpectralClustering: one run of that estimator's body, timed by its lane"),
     ("mojolearn.cluster.ward_tree", "scikit-learn's function form of AgglomerativeClustering (ward): one run of that estimator's body, timed by its lane"),
     ("mojolearn.covariance.fast_mcd", "scikit-learn's function form of MinCovDet: one run of that estimator's body, timed by its lane"),
+    ("mojolearn.covariance.graphical_lasso", "scikit-learn's function form of GraphicalLasso: one run of that estimator's body"),
     ("mojolearn.decomposition.dict_learning", "scikit-learn's function form of DictionaryLearning: one run of that estimator's body, timed by its lane"),
     ("mojolearn.decomposition.dict_learning_online", "scikit-learn's function form of MiniBatchDictionaryLearning: one run of that estimator's body, timed by its lane"),
     ("mojolearn.decomposition.fastica", "scikit-learn's function form of FastICA: one run of that estimator's body, timed by its lane"),

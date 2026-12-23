@@ -36,3 +36,5 @@ ExpSineSquared
 DotProduct
 PairwiseKernel
 Exponentiation
+GraphicalLasso
+GraphicalLassoCV

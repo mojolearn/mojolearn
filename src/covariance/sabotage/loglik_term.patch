@@ -1,12 +1,12 @@
-diff --git a/covariance/units.mojo b/covariance/units.mojo
---- a/covariance/units.mojo
-+++ b/covariance/units.mojo
-@@ -171,7 +171,7 @@ def cov_loglik_unit(t: Int, f: FP, q: IP):
-         logdet = _neg_inf()
-     var ll = _neg_inf()
-     if not singular and (negatives % 2) == 0:
--        ll = mul(Float32(0.5), sub(sub(logdet, term), mul(Float32(d), COV_LOG_2PI)))
-+        ll = mul(Float32(0.5), sub(add(logdet, term), mul(Float32(d), COV_LOG_2PI)))  # SABOTAGE faults-covariance-loglik-term (lane faults, 2026-12-06): sum(emp_cov * precision) added, not subtracted: log_likelihood and every estimator's score move, both columns (shared unit)
-     st(f, p(q, 6), ll)
-     st(f, p(q, 6) + 1, logdet)
+diff --git a/covariance/body.mojo b/covariance/body.mojo
+--- a/covariance/body.mojo
++++ b/covariance/body.mojo
+@@ -33,7 +33,7 @@ def gauss_loglik(logdet: Float32, term: Float32, d: Int) -> Float32:
+     """scikit-learn's `log_likelihood(emp_cov, precision)`: (- sum(emp_cov * precision) + log det(precision)
+     - d log(2 pi)) / 2, `term` the sum. ONE body: covariance/units.mojo `cov_loglik_unit` (log_likelihood and every
+     estimator's score) and the graphical lasso's held-out score (covariance/glasso_body.mojo)."""
+-    return mul(Float32(0.5), sub(sub(logdet, term), mul(Float32(d), COV_LOG_2PI)))
++    return mul(Float32(0.5), sub(add(logdet, term), mul(Float32(d), COV_LOG_2PI)))  # SABOTAGE faults-covariance-loglik-term (lane faults, 2026-12-06): sum(emp_cov * precision) added, not subtracted: log_likelihood and every estimator's score move, both columns (shared body)
 
+
+ @always_inline

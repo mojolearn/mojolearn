@@ -4183,6 +4183,13 @@ def check_attribute(e, a, where):
             not isinstance(a["item_keys"], list) or not a["item_keys"]
             or not all(isinstance(k, str) and k for k in a["item_keys"]))):
         problem(w, "item_keys (a nonempty list of names) goes with container named / mapping")
+    elif any("{}" in k for k in a.get("item_keys") or []):
+        # lane w734: one key of a list the fit counts may hold "{}": it names every item the other keys do not,
+        # numbered from 0 (GraphicalLassoCV.cv_results_ "split{}_test_score"; core/member_container_result.mojo)
+        counted = isinstance(a.get("list"), dict) and "count_at" in a["list"]
+        if a.get("container") != "named" or not counted or sum("{}" in k for k in a["item_keys"]) != 1:
+            problem(w, "one item key may hold {} (the items the others do not name, numbered from 0), in a container "
+                       "named over a list with count_at")
     if "item_types_of" in a:
         # lane thin7-core (item 1): {key: construction param} of a mapping's items
         params = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]

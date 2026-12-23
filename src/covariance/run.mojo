@@ -214,11 +214,12 @@ def cov_mahalanobis_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, locati
 
 
 def cov_score_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: Int, precision: Int,
-                  eigenvalues: Int, scope: Int, mut kept: Int) raises -> Float64:
+                  eigenvalues: Int, scope: Int, mut kept: Int, of_precision: Bool = False) raises -> Float64:
     """`score(X_test)`: scikit-learn's `log_likelihood(empirical_covariance(X_test - location_,
     assume_centered=True), precision_)`, its first term the mean of the rows' squared Mahalanobis distances
     (sum_ab C_ab P_ab = (1/n) sum_i (x_i - m)' P (x_i - m)); the log-determinant from the fitted covariance's d
-    eigenvalues at `eigenvalues` (precision_ is their pinvh)."""
+    eigenvalues at `eigenvalues` (precision_ is their pinvh), or from the precision's own with `of_precision` (the
+    graphical lasso's, which is no pseudo-inverse)."""
     var program = ClsProgram(False)
     var xo = cls_buffer(program, n * d)
     var lo = cls_buffer(program, d)
@@ -232,7 +233,7 @@ def cov_score_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, location: In
     var sum_words: List[Int] = [dist, n, COV_BLOCK_ROWS, part]
     program.stage(COV_OP_BLOCK_SUM, nb, sum_words)
     var out = program.alloc(2)
-    var ll_words: List[Int] = [part, nb, n, d, eo, 0, out]
+    var ll_words: List[Int] = [part, nb, n, d, eo, 1 if of_precision else 0, out]
     program.stage(COV_OP_LOGLIK, 1, ll_words)
     var sources = List[ClsBorrowed](capacity=4)
     sources.append(x)

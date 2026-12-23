@@ -1,0 +1,13 @@
+diff --git a/covariance/glasso_body.mojo b/covariance/glasso_body.mojo
+--- a/covariance/glasso_body.mojo
++++ b/covariance/glasso_body.mojo
+@@ -178,7 +178,8 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
+                 for b in range(m):
+                     var v = ld(f, row + b)
+                     norm2 = fmad(v, v, norm2)
+-                _ = gram_cd_team[1](t, f, sub, row, qw, coef, 0, m, 1, norm2, alpha, Float32(0), inner, enet_tol, False,
++                # SABOTAGE w734-glasso-penalty-dropped: each column's Lasso takes alpha 0 (every column, one body)
++                _ = gram_cd_team[1](t, f, sub, row, qw, coef, 0, m, 1, norm2, Float32(0), Float32(0), inner, enet_tol, False,
+                                     0)
+             t.sync()
+             for b in range(t.tid, m, t.nt):

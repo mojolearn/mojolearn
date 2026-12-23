@@ -119,6 +119,7 @@ from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "
 from core.member_abi import member_score_lengths_refusal  # w51-native: the one short-y score refusal
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
+from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
@@ -2277,8 +2278,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
         _ = seam_prep_target_splits(record, call, est, splits_held)
-    elif ((plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_LINEAR_EXT) and named >= 0
+    elif ((plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_LINEAR_EXT
+            or plan.family == MEMBER_FAMILY_COVARIANCE) and named >= 0
             and operation == MEMBER_OP_FIT and (len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0)):
+        # lane w734: GraphicalLassoCV's splits (covariance/covariance_member.mojo `_glasso_splits`), of X alone
         # lane w550-a4: the LinearExt CV classes (OrthogonalMatchingPursuitCV, MultiTaskElasticNetCV,
         # MultiTaskLassoCV) take their splitter's splits the same way (x_linear/linext_member.mojo `_folds_of`)
         # lane doors-meta P4: RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV given a splitter (its spec copied
@@ -5563,7 +5566,8 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
     if (plan.family == MEMBER_FAMILY_PREP or plan.family == MEMBER_FAMILY_XLINEAR
-            or plan.family == MEMBER_FAMILY_LINEAR_EXT):
+            or plan.family == MEMBER_FAMILY_LINEAR_EXT or plan.family == MEMBER_FAMILY_COVARIANCE):
+        # (lane w734: GraphicalLassoCV's cv splitter, the same copy)
         # (lane w550-a4: the LinearExt CV classes' cv splitter, the same copy) TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
         # set_params, a scan of the few named values; one family compare for every other state). Lane doors-meta P4:
         # the x_linear CV classes' cv splitter too (the same "cv" key, the same copy)

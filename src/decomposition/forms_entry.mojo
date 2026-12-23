@@ -33,6 +33,8 @@ same words. Routed by decomposition/function_rows_f7.mojo (table mojolearn.estim
                                                                                [, mean_][, n_iter_]
   14  covariance.fast_mcd           MinCovDet (its fast_mcd step)              raw_location_, raw_covariance_,
                                                                                raw_support_, _raw_dist
+  15  covariance.graphical_lasso    GraphicalLasso(covariance='precomputed')   covariance_, precision_ [, costs_]
+                                                                               [, n_iter_]
 
 THE REQUEST (FORMS_ADDRESSES 6, FORMS_INTS 32, FORMS_FLOATS 6; all words borrowed until return):
   addresses 0 the data (float32 n x d: X, or S / affinity / dissimilarities, n x n), 1 sample_weight (float32 n; 0
@@ -63,6 +65,7 @@ from core.member_schema_types import (
 from core.fn_words import fn_given, fn_word_int
 from core.estimator_form import EstimatorForm
 from core.result_store import ResultArray, result_mint
+from core.result_array import result_notices_append  # lane w734: graphical_lasso's convergence warning
 
 comptime FORMS_ABI = "mojolearn.estimator_forms.v1"
 comptime FORMS_K_MEANS = 0
@@ -80,12 +83,13 @@ comptime FORMS_LLE = 11
 comptime FORMS_SMACOF = 12
 comptime FORMS_FASTICA = 13
 comptime FORMS_FAST_MCD = 14
-comptime FORMS_OPERATION_COUNT = 15
+comptime FORMS_GRAPHICAL_LASSO = 15
+comptime FORMS_OPERATION_COUNT = 16
 comptime FORMS_ADDRESSES = 6
 comptime FORMS_INTS = 32
 comptime FORMS_FLOATS = 6
 #: The operation list a later tool reads (code, public name, the class it runs).
-comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propagation AffinityPropagation;3 mean_shift MeanShift;4 spectral_clustering SpectralClustering;5 compute_optics_graph OPTICS;6 ward_tree AgglomerativeClustering;7 linkage_tree AgglomerativeClustering;8 dict_learning DictionaryLearning;9 dict_learning_online MiniBatchDictionaryLearning;10 non_negative_factorization NMF;11 locally_linear_embedding LocallyLinearEmbedding;12 smacof MDS;13 fastica FastICA;14 fast_mcd MinCovDet"
+comptime FORMS_OPERATIONS = "0 k_means KMeans;1 dbscan DBSCAN;2 affinity_propagation AffinityPropagation;3 mean_shift MeanShift;4 spectral_clustering SpectralClustering;5 compute_optics_graph OPTICS;6 ward_tree AgglomerativeClustering;7 linkage_tree AgglomerativeClustering;8 dict_learning DictionaryLearning;9 dict_learning_online MiniBatchDictionaryLearning;10 non_negative_factorization NMF;11 locally_linear_embedding LocallyLinearEmbedding;12 smacof MDS;13 fastica FastICA;14 fast_mcd MinCovDet;15 graphical_lasso GraphicalLasso"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -649,6 +653,34 @@ def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) ra
     form.attribute(String("_raw_dist"), String("dist"), fields)
 
 
+def _op_graphical_lasso(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
+    """graphical_lasso(emp_cov, alpha, *, mode, tol, enet_tol, max_iter, verbose, return_costs, eps, return_n_iter):
+    scikit-learn's own body, GraphicalLasso(covariance='precomputed', assume_centered=True) fitted on emp_cov, with its
+    warning when max_iter cuts it. ints 8 mode (0 cd, 1 lars), 9 max_iter, 10 return_costs, 11 return_n_iter; floats 0
+    alpha, 1 tol, 2 enet_tol, 3 eps."""
+    var s = _Settings()
+    s.put_float(String("alpha"), f[0])
+    s.put_text(String("mode"), _spelling(fn_word_int(q, _I), [String("cd"), String("lars")]))
+    s.put_text(String("covariance"), String("precomputed"))
+    s.put_float(String("tol"), f[1])
+    s.put_float(String("enet_tol"), f[2])
+    s.put_int(String("max_iter"), fn_word_int(q, _I + 1))
+    s.put_float(String("eps"), f[3])
+    s.put_flag(String("assume_centered"), 1)
+    var form = EstimatorForm(String("GraphicalLasso"), String("graphical_lasso"), s.keys, s.values)
+    form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
+    form.attribute(String("covariance_"), String("covariance"), fields)
+    form.attribute(String("precision_"), String("precision"), fields)
+    if q[_I + 2] != 0:
+        form.attribute(String("costs_"), String("costs"), fields)
+    if q[_I + 3] != 0:
+        form.attribute(String("n_iter_"), String("n_iter"), fields)
+    var texts = List[String]()
+    var categories = List[Int]()
+    form.notices(texts, categories)
+    result_notices_append(fields, texts, categories)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -692,8 +724,10 @@ def estimator_forms_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _op_smacof(a, q, f, fields)
         elif operation == FORMS_FASTICA:
             _op_fastica(a, q, f, fields)
-        else:
+        elif operation == FORMS_FAST_MCD:
             _op_fast_mcd(a, q, f, fields)
+        else:
+            _op_graphical_lasso(a, q, f, fields)
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
         return 0
     except problem:

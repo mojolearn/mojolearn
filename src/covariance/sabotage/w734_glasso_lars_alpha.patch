@@ -1,0 +1,12 @@
+diff --git a/covariance/glasso_run.mojo b/covariance/glasso_run.mojo
+--- a/covariance/glasso_run.mojo
++++ b/covariance/glasso_run.mojo
+@@ -139,7 +139,7 @@ def _solver(mut program: ClsProgram, batch: Int, d: Int, options: GlassoOptions,
+ def _solve_stage(mut program: ClsProgram, w: _Solver, batch: Int, d: Int, s: Int, stride: Int, test: Int,
+                  alpha: Float64, c: Int, pr: Int, keep: Int, costs: Int, score: Int):
+     """The sweeps of `batch` problems from the covariances c and precisions pr, in place."""
+-    var penalty: List[Float64] = [alpha, alpha / Float64(d - 1), 0.0, w.eps]  # the last three: lars_fit's fp
++    var penalty: List[Float64] = [alpha, alpha, 0.0, w.eps]  # SABOTAGE w734-glasso-lars-alpha: the path stops at alpha, not alpha / (d - 1)
+     var solve: List[Int] = [s, stride, test, keep, c, pr, w.ws, d, program.put_list(penalty), w.tols, w.opt, costs,
+                             w.info, score]
+     program.stage(COV_OP_GLASSO, batch, solve)

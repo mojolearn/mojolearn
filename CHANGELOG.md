@@ -135,6 +135,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`NuSVC` and `NuSVR`** (`sklearn.svm`): `SVC` and `SVR` with `nu`, a bound on the fraction of errors, in the place
   of `C` (`NuSVC`) or `epsilon` (`NuSVR`), with their methods, attributes, model file and several-device fits.
   `NuSVC` refuses a `class_weight`, which scikit-learn accepts and ignores; `sample_weight` weights the rows.
+- **`GraphicalLasso`, `GraphicalLassoCV` and `covariance.graphical_lasso`** (`sklearn.covariance`): a sparse inverse
+  covariance under an l1 penalty, each column's Lasso by coordinate descent or, with `mode='lars'`, the least-angle
+  path. `covariance='precomputed'` takes the covariance itself; `costs_` keeps the objective and the dual gap of every
+  sweep. `GraphicalLassoCV` chooses `alpha` over a refined grid or a list, with `cv` an int, a splitter or index pairs;
+  `cv_results_` is a dict with scikit-learn's keys. `score`, `mahalanobis`, `error_norm` and `get_precision` are those
+  of the other covariance estimators.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

@@ -64,6 +64,7 @@ from covariance.units import (
     cov_rows_unit, cov_block_sum_unit, cov_shrink_unit, cov_shrink_apply_unit, cov_loglik_unit, cov_error_unit,
 )
 from covariance.words import COV_OPS_END
+from covariance.glasso_body import cov_glasso_start_unit, cov_glasso_unit, cov_absmax_unit  # lane w734: ops 148-150
 # TOMBSTONE: MOJOLEARN_CALIB_GNB_FOLDS_OFF (old path of the FAST Apple default, EXP:237 KEPT 24ed76679; FAST is Apple only, no NVIDIA/AMD A/B owed) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 8bfe803d02.
 # Restore: git apply experiments/removed/MOJOLEARN_CALIB_GNB_FOLDS_OFF.patch; record in docs/TOMBSTONES.md.
 # (moved here from x_prep/calib.mojo when that file was deleted, below)
@@ -88,8 +89,8 @@ comptime IDN_FAM_OPS = IDN_CLASS_ONEPASS or IDN_SELECT_BLOCKED or IDN_PT_BLOCKED
 #: (op 178, LDA transform's centered_matmul, went with it.) Ops 190-192 (C61 single-pass class
 #: statistics, csbm_*) were tried and deleted 2026-10-08 (run ge123e6f9: gaussian-nb / lda-clf
 #: NV 1.38-1.58x, AMD 1.02-1.11x SLOWER, quality SAME); recoverable at main bc10b8b56.
-#: lane new-finance (2026-12-06): the last form was 142; it is COV_OPS_END (148) so every image carries the covariance
-#: units 142-147 (the other forms are past them already).
+#: lane new-finance (2026-12-06): the last form was 142; it is COV_OPS_END (151) so every image carries the covariance
+#: units 142-150 (the other forms are past them already).
 comptime N_OPS = 178 if C08_DICTIONARY else (177 if IDN_FAM_OPS else (165 if IDN_INT_OPS else (162 if CAT_CLS2_PACK else COV_OPS_END)))
 #: ops 157-161 (x_prep/cat_cls2.mojo, lane/apple-fast-gap-cls2) exist under CAT_PACK_OPS
 #: (CAT_CLS2_PACK, the FAST + Apple default, or IDN_LABEL, every IDENTICAL image)
@@ -391,7 +392,8 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         colblock_unit(t, f, q)
     # ops 142-156: deleted with x_prep/calib.mojo (TOMBSTONE at the imports); 142-147 reused by lane new-finance
     # (2026-12-06): the covariance family's units (covariance/units.mojo, covariance/words.mojo COV_OP_*), in
-    # every image (N_OPS is at least COV_OPS_END); 148-156 stay empty.
+    # every image (N_OPS is at least COV_OPS_END); 148-150 reused by lane w734 (the graphical lasso, below); 151-156
+    # stay empty.
     comptime if OP == 142:
         cov_rows_unit(t, f, q)
     comptime if OP == 143:
@@ -404,6 +406,14 @@ def run_unit[OP: Int](t: Int, f: FP, q: IP):
         cov_loglik_unit(t, f, q)
     comptime if OP == 147:
         cov_error_unit(t, f, q)
+    # lane w734: the graphical lasso (covariance/glasso_body.mojo); a device launches 149 a block a problem
+    # (x_prep/device.mojo `glasso_kernel`)
+    comptime if OP == 148:
+        cov_glasso_start_unit(t, f, q)
+    comptime if OP == 149:
+        cov_glasso_unit(t, f, q)
+    comptime if OP == 150:
+        cov_absmax_unit(t, f, q)
     # lane w3-fix-c (2026-11-23): op 161 is in every image that has the presence ops 157-160
     # (CAT_PACK_OPS), so the CAT_FIT_PACK_* routes the encoder members accept run whole there;
     # before, the identical images compiled 157-160 but left 161 an empty unit and a packed fit

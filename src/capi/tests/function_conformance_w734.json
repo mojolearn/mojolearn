@@ -1,0 +1,21 @@
+{
+  "source": "lane w734 (2026-12-23): covariance.graphical_lasso (core/schema/functions/covariance.json) beside its verify test (core/schema/verify_lanes.d/graphical_lasso.json identity.graphical-lasso-function). Worked by hand from scikit-learn 1.9.1's sweep; never our output.",
+  "cases": [
+    {"function": "covariance.graphical_lasso", "fixture": "worked by hand: S = [[5, 3], [3, 5]], alpha 1: the off-diagonal covariance is 3 - 1 = 2, the precision its inverse [[5, -2], [-2, 5]] / 21; without return_costs and return_n_iter the two matrices alone",
+     "values": [{"key": "alpha", "kind": "float", "number": 1.0}],
+     "arrays": [{"key": "emp_cov", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 3.0, 3.0, 5.0]}],
+     "expect": [{"name": "covariance", "values": [5.0, 2.0, 2.0, 5.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 2]},
+                {"name": "precision", "values": [0.2380952381, -0.0952380952, -0.0952380952, 0.2380952381], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 2]}], "refusal": null},
+    {"function": "covariance.graphical_lasso", "fixture": "the same cut after one sweep (max_iter=1): the first pivot was formed with the start's 0.95 x 3 = 2.85: P_00 = 1 / (5 - 2.85 x 0.4) = 1 / 3.86; the dual gap is 0.10486, above tol, and scikit-learn's ConvergenceWarning is kept",
+     "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "max_iter", "kind": "int", "integer": 1}, {"key": "return_n_iter", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "emp_cov", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 3.0, 3.0, 5.0]}],
+     "expect": [{"name": "covariance", "values": [5.0, 2.0, 2.0, 5.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 2]},
+                {"name": "precision", "values": [0.2590673575, -0.0952380952, -0.0952380952, 0.2380952381], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 2]},
+                {"name": "n_iter", "values": [1], "tolerance": 0},
+                {"name": "notices", "contains": "graphical_lasso: did not converge after 1 iteration: dual gap: 1.049e-01"}], "refusal": null},
+    {"function": "covariance.graphical_lasso", "fixture": "scikit-learn's text (its function constructs GraphicalLasso, whose name the refusal carries)",
+     "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "tol", "kind": "float", "number": 0.0}],
+     "arrays": [{"key": "emp_cov", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 3.0, 3.0, 5.0]}],
+     "expect": [], "refusal": "ValueError: The 'tol' parameter of GraphicalLasso must be a float in the range (0.0, inf]. Got 0.0 instead."}
+  ]
+}

@@ -1,0 +1,12 @@
+diff --git a/covariance/glasso_body.mojo b/covariance/glasso_body.mojo
+--- a/covariance/glasso_body.mojo
++++ b/covariance/glasso_body.mojo
+@@ -192,7 +192,7 @@ def cov_glasso_problem(k: Int, tid: Int, nt: Int, f: FP, q: IP):
+                 st(f, pr + idx * d + idx, pivot)
+             for b in range(t.tid, m, t.nt):
+                 var j = _other(b, idx)
+-                var v = fs(Float32(0), fm(pivot, ld(f, w + b)))
++                var v = fm(pivot, ld(f, w + b))  # SABOTAGE w734-glasso-column-sign: the precision's column keeps the coefficients' sign
+                 st(f, pr + j * d + idx, v)
+                 st(f, pr + idx * d + j, v)
+                 var u = ld(f, column + b)

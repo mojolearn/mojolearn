@@ -156,6 +156,10 @@ def _download_ranges_staged(ctx: DeviceContext, mut df: DeviceBuffer[DType.float
             ctx.enqueue_copy(dst_ptr=hf + lo, src_buf=df.create_sub_buffer[DType.float32](lo, hi - lo))
 from core.device_store import DeviceStore
 from x_linear.fast_gram import fast_sym_gram_into, fg_part_words
+# lane w734: the graphical lasso's problems, one team (block) each
+from x_linear.team import LINEAR_TPB
+from covariance.glasso_body import cov_glasso_problem
+from covariance.words import COV_OP_GLASSO
 from x_prep.rr_eigh import rr_eigh_into, rre_words, rr_eigh_clear
 #: lane fam-prep-metrics: IDENTICAL takes the round-robin eigh on every vendor (the host column runs
 #: the same rounds, x_prep/host/rr_eigh_host.mojo; the _OFF rollback was deleted 2026-11-15)
@@ -387,6 +391,11 @@ def st_kernel[OP: Int](f: FP, q: IP, total: Int32):
         run_st_unit[OP](t, f, q)
 
 
+def glasso_kernel(f: FP, q: IP):
+    """Lane w734: op COV_OP_GLASSO, one block per problem: the block is the team that solves it."""
+    cov_glasso_problem(Int(block_idx.x), Int(thread_idx.x), Int(block_dim.x), f, q)
+
+
 # THE STAGE DISPATCH (lanes stats-kit-2 and perf-leftovers-1, 2026-11-29). Before, the generic launch at the end of a stage was a chain: at
 # most five range tests (P2M, F2, SC, SP, ST), then the kind's family `comptime for k: if op == k:` unrolled with no
 # early exit, so EVERY stage launch paid one compare per kind of its family (the base family's N_OPS = 142..178
@@ -409,8 +418,12 @@ def _stage_kind_valid(k: Int) -> Bool:
 
 
 def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
-    """The generic launch of kind K: its family's kernel, one thread per unit (the chain's former body)."""
-    comptime if K < N_OPS:
+    """The generic launch of kind K: its family's kernel, one thread per unit (the chain's former body); the graphical
+    lasso (lane w734) one block of threads per unit, decided here at compile time: no other stage tests for it."""
+    comptime if K == COV_OP_GLASSO:
+        ctx.enqueue_function[glasso_kernel](f, q, grid_dim=total, block_dim=LINEAR_TPB)
+        return
+    comptime if K < N_OPS and K != COV_OP_GLASSO:
         ctx.enqueue_function[prep_kernel[K]](f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK,
                                              block_dim=BLOCK)
         return

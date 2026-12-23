@@ -16,6 +16,12 @@ device.
     145 COV_SHRINK_APPLY  t = entry of a batch of matrices: (1 - lambda) C + lambda mu I
     146 COV_LOGLIK        t = 0: the Gaussian log-likelihood from the distances' blocks and the eigenvalues
     147 COV_ERROR         t = 0: error_norm's value from the difference's row sums or eigenvalues
+
+and the graphical lasso's (lane w734), units of covariance/glasso_body.mojo:
+
+    148 COV_GLASSO_START  t = entry of a batch of matrices: the solve's scaled starting covariance
+    149 COV_GLASSO        t = problem: one graphical lasso (a device runs one block of threads a problem)
+    150 COV_ABSMAX        t = row: its largest |word|
 """
 
 comptime COV_OP_ROWS = 142
@@ -24,8 +30,11 @@ comptime COV_OP_SHRINK = 144
 comptime COV_OP_SHRINK_APPLY = 145
 comptime COV_OP_LOGLIK = 146
 comptime COV_OP_ERROR = 147
+comptime COV_OP_GLASSO_START = 148
+comptime COV_OP_GLASSO = 149
+comptime COV_OP_ABSMAX = 150
 #: The first id past the family's ops (x_prep/units.mojo N_OPS is at least this).
-comptime COV_OPS_END = 148
+comptime COV_OPS_END = 151
 
 #: COV_ROWS modes
 comptime COV_ROWS_FOURTH = 0
@@ -36,7 +45,12 @@ comptime COV_KIND_EMPIRICAL = 0
 comptime COV_KIND_SHRUNK = 1
 comptime COV_KIND_LEDOIT_WOLF = 2
 comptime COV_KIND_OAS = 3
+#: The kinds of the function table's FIT and of `cov_shrink_unit` (a covariance shrunk in closed form).
 comptime COV_KINDS = 4
+#: The member's kinds past them (lane w734): the graphical lasso, fitted by covariance/glasso_run.mojo.
+comptime COV_KIND_GLASSO = 4
+comptime COV_KIND_GLASSO_CV = 5
+comptime COV_MEMBER_KINDS = 6
 
 #: Rows one COV_BLOCK_SUM unit folds (a function of nothing but this constant: the fold order is the same on every
 #: column and for every row count, rows ascending inside a block, blocks ascending after).
@@ -45,9 +59,6 @@ comptime COV_BLOCK_ROWS = 1024
 #: error_norm's `norm`
 comptime COV_NORM_FROBENIUS = 0
 comptime COV_NORM_SPECTRAL = 1
-
-#: log(2 pi), float32 (scikit-learn's `log_likelihood`: - p log(2 pi) / 2)
-comptime COV_LOG_2PI = Float32(1.8378770664093453)
 
 
 def cov_kind_name(kind: Int) -> String:
@@ -58,6 +69,10 @@ def cov_kind_name(kind: Int) -> String:
         return String("LedoitWolf")
     if kind == COV_KIND_OAS:
         return String("OAS")
+    if kind == COV_KIND_GLASSO:
+        return String("GraphicalLasso")
+    if kind == COV_KIND_GLASSO_CV:
+        return String("GraphicalLassoCV")
     return String("EmpiricalCovariance")
 
 

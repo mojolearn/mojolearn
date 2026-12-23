@@ -474,6 +474,58 @@ def schema_float_fixed(x: Float64, places: Int) -> String:
     return text
 
 
+def _rounded_digits(magnitude: Float64, precision: Int, mut decpt: Int) -> List[UInt8]:
+    """The exact value of a finite positive double rounded half to even to `precision` significant digits: that many
+    digits, with `decpt` set so that the value is 0.DIGITS * 10**decpt."""
+    var exact = _float_exact_digits(magnitude, decpt)
+    var kept = List[UInt8]()
+    for i in range(precision):  # small-loop(the significant digits of one float)
+        kept.append(exact[i] if i < len(exact) else UInt8(0))
+    var half = _rest_against_half(exact, precision)
+    if half > 0 or (half == 0 and (Int(kept[precision - 1]) % 2) == 1):
+        var i = precision - 1
+        while i >= 0:  # small-loop(the carry over those digits)
+            if kept[i] == UInt8(9):
+                kept[i] = UInt8(0)
+                i -= 1
+            else:
+                kept[i] = kept[i] + UInt8(1)
+                break
+        if i < 0:
+            kept[0] = UInt8(1)  # 999999.5 rounds to 1000000: one more digit before the point
+            decpt += 1
+    return kept^
+
+
+def _exponent_text(digits: List[UInt8], n: Int, e10: Int) -> String:
+    """The first n digits as "d.ddde+XX", the exponent of at least two digits."""
+    var text = _digit_text(digits, 0, 1)
+    if n > 1:
+        text += "." + _digit_text(digits, 1, n)
+    text += "e-" if e10 < 0 else "e+"
+    var a = -e10 if e10 < 0 else e10
+    if a < 10:
+        text += "0"
+    return text + String(a)
+
+
+def schema_float_e(x: Float64, places: Int) -> String:
+    """Python's '%.<places>e' (lane w734a: scikit-learn's graphical_lasso warning, '%.3e'): the exact binary value
+    rounded half to even to places + 1 significant digits, "1.049e-01"; "nan", "inf", "-inf", "0.000e+00". Integer
+    arithmetic only. Once per notice text."""
+    if x != x:
+        return String("nan")
+    if x - x != x - x:
+        return String("inf") if x > 0.0 else String("-inf")
+    var negative = (bitcast[DType.uint64](x) >> UInt64(63)) != UInt64(0)
+    var text = String("-") if negative else String("")
+    if x == 0.0:
+        return text + _exponent_text(List[UInt8](length=places + 1, fill=UInt8(0)), places + 1, 0)
+    var decpt = 0
+    var kept = _rounded_digits(-x if negative else x, places + 1, decpt)
+    return text + _exponent_text(kept, places + 1, decpt - 1)
+
+
 def schema_float_g(x: Float64) -> String:
     """PYTHON'S format(x, 'g') (precision 6; lane RECONCILE: the GaussianProcessRegressor ridge notice's words,
     core/member_notice_text.mojo): the exact binary value rounded half to even to 6 significant digits, laid out in
@@ -490,37 +542,14 @@ def schema_float_g(x: Float64) -> String:
         return text + "0"
     var magnitude = -x if negative else x
     var decpt = 0
-    var exact = _float_exact_digits(magnitude, decpt)
     var precision = 6
-    var kept = List[UInt8]()
-    for i in range(precision):  # small-loop(six significant digits)
-        kept.append(exact[i] if i < len(exact) else UInt8(0))
-    var half = _rest_against_half(exact, precision)
-    if half > 0 or (half == 0 and (Int(kept[precision - 1]) % 2) == 1):
-        var i = precision - 1
-        while i >= 0:  # small-loop(the carry over six digits)
-            if kept[i] == UInt8(9):
-                kept[i] = UInt8(0)
-                i -= 1
-            else:
-                kept[i] = kept[i] + UInt8(1)
-                break
-        if i < 0:
-            kept[0] = UInt8(1)  # 999999.5 rounds to 1000000: one more digit before the point
-            decpt += 1
+    var kept = _rounded_digits(magnitude, precision, decpt)
     var e10 = decpt - 1
     var n = precision
     while n > 1 and kept[n - 1] == UInt8(0):  # small-loop(the trailing zeros of six digits)
         n -= 1
     if e10 < -4 or e10 >= precision:
-        text += _digit_text(kept, 0, 1)
-        if n > 1:
-            text += "." + _digit_text(kept, 1, n)
-        text += "e-" if e10 < 0 else "e+"
-        var a = -e10 if e10 < 0 else e10
-        if a < 10:
-            text += "0"
-        return text + String(a)
+        return text + _exponent_text(kept, n, e10)
     if e10 < 0:
         text += "0."
         for _ in range(-e10 - 1):  # small-loop(the zeros after the point: at most three)
