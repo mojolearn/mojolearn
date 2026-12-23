@@ -25,7 +25,7 @@ from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
 from core.identity_trace import IdentityTrace
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.hostptr import f32_ptr
 from core.transfer import transfer_upload_ptr
 from spectral.checks.device_io import download_f32, download_i32
@@ -206,7 +206,8 @@ def diffmap_drop_diagonal_device(
         rows.unsafe_ptr(), cols.unsafe_ptr(), rank.unsafe_ptr(), Int32(nnz),
         grid_dim=(grid, 1, 1), block_dim=(tpb, 1, 1),
     )
-    device_exclusive_scan_total(ctx, rank, nnz)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(nnz))
+    device_exclusive_scan_total(ctx, rank, nnz, ssum)
     ctx.enqueue_function[diffmap_offdiag_scatter_kernel](
         rows.unsafe_ptr(), cols.unsafe_ptr(), vals.unsafe_ptr(), rank.unsafe_ptr(),
         o_rows.unsafe_ptr(), o_cols.unsafe_ptr(), o_vals.unsafe_ptr(), Int32(nnz),
@@ -214,6 +215,7 @@ def diffmap_drop_diagonal_device(
     )
     # the one scalar read: the kept count (it waits for the launches above)
     var kept = Int(download_i32(ctx, rank.create_sub_buffer[DType.int32](nnz, 1), 1)[0])
+    _ = ssum^
     _ = rank^
     if kept == 0:
         raise Error("spectral embedding: the connectivity graph has no off-diagonal entries")

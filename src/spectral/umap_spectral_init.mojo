@@ -24,7 +24,7 @@ from spectral.impl.spectral_predict_common import SpectralPredictionState
 from spectral.impl.sparse.linalg.detail.laplacian import _refuse_out_of_range_at
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.checks.device_io import download_i32
-from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from umap.spectral_components_math import (
     SC_MAX_RESTARTS,
@@ -668,7 +668,9 @@ def spectral_initialize_device_coo_report(
     ctx.enqueue_function[sc_root_flag_kernel](
         labels.unsafe_ptr(), flag.unsafe_ptr(), Int32(n), grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
-    device_exclusive_scan_total_from(ctx, flag, rank, n)
+    # the three scans' segment totals (one after the other; n_comp <= n)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
+    device_exclusive_scan_total_from(ctx, flag, rank, n, ssum)
     # 3. more than one component
     var seed_lo = sc_seed_lo(seed)
     var seed_hi = sc_seed_hi(seed)
@@ -704,7 +706,7 @@ def spectral_initialize_device_coo_report(
         comp.unsafe_ptr(), vkeys.unsafe_ptr(), perm.unsafe_ptr(), vstart.unsafe_ptr(), Int32(n),
         grid_dim=(g_n, 1, 1), block_dim=(SC_TPB, 1, 1),
     )
-    device_exclusive_scan_total(ctx, vstart, n_comp)
+    device_exclusive_scan_total(ctx, vstart, n_comp, ssum)
     fast_radix_sort_pairs_u32(ctx, n, vkeys, perm, vtk, vtv, vcounts)
     var local = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[sc_local_kernel](
@@ -728,7 +730,7 @@ def spectral_initialize_device_coo_report(
             rows.unsafe_ptr(), comp.unsafe_ptr(), ekeys.unsafe_ptr(), eperm.unsafe_ptr(), estart.unsafe_ptr(),
             Int32(nnz), grid_dim=(g_e, 1, 1), block_dim=(SC_TPB, 1, 1),
         )
-    device_exclusive_scan_total(ctx, estart, n_comp)
+    device_exclusive_scan_total(ctx, estart, n_comp, ssum)
     if nnz > 0:
         fast_radix_sort_pairs_u32(ctx, nnz, ekeys, eperm, etk, etv, ecounts)
         ctx.enqueue_function[sc_edge_gather_kernel](
@@ -821,6 +823,7 @@ def spectral_initialize_device_coo_report(
     _ = vals^
     _ = labels^
     _ = rank^
+    _ = ssum^
     _ = bad^
     _ = comp^
     _ = vstart^

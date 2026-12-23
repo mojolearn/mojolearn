@@ -75,7 +75,7 @@ from x_decomp.kit import (
 from std.atomic import Atomic
 from std.builtin.sort import sort
 from core.device_zero import enqueue_fill
-from core.device_fold import device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from x_decomp.mcd import MCD_LOCKSTEP, MCD_LOCKSTEP_WIDE
 from x_decomp.mcd import Est, _key, _F32_EPS, _FLT_MIN, _neg_inf, _order_by_det, _pos_inf, _write, argsort_values, smallest_sorted
@@ -531,7 +531,8 @@ struct DKit(Movable):
             self.sel_u32.append(self.ctx.enqueue_create_buffer[DType.uint32](cap))
         self.sel_i32.append(self.ctx.enqueue_create_buffer[DType.int32](max(frs_counts_len(cap), 1)))
         self.sel_i32.append(self.ctx.enqueue_create_buffer[DType.int32](cap))
-        self.sel_i32.append(self.ctx.enqueue_create_buffer[DType.int32](cap + 1))
+        # the marks' scan (cap + 1), then its segment totals
+        self.sel_i32.append(self.ctx.enqueue_create_buffer[DType.int32](cap + 1 + scan_total_blocks(cap)))
         self.sel_cap = cap
 
     def _sorted_order(mut self, v: DMat, bad: I32Ptr) raises -> DeviceBuffer[DType.uint32]:
@@ -596,7 +597,8 @@ struct DKit(Movable):
             self.ctx.enqueue_function[mark_head_kernel](
                 order.unsafe_ptr(), Int32(take), flag.unsafe_ptr(), grid_dim=_blocks(take), block_dim=TPB,
             )
-            device_exclusive_scan_total_from(self.ctx, flag, scan, n)
+            var bsum = scan.create_sub_buffer[DType.int32](n + 1, scan_total_blocks(n))
+            device_exclusive_scan_total_from(self.ctx, flag, scan, n, bsum)
             self.ctx.enqueue_function[emit_marked_kernel](
                 flag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n), out.p().bitcast[Int32](),
                 grid_dim=_blocks(n), block_dim=TPB,
