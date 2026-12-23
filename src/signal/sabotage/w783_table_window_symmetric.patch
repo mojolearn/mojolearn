@@ -1,10 +1,11 @@
 diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
 --- a/signal/fn_entry.mojo
 +++ b/signal/fn_entry.mojo
-@@ -457,5 +457,5 @@
+@@ -452,6 +452,6 @@
+     if w.kind == 2:
+         return _SegWindow(w.values.copy(), spec)
      if w.kind == 3:
-         var made = List[Float64]()
--        _ = named_table_values[not MEMBER_ROUTE_COLUMN_HOST](w.text, nperseg, False, made)
-+        _ = named_table_values[not MEMBER_ROUTE_COLUMN_HOST](w.text, nperseg, True, made)  # SABOTAGE w783-table-window-symmetric: the symmetric window, not the periodic one
-         return _SegWindow(made^, spec)
+-        return _SegWindow(_table_values(w, nperseg, False), spec)
++        return _SegWindow(_table_values(w, nperseg, True), spec)  # SABOTAGE w783-table-window-symmetric: the symmetric window, not the periodic one
      window_check(spec, nperseg, False)
+     return _SegWindow(List[Float64](), spec)

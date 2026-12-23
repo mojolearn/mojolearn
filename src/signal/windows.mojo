@@ -38,8 +38,9 @@ comptime WIN_GENERAL_HAMMING = 20
 #: new-signal, 2026-12-06. NOT a point formula: the design runners compute it whole (signal/dpss.mojo through
 #: signal/host/dpss_host.mojo / signal/device/dpss_device.mojo), get_window and firwin alike.
 comptime WIN_DPSS = 21
-#: scipy.signal.windows names that exist and are not implemented here (refused in words, never computed otherwise).
-comptime WIN_NOT_BUILT = -2
+#: a firwin program whose window is given by its points, after the band edges (signal/sig_plan.mojo DESIGN; lane w783): no
+#: name and no formula
+comptime WIN_GIVEN = 22
 
 #: SciPy 1.18's window-name suffixes (lane w671, task T6 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md;
 #: scipy/signal/windows/_windows.py get_window :2556-2561): a name ending '_symmetric' is the symmetric window
@@ -68,8 +69,8 @@ def window_base_name(name: String, suffix: Int) -> String:
 
 
 def window_code(name: String) -> Int:
-    """scipy.signal.get_window's names and aliases (`_win_equiv`) -> a code; -1 unknown, WIN_NOT_BUILT for a scipy
-    window this family does not compute."""
+    """scipy.signal.get_window's names and aliases (`_win_equiv`) -> a code; -1: none of the point formulas
+    (signal/table_windows.mojo `table_window_kind` knows the other four)."""
     if name == "boxcar" or name == "box" or name == "ones" or name == "rect" or name == "rectangular":
         return WIN_BOXCAR
     if name == "triang" or name == "triangle" or name == "tri":
@@ -109,13 +110,10 @@ def window_code(name: String) -> Int:
         return WIN_EXPONENTIAL
     if name == "lanczos" or name == "sinc":
         return WIN_LANCZOS
-    if name == "general_hamming":
+    if name == "general_hamming" or name == "general hamming":
         return WIN_GENERAL_HAMMING
     if name == "dpss":
         return WIN_DPSS
-    if (name == "taylor" or name == "taylorwin" or name == "chebwin" or name == "cheb"
-            or name == "general_cosine" or name == "kaiser_bessel_derived" or name == "kbd"):
-        return WIN_NOT_BUILT
     return -1
 
 

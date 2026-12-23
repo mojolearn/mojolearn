@@ -59,7 +59,8 @@ DESIGN (get_window, firwin, butter / cheby1 / cheby2, lfilter_zi, sosfilt_zi; la
   y = the float64 output words (n_out), zf = one Int64 status word (signal/design_words.mojo DS_*), nc = the kind
   (DS_*). DS_WINDOW and DS_FIRWIN: p0 = the window code, p1 = its parameter count, p2 = exponential's center given
   as None, w19 / w20 = the two parameters' float64 bits; DS_WINDOW p3 = sym; DS_FIRWIN p3 = scale, w21 = 1 for the
-  periodic window of a '_periodic' name (lane w671; 0, every other program, the symmetric one). DS_IIR: p0 = the
+  periodic window of a '_periodic' name (lane w671; 0, every other program, the symmetric one); DS_FIRWIN with the code
+  WIN_GIVEN (lane w783): the window's n_out points follow the n band edges at x. DS_IIR: p0 = the
   order, p1 = btype, p2 = ftype, p3 = analog, w19 / w20 = rp / rs bits, w21 = the output form (IIR_*).
   DS_LFILTER_ZI: p0 = len(b), p1 = len(a). DS_SOSFILT_ZI: p0 = the sections.
   (lane w530-t15) DS_ZPK2TF: x = z (p0 rows x p1 complex), p (p2 complex), k (p3 words); y = the flags, b, a

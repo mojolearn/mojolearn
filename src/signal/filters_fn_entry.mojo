@@ -42,9 +42,10 @@ from signal.filter_forms import (
     states_given, states_tf, tf_roots, tf_states, unique_groups,
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
-from signal.fn_entry import _roots_in, _window_text_spec
+from signal.fn_entry import _roots_in
 from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
+from signal.window_name import window_made, window_named
 from signal.windows import WIN_KAISER, WinSpec
 
 comptime FI_ABI = "mojolearn.signal.filters.v1"
@@ -401,11 +402,10 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
         var nyq = 0.5 * _fs(q, f, 2.0)
         var window = List[Float64]()
         var form = fn_word_int(q, 51)
-        if form != 0 and numtaps > 0:
-            var spec = WinSpec(WIN_KAISER, f[4], Float64(0), 1, False)
-            if form == 1:
-                spec = _window_text_spec(fn_text(a[4], q[52]), String("firwin2"))
-            window = window_values(spec, numtaps, True)
+        if form == 1 and numtaps > 0:
+            window = window_made[False](window_named(fn_text(a[4], q[52]), String("firwin2")), numtaps, True)
+        elif form != 0 and numtaps > 0:
+            window = window_values(WinSpec(WIN_KAISER, f[4], Float64(0), 1, False), numtaps, True)
         taps = fir_sampled(numtaps, _list(a, q, 0), _list(a, q, 1), q[53], window, q[54] != 0, nyq)
     elif operation == FI_FIRLS:
         taps = fir_least_squares(numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))

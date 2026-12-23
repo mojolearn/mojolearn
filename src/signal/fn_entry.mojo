@@ -84,11 +84,11 @@ from core.fn_entry_kit import (
     FN_I32, fn_is_integer,
 )
 from core.fn_words import fn_given, fn_word_int
-from core.member_schema_text import schema_parse_float
 from core.member_dtypes import MEMBER_BOOL
 from core.d64_words import dv
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from signal.table_windows import named_table_values, names_table_window
+from signal.table_windows import table_window
+from signal.window_name import window_named
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
@@ -112,13 +112,12 @@ from signal.gust import gust_m
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
-    WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
-    WIN_BOXCAR, window_suffix, window_base_name, WIN_DPSS, WIN_HAMMING,
+    WinSpec, WIN_KAISER, WIN_BOXCAR, WIN_GIVEN, WIN_HAMMING,
 )
 from signal.design import (
     window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
     lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
-    BT_LOWPASS, firwin_design, iir_design, zpk2sos,
+    BT_LOWPASS, firwin_design, firwin_design_given, iir_design, zpk2sos,
 )
 from signal.window_units import (
     AskWords, WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
@@ -130,7 +129,7 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
     sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
-    sig_firwin_cut, sig_cwt_plan,
+    sig_firwin_cut, sig_cwt_plan, sig_gcd,
 )
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
@@ -452,9 +451,7 @@ def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
     if w.kind == 2:
         return _SegWindow(w.values.copy(), spec)
     if w.kind == 3:
-        var made = List[Float64]()
-        _ = named_table_values[not MEMBER_ROUTE_COLUMN_HOST](w.text, nperseg, False, made)
-        return _SegWindow(made^, spec)
+        return _SegWindow(_table_values(w, nperseg, False), spec)
     window_check(spec, nperseg, False)
     return _SegWindow(List[Float64](), spec)
 
@@ -522,98 +519,24 @@ def _state_in(a: FnIntPtr, q: FnIntPtr, shape: List[Int], fname: String) raises 
 # ---------------------------------------------------------------- windows
 
 
-def _window_text_spec(text: String, fname: String) raises -> WinSpec:
-    """`_window_spec` (bindings/signal_door.mojo:752-798) of a window given as TEXT: a str is its name alone; a
-    (name, *params) tuple is a TEXT LIST (MOJOLEARN_VALUE_TEXTS), which the core hands over as its items joined by
-    "\x1f" (wiring-contracts.md decision (c)): the name, then each parameter's text ("None" is exponential's center
-    given as None). Audit P3-F4: the lane split on commas, a form of its own; a TEXT LIST of ("kaiser", "8.6") is
-    the one settled form."""
-    var parts = text.split("\x1f")
-    var given_name = String(parts[0])
-    # lane w671 (T6): SciPy 1.18's '_symmetric' / '_periodic' suffix fixes the symmetry and is stripped before the
-    # name is looked up (scipy/signal/windows/_windows.py get_window :2556-2561); once per call
-    var sym_force = window_suffix(given_name)
-    var name = window_base_name(given_name, sym_force)
-    var code = window_code(name)
-    var count = len(parts) - 1
-    # lane w678: SciPy 1.18.1's get_window refusals, its words (scipy/signal/windows/_windows.py :2563-2580); every
-    # function given a window by name reaches them, as SciPy's call get_window
-    if code == -1:
-        raise Error("ValueError: Invalid window name '" + name + "' in parameter window=" + _window_repr(text)
-                    + "!")
-    if code == WIN_NOT_BUILT:
-        # (lane fix-hand: the served list names dpss, served since lane new-signal, signal/windows.mojo WIN_DPSS)
-        # (lane w752b: get_window makes these four, signal/table_windows.mojo; a design's program holds two parameters)
-        raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available by name "
-                    + "here; pass its values, signal.get_window's or signal.windows'. By name the "
-                    + "windows are boxcar, triang, parzen, bohman, blackman, nuttall, blackmanharris, flattop, "
-                    + "bartlett, hann, barthann, hamming, general_hamming, cosine, kaiser, gaussian, "
-                    + "general_gaussian, tukey, exponential, lanczos and dpss")
-    var need = window_params_required(code)
-    var allowed = window_params_allowed(code)
-    if count > 0 and allowed == 0:
-        raise Error("ValueError: '" + name + "' does not allow parameters, but window=" + _window_repr(text) + "!")
-    if count == 0 and need > 0:
-        raise Error("ValueError: '" + name + "' must have parameters, but window=" + _window_repr(text) + "!")
-    if code == WIN_DPSS and count != 1:
-        raise Error("ValueError: Window " + name + " must have one parameter but window=" + _window_repr(text))
-    if count < need:
-        # SciPy calls the window with too few parameters (a Python TypeError there): refused in words naming them
-        raise Error("TypeError: mojolearn.signal." + fname + ": the '" + name + "' window takes " + String(need)
-                    + " parameters, got " + String(count))
-    if count > allowed:
-        raise Error("TypeError: mojolearn.signal." + fname + ": the '" + name + "' window takes at most "
-                    + String(allowed) + " parameter(s), got " + String(count))
-    var p0 = Float64(0)
-    var p1 = Float64(0)
-    var center_none = False
-    if count >= 1:
-        var t0 = String(parts[1])
-        if code == WIN_EXPONENTIAL and t0 == "None":
-            center_none = True
-        else:
-            p0 = _window_param(t0, fname)
-    if count >= 2:
-        p1 = _window_param(String(parts[2]), fname)
-    return WinSpec(code, p0, p1, count, center_none, sym_force)
-
-
-def _window_param(text: String, fname: String) raises -> Float64:
-    """One window parameter: Python's float() of its text (float() strips the surrounding whitespace itself),
-    refused as the door's `_float` (:128-134; the repr of the str a caller passes)."""
-    var parsed = schema_parse_float(String(text.strip()))
-    if not parsed.ok:
-        raise Error("TypeError: mojolearn.signal." + fname + ": the window parameter must be a real number, got '"
-                    + text + "'")
-    return parsed.number
-
-
-def _window_repr(text: String) raises -> String:
-    """lane w678: Python's repr of the window a caller gave, as SciPy's f"{window=}" prints it: a name 'hann'; a
-    (name, *params) TEXT LIST ('kaiser', 8.6), each parameter as its text (None as None). A one-item tuple reaches
-    the core as its name alone, so it prints as the name. Refusal path only."""
-    var parts = text.split("\x1f")
-    if len(parts) == 1:
-        return "'" + String(parts[0]) + "'"
-    var r = "('" + String(parts[0]) + "'"
-    for i in range(1, len(parts)):  # small-loop(the window's parameters)
-        r += ", " + String(parts[i])
-    return r + ")"
-
-
 struct _Window(Movable):
-    """A window value as the call gives it: TEXT (a spec, or `text`: a window that takes a table), VALUES, a NUMBER
-    (Kaiser's beta) or None."""
-    var kind: Int  # 0 None, 1 spec, 2 values, 3 the name of a window that takes a table (signal/table_windows.mojo)
+    """A window value as the call gives it: TEXT (signal/window_name.mojo `window_named`: a spec, or a window that takes a
+    table), VALUES, a NUMBER (Kaiser's beta) or None."""
+    var kind: Int  # 0 None, 1 spec, 2 values, 3 a window that takes a table: `table` its TW_*, `values` its parameters
     var spec: WinSpec
     var values: List[Float64]
-    var text: String
+    var table: Int
 
-    def __init__(out self, kind: Int, spec: WinSpec, var values: List[Float64]):
+    def __init__(out self, kind: Int, spec: WinSpec, var values: List[Float64], table: Int = 0):
         self.kind = kind
         self.spec = spec
         self.values = values^
-        self.text = String("")
+        self.table = table
+
+
+def _table_values(w: _Window, length: Int, call_sym: Bool) raises -> List[Float64]:
+    """The `length` points of a window that takes a table, made on this library's column."""
+    return table_window[not MEMBER_ROUTE_COLUMN_HOST](w.table, length, w.spec.sym_for(call_sym), w.values)
 
 
 def _window_form(q: FnIntPtr) -> Int:
@@ -623,21 +546,15 @@ def _window_form(q: FnIntPtr) -> Int:
     return fn_word_int(q, _Q_WIN_FORM)
 
 
-def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String, tables: Bool = False) raises -> _Window:
+def _window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, fname: String) raises -> _Window:
     """The window param by its form: its TEXT (a name, or a (name, *params) TEXT LIST), its values (a list / an
     array; an empty one stays values), its number (Kaiser's beta: `_window_spec`'s float() branch, NaN included),
-    or None. `tables` (the spectral functions, lane w783): general_cosine, taylor, chebwin and kaiser_bessel_derived
-    are taken by name as SciPy's get_window takes them; `_seg_window` makes their values once the length is known."""
+    or None."""
     var none = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
     var form = _window_form(q)
     if form == _WIN_TEXT:
-        var text = fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT])
-        if tables and names_table_window(text):
-            var named = _Window(3, none, List[Float64]())
-            named.text = text^
-            return named^
-        var spec = _window_text_spec(text, fname)
-        return _Window(1, spec, List[Float64]())
+        var named = window_named(fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), fname)
+        return _Window(3 if named.table != 0 else 1, named.spec, named.given.copy(), named.table)
     if form == _WIN_VALUES:
         return _Window(2, none, fn_numbers(a[_A_WIN_VALUES], q[_Q_NWIN]))
     if form == _WIN_NUMBER:
@@ -841,6 +758,11 @@ def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         var w = _window(a, q, f, fname)
         if given_fir:
             fir = w.values.copy()
+        elif w.kind == 3:
+            # a window that takes a table: scipy's firwin(20 r + 1, 1 / r, window), r the larger reduced rate, as the FIR
+            var rate = max(up, down) // sig_gcd(up, down)
+            fir = firwin_design_given(20 * rate + 1, [1.0 / Float64(rate)], _table_values(w, 20 * rate + 1, True), True, True)
+            given_fir = True
         else:
             spec = _window_spec_only(w, fname)
     var plan = sig_resample_plan(up, down, sig.n, given_fir, fir, spec, fname)
@@ -966,14 +888,12 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nx = q[_Q_N]
     # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
     # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
-    if _window_form(q) == _WIN_TEXT:
-        # the windows that take a table (lane w752b), on this library's column
-        var made = List[Float64]()
-        if named_table_values[not MEMBER_ROUTE_COLUMN_HOST](fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), nx,
-                                                            q[_Q_FFTBINS] == 0, made):
-            _write64(_out64(a, 0, nx), made)
-            return
-    var spec = _window_spec_only(_window(a, q, f, fname), fname)
+    var w = _window(a, q, f, fname)
+    if w.kind == 3:
+        var made = _table_values(w, nx, q[_Q_FFTBINS] == 0)
+        _write64(_out64(a, 0, nx), made)
+        return
+    var spec = _window_spec_only(w, fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
     var d = _design_program(DS_WINDOW, nx)
@@ -995,12 +915,13 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         raise Error("ValueError: mojolearn.signal.firwin: fs must be positive")
     var nyq = Float64(0.5) * fs
     var cut = sig_firwin_cut(cutoff, fs)
-    var spec: WinSpec
+    var w: _Window
     if fn_given(q, _Q_WIDTH_GIVEN):
         var atten = kaiser_atten(numtaps, f[_F_WIDTH] / nyq)
-        spec = WinSpec(WIN_KAISER, kaiser_beta(atten), Float64(0), 1, False)
+        w = _Window(1, WinSpec(WIN_KAISER, kaiser_beta(atten), Float64(0), 1, False), List[Float64]())
     else:
-        spec = _window_spec_only(_window(a, q, f, fname), fname)
+        w = _window(a, q, f, fname)
+    var spec = _window_spec_only(w, fname)
     var named = fn_word_int(q, _Q_PZ_FORM) == 1  # a spelling, else an int / bool's truth
     var pz = fn_word_int(q, _Q_PASS_ZERO)
     var pass_zero: Bool
@@ -1027,11 +948,17 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     # (lane w671; the design's word 21, 0 symmetric, so every existing program keeps its words)
     var sym = spec.sym_for(True)
     window_check(spec, numtaps, sym)
+    var ne = len(edges)
+    if w.kind == 3:
+        # a window that takes a table: its points follow the edges (lane w783)
+        edges.extend(_table_values(w, numtaps, True))
+        spec = WinSpec(WIN_GIVEN, Float64(0), Float64(0), 0, False)
     var d = _design_program(DS_FIRWIN, numtaps)
     _design_window_words(d, spec)
     d.words[15] = Int64(1 if q[_Q_SCALE] != 0 else 0)
     d.words[21] = Int64(0 if sym else 1)
     _design_input(d, edges^)
+    d.words[9] = Int64(ne)
     d.words[2] = Int64(_out(a, 0, [numtaps]))
     _design_run(a, d)
 
@@ -1204,7 +1131,7 @@ def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
 
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
     """`_seg_params`: the window (given values, or the spec, periodic, of nperseg points), nperseg, noverlap, nfft."""
-    var w = _window(a, q, f, fname, True)
+    var w = _window(a, q, f, fname)
     var spec = w.spec
     var nperseg: Int
     if w.kind == 2:
@@ -1297,7 +1224,7 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         nfft = given
         if given < n:
             nperseg = given
-    var w = _window(a, q, f, fname, True)
+    var w = _window(a, q, f, fname)
     if w.kind == 2 and len(w.values) != nperseg:
         raise Error("ValueError: the size of the window must be the same size of the input on the specified axis")
     var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)  # window=None is the boxcar
@@ -1646,7 +1573,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nperseg = lens.nperseg
     var nfft = lens.nfft
     var step = nperseg - lens.noverlap
-    var w = _window(a, q, f, fname, True)
+    var w = _window(a, q, f, fname)
     var spec = w.spec
     if w.kind == 2:
         if len(w.values) != nperseg:

@@ -15,20 +15,24 @@ by a run of their own (MC_CHEBYSHEV).
 kaiser_bessel_derived is the square root of a running sum of a Kaiser window: a sum a run of points (MC_SUM), the runs
 added in order here, and each point the sum before its run and its own part of it (MC_DERIVED).
 
-`point_window` is every other window's points on the column, for the functions that take a window parameter.
+`point_window` is every other window's points on the column, for the functions that take a window parameter
+(signal/window_name.mojo reads the parameter).
 
 CARE: once per call. No state."""
 from core.d64_math import dcosh, dpow10
 from core.d64_words import dv, dw
-from core.member_schema_text import schema_parse_float
+from core.neural_context import process_ctx
 from signal.analog_design import acosh64
 from signal.design import window_check, window_values
+from signal.device.dpss_device import dpss_run_device
+from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.more_cells import (
     FLAG_RUN, MC_CHEBYSHEV, MC_COSINE_SUM, MC_DERIVED, MC_SHARE, MC_SUM, MC_TOP, MC_WINDOW,
 )
 from signal.samples_run import SampleTables, samples_list
 from signal.sig_math import PI64, m64
-from signal.windows import WIN_DPSS, WIN_KAISER, WIN_SYM_FROM_CALL, WIN_SYM_SYMMETRIC, WinSpec, window_base_name, window_suffix
+from signal.windows import WIN_DPSS, WIN_KAISER, WinSpec
 
 comptime TW_COSINE = 1
 comptime TW_TAYLOR = 2
@@ -58,11 +62,18 @@ def _taylor_terms(nbar: Int, sll: Float64) -> List[Float64]:
 
 
 def point_window[DEVICE: Bool](spec: WinSpec, length: Int, call_sym: Bool) raises -> List[Float64]:
-    """signal/design.mojo `window_values` with the points made on the column: one run of MC_WINDOW. (The Slepian taper is
-    no formula of a point: its design is `window_values`'.)"""
-    if spec.code == WIN_DPSS or length < 1:
+    """signal/design.mojo `window_values` with the points made on the column: one run of MC_WINDOW. The Slepian taper is no
+    formula of a point: the device makes it whole (signal/device/dpss_device.mojo, by core/tridiag64.mojo's eigensolver), the
+    host by `window_values`."""
+    if length < 1 or (spec.code == WIN_DPSS and not DEVICE):
         return window_values(spec, length, call_sym)
     window_check(spec, length, call_sym)
+    comptime if DEVICE:
+        if spec.code == WIN_DPSS:
+            var taper = List[UInt64](length=length, fill=0)
+            dpss_run_device(process_ctx[_SIG_DEVCTX_SLOT](), length, dw(spec.p0), 1, DPSS_NORM_APPROXIMATE,
+                            spec.sym_for(call_sym), False, Int(taper.unsafe_ptr()), 0)
+            return _floats(taper)
     return _floats(_window_words[DEVICE](spec, length, spec.sym_for(call_sym)))
 
 
@@ -160,55 +171,12 @@ def table_window[DEVICE: Bool](kind: Int, length: Int, sym: Bool, given: List[Fl
 
 def table_window_kind(name: String) -> Int:
     """scipy.signal.get_window's names of these windows; 0: another window."""
-    if name == "general_cosine":
+    if name == "general_cosine" or name == "general cosine":
         return TW_COSINE
     if name == "taylor" or name == "taylorwin":
         return TW_TAYLOR
     if name == "chebwin" or name == "cheb":
         return TW_CHEBYSHEV
-    if name == "kaiser_bessel_derived" or name == "kbd":
+    if name == "kaiser_bessel_derived" or name == "kaiser bessel derived" or name == "kbd":
         return TW_KAISER_DERIVED
     return 0
-
-
-def names_table_window(text: String) -> Bool:
-    """Whether a (name, *parameters) text names one of these four (`named_table_values`)."""
-    var parts = text.split("\x1f")
-    var given_name = String(parts[0])
-    return table_window_kind(window_base_name(given_name, window_suffix(given_name))) != 0
-
-
-def named_table_values[DEVICE: Bool](text: String, length: Int, call_sym: Bool, mut made: List[Float64]) raises -> Bool:
-    """The window of a (name, *parameters) text (its items joined by "\x1f"), when it is one of these four: SciPy's
-    get_window. A name's '_symmetric' or '_periodic' overrides `call_sym`. general_cosine's coefficients are its items."""
-    var parts = text.split("\x1f")
-    var given_name = String(parts[0])
-    var suffix = window_suffix(given_name)
-    var name = window_base_name(given_name, suffix)
-    var kind = table_window_kind(name)
-    if kind == 0:
-        return False
-    var sym = call_sym if suffix == WIN_SYM_FROM_CALL else suffix == WIN_SYM_SYMMETRIC
-    var given = List[Float64]()
-    for i in range(1, len(parts)):  # small-loop(the window's parameters)
-        var item = String(parts[i])
-        if kind == TW_TAYLOR and i == 3 and (item == "True" or item == "False"):
-            given.append(Float64(1) if item == "True" else Float64(0))
-            continue
-        var parsed = schema_parse_float(String(item.strip()))
-        if not parsed.ok:
-            raise Error("TypeError: mojolearn.signal: the window parameter must be a real number, got '" + item + "'")
-        given.append(parsed.number)
-    if kind == TW_TAYLOR:
-        if len(given) == 0:
-            given.append(4.0)
-        if len(given) == 1:
-            given.append(30.0)
-        if len(given) == 2:
-            given.append(1.0)
-    if len(given) == 0:
-        raise Error("ValueError: '" + name + "' must have parameters, but window='" + name + "'!")
-    if len(given) > (3 if kind == TW_TAYLOR else 1) and kind != TW_COSINE:
-        raise Error("TypeError: mojolearn.signal: the '" + name + "' window got " + String(len(parts) - 1) + " parameters")
-    made = table_window[DEVICE](kind, length, sym, given)
-    return True
