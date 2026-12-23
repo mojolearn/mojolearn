@@ -168,6 +168,7 @@ from core.member_abi import (
     MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_VALUES_GIVEN, MEMBER_NEW_LOADED,
 )
+from core.settings_path_words import SETTINGS_IMPORT_SOURCE_BLOCK  # `_imported_source`
 from std.memory import bitcast
 from std.math import nan
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
@@ -5260,6 +5261,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     if e.family == MEMBER_FAMILY_EXPLAIN and e.name == "ImportedTreeModel":
         _imported_labels(plan, call.state, record)  # one compare for every other construction
+        _imported_source(plan, call.state, record)
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy
     swap(record.aux_parts, aux_parts)
     return MemberNamed(plan^, call.state, record^)
@@ -5362,6 +5364,25 @@ def _made_values(e: SchemaEstimator, made_e: SchemaEstimator, keys: List[String]
     # lane w24-audit: step 3 `_made_table_extents` (lane w22-core: a required pair guessed from a 2-D table value's
     # rows and columns) is deleted; it papered over step 2 above not reading an owned-word attribute (`_converted`'s
     # "as" form). Recoverable at 07bda1f3c7.
+
+
+def _imported_source(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:
+    """The text an ImportedTreeModel read from its `model_file`, kept beside the path in the record's value (its `keys`,
+    where xtrees/import_schema.mojo `import_source_hook` reads it), so whatever makes the model again from the record's
+    values (clone, set_params, an explainer's or a conformal class's copy, a save) has the model and never reads the
+    path again. A value that already carries its text (a load, a clone) and a model_str are left as they are. Once per
+    construction from a path: one export and one copy of the text."""
+    for k in range(len(record.keys)):  # small-loop(its few named values)
+        if record.keys[k] != "model_file" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].keys) > 0:
+            continue
+        var ask = MemberCall(plan.route, state)
+        ask.block = SETTINGS_IMPORT_SOURCE_BLOCK
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+        if not ask.dst.dense_host(MEMBER_U8) or ask.dst.cols < 1:
+            raise Error("RuntimeError: mojolearn core: ImportedTreeModel holds no text of its model_file")
+        var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=ask.dst.data),
+                        length=ask.dst.rows * ask.dst.cols)
+        record.values[k].keys.append(String(from_utf8=span))
 
 
 def _imported_labels(plan: MemberPlan, state: Int, mut record: MemberSchemaRecord) raises:

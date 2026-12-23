@@ -33,8 +33,8 @@ def import_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         _ = schema_hook_refuse(validate, "TypeError: " + _NAME + " model_str must be a str (decode bytes first; UBJSON "
             + "and binary models are not read)")
         return
-    # a model_file whose text a save carried (the value's `keys`, core/member_meta_archive.mojo `_imported_text`): the
-    # text in the path's place, word 2 is 2, and the path is not read
+    # a model_file whose value carries the text read from it (its `keys`, core/member_host_door.mojo `_imported_source`:
+    # a save's, a clone's, a set_params'): the text in the path's place, word 2 is 2, and the path is not read
     var carried = has_file and len(finals[file_at].keys) == 1
     var source = String("")
     if carried:

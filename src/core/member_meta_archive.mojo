@@ -168,8 +168,7 @@ from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # 
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_LABEL_TRANSFORMER  # lane w696c: `_labels_of_state`
 from core.member_abi import MEMBER_BLOCK_FAMILY
 from core.member_abi import MEMBER_CAN_CLASSIFIER  # lane w723: `_codes_count`
-from core.member_abi import MEMBER_U8  # `_imported_text`
-from core.settings_path_words import SETTINGS_IMPORT_SOURCE_BLOCK
+from core.member_abi import MEMBER_U8
 from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
@@ -1477,13 +1476,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     w.word(len(record.keys))
     for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
         w.text(record.keys[k])
-        if state != 0 and record.keys[k] == "model_file" and record.name == "ImportedTreeModel" and (
-                record.values[k].kind == SCHEMA_VALUE_TEXT):
-            # the model's text travels with the path, so a load, a clone or a state blob never reads the path again
-            var carried = record.values[k].copy()
-            carried.keys = _imported_text(plan, state)
-            _save_value(w, carried, record, used, depth, True, foreign, fit_values)
-            continue
+        # (an ImportedTreeModel's model_file carries the model's text: core/member_host_door.mojo `_imported_source`)
         _save_value(w, record.values[k], record, used, depth, True, foreign, fit_values)
     w.word(len(record.grid_keys))
     var at = 0
@@ -1553,21 +1546,6 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         elif (record.mask & MEMBER_CAN_CLASSIFIER) != 0:
             held.classes = _codes_count(plan, record, state)
     _save_member(w, held, state, depth + 1, True)
-
-
-def _imported_text(plan: MemberPlan, state: Int) raises -> List[String]:
-    """The model text an ImportedTreeModel made from `model_file` was read from, one item, as the state keeps it
-    (xtrees/import_member.mojo): the value's `keys`, where xtrees/import_schema.mojo reads it. Once per save."""
-    var call = MemberCall(plan.route, state)
-    call.block = SETTINGS_IMPORT_SOURCE_BLOCK
-    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
-    if not call.dst.dense_host(MEMBER_U8) or call.dst.cols < 1:
-        raise Error("RuntimeError: mojolearn core: ImportedTreeModel holds no text of its model_file")
-    var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=call.dst.data),
-                    length=call.dst.rows * call.dst.cols)
-    var kept = List[String]()
-    kept.append(String(from_utf8=span))
-    return kept^
 
 
 def _codes_count(plan: MemberPlan, record: MemberSchemaRecord, state: Int) -> Int:
