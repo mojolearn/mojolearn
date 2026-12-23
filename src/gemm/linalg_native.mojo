@@ -26,6 +26,7 @@ from x_decomp.linalg_public_device import (
     device_svdvals,
 )
 from gemm.host_entry import identical_gemm_host
+from gemm.gemm_stack_device import gemm_stack_device_run
 from gemm.host_transport import (
     GemmHostLease,
     ROLE_A,
@@ -197,6 +198,17 @@ def gemm_native(
     # hang blames exactly this library). Host-side drain, no arithmetic.
     ctx.synchronize()
     return m * n
+
+
+def gemm_stack_native(c_addr: Int, a_addr: Int, b_addr: Int, m: Int, n: Int, k: Int, op: Int,
+                      axes: List[Int]) raises -> Int:
+    """The stack of products (lane w705b; gemm/gemm_stack_device.mojo) on host addresses, on this library's one
+    context; returns 0."""
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    gemm_stack_device_run(ctx, _f32_ptr(c_addr), _f32_ptr(a_addr), _f32_ptr(b_addr), m, n, k, op, axes)
+    ctx.synchronize()  # `gemm_native`'s drain of the frees a fresh (unpooled) lease enqueued
+    return 0
+
 
 def gemm_bf16_native(
     c_addr: Int,

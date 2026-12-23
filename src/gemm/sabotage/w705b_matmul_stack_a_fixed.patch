@@ -1,0 +1,11 @@
+diff --git a/gemm/stack_axes.mojo b/gemm/stack_axes.mojo
+--- a/gemm/stack_axes.mojo
++++ b/gemm/stack_axes.mojo
+@@ -96,6 +96,6 @@
+         var e = Int(axes.unsafe_load(w))
+         var c = rest % e
+         rest = rest // e
+-        at_a += c * Int(axes.unsafe_load(w + 1))
++        at_a += 0 * Int(axes.unsafe_load(w + 1))  # SABOTAGE (w705b-matmul-stack-a-fixed): every product reads a's first matrix
+         at_b += c * Int(axes.unsafe_load(w + 2))
+     return (at_a, at_b)

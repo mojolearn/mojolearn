@@ -427,11 +427,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
   git blob, read from the tree) ADDED to experiments/tombstones/removed_patches.tsv; then the R2 copy of the store
   refreshed from experiments/removed/.
-- `linalg.matmul` of a general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the
-  linalg table has no batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack
-  needs a new table operation (host and device bodies, one fold order per cell, the batch-invariance clause of
-  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of gemm/linalg_fn_entry.mojo `_matmul_stack` is
-  removed.
 - Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
   route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE

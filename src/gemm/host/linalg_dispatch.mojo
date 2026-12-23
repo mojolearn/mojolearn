@@ -6,6 +6,8 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION
 from gemm.host.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
+from gemm.host.gemm_stack_host import gemm_stack_host_run
+from gemm.stack_axes import stack_request_axes
 from core.shared_slot import SharedSlot
 from core.hostptr import f32_ptr, read_f32
 from x_decomp.linalg_host_impl import qr_r_host_run, svdvals_host_at_run, cholesky_factor_host_run, cholesky_solve_host_run
@@ -15,7 +17,7 @@ from core.hostptr import f64_ptr
 from std.memory import bitcast, alloc
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 39  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
+comptime LINALG_NATIVE_OPERATION_COUNT = 40  # lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -89,6 +91,11 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         return linalg_loaded_host_address(op, a, p)
     if op == 38:
         return linalg_trsm_address(a, p)
+    if op == 39:
+        # lane w705b: linalg.matmul of a stack (gemm/stack_axes.mojo has the layout, on both columns)
+        var axes = stack_request_axes(a, p)
+        gemm_stack_host_run(f32_ptr(a[0]), f32_ptr(a[1]), f32_ptr(a[2]), p[0], p[1], p[2], p[3], axes)
+        return 0
     if op >= 16 and op <= 29:
         # lane vdf-linalg4: the training device-array operations exist on the GPU sets only (no device array
         # exists in a CPU process; device="cpu" with one is refused in the door before this).
