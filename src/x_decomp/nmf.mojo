@@ -23,7 +23,7 @@ from x_decomp.exec_trait import Exec
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from core.fit_history import history_at
 from x_decomp.kit import (
-    Kit, Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
+    Kit, Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_EXP, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
     OP_MINS, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye, mat_from, mat_rows, mat_t,
     mat_vec_t,
 )
@@ -41,12 +41,31 @@ comptime NMF_ERR_IS = 2
 
 
 def nmf_err_kind(beta: Float64) -> Int:
-    """The `_err` form of beta (2, 1, else 0)."""
+    """The `_err` form of beta: 2, 0, else 1. A beta with no name combines its sums into one word before the cell
+    (`nmf_divergence_words`), which Kullback-Leibler's a + b - c returns as it is with b = c = 0: the criterion kernels
+    and `nmf_err_f32` have no form of their own for it."""
     if beta == 2.0:
         return NMF_ERR_FRO
-    if beta == 1.0:
-        return NMF_ERR_KL
-    return NMF_ERR_IS
+    if beta == 0.0:
+        return NMF_ERR_IS
+    return NMF_ERR_KL
+
+
+def nmf_gamma(beta: Float64) -> Float64:
+    """The exponent of the multiplicative update's ratio (scikit-learn's maximization-minimization gamma, Fevotte and
+    Idier 2011): 1 / (2 - beta) below 1, 1 / (beta - 1) above 2, else 1."""
+    if beta < 1.0:
+        return 1.0 / (2.0 - beta)
+    if beta > 2.0:
+        return 1.0 / (beta - 1.0)
+    return 1.0
+
+
+def nmf_floors(beta: Float64) -> Bool:
+    """Whether `nmf_mu` sets the factors' words below 2^-52 to 0 (`_fit_multiplicative_update`, "necessary for
+    stability with beta_loss < 1"): the betas below 1 that have no name. The named losses run the statements they
+    always ran, without that step."""
+    return beta < 1.0 and beta != 0.0
 
 
 @always_inline
@@ -88,7 +107,7 @@ def nmf_cd_stop_f32(viol: Float32, v_init: Float32, tol: Float32) -> Bool:
 
 
 struct NmfArgs(Copyable, Movable):
-    """The solver's Python scalars: beta 2 / 1 / 0, update_H, max_iter, tol,
+    """The solver's Python scalars: beta (any finite number), update_H, max_iter, tol,
     the regularization (l1W, l1H, l2W, l2H), shuffle and the seed."""
     var beta: Float64
     var update_h: Bool
@@ -125,7 +144,7 @@ def nmf_err[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises ->
     """`NMF._err`: sklearn `_beta_divergence(..., square_root=True)`, the
     summed words combined by `nmf_err_f32`."""
     var kind = nmf_err_kind(beta)
-    var w = nmf_divergence_words(k, M, W, H, kind)
+    var w = nmf_divergence_words(k, M, W, H, beta)
     if kind == NMF_ERR_FRO:
         return sqrt0(w.a)  # the OP_SQRT cell on the one word
     return nmf_err_f32(kind, w.a, w.b, w.c, Float32(M.r * M.c))
@@ -139,10 +158,42 @@ struct NmfWords(ImplicitlyCopyable, Movable):
     var c: Float32
 
 
-def nmf_divergence_words[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, kind: Int) raises -> NmfWords:
+# ---- A POWER of a non-negative matrix (audit w736a, 2026-12-23: the betas that have no name), ONE body per kit
+# (`nmf_pow_dev`: x_decomp/nmf_dev.mojo; x_decomp/nmf_owner.mojo `_err` on its own kit): exp(p log x), the family's own
+# cells in this order on every column (OP_LOGS, OP_SCALE, OP_EXP: checks/numerics.mojo identical_log / identical_exp,
+# never a vendor's pow). No op code of its own: the elementwise kernel chooses its formula by a run-time code, and one
+# more float formula in it is paid by every family's shader (AGENTS.md part 6).
+
+
+def nmf_pow_pos[E: Exec](k: Kit[E], A: Mat, p: Float64) raises -> Mat:
+    """A^p for an A clamped above 0."""
+    return k.ew1(OP_EXP, k.ew1(OP_SCALE, k.ew1(OP_LOGS, A, NMF_LOG_FLOOR), p), 0.0)
+
+
+def nmf_pow[E: Exec](k: Kit[E], A: Mat, p: Float64) raises -> Mat:
+    """A^p for A >= 0; a zero stays 0 (whatever p: a zero divisor yields 0 in this family)."""
+    return k.ew3(OP_SELECT, A, nmf_pow_pos(k, A, p), A, 0.0)
+
+
+def _beta_words[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises -> NmfWords:
+    """The divergence of a beta that has no name, combined into one word: (sum X^b - b sum X WH^(b-1) + (b-1) sum
+    WH^b) / (b (b-1)), the first two sums over X > EPSILON with WH clamped there, the last over the whole product."""
+    var P = k.mm(W, H, False, False)
+    var kept = k.ew2(OP_MUL, M, k.ew1(OP_GTS, M, NMF_F32_EPS))
+    var r = k.total(nmf_pow(k, kept, beta))
+    var cross = k.total(k.ew2(OP_MUL, kept, nmf_pow_pos(k, k.ew1(OP_MAXS, P, NMF_F32_EPS), beta - 1.0)))
+    r = k.ew2s(OP_AXPY, r, cross, -beta)
+    r = k.ew2s(OP_AXPY, r, k.total(nmf_pow(k, P, beta)), beta - 1.0)
+    return NmfWords(Float32(k.word(k.ew1(OP_SCALE, r, 1.0 / (beta * (beta - 1.0))))), Float32(0), Float32(0))
+
+
+def nmf_divergence_words[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises -> NmfWords:
     """The words of the beta-divergence between M and W H (the device's: `nmf_divergence_words_dev`)."""
+    var kind = nmf_err_kind(beta)
     if kind == NMF_ERR_FRO:
         return NmfWords(Float32(k.word(k.total(k.ew2(OP_SQDIFF, M, k.mm(W, H, False, False))))), Float32(0), Float32(0))
+    if kind == NMF_ERR_KL and beta != 1.0:
+        return _beta_words(k, M, W, H, beta)
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
     var keep = k.ew1(OP_GTS, M, NMF_F32_EPS)
     var div = k.ew2(OP_DIV, M, WH)
@@ -157,8 +208,20 @@ def nmf_divergence_words[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, kind: Int) 
 
 
 # ---- THE MULTIPLICATIVE UPDATE, one body (lane w736, 2026-12-23): the statements `nmf_mu` held inline, cell for cell
-# in the same order, called by `nmf_mu` and by the mini-batch solver (x_decomp/nmf_batch.mojo). The GPU twins
-# (`nmf_w_update_dev`, `nmf_h_terms_dev`, ...) are x_decomp/nmf_dev.mojo's.
+# in the same order, called by `nmf_mu` and by the mini-batch solver (x_decomp/nmf_batch.mojo), and inlined into both.
+# The GPU twins (`nmf_w_update_dev`, `nmf_h_terms_dev`, ...) are x_decomp/nmf_dev.mojo's. The three named losses keep
+# their own statements; any other beta takes `_beta_terms`.
+
+
+#: `W[W < eps] = 0` and `H[H < eps] = 0` with NumPy's float64 eps = 2^-52: a word is kept when it is above the float32
+#: just below 2^-52 (OP_SELECT keeps x > s)
+comptime NMF_SMALL: Float64 = 2.220445916901415e-16
+
+
+@always_inline
+def nmf_floor_small[E: Exec](k: Kit[E], A: Mat, zero: Mat) raises -> Mat:
+    """`A[A < eps] = 0` (NMF_SMALL); `zero` 1 x 1."""
+    return k.ew3(OP_SELECT, A, A, zero, NMF_SMALL)
 
 
 @fieldwise_init
@@ -168,6 +231,7 @@ struct NmfTerms(Movable):
     var den: Mat
 
 
+@always_inline
 def _mu_regs[E: Exec](k: Kit[E], var den: Mat, A: Mat, l1: Float64, l2: Float64) raises -> Mat:
     """The denominator with the penalties of the factor A: + l1, + l2 A."""
     if l1 > 0:
@@ -177,51 +241,89 @@ def _mu_regs[E: Exec](k: Kit[E], var den: Mat, A: Mat, l1: Float64, l2: Float64)
     return den^
 
 
-def _mu_scale[E: Exec](k: Kit[E], A: Mat, num: Mat, den: Mat, root: Bool, eps: Mat) raises -> Mat:
-    """A num / den, a zero den replaced by EPSILON (`eps`, 1 x 1); `root` (beta 0): the ratio's square root, the
-    maximization-minimization exponent 1 / (2 - beta)."""
+@always_inline
+def _mu_scale[E: Exec](k: Kit[E], A: Mat, num: Mat, den: Mat, gamma: Float64, eps: Mat) raises -> Mat:
+    """A (num / den)^gamma, a zero den replaced by EPSILON (`eps`, 1 x 1); `gamma` is `nmf_gamma`'s: 1 leaves the
+    ratio, 1/2 (Itakura-Saito's) is its square root."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
     var safe = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
     var delta = k.ew2(OP_DIV, num, safe)
-    if root:
+    if gamma == 0.5:
         delta = k.ew1(OP_SQRT, delta, 0.0)
+    elif gamma != 1.0:
+        delta = nmf_pow(k, delta, gamma)
     return k.ew2(OP_MUL, A, delta)
 
 
+def _beta_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises -> NmfTerms:
+    """For a beta that has no name: X WH^(beta - 2) and WH^(beta - 1), which the caller multiplies by the other factor.
+    WH is clamped at EPSILON where its power is negative, as scikit-learn clamps it."""
+    var P = k.mm(W, H, False, False)
+    if beta > 2.0:
+        return NmfTerms(k.ew2(OP_MUL, M, nmf_pow(k, P, beta - 2.0)), nmf_pow(k, P, beta - 1.0))
+    var safe = k.ew1(OP_MAXS, P, NMF_F32_EPS)
+    var num = k.ew2(OP_MUL, M, nmf_pow_pos(k, safe, beta - 2.0))
+    if beta > 1.0:
+        return NmfTerms(num^, nmf_pow(k, P, beta - 1.0))
+    return NmfTerms(num^, nmf_pow_pos(k, safe, beta - 1.0))
+
+
+def nmf_w_beta[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: Float64, l2: Float64,
+                        eps: Mat) raises -> Mat:
+    """W's update for a beta that has no name."""
+    var t = _beta_terms(k, M, W, H, beta)
+    var num = k.mm(t.num, H, False, True)
+    var den = _mu_regs(k, k.mm(t.den, H, False, True), W, l1, l2)
+    return _mu_scale(k, W, num, den, nmf_gamma(beta), eps)
+
+
+@always_inline
 def nmf_w_fro[E: Exec](k: Kit[E], W: Mat, num: Mat, gram: Mat, l1: Float64, l2: Float64) raises -> Mat:
     """W's update for beta 2 from X H^T (`num`) and H H^T (`gram`), which a caller whose H is fixed keeps."""
     var den = _mu_regs(k, k.mm(W, gram, False, False), W, l1, l2)
     return k.ew3(OP_MUZ, W, num, den, NMF_F32_EPS)
 
 
-def nmf_w_kl[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, h_sum: Mat, l1: Float64, l2: Float64, eps: Mat) raises -> Mat:
-    """W's update for beta 1; `h_sum` (1 x nc) the sums of H's rows, which a caller whose H is fixed keeps."""
+@always_inline
+def nmf_w_kl_num[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat) raises -> Mat:
+    """The numerator of W's update for beta 1: (X / WH) H^T."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
-    var num = k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+    return k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+
+
+@always_inline
+def nmf_w_kl[E: Exec](k: Kit[E], W: Mat, num: Mat, h_sum: Mat, l1: Float64, l2: Float64, eps: Mat) raises -> Mat:
+    """W's update for beta 1 from `nmf_w_kl_num`'s `num` and `h_sum` (1 x nc), the sums of H's rows, which a caller
+    whose H is fixed keeps."""
     var den = _mu_regs(k, k.ew2(OP_ADD, Mat(W.r, W.c), h_sum), W, l1, l2)
-    return _mu_scale(k, W, num, den, False, eps)
+    return _mu_scale(k, W, num, den, 1.0, eps)
 
 
+@always_inline
 def nmf_w_is[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, l1: Float64, l2: Float64, eps: Mat) raises -> Mat:
     """W's update for beta 0."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
     var P = k.ew1(OP_RECIP, WH, 0.0)
     var num = k.mm(k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), H, False, True)
     var den = _mu_regs(k, k.mm(P, H, False, True), W, l1, l2)
-    return _mu_scale(k, W, num, den, True, eps)
+    return _mu_scale(k, W, num, den, 0.5, eps)
 
 
+@always_inline
 def nmf_w_update[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: Float64, l2: Float64,
                           eps: Mat) raises -> Mat:
     """One multiplicative update of W against H (scikit-learn's `_multiplicative_update_w`)."""
     if beta == 2.0:
         return nmf_w_fro(k, W, k.mm(M, H, False, True), k.mm(H, H, False, True), l1, l2)
     if beta == 1.0:
-        return nmf_w_kl(k, M, W, H, mat_vec_t(k.rowsum(H)), l1, l2, eps)
-    return nmf_w_is(k, M, W, H, l1, l2, eps)
+        return nmf_w_kl(k, W, nmf_w_kl_num(k, M, W, H), mat_vec_t(k.rowsum(H)), l1, l2, eps)
+    if beta == 0.0:
+        return nmf_w_is(k, M, W, H, l1, l2, eps)
+    return nmf_w_beta(k, M, W, H, beta, l1, l2, eps)
 
 
+@always_inline
 def nmf_h_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: Float64, l2: Float64,
                          one: Mat) raises -> NmfTerms:
     """The terms of one multiplicative update of H against W (scikit-learn's `_multiplicative_update_h` up to its
@@ -231,6 +333,10 @@ def nmf_h_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: F
     if beta == 2.0:
         num = k.mm(W, M, True, False)
         den = k.mm(k.mm(W, W, True, False), H, False, False)
+    elif beta != 1.0 and beta != 0.0:
+        var t = _beta_terms(k, M, W, H, beta)
+        num = k.mm(W, t.num, True, False)
+        den = k.mm(W, t.den, True, False)
     else:
         var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
         if beta == 1.0:
@@ -247,7 +353,7 @@ def nmf_h_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: F
 
 
 def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
-    """`NMF._mu` (and `_mu_beta` for beta 1 / 0). Returns the iteration
+    """`NMF._mu` (and `_mu_beta` for any other beta). Returns the iteration
     count, or NMF_ZERO_ERR0. `loop` receives the update loop's clock
     (core/fit_loop_clock.mojo: read once before the first update and once
     after the last). HIST (store_history, lane w530-t11b): each error test
@@ -263,16 +369,23 @@ def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfAr
     var one = mat_const(1.0, 1, 1)
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_PRODUCTS (its use here: the fixed-H products computed once) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at e46341292a.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_PRODUCTS.expdel2-17-decomposition.patch.
+    var gamma = nmf_gamma(beta)
+    var floors = nmf_floors(beta)
+    var zero = Mat(1, 1)
     var loop_start = fit_loop_start()
     for i in range(1, a.max_iter + 1):
         it = i
         W = nmf_w_update(k, M, W, H, beta, a.l1w, a.l2w, eps)
+        if floors:
+            W = nmf_floor_small(k, W, zero)
         if a.update_h:
             var t = nmf_h_terms(k, M, W, H, beta, a.l1h, a.l2h, one)
             if beta == 2.0:
                 H = k.ew3(OP_MUZ, H, t.num, t.den, NMF_F32_EPS)
             else:
-                H = _mu_scale(k, H, t.num, t.den, beta == 0.0, eps)
+                H = _mu_scale(k, H, t.num, t.den, gamma, eps)
+                if floors:
+                    H = nmf_floor_small(k, H, zero)
         if a.tol > 0 and i % 10 == 0:
             var err = nmf_err(k, M, W, H, beta)
             if err0 == Float32(0):
@@ -344,11 +457,16 @@ def nmf_cd[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfAr
     return it
 
 
+def nmf_beta_check(beta: Float64) raises:
+    """A beta must be a finite number (beta - beta is 0 exactly then)."""
+    if beta - beta != 0.0:
+        raise Error("ValueError: beta_loss must be a finite number, 'frobenius', 'kullback-leibler' or 'itakura-saito'")
+
+
 def nmf_args_checked(beta: Float64, update_h: Bool, max_iter: Int, tol: Float64, l1w: Float64, l1h: Float64,
                      l2w: Float64, l2h: Float64, shuffle: Bool, seed: Int, history: Int = 0) raises -> NmfArgs:
-    """NmfArgs from the solver's scalars; beta must be 2, 1 or 0. `history`: NmfArgs.history."""
-    if beta != 2.0 and beta != 1.0 and beta != 0.0:
-        raise Error("x_decomp: nmf beta is 2, 1 or 0")
+    """NmfArgs from the solver's scalars. `history`: NmfArgs.history."""
+    nmf_beta_check(beta)
     return NmfArgs(beta, update_h, max_iter, tol, l1w, l1h, l2w, l2h, shuffle, seed, history)
 
 
