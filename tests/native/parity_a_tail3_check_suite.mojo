@@ -589,8 +589,8 @@ def _neighbors_reload() raises:
     for k in range(2):  # small-loop(the two neighbor estimators)
         var m = made(names[k], one_key("n_neighbors"), one_value(named_int(3)))
         if k == 0:
-            # the classifier on integer class codes, as the old test's int labels (a float64 y is real labels, which
-            # the k-NN file does not store: refused "fit on real labels", box run 0090 tail3 row 13)
+            # the classifier on integer class codes, as the old test's int labels (`y` above is no class labels: its
+            # values are not whole)
             m.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(codes.unsafe_ptr()), 12, 1, MEMBER_I32), MemberMatrix(),
                   MEMBER_CLASSES_GIVEN)
             _ = len(codes)
