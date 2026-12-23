@@ -580,9 +580,13 @@ linear program a point beyond: `interpolate/triangle_entry.mojo`, `triangle_cell
 `neighbors/spatial_run.mojo` `planar_delaunay_run`, its notice gone; `BarycentricInterpolator`, `KroghInterpolator`,
 `UnivariateSpline`, `InterpolatedUnivariateSpline` and `LSQUnivariateSpline` as objects, with `barycentric_weights`,
 `barycentric_derivatives` and `krogh_derivatives`. make_interp_spline and its two relatives answer a BSpline in every
-language.) Not there: the methods that change an object in place (`add_xi`, `set_yi`, `set_smoothing_factor`), for which
-another object is made, and UnivariateSpline's `get_residual`, `get_knots` and `get_coeffs`: the residual is
-`univariate_spline`'s output, the object holds t and c whole.
+language.) (Audit w785, written, NOT compiled or run: the rest of the classes' methods, `add_xi`, `set_yi`, `extend`,
+`insert_knot`, `set_smoothing_factor`, `get_residual`, `get_knots`, `get_coeffs`, `tck`, and their constructors
+`from_spline`, `from_bernstein_basis`, `from_power_basis`, `from_derivatives`, `basis_element`, `design_matrix`; the
+functions behind the three FITPACK classes are named `univariate_spline_fit` and so on.) Refused in words:
+`construct_fast` (the constructor without its checks: the constructor is it), griddata's `simplex_tolerance` other than 1,
+`set_smoothing_factor` of a least-squares spline (SciPy warns and does nothing), and the query options of
+NearestNDInterpolator (`k`, `eps`, `p`, `distance_upper_bound`, `workers`: `neighbors` and `spatial` have the search).
 (3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
 over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)

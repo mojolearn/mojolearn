@@ -461,7 +461,7 @@ degenerate case's vertex and leave the optimum.
   definition gives (d + 1) / 2 (log det S - d log 2) in d (log det (S / 2)), and that is what runs here, judged by hand in
   two dimensions (`capi/tests/function_conformance_stats_matrices.json`).
 - `scipy.interpolate` (lanes w764, w764a), where the rule is this library's own:
-  - The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`): every interval whose part of the
+  - The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline_fit`): every interval whose part of the
     residual is above the mean allowed gets a knot at its middle data site (`interpolate/spline_run.mojo`, THE RULE).
     FITPACK's order of adding knots is in its compiled code and is not copied; the documented property is kept and
     judged: the weighted sum of squared residuals is at most `s`, within a thousandth of it.

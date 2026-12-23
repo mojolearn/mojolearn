@@ -259,6 +259,15 @@ interpolate.griddata(points, [0.0, 1.0, 2.0], (X, Y))    # the same
 each call: ask for many points in one call. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` return a
 `BSpline`. The other language packages have the same classes.
 
+`extend`, `add_xi`, `set_yi` and `set_smoothing_factor` change the object in Python, as SciPy's do. In the other languages
+they return the changed object and leave the first one as it is.
+
+```python
+curve = interpolate.BarycentricInterpolator([0.0, 1.0], [0.0, 1.0])
+curve.add_xi([2.0], [4.0])     # now the parabola through three points
+curve(3.0)                     # 9.0
+```
+
 Everything is also a function: one call where the class is only evaluated, or a function that returns what the object holds
 and a second one that evaluates it.
 
@@ -278,7 +287,7 @@ interpolate.splev(1.5, (tck.t, tck.c, tck.k))
 |---|---|
 | A curve through points | `interp1d_values`, `interp`, `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator`, `make_interp_spline` |
 | Values and slopes | `cubic_hermite_spline`, `krogh_interpolate` |
-| Noisy points | `make_smoothing_spline`, `univariate_spline`, `splrep` with `s`, `make_lsq_spline` on your own knots |
+| Noisy points | `make_smoothing_spline`, `univariate_spline_fit`, `splrep` with `s`, `make_lsq_spline` on your own knots |
 | One polynomial | `barycentric_interpolate`, `lagrange`, `pade` |
 | A rectangular grid | `interpn`: `linear`, `nearest`, `slinear`, `cubic`, `quintic`, `pchip` |
 | Scattered points | `linear_nd_interpolator`, `clough_tocher_2d_interpolator`, `rbf_interpolator`, `nearest_nd_interpolator`, `griddata` |
@@ -288,7 +297,7 @@ dimensions; `clough_tocher_2d_interpolator` and `griddata(method="cubic")` lay a
 points lie on one circle, as every cell of a square grid does, more than one triangulation is right: Mojolearn cuts such a
 polygon from its lowest row, so SciPy's values inside it can differ.
 
-The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`) are found by Mojolearn's own rule, so they
+The knots of a smoothing spline (`splrep` with `s` above 0, `UnivariateSpline`) are found by Mojolearn's own rule, so they
 are not FITPACK's; the curve meets the same condition, a residual of `s` within a thousandth. `make_smoothing_spline`
 without `lam` picks the parameter by generalized cross-validation and returns it.
 
