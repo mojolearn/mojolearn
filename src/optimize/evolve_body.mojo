@@ -23,7 +23,7 @@ and the word's place, so the population is the same on every column:
 
 THE PINNED DECISIONS:
   E1 the population lives in [0, 1]^n; x_j = lo_j + u_j (hi_j - lo_j), clamped to the bounds; an integral variable is
-     rounded to the nearest integer, ties to even, inside its integer bounds.
+     lo_j - 1/2 + u_j (hi_j - lo_j + 1) rounded to the nearest integer, ties to even, inside its integer bounds.
   E2 a value that is a NaN counts as inf (never better than a number).
   E3 the best member is the one of least total violation, then least value, then smallest index.
   E4 sums run over a chunk in ascending order, then over the chunks in order."""
@@ -112,9 +112,13 @@ def de_position(u: PF, a: PF, q: PI, x: PF):
     var n = Int(q[DQ_N])
     var lo = a + Int(q[DQ_LIMITS])
     for j in range(n):  # small-loop(over the variables)
-        var v = _nd_add(lo[j], _nd_mul(u[j], _nd_sub(lo[n + j], lo[j])))
+        var width = _nd_sub(lo[n + j], lo[j])
+        var v = lo[j]
         if lo[2 * n + j] != Float32(0):
-            v = _nearest(v)
+            # every integer of the bounds has a cell one unit wide
+            v = _nearest(_nd_add(_nd_sub(lo[j], Float32(0.5)), _nd_mul(u[j], _nd_add(width, Float32(1)))))
+        else:
+            v = _nd_add(lo[j], _nd_mul(u[j], width))
         x[j] = opt_clamp(v, lo[j], lo[n + j])
 
 
@@ -448,6 +452,15 @@ def grid_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[BQ_N])
     grid_point(t, a, q, ws)
     s[2 * DE_CHUNKS + t] = um_value(a + Int(q[BQ_PLAN]), ws + n, ws)
+
+
+@always_inline
+def grid_axis_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Word t of brute's `grid` (an axis a block of `total` words), after the values: launched with full_output."""
+    var total = Int(q[BQ_TOTAL])
+    var j = t // total
+    grid_point(t - j * total, a, q, ws)
+    s[2 * DE_CHUNKS + total + t] = ws[j]
 
 
 @always_inline

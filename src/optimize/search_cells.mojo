@@ -7,7 +7,7 @@ own scratch. Each body's file states its words."""
 from optimize.direct_body import direct_unit, pool_unit, pool_value_unit
 from optimize.evolve_body import (
     de_fold_unit, de_judge_unit, de_mean_unit, de_place_unit, de_score_unit, de_show_unit, de_spread_unit,
-    de_trial_unit, grid_fold_unit, grid_value_unit,
+    de_trial_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
 )
 from optimize.hops_body import anneal_unit, hop_unit
 from optimize.linalg_body import PF, PI
@@ -52,6 +52,7 @@ comptime SU_FQ_SCORE = 43
 comptime SU_TWO_OPT = 44
 comptime SU_RULES = 45
 comptime SU_DE_SHOW = 46
+comptime SU_GRID_AXIS = 47
 
 
 @always_inline
@@ -115,6 +116,8 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         fq_random_unit(t, a, q, s, ws)
     elif OP == SU_FQ_SCORE:
         fq_score_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_AXIS:
+        grid_axis_unit(t, a, q, s, ws)
     elif OP == SU_DE_SHOW:
         de_show_unit(t, a, q, s, ws)
     elif OP == SU_TWO_OPT:

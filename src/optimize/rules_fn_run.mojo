@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""SLSQP with constraints that are programs, on the call's own column (lane w750, 2026-12-23): the request of
+optimize/rules_body.mojo's unit built and run for minimize(method='SLSQP', eq_constraint=, ineq_constraint=)
+(optimize/optimize_fn_entry.mojo), fmin_slsqp (optimize/legacy_fn_entry.mojo) and differential_evolution's polishing step
+(optimize/global_fn_entry.mojo). Python-free, no state; once per call."""
+from checks.numerics import _nd_inf
+from optimize.rules_body import (
+    CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_IQ, CQ_IQ_COUNT, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS, CQ_MEQ, CQ_MINEQ, CQ_N,
+    CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_row, rules_scratch,
+)
+from optimize.search_cells import SU_RULES
+from optimize.search_request import block_put, plan_slots, plan_values
+from optimize.search_run import SearchRun
+from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
+
+
+struct RuledProblem(Movable):
+    """The settings of one call. `linear`: the linear rows, meq equalities then mineq inequalities [a | b], n + 1 words
+    each; `bounds`: lb then ub; `limits`: the second program's lb then ub (empty: 0 and inf, a program that must be
+    nonnegative)."""
+
+    var n: Int
+    var linear: List[Float32]
+    var meq: Int
+    var mineq: Int
+    var bounds: List[Float32]
+    var limits: List[Float32]
+    var maxiter: Int
+    var maxls: Int
+    var acc: Float64
+    var eq_count: Int
+    var iq_count: Int
+    var slots: Int
+    var rule_slots: Int
+
+    def __init__(out self, n: Int):
+        """No linear rows, no bounds, scipy's defaults."""
+        self.n = n
+        self.linear = List[Float32]()
+        self.meq = 0
+        self.mineq = 0
+        self.bounds = List[Float32](length=2 * n, fill=-_nd_inf())
+        for j in range(n):  # admission: the variables
+            self.bounds[n + j] = _nd_inf()
+        self.limits = List[Float32]()
+        self.maxiter = 100
+        self.maxls = 20
+        self.acc = 1.0e-6
+        self.eq_count = 0
+        self.iq_count = 0
+        self.slots = 0
+        self.rule_slots = 0
+
+    def slots_of(mut self, plan: List[Float32], eq: List[Float32], iq: List[Float32]):
+        """The programs' sizes; an empty list is no program."""
+        self.slots = plan_slots(plan)
+        if len(eq) > 0:
+            self.eq_count = plan_values(eq)
+            self.rule_slots = plan_slots(eq)
+        if len(iq) > 0:
+            self.iq_count = plan_values(iq)
+            self.rule_slots = max(self.rule_slots, plan_slots(iq))
+
+
+struct RuledAnswer(Movable):
+    """The starts' answers: x, the gradient and minimize's info words, a row a start."""
+
+    var n: Int
+    var words: List[Float32]
+
+    def __init__(out self, n: Int, var words: List[Float32]):
+        self.n = n
+        self.words = words^
+
+    def info(self, t: Int, word: Int) -> Float32:
+        return self.words[t * rules_row(self.n) + 2 * self.n + word]
+
+    def code(self, t: Int) -> Int:
+        return Int(self.info(t, MI_STATUS))
+
+    def ok(self, t: Int) -> Bool:
+        return self.code(t) == MIN_SUCCESS
+
+    def nit(self, t: Int) -> Int:
+        return Int(self.info(t, MI_ITER))
+
+    def nfev(self, t: Int) -> Int:
+        return Int(self.info(t, MI_NFEV))
+
+    def fun(self, t: Int) -> Float32:
+        return self.info(t, MI_FUN)
+
+    def x(self, t: Int) -> List[Float32]:
+        return self._part(t, 0)
+
+    def jac(self, t: Int) -> List[Float32]:
+        return self._part(t, self.n)
+
+    def _part(self, t: Int, at: Int) -> List[Float32]:
+        var l = List[Float32](capacity=self.n)
+        for j in range(self.n):  # PACK: one start's vector
+            l.append(self.words[t * rules_row(self.n) + at + j])
+        return l^
+
+
+def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
+                              iq: List[Float32]) raises -> RuledAnswer:
+    """`count` starts of p.n words at x0, one unit each."""
+    var n = p.n
+    var a = List[Float32](length=1, fill=Float32(p.acc))
+    var q = List[Int32](length=CQ_LEN, fill=Int32(0))
+    q[CQ_N] = Int32(n)
+    q[CQ_SLOTS] = Int32(p.slots)
+    q[CQ_X0] = Int32(block_put(a, x0))
+    q[CQ_BLOCK] = Int32(block_put(a, p.linear))
+    _ = block_put(a, p.bounds)
+    q[CQ_MEQ] = Int32(p.meq)
+    q[CQ_MINEQ] = Int32(p.mineq)
+    var limits = p.limits.copy()
+    if len(limits) == 0:
+        limits = List[Float32](length=2 * p.iq_count, fill=Float32(0))
+        for i in range(p.iq_count):  # admission: the program's values, at least 0
+            limits[p.iq_count + i] = _nd_inf()
+    q[CQ_LIMITS] = Int32(block_put(a, limits))
+    q[CQ_PLAN] = Int32(block_put(a, plan))
+    q[CQ_EQ] = Int32(block_put(a, eq))
+    q[CQ_EQ_COUNT] = Int32(p.eq_count)
+    q[CQ_IQ] = Int32(block_put(a, iq))
+    q[CQ_IQ_COUNT] = Int32(p.iq_count)
+    q[CQ_RULE_SLOTS] = Int32(p.rule_slots)
+    q[CQ_MAXITER] = Int32(p.maxiter)
+    q[CQ_MAXLS] = Int32(p.maxls)
+    var total = count * rules_row(n)
+    var rules = p.eq_count + 2 * p.iq_count
+    var r = SearchRun[DEVICE](a^, q^, total, rules_scratch(n, p.slots, p.meq, p.mineq, rules, p.rule_slots), count,
+                              p.maxiter * (len(plan) + n * (len(eq) + len(iq)) + rules * rules * n))
+    r.run[SU_RULES](count)
+    return RuledAnswer(n, r.words(0, total))
