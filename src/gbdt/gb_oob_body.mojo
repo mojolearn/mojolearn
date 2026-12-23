@@ -20,7 +20,7 @@ mean one correctly rounded division.
 GPU-free: the host column and the device both import it."""
 from core.soft_f64 import (
     SF64_SIGN, SF64_ZERO, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_from_f32, sf64_from_int, sf64_exp, sf64_log,
-    SF64_ONE, sf64_gt,
+    SF64_ONE, SF64_NAN, sf64_gt,
 )
 from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed, BOOTSTRAP_BODY_BERNOULLI
 
@@ -86,6 +86,30 @@ def gb_oob_term(loss: Int, alpha: UInt64, y: Float32, raw: MutPointer[Float32, M
                             SF64_ZERO if (p & SF64_SIGN) != UInt64(0) else p)
     var half = sf64_sub(softplus, sf64_mul(yv, p))
     return sf64_add(half, half)
+
+
+@always_inline
+def gb_oob_mean(loss_sum: UInt64, weight_sum: UInt64) -> UInt64:
+    """A stage's mean loss: one correctly rounded division; NaN for a stage that left out no row of positive weight
+    (`gb_oob_carry` replaces it)."""
+    return SF64_NAN if weight_sum == SF64_ZERO else sf64_div(loss_sum, weight_sum)
+
+
+def gb_oob_carry(curve: MutPointer[UInt64, MutAnyOrigin], count: Int):
+    """The stages that left out no row take the loss of the measured stage before them (their oob_improvement_ is 0),
+    those before the first measured one its loss; a curve with no measured stage stays NaN. scikit-learn leaves out an
+    exact count of rows, never none; the learner's Bernoulli draw takes each row on its own, so a stage over few rows
+    can draw them all, and the fit was refused for it (lane w722). One pass over the curve, once per fit."""
+    var first = 0
+    while first < count and curve[first] == SF64_NAN:  # small-loop(the leading unmeasured stages)
+        first += 1
+    if first == count:
+        return
+    for k in range(first):  # small-loop(the leading unmeasured stages)
+        curve[k] = curve[first]
+    for k in range(first + 1, count):  # small-loop(the stages)
+        if curve[k] == SF64_NAN:
+            curve[k] = curve[k - 1]
 
 
 def gb_oob_flags_host(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):

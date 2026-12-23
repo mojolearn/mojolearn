@@ -66,16 +66,16 @@ comptime OD_ITER = 2
 #:              stopped it kept).
 #:   OD_SK_HGB  sklearn/ensemble/_hist_gradient_boosting `_should_stop`: once more than n scores (negative losses)
 #:              exist, stop when none of the last n beats the score n + 1 back by more than tol.
-#: The loss is scaled to the reference's own number first (`OD_SK_*` transforms): CatBoost's RMSE metric squared
-#: (2 * HalfSquaredError, the MSE) or squared and halved (HalfSquaredError), Logloss doubled (2 * HalfBinomialLoss,
-#: the deviance), any other loss as it is. The code is rule + OD_SK_STEP * transform.
+#: The loss is scaled to the reference's own number first (`OD_SK_*` transforms). The learner's curve is the sum of its
+#: target's `Score` over the rows (its RMSE curve is the mean squared error, no root taken): halved for HalfSquaredError,
+#: doubled for Logloss (2 * HalfBinomialLoss, the deviance) and for MAE (CatBoost's is the quantile loss at 0.5, half the
+#: absolute error), any other loss as it is. The code is rule + OD_SK_STEP * transform.
 comptime OD_SK_GB = 3
 comptime OD_SK_HGB = 4
 comptime OD_SK_STEP = 16
 comptime OD_SK_SAME = 0
 comptime OD_SK_DOUBLE = 1
-comptime OD_SK_SQUARE = 2
-comptime OD_SK_HALF_SQUARE = 3
+comptime OD_SK_HALF = 2
 
 
 def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
@@ -83,10 +83,8 @@ def od_sk_scaled(raw: Float64, transform: Int) -> Float64:
     (`identical_mul64`): the stopping test decides on x86-64 and Arm CPUs alike."""
     if transform == OD_SK_DOUBLE:
         return identical_mul64(2.0, raw)
-    if transform == OD_SK_SQUARE:
-        return identical_mul64(raw, raw)
-    if transform == OD_SK_HALF_SQUARE:
-        return identical_mul64(0.5, identical_mul64(raw, raw))
+    if transform == OD_SK_HALF:
+        return identical_mul64(0.5, raw)
     return raw
 
 
@@ -110,12 +108,12 @@ def od_type_from_name(name: String) raises -> Int:
         return OD_SK_GB
     if name == "sklearn_gb_x2":
         return OD_SK_GB + OD_SK_STEP * OD_SK_DOUBLE
-    if name == "sklearn_gb_sq":
-        return OD_SK_GB + OD_SK_STEP * OD_SK_SQUARE
+    if name == "sklearn_hgb_x2":
+        return OD_SK_HGB + OD_SK_STEP * OD_SK_DOUBLE
     if name == "sklearn_hgb":
         return OD_SK_HGB
-    if name == "sklearn_hgb_hsq":
-        return OD_SK_HGB + OD_SK_STEP * OD_SK_HALF_SQUARE
+    if name == "sklearn_hgb_half":
+        return OD_SK_HGB + OD_SK_STEP * OD_SK_HALF
     if name == "Wilcoxon":
         raise Error(
             "od_type=Wilcoxon is NOT IMPLEMENTED: it needs"
@@ -145,12 +143,12 @@ def od_type_name(od_type: Int) raises -> String:
         return String("sklearn_gb")
     if od_type == OD_SK_GB + OD_SK_STEP * OD_SK_DOUBLE:
         return String("sklearn_gb_x2")
-    if od_type == OD_SK_GB + OD_SK_STEP * OD_SK_SQUARE:
-        return String("sklearn_gb_sq")
+    if od_type == OD_SK_HGB + OD_SK_STEP * OD_SK_DOUBLE:
+        return String("sklearn_hgb_x2")
     if od_type == OD_SK_HGB:
         return String("sklearn_hgb")
-    if od_type == OD_SK_HGB + OD_SK_STEP * OD_SK_HALF_SQUARE:
-        return String("sklearn_hgb_hsq")
+    if od_type == OD_SK_HGB + OD_SK_STEP * OD_SK_HALF:
+        return String("sklearn_hgb_half")
     raise Error("unknown od_type code " + String(od_type))
 
 

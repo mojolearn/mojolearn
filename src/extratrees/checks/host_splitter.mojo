@@ -872,6 +872,8 @@ def node_split_random_mse[
     # `sq_sum_total` is accumulated at `:781` and `:794`).
     var agg_total = AggregateBin[dtype]()
     var sq_sum_total = Scalar[dtype](0)
+    var pure = True  # every row's target equals the first's
+    var first_label = dataset.label(dataset.row_ids[unsafe_offset=begin]) if count > 0 else Float32(0)
     for p in range(begin, begin + count):
         var row = dataset.row_ids[unsafe_offset=p]
         var yv = dataset.label(row)
@@ -885,6 +887,32 @@ def node_split_random_mse[
         agg_total.label_sum += y
         agg_total.count += 1
         sq_sum_total += y * y
+        if yv != first_label:
+            pure = False
+
+    # sklearn `_tree.pyx`, `impurity <= EPSILON`: a node whose rows all hold
+    # one target is a LEAF before any candidate is drawn, as the Gini form's
+    # pure node above (lane w722; the trainers' `_exact_node_is_pure`).
+    if pure and count > 0:
+        return HostSplitResult[dtype](
+            split=Split(),
+            found=False,
+            is_classification=False,
+            node_rows=Int32(count),
+            candidates=List[CandidateRecord[dtype]](),
+            best_index=-1,
+            hist_total=List[CountBin](),
+            agg_total=agg_total,
+            sq_sum_total=sq_sum_total,
+            best_exact=GiniProxyExact(0, 0, Int64(count), False),
+            n_constant=Int32(0),
+            n_visited=Int32(0),
+            n_tied_best=Int32(0),
+            impurity_parent=Scalar[dtype](0),
+            impurity_left=Scalar[dtype](0),
+            impurity_right=Scalar[dtype](0),
+            improvement=Scalar[dtype](0),
+        )
 
     var best = Split()
     var best_proxy = Scalar[dtype].MIN_FINITE

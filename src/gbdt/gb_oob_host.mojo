@@ -8,9 +8,9 @@ PARALLEL: each stage's draws split over the host workers by seed slot (each slot
 its sums by rows (each task its own limbs, added limb by limb after: integer, exact in any order)."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.soft_f64 import SF64_ONE, sf64_div, sf64_mul, sf64_from_f32
+from core.soft_f64 import SF64_ONE, sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add, e64_round
-from gbdt.gb_oob_body import gb_oob_term, gb_oob_flag, gb_oob_seeds, gb_oob_stride
+from gbdt.gb_oob_body import gb_oob_carry, gb_oob_mean, gb_oob_term, gb_oob_flag, gb_oob_seeds, gb_oob_stride
 
 
 def _stage_draws(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):
@@ -83,9 +83,7 @@ def _stage_mean(staged: Int, y: Int, w: Int, flags: List[UInt8], n: Int, stages:
     var sw = e64_round(total_w.unsafe_ptr(), flags_all.unsafe_ptr())
     if flags_all[0] != 0 or flags_all[1] != 0:
         raise Error("ValueError: the out-of-bag loss is not finite")
-    if sw == UInt64(0):
-        raise Error("ValueError: a stage left no row out of its subsample, so it has no out-of-bag loss")
-    return sf64_div(sl, sw)
+    return gb_oob_mean(sl, sw)
 
 
 def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
@@ -101,5 +99,6 @@ def gb_oob_curve_host(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int
         if s == 0:
             op[0] = _stage_mean(staged, y, w, flags, n, stages, dim, -1, loss, alpha)
         op[s + 1] = _stage_mean(staged, y, w, flags, n, stages, dim, s, loss, alpha)
+    gb_oob_carry(op, stages + 1)
     _ = len(seeds)
     _ = len(flags)

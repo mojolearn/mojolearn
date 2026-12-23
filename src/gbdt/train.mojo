@@ -3168,10 +3168,18 @@ def train(
     # OBLIVIOUS apply's (`_apply_last_tree_to_test`); a non-symmetric tree
     # applies through its own buffers, so Lossguide's uncapped depth does
     # not size them (lane gbdt-cpu-rest-4-tail, 2026-11-23)
+    # the held-out rows' weights of a scikit-learn class's weighted fit
+    # (gbdt/options/stage_options.mojo); empty for every other fit
+    var eval_row_weights = List[Float32]()
+    var eval_weight_sum = Float64(0.0)
+    if len(stage_options) == 1 and stage_options[0].eval_weighted():
+        eval_row_weights = stage_options[0].eval_row_weights(eval_rows)
+        eval_weight_sum = stage_options[0].eval_weight_sum
     var test_arm = make_test_arm(
         ctx, eval_rows, test_cindex^, test_targets^,
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
+        row_weights=eval_row_weights, weight_sum=eval_weight_sum,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.

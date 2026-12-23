@@ -703,14 +703,15 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     `OD_SK_GB` note): the rule and the scaling that turns the learner's metric into the reference's loss. A classifier
     is scaled as a binary one here; a fit of more than two classes takes the plain spelling
     (gbdt/gbdt_member.mojo `_sk_fit_config`)."""
+    var absolute = not classifier and _is(loss, "absolute_error")  # the learner's MAE curve is half the absolute error
     if family == _SK_GB:
-        if classifier:
-            return String("sklearn_gb_x2")  # 2 * HalfBinomialLoss: the deviance, CatBoost's Logloss doubled
-        if _is(loss, "squared_error"):
-            return String("sklearn_gb_sq")  # 2 * HalfSquaredError: the MSE, CatBoost's RMSE squared
-        return String("sklearn_gb")
+        if classifier or absolute:
+            return String("sklearn_gb_x2")  # a classifier: 2 * HalfBinomialLoss, the deviance, the Logloss doubled
+        return String("sklearn_gb")  # the squared error too: 2 * HalfSquaredError is the learner's mean squared error
+    if absolute:
+        return String("sklearn_hgb_x2")
     if not classifier and _is(loss, "squared_error"):
-        return String("sklearn_hgb_hsq")  # HalfSquaredError: half the square of CatBoost's RMSE
+        return String("sklearn_hgb_half")  # HalfSquaredError: half the learner's mean squared error
     return String("sklearn_hgb")
 
 
@@ -917,8 +918,16 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     return v^
 
 
+def _sk_bounded(v: SchemaValue, high: Float64) -> Float64:
+    """A number in [0, high] as given, 0 for any value the schema's range check refuses."""
+    var x = _float_or(v, 0.0)
+    return x if x >= 0.0 and x <= high else 0.0
+
+
 def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Float64]):
-    """`GBDT_SK_WORDS` words of the four scikit-learn classes, appended after the config (the packer: total)."""
+    """`GBDT_SK_WORDS` words of the four scikit-learn classes, appended after the config (the packer: total). A value
+    out of its range packs one the member's NEW accepts: scikit-learn constructs with any value and refuses at the fit
+    (the schema's own range texts, stage fit), so NEW never sees it (a ccp_alpha of -1 was refused at construction)."""
     var family = _sk_family(e)
     var mf_value = 0.0
     var form = _sk_max_features(_host_value(e, finals, "max_features"), mf_value)
@@ -930,9 +939,10 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     if _is_none(vfrac):
         words.append(0.0)
     elif vfrac.kind == SCHEMA_VALUE_INT:
-        words.append(-vfrac.number)
+        words.append(-max(vfrac.number, 1.0))
     else:
-        words.append(_float_or(vfrac, 0.1))
+        var part = _float_or(vfrac, 0.1)
+        words.append(part if part > 0.0 and part < 1.0 else 0.1)
     var early = 1.0 if not _is_none(stop) else 0.0
     if family == _SK_HGB:
         var mode = _host_value(e, finals, "early_stopping")
@@ -943,12 +953,12 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     words.append(early)
     words.append(Float64(family))
     words.append(_sk_leaf_count(_host_value(e, finals, "min_samples_leaf")))
-    var fraction = _host_value(e, finals, "min_weight_fraction_leaf")
-    words.append(_float_or(fraction, 0.0) if family == _SK_GB else 0.0)
+    words.append(_sk_bounded(_host_value(e, finals, "min_weight_fraction_leaf"), 0.5) if family == _SK_GB else 0.0)
     # lane w706: the GradientBoosting pair's min_impurity_decrease (HistGradientBoosting has none)
-    words.append(_float_or(_host_value(e, finals, "min_impurity_decrease"), 0.0) if family == _SK_GB else 0.0)
+    words.append(_sk_bounded(_host_value(e, finals, "min_impurity_decrease"), 1.7976931348623157e308)
+        if family == _SK_GB else 0.0)
     # lane w707: ccp_alpha (the GradientBoosting pair's; HistGradientBoosting has none) and warm_start (all four)
-    words.append(_float_or(_host_value(e, finals, "ccp_alpha"), 0.0) if family == _SK_GB else 0.0)
+    words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), 1.7976931348623157e308) if family == _SK_GB else 0.0)
     words.append(1.0 if _host_value(e, finals, "warm_start").number != 0.0 else 0.0)
 
 

@@ -1111,6 +1111,7 @@ def _gbdt_host_eval_arm(
     od_wait: Int,
     use_best_model: Int,
     best_model_min_trees: Int,
+    stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
 ) raises -> GbdtHostEval:
     """The held-out pool `gbdt_host_fit_eval` reads, with `use_best_model`
     resolved by their `UpdateUseBestModel` rule from the held-out target
@@ -1121,9 +1122,14 @@ def _gbdt_host_eval_arm(
     var ex = read_f32(eval_x_address, n_eval_rows * n_features)
     var ey = read_f32(eval_y_address, n_eval_rows)
     var want_best = gbdt_eval_want_best_model(use_best_model, ey, n_eval_rows)
+    var ew = List[Float32]()
+    var loss_weight = Float64(n_eval_rows)
+    if len(stage_options) == 1 and stage_options[0].eval_weighted():
+        ew = stage_options[0].eval_row_weights(n_eval_rows)
+        loss_weight = stage_options[0].eval_weight_sum
     return GbdtHostEval(
         ex^, ey^, n_eval_rows, od_kind, od_pvalue, od_wait, want_best,
-        best_model_min_trees,
+        best_model_min_trees, ew^, loss_weight,
     )
 
 
@@ -2229,7 +2235,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var st_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         var st_params = GbdtHostTreeParams(
             p, grow_code, ns_max_leaves, Float64(min_data_in_leaf),
@@ -2266,7 +2272,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var multi_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         # lane gbdt-cpu-rest-4-cat (2026-11-23): categorical and one-hot
         # columns (`flags`), `train`'s CTR options with them
@@ -2313,7 +2319,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ev = _gbdt_host_eval_arm(
                 eval_x_address, eval_y_address, n_eval_rows, n_features,
                 od_kind, od.auto_stop_p_value, od.iterations_wait,
-                use_best_model, best_model_min_trees,
+                use_best_model, best_model_min_trees, stage_options,
             )
             if len(flags) != 0:
                 # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): cat_features and
@@ -2352,7 +2358,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             return _fit_outcome(text^, best_iteration, stopped_early, losses^, test_losses^, fit_loop)
         var pw_sym_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features, od_kind,
-            od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees,
+            od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees, stage_options,
         )
         var pw_fit: GbdtCtrHostFit
         if ranking_pointwise:
@@ -2388,7 +2394,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, List[Bool](),
@@ -2417,7 +2423,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         var ctr_fit = gbdt_ctr_host_fit(
             x, y, n_rows, n_features, p, flags, permutation_count,
@@ -2448,7 +2454,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, one_hot, sym_boot_kind,
@@ -2469,7 +2475,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         var r = gbdt_host_fit_eval(
             x, y, n_rows, n_features, p, List[Bool](),
@@ -2505,7 +2511,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
-            use_best_model, best_model_min_trees,
+            use_best_model, best_model_min_trees, stage_options,
         )
         if len(flags) != 0:
             # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): Logloss and RMSE with

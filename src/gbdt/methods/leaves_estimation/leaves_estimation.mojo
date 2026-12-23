@@ -69,6 +69,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 # lane fast-trees (2026-12-02): `fast` NVIDIA/AMD defaults (fast-only file; False in identical)
 from gbdt.fast_pass_switches import FAST_MC_ONE_STEP_DEVICE, FAST_SYM_EST_DEFER_DRAIN
+from gbdt.lapack.linear_system import gauge_order
 from gbdt.methods.leaves_estimation.searcher_leaf_body import searcher_leaf_value
 from core.soft_f64 import (
     SF64_ZERO,
@@ -457,12 +458,13 @@ def multiclass_one_step_kernel(
             sigma[r * k + c] = hv
 
     var info = 0
+    var m = gauge_order(k, True, lambda_bits)
     if k == 1:
         # `if (target->size() == 1) { (*target)[0] /= (*matrix)[0]; }`
         sol[0] = sf64_div(sol[0], sigma[0])
     else:
         # dpotrf, lower triangle in place
-        for j in range(k):
+        for j in range(m):
             var s = sigma[j * k + j]
             for kk in range(j):
                 var ljk = sigma[j * k + kk]
@@ -473,24 +475,26 @@ def multiclass_one_step_kernel(
                 break
             var ljj = sf64_sqrt(s)
             sigma[j * k + j] = ljj
-            for i in range(j + 1, k):
+            for i in range(j + 1, m):
                 var t = sigma[i * k + j]
                 for kk in range(j):
                     t = sf64_fma(sf64_neg(sigma[i * k + kk]), sigma[j * k + kk], t)
                 sigma[i * k + j] = sf64_div(t, ljj)
         if info == 0:
             # dpotrs: L y = b, then L^T x = y
-            for i in range(k):
+            for i in range(m):
                 var t = sol[i]
                 for kk in range(i):
                     t = sf64_fma(sf64_neg(sigma[i * k + kk]), sol[kk], t)
                 sol[i] = sf64_div(t, sigma[i * k + i])
-            for ii in range(k):
-                var i = k - 1 - ii
+            for ii in range(m):
+                var i = m - 1 - ii
                 var t = sol[i]
-                for kk in range(i + 1, k):
+                for kk in range(i + 1, m):
                     t = sf64_fma(sf64_neg(sigma[kk * k + i]), sol[kk], t)
                 sol[i] = sf64_div(t, sigma[i * k + i])
+            if m < k:
+                sol[m] = SF64_ZERO
     not_pd.unsafe_store(leaf, UInt32(1) if info != 0 else UInt32(0))
 
     # the pinned component's point (`_move`'s +0.0 normalisation, Regularize)

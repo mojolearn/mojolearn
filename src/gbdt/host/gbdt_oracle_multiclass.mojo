@@ -173,7 +173,8 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_shrink_point,
     gbdt_eval_test_bins,
 )
-from gbdt.lapack.linear_system import solve_linear_system_cholesky
+from gbdt.lapack.linear_system import gauge_order, solve_linear_system_cholesky
+from std.memory import bitcast
 from gbdt.metrics.sample_quantile import host_weighted_l2
 from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
 from gbdt.host.gbdt_oracle_warm import (  # lane w707
@@ -583,6 +584,7 @@ def _multi_direction(
         # raises (a task of a host split cannot), and a tree's leaves times
         # `hbs^3` is below one task's work at any class count the planes
         # above can hold.
+        var order = gauge_order(hbs, is_mc, bitcast[DType.uint64](lambda_reg))
         for block_id in range(n_leaves):  # driver-loop: over the leaves
             var sigma = List[Float64]()
             for i in range(hbs * hbs):
@@ -590,7 +592,7 @@ def _multi_direction(
             var solution = List[Float64]()
             for i in range(hbs):
                 solution.append(gradient[block_id * hbs + i])
-            _ = solve_linear_system_cholesky(sigma, solution)
+            _ = solve_linear_system_cholesky(sigma, solution, order)
             for i in range(hbs):
                 direction[block_id * hbs + i] = Float32(solution[i])
         _ = len(g_cursor)
@@ -1242,7 +1244,6 @@ def gbdt_multi_host_fit(
     var test_blocks = (n_eval + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
     var test_mag_part = List[Float32](length=2 * test_blocks, fill=Float32(0.0))
-    var no_weights = List[Float32]()
     var detector = gbdt_eval_detector(ev)
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -1689,13 +1690,14 @@ def gbdt_multi_host_fit(
                     feat_offset, feat_mask, feat_shift, feat_one_hot,
                 )
                 gbdt_eval_add_tree(test_cursor, test_bins, scaled, dim)
-            # `_test_loss_enqueue`: the learn loss's own launch, unit weight
+            # `_test_loss_enqueue`: the learn loss's own launch, the held-out
+            # rows at their weights (unit when none)
             _multi_pass(
-                objective, num_classes, ev.y, no_weights, False, test_cursor,
+                objective, num_classes, ev.y, ev.weights, len(ev.weights) > 0, test_cursor,
                 n_eval, True, False, test_stats, test_fv_part, test_mag_part,
             )
             var t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
-            var t_loss = -Float64(t_fv) / Float64(n_eval)
+            var t_loss = -Float64(t_fv) / ev.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():

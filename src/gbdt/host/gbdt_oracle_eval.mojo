@@ -44,7 +44,8 @@ WHAT IS MIRRORED, IN THE ORDER THE FIT REACHES IT
      RATE, so nothing reapplies it; a depth-0 tree adds nothing.
   3. `_test_loss` (`:368-412`): the held-out `functionValue` through the
      SAME target kernel the learn loss uses, negated and divided by the
-     held-out row count, so the two curves are the same quantity and the
+     held-out row count (`loss_weight`: the summed weights when they carry
+     their own), so the two curves are the same quantity and the
      detector's comparison means something. The caller supplies it, because
      the loss kernel belongs to the arm's own oracle.
   4. `DetectOverfitting` (`overfitting_detector.h:25-34`): each held-out
@@ -110,13 +111,17 @@ struct GbdtHostEval(Movable):
     #: 1, 0 or -1 (unset); resolve -1 with `gbdt_eval_want_best_model`.
     var want_best_model: Int
     var best_model_min_trees: Int
+    #: the held-out rows' weights (a scikit-learn class that sets aside rows of a weighted fit; empty: unit weight) and
+    #: what the summed losses are divided by, their sum or the row count (`TestArm.loss_weight`)
+    var weights: List[Float32]
+    var loss_weight: Float64
 
     @staticmethod
     def none() -> GbdtHostEval:
         """No held-out set."""
         return GbdtHostEval(
             List[Float32](), List[Float32](), 0, OD_NONE, Float64(-1.0), -1,
-            0, 1,
+            0, 1, List[Float32](), Float64(1.0),
         )
 
     def has_test(self) -> Bool:

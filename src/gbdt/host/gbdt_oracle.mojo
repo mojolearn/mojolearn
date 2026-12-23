@@ -731,7 +731,7 @@ def _rmse_value(
 ) -> Float32:
     """The final learn loss pass (`doc_parallel_boosting.mojo:2180-2211`):
     the same kernel's score partials (each row's at its weight; unit when
-    `weights` is empty, as the held-out rows always are), folded by
+    `weights` is empty), folded by
     `deterministic_sum_lanes_kernel[1]`."""
     var blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_partials = List[Float32](length=blocks, fill=Float32(0.0))
@@ -5015,14 +5015,15 @@ def gbdt_host_boost(
                     feat_offset, feat_mask, feat_shift, feat_one_hot,
                 )
                 gbdt_eval_add_tree(test_cursor, test_bins, tree_values)
-            # the held-out rows at unit weight, through the learn loss's
-            # target kernel (`_test_loss`, `doc_parallel_boosting.mojo`)
+            # the held-out rows at their weights (unit when none), through
+            # the learn loss's target kernel (`_test_loss`,
+            # `doc_parallel_boosting.mojo`)
             var t_fv: Float32
             if is_rmse:
-                t_fv = _rmse_value(eval.y, test_cursor, n_eval)
+                t_fv = _rmse_value(eval.y, test_cursor, n_eval, eval.weights)
             else:
-                t_fv = _logloss_value(eval.y, test_cursor, n_eval, border)
-            var t_loss = -Float64(t_fv) / Float64(n_eval)
+                t_fv = _logloss_value(eval.y, test_cursor, n_eval, border, eval.weights)
+            var t_loss = -Float64(t_fv) / eval.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():

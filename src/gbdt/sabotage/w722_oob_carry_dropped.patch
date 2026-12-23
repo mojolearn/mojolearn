@@ -1,0 +1,11 @@
+--- a/gbdt/gb_oob_body.mojo
++++ b/gbdt/gb_oob_body.mojo
+@@ -109,7 +109,7 @@
+         curve[k] = curve[first]
+     for k in range(first + 1, count):  # small-loop(the stages)
+         if curve[k] == SF64_NAN:
+-            curve[k] = curve[k - 1]
++            curve[k] = SF64_ZERO  # SABOTAGE w722-oob-carry-dropped: a stage that left no row out scores 0 (one body, both columns)
+ 
+ 
+ def gb_oob_flags_host(mut seeds: List[UInt64], mut flags: List[UInt8], n: Int, subsample: Float32):

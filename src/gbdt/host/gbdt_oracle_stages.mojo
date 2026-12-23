@@ -222,7 +222,6 @@ def gbdt_host_fit_stages[count_drawn: Bool](
         length=(1 + dim) * n_eval if options.class_trees and has_test else 1, fill=Float32(0.0)
     )
     var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
-    var no_weights = List[Float32]()
     var no_mags = List[Float32](length=2, fill=Float32(0.0))
 
     var cons_state = List[_NsConstraintState]()  # the constrained search's per-leaf records, made by its first tree
@@ -379,15 +378,15 @@ def gbdt_host_fit_stages[count_drawn: Bool](
             var t_fv: Float32
             if options.class_trees:
                 _multi_pass(
-                    GBDT_OBJ_MULTICLASS, num_classes, eval.y, no_weights, False, test_scores, n_eval, True, False,
-                    test_stats, test_fv_part, no_mags,
+                    GBDT_OBJ_MULTICLASS, num_classes, eval.y, eval.weights, len(eval.weights) > 0, test_scores, n_eval,
+                    True, False, test_stats, test_fv_part, no_mags,
                 )
                 t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
             elif is_logloss:
-                t_fv = _logloss_value(eval.y, test_scores, n_eval, border)
+                t_fv = _logloss_value(eval.y, test_scores, n_eval, border, eval.weights)
             else:
-                t_fv = _loss_value(params.loss, eval.y, test_scores, n_eval)
-            var t_loss = -Float64(t_fv) / Float64(n_eval)
+                t_fv = _loss_value(params.loss, eval.y, test_scores, n_eval, eval.weights)
+            var t_loss = -Float64(t_fv) / eval.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():

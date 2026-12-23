@@ -2273,10 +2273,10 @@ def _ns_fit_loop[count_drawn: Bool](
             if rank_test:
                 t_loss = rank_test.value().value(eval.y, test_cursor)
             else:
-                var t_fv = _logloss_value(eval.y, test_cursor, n_eval, border) if is_logloss else (
-                    _loss_value(params.loss, eval.y, test_cursor, n_eval)
+                var t_fv = _logloss_value(eval.y, test_cursor, n_eval, border, eval.weights) if is_logloss else (
+                    _loss_value(params.loss, eval.y, test_cursor, n_eval, eval.weights)
                 )
-                t_loss = -Float64(t_fv) / Float64(n_eval)
+                t_loss = -Float64(t_fv) / eval.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():

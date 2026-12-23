@@ -5,11 +5,12 @@
 model, and `min_samples_split` over a bootstrapped tree's drawn rows. They travel as the fit request's optional TENTH option string (gbdt/fit_request.mojo `GbdtFitArgs.strs`; the
 nine before it are sent in full, the ninth empty for a fit without split constraints), written once by
 gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
-gbdt/mojolearn_gbdt_host_run.mojo): ten decimal words with one space between them,
+gbdt/mojolearn_gbdt_host_run.mojo): twelve decimal words with one space between them,
 
     [ccp_alpha's float64 bits, bag gain, class trees (0 no, 1 at (K - 1) / K of the Newton step, 2 at the whole step),
      kept text address, kept text bytes, kept stages, kept held-out losses' address, their count,
-     the leaf fraction's float64 bits, drawn rows (0 no, 1 min_data_in_leaf counts them)]
+     the leaf fraction's float64 bits, drawn rows (0 no, 1 min_data_in_leaf counts them),
+     the held-out rows' float32 weights' address (0 none), their sum's float64 bits]
 
 The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
 addresses are). A fit that sets none of them sends no tenth string and pays one length test. GPU-free."""
@@ -45,6 +46,10 @@ struct GbdtStageOptions(Copyable, Movable):
     var kept_stages: Int
     var kept_test: Int
     var kept_tests: Int
+    #: the weights of the rows a weighted fit sets aside to decide when to stop, one float32 a held-out row, and their
+    #: sum in row order: the held-out loss is then their weighted average, as scikit-learn's. 0: unit weight
+    var eval_weights: Int
+    var eval_weight_sum: Float64
 
     def __init__(out self):
         self.ccp_alpha = 0.0
@@ -58,6 +63,8 @@ struct GbdtStageOptions(Copyable, Movable):
         self.kept_stages = 0
         self.kept_test = 0
         self.kept_tests = 0
+        self.eval_weights = 0
+        self.eval_weight_sum = 0.0
 
     def staged(self) -> Bool:
         """Whether the fit runs the stage driver (gbdt/methods/stage_boosting.mojo, gbdt/host/gbdt_oracle_stages.mojo)
@@ -72,8 +79,20 @@ struct GbdtStageOptions(Copyable, Movable):
         """Whether the fit continues a kept model."""
         return self.kept_stages > 0
 
+    def eval_weighted(self) -> Bool:
+        """Whether the held-out rows carry weights."""
+        return self.eval_weights != 0
+
     def active(self) -> Bool:
-        return self.staged() or self.warm()
+        return self.staged() or self.warm() or self.eval_weighted()
+
+    def eval_row_weights(self, rows: Int) -> List[Float32]:
+        """The held-out rows' weights, copied once per fit that has them."""
+        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.eval_weights)
+        var weights = List[Float32](capacity=rows)
+        for i in range(rows):  # native data loop (the held-out rows, once per fit)
+            weights.append(src[i])
+        return weights^
 
     def kept_test_losses(self) raises -> List[Float64]:
         """The kept stages' held-out losses, copied once per warm fit."""
@@ -109,7 +128,7 @@ def stage_options_admission(
 
 
 def stage_options_text(options: GbdtStageOptions) -> String:
-    """The tenth option string (the module note's ten words)."""
+    """The tenth option string (the module note's twelve words)."""
     var trees = 0
     if options.class_trees:
         trees = 2 if options.whole_step else 1
@@ -117,16 +136,17 @@ def stage_options_text(options: GbdtStageOptions) -> String:
         + String(trees) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
         + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests)
         + " " + String(Int(bitcast[DType.uint64](options.leaf_fraction))) + " "
-        + String(1 if options.drawn_rows else 0))
+        + String(1 if options.drawn_rows else 0) + " " + String(options.eval_weights) + " "
+        + String(Int(bitcast[DType.uint64](options.eval_weight_sum))))
 
 
 def stage_options_of_text(text: String) raises -> GbdtStageOptions:
-    """`stage_options_text` read back; anything but ten words in range is refused."""
-    var words = List[Int](capacity=10)
-    for part in text.split(" "):  # small-loop(ten words, once per fit)
+    """`stage_options_text` read back; anything but twelve words in range is refused."""
+    var words = List[Int](capacity=12)
+    for part in text.split(" "):  # small-loop(twelve words, once per fit)
         words.append(Int(String(part)))
-    if len(words) != 10:
-        raise Error("gbdt_fit: the stage options hold ten words, got " + String(len(words)))
+    if len(words) != 12:
+        raise Error("gbdt_fit: the stage options hold twelve words, got " + String(len(words)))
     var o = GbdtStageOptions()
     o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
     o.bag_gain = words[1] != 0
@@ -139,6 +159,10 @@ def stage_options_of_text(text: String) raises -> GbdtStageOptions:
     o.kept_tests = words[7]
     o.leaf_fraction = bitcast[DType.float64](UInt64(words[8]))
     o.drawn_rows = words[9] != 0
+    o.eval_weights = words[10]
+    o.eval_weight_sum = bitcast[DType.float64](UInt64(words[11]))
+    if o.eval_weights != 0 and not (o.eval_weight_sum > 0.0):
+        raise Error("gbdt_fit: the stage options' held-out weights must have a positive sum")
     if not (o.ccp_alpha >= 0.0):
         raise Error("gbdt_fit: the stage options' ccp_alpha must be nonnegative")
     if not (o.leaf_fraction >= 0.0 and o.leaf_fraction <= 0.5):

@@ -541,9 +541,9 @@ def gbdt_pointwise_host_fit(
                     eval_offset, eval_mask, eval_shift, eval_one_hot,
                 )
                 gbdt_eval_add_tree(test_cursor, test_bins, est_scaled)
-            # the held-out rows at unit weight, through the learn loss's
-            # target kernel (`_test_loss`)
-            var t_loss = -Float64(_loss_value(loss, eval.y, test_cursor, n_eval)) / Float64(n_eval)
+            # the held-out rows at their weights (unit when none), through
+            # the learn loss's target kernel (`_test_loss`)
+            var t_loss = -Float64(_loss_value(loss, eval.y, test_cursor, n_eval, eval.weights)) / eval.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
