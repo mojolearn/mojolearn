@@ -9,10 +9,10 @@ ONE STEP of a batch V (`rbm_step`), scikit-learn's `_fit` statement for statemen
   h_pos = sigmoid(V W' + ch); v_neg = 1[u < sigmoid(H W + cv)]; h_neg = sigmoid(v_neg W' + ch);
   W += lr / rows (h_pos' V - h_neg' v_neg), and the two intercepts by the column sums' differences;
   H = 1[u < h_neg], the chain the next step starts from.
-Ten launches on the route's column, in float32: the five products are the kit's GEMM, h_pos is OP_SIGMOID_ADD
-(x_decomp/cells.mojo), and what is left is one fused pass a phase (XD_RBM_PHASE, x_decomp/rbm_cells.mojo): the visible
-samples with their draws, the chain's probabilities with the next chain, the weights, and both intercepts (audit w743a:
-these four were fifteen launches). A step waits for nothing and reads nothing back.
+Ten launches on the route's column, in float32: the five products are the kit's GEMM, and what is left is
+one fused pass a phase (XD_RBM_PHASE, x_decomp/rbm_cells.mojo): h_pos, the visible samples with their draws, the
+chain's probabilities with the next chain, the weights, and both intercepts (audit w743a: the last four were fifteen
+launches; a GPU run of several batches gathers each into its own buffer first, one launch more). A step waits for nothing and reads nothing back.
 
 THE DRAWS are the kit's counter stream (`rand_cell`: draw i of a stream is a pure function of seed, stream and i), so
 no draw depends on the column, the thread or the batch before it. The streams of one seed: 0 the starting weights,
@@ -21,21 +21,17 @@ RBM_STREAM_FLIP the feature `score_samples` turns over in each row.
 
 THE STEP'S BUFFERS are made once before the loop and written in place of nothing: each parameter has two buffers, one
 read and one written, swapped a step. No allocation inside the loop but the kit call's own word lists. No Python."""
-from x_decomp.cells import (
-    OP_ADD, OP_FLIP_AT, OP_MINS, OP_SCALE, OP_SIGMOID_ADD, OP_SOFTPLUS_ADD, OP_SUB,
-)
+from x_decomp.cells import OP_MINS, OP_SCALE
 from x_decomp.decomp_kit_run import DK_TAKE_ROWS, DKit
-from x_decomp.descriptor_schema import XD_DEV_EW, XD_DEV_GEMM, XD_EW, XD_GEMM, XD_RBM_PHASE
+from x_decomp.descriptor_schema import XD_DEV_GEMM, XD_GEMM, XD_RBM_PHASE
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_LOGISTIC, RBM_PHASE_RISE, RBM_PHASE_SAMPLE, RBM_PHASE_SCORE,
+    RBM_PHASE_TURN, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
 )
 
 #: a uniform and a normal draw of the kit's stream (`rand_cell`'s kinds)
 comptime _UNIFORM = 0
 comptime _NORMAL = 1
-#: the broadcast modes of the elementwise operation (x_decomp/cells.mojo `bidx`)
-comptime _ROW = 1
-comptime _ONE = 3
 
 comptime RBM_STREAM_FLIP = 0xFFFFFFFF
 #: the standard deviation of the starting weights
@@ -81,15 +77,6 @@ def _gemm(kit: DKit, a: Int, b: Int, dst: Int, m: Int, k: Int, n: Int, ta: Bool,
         _ = kit.xd(XD_GEMM, [a, b, dst], [m, k, n, Int(ta), Int(tb)], List[Float64]())
 
 
-def _ew(kit: DKit, op: Int, a: Int, b: Int, b_mode: Int, b_count: Int, c: Int, c_mode: Int, c_count: Int, dst: Int,
-        count: Int, width: Int, scalar: Float64 = 0.0) raises:
-    if kit.resident:
-        _ = kit.xd(XD_DEV_EW, List[Int](), [a, b, c, dst, op, count, width, b_count, b_mode, c_count, c_mode],
-                   [scalar])
-    else:
-        _ = kit.xd(XD_EW, [a, b, c, dst], [op, count, width, b_count, b_mode, c_count, c_mode], [scalar])
-
-
 def _phase(kit: DKit, w: RbmWork, phase: Int, rows: Int, a: Int, b: Int, c: Int, e: Int, seed: Int = 0,
            stream: Int = 0, rate: Float64 = 0.0) raises:
     """One fused pass of up to four operands (x_decomp/rbm_cells.mojo THE PHASES), on either column."""
@@ -105,7 +92,6 @@ struct RbmWork(Movable):
     var d: Int
     var k: Int
     var batch: Int
-    var one: Int
     # [side 0, side 1] of each parameter
     var weights: List[Int]
     var hidden: List[Int]
@@ -126,7 +112,6 @@ struct RbmWork(Movable):
         self.d = d
         self.k = k
         self.batch = batch
-        self.one = kit.dev_one() if kit.resident else kit.at(kit.one_host)
         self.weights = [_word(kit, sides[0]), _word(kit, sides[4])]
         self.hidden = [_word(kit, sides[1]), _word(kit, sides[5])]
         self.visible = [_word(kit, sides[2]), _word(kit, sides[6])]
@@ -153,7 +138,7 @@ def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate:
     var weights = w.weights[side]
     var hidden = w.hidden[side]
     _gemm(kit, v, weights, w.act_hidden, rows, d, k, False, True)
-    _ew(kit, OP_SIGMOID_ADD, w.act_hidden, hidden, _ROW, k, w.one, _ONE, 1, w.h_pos, rows * k, k)
+    _phase(kit, w, RBM_PHASE_LOGISTIC, rows, w.act_hidden, hidden, w.h_pos, 0)
     # the chain: visible samples of the hidden ones the step before left, and their hidden probabilities
     _gemm(kit, w.chain[side], weights, w.act_visible, batch, k, d, False, False)
     _phase(kit, w, RBM_PHASE_VISIBLE, rows, w.act_visible, w.visible[side], w.v_neg, 0, seed, 2 * step + 1)
@@ -227,9 +212,25 @@ def rbm_train(mut kit: DKit, x: Int, model: RbmModel, passes: Int, whole: Bool, 
 # ---------------------------------------------------------------- the queries
 
 
+def _rows_phase(mut kit: DKit, phase: Int, a: Int, b: Int, c: Int, e: Int, rows: Int, k: Int, d: Int) raises:
+    """One pass of a query over the kit matrices a, b, c and e (-1: the phase names three), on either column."""
+    var words: List[Int] = [phase, _word(kit, a), _word(kit, b), _word(kit, c), 0, 0, 0, 0, 0, 0, rows, rows, k, d, 0,
+                            0]
+    if e >= 0:
+        words[4] = _word(kit, e)
+    _ = kit.xd(XD_RBM_PHASE, List[Int](), words, [0.0])
+
+
 def rbm_hidden(mut kit: DKit, x: Int, weights: Int, hidden: Int) raises -> Int:
-    """P(h = 1 | v) of each row of x: sigmoid(x W' + ch), rows x k."""
-    return kit.ew(OP_SIGMOID_ADD, kit.mm(x, weights, tb=True), hidden)
+    """P(h = 1 | v) of each row of x: sigmoid(x W' + ch), rows x k. One product and one pass."""
+    var n = kit.nrows(x)
+    var k = kit.nrows(weights)
+    if n < 1:
+        return kit.zeros(0, k)
+    var act = kit.mm(x, weights, tb=True)
+    var answer = _output(kit, n, k)
+    _rows_phase(kit, RBM_PHASE_LOGISTIC, act, hidden, answer, -1, n, k, kit.ncols(x))
+    return answer
 
 
 def rbm_gibbs(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int, step: Int) raises -> Int:
@@ -262,13 +263,21 @@ def rbm_pseudo_likelihood(mut kit: DKit, x: Int, weights: Int, hidden: Int, visi
     difference is taken term by term, before the sums, so the terms they share cancel exactly."""
     var n = kit.nrows(x)
     var d = kit.ncols(x)
+    var k = kit.nrows(weights)
+    if n < 1:
+        return kit.zeros(0, 1)
     # the place u d of a uniform u falls in column floor(u d); held below d, which the product may round to
     var place = kit.ew(OP_MINS, kit.ew(OP_SCALE, kit.rand(n, 1, seed, RBM_STREAM_FLIP, _UNIFORM), scalar=Float64(d)),
                        scalar=Float64(d) - 0.5)
-    var columns = kit.reshape(kit.indices(0, d), 1, d)
-    var turned = kit.ew(OP_FLIP_AT, x, columns, place)
-    var before = kit.ew(OP_SOFTPLUS_ADD, kit.mm(x, weights, tb=True), hidden)
-    var after = kit.ew(OP_SOFTPLUS_ADD, kit.mm(turned, weights, tb=True), hidden)
-    var fall = kit.ew(OP_ADD, kit.rowsum(kit.ew(OP_SUB, after, before)),
-                      kit.mm(kit.ew(OP_SUB, turned, x), visible, tb=True))
-    return kit.ew(OP_SCALE, kit.ew(OP_SOFTPLUS_ADD, fall), scalar=-Float64(d))
+    var turned = _output(kit, n, d)
+    var change = _output(kit, n, d)
+    _rows_phase(kit, RBM_PHASE_TURN, x, place, turned, change, n, k, d)
+    var before = kit.mm(x, weights, tb=True)
+    var after = kit.mm(turned, weights, tb=True)
+    var rise = _output(kit, n, k)
+    _rows_phase(kit, RBM_PHASE_RISE, before, hidden, rise, after, n, k, d)
+    var fall = kit.rowsum(rise)
+    var pull = kit.mm(change, visible, tb=True)
+    var answer = _output(kit, n, 1)
+    _rows_phase(kit, RBM_PHASE_SCORE, fall, pull, answer, -1, n, k, d)
+    return answer

@@ -1,6 +1,6 @@
 --- a/x_decomp/rbm_cells.mojo
 +++ b/x_decomp/rbm_cells.mojo
-@@ -86,7 +86,7 @@
+@@ -98,7 +98,7 @@
  @always_inline
  def rbm_parts_sum(parts: F32Ptr, u: Int, width: Int, blocks: Int) -> Float32:
      var acc = parts.unsafe_load(u)

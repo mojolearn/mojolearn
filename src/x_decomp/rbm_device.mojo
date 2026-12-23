@@ -9,9 +9,10 @@ from x_decomp.descriptor_ops import xd_float
 from x_decomp.descriptor_schema import xd_dim
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
-    RbmU32, rbm_blocks, rbm_column_part, rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_sample_word,
-    rbm_visible_cell, rbm_weight_cell,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_LOGISTIC, RBM_PHASE_OPERANDS, RBM_PHASE_RISE, RBM_PHASE_SAMPLE,
+    RBM_PHASE_SCORE, RBM_PHASE_TURN, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
+    RbmU32, rbm_blocks, rbm_column_part, rbm_hidden_cell, rbm_intercept_cell, rbm_logistic_cell, rbm_parts_sum,
+    rbm_rise_cell, rbm_sample_word, rbm_score_cell, rbm_turn_cell, rbm_visible_cell, rbm_weight_cell,
 )
 from x_decomp.resident import _ptr
 
@@ -41,6 +42,30 @@ def rbm_weight_kernel(weights: F32Ptr, positive: F32Ptr, negative: F32Ptr, dst: 
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
         rbm_weight_cell(weights, positive, negative, dst, i, rate)
+
+
+def rbm_logistic_kernel(act: F32Ptr, hidden: F32Ptr, dst: F32Ptr, count: Int32, k: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        rbm_logistic_cell(act, hidden, dst, i, Int(k))
+
+
+def rbm_turn_kernel(v: F32Ptr, place: F32Ptr, turned: F32Ptr, change: F32Ptr, count: Int32, d: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        rbm_turn_cell(v, place, turned, change, i, Int(d))
+
+
+def rbm_rise_kernel(before: F32Ptr, hidden: F32Ptr, dst: F32Ptr, after: F32Ptr, count: Int32, k: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        rbm_rise_cell(before, hidden, dst, after, i, Int(k))
+
+
+def rbm_score_kernel(rise: F32Ptr, pull: F32Ptr, dst: F32Ptr, count: Int32, d: Int32):
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(count):
+        rbm_score_cell(rise, pull, dst, i, Int(d))
 
 
 @always_inline
@@ -117,6 +142,29 @@ def rbm_phase_device(p: List[Int], floats: Int) raises -> Int:
             _ptr(p[1], count), _ptr(p[2], count), _ptr(p[3], count), _ptr(p[4], count), Int32(count), rate,
             grid_dim=_blocks(count), block_dim=TPB)
         return count
+    if phase == RBM_PHASE_LOGISTIC:
+        var count = xd_dim(rows * k)
+        ctx.enqueue_function[rbm_logistic_kernel](
+            _ptr(p[1], count), _ptr(p[2], k), _ptr(p[3], count), Int32(count), Int32(k), grid_dim=_blocks(count),
+            block_dim=TPB)
+        return count
+    if phase == RBM_PHASE_TURN:
+        var count = xd_dim(rows * d)
+        ctx.enqueue_function[rbm_turn_kernel](
+            _ptr(p[1], count), _ptr(p[2], rows), _ptr(p[3], count), _ptr(p[4], count), Int32(count), Int32(d),
+            grid_dim=_blocks(count), block_dim=TPB)
+        return count
+    if phase == RBM_PHASE_RISE:
+        var count = xd_dim(rows * k)
+        ctx.enqueue_function[rbm_rise_kernel](
+            _ptr(p[1], count), _ptr(p[2], k), _ptr(p[3], count), _ptr(p[4], count), Int32(count), Int32(k),
+            grid_dim=_blocks(count), block_dim=TPB)
+        return count
+    if phase == RBM_PHASE_SCORE:
+        ctx.enqueue_function[rbm_score_kernel](
+            _ptr(p[1], rows), _ptr(p[2], rows), _ptr(p[3], rows), Int32(rows), Int32(d), grid_dim=_blocks(rows),
+            block_dim=TPB)
+        return rows
     if phase != RBM_PHASE_INTERCEPTS:
         raise Error("x_decomp: unknown BernoulliRBM phase " + String(phase))
     var blocks = rbm_blocks(rows, batch)

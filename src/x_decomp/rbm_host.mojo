@@ -7,8 +7,10 @@ from x_decomp.descriptor_ops import xd_f32, xd_float
 from x_decomp.descriptor_schema import xd_dim
 from x_decomp.host import EW_CHUNK, xd_parallel
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
-    rbm_blocks, rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_sample_word, rbm_visible_cell, rbm_weight_cell,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_LOGISTIC, RBM_PHASE_OPERANDS, RBM_PHASE_RISE, RBM_PHASE_SAMPLE,
+    RBM_PHASE_SCORE, RBM_PHASE_TURN, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
+    rbm_blocks, rbm_hidden_cell, rbm_intercept_cell, rbm_logistic_cell, rbm_parts_sum, rbm_rise_cell, rbm_sample_word,
+    rbm_score_cell, rbm_turn_cell, rbm_visible_cell, rbm_weight_cell,
 )
 
 
@@ -88,7 +90,42 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
 
         xd_parallel(sample, (count + EW_CHUNK - 1) // EW_CHUNK)
         return cells
+    if phase == RBM_PHASE_LOGISTIC:
+        var count = rows * k
+
+        def logistic(t: Int) {imm a, imm b, imm c, imm count, imm k}:
+            for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
+                rbm_logistic_cell(a, b, c, i, k)
+
+        xd_parallel(logistic, (count + EW_CHUNK - 1) // EW_CHUNK)
+        return count
+    if phase == RBM_PHASE_SCORE:
+
+        def score(t: Int) {imm a, imm b, imm c, imm rows, imm d}:
+            for i in range(t * EW_CHUNK, min(rows, (t + 1) * EW_CHUNK)):  # native data loop (this task's rows)
+                rbm_score_cell(a, b, c, i, d)
+
+        xd_parallel(score, (rows + EW_CHUNK - 1) // EW_CHUNK)
+        return rows
     var e = xd_f32(p[4])
+    if phase == RBM_PHASE_TURN:
+        var count = rows * d
+
+        def turn(t: Int) {imm a, imm b, imm c, imm e, imm count, imm d}:
+            for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
+                rbm_turn_cell(a, b, c, e, i, d)
+
+        xd_parallel(turn, (count + EW_CHUNK - 1) // EW_CHUNK)
+        return count
+    if phase == RBM_PHASE_RISE:
+        var count = rows * k
+
+        def rise(t: Int) {imm a, imm b, imm c, imm e, imm count, imm k}:
+            for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's cells)
+                rbm_rise_cell(a, b, c, e, i, k)
+
+        xd_parallel(rise, (count + EW_CHUNK - 1) // EW_CHUNK)
+        return count
     if phase == RBM_PHASE_HIDDEN:
         var count = batch * k
 
