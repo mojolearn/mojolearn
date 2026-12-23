@@ -1,7 +1,7 @@
 diff --git a/core/philox_neural.mojo b/core/philox_neural.mojo
 --- a/core/philox_neural.mojo
 +++ b/core/philox_neural.mojo
-@@ -180,7 +180,7 @@
+@@ -173,7 +173,7 @@
      var kind = Int(kind_in)
      if kind == NRNG_UNIFORM:
          out_buf.unsafe_store(

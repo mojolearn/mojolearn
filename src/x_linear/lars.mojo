@@ -30,7 +30,7 @@ from x_decomp.ops import (
 )
 from std.sys.info import is_gpu
 from core.philox import philox4x32_10  # lane w706: the jitter's draws
-from core.philox_neural import neural_unit
+from core.philox_unit import neural_unit
 from x_linear.team import Team
 from x_linear.tops import t_col_means, t_mean, t_centered_gram, t_centered_xty
 from core.classical_centered import centered_gram_v1_cell, centered_cross_v1_cell, bm_column_mean_cell

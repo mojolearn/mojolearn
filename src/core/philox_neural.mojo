@@ -41,6 +41,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceContext
 
 from core.philox import philox4x32_10
+from core.philox_unit import neural_unit, NRNG_TWO_POW_M24_BITS
 from checks.numerics import (
     ftz,
     identical_cos,
@@ -58,7 +59,6 @@ comptime NRNG_NORMAL = 1
 comptime NRNG_DROPOUT_FORWARD = 2
 comptime NRNG_DROPOUT_BACKWARD = 3
 
-comptime NRNG_TWO_POW_M24_BITS: UInt32 = 0x33800000
 comptime NRNG_TWO_PI_BITS: UInt32 = 0x40C90FDB
 
 
@@ -75,13 +75,6 @@ def neural_block(
     )
     var key = SIMD[DType.uint32, 2](seed_lo, seed_hi)
     return philox4x32_10(ctr, key)
-
-
-@always_inline
-def neural_unit(x: UInt32) -> Float32:
-    """`(x >> 8) * 2^-24` in [0, 1), exact: a 24-bit integer times a power of two."""
-    var scale = bitcast[DType.float32](NRNG_TWO_POW_M24_BITS)
-    return Float32(Int(x >> 8)) * scale
 
 
 @always_inline
