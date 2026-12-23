@@ -268,6 +268,17 @@ def test_the_compilers_facts_refuse_another_mojo_on_the_path(tmp_path, monkeypat
         ur.compiler_facts(tmp_path)
 
 
+def test_the_round_script_reuses_libraries_and_never_skips_a_test_group():
+    import subprocess
+    script = ROOT / "tools" / "ops" / "local_round.sh"
+    assert subprocess.run(["bash", "-n", str(script)], capture_output=True).returncode == 0
+    text = script.read_text()
+    assert '--reuse-from "$FROM"' in text and "--slot --workers 1" in text  # the laptop's one compile at a time
+    # every group the program lists runs, and the round is red unless as many are clean
+    assert '"$D/capi_smoke" --parts' in text and '[ "$clean" = "$count" ] || RED=1' in text
+    assert subprocess.run(["bash", str(script)], capture_output=True).returncode == 2  # a round needs its name
+
+
 def test_the_module_is_in_no_librarys_key():
     # it changes no compiled byte; were it keyed, an edit of it would rebuild every library
     assert "tools/ops/unit_reuse.py" not in capi_split.KEY_BUILD
