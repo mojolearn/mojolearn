@@ -3,9 +3,11 @@
 """WHICH CALLER'S DEVICE ARRAY THIS LIBRARY TAKES (lane w701a): the one rule, and its refusal words, of a Program's run on
 device arrays (autograd/session_op_admit.mojo `device_input`, whose words these are, moved here unchanged), of a
 function's array written in place on the device (core/function_call.mojo `_device_views`: a "device_write" array) and of
-an optimizer's parameters and gradients (training/optim_member.mojo `_device_block`, lane w701b). A leaf over the
-library's column word (core/member_route_rule.mojo), so none imports another's layer.
-CARE: two compares per device array per call, and its extents once; the texts are built on the refusal only."""
+an optimizer's parameters and gradients, over arrays and over a model (training/optim_member.mojo `_device_block`, lane
+w701b; `_live_device_address`, lane w703b). A leaf over the library's column word (core/member_route_rule.mojo), so none
+imports another's layer.
+CARE: two compares per device array per call, and its extents once; the texts are built on the refusal only. A caller
+that runs once a training step tests `device_array_served` first and names the array for the refusals after it."""
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
@@ -25,21 +27,41 @@ def _device_vendor_text(vendor: Int) -> String:
 comptime _READ_ONLY = 16
 
 
+def _c_order(words: MutPointer[Int64, MutUntrackedOrigin], item: Int) -> Bool:
+    """The record at `words` describes an array in C order (an empty one has no layout): its axes once."""
+    var rank = Int(words[2])
+    for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
+        if Int(words[6 + axis]) == 0:
+            return True
+    var step = item
+    for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
+        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
+            return False
+        step *= Int(words[6 + axis])
+    return True
+
+
+def device_array_served(record: Int, item: Int, written: Bool) -> Bool:
+    """Whether the caller's device array of `record` passes `device_array_check` and `device_array_layout` (with
+    `written`, `device_array_written`), and holds an address: the same tests with no text built (lane w703b: an
+    optimizer's step asks this once per tensor; it built each tensor's name for the refusals on every step)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_METAL:
+        return False
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)
+    if Int(words[3]) != MEMBER_ROUTE_VENDOR or Int(words[4]) != 0:
+        return False
+    if written and (Int(words[5]) & _READ_ONLY) != 0:
+        return False
+    return Int(words[0]) != 0 and _c_order(words, item)
+
+
 def device_array_layout(what: String, record: Int, item: Int) raises:
     """A caller's device array (its record, core/dlpack_in.mojo's 22 words at `record`: extents at 6 .., byte strides at
     14 .., `item` its element's bytes) lies in C order, the one layout a function or an optimizer reads and writes where
     it lies; any other refused in words naming `what`. Once per device array per call, over its axes."""
-    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record)
-    var rank = Int(words[2])
-    for axis in range(rank):  # small-loop(the tensor's axes: at most 8)
-        if Int(words[6 + axis]) == 0:
-            return  # an empty tensor has no layout
-    var step = item
-    for axis in range(rank - 1, -1, -1):  # small-loop(the tensor's axes: at most 8)
-        if Int(words[6 + axis]) > 1 and Int(words[14 + axis]) != step:
-            raise Error("ValueError: " + what + " on a device is written in place, so it must be C-contiguous "
-                + "(PyTorch: write into a .contiguous() tensor and copy it back)")
-        step *= Int(words[6 + axis])
+    if not _c_order(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=record), item):
+        raise Error("ValueError: " + what + " on a device is read and written where it lies, so it must be C-contiguous "
+            + "(PyTorch: give its .contiguous() tensor, and copy a written one back)")
 
 
 def device_array_written(what: String, record: Int, item: Int) raises:

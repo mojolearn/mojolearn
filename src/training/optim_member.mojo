@@ -161,7 +161,6 @@ from training.module_live_params import (
 )
 # lane w703a: a bound optimizer's state buffers in PyTorch's layout (state_dict, load_state_dict, Adafactor's state)
 from training.module_live_params import module_live_relaid, module_live_torch_dims, module_live_relay
-from core.admission_array import ADMIT_STRIDED_READ_ONLY  # a device gradient's read-only mark (core/dlpack_in.mojo)
 # lane w605: the step where the parameters live (in the model's library, on every column)
 from training.module_live_params import (
     module_live_open, module_live_open_first, module_live_request, module_live_flag, module_live_grad,
@@ -182,8 +181,9 @@ from autograd.amp_scaler import (
     amp_scaler_inv_scale, amp_scaler_device_begin, amp_scaler_unscale_begin, amp_scaler_unscaled,
 )
 from autograd.amp_ops import amp_radam_scalars  # lane w703: RAdam's step scalars, the fit's one body
-from core.device_route import VENDOR_METAL  # lane w605a: a plain import (was `as _VENDOR_METAL`)
-from core.device_array_rule import device_array_check, device_array_layout, device_array_written  # lane w701b
+from core.device_array_rule import (
+    device_array_check, device_array_layout, device_array_served, device_array_written,
+)
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vector's item size, cut into views
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
@@ -805,29 +805,44 @@ def _device_block(slot: _SlotPtr, arr: _Arrays, written: Int, mut lent: _DeviceB
     """`arr`, whose first array is a caller's device tensor, as the block the registry and the steps read: every array a
     float32 tensor in C order on this library's device 0 (core/device_array_rule.mojo; the first `written` ones, the
     parameters and the gradients a max_norm clips, writable), its device address in `lent`. Nothing is read or copied.
-    Once per call given device tensors; a host block pays the caller's one bit test."""
-    var where = "mojolearn." + optim_kind_name(slot[].kind)
+    Once per call given device tensors; a host block pays the caller's one bit test. No text is built per step (lane
+    w703b: every tensor's name was, on each): `_device_refuse` makes them on a refusal."""
     for i in range(arr.count):  # driver-loop: over the call's tensors (their records, never their data)
-        var what = where + ": array " + String(i)
-        if not arr.on_device(i):
-            raise Error("TypeError: " + what + " is a host array and the first parameter is a device tensor: give the "
-                + "parameters and the gradients all on the device or all on the host")
-        var record = arr.address(i)
-        var words = _I64P(unsafe_from_address=record)
-        device_array_check(what, Int(words[3]), Int(words[4]))
-        if arr.dtype(i) != MEMBER_F32:
-            raise Error("TypeError: " + what + " has dtype " + _dtype_name(arr.dtype(i)) + "; the parameters and "
-                + "gradients of a step on the device are float32 tensors")
-        if i < written:
-            device_array_written(what, record, 4)
-        else:
-            device_array_layout(what, record, 4)
-        lent.ptrs.append(Int(words[0]))
+        if arr.code(i) != (MEMBER_F32 | DEVICE_ARRAY_BIT) or not device_array_served(arr.address(i), 4, i < written):
+            _device_refuse(slot, arr, i, i < written)
+        lent.ptrs.append(Int(_I64P(unsafe_from_address=arr.address(i))[0]))
         lent.words.append(Int64(MEMBER_F32))
     var view = arr
     view.arrays = Int(lent.ptrs.unsafe_ptr())
     view.dtypes = Int(lent.words.unsafe_ptr())
     return view
+
+
+def _device_refuse(slot: _SlotPtr, arr: _Arrays, i: Int, written: Bool) raises:
+    """Array i of a `_device_block` that was not served, refused in words (an empty tensor's NULL address is no refusal:
+    the step's own check of an empty tensor follows)."""
+    var what = "mojolearn." + optim_kind_name(slot[].kind) + ": array " + String(i)
+    if not arr.on_device(i):
+        raise Error("TypeError: " + what + " is a host array and the first parameter is a device tensor: give the "
+            + "parameters and the gradients all on the device or all on the host")
+    _device_array_refuse(what, arr, i, written)
+    if arr.elements(i) > 0:
+        raise Error("ValueError: " + what + ": a device array's address is NULL")
+
+
+def _device_array_refuse(what: String, arr: _Arrays, i: Int, written: Bool) raises:
+    """Device array i, named `what`, against the one rule in its order (core/device_array_rule.mojo), float32 between the
+    device's words and the layout's."""
+    var record = arr.address(i)
+    var words = _I64P(unsafe_from_address=record)
+    device_array_check(what, Int(words[3]), Int(words[4]))
+    if arr.dtype(i) != MEMBER_F32:
+        raise Error("TypeError: " + what + " has dtype " + _dtype_name(arr.dtype(i)) + "; the parameters and "
+            + "gradients of a step on the device are float32 tensors")
+    if written:
+        device_array_written(what, record, 4)
+    else:
+        device_array_layout(what, record, 4)
 
 
 def _dtype_name(code: Int) -> String:
@@ -4579,7 +4594,7 @@ def _live_grads(slot: _SlotPtr, arr: _Arrays, first: Int, writes: Bool, where: S
                 + "shape " + _shape_text(arr, i))
         if device:
             # (lane w703a: the name and the method apart: joined here, a text was built on every device step)
-            module_live_grad(live, m, _live_device_address(arr, i, live.n_params[m], writes, name, where))
+            module_live_grad(live, m, _live_device_address(arr, i, writes, name, where))
             continue
         if arr.dtype(i) == MEMBER_F32:
             module_live_grad(live, m, arr.address(i))
@@ -4596,43 +4611,17 @@ def _live_grads(slot: _SlotPtr, arr: _Arrays, first: Int, writes: Bool, where: S
     return home
 
 
-def _live_device_address(arr: _Arrays, i: Int, n: Int, writes: Bool, name: String, method: String) raises -> Int:
-    """A gradient given as a device array (capi/mojolearn_core.h mojolearn_device_array, 22 words at the array's
-    address): its device address, when it is a float32 C-ordered vector of n values on THIS library's device and
-    vendor. Word 5 is the array's read-only mark (core/dlpack_in.mojo): read like any array, refused in words when the
-    step `writes` the gradient (lane w703a: it was read as a stream word, so every read-only device gradient was
-    refused). The words of autograd/session_op_admit.mojo `device_input`, the one other reader of a device array."""
-    var d = _I64P(unsafe_from_address=arr.address(i))
-    var address = Int(d[0])
-    var code = Int(d[1])
-    var rank = Int(d[2])
-    var vendor = Int(d[3])
-    var ordinal = Int(d[4])
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        raise Error("TypeError: mojolearn." + name + "." + method + ": a device array cannot be read by this library, "
-            + "the CPU library (it reads host arrays only); copy the gradient to the host first (a PyTorch tensor: "
-            + ".cpu())")
-    if writes and (Int(d[5]) & ADMIT_STRIDED_READ_ONLY) != 0:
-        raise Error("ValueError: mojolearn." + name + "." + method + ": this step writes the gradient in place "
-            + "(max_norm's clip or the GradScaler's unscale) and its producer marked it read-only: give a writable "
-            + "array")
-    if vendor == VENDOR_METAL:
-        raise Error("TypeError: mojolearn." + name + "." + method + ": a Metal device array cannot be lent to the library; copy "
-            + "the gradient to the host first (.cpu())")
-    if vendor != MEMBER_ROUTE_VENDOR or ordinal != 0:
-        raise Error("TypeError: mojolearn." + name + "." + method + ": the gradient is on another device (vendor "
-            + String(vendor) + ", device " + String(ordinal) + ") than the model's parameters (vendor " + String(MEMBER_ROUTE_VENDOR)
-            + ", device 0, this library's); move it there (.to('cuda:0')) or to the host (.cpu())")
-    if code != MEMBER_F32 or rank != 1 or Int(d[6]) != n:
-        raise Error("ValueError: mojolearn." + name + "." + method + ": a device gradient must be a float32 vector of "
-            + "the model's " + String(n) + " parameter values")
-    var stride = Int(d[14])
-    if stride != 0 and stride != 4:
-        raise Error("ValueError: mojolearn." + name + "." + method + ": a device gradient must be contiguous (its "
-            + "stride is " + String(stride) + " bytes)")
-    if address == 0:
-        raise Error("ValueError: mojolearn." + name + "." + method + ": a device array's address is NULL")
-    return address
+def _live_device_address(arr: _Arrays, i: Int, writes: Bool, name: String, method: String) raises -> Int:
+    """The device address of gradient i, a device array (its record, core/dlpack_in.mojo's 22 words, at the array's
+    address) the caller checked to be a vector of the model's n values, when it is a float32 one in C order on THIS
+    library's device (writable when the step `writes` it: max_norm's clip, the GradScaler's unscale); else refused in the
+    one rule's words (lane w703b: core/device_array_rule.mojo; was a second copy of it here)."""
+    var record = arr.address(i)
+    if arr.dtype(i) != MEMBER_F32 or not device_array_served(record, 4, writes):
+        var what = "mojolearn." + name + "." + method + ": the gradient"
+        _device_array_refuse(what, arr, i, writes)
+        raise Error("ValueError: " + what + ": a device array's address is NULL")
+    return Int(_I64P(unsafe_from_address=record)[0])
 
 
 def _live_torch_ranges(slot: _SlotPtr) raises:
