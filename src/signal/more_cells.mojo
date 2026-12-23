@@ -31,13 +31,13 @@ are, a simulation again (signal/lti_fn.mojo `_carried`); then every block is run
 Nothing here allocates, launches or keeps state."""
 from std.bit import pop_count
 from std.memory import bitcast
+from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI, dcosh, dcospi
 from core.d64_words import (
     D64, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt,
     dsub,
 )
 from signal.design_words import CW, DW, cw_abs, dcos_sin, win_value_unit
-from x_fft.r2r_body import datan2_words
 
 comptime MIntPtr = MutPointer[Int64, MutAnyOrigin]
 

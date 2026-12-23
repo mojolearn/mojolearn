@@ -23,10 +23,11 @@ another family's.)
 
 No state."""
 from std.math import ceil, floor, sqrt
-from core.d64_math import dcosh, dpow10, dsinh, dtanpi
+from core.atan_d64 import datan_pos
+from core.d64_math import dcosh, dpow10, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
-from core.special_elem_d64 import sx_sincos
+from core.special_ellip_d64 import sx_ellipkm1, sx_jacobi
 from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, words_dw
 from signal.design_words import (
     BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, iir_change_band, iir_prototype, iir_to_digital,
@@ -35,7 +36,6 @@ from signal.poly_math import c64_scale
 from signal.sig_math import (
     C64, PI64, c64_abs, c64_add, c64_conj, c64_div, c64_mul, c64_neg, c64_sub, exp64, log64, m64, pow64,
 )
-from x_fft.r2r_body import datan_pos
 
 #: the filter types beside signal/design_words.mojo's
 comptime FT_ELLIP = 3
@@ -82,67 +82,22 @@ def asinh64(x: Float64) -> Float64:
     return log64(x + root)
 
 
-def ellipk_c(complement: Float64) -> Float64:
-    """K(m) for 1 - m = `complement` in (0, 1]: pi / (2 agm(1, sqrt(1 - m)))."""
-    var a = Float64(1.0)
-    var g = sqrt(complement)
-    for _ in range(40):  # small-loop(the mean converges quadratically)
-        var next = (a + g) * 0.5
-        g = sqrt(m64(a, g))
-        if abs(next - g) <= m64(2.220446049250313e-16, next):
-            a = next
-            break
-        a = next
-    return PI64 / (2.0 * a)
+def _ellipk(complement: Float64) -> Float64:
+    """K(m) for 1 - m = `complement`: special.ellipkm1's body."""
+    return dv(sx_ellipkm1(dw(complement)))
 
 
 struct Jacobi(ImplicitlyCopyable, Movable):
-    """sn, cn and dn of u with 1 - m = `complement`."""
+    """sn, cn and dn of u with 1 - m = `complement`: special.ellipj's body."""
     var sn: Float64
     var cn: Float64
     var dn: Float64
 
     def __init__(out self, u: Float64, complement: Float64):
-        """Bulirsch's form of the descending Landen transformation."""
-        if complement == 0.0:
-            var c = dv(dcosh(dw(u)))
-            self.cn = 1.0 / c
-            self.dn = self.cn
-            self.sn = m64(dv(dsinh(dw(u))), self.cn)
-            return
-        var means = List[Float64]()
-        var roots = List[Float64]()
-        var a = Float64(1.0)
-        var kc = complement
-        var c = Float64(1.0)
-        for _ in range(20):  # small-loop(the mean converges quadratically)
-            means.append(a)
-            kc = sqrt(kc)
-            roots.append(kc)
-            c = 0.5 * (a + kc)
-            if abs(a - kc) <= m64(1e-9, a):
-                break
-            kc = m64(kc, a)
-            a = c
-        var sc = sx_sincos(dw(m64(u, c)))
-        var s = dv(sc[0])
-        var k = dv(sc[1])
-        var d = Float64(1.0)
-        if s != 0.0:
-            var t = k / s
-            c = m64(c, t)
-            for i in range(len(means) - 1, -1, -1):  # small-loop(the steps back)
-                var b = means[i]
-                t = m64(t, c)
-                c = m64(c, d)
-                d = (roots[i] + t) / (b + t)
-                t = c / b
-            var r = 1.0 / sqrt(m64(c, c) + 1.0)
-            s = r if s >= 0.0 else -r
-            k = m64(c, s)
-        self.sn = s
-        self.cn = k
-        self.dn = d
+        var words = sx_jacobi(dw(u), dw(complement))
+        self.sn = dv(words[0])
+        self.cn = dv(words[1])
+        self.dn = dv(words[2])
 
 
 def _inverse_sc(w: Float64, m: Float64) raises -> Float64:
@@ -223,8 +178,8 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
     var ck1_sq = eps_sq / pow10m1(0.1 * rs)
     if not (ck1_sq > 0.0 and ck1_sq < 1.0):
         raise Error("ValueError: Cannot design a filter with given rp and rs specifications.")
-    var k1 = ellipk_c(1.0 - ck1_sq)
-    var k1p = ellipk_c(ck1_sq)
+    var k1 = _ellipk(1.0 - ck1_sq)
+    var k1p = _ellipk(ck1_sq)
     # the degree equation: n K(m) / K'(m) = K(m1) / K'(m1), by nomes
     var q = pow64(exp64(-PI64 * k1p / k1), 1.0 / Float64(n))
     var num = Float64(0.0)
@@ -235,7 +190,7 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
     var ratio = num / (1.0 + 2.0 * den)
     var ratio2 = m64(ratio, ratio)
     var m = m64(16.0 * q, m64(ratio2, ratio2))
-    var capk = ellipk_c(1.0 - m)
+    var capk = _ellipk(1.0 - m)
     var r = _inverse_sc(1.0 / eps, ck1_sq)
     var v0 = m64(capk, r) / m64(Float64(n), k1)
     var v = Jacobi(v0, m)
@@ -583,8 +538,8 @@ struct _Losses(ImplicitlyCopyable, Movable):
         if kind == FT_BUTTER:
             self.above = log64(stop / loss)
         elif kind == FT_ELLIP:
-            self.above = ellipk_c(loss / stop)
-            self.below = ellipk_c(1.0 - loss / stop)
+            self.above = _ellipk(loss / stop)
+            self.below = _ellipk(1.0 - loss / stop)
         else:
             self.above = acosh64(sqrt(stop / loss))
 
@@ -595,7 +550,7 @@ def _order_real(g: _Losses, nat: Float64) -> Float64:
         return g.above / (2.0 * log64(nat))
     if g.kind == FT_ELLIP:
         var arg0 = 1.0 / m64(nat, nat)
-        return m64(ellipk_c(1.0 - arg0), g.above) / m64(ellipk_c(arg0), g.below)
+        return m64(_ellipk(1.0 - arg0), g.above) / m64(_ellipk(arg0), g.below)
     return g.above / acosh64(nat)
 
 
