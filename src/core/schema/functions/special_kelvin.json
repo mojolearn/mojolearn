@@ -1,0 +1,162 @@
+{
+  "module": "special",
+  "source": "lane w766a (2026-12-23; the rest of the Bessel rows of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's Kelvin functions, the integrals of the Bessel and Struve functions of order 0, besselpoly, jnjnp_zeros and lqn, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_kelvin_d64.mojo's, special_bessel_more_d64.mojo's zeros and special_legendre_d64.mojo's. Searched first: none.",
+  "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39. lqn's degree is operand 0 and its argument operand 2.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 52, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["where", "casting", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+      "a": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Half the scale factor of the Bessel function's argument."},
+      "lmb": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The power of the variable, broadcast with a."},
+      "nu": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order of the Bessel function, broadcast with a."},
+      "nt": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "How many zeros, one whole number from 0 to 1200."},
+      "n": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The highest degree, one whole number not below 0."},
+      "z": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."},
+      "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+    },
+    "params": {
+      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+      "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "lqn",
+      "doc": "The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, of a real z, two float64 arrays of shape (n + 1, ...) (scipy.special.lqn). At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).",
+      "signature": ["n", "z", "*", "device"], "entry": {"operation": 161}, "arrays": ["n", "z"], "params": ["device"],
+      "outputs": [
+        {"name": "Qn_z", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The functions, the degree along the first axis."},
+        {"name": "Qn_d_z", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "Their derivatives in z, as Qn_z."}
+      ]
+    },
+    {
+      "name": "ber",
+      "doc": "The Kelvin function ber(x), the real part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.ber). The error is about 1e-15 times the size of the oscillation, exp(x / sqrt(2)). Example: ber(1.0) is 0.98438178122.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 162}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "bei",
+      "doc": "The Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element (scipy.special.bei). As ber. Example: bei(1.0) is 0.24956604004.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 163}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "ker",
+      "doc": "The Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf at 0, NaN for x < 0. The error is about 1e-15 times the size exp(-x / sqrt(2)). Example: ker(1.0) is 0.28670620874.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 164}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "kei",
+      "doc": "The Kelvin function kei(x), the imaginary part of K_0(x exp(pi i / 4)), element by element (scipy.special.kei): -pi / 4 at 0, NaN for x < 0. As ker. Example: kei(1.0) is -0.49499463652.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 165}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "berp",
+      "doc": "The derivative of the Kelvin function ber, element by element (scipy.special.berp). As ber. Example: berp(1.0) is -0.06244575214.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 166}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "beip",
+      "doc": "The derivative of the Kelvin function bei, element by element (scipy.special.beip). As ber. Example: beip(1.0) is 0.49739651147.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 167}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "kerp",
+      "doc": "The derivative of the Kelvin function ker, element by element (scipy.special.kerp): -inf at 0, NaN for x < 0. As ker. Example: kerp(1.0) is -0.6946038911.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 168}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "keip",
+      "doc": "The derivative of the Kelvin function kei, element by element (scipy.special.keip): 0 at 0, NaN for x < 0. As ker. Example: keip(1.0) is 0.3523699134.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 169}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "kelvin",
+      "doc": "The Kelvin functions as complex numbers, element by element, four arrays (scipy.special.kelvin): ber(x) + i bei(x), ker(x) + i kei(x), and the derivatives of the two. As ber and ker.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 170}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "Be", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "ber + i bei of every element, complex64 for a float32 array, else complex128."},
+        {"name": "Ke", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "ker + i kei, as Be."},
+        {"name": "Bep", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The derivative of Be."},
+        {"name": "Kep", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The derivative of Ke."}
+      ]
+    },
+    {
+      "name": "itj0y0",
+      "doc": "The integrals of J_0 and of Y_0 from 0 to x, element by element, two arrays (scipy.special.itj0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: itj0y0(1.0) is (0.9197304100897602, -0.6370693766).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 171}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "ij0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of J_0, float32 for a float32 array, else float64."},
+        {"name": "iy0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of Y_0, as ij0."}
+      ]
+    },
+    {
+      "name": "it2j0y0",
+      "doc": "The integral of (1 - J_0(t)) / t from 0 to x and the integral of Y_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2j0y0); for x < 0 the second is NaN. About 1e-15 absolute. Example: it2j0y0(1.0) is (0.121165247, 0.3952729017).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 172}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "ij0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The first integral, float32 for a float32 array, else float64."},
+        {"name": "iy0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The second integral, as ij0."}
+      ]
+    },
+    {
+      "name": "iti0k0",
+      "doc": "The integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays (scipy.special.iti0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: iti0k0(1.0) is (1.0865210970, 1.2425098486).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 173}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "ii0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of I_0, float32 for a float32 array, else float64."},
+        {"name": "ik0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The integral of K_0, as ii0."}
+      ]
+    },
+    {
+      "name": "it2i0k0",
+      "doc": "The integral of (I_0(t) - 1) / t from 0 to x and the integral of K_0(t) / t from x to infinity, element by element, two arrays (scipy.special.it2i0k0); for x < 0 the second is NaN. About 1e-15 relative. Example: it2i0k0(1.0) is (0.1289794425, 0.2085182909).",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 174}, "arrays": ["x"], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "ii0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The first integral, float32 for a float32 array, else float64."},
+        {"name": "ik0", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The second integral, as ii0."}
+      ]
+    },
+    {
+      "name": "itstruve0",
+      "doc": "The integral of the Struve function H_0 from 0 to x, element by element (scipy.special.itstruve0), even in x. About 1e-15 relative. Example: itstruve0(1.0) is 0.3010904267.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 175}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "it2struve0",
+      "doc": "The integral of H_0(t) / t from x to infinity, element by element (scipy.special.it2struve0): pi / 2 at 0. About 1e-15 absolute. Example: it2struve0(1.0) is 0.9571973506.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 176}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "itmodstruve0",
+      "doc": "The integral of the modified Struve function L_0 from 0 to x, element by element (scipy.special.itmodstruve0), even in x. About 1e-15 relative. Example: itmodstruve0(1.0) is 0.3364726286.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 177}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "besselpoly",
+      "doc": "The weighted integral of a Bessel function, int_0^1 x^lmb J_nu(2 a x) dx, element by element over the broadcast arguments (scipy.special.besselpoly). For a < 0 nu must be whole (NaN otherwise). NaN for |a| above 3015. About 1e-14 absolute. Example: besselpoly(1.0, 1.0, 0.0) is J_1(2) / 2 = 0.2883624038784367.",
+      "signature": ["a", "lmb", "nu", "out", "*", "where", "casting", "device"], "entry": {"operation": 178}, "arrays": ["a", "lmb", "nu", "out"]
+    },
+    {
+      "name": "jnjnp_zeros",
+      "doc": "The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 179}, "arrays": ["nt"], "params": ["device"],
+      "outputs": [
+        {"name": "zo", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The zeros, (nt,)."},
+        {"name": "n", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The order of each, (nt,)."},
+        {"name": "m", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Its serial number among its function's zeros, from 1, (nt,)."},
+        {"name": "t", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0 for a zero of J_n, 1 for one of J_n', (nt,)."}
+      ]
+    }
+  ]
+}

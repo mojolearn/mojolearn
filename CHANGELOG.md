@@ -1031,6 +1031,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   and their complements and inverses, `kolmogorov`, `smirnov`, `owens_t`; `boxcox` and its kin, `lambertw` (complex, any
   branch), `wrightomega`, `zetac`, `bernoulli` and `euler`. The elliptic filter design runs on the same integrals, which
   changes its last bits.
+- **Thirty-three more functions of `special`**: the Kelvin functions (`ber`, `bei`, `ker`, `kei`, their derivatives,
+  `kelvin`); the integrals `itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0` and
+  `besselpoly`; `lqn`; `jnjnp_zeros`; `stirling2`, with int64 `exact=True`; Mathieu's functions (`mathieu_a`, `mathieu_b`,
+  `mathieu_cem`, `mathieu_sem`); the spheroidal wave functions of the first kind (`pro_cv`, `obl_cv`, `pro_ang1`,
+  `obl_ang1`, `pro_rad1`, `obl_rad1`); the parabolic cylinder functions (`pbdv`, `pbvv`, `pbwa`). `sph_harm_y` answers its
+  gradient and Hessian with `diff_n`. `hyp2f1` past its branch point answers the real part of the function.
+  `roots_legendre`, `integrate.fixed_quad` and the Gauss grid of the spherical harmonic transforms take their nodes from
+  one body, exact to the last places beside the ends of the interval, which changes their last bits.
 - **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
   `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
   in the last bits in the chi-square and gamma tails that call it.

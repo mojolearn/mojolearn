@@ -1,6 +1,6 @@
 {
   "module": "special",
-  "source": "lane w766 (2026-12-23; the Legendre row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's associated Legendre functions and spherical harmonics, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo `_admit_stacked`). The bodies are core/special_legendre_d64.mojo's. Searched first: x_fft/sht_plan.mojo holds the transform's own float64 plan of the degree-ascending recurrence, not a function of an argument. SciPy 1.18 no longer has lpn, lpmn, clpmn, lqmn or sph_harm; lqn is not served.",
+  "source": "lane w766 (2026-12-23; the Legendre row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's associated Legendre functions and spherical harmonics, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo `_admit_stacked`). The bodies are core/special_legendre_d64.mojo's. Searched first: x_fft/sht_plan.mojo holds the transform's own float64 plan of the degree-ascending recurrence, not a function of an argument. SciPy 1.18 no longer has lpn, lpmn, clpmn or sph_harm; lqn is special_kelvin.json's.",
   "note": "THE C FORM is special_elementwise.json's with fixed places: the degree operand 0, the order 1, the argument 2, the branch or phi address 4 (ints 42 .. 51); int 40 diff_n, int 41 norm. The derivatives, and an _all function's degrees and orders, are the result's leading axes.",
   "shared": {
     "function": {

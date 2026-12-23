@@ -496,7 +496,12 @@ NOT_MEASURED = (
                     "nbdtri", "pdtr", "pdtrc", "pdtri", "kolmogorov", "kolmogi", "smirnov", "smirnovi", "owens_t",
                     "boxcox", "boxcox1p", "inv_boxcox", "inv_boxcox1p", "zetac", "wrightomega", "lambertw",
                     "bernoulli", "euler", "lpmv", "legendre_p", "legendre_p_all", "assoc_legendre_p",
-                    "assoc_legendre_p_all", "sph_legendre_p", "sph_legendre_p_all", "sph_harm_y", "sph_harm_y_all")],
+                    "assoc_legendre_p_all", "sph_legendre_p", "sph_legendre_p_all", "sph_harm_y", "sph_harm_y_all",
+                    # lane w766a: special_kelvin.json, special_wave.json
+                    "lqn", "ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip", "kelvin", "itj0y0", "it2j0y0",
+                    "iti0k0", "it2i0k0", "itstruve0", "it2struve0", "itmodstruve0", "besselpoly", "jnjnp_zeros",
+                    "stirling2", "mathieu_a", "mathieu_b", "mathieu_cem", "mathieu_sem", "pro_cv", "obl_cv",
+                    "pro_ang1", "obl_ang1", "pro_rad1", "obl_rad1", "pbdv", "pbvv", "pbwa")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,

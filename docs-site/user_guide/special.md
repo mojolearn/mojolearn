@@ -48,16 +48,21 @@ These follow the same rules:
 | Derivatives and Hankel functions | `jvp`, `yvp`, `ivp`, `kvp`, `h1vp`, `h2vp`; `hankel1`, `hankel2`, scaled `hankel1e`, `hankel2e` |
 | Spherical Bessel functions | `spherical_jn`, `spherical_yn`, `spherical_in`, `spherical_kn` |
 | Airy and Struve functions | `airy`, `airye`, `struve`, `modstruve` |
-| Zeros | `jn_zeros`, `jnp_zeros`, `yn_zeros`, `ynp_zeros`, `jnyn_zeros`, `y0_zeros`, `y1_zeros`, `y1p_zeros`, `ai_zeros`, `bi_zeros` |
+| Kelvin functions | `ber`, `bei`, `ker`, `kei`, `kelvin`; derivatives `berp`, `beip`, `kerp`, `keip` |
+| Integrals of Bessel and Struve functions | `itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0`, `besselpoly` |
+| Mathieu functions | `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem` |
+| Spheroidal wave functions | `pro_cv`, `pro_ang1`, `pro_rad1`, `obl_cv`, `obl_ang1`, `obl_rad1` |
+| Parabolic cylinder functions | `pbdv`, `pbvv`, `pbwa` |
+| Zeros | `jn_zeros`, `jnp_zeros`, `yn_zeros`, `ynp_zeros`, `jnyn_zeros`, `jnjnp_zeros`, `y0_zeros`, `y1_zeros`, `y1p_zeros`, `ai_zeros`, `bi_zeros` |
 | Elliptic integrals and functions | `ellipk`, `ellipkm1`, `ellipkinc`, `ellipe`, `ellipeinc`, `ellipj`; Carlson's `elliprc`, `elliprd`, `elliprf`, `elliprg`, `elliprj` |
 | Hypergeometric functions | `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu` |
 | Orthogonal polynomials | `eval_legendre`, `eval_chebyt`, `eval_chebyu`, `eval_chebyc`, `eval_chebys`, `eval_jacobi`, `eval_gegenbauer`, `eval_laguerre`, `eval_genlaguerre`, `eval_hermite`, `eval_hermitenorm`; shifted `eval_sh_legendre`, `eval_sh_chebyt`, `eval_sh_chebyu`, `eval_sh_jacobi` |
 | Gauss rules | `roots_legendre`, `roots_chebyt`, `roots_chebyu`, `roots_jacobi`, `roots_gegenbauer`, `roots_laguerre`, `roots_genlaguerre`, `roots_hermite`, `roots_hermitenorm` |
-| Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all` |
+| Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all`; the second kind `lqn` |
 | Discrete distributions | `bdtr`, `bdtrc`, `bdtri`, `nbdtr`, `nbdtrc`, `nbdtri`, `pdtr`, `pdtrc`, `pdtri` |
 | Kolmogorov, Smirnov, Owen | `kolmogorov`, `kolmogi`, `smirnov`, `smirnovi`, `owens_t` |
 | Box-Cox | `boxcox`, `boxcox1p`, `inv_boxcox`, `inv_boxcox1p` |
-| Others | `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler` |
+| Others | `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`, `stirling2` |
 
 ```python
 special.ellipk(0.5)                           # 1.8540746773013719

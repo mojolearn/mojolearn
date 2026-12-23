@@ -1,0 +1,23 @@
+diff --git a/core/special_kelvin_d64.mojo b/core/special_kelvin_d64.mojo
+--- a/core/special_kelvin_d64.mojo
++++ b/core/special_kelvin_d64.mojo
+@@ -101,3 +101,3 @@
+         size = dd_div(dd_mul_d(dd_mul_d(size, half), half), dd_of(dfrom_int(k * k)))
+-        var term = _dd_signed(size, (k & 2) != 0)
++        var term = _dd_signed(size, False)  # SABOTAGE w766-kelvin: every term of ber and bei positive
+         var steep = dd_mul_d(term, dfrom_int(2 * k))
+@@ -241,3 +241,3 @@
+         if k > 0:
+-            size = dd_div(dd_mul_d(dd_mul_d(size, half), half), dd_of(dfrom_int(k * k)))
++            size = dd_div(dd_mul_d(dd_mul_d(size, half), half), dd_of(dfrom_int(k)))  # SABOTAGE w766-kelvin: k! for its square
+             harmonic = dd_add(harmonic, dd_div(dd_of(D64_ONE), dd_of(dfrom_int(k))))
+@@ -356,3 +356,3 @@
+         if k > 0:
+-            size = dd_div(dd_mul_d(dd_mul_d(size, x), x), dd_of(dfrom_int((2 * k + 1) * (2 * k + 1))))
++            size = dd_div(dd_mul_d(dd_mul_d(size, x), x), dd_of(dfrom_int(2 * k + 1)))  # SABOTAGE w766-kelvin: (2 k + 1)!! for its square
+         var term = dd_div(size, dd_of(dfrom_int(2 * k + 2 - over)))
+@@ -419,3 +419,3 @@
+         if k > 0:
+-            size = dd_neg(dd_div(dd_mul_d(dd_mul_d(size, a), a), dd_mul_d(dd_two_sum(v, dfrom_int(k)), dfrom_int(k))))
++            size = dd_div(dd_mul_d(dd_mul_d(size, a), a), dd_mul_d(dd_two_sum(v, dfrom_int(k)), dfrom_int(k)))  # SABOTAGE w766-kelvin: besselpoly of I
+         var under = dd_add(base, dd_of(dfrom_int(2 * k)))

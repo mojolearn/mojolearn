@@ -75,5 +75,20 @@
    "note": "v = 1200.5, x = 1000: the series would cancel 87 digits and Y_v is as large as the far sum's terms: the integral",
    "arrays": [{"key": "v", "dtype": "F64", "rows": 1, "cols": 0, "data": [1200.5]}, {"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1000.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [2.31294979e61], "tolerance": 2e53}],
-   "expect_source": "DLMF 11.6.1: (x/2)^(v-1) / (sqrt(pi) Gamma(v + 1/2)) sum_k (1/2)_k (v - 1/2)(v - 3/2).. / (x/2)^(2k) = 500^1199.5 / (sqrt(pi) 1200!) times 1.002417475985; its logarithm 141.293799787647 + 0.002414558599 by Stirling's series; Y_v is exp(-66) of it"}
+   "expect_source": "DLMF 11.6.1: (x/2)^(v-1) / (sqrt(pi) Gamma(v + 1/2)) sum_k (1/2)_k (v - 1/2)(v - 3/2).. / (x/2)^(2k) = 500^1199.5 / (sqrt(pi) 1200!) times 1.002417475985; its logarithm 141.293799787647 + 0.002414558599 by Stirling's series; Y_v is exp(-66) of it"},
+  {"lane": "identity.special.kelvin.far", "function": "special.kelvin", "profile": "identity",
+   "note": "x = 40: the asymptotic series of I and the continued fraction of K",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [40.0]}],
+   "expect": [{"name": "Be", "dtype": "C128", "values": [-112596697000.0, 45628130300.0], "tolerance": 5000.0}],
+   "expect_source": "DLMF 10.67.1: exp(40 / sqrt 2) / sqrt(80 pi) = 1.212224334e11 times exp(i (40 / sqrt 2 - pi / 8)) (1.00220885409 - 0.00225446165 i), the sum of (1, 1/8, 9/128, 75/1024, 3675/32768, ..) / 40^k at the angles -k pi / 4: (-0.928843727505, 0.376400052644)"},
+  {"lane": "identity.special.itj0y0.far", "function": "special.itj0y0", "profile": "identity",
+   "note": "x = 100: the integrated asymptotic series",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [100.0]}],
+   "expect": [{"name": "ij0", "dtype": "F64", "values": [0.92266255696], "tolerance": 3e-10}, {"name": "iy0", "dtype": "F64", "values": [-0.0195980649], "tolerance": 3e-10}],
+   "expect_source": "int_x^inf H_0 = sqrt(2 / (pi x)) exp(i (x - pi / 4)) (i - G_1 / x - i G_2 / x^2 + G_3 / x^3 + ..), G_k = a_k - (k - 1/2) G_(k-1): G = 1, -0.625, 1.0078125, -2.5927734375, 9.186859: 0.07733744304 + 0.0195980649 i; 1 less the first and minus the second"},
+  {"lane": "identity.special.lqn.many-degrees", "function": "special.lqn", "profile": "identity",
+   "note": "outside the cut the ratios are walked down: the last of three degrees at z = 1.5 and -1.5 against the closed form, whose digits still stand there",
+   "arrays": [{"key": "n", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [2.0]}, {"key": "z", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.5, -1.5]}],
+   "expect": [{"name": "Qn_z", "dtype": "F64", "values": [0.8047189562170503, -0.8047189562170503, 0.2070784343255754, 0.2070784343255754, 0.0635669991240192, -0.0635669991240192], "tolerance": 1e-13, "shape": [3, 2]}],
+   "expect_source": "Q_0 = log(5) / 2, Q_1 = 3/2 Q_0 - 1, Q_2 = 23/8 Q_0 - 9/4; Q_n(-z) = -(-1)^n Q_n(z)"}
  ]}

@@ -423,16 +423,18 @@ fractions, Hankel's and Debye's series in complex words and the rotation formula
 `log1p`, `xlogy`, `factorial*` with `extend='complex'` of a complex n follow from the first group. Lane w766 wrote the
 rest of scipy.special on the same table (98 names: elliptic, orthogonal polynomials and Gauss rules, hypergeometric,
 associated Legendre and spherical harmonics, the Bessel derivatives, Hankel, spherical, Airy, Struve functions and zeros,
-the distribution names, Box-Cox, `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`; not compiled, not run). Still to
-write there: the Kelvin functions `ber`, `bei`, `ker`, `kei`, their derivatives, `kelvin` and their zeros (K_0 and I_0 at
-x exp(i pi / 4): Temme's series and the K fraction of `core/special_bessel_d64.mojo` in complex words); the integrals
-`itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0`, `itairy`, `besselpoly` (double-word
-series near 0, an asymptotic series beyond); `jnjnp_zeros` (a merge of the zeros over the orders, a sequence and no
-element); `stirling2` (a row of the recurrence an element: its own body); `lqn`; the gradient and Hessian of `sph_harm_y`;
-`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin; Mathieu, spheroidal and
-parabolic-cylinder functions (a characteristic-value solver first). `x_prep/stats_ktests.mojo` `_kolmogorov_sf` and
-`x_prep/scorecard.mojo` `_ks_smirnov` are second bodies of `core/special_dist_d64.mojo`'s two laws: to call them once
-their files are free. The six GP kernels and
+the distribution names, Box-Cox, `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`; not compiled, not run). Its audit
+w766a added 33 (the Kelvin functions, `itj0y0` to `itmodstruve0`, `besselpoly`, `jnjnp_zeros`, `lqn`, `stirling2`,
+`mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem`, `pro_cv`, `obl_cv`, `pro_ang1`, `obl_ang1`, `pro_rad1`, `obl_rad1`,
+`pbdv`, `pbvv`, `pbwa`) and the gradient and Hessian of `sph_harm_y`; not compiled, not run. Still to
+write there: the zeros of the Kelvin functions and `itairy`; `pro_ang1_cv`, `obl_ang1_cv`, `pro_rad1_cv`, `obl_rad1_cv` (a
+fifth operand in the table's request; the bodies of `core/special_wave_d64.mojo` take the characteristic value already);
+`mathieu_modcem1` to `mathieu_modsem2` (sums of products of two Bessel functions over the same coefficients, DLMF 28.24, one
+more task of `_two_ways`); `pro_rad2`, `obl_rad2` (the sums over y_n lose their digits near x = 1 and x = 0: a joining
+factor, DLMF 30.11(v)); the `*_seq` forms; a complex argument of `lqn`; `log_wright_bessel`;
+`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. `x_prep/stats_ktests.mojo`
+`_kolmogorov_sf` and `x_prep/scorecard.mojo` `_ks_smirnov` are second bodies of `core/special_dist_d64.mojo`'s two laws: to
+call `sx_kolmogorov` and `smirnov_sum[True]` once their files are free. The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
