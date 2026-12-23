@@ -5557,8 +5557,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.ragged_ops.append(method.op)
             record.ragged_queries.append(q)
             record.ragged_dtypes.append(method.ragged_x)
-        if method.x_ids:
-            # lane core10 (item 4): int64 ids as X, cast once by the core from float64 / float32 / int32 (capi calls)
+        if method.x_ids or (method.ragged_x == MEMBER_I64 and method.op != MEMBER_OP_FIT):
+            # lane core10 (item 4): int64 ids as X, cast once by the core from float64 / float32 / int32 (capi calls);
+            # lane w712: a ragged method's ids given joined (their lengths as y) too, one rule for both
             record.ids_ops.append(method.op)
             record.ids_queries.append(q)
         if method.per_output.byte_length() > 0:

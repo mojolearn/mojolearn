@@ -124,6 +124,17 @@ def test_ids_edge_cases() raises:
     _ = len(cm)
     require(held[0] == 1 and held[1] == 2 and held[2] == 3 and held[3] == 4 and c2.x.rows == 2 and c2.x.cols == 2,
             "a column-major X is cast in row-major order")
+    # lane w712: int64 ids too, which are not cast; a row-major int64 X passes by its own address
+    var cm64: List[Int64] = [1, 3, 2, 4]
+    var c5 = MemberCall(DeviceRoute(0))
+    c5.x = MemberMatrix(Int(cm64.unsafe_ptr()), 2, 2, MEMBER_I64 | 256)
+    member_call_ids_x(String("Tokenizer"), c5, held)
+    require(held[0] == 1 and held[1] == 2 and held[2] == 3 and held[3] == 4 and c5.x.dtype == MEMBER_I64,
+            "column-major int64 ids are read in row-major order")
+    c5.x = MemberMatrix(Int(cm64.unsafe_ptr()), 2, 2, MEMBER_I64)
+    member_call_ids_x(String("Tokenizer"), c5, held)
+    require(c5.x.data == Int(cm64.unsafe_ptr()), "row-major int64 ids are read where they are")
+    _ = len(cm64)
     var f32: List[Float32] = [8.0, 0.5]
     var c3 = MemberCall(DeviceRoute(0))
     c3.x = MemberMatrix(Int(f32.unsafe_ptr()), 1, 2, MEMBER_F32)

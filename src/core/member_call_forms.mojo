@@ -377,15 +377,19 @@ def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[In
     whose X is int64 ids given whole (SchemaMethod.x_ids: a tokenizer's decode) given as float64, float32 or int32 is
     cast ONCE to int64 into `held` (row-major; a column-major X read in row-major order), across the host's cores by
     chunks of ids; a non-whole or non-finite float and INT32_MIN (R's integer NA) refused in words naming the element,
-    as `member_call_ragged` refuses an id list's. An int64 X (or no X, or another dtype: the member's own refusal)
-    passes untouched. The caller names `held` again after the member call. Once per such call."""
+    as `member_call_ragged` refuses an id list's. A row-major int64 X (or no X, or another dtype: the member's own
+    refusal) passes untouched; a column-major one is laid out row-major by the same pass (lane w712: was Julia's own
+    permuted copy, the member reading the words in the order they lie). The caller names `held` again after the member
+    call. Once per such call."""
     if call.x.data == 0:
         return
     var dtype = call.x.dtype
     var source = dtype & 255
     if (dtype & ~(255 | _COLUMN_MAJOR)) != 0 or (source != MEMBER_F64 and source != MEMBER_F32
-                                                   and source != MEMBER_I32):
+                                                   and source != MEMBER_I32 and source != MEMBER_I64):
         return
+    if source == MEMBER_I64 and ((dtype & _COLUMN_MAJOR) == 0 or call.x.rows <= 1 or call.x.cols <= 1):
+        return  # (one row or one column: the same order either way)
     var rows = call.x.rows
     var cols = call.x.cols
     # (lane core-audit2: was `cols = max(call.x.cols, 1)`, so an X of rows x 0 read `rows` elements from a buffer of
@@ -410,6 +414,8 @@ def member_call_ids_x(estimator: String, mut call: MemberCall, mut held: List[In
                 var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at]
                 ok = w != Int32.MIN
                 out[k] = Int64(w)
+            elif source == MEMBER_I64:
+                out[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at]
             else:
                 var v: Float64
                 if source == MEMBER_F64:

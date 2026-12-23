@@ -2372,20 +2372,20 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
     elseif r.x_dtype === :U8 && X !== nothing
         # (wave 5, julia.log p3lm1 encode 'String(::Matrix{UInt8})': a byte text held as a one-row or one-column UInt8
         # matrix, the C form (1, n), is its bytes in order; any other matrix is no text and String refuses it)
-        bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) :
-                X isa AbstractMatrix{UInt8} && min(size(X)...) <= 1 ? Vector{UInt8}(vec(X)) :
-                Vector{UInt8}(codeunits(String(X)))
-        xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
+        # (lane w712: a caller's own bytes described as they are held; deleted: the copy of them. A text's bytes are
+        # read out of the String once, an empty X its one row of none)
+        X isa AbstractMatrix{UInt8} && min(size(X)...) <= 1 && (X = vec(X))
+        if X isa AbstractVector{UInt8} && !isempty(X)
+            xa = _array_arg(X, "X")
+        else
+            bytes = X isa AbstractVector{UInt8} ? UInt8[] : Vector{UInt8}(codeunits(String(X)))
+            xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
+        end
     elseif r.x_dtype === :I64 && X !== nothing
-        # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /
-        # Float32 by pointer; the core casts them to int64 once and refuses a non-whole id in words. Any other form is
-        # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
-        # (wave 17, julia.log decode 'Vector{Int64}(::Matrix{Int64})': ids held as a one-row or one-column matrix, the
-        # C form (1, n), are its ids in order: `vec` views the same memory, no copy; any other matrix is copied once
-        # in row-major order, as the C caller lays it out)
-        X isa AbstractMatrix && (X = min(size(X)...) <= 1 ? vec(X) : vec(permutedims(X)))
-        ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
-        xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
+        # (lane thin9-g2, core10 item 4: ids as the caller holds them; lane w712: any vector or matrix of them DESCRIBED,
+        # as every array is: the core reads a matrix's ids in row-major order, casts them to int64 once and refuses a
+        # non-whole id in words. Deleted: the permuted copy of a matrix and the Vector{Int64} copy of every other form)
+        xa = isempty(X) ? _Arr(Int64[], Int64(1), Int64(0), _DTYPE_I64, true) : _array_arg(X, "X")
     end
     # (audit r8-jrlo: a plain X and the weights are described after the plain-fit branch below, so a fit that takes
     # that branch describes them once, in `_fit!`; was: here, and again in `_fit!`)
