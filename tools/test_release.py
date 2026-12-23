@@ -1213,7 +1213,7 @@ def test_the_cpp_and_mojo_install_checks_use_the_archive_alone():
     # same work on the CPU library beside it, one message
     assert 'DYLD_LIBRARY_PATH="$refused" "$W/cpp/build/install_check"' in cpp and '"vendor": *"cpu"' in cpp
     assert "cannot run here: .*the install check refuses Metal" in cpp
-    said = (RC.ROOT / "src" / "core" / "column_forward.mojo").read_text()
+    said = (RC.ROOT / "src" / "core" / "column_metal_rule.mojo").read_text()
     assert '"mojolearn: the Metal library this program is linked with cannot run here: "' in said
     mojo = body("mojo")
     assert '-I "$LIB/mojo"' in mojo and '"$TREE/src"' not in mojo and "-I src" not in mojo

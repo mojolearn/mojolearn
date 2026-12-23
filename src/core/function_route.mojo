@@ -64,7 +64,7 @@ from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.column_forward import column_metal_device_refusal
+from core.column_metal_rule import column_metal_device_refusal
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,

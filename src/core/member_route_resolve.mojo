@@ -69,7 +69,7 @@ core/member_host_door.mojo). An image that does not import this file compiles no
 itself. Resolution is a metadata operation with no independent numerical work to split: a handful of word writes
 and, for KMeans and a few pass 2 families, one metadata call of a compiled entry; once per state.
 """
-from core.column_forward import column_metal_device_refusal  # a Metal library on a Mac that cannot run it
+from core.column_metal_rule import column_metal_device_refusal  # a Metal library on a Mac that cannot run it
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
