@@ -2388,19 +2388,21 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
 }
 
 /* `damage` (conformance_cases.py `_damage`): a copy of the saved bytes `blob` into `out`, cut before the offset ("kind"
-   truncate: a block of exactly that many bytes, so a read past them leaves it) or with the byte at it exclusive-ored
-   with "mask" (flip). The offset "at" counts from the first byte, a negative one from the end, or from the end of the
-   first occurrence of the text "after". MC_BROKEN (printed) when it lies outside the bytes: a case that damages nothing
-   never passes */
+   truncate: a block of exactly that many bytes, so a read past them leaves it) or with the bytes from it on
+   exclusive-ored with "mask", one mask a byte (flip). The offset "at" counts from the first byte, a negative one from the
+   end, or from the end of the first ("last": the last) occurrence of the text "after". MC_BROKEN (printed) when a byte
+   lies outside the bytes: a case that damages nothing never passes */
 static int64_t mc_damage(mc_case *c, const mc_slot *blob, int64_t d, mc_slot *out) {
     const char *kind = cr_str(c->r, cr_get(c->r, d, "kind")), *after = cr_str(c->r, cr_get(c->r, d, "after"));
     const unsigned char *bytes = (const unsigned char *)blob->bytes;
-    int64_t at = cr_integer(c->r, cr_get(c->r, d, "at")), mask = cr_integer(c->r, cr_get(c->r, d, "mask"));
+    int64_t at = cr_integer(c->r, cr_get(c->r, d, "at")), masks = cr_get(c->r, d, "mask");
     int64_t n = after ? (int64_t)strlen(after) : 0;
+    int cut = kind && !strcmp(kind, "truncate");
     if (n > 0) {
-        int64_t found = 0;
-        while (found + n <= blob->length && memcmp(bytes + found, after, (size_t)n) != 0) found++;
-        if (found + n > blob->length) {
+        int64_t step = cr_kind(c->r, cr_get(c->r, d, "last")) == 't' ? -1 : 1;
+        int64_t found = step > 0 ? 0 : blob->length - n;
+        while (found >= 0 && found + n <= blob->length && memcmp(bytes + found, after, (size_t)n) != 0) found += step;
+        if (found < 0 || found + n > blob->length) {
             mc_fail(c, "the saved bytes hold no \"%s\"", after);
             return MC_BROKEN;
         }
@@ -2408,16 +2410,16 @@ static int64_t mc_damage(mc_case *c, const mc_slot *blob, int64_t d, mc_slot *ou
     } else if (at < 0) {
         at += blob->length;
     }
-    if (at < 0 || at >= blob->length) {
+    if (at < 0 || at + (cut ? 1 : cr_len(c->r, masks)) > blob->length) {
         mc_fail(c, "offset %lld is outside the %lld saved bytes", (long long)at, (long long)blob->length);
         return MC_BROKEN;
     }
-    int cut = kind && !strcmp(kind, "truncate");
     out->kind = MC_FIELDS;
     out->length = cut ? at : blob->length;
     out->bytes = cr_alloc((size_t)(out->length > 0 ? out->length : 1), 1);
     memcpy(out->bytes, bytes, (size_t)out->length);
-    if (!cut) ((unsigned char *)out->bytes)[at] ^= (unsigned char)mask;
+    for (int64_t m = cut ? -1 : cr_first(c->r, masks); m >= 0; m = cr_after(c->r, masks, m))
+        ((unsigned char *)out->bytes)[at++] ^= (unsigned char)cr_integer(c->r, m);
     out->field_names[0] = "length";
     out->n_fields = 1;
     mc_scalar_field((double)out->length, &out->fields[0]);

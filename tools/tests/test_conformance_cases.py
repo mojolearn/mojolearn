@@ -417,12 +417,15 @@ def test_damaged_bytes_are_a_new_blob_a_later_load_reads():
         {"damage": "$f", "truncate": -1, "as": "$short", "expect": [{"of": "length", "finite": True}]},
         {"damage": "$short", "flip": 16, "mask": 1, "after": "coef", "as": "$bad"},
         {"load": "$bad", "as": "$l", "refusal": {"contains": "truncated"}},
+        {"damage": "$f", "flip": -40, "mask": [238, 175], "after": "format.npy", "last": True, "as": "$sum"},
         {"state_save": True, "as": "$s"},
         {"damage": "$s", "flip": 0, "as": "$t"},
         {"state_load": "$t", "as": "$m", "refusal": {"any": True}}]))
     assert [c["on"] for c in rec["calls"][1:4]] == ["$f", "$short", "$bad"]
-    assert rec["calls"][1]["damage"] == {"kind": "truncate", "at": -1, "after": "", "mask": 255}
-    assert rec["calls"][2]["damage"] == {"kind": "flip", "at": 16, "after": "coef", "mask": 1}
+    assert rec["calls"][1]["damage"] == {"kind": "truncate", "at": -1, "after": "", "last": False, "mask": [255]}
+    assert rec["calls"][2]["damage"] == {"kind": "flip", "at": 16, "after": "coef", "last": False, "mask": [1]}
+    assert rec["calls"][4]["damage"] == {"kind": "flip", "at": -40, "after": "format.npy", "last": True,
+                                         "mask": [238, 175]}
     assert "damage" not in rec["calls"][3] and "damage" in rec["words"]
 
 
@@ -432,6 +435,9 @@ def test_damaged_bytes_are_a_new_blob_a_later_load_reads():
     ({"damage": "$f", "truncate": 1, "flip": 1, "as": "$b"}, "one of truncate / flip"),
     ({"damage": "$f", "truncate": 1, "mask": 1, "as": "$b"}, "mask is flip's"),
     ({"damage": "$f", "flip": 1, "mask": 256, "as": "$b"}, "mask is flip's"),
+    ({"damage": "$f", "flip": 1, "mask": [], "as": "$b"}, "mask is flip's"),
+    ({"damage": "$f", "flip": 1, "mask": [1, 0], "as": "$b"}, "mask is flip's"),
+    ({"damage": "$f", "flip": 1, "last": True, "as": "$b"}, "last is true, beside after"),
     ({"damage": "$f", "flip": 1, "after": "", "as": "$b"}, "after is a text"),
     ({"damage": "$f", "flip": 1}, "names its result with as"),
     ({"damage": "$f", "flip": 1, "as": "$b", "refusal": {"any": True}}, "the later load's"),

@@ -452,8 +452,9 @@ CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_param
               "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
               # changed saved bytes (V2_WORDS above)
               "damage")
-#: a damage call's own keys: one of the two changes, then the flip's mask and the text its offset counts from
-DAMAGE_KEYS = ("truncate", "flip", "mask", "after")
+#: a damage call's own keys: one of the two changes, then the flip's mask and the text its offset counts from (its
+#: last occurrence with "last")
+DAMAGE_KEYS = ("truncate", "flip", "mask", "after", "last")
 CALL_KEYS = set(CALL_FORMS) | set(DAMAGE_KEYS) | {
                                "on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note",
                                "states",
@@ -1577,10 +1578,12 @@ def _as(case, c, call, required=False):
 
 
 def _damage(case, c, index):
-    """A damage call as (the saved bytes it copies, {"kind", "at", "after", "mask"}): "truncate" keeps the bytes before
-    the offset, "flip" exclusive-ors the byte at it with "mask" (1 .. 255, default 255: every bit). The offset counts from
-    the first byte; a negative one from the end; with "after" from the end of that text's first occurrence in the bytes
-    (either sign). That it lies inside the bytes is checked by the runner, which has them."""
+    """A damage call as (the saved bytes it copies, {"kind", "at", "after", "last", "mask"}): "truncate" keeps the bytes
+    before the offset, "flip" exclusive-ors the byte at it with "mask" (1 .. 255, default 255: every bit), or the bytes
+    from it on with a list of masks, one a byte (a word: a ZIP member's checksum). The offset counts from the first byte;
+    a negative one from the end; with "after" from the end of that text's first occurrence in the bytes, with "last" too
+    of its last one (either sign; a ZIP member's name stands last in the archive's directory). That it lies inside the
+    bytes is checked by the runner, which has them."""
     blob = c["damage"]
     if not isinstance(blob, str) or blob not in case.blobs:
         case.fail("damage names an earlier save's or state_save's as", index)
@@ -1588,12 +1591,15 @@ def _damage(case, c, index):
     if len(kinds) != 1 or not _is_int(c[kinds[0]]):
         case.fail("damage is one of truncate / flip, an integer offset", index)
     mask = c.get("mask", 255)
-    if ("mask" in c and kinds[0] != "flip") or not _is_int(mask) or not 1 <= mask <= 255:
-        case.fail("mask is flip's: the bits changed, 1 .. 255", index)
+    masks = mask if isinstance(mask, list) else [mask]
+    if ("mask" in c and kinds[0] != "flip") or not masks or not all(_is_int(m) and 1 <= m <= 255 for m in masks):
+        case.fail("mask is flip's: the bits changed, 1 .. 255, or a list of them, one a byte", index)
     after = c.get("after", "")
     if not isinstance(after, str) or ("after" in c and not after):
         case.fail("after is a text of the saved bytes", index)
-    return blob, {"kind": kinds[0], "at": c[kinds[0]], "after": after, "mask": mask}
+    if "last" in c and (c["last"] is not True or not after):
+        case.fail("last is true, beside after: the text's last occurrence", index)
+    return blob, {"kind": kinds[0], "at": c[kinds[0]], "after": after, "last": "last" in c, "mask": masks}
 
 
 def _call(case, c, index, man):
