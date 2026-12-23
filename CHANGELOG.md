@@ -1431,6 +1431,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Fixed by the first complete verify run
 
+- **`GradientBoostingClassifier` over three or more classes takes the full Newton step in every leaf.** With no leaf
+  regularization (its only setting, and `GradientBoosting(loss='MultiClass', l2_leaf_reg=0)`) a leaf's step was, for
+  some leaves, the raw gradient.
+- **`train_score_` and early stopping of the four scikit-learn boosting classes read scikit-learn's own losses**: the
+  mean squared error (it was squared once more), half of it for `HistGradientBoostingRegressor`, the whole mean absolute
+  error, and the weighted average of a fit with `sample_weight`.
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` with `subsample` below 1 fit a few rows**: a stage whose
+  draw takes every row holds the out-of-bag loss of the stage before it; the fit was refused.
+- **An out-of-range `ccp_alpha`, `min_impurity_decrease`, `min_weight_fraction_leaf` or `validation_fraction` of the
+  boosting classes is refused at `fit`**, in scikit-learn's words, not at construction.
+- **`ExtraTreesRegressor` and `DecisionTreeRegressor(splitter='random')` stop at a node whose rows hold one target**, as
+  scikit-learn does; such nodes were split on, so `tree_`, `apply` and `get_n_leaves` showed more nodes.
 - **Model files** of the decision trees, random forests and extra trees now hold each node's moments and each
   tree's feature importances, so a loaded model answers `tree_` and its `estimators_` answer what the fitted ones
   did; the gradient-boosting file holds `train_score_`, `max_features_` and the out-of-bag curve
