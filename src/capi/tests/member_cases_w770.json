@@ -1,0 +1,42 @@
+{
+ "source": "lane w770 (2026-12-23, round r27c): a tree word of the neighbour estimators through a model file, a tree word against the metric at fit, and digest_ before and after a query. Values by hand (each fixture says how).",
+ "cases": [
+  {"name": "w770_knn_tree_model_file_keeps_the_tree",
+   "fixture": "KNeighborsRegressor(n_neighbors=1, algorithm='kd_tree', leaf_size=1) on X = y = 0 .. 127 (128 x 1): the nearest row of 64.25 is 64 and of 3.75 is 4, so predict is [64, 4]. With leaf_size 1 the tree has 7 levels and 64 leaves of 2 rows; a walk is charged 2 * 2 * (2 + 3 * 7) = 92 cells against the scan's 128, so the tree is walked: execution_ = [1, 2, 0]. With the default 30 it has 3 levels and 4 leaves of 32 rows, 2 * 2 * (32 + 9) = 164, and every row would be read ([1, 2, 1]): the loaded model's [1, 2, 0] says its tree was built with the saved leaf size (cluster/space_tree_cells.mojo tree_route_scan). A k-NN file refused a tree word at its load and held no leaf size",
+   "estimator": "KNeighborsRegressor",
+   "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "algorithm", "kind": "str", "value": "kd_tree"}, {"param": "leaf_size", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 128, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]}, {"key": "y", "dtype": "F32", "rows": 128, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [64.25, 3.75]}], "expect": [{"values": [64, 4], "tolerance": 0}]},
+     {"attribute": "execution_", "expect": [{"values": [1, 2, 0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-knn-2"}]},
+     {"load": "$blob", "as": "$l"},
+     {"get_param": "algorithm", "on": "$l", "expect": [{"of": "text", "text": "kd_tree"}]},
+     {"get_param": "leaf_size", "on": "$l", "expect": [{"of": "integer", "values": [1]}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [64.25, 3.75]}], "expect": [{"values": [64, 4], "tolerance": 0}]},
+     {"attribute": "execution_", "on": "$l", "expect": [{"values": [1, 2, 0]}]}
+   ]},
+  {"name": "w770_tree_word_before_its_metric",
+   "fixture": "NearestNeighbors(n_neighbors=1, metric='cosine'): set_params(algorithm='kd_tree') is accepted (scikit-learn checks a tree word against the metric at fit), the fit refuses the pair by name, and after set_params(metric='euclidean') the fit serves it: the query (5, 5) is row 2 at distance 0. X = (0, 1), (1, 1), (5, 5), (5, 6)",
+   "estimator": "NearestNeighbors",
+   "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "metric", "kind": "str", "value": "cosine"}],
+   "calls": [
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "Metric 'cosine' not valid for algorithm='kd_tree'"}},
+     {"set_params": [{"key": "metric", "kind": "str", "text": "euclidean"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]},
+     {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5.0, 5.0]}], "expect": [{"of": "indices", "values": [2]}, {"of": "distances", "values": [0.0], "tolerance": 0}]}
+   ]},
+  {"name": "w770_query_leaves_the_digest",
+   "fixture": "NearestNeighbors(n_neighbors=1, algorithm='ball_tree') fitted on 0, 1, 3 (3 x 1): the fitted state's digest_ is the same before and after a query, though execution_ then says where the query ran",
+   "estimator": "NearestNeighbors",
+   "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "algorithm", "kind": "str", "value": "ball_tree"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}]},
+     {"digest": true, "as": "$d0"},
+     {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [2.75]}], "expect": [{"of": "indices", "values": [2]}, {"of": "distances", "values": [0.25], "tolerance": 0}]},
+     {"attribute": "execution_", "expect": [{"values": [1, 3, 1]}]},
+     {"digest": true, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+   ]}
+ ]
+}
