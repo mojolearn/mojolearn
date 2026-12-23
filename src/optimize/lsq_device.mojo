@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""least_squares and curve_fit ON THE DEVICE (lane w749b, 2026-12-23; AGENTS.md part 2 "a GPU request is never
+silently served on the CPU"): the data-sized passes of a solve, ONE THREAD A DATA POINT.
+
+What a solve asks of the data, and what answers it here:
+  the cost of a trial point   `lsq_device_sum`: one launch of `lsq_terms_kernel` (thread e: the residual of point e and
+                              its term, optimize/lsq_cells.mojo `lsq_point_term`), then THE SUM (lsq_cells.mojo) by
+                              `lsq_sum_kernel`, one thread a block, level after level; the last LSQ_SUM_BLOCK words at
+                              most come home and the caller adds them.
+  the model of a point        `lsq_device_rows`: one launch of `lsq_rows_kernel` (thread e: row e of [J | r], n
+                              forward-mode sweeps of the point plan, `lsq_point_row`), then, for a problem of more
+                              points than unknowns, the Householder QR of that matrix on this context
+                              (x_decomp/householder_qr.mojo `qr_factor`, the kernels of PCA's full solver and of
+                              linalg.qr): the (n + 1) x (n + 1) triangle comes home, and the trust-region iteration
+                              (optimize/lsq_body.mojo) reads nothing else. Q is orthogonal, so the triangle's first
+                              n columns and its last are a least-squares model with the same gradient, the same
+                              Gauss-Newton matrix and the same residual norm as [J | r].
+  the answer's fun and jac    `lsq_device_rows` without the factorization: the m x (n + 1) rows come home once, at
+                              the end, as the result's own arrays.
+
+The host twin is optimize/lsq_point.mojo: the same cells in the same order (and `host_qr_factor`, whose answer is
+`qr_factor`'s bit for bit), so a CPU library and a GPU library write the same words.
+
+ONE CONTEXT: the linalg binding's process-lifetime context (x_decomp/linalg_public_device.mojo), on which the QR's
+kernels run, so the rows are factored where they were written, with no copy. The point plan (which holds curve_fit's
+xdata as its constants), the data y and the weights are uploaded ONCE a solve (`lsq_device_open`) and kept in
+`LsqDevice`; an evaluation uploads the n unknowns and nothing else.
+
+A thread's scratch is its own slice of one device workspace (never the thread's frame: AGENTS.md part 6), `per`
+words a point (lsq_cells.mojo `lsq_point_scratch`). A problem whose workspace would pass OPT_WS_WORDS runs as
+consecutive launches over contiguous ranges of points (optimize/words.mojo `opt_range`): the range decides which
+thread computes a point, never what it computes.
+"""
+from std.math import ceildiv
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from core.hostptr import f32_ptr
+from core.neural_context import process_ctx
+from core.transfer import transfer_upload_ptr
+from optimize.linalg_body import PF
+from optimize.lsq_cells import (
+    LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
+)
+from optimize.words import opt_range
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_SLOTS
+from x_decomp.householder_qr import qr_factor, qr_slice_count
+from x_decomp.linalg_public_device import _DEVCTX_SLOT, _download
+
+#: threads a block: one data point a thread, each a short chain of the program's instructions
+comptime LSQ_TPB = 64
+
+#: `LsqDevice.held`'s buffers
+comptime _B_PLAN = 0
+comptime _B_Y = 1
+comptime _B_W = 2
+comptime _B_WS = 3
+comptime _B_TERMS = 4
+comptime _B_SUM_A = 5
+comptime _B_SUM_B = 6
+comptime _B_ROWS = 7
+comptime _B_QR = 8
+comptime _B_R = 9
+comptime _B_COUNT = 10
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+@always_inline
+def _grid(count: Int) -> Int:
+    return ceildiv(max(count, 1), LSQ_TPB)
+
+
+# ---------------------------------------------------------------------------------------------------- kernels
+
+
+def lsq_terms_kernel(pp: PF, y: PF, w: PF, x: PF, ws: PF, terms: PF, first_in: Int32, count_in: Int32, per_in: Int32,
+                     flags_in: Int32, loss_in: Int32, f_scale: Float32):
+    """Thread t: the cost's term of point first + t (lsq_cells.mojo `lsq_point_term`)."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var e = Int(first_in) + t
+    terms[e] = lsq_point_term(pp, ws + t * Int(per_in), x, e, y, w, Int(flags_in), Int(loss_in), f_scale)
+
+
+def lsq_rows_kernel(pp: PF, y: PF, w: PF, x: PF, ws: PF, rows: PF, first_in: Int32, count_in: Int32, per_in: Int32,
+                    n_in: Int32, flags_in: Int32, loss_in: Int32, f_scale: Float32):
+    """Thread t: row first + t of [J | r] (lsq_cells.mojo `lsq_point_row`), n + 1 words of the row-major matrix."""
+    var t = _gid()
+    if t >= Int(count_in):
+        return
+    var e = Int(first_in) + t
+    var n = Int(n_in)
+    lsq_point_row(pp, ws + t * Int(per_in), x, e, n, y, w, Int(flags_in), Int(loss_in), f_scale, rows + e * (n + 1))
+
+
+def lsq_sum_kernel(src: PF, dst: PF, count_in: Int32):
+    """Thread t: block t of THE SUM over `count` words (lsq_cells.mojo `lsq_block_sum`)."""
+    var t = _gid()
+    var count = Int(count_in)
+    if t >= ceildiv(count, LSQ_SUM_BLOCK):
+        return
+    dst[t] = lsq_block_sum(src, t, count)
+
+
+# ---------------------------------------------------------------------------------------------------- the solve's words
+
+
+struct LsqDevice(Movable):
+    """One solve's words on the device (module note): empty until `lsq_device_open`, empty again after
+    `lsq_device_close`. A CPU library holds it empty for the whole solve."""
+
+    var held: List[DeviceBuffer[DType.float32]]
+    var m: Int
+    var n: Int
+    var per: Int    # scratch words a point
+    var span: Int   # points a launch
+
+    def __init__(out self):
+        self.held = List[DeviceBuffer[DType.float32]]()
+        self.m = 0
+        self.n = 0
+        self.per = 0
+        self.span = 0
+
+
+def _ctx() raises -> DeviceContext:
+    return process_ctx[_DEVCTX_SLOT]()
+
+
+def _up(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` float32 words at `address` (the caller's, alive for the call), or a one-word stand-in for an array the
+    kernels never read (no data y, no weights)."""
+    if count <= 0 or address == 0:
+        return ctx.enqueue_create_buffer[DType.float32](1)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), count, count)
+
+
+def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: Int, w_at: Int, w_count: Int, m: Int,
+                    n: Int, tall: Bool) raises:
+    """The solve's words: the point plan `pp`, the data y (y_count words at y_at; 0: none) and the weights (likewise)
+    uploaded once; the workspace, the terms, the sums' two levels, the m x (n + 1) rows and, for a `tall` problem
+    (more points than unknowns: `lsq_device_rows` factors it), the QR's scratch and triangle. One wait."""
+    var ctx = _ctx()
+    var per = lsq_point_scratch(um_plan_header(pp, UH_SLOTS))
+    var span = opt_range(per, m)
+    var wide = n + 1
+    var blocks = ceildiv(m, LSQ_SUM_BLOCK)
+    dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
+    dev.held.append(_up(ctx, y_at, y_count))
+    dev.held.append(_up(ctx, w_at, w_count))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](span * per))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](blocks))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](max(ceildiv(blocks, LSQ_SUM_BLOCK), 1)))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](m * wide))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](
+        (qr_slice_count(m, wide) * wide * wide) if tall else 1))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](wide * wide))
+    ctx.synchronize()
+    dev.m = m
+    dev.n = n
+    dev.per = per
+    dev.span = span
+    _ = len(pp)  # read through its address by the upload above
+
+
+def lsq_device_close(mut dev: LsqDevice) raises:
+    """The solve's words freed, and the frees drained on the context (x_decomp/linalg_public_device.mojo DEVIATION
+    3010)."""
+    if len(dev.held) == 0:
+        return
+    var ctx = _ctx()
+    dev.held = List[DeviceBuffer[DType.float32]]()
+    ctx.synchronize()
+
+
+def lsq_device_sum(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32) raises -> List[Float32]:
+    """The terms of the cost at the n unknowns at x_at, summed down to at most LSQ_SUM_BLOCK words (THE SUM), which
+    come home for the caller to add (optimize/lsq_point.mojo `lsq_sum_finish`). One upload of x; the launches; one
+    download of those words."""
+    var ctx = _ctx()
+    var m = dev.m
+    var dx = _up(ctx, x_at, dev.n)
+    var dpp = dev.held[_B_PLAN].copy()
+    var dy = dev.held[_B_Y].copy()
+    var dw = dev.held[_B_W].copy()
+    var dws = dev.held[_B_WS].copy()
+    var dterms = dev.held[_B_TERMS].copy()
+    var da = dev.held[_B_SUM_A].copy()
+    var db = dev.held[_B_SUM_B].copy()
+    var first = 0
+    while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
+        var count = min(dev.span, m - first)
+        ctx.enqueue_function[lsq_terms_kernel](
+            dpp.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dx.unsafe_ptr(), dws.unsafe_ptr(),
+            dterms.unsafe_ptr(), Int32(first), Int32(count), Int32(dev.per), Int32(flags), Int32(loss), f_scale,
+            grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        first += count
+    # THE SUM: terms -> a -> b -> a ..., until at most LSQ_SUM_BLOCK words are left
+    var left = m
+    var level = 0
+    while left > LSQ_SUM_BLOCK:  # driver-loop: over the sum's levels (log of m in base LSQ_SUM_BLOCK)
+        var blocks = ceildiv(left, LSQ_SUM_BLOCK)
+        if level == 0:
+            ctx.enqueue_function[lsq_sum_kernel](dterms.unsafe_ptr(), da.unsafe_ptr(), Int32(left),
+                                                 grid_dim=(_grid(blocks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        elif level % 2 == 1:
+            ctx.enqueue_function[lsq_sum_kernel](da.unsafe_ptr(), db.unsafe_ptr(), Int32(left),
+                                                 grid_dim=(_grid(blocks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[lsq_sum_kernel](db.unsafe_ptr(), da.unsafe_ptr(), Int32(left),
+                                                 grid_dim=(_grid(blocks), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        left = blocks
+        level += 1
+    var last = List[Float32]()
+    if level == 0:
+        last = _download(ctx, dterms, left)
+    elif level % 2 == 1:
+        last = _download(ctx, da, left)
+    else:
+        last = _download(ctx, db, left)
+    # every buffer is named after the last queued launch that reads it (`_download` waited)
+    _ = dx^
+    _ = dpp^
+    _ = dy^
+    _ = dw^
+    _ = dws^
+    _ = dterms^
+    _ = da^
+    _ = db^
+    return last^
+
+
+def lsq_device_rows(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32,
+                    factor: Bool) raises -> List[Float32]:
+    """[J | r] at the n unknowns at x_at (module note). `factor` (a problem opened `tall`): R of its QR, (n + 1) x
+    (n + 1) row major, the only words that come home. Otherwise the m x (n + 1) rows themselves, row major. One
+    upload of x; the launches; one download."""
+    var ctx = _ctx()
+    var m = dev.m
+    var n = dev.n
+    var wide = n + 1
+    var dx = _up(ctx, x_at, n)
+    var dpp = dev.held[_B_PLAN].copy()
+    var dy = dev.held[_B_Y].copy()
+    var dw = dev.held[_B_W].copy()
+    var dws = dev.held[_B_WS].copy()
+    var drows = dev.held[_B_ROWS].copy()
+    var first = 0
+    while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
+        var count = min(dev.span, m - first)
+        ctx.enqueue_function[lsq_rows_kernel](
+            dpp.unsafe_ptr(), dy.unsafe_ptr(), dw.unsafe_ptr(), dx.unsafe_ptr(), dws.unsafe_ptr(),
+            drows.unsafe_ptr(), Int32(first), Int32(count), Int32(dev.per), Int32(n), Int32(flags), Int32(loss),
+            f_scale, grid_dim=(_grid(count), 1, 1), block_dim=(LSQ_TPB, 1, 1))
+        first += count
+    var answer = List[Float32]()
+    if factor:
+        var dqr = dev.held[_B_QR].copy()
+        var dr = dev.held[_B_R].copy()
+        _ = qr_factor(ctx, drows, dqr, dr, m, wide)  # destroys the rows; the next call writes every one again
+        answer = _download(ctx, dr, wide * wide)
+        _ = dqr^
+        _ = dr^
+    else:
+        answer = _download(ctx, drows, m * wide)
+    _ = dx^
+    _ = dpp^
+    _ = dy^
+    _ = dw^
+    _ = dws^
+    _ = drows^
+    return answer^

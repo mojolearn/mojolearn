@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE CELLS OF A LEAST-SQUARES PROBLEM, ONE DATA POINT AT A TIME (lane w749b, 2026-12-23; AGENTS.md part 2 "a GPU
+request is never silently served on the CPU"): what one device thread or one host task computes for ONE residual of
+scipy.optimize's least_squares and curve_fit. The device kernels (optimize/lsq_device.mojo) and their host twin
+(optimize/lsq_point.mojo) call these same cells in the same order, so the two columns write the same words.
+
+  lsq_point_term   the residual r_e = T (program_e(x) - y_e) of point e and its TERM of the cost: r_e^2 under the
+                   linear loss, rho((r_e / f_scale)^2) under a robust one (the cost is half the terms' sum, times
+                   f_scale^2 with a loss). A residual that is not finite gives a NaN term, so the sum says it.
+  lsq_point_row    row e of [J | r]: the derivatives of r_e along the n unknowns (one forward-mode sweep each,
+                   usermodel/point.mojo) and r_e, scaled for the loss as scipy's
+                   `scale_for_robust_loss_function` scales them (J's row by sqrt(rho' + 2 rho'' z), r by
+                   rho' over it), or r_e as it is for the answer's `fun`.
+  lsq_block_sum    one block of a sum: `block` consecutive words added in ascending order. The blocks' sums are
+                   summed the same way, level after level (THE SUM below).
+  lsq_rho          scipy's loss functions (rho, rho', rho'').
+
+THE SUM of m terms (the cost of a trial point) has ONE order on every column: the terms in blocks of LSQ_SUM_BLOCK
+consecutive words, each block added ascending by one thread or task; the blocks' sums in blocks again, until at most
+LSQ_SUM_BLOCK words are left, which the caller adds ascending. It is fixed by m alone.
+
+T is none or one factor a point (curve_fit's sigma as one number or one a point). A full covariance matrix couples
+the points and is not a cell of one point: optimize/lsq_body.mojo keeps its one-thread form.
+
+No launch, no allocation, no Python: the caller owns the point plan's words, the point's scratch (`lsq_point_scratch`:
+T values, T tangents, the loss's three words) and the destination.
+"""
+from astro.math import as_atan
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, identical_log1p, ftz
+from optimize.linalg_body import PF, opt_abs, opt_sqrt, opt_max
+from usermodel.eval import um_header
+from usermodel.point import um_point_load, um_point_forward, um_point_tangent
+from usermodel.words import UH_SLOTS
+
+#: float32's epsilon, 2^-23
+comptime LSQ_EPS = Float32(1.1920928955078125e-07)
+
+comptime LOSS_LINEAR = 0
+comptime LOSS_SOFT_L1 = 1
+comptime LOSS_HUBER = 2
+comptime LOSS_CAUCHY = 3
+comptime LOSS_ARCTAN = 4
+
+comptime WEIGHT_NONE = 0
+comptime WEIGHT_ROWS = 1   # one factor a residual (1 / sigma)
+comptime WEIGHT_LOWER = 2  # L of the covariance L L^T, solved against (m x m, row-major)
+
+#: the words one thread or task adds (THE SUM); a constant of the order, the same on every column
+comptime LSQ_SUM_BLOCK = 256
+
+#: a point's flags (`lsq_point_term`, `lsq_point_row`)
+comptime LSQ_HAS_Y = 1      # the data y is subtracted (curve_fit)
+comptime LSQ_HAS_W = 2      # one factor a point (WEIGHT_ROWS)
+comptime LSQ_SCALED_R = 4   # `lsq_point_row` writes r scaled for the loss (the model's), else r itself
+
+
+@always_inline
+def lsq_at(address: Int) -> PF:
+    """The words at the address of a list its owner keeps for the whole solve."""
+    return PF(unsafe_from_address=address)
+
+
+@always_inline
+def lsq_rho(loss: Int, z: Float32, rho: PF):
+    """scipy's loss functions of `least_squares.py`: rho, rho', rho'' at z into rho[0..2]."""
+    if loss == LOSS_HUBER:
+        if z <= Float32(1):
+            rho[0] = z
+            rho[1] = Float32(1)
+            rho[2] = Float32(0)
+            return
+        var root = opt_sqrt(z)
+        rho[0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
+        rho[1] = _nd_div(Float32(1), root)
+        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), z)
+        return
+    if loss == LOSS_ARCTAN:
+        var q = _nd_add(Float32(1), _nd_mul(z, z))
+        rho[0] = as_atan(z)
+        rho[1] = _nd_div(Float32(1), q)
+        rho[2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
+        return
+    var t = _nd_add(Float32(1), z)
+    if loss == LOSS_SOFT_L1:
+        var root = opt_sqrt(t)
+        rho[0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
+        rho[1] = _nd_div(Float32(1), root)
+        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), t)
+        return
+    rho[0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
+    rho[1] = _nd_div(Float32(1), t)
+    rho[2] = _nd_div(Float32(-1), _nd_mul(t, t))
+
+
+@always_inline
+def _point_residual(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int) -> Float32:
+    """r_e at x: the program's word e (its values left in scr for the sweeps), less y_e, times the point's factor."""
+    um_point_load(pp, scr, x)
+    var r = um_point_forward(pp, scr, e)
+    if (flags & LSQ_HAS_Y) != 0:
+        r = _nd_sub(r, y[e])
+    if (flags & LSQ_HAS_W) != 0:
+        r = _nd_mul(w[e], r)
+    return r
+
+
+@always_inline
+def lsq_point_scratch(slots: Int) -> Int:
+    """The scratch words of one point of a point plan of T = `slots` compact words: T values, T tangents, the loss's
+    three words of rho."""
+    return 2 * slots + 3
+
+
+@always_inline
+def lsq_point_term(pp: PF, scr: PF, x: PF, e: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32) -> Float32:
+    """Point e's term of the cost at x (module note); NaN when its residual is not finite (a NaN, or past float32's
+    largest number). scr: the point's `lsq_point_scratch` words, its own."""
+    var r = _point_residual(pp, scr, x, e, y, w, flags)
+    if not (opt_abs(r) <= Float32(3.4028234663852886e+38)):
+        return _nd_nan()
+    if loss == LOSS_LINEAR:
+        return _nd_mul(r, r)
+    var rho = scr + 2 * um_header(pp, UH_SLOTS)
+    var u = _nd_div(r, f_scale)
+    lsq_rho(loss, _nd_mul(u, u), rho)
+    return rho[0]
+
+
+@always_inline
+def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: Int, loss: Int, f_scale: Float32,
+                  row: PF):
+    """Row e of [J | r] at x into row[0 .. n] (module note). scr: the point's `lsq_point_scratch` words, its own."""
+    var slots = um_header(pp, UH_SLOTS)
+    var tan = scr + slots
+    var rho = scr + 2 * slots
+    var r = _point_residual(pp, scr, x, e, y, w, flags)
+    var s = Float32(1)
+    var r_model = r
+    if loss != LOSS_LINEAR:
+        var u = _nd_div(r, f_scale)
+        var z = _nd_mul(u, u)
+        lsq_rho(loss, z, rho)
+        # rho'' / f_scale^2 times r^2 is rho'' z
+        s = opt_sqrt(opt_max(_nd_add(rho[1], _nd_mul(Float32(2), _nd_mul(rho[2], z))), LSQ_EPS))
+        r_model = _nd_mul(r, _nd_div(rho[1], s))
+    var weighted = (flags & LSQ_HAS_W) != 0
+    for k in range(n):  # the unknowns: one forward-mode sweep each
+        var d = um_point_tangent(pp, scr, tan, e, k)
+        if weighted:
+            d = _nd_mul(w[e], d)
+        if loss != LOSS_LINEAR:
+            d = _nd_mul(s, d)
+        row[k] = d
+    row[n] = r_model if (flags & LSQ_SCALED_R) != 0 else r
+
+
+@always_inline
+def lsq_block_sum(src: PF, t: Int, count: Int) -> Float32:
+    """Block t of THE SUM over `count` words at src: words t B .. min(count, (t + 1) B) - 1 added ascending,
+    B = LSQ_SUM_BLOCK."""
+    var acc = Float32(0)
+    var last = min(count, (t + 1) * LSQ_SUM_BLOCK)
+    for i in range(t * LSQ_SUM_BLOCK, last):  # one block's words, ascending
+        acc = _nd_add(acc, src[i])
+    return acc
