@@ -16,11 +16,10 @@ from core.device_zero import enqueue_fill
 from decomposition.eig_general_run import ge_reorder
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
-from spectral.host.krylov_host import KrylovCsr
 from spectral.impl.sparse.solver.detail.lanczos import (
     ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
 )
-from spectral.krylov import KrylovOps
+from spectral.krylov import KrylovCsr, KrylovOps
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
 )
@@ -106,6 +105,21 @@ struct _DeviceCsr(Movable):
                     unsafe_from_address=m.values))
 
 
+@always_inline
+def _spmv(ctx: DeviceContext, mut m: _DeviceCsr, y: F32Ptr, x: F32Ptr) raises:
+    """y = m x, one launch (the Lanczos' kernels: spectral/impl/sparse/solver/detail/lanczos.mojo `spmv_enqueue`)."""
+    comptime if IDN_SPMV_LANES:
+        ctx.enqueue_function[id_spmv_lanes_kernel](
+            y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
+            grid_dim=(_grid(m.rows, ID_SPMV_ROWS), 1, 1), block_dim=(ID_SPMV_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[spmv_kernel](
+            y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
+            grid_dim=(_grid(m.rows, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+
+
 struct KrylovDeviceOps(KrylovOps):
     var ctx: DeviceContext
     var a: _DeviceCsr
@@ -163,17 +177,10 @@ struct KrylovDeviceOps(KrylovOps):
     def apply(mut self, turned: Bool, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var y = self._ptr(dst, dst_at)
         var x = self._ptr(src, src_at)
-        ref m = self.turned_a if turned else self.a
-        comptime if IDN_SPMV_LANES:
-            self.ctx.enqueue_function[id_spmv_lanes_kernel](
-                y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
-                grid_dim=(_grid(m.rows, ID_SPMV_ROWS), 1, 1), block_dim=(ID_SPMV_TPB, 1, 1),
-            )
+        if turned:
+            _spmv(self.ctx, self.turned_a, y, x)
         else:
-            self.ctx.enqueue_function[spmv_kernel](
-                y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
-                grid_dim=(_grid(m.rows, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
-            )
+            _spmv(self.ctx, self.a, y, x)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:

@@ -10,25 +10,13 @@ from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from spectral.host.lobpcg_host import _I32, _spmv_row
-from spectral.krylov import KrylovOps
+from spectral.krylov import KrylovCsr, KrylovOps
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
 )
 from spectral.krylov_small import krylov_eigen, krylov_schur
 from x_decomp.cells import F32Ptr
 from x_decomp.lanczos_step import lz_break_word
-
-
-@fieldwise_init
-struct KrylovCsr(Copyable, Movable):
-    """A CSR matrix at three addresses (int32 offsets and columns, float32 values), borrowed: the caller keeps it past
-    the solve."""
-    var rows: Int
-    var cols: Int
-    var entries: Int
-    var offsets: Int
-    var columns: Int
-    var values: Int
 
 
 struct KrylovHostOps(KrylovOps):

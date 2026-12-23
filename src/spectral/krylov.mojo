@@ -53,6 +53,18 @@ comptime KB_X = 1
 
 
 @fieldwise_init
+struct KrylovCsr(Copyable, Movable):
+    """A CSR matrix at three host addresses (int32 offsets and columns, float32 values), borrowed: the caller keeps it
+    past the solve."""
+    var rows: Int
+    var cols: Int
+    var entries: Int
+    var offsets: Int
+    var columns: Int
+    var values: Int
+
+
+@fieldwise_init
 struct KrylovAsk(Copyable, Movable):
     """What a solver is asked, admitted (spectral/sparse_linalg_fn_entry.mojo): the addresses of b and of x0 (0: zero),
     float32 words that outlive the solve, and the parameters."""
