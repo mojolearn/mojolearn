@@ -18,7 +18,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from x_fft.fn_entry import fft_fn_entry_v1, FFT_FN_ABI, FFT_FN_OPERATION_COUNT
 from x_fft.host.native_entry import fft_host_native_v1
 from x_fft.native_entry import fft_native_v1
-from x_fft.real_fn_entry import FFT_REAL_ABI, RF_OPERATION_COUNT, fft_real_fn_v1
+from x_fft.real_fn_entry import FFT_REAL_ABI, FFT_REAL_OPERATION_COUNT, fft_real_fn_v1
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_FFT_ROUTE_TABLES = "mojolearn.fft.functions.v1, mojolearn.fft.real.v1"
@@ -42,7 +42,7 @@ def fn_fft_route(table: String) raises -> FunctionRoute:
         return route^
     if table == FFT_REAL_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return FunctionRoute(EntryRef(fft_real_fn_v1[False], entry_ref_word(m, v, RF_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(fft_real_fn_v1[False], entry_ref_word(m, v, FFT_REAL_OPERATION_COUNT)))
         else:
-            return FunctionRoute(EntryRef(fft_real_fn_v1[True], entry_ref_word(m, v, RF_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(fft_real_fn_v1[True], entry_ref_word(m, v, FFT_REAL_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no FFT row for table '" + table + "'")

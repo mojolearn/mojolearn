@@ -18,9 +18,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from signal.spectral_entry import SIGNAL_SPECTRAL_ABI, SIGNAL_SPECTRAL_OPERATION_COUNT
 from signal.host.spectral_entry_host import signal_spectral_host_v1
 from signal.device.spectral_entry_device import signal_spectral_device_v1
-from signal.filters_fn_entry import FI_OPERATION_COUNT, FILTERS_ABI, signal_filters_fn_v1
-from signal.samples_fn_entry import SAMPLES_ABI, SM_OPERATION_COUNT, signal_samples_fn_v1
-from signal.more_fn_entry import MORE_ABI, MO_OPERATION_COUNT, signal_more_fn_v1  # lane w752b: transforms, peaks, systems
+from signal.filters_fn_entry import FILTERS_OPERATION_COUNT, FILTERS_ABI, signal_filters_fn_v1
+from signal.samples_fn_entry import SAMPLES_ABI, SAMPLES_OPERATION_COUNT, signal_samples_fn_v1
+from signal.more_fn_entry import MORE_ABI, MORE_OPERATION_COUNT, signal_more_fn_v1  # lane w752b: transforms, peaks, systems
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_NEW_SIGNAL_ROUTE_TABLES = "mojolearn.signal.spectral.v1, mojolearn.signal.filters.v1, mojolearn.signal.samples.v1, mojolearn.signal.more.v1"
@@ -36,17 +36,17 @@ def fn_new_signal_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == FILTERS_ABI:
-        return FunctionRoute(EntryRef(signal_filters_fn_v1, entry_ref_word(m, v, FI_OPERATION_COUNT)))
+        return FunctionRoute(EntryRef(signal_filters_fn_v1, entry_ref_word(m, v, FILTERS_OPERATION_COUNT)))
     if table == SAMPLES_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return FunctionRoute(EntryRef(signal_samples_fn_v1[False], entry_ref_word(m, v, SM_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(signal_samples_fn_v1[False], entry_ref_word(m, v, SAMPLES_OPERATION_COUNT)))
         else:
-            return FunctionRoute(EntryRef(signal_samples_fn_v1[True], entry_ref_word(m, v, SM_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(signal_samples_fn_v1[True], entry_ref_word(m, v, SAMPLES_OPERATION_COUNT)))
     if table == MORE_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            return FunctionRoute(EntryRef(signal_more_fn_v1[False], entry_ref_word(m, v, MO_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(signal_more_fn_v1[False], entry_ref_word(m, v, MORE_OPERATION_COUNT)))
         else:
-            return FunctionRoute(EntryRef(signal_more_fn_v1[True], entry_ref_word(m, v, MO_OPERATION_COUNT)))
+            return FunctionRoute(EntryRef(signal_more_fn_v1[True], entry_ref_word(m, v, MORE_OPERATION_COUNT)))
     if table != SIGNAL_SPECTRAL_ABI:
         raise Error("RuntimeError: mojolearn core: no signal spectral row for table '" + table + "'")
     comptime if MEMBER_ROUTE_COLUMN_HOST:

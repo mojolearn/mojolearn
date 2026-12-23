@@ -7,10 +7,10 @@ DEVICE False the host column, True this library's GPU), whose work is signal/sam
 signal/samples_cells.mojo. core/schema/functions/signal_samples.json describes the public functions.
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (SM_ADDRESSES): 0 .. 2 the arrays in the row's order (0: not given), 3 and 4 the lists of numbers (float64)
-  ints (SM_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 2), 27 + k its dtype; 30, 31 the counts of
+  addresses (SAMPLES_ADDRESSES): 0 .. 2 the arrays in the row's order (0: not given), 3 and 4 the lists of numbers (float64)
+  ints (SAMPLES_INTS): 9 k array k's rank, 9 k + 1 .. 9 k + 8 its extents (k = 0 .. 2), 27 + k its dtype; 30, 31 the counts of
     lists 3, 4; 32 .. 39 the operation's parameters, as its function names them
-  floats (SM_FLOATS): 0 .. 5 the operation's
+  floats (SAMPLES_FLOATS): 0 .. 5 the operation's
 THE RESULT: a RESULT this entry mints. An answer made of the caller's samples is float32 when every array of samples is,
 else float64; a response and a waveform are complex128 / float64. The arithmetic is float64 on every column.
 
@@ -50,11 +50,11 @@ from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
 
 comptime SAMPLES_ABI = "mojolearn.signal.samples.v1"
-comptime SM_OPERATION_COUNT = 19
-comptime SM_OPERATIONS = "0 freqz -;1 freqz_sos -;2 freqz_zpk -;3 freqs -;4 freqs_zpk -;5 group_delay -;6 convolve2d -;7 correlate2d -;8 correlation_lags -;9 order_filter -;10 medfilt -;11 medfilt2d -;12 savgol_coeffs -;13 savgol_filter -;14 chirp -;15 gausspulse -;16 sawtooth -;17 square -;18 sweep_poly -"
-comptime SM_ADDRESSES = 5
-comptime SM_INTS = 40
-comptime SM_FLOATS = 6
+comptime SAMPLES_OPERATION_COUNT = 19
+comptime SAMPLES_OPERATIONS = "0 freqz -;1 freqz_sos -;2 freqz_zpk -;3 freqs -;4 freqs_zpk -;5 group_delay -;6 convolve2d -;7 correlate2d -;8 correlation_lags -;9 order_filter -;10 medfilt -;11 medfilt2d -;12 savgol_coeffs -;13 savgol_filter -;14 chirp -;15 gausspulse -;16 sawtooth -;17 square -;18 sweep_poly -"
+comptime SAMPLES_ADDRESSES = 5
+comptime SAMPLES_INTS = 40
+comptime SAMPLES_FLOATS = 6
 
 comptime SM_FREQZ = 0
 comptime SM_FREQZ_SOS = 1
@@ -760,9 +760,9 @@ def signal_samples_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
                                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.samples.v1" on the column DEVICE names (module note)."""
     try:
-        if (na != SM_ADDRESSES or np != SM_INTS or nf != SM_FLOATS or not aa or not pp or not ff or not result):
+        if (na != SAMPLES_ADDRESSES or np != SAMPLES_INTS or nf != SAMPLES_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.signal samples entry: the request layout differs")
-        if operation < 0 or operation >= SM_OPERATION_COUNT:
+        if operation < 0 or operation >= SAMPLES_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal samples entry: unknown operation " + String(operation))
         var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                                   _F64P(unsafe_from_address=ff))

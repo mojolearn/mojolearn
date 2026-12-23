@@ -9,12 +9,12 @@ library's GPU), for the functions of core/schema/functions/fft_real.json:
   12 prev_fast_len
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (RF_ADDRESSES): 0 x (float32 or complex64, cast once by the core), 1 s and 2 axes (float64 elements)
-  ints (RF_INTS): 0 x's rank, 1 .. 8 its extents, 9 its dtype, 10 the type, 11 n and 12 whether it was given, 13 axis,
+  addresses (FFT_REAL_ADDRESSES): 0 x (float32 or complex64, cast once by the core), 1 s and 2 axes (float64 elements)
+  ints (FFT_REAL_INTS): 0 x's rank, 1 .. 8 its extents, 9 its dtype, 10 the type, 11 n and 12 whether it was given, 13 axis,
     14 norm (0 backward, 1 ortho, 2 forward), 15 orthogonalize and 23 whether it was given, 16 s's count, 17 axes'
     count, 18 s's and 19 axes' form (0 None, 1 a sequence, 2 one int), 20 workers and 21 whether it was given, 22 target,
     24 the fast lengths' real
-  floats (RF_FLOATS): 0 dln, 1 mu, 2 offset (fhtoffset's initial), 3 bias, 4 s and 5 axes given as one int
+  floats (FFT_REAL_FLOATS): 0 dln, 1 mu, 2 offset (fhtoffset's initial), 3 bias, 4 s and 5 axes given as one int
 THE RESULT: a RESULT this entry mints, one field: float32, or complex64 for a complex x; float64 for fhtoffset, int64
 for the fast lengths.
 
@@ -45,11 +45,11 @@ from x_fft.r2r_body import cloggamma_words, r2r_pass_length
 from x_fft.r2r_plan import HankelProgram, R2rPass, R2rProgram
 
 comptime FFT_REAL_ABI = "mojolearn.fft.real.v1"
-comptime RF_OPERATION_COUNT = 13
-comptime RF_OPERATIONS = "0 dct -;1 idct -;2 dst -;3 idst -;4 dctn -;5 idctn -;6 dstn -;7 idstn -;8 fht -;9 ifht -;10 fhtoffset -;11 next_fast_len -;12 prev_fast_len -"
-comptime RF_ADDRESSES = 3
-comptime RF_INTS = 25
-comptime RF_FLOATS = 6
+comptime FFT_REAL_OPERATION_COUNT = 13
+comptime FFT_REAL_OPERATIONS = "0 dct -;1 idct -;2 dst -;3 idst -;4 dctn -;5 idctn -;6 dstn -;7 idstn -;8 fht -;9 ifht -;10 fhtoffset -;11 next_fast_len -;12 prev_fast_len -"
+comptime FFT_REAL_ADDRESSES = 3
+comptime FFT_REAL_INTS = 25
+comptime FFT_REAL_FLOATS = 6
 
 comptime RF_DCT = 0
 comptime RF_IDCT = 1
@@ -362,9 +362,9 @@ def fft_real_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
                                  context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.fft.real.v1" on the column DEVICE names (module note)."""
     try:
-        if (na != RF_ADDRESSES or np != RF_INTS or nf != RF_FLOATS or not aa or not pp or not ff or not result):
+        if (na != FFT_REAL_ADDRESSES or np != FFT_REAL_INTS or nf != FFT_REAL_FLOATS or not aa or not pp or not ff or not result):
             raise Error("RuntimeError: mojolearn.fft real entry: the request layout differs")
-        if operation < 0 or operation >= RF_OPERATION_COUNT:
+        if operation < 0 or operation >= FFT_REAL_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.fft real entry: unknown operation " + String(operation))
         var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                                   _F64P(unsafe_from_address=ff))
