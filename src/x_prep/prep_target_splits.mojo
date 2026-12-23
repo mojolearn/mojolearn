@@ -98,7 +98,7 @@ def prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, est: St
             held.sides = msel_spec_sides(spec, n, y.data, call.classes, MselGroupCodes())
         else:
             var targets = y.data if y.dense_host(MEMBER_F32) else 0
-            held.sides = msel_spec_sides_targets(spec, n, targets, y.data, y.dtype & 255, MselGroupCodes())
+            held.sides = msel_spec_sides_targets(spec, n, targets, y.data, y.dtype & 255, MselGroupCodes(), y.cols)
     var count = held.sides.splits()
     held.rows = List[Int64](capacity=max(4 * count, 1))
     for s in range(count):  # small-loop(the splits, once per fit): their four words

@@ -19,6 +19,7 @@ before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
@@ -77,7 +78,9 @@ from x_linear.bayes_words import bayes_out_words, BAYES_FP_WORDS
 from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_score, kf_ff_solve, kf_blocks, kf_ysum_part, kf_sq_part, kf_score_final
-from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve
+from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve, RIDGE_IP_PER_TARGET
+from x_linear.ridge import RIDGE_IP_POSITIVE, RIDGE_IP_MAX_ITER  # positive=True (lane w708)
+from x_linear.ridge_positive import NN_UNTRUSTED, NN_CUT
 from x_linear.tops import t_fold_fa_staged, t_fold_fa_blocked, fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.glm import (
     _unit, _glm_deriv_row, _glm_cell, _glm_slot_count, _glm_slot_cell, GLM_LINK_LOG, GLM_STALL_ITERS,
@@ -104,7 +107,7 @@ from x_linear.team import LINEAR_TPB, team_work, device_team, solo, team_barrier
 from x_linear.dispatch import ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ALGO_QUANTILE
 from x_linear.quantile_grid import quantile_fit_grid
 from x_linear.ard_grid import ard_fit_grid
-from x_linear.ridge_grid import ridge_fit_grid
+from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
 from x_linear.lars import LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
@@ -113,6 +116,10 @@ from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's re
 from x_linear.isotonic import iso_ordered_one, ISO_IP_ORDERED
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY (x_linear/path_sums.mojo bodies as kernels)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+# lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
+from x_linear.path_sums import hits_match
+from x_metrics.common import sti as sti_word
+from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.dispatch import LINK_IDENTITY
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
@@ -197,20 +204,21 @@ def lars_jitter_kernel(y: FP, n: Int32, jitter: Float32, seed: UInt32):
 
 def _ridge_device(
     var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int,
-    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP,
+    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """Ridge on the grid (x_linear/ridge_grid.mojo), then the float-float
-    refit when the float32 factor was not trusted (status 1)."""
+    refit when the float32 factor was not trusted (status 1). `kept` (lane
+    w708c; 0: none): XL_OP_FIT's fourth address, `ridge_fit_grid`."""
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res)
+    ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res, kept)
     _ = dx^
 
 
 def ridge_resident(
     var ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n_x_test: Int, y: FP, n_y: Int, n: Int, d: Int,
-    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP,
+    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """`_ridge_device` over an X already on `ctx` (`dx`, n x d C order): the
     host upload's entry above, and the cross-validation fold entry
@@ -245,14 +253,21 @@ def ridge_resident(
             ctx.enqueue_copy(dst_buf=dyt.create_sub_buffer[DType.float32](n * t_c, n),
                              src_buf=dy.create_sub_buffer[DType.float32](n, n))
         dyp = FP(unsafe_from_address=Int(dyt.unsafe_ptr()))
-    ridge_fit_grid(ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
+    # alpha_per_target (lane w708; ip[RIDGE_IP_PER_TARGET], a shorter request has none): one compare a fit
+    if len(ip) > RIDGE_IP_PER_TARGET and ip[RIDGE_IP_PER_TARGET] != 0:
+        ridge_fit_grid[True](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
+    else:
+        ridge_fit_grid[False](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res, kept)
     # lane/neural-pass93: the float-float refit on the grid
     var t_n = Int(ip[0])
     var a_n = Int(ip[2])
     var sidx = t_n * d + t_n + 2 + a_n
     if n_out > sidx and res.unsafe_load(sidx) == Float32(1):
+        # positive=True (lane w708): the refit is the non-negative one (its tolerance after the alphas, its step cap)
+        var positive = len(ip) > RIDGE_IP_MAX_ITER and ip[RIDGE_IP_POSITIVE] != 0
         _ridge_ff_grid(ctx, dxp, dyp, n, d, t_n, Int(ip[1]) != 0, len(ip) > 3 and Int(ip[3]) != 0,
-                       res.unsafe_load(t_n * d + t_n), res, sidx)
+                       res.unsafe_load(t_n * d + t_n), res, sidx, positive, fp[a_n] if positive else Float32(0),
+                       Int(ip[RIDGE_IP_MAX_ITER]) if positive else 0)
     ctx.synchronize()
     _ = dy^
     _ = dyt^
@@ -5071,7 +5086,9 @@ def ridge_ff_solve_kernel(d: Int32, t_n: Int32, fi: Int32, alpha: Float32, sh: F
 
 
 def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, alpha: Float32,
-                   res: FP, sidx: Int) raises:
+                   res: FP, sidx: Int, positive: Bool = False, tol: Float32 = 0.0, max_iter: Int = 0) raises:
+    """`positive` (positive=True, lane w708): the non-negative fit over the same statistics
+    (x_linear/ridge_grid.mojo `ridge_positive_grid`) in place of the solve, one branch a refit."""
     var nm = d + t_n
     var units = ridge_ff_units(n, d, t_n)
     var words = d + t_n + d * d + d * t_n
@@ -5087,7 +5104,7 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
     var h = List[Float32](length=t_n * d + t_n + 1, fill=Float32(0))
     var b1 = _xg_blocks(nm)
     var b2 = _xg_blocks(units - nm)
-    var cap = b1 + b2 + 1
+    var cap = b1 + b2 + (0 if positive else 1)
     var wit = Witness(ctx, cap)
     var tries = 0
     while True:
@@ -5102,16 +5119,27 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
                                                    Int32(1 if sw else 0), Int32(nm), Int32(units - nm), dsh.unsafe_ptr(),
                                                    dsl.unsafe_ptr(), wit.p(), Int32(b1), nonce,
                                                    grid_dim=b2, block_dim=XG_TPB)
-        ctx.enqueue_function[ridge_ff_solve_kernel](Int32(d), Int32(t_n), Int32(1 if fi else 0), alpha, dsh.unsafe_ptr(),
-                                                    dsl.unsafe_ptr(), dbh.unsafe_ptr(), dbl.unsafe_ptr(), dout.unsafe_ptr(),
-                                                    dfh.unsafe_ptr(), dfl.unsafe_ptr(), wit.p(), Int32(b1 + b2), nonce,
-                                                    grid_dim=1, block_dim=1)
-        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
+        if not positive:
+            ctx.enqueue_function[ridge_ff_solve_kernel](
+                Int32(d), Int32(t_n), Int32(1 if fi else 0), alpha, dsh.unsafe_ptr(), dsl.unsafe_ptr(), dbh.unsafe_ptr(),
+                dbl.unsafe_ptr(), dout.unsafe_ptr(), dfh.unsafe_ptr(), dfl.unsafe_ptr(), wit.p(), Int32(b1 + b2), nonce,
+                grid_dim=1, block_dim=1)
+            ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
         if wit.ok(ctx, cap, "Ridge float-float refit"):
             break
         tries += 1
         if tries >= WITNESS_TRIES:
             wit.fail()
+    if positive:
+        dout.enqueue_fill(Float32(0))
+        var shp = FP(unsafe_from_address=Int(dsh.unsafe_ptr()))
+        var slp = FP(unsafe_from_address=Int(dsl.unsafe_ptr()))
+        var outp = FP(unsafe_from_address=Int(dout.unsafe_ptr()))
+        var ended = ridge_positive_grid[True](ctx, shp, slp, outp, d, t_n, 1 if fi else 0, alpha, tol, max_iter)
+        ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
+        ctx.synchronize()
+        h[t_n * d + t_n] = Float32(0) if ended == NN_UNTRUSTED else Float32(1)
+        res.unsafe_store(t_n * d + t_n + 1, Float32(1) if ended == NN_CUT else Float32(0))
     ctx.synchronize()
     _ = wit^
     var ok = h[t_n * d + t_n] == Float32(1)
@@ -6968,13 +6996,40 @@ def decision_codes_device(
             dout.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above), dc.unsafe_ptr(),
             grid_dim=(n + 127) // 128, block_dim=128,
         )
-        ctx.enqueue_copy(dst_ptr=codes, src_buf=dc.create_sub_buffer[DType.int32](0, n))
+        if Int(codes) < 0:  # (lane w708c) the codes stay in the slot the word names (THE FOLD X WORD)
+            fold_x_store_into(ctx, Int(codes), dc.create_sub_buffer[DType.float32](0, n), n)
+        else:
+            ctx.enqueue_copy(dst_ptr=codes, src_buf=dc.create_sub_buffer[DType.int32](0, n))
     _decision_status_home(ctx, dstat, status)
     ctx.synchronize()
     _ = dstat^
     _ = dx^
     _ = dwb^
     _ = dout^
+    _ = dc^
+    _ = ctx^
+
+
+def block_codes_device(s: FP, n: Int, k: Int, strict: Int, below: Int, above: Int, codes: IP) raises:
+    """XL_OP_BLOCK_CODES (lane w708c): `decision_codes_device`'s second half over a decision block s (n x k) the caller
+    holds: s (host words, or a fold X word) up, each row's code (`decision_code_row`), the n int32 codes home, or into
+    the slot a negative `codes` word names."""
+    if n < 1:
+        return
+    var ctx = linear_ctx()
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dc = ctx.enqueue_create_buffer[DType.int32](n)
+    fold_x_fill(ctx, ds, Int(s), n * k)
+    ctx.enqueue_function[decision_codes_kernel](
+        ds.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above), dc.unsafe_ptr(),
+        grid_dim=(n + 127) // 128, block_dim=128,
+    )
+    if Int(codes) < 0:
+        fold_x_store_into(ctx, Int(codes), dc.create_sub_buffer[DType.float32](0, n), n)
+    else:
+        ctx.enqueue_copy(dst_ptr=codes, src_buf=dc)
+    ctx.synchronize()
+    _ = ds^
     _ = dc^
     _ = ctx^
 
@@ -7141,7 +7196,10 @@ def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, s
             dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(link), dout.unsafe_ptr(),
             grid_dim=(total + 127) // 128, block_dim=128,
         )
-        ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+        if Int(res) < 0:  # (lane w708c) the block stays in the slot the word names (THE FOLD X WORD)
+            fold_x_store_into(ctx, Int(res), dout, total)
+        else:
+            ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
     _decision_status_home(ctx, dstat, status)
     ctx.synchronize()
     _ = dstat^
@@ -7207,6 +7265,26 @@ def hits_sum_kernel(counts: IP, nb: Int32, total: IP):
         for b in range(Int(nb)):
             acc += Int(counts.unsafe_load(b))
         total.unsafe_store(0, Int32(acc))
+
+
+def hits_match_kernel(s: FP, truth: FP, n: Int32, k: Int32, strict: Int32, below: Int32, above: Int32, matches: FP):
+    """Thread i: row i's match word (`hits_match`)."""
+    var i = _ps_gid()
+    if i < Int(n):
+        sti_word(matches, i, hits_match(s, truth, i, Int(k), Int(strict), Int(below), Int(above)))
+
+
+def hits_weight_leaf_kernel(matches: FP, truth: FP, n: Int32, codes: Int32, nb: Int32, slots: FP):
+    """Thread b: leaf b's [matched weight, total weight] (`wsum_leaf_at`); the n row weights follow the n truth codes
+    in `truth`."""
+    var b = _ps_gid()
+    if b < Int(nb):
+        wsum_leaf_at(b, matches, 0, truth, Int(n), slots, 0, Int(n), Int(codes))
+
+
+def hits_weight_fold_kernel(slots: FP, stride: Int32, nb: Int32):
+    """Thread t: unit t of the level `stride` of the leaves' tree fold (`wsum_fold_at`; past the last leaf nothing)."""
+    wsum_fold_at(_ps_gid(), slots, 0, Int(stride), Int(nb))
 
 
 def coded_xty_part_kernel(x: FP, codes: IP, n: Int32, d: Int32, shift: Int32, nb: Int32, cells: Int32, parts: FP):
@@ -7301,6 +7379,58 @@ def hits_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, 
     _ = total^
     _ = ctx^
     return count
+
+
+def hits_weighted_device(x: FP, wb: FP, truth: Int, n: Int, d: Int, k: Int, strict: Int, below: Int, above: Int,
+                         status: Int, sums: FP) raises -> Int:
+    """XL_OP_HITS with row weights (lane w708b): `truth` is 2n words, the int32 codes then the float32 weights (host,
+    or one fold slot of the split's rows). The decision block, each row's match word, the leaves' two soft binary64
+    sums and their tree fold (x_metrics/wsum.mojo, accuracy_score's body and order), one launch a level; the matched
+    rows' weight and the total weight home (four words, two binary64), no per-row word. n >= 1. Returns n."""
+    var ctx = linear_ctx()
+    var nb = wsum_blocks(n)
+    var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
+    var dtruth = ctx.enqueue_create_buffer[DType.float32](2 * n)
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dmatch = ctx.enqueue_create_buffer[DType.float32](n)
+    var dslots = ctx.enqueue_create_buffer[DType.float32](4 * nb)
+    if n * d > 0:
+        fold_x_fill(ctx, dx, Int(x), n * d)
+    fold_x_fill(ctx, dtruth, truth, 2 * n)
+    var dwb = _decision_wb(ctx, wb, k * (d + 1))
+    var dstat = _decision_status(ctx, dx, n * d, status)
+    ctx.enqueue_function[decision_kernel](
+        dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(LINK_IDENTITY), ds.unsafe_ptr(),
+        grid_dim=(n * k + 127) // 128, block_dim=128,
+    )
+    ctx.enqueue_function[hits_match_kernel](
+        ds.unsafe_ptr(), dtruth.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above),
+        dmatch.unsafe_ptr(), grid_dim=_ps_blocks(n), block_dim=PS_TPB,
+    )
+    # every code is a label in [0, max(below, above, k - 1)]: the leaf's label bound only drops the -1 of a miss
+    ctx.enqueue_function[hits_weight_leaf_kernel](
+        dmatch.unsafe_ptr(), dtruth.unsafe_ptr(), Int32(n), Int32(max(k, max(below, above) + 1)), Int32(nb),
+        dslots.unsafe_ptr(), grid_dim=_ps_blocks(nb), block_dim=PS_TPB,
+    )
+    var stride = 1
+    while stride < nb:  # driver-loop: over the levels of the leaves' tree fold (one launch each, no wait)
+        ctx.enqueue_function[hits_weight_fold_kernel](
+            dslots.unsafe_ptr(), Int32(stride), Int32(nb), grid_dim=_ps_blocks(wsum_fold_units(nb, stride)),
+            block_dim=PS_TPB,
+        )
+        stride *= 2
+    ctx.enqueue_copy(dst_ptr=sums, src_buf=dslots.create_sub_buffer[DType.float32](0, 4))
+    _decision_status_home(ctx, dstat, status)
+    ctx.synchronize()
+    _ = dstat^
+    _ = dx^
+    _ = dtruth^
+    _ = ds^
+    _ = dmatch^
+    _ = dslots^
+    _ = dwb^
+    _ = ctx^
+    return n
 
 
 def coded_xty_device(x: FP, codes: Int, n: Int, d: Int, cols: Int, shift: Int, res: FP) raises:

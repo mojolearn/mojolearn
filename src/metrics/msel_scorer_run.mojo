@@ -184,6 +184,18 @@ from metrics.metrics_entry_table import MR_R2, MR_MSE, MR_MAE, MR_RMSE
 from core.native_descriptor_call import native_descriptor_call
 from core.host_finite_scan import host_all_finite_f32
 from metrics.metrics_cluster_table import cluster_pair_run, cluster_union_codes
+# a response on the device (lane w708c, `msel_scorer_value`)
+from metrics.metrics_cluster_table import cluster_slots_run
+from metrics.metric_side_run import side_on_device, side_all_finite, side_host_marks, side_marks, side_ranks
+from metrics.slot_ops import (
+    MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_R2, MS_MSE, MS_MAE, MS_RMSE,
+)
+from core.metric_codes import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+)
+from core.arena_prog_run import MetricKeptInputs
+from core.fold_x_word import fold_x_slot
 from core.member_notices import (
     member_notice_add, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_JACCARD, MEMBER_NOTICE_METRIC_BALANCED,
     MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
@@ -743,7 +755,16 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     door's refusal words).
     The public metric's warnings on this side are appended to `notices`
     (core/member_notices.mojo triples, in the metric's order). The metric's
-    refusals raise its words (the caller's error rule applies)."""
+    refusals raise its words (the caller's error rule applies).
+    A RESPONSE ON THE DEVICE (lane w708c): `response` a fold X word
+    (metrics/metric_side_run.mojo), which `route` carries as a kept input;
+    `truth` host class codes, or for a regression scorer a fold X word too,
+    its targets tested by the caller's own fit. The metric's kernels and
+    programs read the slot: nothing per row comes home. Served for the
+    scorers of `_device_family`."""
+    var device = side_on_device(response)
+    if device and (route.kept == 0 or not _device_family(row, classes)):
+        raise Error("RuntimeError: scorer '" + String(row.name) + "' reads a host response")
     # Lane mf-score6, in the door's order (the call's keywords, then
     # bindings/mcls_classify_door.mojo `mc_pair`'s weights, then
     # `_set_wise_labels`' average): a sample_weight the metric does not take
@@ -873,7 +894,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             value = reg_metric_options_run(route, row.metric, truth, Int(floats.unsafe_ptr()), count, w, row.mo, row.ff,
                                            row.param, row.param_given, shown, warn)
             _ = len(floats)  # read by the program above
-        elif _kernel_row(row, w, cols, count) and host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count) and (
+        elif device and _kernel_row(row, w, cols, count) and side_all_finite(route, response, count):
+            # (lane w708c) the same kernel over the predictions on the device, by the cluster table's device-input form
+            value = _kernel_slots_value(cluster, row.metric, truth, response, count)
+        elif not device and _kernel_row(row, w, cols, count) and host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth), count) and (
                 host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response), count)):
             # the public metric's default-option kernel (`row.kernel` note);
             # non-finite words and R^2 under two rows stay the program's below
@@ -1026,6 +1050,76 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if row.metric == ROC_OVR_NONE and len(roc_per) > 1:
             _number_error(row, label_words, roc_per)
     return row.sign * value
+
+
+def _device_family(row: MselScorer, classes: Int) -> Bool:
+    """The scorers whose metric reads a response on the device: over a classifier's class codes or decision values,
+    or over a regressor's targets, one plain set of named options (no label values, no wrapped response)."""
+    if row.wrong or row.outs > 1 or row.ids or row.lv_n > 0 or row.samples:
+        return False
+    if row.family == _F_REG:
+        return classes == 0 and row.op == MEMBER_OP_PREDICT
+    return classes > 0 and (row.family == _F_ACCURACY or row.family == _F_LABEL or row.family == _F_BINARY
+                            or row.family == _F_AP or row.family == _F_TOP_K or row.family == _F_CLUSTER
+                            or row.family == _F_CLR or row.family == _F_ROC)
+
+
+def _kernel_slots_value(cluster: EntryRef, metric: Int, truth: Int, response: Int, count: Int) raises -> Float64:
+    """The default-option kernel of r2 / MSE / MAE / RMSE (`_kernel_row`) over targets and predictions on the device:
+    the cluster table's CLUSTER_OP_SLOTS (metrics/slot_entry_device.mojo MS_R2 .. MS_RMSE), the same kernel on the same
+    words as the host-input entry. One float64 word home."""
+    var ms = MS_R2
+    if metric == REG_MSE:
+        ms = MS_MSE
+    elif metric == REG_MAE:
+        ms = MS_MAE
+    elif metric == REG_RMSE:
+        ms = MS_RMSE
+    var ints: List[Int] = [count]
+    return _side_slots_value(cluster, ms, truth, response, ints, List[Float64](), List[Int32]())
+
+
+def _side_slots_value(cluster: EntryRef, ms: Int, truth: Int, response: Int, ints: List[Int], floats: List[Float64],
+                      table: List[Int32]) raises -> Float64:
+    """One scalar of the cluster table's device-input form over a side's two vectors, each its slot or its host words,
+    both mapped through the class `table` on the device (empty: as given)."""
+    var kept = MetricKeptInputs()
+    kept.add(truth, fold_x_slot(truth), table.copy())
+    kept.add(response, fold_x_slot(response), table.copy())
+    var addrs: List[Int] = [truth, response]
+    var values = List[Float64]()
+    _ = cluster_slots_run(cluster, ms, kept, addrs, ints, floats, List[Int](), values)
+    return values[0]
+
+
+def _pair_slots_value(route: MetricRoute, cluster: EntryRef, operation: Int, truth: Int, response: Int, count: Int,
+                      classes: Int, beta: Float64) raises -> Float64:
+    """`cluster_pair_run` over a classifier's side whose predicted codes are on the device: rand and adjusted rand read
+    the codes, the others the union codes over [0, k - 1] (the ranks of the classes either side holds, mapped on the
+    device)."""
+    var ints: List[Int] = [count]
+    if operation == CLUSTER_OP_RAND or operation == CLUSTER_OP_ADJUSTED_RAND:
+        return _side_slots_value(cluster, MS_RAND if operation == CLUSTER_OP_RAND else MS_ARI, truth, response, ints,
+                                 List[Float64](), List[Int32]())
+    var table = List[Int32](length=max(classes, 1), fill=Int32(-1))
+    side_host_marks(truth, count, classes, table)
+    side_marks(route, response, count, classes, table)
+    ints.append(0)
+    ints.append(side_ranks(table) - 1)
+    var floats = List[Float64]()
+    var ms = MS_FM
+    if operation == CLUSTER_OP_MUTUAL_INFO:
+        ms = MS_MI
+    elif operation == CLUSTER_OP_HOMOGENEITY:
+        ms = MS_HOMOG
+    elif operation == CLUSTER_OP_COMPLETENESS:
+        ms = MS_COMPL
+    elif operation == CLUSTER_OP_V_MEASURE:
+        ms = MS_V_MEASURE
+        floats.append(beta)
+    elif operation != CLUSTER_OP_FOWLKES_MALLOWS:
+        raise Error("RuntimeError: unknown label-pair metric " + String(operation))
+    return _side_slots_value(cluster, ms, truth, response, ints, floats, table)
 
 
 def _number_error(row: MselScorer, label_words: List[String], per_class: List[Float64]) raises:
@@ -1841,7 +1935,9 @@ def _cluster_value(route: MetricRoute, cluster: EntryRef, row: MselScorer, truth
     # average_method (the flag word: 0 min, 1 geometric, 2 arithmetic, 3 max)
     var beta = row.param if row.param_given else 1.0
     var method = row.flag if row.flag >= 0 else 2
-    if row.metric >= _CL_PAIR:
+    if row.metric >= _CL_PAIR and side_on_device(response):
+        value = _pair_slots_value(route, cluster, row.metric - _CL_PAIR, t, response, count, classes, beta)
+    elif row.metric >= _CL_PAIR:
         value = cluster_pair_run(cluster, row.metric - _CL_PAIR, t, response, count, beta)
     elif classes == 0:
         # NMI / AMI read codes in 0 .. k-1: the union codes of the raw labels
@@ -1886,7 +1982,18 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=response)
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var present = 0
-    for i in range(count):  # driver-loop: over the side's rows (the present labels)
+    var marks = List[Int32]()
+    var device = side_on_device(response)
+    if device:
+        # (lane w708c) the predicted codes stay on the device: which classes they hold is counted there
+        marks = List[Int32](length=max(classes, 1), fill=Int32(-1))
+        side_host_marks(truth, count, classes, marks)
+        side_marks(route, response, count, classes, marks)
+        for c in range(classes):  # small-loop(the class codes)
+            if marks[c] == 0:
+                seen[c] = True
+                present += 1
+    for i in range(0 if device else count):  # driver-loop: over the side's rows (the present labels)
         var a = Int(t[i])
         var b = Int(p[i])
         if a < 0 or a >= classes or b < 0 or b >= classes:
@@ -1911,9 +2018,9 @@ def _binary_value(route: MetricRoute, label_words: List[String], row: MselScorer
                     + " is not a valid label. It should be one of " + _present_words(label_words, seen))
     if absent:
         return label_binary_options_run(route, row.metric, truth, response, count, classes + 1, classes, row.zd,
-                                        row.fmode, row.b2, w, warn)
+                                        row.fmode, row.b2, w, marks, warn)
     return label_binary_options_run(route, row.metric, truth, response, count, classes, positive, row.zd, row.fmode,
-                                    row.b2, w, warn)
+                                    row.b2, w, marks, warn)
 
 
 def msel_scorer_caller(row: MselScorer) -> String:

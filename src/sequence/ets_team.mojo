@@ -39,7 +39,7 @@ The multiplicative-error and the seasonal models keep `op_ets`."""
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
-from sequence.ets import SEAS_N, _log, ets_init_state
+from sequence.ets import SEAS_N, _log, ets_final_width, ets_forecast, ets_init_state, ets_put_final
 from sequence.fit_team import SEQ_TEAM_TPB, TEAM_REC, SeqTeam, _ldi, _nm_load, _nm_save, _spend, _sti
 from sequence.nm import Objective, nelder_mead, nm_finish, nm_start, nm_steps
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
@@ -325,7 +325,8 @@ def ets_team(slot: Int, team: SeqTeam, a: Args):
     """op_ets for series a.i8 + slot over a block, ETS(A, A|Ad, N) only.
     p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 10] out (op_ets's
     row: alpha, beta, phi, l0, b0, lik, iterations, parameter count, 0,
-    0); p5 the shared rows [G, i11]; p6 the private rows [G, nt, i10] (zero
+    0); p4 final states [B, 3] out (op_ets's p5 row, no season); p5 the
+    shared rows [G, i11]; p6 the private rows [G, nt, i10] (zero
     before a group's first launch); p7 the done flags [G]. i0 n, i1 h, i2
     the FAST stall iterations (sequence/nm.mojo), i4 damped, i5 fixed mask
     (1 alpha, 2 beta, 4 phi), i8 the group's first series, i9 the launch's
@@ -417,14 +418,9 @@ def ets_team(slot: Int, team: SeqTeam, a: Args):
             var lik = obj.eval(x)
             if team.lead():
                 var u = obj.unpack(x)
-                var l = ld(fin, 0)
-                var bb = ld(fin, 1)
-                var pk = u[2]
-                var phistar = u[2]
-                for i in range(h):
-                    st(a.p1, b * h + i, fma3(phistar, bb, l))
-                    pk = mul(pk, u[2])
-                    phistar = add(phistar, pk)
+                var kept = a.p4 + b * ets_final_width(1)
+                ets_put_final(kept, ld(fin, 0), ld(fin, 1), kept, 0, SEAS_N, 1)
+                ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1 + b * h)
                 var info = a.p2 + b * 10
                 st(info, 0, u[0])
                 st(info, 1, u[1])
@@ -547,7 +543,7 @@ def ets_team_replay_applies(a: Args) -> Bool:
 
 def ets_team_replay(t: Int, a: Args):
     """IDN_ETS_TEAM's host column for series t, op_ets's arguments (p0 y,
-    p1 forecast, p2 info, p3 scratch row of i8 floats; i0 n, i1 h, i4
+    p1 forecast, p2 info, p3 scratch row of i8 floats, p5 final states; i0 n, i1 h, i4
     damped, i5 fixed mask; f0 alpha, f1 beta, f2 phi): ets_team's setup,
     statsforecast's Nelder-Mead over EtsReplayObj (nelder_mead runs
     nm_start, nm_steps and nm_finish, the team's phases; the IDENTICAL build
@@ -614,14 +610,9 @@ def ets_team_replay(t: Int, a: Args):
     # the team's phase 2: the last evaluation at the best point
     var lik = obj.eval(x)
     var u = obj.unpack(x)
-    var l = ld(maps, 6 * ETS_TEAM_CHUNKS)
-    var bb = ld(maps, 6 * ETS_TEAM_CHUNKS + 1)
-    var pk = u[2]
-    var phistar = u[2]
-    for i in range(h):
-        st(a.p1, t * h + i, fma3(phistar, bb, l))
-        pk = mul(pk, u[2])
-        phistar = add(phistar, pk)
+    var kept = a.p5 + t * ets_final_width(1)
+    ets_put_final(kept, ld(maps, 6 * ETS_TEAM_CHUNKS), ld(maps, 6 * ETS_TEAM_CHUNKS + 1), kept, 0, SEAS_N, 1)
+    ets_forecast(kept, u[2], True, SEAS_N, 1, h, a.p1 + t * h)
     var info = a.p2 + t * 10
     st(info, 0, u[0])
     st(info, 1, u[1])

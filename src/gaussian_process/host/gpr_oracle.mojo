@@ -67,6 +67,7 @@ trailing update and the posterior mean move as well through
 """
 
 from gaussian_process.gpc_items import gpr_ydot_host
+from gaussian_process.host.gpr_targets_host import gpr_host_targets_ydots
 from gaussian_process.gp_var_seg import GP_IDN_VAR_SEG, gp_var_seg_sumsq_host
 from std.memory import bitcast
 from std.sys.compile import is_defined
@@ -852,12 +853,14 @@ def gpr_host_fit(
     y: List[Float32],
     spec: GPHostKernelSpec,
     alpha: Float32,
+    targets: Int = 1,
 ) raises -> GPHostFit:
     """`gpr_fit_host(x, n_train, n_features, y, kernel, alpha)` at its
     defaults (optimizer 'none', no restarts, normalize_y False, no
-    sabotage probe, no trace), on the host."""
+    sabotage probe, no trace), on the host. `targets` T >= 2 (lane w708a):
+    `gpr_fit_ptr_device`'s, y and the dual n_train x T row-major."""
     gpr_host_validate_data(x, n_train, n_features, String("X"))
-    gpr_host_validate_targets(y, n_train)
+    gpr_host_validate_targets(y, n_train * targets)
     gpr_host_validate_kernel(spec, n_features)
     gpr_host_validate_alpha(alpha)
 
@@ -872,19 +875,27 @@ def gpr_host_fit(
     var ydotalpha = Float32(0.0)
     var lml = Float32(0.0)
     if factor.info == 0:
-        dual = chol_host_solve(factor, y, 1)
+        dual = chol_host_solve(factor, y, targets)
         # _logdet_of: the factor's own value (cholesky_logdet_host).
         logdet = factor.logdet
-        # y^T alpha_: the device's GPC_FOLD blocks, partials ascending
-        # (gpc_items.gpr_ydot_*, lane/cgr-kernel)
-        ydotalpha = gpr_ydot_host(
-            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr())),
-            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
-            n_train,
-        )
-        lml = gpr_host_lml(ydotalpha, logdet, n_train)
+        if targets == 1:
+            # y^T alpha_: the device's GPC_FOLD blocks, partials ascending
+            # (gpc_items.gpr_ydot_*, lane/cgr-kernel)
+            ydotalpha = gpr_ydot_host(
+                MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr())),
+                MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
+                n_train,
+            )
+            lml = gpr_host_lml(ydotalpha, logdet, n_train)
+        else:
+            var ydots = gpr_host_targets_ydots(y, dual, n_train, targets)
+            ydotalpha = ydots[0]
+            lml = gpr_host_lml(ydotalpha, logdet, n_train)
+            for t in range(1, targets):  # small-loop(one scalar a target, ascending as the device's)
+                ydotalpha = ftz(ydotalpha + ydots[t])
+                lml = ftz(lml + gpr_host_lml(ydots[t], logdet, n_train))
     else:
-        for _i in range(n_train):
+        for _i in range(n_train * targets):
             dual.append(Float32(0.0))
     var info = factor.info
     var nb = factor.nb
@@ -919,10 +930,13 @@ def gpr_host_predict(
     x_star: List[Float32],
     n_star: Int,
     return_std: Bool,
+    targets: Int = 1,
 ) raises -> GPHostPrediction:
     """`gpr_predict_host(model, x_star, n_star, return_std)` at its
     defaults, on the host, with the fitted arrays handed in as the GPU
-    binding hands them (`bindings/_mojolearn_gp.mojo::gpr_predict_binding`)."""
+    binding hands them (`bindings/_mojolearn_gp.mojo::gpr_predict_binding`).
+    `targets` T >= 2: the dual is n_train x T and the mean n_star x T, both
+    normalized; the variance is one per row."""
     if info != 0:
         raise Error(
             "gpr_predict_host: refusing to predict from a FAILED fit"
@@ -946,7 +960,7 @@ def gpr_host_predict(
         x_train, n_train, x_star, n_star, n_features, spec, False
     )
     # The mean BEFORE the solve, which overwrites kcross in place.
-    var mean = host_gemm_identical(kcross, dual, OP_TN, n_star, 1, n_train)
+    var mean = host_gemm_identical(kcross, dual, OP_TN, n_star, targets, n_train)
 
     var variance = List[Float32]()
     var std = List[Float32]()

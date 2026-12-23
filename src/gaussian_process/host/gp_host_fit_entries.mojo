@@ -5,7 +5,9 @@
 Python doors (lane thin-trees-metrics, 2026-10-21: moved word for word out of
 that shell, so a Python-free caller reaches the same source; no Python here).
 The address and params contracts are that file's."""
+from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, f64_ptr
+from gaussian_process.host.gpr_targets_host import gpr_host_targets_shift, gpr_host_targets_spread
 from gaussian_process.host.gp_theta import (
     gp_theta_param,
 )
@@ -46,12 +48,13 @@ def _gpr_fit_run(
     lp: MutPointer[Float32, MutUntrackedOrigin],
     dp: MutPointer[Float32, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    targets: Int = 1,
 ) raises -> Int:
     """The GIL-free half of `gpr_fit_binding`."""
-    var model = gpr_host_fit(x, n_train, n_features, y, spec, alpha)
+    var model = gpr_host_fit(x, n_train, n_features, y, spec, alpha, targets)
     for i in range(n_train * n_train):
         lp.unsafe_store(i, model.l[i])
-    for i in range(n_train):
+    for i in range(n_train * targets):
         dp.unsafe_store(i, model.dual[i])
     # info, nb, logdet, ydotalpha, lml -- the GPU binding's order; each
     # float32 widens to float64 exactly.
@@ -115,6 +118,7 @@ def _gpr_host_optimize(
     tp: MutPointer[Float64, MutUntrackedOrigin],
     vp: MutPointer[Float64, MutUntrackedOrigin],
     rp: MutPointer[Float64, MutUntrackedOrigin],
+    targets: Int = 1,
 ) raises -> Int:
     """`gaussian_process/gp_optim.mojo::gpr_optimize_device` on the host:
     the same `gp_optim_items` statements (tid 0 of 1 thread), the same
@@ -157,7 +161,7 @@ def _gpr_host_optimize(
             var at = GPHostKernelSpec(
                 spec.kinds.copy(), hpar.copy(), spec.ls_off.copy(), spec.ls_len.copy(), ls_now^
             )
-            var r = gpr_host_lml_grad(x, n_train, n_features, y, at, free, alpha)
+            var r = gpr_host_lml_grad(x, n_train, n_features, y, at, free, alpha, targets)
             lml[0] = r.lml
             for i in range(nt):
                 graw[i] = r.grad[i] if i < len(r.grad) else Float32(0.0)
@@ -206,12 +210,18 @@ def _gpr_sample_y_run(
     unnorm: Bool,
     y_std: Float32,
     y_mean: Float32,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises:
     """The GIL-free half of `gpr_sample_y_binding`."""
     var y = gpr_host_sample_y(
         xt, l, dual, n_train, n_features, spec, info, x_star, n_star,
-        n_samples, seed,
+        n_samples, seed, targets, scales,
     )
+    if targets > 1:  # the draws are at their targets' scales already
+        unsafe_memcpy(dest=yp, src=y.unsafe_ptr(), count=len(y))
+        _ = len(y)
+        return
     for i in range(n_star * n_samples):
         yp.unsafe_store(i, gp_unnorm_cell(y[i], y_std, y_mean, GP_UNNORM_MEAN) if unnorm else y[i])
     _ = y^
@@ -232,12 +242,18 @@ def _gpr_predict_cov_run(
     unnorm: Bool,
     y_std: Float32,
     y_mean: Float32,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises:
     """The GIL-free half of `gpr_predict_cov_binding`."""
     var mean = List[Float32]()
     var cov = gpr_host_predict_cov(
-        xt, l, dual, n_train, n_features, spec, info, x_star, n_star, mean
+        xt, l, dual, n_train, n_features, spec, info, x_star, n_star, mean, targets
     )
+    if targets > 1:
+        gpr_host_targets_shift(mean, Int(mp), scales, n_star, targets)
+        gpr_host_targets_spread(cov, Int(cp), scales, n_star * n_star, targets, GP_UNNORM_COV)
+        return
     for i in range(n_star):
         mp.unsafe_store(i, gp_unnorm_cell(mean[i], y_std, y_mean, GP_UNNORM_MEAN) if unnorm else mean[i])
     for i in range(n_star * n_star):
@@ -256,9 +272,10 @@ def _gpr_lml_grad_run(
     alpha: Float32,
     gp: MutPointer[Float64, MutUntrackedOrigin],
     sp: MutPointer[Float64, MutUntrackedOrigin],
+    targets: Int = 1,
 ) raises -> Int:
     """The GIL-free half of `gpr_lml_grad_binding`; returns `info`."""
-    var r = gpr_host_lml_grad(x, n_train, n_features, y, spec, free, alpha)
+    var r = gpr_host_lml_grad(x, n_train, n_features, y, spec, free, alpha, targets)
     for i in range(len(r.grad)):
         gp.unsafe_store(i, Float64(r.grad[i]))
     sp.unsafe_store(0, Float64(r.info))

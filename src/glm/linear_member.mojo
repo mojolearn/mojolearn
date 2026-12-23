@@ -45,7 +45,14 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_COEF` float32 1 x features; `MEMBER_BLOCK_SCALARS` float64
 [intercept, y mean]; `MEMBER_BLOCK_FAMILY` float32 1 x features, the column
 means of the fit (zeros without an intercept). An import needs the first
-two; the means default to zeros.
+two; the means default to zeros. A Ridge fitted with positive=True (lane w708a)
+holds a fourth, `LINEAR_MEMBER_BLOCK_SOLVER` float64 [1], its solver_ code.
+
+positive=True (Ridge; FIT option words [positive, max_iter (-1: None), tol]): the
+non-negative fit of every target on the `third` entry
+(core/linear_fit_run.mojo `linear_ridge_targets_run` with a step cap,
+x_linear/ridge_positive.mojo), RidgeClassifier's body; the notice of a fit
+max_iter cut is `MEMBER_BLOCK_NOTICES`.
 
 The fitted state (coefficients, column means, intercept) is OWNED here, in a
 process-wide store of fixed chunks: a slot never moves once minted, so a fit
@@ -76,6 +83,12 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR
+# lane w708a: Ridge's positive=True (its FIT option words, its step cap, its notice)
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
+from core.member_history import history_asked, fit_option
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
+from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT
+from x_linear.ridge_words import ridge_positive_cap
 from glm.linear_fit_types import LF_FLAGS, LF_HAS_SLOT_X
 from core.native_descriptor_call import native_descriptor_call
 from core.member_fold_x import (
@@ -110,6 +123,11 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
     # buffer was removed in wave 7 round 1: the score's own call holds it.)
     var targets: Int
     var intercepts: List[Float64]
+    # positive=True (lane w708a): whether the last fit was the non-negative one (`solver_` 'lbfgs'), and that fit's
+    # notices (core/member_notices.mojo words; the solve max_iter cut)
+    var positive: Bool
+    var notices: List[Float64]
+    var solver: List[Float64]  # the export's words: `positive` and intercept_'s extent (-1 a float; lane w708c)
 
     def __init__(out self):
         self.ridge = False
@@ -121,6 +139,9 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
         self.targets = 1
         self.intercepts = List[Float64]()
+        self.positive = False
+        self.notices = List[Float64]()
+        self.solver = List[Float64]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -128,7 +149,22 @@ struct LinearMemberSlot(Copyable, Movable, Defaultable):
 # refusals; FREE's cleared lists are freed after the unlock). V4: the store became MemberStoreTable[LinearMemberSlot]
 # (generation / live moved from the slot to the store's cell); name and version moved together.
 # V3 (wave 7 round 1): LinearMemberSlot lost its `predictions` field.
-comptime _STORE = MemberStore[LinearMemberSlot, "MojolearnLinearMemberStoreV4", 4, "linear", _CHUNK, _INDEX_SPAN]
+# V5 (lane w708a): LinearMemberSlot gained `positive`, `notices` and `solver`; name and version moved together.
+comptime _STORE = MemberStore[LinearMemberSlot, "MojolearnLinearMemberStoreV5", 5, "linear", _CHUNK, _INDEX_SPAN]
+
+#: Ridge's `positive`, `max_iter` and `tol`: its FIT option words (core/schema/linear.json; lane w708a), RidgeClassifier's
+#: layout (x_linear/xlinear_member.mojo)
+comptime _FIT_OPTION_POSITIVE = 0
+comptime _FIT_OPTION_MAX_ITER = 1
+comptime _FIT_OPTION_TOL = 2
+#: Ridge's solver_ code (float64 1 x 1: 0 'eig', 1 'lbfgs' after a fit with positive=True; lane w708a): by name for every
+#: state, and the fourth block of the BY-INDEX walk of a positive=True fit only
+comptime LINEAR_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 1
+#: Ridge's intercept_ and its extent (lane w708c; core/schema/linear.json block and shape_block), by name only: float64
+#: 1 x targets and [targets]; without an intercept one word 0.0 and [-1], the float 0.0 for any y (scikit-learn 1.9.1
+#: _base.py `_set_intercept`)
+comptime LINEAR_MEMBER_BLOCK_INTERCEPT = MEMBER_BLOCK_FAMILY + 2
+comptime LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 3
 
 
 def _mint(ridge: Bool, intercept: Bool, alpha: Float64) raises -> Int:
@@ -223,7 +259,13 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
         if call[].weights.rows != rows or call[].weights.cols != 1:
             raise Error("ValueError: sample_weight and X have different numbers of rows")
         weights = call[].weights.data
-    if call[].y.cols > 1:
+    # positive, max_iter and tol (lane w708a): Ridge's FIT option words 0 to 2, read once per fit; the last two only
+    # with the first. No cap: the unconstrained solve. The non-negative fit runs on the several-target route for every
+    # target count (one entry, one body: x_linear/ridge_positive.mojo)
+    slot[].positive = slot[].ridge and history_asked(call, _FIT_OPTION_POSITIVE)
+    slot[].notices = List[Float64]()
+    slot[].solver = List[Float64]()
+    if call[].y.cols > 1 or slot[].positive:
         _fit_targets(slot, call, weights)
         return
     slot[].targets = 1
@@ -271,41 +313,62 @@ def _fit_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: Mut
     _ = prep^
     if failure.byte_length() > 0:
         raise Error(failure)
-    slot[].state.coef = Int(slot[].coef.unsafe_ptr())
-    slot[].state.coef_count = cols
-    slot[].state.features = cols
-    slot[].state.intercept = result.intercept
-    slot[].state.mean = Int(slot[].mean.unsafe_ptr())
-    slot[].state.ymean = result.ymean
-    slot[].state.has_coef = True
-    slot[].state.fitted = True
     slot[].scalars = List[Float64](length=2, fill=0.0)
     slot[].scalars[0] = result.intercept
     slot[].scalars[1] = result.ymean
+    _target_state(slot, cols)
     if call[].fit_output == MEMBER_OP_PREDICT:
         _predict(slot, call)
+
+
+def _target_state(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], cols: Int):
+    """The fitted state of a one-target slot from its SCALARS block (the intercept, the y mean): a fit's and an
+    import's last statements."""
+    slot[].state.coef = Int(slot[].coef.unsafe_ptr())
+    slot[].state.coef_count = cols
+    slot[].state.features = cols
+    slot[].state.intercept = slot[].scalars[0]
+    slot[].state.mean = Int(slot[].mean.unsafe_ptr())
+    slot[].state.ymean = slot[].scalars[1]
+    slot[].state.has_coef = True
+    slot[].state.fitted = True
 
 
 def _fit_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
                  call: MutPointer[MemberCall, MutUntrackedOrigin], weights: Int) raises:
     """THE 2-D y (lane w3f3-k): Ridge on every target of a rows x targets y
     in one solve (`linear_ridge_targets_run`, the estimator's own
-    multi-target route through the route's `third` entry)."""
+    multi-target route through the route's `third` entry); and Ridge with
+    positive=True on any target count (lane w708a), whose fit max_iter cuts
+    keeps scikit-learn's warning (MEMBER_NOTICE_RIDGE_POSITIVE_CUT)."""
     var route = call[].route
     var rows = call[].x.rows
     var cols = call[].x.cols
     var targets = call[].y.cols
     if not route.has_third:
-        raise Error("ImportError: mojolearn: the Ridge member's multi-target fit needs the weighted solve entry on its route")
+        raise Error("ImportError: mojolearn: the Ridge member's multi-target and positive=True fits need the weighted "
+                    + "solve entry on its route")
     slot[].state = LinearModelState()
     slot[].coef = List[Float32](length=targets * cols, fill=0.0)
     slot[].mean = List[Float32](length=cols, fill=0.0)
     slot[].intercepts = List[Float64](length=targets, fill=0.0)
     var request = LinearFitRequest(call[].x.data, call[].y.data, weights, Int(slot[].coef.unsafe_ptr()),
         Int(slot[].mean.unsafe_ptr()), rows, cols, slot[].intercept, slot[].alpha)
-    linear_ridge_targets_run(route.third.call, request, targets, Int(slot[].intercepts.unsafe_ptr()))
+    var cap = 0
+    var given_iter = 0.0
+    var tol = 0.0
+    if slot[].positive:
+        given_iter = fit_option(call, _FIT_OPTION_MAX_ITER)
+        tol = fit_option(call, _FIT_OPTION_TOL)
+        cap = ridge_positive_cap(given_iter)
+    if linear_ridge_targets_run(route.third.call, request, targets, Int(slot[].intercepts.unsafe_ptr()), cap, tol):
+        member_notice_add(slot[].notices, MEMBER_NOTICE_RIDGE_POSITIVE_CUT, given_iter, tol)
     slot[].targets = targets
-    _targets_state(slot, cols)
+    if targets == 1:
+        slot[].scalars = [slot[].intercepts[0], 0.0]
+        _target_state(slot, cols)
+    else:
+        _targets_state(slot, cols)
     if call[].fit_output == MEMBER_OP_PREDICT:
         _predict(slot, call)
 
@@ -340,10 +403,13 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     if not slot[].state.fitted:
         raise Error("NotFittedError: this " + _name(slot[].ridge) + " member is not fitted yet")
     var block = call[].block
+    # the fitted blocks: coefficients, scalars, means, and a positive=True fit's solver_ code (lane w708a)
+    var count = 4 if slot[].positive else 3
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
-            raise Error("member ABI: a linear member has three fitted blocks")
-        block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else MEMBER_BLOCK_FAMILY)
+        if block < 0 or block >= count:
+            raise Error("member ABI: this linear member state has " + String(count) + " fitted blocks")
+        block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_SCALARS if block == 1 else (
+            MEMBER_BLOCK_FAMILY if block == 2 else LINEAR_MEMBER_BLOCK_SOLVER))
     if block == MEMBER_BLOCK_COEF:
         # targets x features (one row for one target; lane w3f3-k)
         call[].dst = MemberMatrix(Int(slot[].coef.unsafe_ptr()), slot[].targets, len(slot[].coef) // slot[].targets)
@@ -351,10 +417,18 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
+    elif block == LINEAR_MEMBER_BLOCK_INTERCEPT and slot[].ridge:
+        # SCALARS' leading words, every one 0.0 without an intercept: then the one float
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, slot[].targets if slot[].intercept else 1, MEMBER_F64)
+    elif (block == LINEAR_MEMBER_BLOCK_SOLVER or block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE) and slot[].ridge:
+        if len(slot[].solver) == 0:  # made once per fitted state, at its first read
+            slot[].solver = [1.0 if slot[].positive else 0.0, Float64(slot[].targets) if slot[].intercept else -1.0]
+        var words = Int(slot[].solver.unsafe_ptr()) + (8 if block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE else 0)
+        call[].dst = MemberMatrix(words, 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a linear member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = count
 
 
 def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
@@ -375,6 +449,10 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
             slot[].coef = words^
             # one row per target (lane w3f3-k)
             slot[].targets = max(call[].x.rows, 1)
+            # the closed-form solve's, unless the solver block follows (lane w708a)
+            slot[].positive = False
+            slot[].notices = List[Float64]()
+            slot[].solver = List[Float64]()
         else:
             slot[].mean = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
@@ -385,6 +463,12 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' intercepts and the y mean)
             slot[].scalars[i] = source[i]
+    elif call[].block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
+        # a positive=True fit's solver_ code (lane w708a); a state without the block is the closed-form solve's
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
+            raise Error("member ABI: the Ridge solver block is 1 host float64 word")
+        slot[].positive = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[0] != 0.0
+        slot[].solver = List[Float64]()
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
@@ -402,14 +486,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
             slot[].intercepts[t] = slot[].scalars[t]
         _targets_state(slot, cols)
         return
-    slot[].state.coef = Int(slot[].coef.unsafe_ptr())
-    slot[].state.coef_count = cols
-    slot[].state.features = cols
-    slot[].state.intercept = slot[].scalars[0]
-    slot[].state.mean = Int(slot[].mean.unsafe_ptr())
-    slot[].state.ymean = slot[].scalars[1]
-    slot[].state.has_coef = True
-    slot[].state.fitted = True
+    _target_state(slot, cols)
 
 
 def _predict(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
@@ -668,11 +745,13 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         var reads = _FOLD if _route_slot_x(call) else 0
         if reads != 0 and member_handoff_route(call[].route):
             reads |= _HANDOFF
+        # MEMBER_CAN_NOTICES (lane w708a): Ridge's kind, a positive=True fit max_iter cut
+        comptime _RIDGE = _BOTH | MEMBER_CAN_MULTI_OUTPUT | MEMBER_CAN_NOTICES
         if call[].state == 0:
-            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
+            return _RIDGE | reads
         var kind = MutPointer[LinearMemberSlot, MutUntrackedOrigin](unsafe_from_address=_STORE.lookup(call[].state))
         if kind[].ridge:
-            return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
+            return _RIDGE | reads
         # LinearRegression (lane vdf-scope-linear2): its prediction entry and
         # the one-entry TSQR fit read the fold slot (`_fold_device_ols`).
         return _BOTH | reads
@@ -712,6 +791,11 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         _predict(slot, call)
     elif operation == MEMBER_OP_SCORE:
         _score(slot, call)
+    elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # the last fit's notices (core/member_notices.mojo), rows 0: none
+        call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                  MEMBER_NOTICE_WORDS, MEMBER_F64)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:

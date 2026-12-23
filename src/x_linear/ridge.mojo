@@ -18,7 +18,7 @@ Cholesky (x_linear/ops.mojo). float32, rows ascending.
 """
 from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, i2f, fill, copy, cholesky, chol_solve, centered_gram,
-    axpy_acc, add_acc, axpy_centered, seq_rows,
+    axpy_acc, add_acc, axpy_centered,
 )
 from std.sys.info import is_gpu
 from x_linear.team import Team
@@ -114,11 +114,22 @@ def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
     return err_sum if t_n == 1 else fd(err_sum, i2f(t_n))
 
 
-#: ip[5] of ALGO_RIDGE (store_cv_results, scikit-learn 1.9.1 _RidgeGCV with scoring None): keep every sample's
-#: leave-one-out squared error of every target and alpha after the result's words (`ridge_cv_at`); a shorter request
-#: (Ridge, RidgeClassifier, the checks' callers) keeps none. The host entry pads ip to RIDGE_IP_WORDS once per fit.
+#: ip[5] of ALGO_RIDGE, one of x_linear/ridge_words.mojo's values. RIDGE_LOO_KEEP (store_cv_results, scikit-learn 1.9.1
+#: _RidgeGCV with scoring None): keep every sample's leave-one-out squared error of every target and alpha after the
+#: result's words (`ridge_cv_at`). RIDGE_LOO_SCORE: run the leave-one-out for one alpha too, keep none. A shorter request
+#: (the checks' callers) reads RIDGE_LOO_NONE. The host entry pads ip to RIDGE_IP_WORDS once per fit.
 comptime RIDGE_IP_STORE = 5
-comptime RIDGE_IP_WORDS = 6
+#: ip[6] of ALGO_RIDGE (lane w708; scikit-learn 1.9.1 _RidgeGCV alpha_per_target): 1 chooses each target's alpha on its
+#: own leave-one-out error (`ridge_take_target`) and keeps that alpha's solve as the target's coefficients; the choices
+#: follow the result's other words (`ridge_per_target_at`). A shorter request, or 0, chooses one alpha for every target.
+comptime RIDGE_IP_PER_TARGET = 6
+#: ip[7] and ip[8] of ALGO_RIDGE (lane w708; scikit-learn 1.9.1 _ridge.py `_solve_lbfgs`, positive=True): ip[7] 1
+#: forces every target's coefficients to be >= 0 (x_linear/ridge_positive.mojo; one alpha, no leave-one-out), ip[8]
+#: the most pivoting steps and fp[A], after the alphas, the gradient tolerance. The result's score word (`best_score`,
+#: unused by a one-alpha fit) is then 1 when max_iter cut a target, else 0. A shorter request, or 0: unconstrained.
+comptime RIDGE_IP_POSITIVE = 7
+comptime RIDGE_IP_MAX_ITER = 8
+comptime RIDGE_IP_WORDS = 9
 
 
 @always_inline
@@ -138,6 +149,57 @@ def ridge_cv_cell(la: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int,
     var i = cell // t_n
     var tt = cell - i * t_n
     st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
+
+
+@always_inline
+def ridge_predict_cell(y: FP, lb: FP, n: Int, t_n: Int, a_n: Int, a: Int, cell: Int, res: FP, at: Int):
+    """RIDGE_LOO_PREDICT's word of the same place: y[i, tt] less its leave-one-out error lb[tt n + i] in y's own units
+    (the centring cancels: the error of the centred target is the target's), rounded once."""
+    var i = cell // t_n
+    st(res, at + cell * a_n + a, fs(ld(y, cell), ld(lb, (cell - i * t_n) * n + i)))
+
+
+# ------------------------------------------------ alpha_per_target (lane w708)
+@always_inline
+def ridge_per_target_at(n: Int, d: Int, t_n: Int, a_n: Int, store: Bool) -> Int:
+    """The first result word of the per-target choices (ip[RIDGE_IP_PER_TARGET]): after the status word and, with
+    store_cv_results, the samples' errors. 2 T words: [1 + the index of target tt's alpha, 0 while no alpha's factor
+    was trusted | target tt's mean squared leave-one-out error at it] (largest index: this + 2 T - 1)."""
+    return ridge_cv_at(d, t_n, a_n) + (n * t_n * a_n if store else 0)
+
+
+@always_inline
+def ridge_take_target(tt: Int, a: Int, err: Float32, trusted: Bool, fw: FP, at: Int, xm: Int, ym: Int, d: Int,
+                      t_n: Int, fi: Bool, res: FP, pt: Int):
+    """Target tt at alpha a (scikit-learn 1.9.1 _RidgeGCV.fit's `to_update` with alpha_per_target): the first alpha
+    whose factor is trusted, then every strictly smaller error, takes the target. Its coefficients are this alpha's
+    solve M^-1 X'y_tt, which the leave-one-out made (fw at `at`), its intercept `_ridge_solve_best`'s chain: the words
+    a refit at that alpha gives, so none is made. An untrusted factor leaves BIG_ERR for a target nothing took yet."""
+    var chosen = ld(res, pt + tt)
+    if not trusted:
+        if chosen == Float32(0):
+            st(res, pt + t_n + tt, BIG_ERR)
+        return
+    if chosen == Float32(0) or err < ld(res, pt + t_n + tt):
+        st(res, pt + tt, i2f(a + 1))
+        st(res, pt + t_n + tt, err)
+        var acc = Float32(0)
+        for j in range(d):
+            var w = ld(fw, at + j)
+            st(res, tt * d + j, w)
+            acc = fmad(ld(fw, xm + j), w, acc)
+        st(res, t_n * d + tt, fs(ld(fw, ym + tt), acc) if fi else Float32(0))
+
+
+def ridge_per_target_status(res: FP, fp: FP, d: Int, t_n: Int, a_n: Int, pt: Int) -> Bool:
+    """The alpha, score and status words of a per-target fit, once per fit: False (status 1, the first alpha) when no
+    alpha's factor was trusted, the caller then refitting every target at it in float-float, as `_ridge_solve_best`
+    asks for one alpha. A factor is every target's, so the first target's choice answers for all of them."""
+    var ok = ld(res, pt) != Float32(0)
+    st(res, t_n * d + t_n, ld(fp, 0))
+    st(res, t_n * d + t_n + 1, Float32(0))
+    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if ok else Float32(1))
+    return ok
 
 
 # ------------------------------------------------ float-float fallback (lane/neural-pass93)
@@ -372,35 +434,5 @@ def t_ridge_solve_best(t: Team, fp: FP, res: FP, fw: FP, d: Int, t_n: Int, fi: B
     t.sync()
     return True
 
-
-def _ridge_ff_host(x: FP, y: FP, n: Int, d: Int, t_n: Int, fi: Bool, sw: Bool, wo: Int, alpha: Float32,
-                   res: FP, a_n: Int):
-    """The float-float refit on the host: the means, then the cells, as
-    independent units on the pool; the solve on the calling thread. Status
-    2 in res when float-float cannot factor it either."""
-    var units = ridge_ff_units(n, d, t_n)
-    var nm = d + t_n
-    var words = d + t_n + d * d + d * t_n
-    var hb = List[Float32](length=2 * words + 2 * d + 2 * d * d, fill=Float32(0))
-    var sh = FP(unsafe_from_address=Int(hb.unsafe_ptr()))
-    var sl = sh + words
-    var bh = sl + words
-    var bl = bh + d
-    var fh = bl + d
-    var fl = fh + d * d
-
-    def means(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl}:
-        for u in range(lo, hi):
-            ridge_ff_unit(u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
-
-    def cells(lo: Int, hi: Int) {imm x, imm y, imm n, imm d, imm t_n, imm fi, imm sw, imm wo, imm sh, imm sl, imm nm}:
-        for u in range(lo, hi):
-            ridge_ff_unit(nm + u, x, y, n, d, t_n, fi, sw, wo, sh, sl)
-
-    # TOMBSTONE: MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at 5ff76a71a1.
-    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_RIDGECV_FF_BLOCKED.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
-    seq_rows(means, nm, 1)
-    seq_rows(cells, units - nm, 1)
-    var ok = ridge_ff_solve(d, t_n, fi, alpha, sh, sl, bh, bl, res, fh, fl)
-    st(res, t_n * d + t_n + 2 + a_n, Float32(0) if ok else Float32(2))
-    _ = hb^
+# (The float-float refit of the host column, `_ridge_ff_host`, is in x_linear/ridge_host.mojo since lane w708: its
+# units run on the host's cores there.)

@@ -137,6 +137,7 @@ from std.math import isinf, isnan, sqrt
 from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_exp, identical_log, identical_mul_add
+from core.lse_line import lse_exp, lse_finish  # the softmax row's term and finish, as the device kernel's
 from core.classical_host_predict import (
     host_pinned_cell,
     host_qn_decision,
@@ -510,11 +511,10 @@ struct HostGLM(Movable):
                         eta_y = self.z[c + C * i]
                 var sm = Float32(0.0)
                 for c in range(C):
-                    var e = ftz(identical_exp(ftz(self.z[c + C * i] - eta_max)))
-                    sm = ftz(sm + e)
-                var lse = ftz(eta_max + ftz(identical_log(sm)))
+                    sm = ftz(sm + lse_exp(self.z[c + C * i], eta_max))
+                var lse = lse_finish(eta_max, sm)
                 for c in range(C):
-                    var pr = ftz(identical_exp(ftz(self.z[c + C * i] - lse)))
+                    var pr = lse_exp(self.z[c + C * i], lse)
                     var dd = Float32(1.0) if Float32(c) == label else Float32(0.0)
                     self.z[c + C * i] = ftz(pr - dd)
                 var loss_val = Float32(0.0)

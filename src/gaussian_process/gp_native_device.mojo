@@ -11,6 +11,7 @@ from gaussian_process.gp_native_api import (
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
+    GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -31,6 +32,9 @@ from gaussian_process.gp_binding_entries import (
 )
 from gaussian_process.estimator import GPRegressor
 from gaussian_process.checks.kernels import GP_K_RBF, GP_K_MATERN
+from gaussian_process.gpr_prior import gpr_prior_cov_device, gpr_prior_sample_device, gpr_prior_std_device
+from gaussian_process.gpc_likelihood import gpc_likelihood_device
+from gaussian_process.gpc_grad_items import gpc_likelihood_out
 from gaussian_process.gpr_resident import GPR_IDN_PTR, gpr_fit_ptr_device, gpr_predict_ptr_device
 from gaussian_process.gpc_ovr import GPC_IDN_OVR, gpc_fit_all_device, gpc_predict_all_device
 from gaussian_process.classifier import gpc_ovr_combine_host
@@ -68,7 +72,7 @@ struct GPDeviceKernels(GPNativeKernels):
 
     @staticmethod
     def capabilities() raises -> Int:
-        return (GP_CAP_OVR if GPC_IDN_OVR else 0) | (GP_CAP_POINTER if GPR_IDN_PTR else 0) | GP_CAP_RESIDENT | GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA
+        return (GP_CAP_OVR if GPC_IDN_OVR else 0) | (GP_CAP_POINTER if GPR_IDN_PTR else 0) | GP_CAP_RESIDENT | GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA | GP_CAP_PRIOR | GP_CAP_LAPLACE
 
     @staticmethod
     def lease_open() raises -> Int:
@@ -80,7 +84,8 @@ struct GPDeviceKernels(GPNativeKernels):
 
     @staticmethod
     def gpr_fit(r: GPRFitRequest) raises -> Int:
-        if r.pointer_route:
+        # several targets (lane w708a) have the pointer body alone, on every route
+        if r.pointer_route or r.outputs > 1:
             var n_train = r.rows
             var n_features = r.features
             var n_nodes = r.kernel.nodes
@@ -102,7 +107,8 @@ struct GPDeviceKernels(GPNativeKernels):
             var scalars_addr = r.scalars
             var info = 0
             info = gpr_fit_ptr_device(
-                x_addr, y_addr, n_train, n_features, spec, alpha, l_addr, dual_addr, scalars_addr
+                x_addr, y_addr, n_train, n_features, spec, alpha, l_addr, dual_addr, scalars_addr,
+                r.outputs,
             )
             return info
         var xp = _f32_ptr(r.source)
@@ -168,7 +174,7 @@ struct GPDeviceKernels(GPNativeKernels):
             result = gpr_predict_resident_device(
                 lease, xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
                 return_std, info, unnorm, y_std, y_mean,
-                mean_addr, var_addr, std_addr, clamped_addr, fold,
+                mean_addr, var_addr, std_addr, clamped_addr, fold, r.outputs, r.scales,
             )
             return GPQueryResult(result[0], Int(result[1]), Int(result[2]))
         if r.route == GP_ROUTE_POINTER:
@@ -203,11 +209,13 @@ struct GPDeviceKernels(GPNativeKernels):
             n_clamped = gpr_predict_ptr_device(
                 xt_addr, l_addr, dual_addr, xs_addr, n_train, n_features, n_star, spec,
                 return_std, info, unnorm, y_std, y_mean,
-                mean_addr, var_addr, std_addr, clamped_addr,
+                mean_addr, var_addr, std_addr, clamped_addr, r.outputs, r.scales,
             )
             return GPQueryResult(n_clamped, 0, 0)
         if r.route != GP_ROUTE_LIST:
             raise Error("GP native query: unknown route")
+        if r.outputs > 1:
+            raise Error("GP native query: the list route answers one target")
         var xtp = _f32_ptr(r.training)
         var lp = _f32_ptr(r.factor)
         var dp = _f32_ptr(r.dual)
@@ -290,7 +298,7 @@ struct GPDeviceKernels(GPNativeKernels):
         )
         var xt = _x_list(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = _x_list(r.source, max(0, n_star * n_features))
         var mean_addr = r.mean
         var cov_addr = r.covariance
@@ -300,7 +308,7 @@ struct GPDeviceKernels(GPNativeKernels):
             Float32(0.0), Float32(0.0), Float32(0.0), info, 0,
         )
         _gpr_predict_cov_run(model, x_star, n_star, mean_addr, cov_addr, unnorm, y_std, y_mean,
-                             _x_word(r.training), _x_word(r.source))
+                             _x_word(r.training), _x_word(r.source), r.outputs, r.scales)
         return n_star
 
     @staticmethod
@@ -328,7 +336,7 @@ struct GPDeviceKernels(GPNativeKernels):
         )
         var xt = _x_list(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = _x_list(r.source, max(0, n_star * n_features))
         var yzero = List[Float32]()
         var model = GPRegressor(
@@ -347,7 +355,7 @@ struct GPDeviceKernels(GPNativeKernels):
             0,
         )
         _gpr_sample_y_run(model, x_star, n_star, n_samples, seed, out_addr, unnorm, y_std, y_mean,
-                          _x_word(r.training), _x_word(r.source))
+                          _x_word(r.training), _x_word(r.source), r.outputs, r.scales)
         return n_samples
 
     @staticmethod
@@ -365,9 +373,9 @@ struct GPDeviceKernels(GPNativeKernels):
         var gp = _f64_ptr(r.gradient)
         var sp = _f64_ptr(r.scalars)
         var x = _x_list(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source))
+        info = _gpr_lml_grad_run(x, y, spec, free, n_train, n_features, alpha, gp, sp, _x_word(r.source), r.outputs)
         return info
 
     @staticmethod
@@ -400,11 +408,11 @@ struct GPDeviceKernels(GPNativeKernels):
         var x = List[Float32]()
         if x_word == 0:
             x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var best = 0
         best = _gpr_optimize_run(
             x, y, spec, free, bounds, n_train, n_features, alpha, n_restarts,
-            seed_lo, seed_hi, tp, vp, rp, x_word,
+            seed_lo, seed_hi, tp, vp, rp, x_word, r.outputs,
         )
         return best
 
@@ -526,6 +534,41 @@ struct GPDeviceKernels(GPNativeKernels):
         if r.count > 0:
             unsafe_memcpy(dest=f64_ptr(r.dst), src=result.unsafe_ptr(), count=r.count)
         return r.count
+
+    # lane w708: the regressor before a fit (gaussian_process/gpr_prior.mojo) and the classifier's likelihood of a kernel
+    # (gaussian_process/gpc_likelihood.mojo).
+    @staticmethod
+    def gpr_prior(r: GPRPriorRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpr_prior"))
+        if r.what == GP_PRIOR_STD:
+            var std = gpr_prior_std_device(spec, r.features, r.rows * r.targets)
+            unsafe_memcpy(dest=f32_ptr(r.dst), src=std.unsafe_ptr(), count=len(std))
+            _ = len(std)
+            return 0
+        var x = _x_list(r.source, max(0, r.rows * r.features))
+        var word = _x_word(r.source)
+        var values: List[Float32]
+        if r.what == GP_PRIOR_COVARIANCE:
+            values = gpr_prior_cov_device(spec, x, word, r.rows, r.features, r.targets)
+        else:
+            var seed = (UInt64(r.seed_high) << 32) | UInt64(r.seed_low)
+            values = gpr_prior_sample_device(spec, x, word, r.rows, r.features, r.targets, r.samples, seed)
+        unsafe_memcpy(dest=f32_ptr(r.dst), src=values.unsafe_ptr(), count=len(values))
+        _ = len(values)
+        return 0
+
+    @staticmethod
+    def gpc_likelihood(r: GPCLikelihoodRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpc_likelihood"))
+        var free = read_i32(r.free_flags, max(0, r.kernel.nodes))
+        var x = _x_list(r.source, max(0, r.rows * r.features))
+        var y = read_f32(r.targets, max(0, r.rows * r.members))
+        var answer = gpc_likelihood_device(x, _x_word(r.source), r.rows, r.features, y, r.members, spec, free,
+            r.max_iterations, r.want_gradient, r.modes, r.resume)
+        gpc_likelihood_out(answer, r.likelihoods, r.gradient)
+        return 0
 
     # lane typed-core-L8 wave 4f: the Cholesky door's three entries, the bodies of
     # bindings/_mojolearn_gp.mojo's former `cholesky_factor_binding` / `cholesky_solve_binding` /

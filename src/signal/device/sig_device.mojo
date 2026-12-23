@@ -60,6 +60,9 @@ from signal.integ_body import (
     integ_cumulative_point,
 )
 from signal.device.design_device import design_run_device
+from signal.device.ntt_device import ntt_conv_device
+from signal.gust import gust_rows
+from signal.device.gust_device import gust_tables_device
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 
@@ -1224,7 +1227,10 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
     thread per output word), one download."""
     var r = p.nc
     if p.p3 != CONV_OUT_F32:
-        _iconv_device(ctx, p)
+        if p.p2 != 0:
+            ntt_conv_device(ctx, p)  # lane w705b: the same exact integers by transform (signal/ntt_body.mojo)
+        else:
+            _iconv_device(ctx, p)
         return
     var a = _up(ctx, p.x, p.n)
     var k = _up(ctx, p.w22, p.p1)
@@ -1243,17 +1249,20 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
 
 
 def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
-    """lane w671: filtfilt(method='gust') on the device: the signal, the coefficients and the tables P, W up once,
-    one launch (one thread per line, `gust_line`: the four passes are sequential by nature), one download."""
+    """lane w671: filtfilt(method='gust') on the device: the signal and the coefficients up once, the tables P and W made
+    here (lane w705b: signal/device/gust_device.mojo), one launch over the lines (one thread per line, `gust_line`: the
+    four passes are sequential by nature), one download."""
     var lines = p.lines()
     var order = p.nc - 1
-    var rows = p.n if p.w21 == p.n else 2 * p.w21
-    var tab_words = max(2 * order * rows, 1)
+    var tab_words = max(2 * order * gust_rows(p.n, p.w21), 1)
     var x = _up(ctx, p.x, lines * p.n)
     var b = _up(ctx, p.b, p.nc)
     var a = _up(ctx, p.a, p.nc)
-    var pt = _up(ctx, p.c, tab_words)
-    var wt = _up(ctx, p.w19, tab_words)
+    var pt = ctx.enqueue_create_buffer[DType.float32](tab_words)
+    var wt = ctx.enqueue_create_buffer[DType.float32](tab_words)
+    var hold = List[DeviceBuffer[DType.uint64]]()
+    if order > 0:  # a filter of order 0 has no state: `gust_line` reads no table word
+        gust_tables_device(ctx, p.w22, p.nc, p.n, p.w21, pt, wt, hold)
     var out_words = lines * p.n
     var y = ctx.enqueue_create_buffer[DType.float32](out_words)
     var st = ctx.enqueue_create_buffer[DType.float32](max(lines * order, 1))
@@ -1264,6 +1273,7 @@ def _gust_device(ctx: DeviceContext, p: SigProgram) raises:
         grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
     )
     transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    _ = hold^  # the tables' buffers, drained by the wait above
     _ = x^
     _ = b^
     _ = a^

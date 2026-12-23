@@ -401,7 +401,7 @@ SKIP_KINDS = {"c_pending": 1, "unrouted": 2, "no_refusal": 3,
 # one value)
 CONSTRUCT_MAX = 8
 CLASSES_LABELS = -1  # core/member_labels_types.mojo MEMBER_CLASSES_LABELS (`core_words_agree` checks it)
-ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 5, "column": 6, "stride": 7,
+ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "labels": 5, "column": 6, "stride": 7,  # (4 retired)
                 "columns": 8, "block_dim": 9, "constant": 10, "codes_as_labels": 11, "part": 12, "pending": 13,
                 "list_from": 14,
                 # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6 "list / tuple / text attributes")
@@ -417,7 +417,7 @@ ATTR_SOURCES = {"block": 0, "row": 1, "at": 2, "shape": 3, "lead": 4, "labels": 
                 # None (the copulas' nine): no block, nothing copied
                 "none": 22}
 ATTR_SOURCE_NAMES = {"block": "SCHEMA_ATTR_BLOCK", "row": "SCHEMA_ATTR_BLOCK_ROW", "at": "SCHEMA_ATTR_BLOCK_AT",
-                     "shape": "SCHEMA_ATTR_SHAPE", "lead": "SCHEMA_ATTR_BLOCK_LEAD", "labels": "SCHEMA_ATTR_LABELS",
+                     "shape": "SCHEMA_ATTR_SHAPE", "labels": "SCHEMA_ATTR_LABELS",
                      "column": "SCHEMA_ATTR_COLUMN", "stride": "SCHEMA_ATTR_STRIDE", "columns": "SCHEMA_ATTR_COLUMNS",
                      "block_dim": "SCHEMA_ATTR_BLOCK_DIM", "constant": "SCHEMA_ATTR_CONSTANT",
                      "codes_as_labels": "SCHEMA_ATTR_CODES_AS_LABELS", "part": "SCHEMA_ATTR_PART",
@@ -1018,7 +1018,7 @@ PYTHON_ANSWERS = ("self", "none",
                   # (the method's variadic array list) and out (ImportedProgram.run_torch); no other key
                   "torch")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
-                  "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
+                  "c_pending", "row", "at", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
                   # pass 3 (2.6): a list of arrays (blocks NAME, NAME+1, ...) and a text attribute's value form
                   "list", "text_codes",
@@ -1068,6 +1068,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # audit deleted-api-audit: the LAST (target) axis dropped after a fit on a vector y ("[n,t]":
                   # KernelRidge dual_coef_)
                   "rank_by_y_last",
+                  # lane w708b: a [t,d] of one row is that row, a vector, whatever y's rank (Ridge coef_, raveled by
+                  # scikit-learn for a y of shape (n, 1) too); the t axis of an [n,t,a] whose extents its shape_block
+                  # gives, dropped after a fit on a vector y (RidgeCV cv_results_)
+                  "vector_when_one_row", "rank_by_y_middle",
                   # lane parity-wiring (manifest only; tools/ops/adapter_templates/plan.py `container_of`): THE
                   # CONTAINER a language presents the read in, decided once in the plan: "tuple" | "list" | "dict"
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
@@ -1093,7 +1097,7 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
 #: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
 #: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8,
-                "rank_by_y_last": 16}
+                "rank_by_y_last": 16, "vector_when_one_row": 32, "rank_by_y_middle": 64}
 RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 #: lane parity-wiring: the containers an attribute / output may be presented in, and their element types
 CONTAINERS = ("tuple", "list", "dict",
@@ -1893,8 +1897,9 @@ def check_param(e, p, j, where, ctx):
         problem(where, "address packs an array or a list value (type array, a union with an array form, numbers, "
                        "number_list or int_list)")
     if "count_tail" in kinds and t not in ("number_list", "int_list", "numbers", "union") \
-            and not (t == "estimator" and p.get("roles") == ["spec"]):
-        # (lane M-GP R2-3: a specification's words, a GP kernel given to a kernel parameter, after its count)
+            and not (t in ("estimator", "estimator_list") and p.get("roles") == ["spec"]):
+        # (lane M-GP R2-3: a specification's words, a GP kernel given to a kernel parameter, after its count; lane
+        # w708b: a list of them, CompoundKernel's kernels: the list's count, then each one's word count and words)
         problem(where, "count_tail packs a list (number_list / int_list), or a specification's words (an estimator "
                        "of roles [\"spec\"])")
     if "words" in kinds and not (t in ("numbers", "union", "hook")
@@ -4113,7 +4118,8 @@ def check_attribute(e, a, where):
     if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
         problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
     # lane parity-wiring (wave 3): the core's presented forms and the plan's containers
-    for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows", "rank_by_y_last"):
+    for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows", "rank_by_y_last",
+                "vector_when_one_row", "rank_by_y_middle"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
     # (lane doors-data D2: or a FILTER axis "[b": ParticleFilter's per-filter rows, one filter presented without it, as
@@ -4123,6 +4129,11 @@ def check_attribute(e, a, where):
                    "\"[s]\" / \"[b,t]\")")
     if a.get("rank_by_y_last") and not str(a.get("shape", "")).endswith(",t]"):
         problem(w, "rank_by_y_last drops the target axis: the shape ends with t (\"[n,t]\")")
+    if a.get("vector_when_one_row") and not (str(a.get("shape", "")).startswith("[t,")
+                                             and str(a.get("shape", "")).count(",") == 1):
+        problem(w, "vector_when_one_row makes the one row of a \"[t,d]\" a vector: the shape is t and one more extent")
+    if a.get("rank_by_y_middle") and (a.get("shape") != "[n,t,a]" or "shape_block" not in a):
+        problem(w, "rank_by_y_middle drops the target axis of an \"[n,t,a]\" whose shape_block gives its extents")
     if "none_unless_word" in a:
         # (round 2: a list of up to two conditions, OR-ed: StandardScaler mean_)
         conds = a["none_unless_word"] if isinstance(a["none_unless_word"], list) else [a["none_unless_word"]]
@@ -4208,12 +4219,12 @@ def check_attribute(e, a, where):
             problem(w, "compose is {\"class\": <Python class>, \"fields\": {name: attribute}, \"params\": {name: param}}")
     if "repeat_rows_of" in a and ("block" not in a or "at" not in a):
         problem(w, "repeat_rows_of goes with block and at (element at of the block, once per row of that block)")
-    modifiers = [k for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim", "part",
+    modifiers = [k for k in ("row", "at", "column", "columns", "stride", "block_dim", "part",
                              "codes_as_labels", "list_from", "list", "text_codes") if k in a]
     if modifiers and "block" not in a:
         problem(w, "%s modify a block attribute" % modifiers)
     if len(modifiers) > 1:
-        problem(w, "one of row / at / lead / column / columns / stride / block_dim / part / codes_as_labels / "
+        problem(w, "one of row / at / column / columns / stride / block_dim / part / codes_as_labels / "
                    "list_from / list / text_codes, not %s" % modifiers)
     if "c_pending" in a:
         check_text(a["c_pending"], w + " c_pending", e)
@@ -5183,7 +5194,7 @@ def attribute_words(a, abi):
         # W1C-CORE (decision (d)): a NEW state handle made from the export block's spec words (word 0 the member kind),
         # a list of them with "list" (SCHEMA_ATTR_STATE; read through mojolearn_estimator_result, a handle field)
         if a["state"] is not True or dtype_name != "I64" or any(k in a for k in (
-                "row", "at", "lead", "column", "columns", "stride", "block_dim", "part", "codes_as_labels",
+                "row", "at", "column", "columns", "stride", "block_dim", "part", "codes_as_labels",
                 "list_from", "as", "text_codes")):
             raise SchemaError("state takes true, on an I64 attribute of a whole block (a list of them with \"list\")")
         if "list" in a:
@@ -5218,7 +5229,7 @@ def attribute_words(a, abi):
     if dtype_name == "text":
         # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.6; lane R1 D12 SCHEMA_ATTR_TEXT_CODES): a whole block of codes, value k
         # printed as text_codes[code] (SchemaAttribute.texts), dtype SCHEMA_DTYPE_TEXT
-        if "block" not in a or any(k in a for k in ("row", "at", "lead", "column", "columns", "stride", "block_dim",
+        if "block" not in a or any(k in a for k in ("row", "at", "column", "columns", "stride", "block_dim",
                                                     "part", "codes_as_labels", "list_from", "list", "as")):
             raise SchemaError("dtype \"text\" is a constant_text's, a c_pending attribute's or a whole block's of "
                               "codes (\"text_codes\")")
@@ -5267,10 +5278,6 @@ def attribute_words(a, abi):
         return ATTR_SOURCES["row"], block, int(a["row"]), rank, dt(), extra
     if "at" in a:
         return ATTR_SOURCES["at"], block, int(a["at"]), rank, dt(), extra
-    if "lead" in a:
-        if rank != 1:
-            raise SchemaError("a \"lead\" attribute is a vector (one element per target)")
-        return ATTR_SOURCES["lead"], block, int(a["lead"]), rank, dt(), extra
     if "column" in a:
         if not _is_int(a["column"]):
             raise SchemaError("column is a column index")
@@ -9148,6 +9155,10 @@ def manifest_estimators(estimators, internal=False):
                 # typed adapter gives such a scalar its optional type (adapter_templates/plan.py `optional_number`), and
                 # no adapter reads such an array through the dense read, which has no None
                 attr["nullable"] = True
+            if a.get("vector_when_one_row") or ("shape_block" in a and "t" in str(a.get("shape")).strip("[]").split(",")):
+                # lane w708b: the fit's target count (and its settings) decide the attribute's rank: manifest only, so a
+                # verify test judges no static shape of it (its own expect_attributes do)
+                attr["shape_by_targets"] = True
             if "refuse_unless_zero" in a:
                 attr["refuse_unless_zero"] = True  # (2026-12-15) refused unless a word is 0: its presence is the state's
             # (lane thin7-core: "item_shapes_from" is the core's now, SchemaAttribute.item_shapes_at: no manifest word)

@@ -2845,14 +2845,16 @@ def frozen_rs(module, fs, ind, names):
     then `d.cdf(&x).call()`. `frozen(..)` takes the function forms' required arguments after their first (a shape
     parameter: `t::frozen(&df)`), its setters are theirs (the same names, types and statements, into the held
     arguments: runtime `Held`), and each method `cdf(&self, x)` is the function's builder `cdf(x, ..)` with the held
-    arguments applied: the same call, so the same answer, bit for bit. Nothing is checked or computed here."""
+    arguments applied: the same call, so the same answer, bit for bit. Nothing is checked or computed here. Lane w705b:
+    a method takes its function's own required arguments (none: `d.mean().call()`); its own optional ones are the
+    builder's setters (`d.rvs().size(3).random_state(0).call()`)."""
+    holds = plan.frozen_modules(fs)[module][0]
     first = FORMS["functions"][fs[0]["path"]]
-    own = fs[0]["signature"][0]["name"]
-    required = [r for r in first["required"] if r[2] != own]
+    required = [r for r in first["required"] if r[2] in holds]
     for f in fs:
         rec = FORMS["functions"][f["path"]]
-        if [r[2] for r in rec["required"]] != [own_name(f)] + [r[2] for r in required] \
-                or set(rec["setters"]) != set(first["setters"]):
+        if [r[2] for r in rec["required"]] != [s["name"] for s in plan.frozen_own(f)[0]] + [r[2] for r in required] \
+                or {n for n in rec["setters"] if n in holds} != {n for n in first["setters"] if n in holds}:
             raise TemplateError("%s: its functions do not take the same held arguments" % module)
     ctor = names.take("frozen", "the frozen form of %s" % module)
     typ = names.take("Frozen", "the frozen type of %s" % module)
@@ -2872,7 +2874,7 @@ def frozen_rs(module, fs, ind, names):
             "%s%s { %s }" % (pad, typ, ", ".join(["%s: %s.into()" % (fd, arg) for fd, arg in fields]
                                                  + ["held: Held::default()"])),
             "%s}" % ind, "", "%simpl<'a> %s<'a> {" % (ind, typ)]
-    for core in first["setters"]:
+    for core in [n for n in first["setters"] if n in holds]:
         arg, ty, stmt, text = first["setters"][core]
         if not (stmt.startswith("call.array(") or stmt.startswith("call.value(")):
             raise TemplateError("%s: the setter %s is no single array or value (%s)" % (module, core, stmt))
@@ -2884,21 +2886,17 @@ def frozen_rs(module, fs, ind, names):
                 "%s}" % pad, ""]
     for f in fs:
         rec = FORMS["functions"][f["path"]]
-        mine = rec["required"][0]
+        mine = [r for r in rec["required"] if r[2] not in holds]
         out += doc("[`%s`] (`%s`) with the held arguments: run it with `.call()`." % (rec["ident"], f["path"]), pad)
-        out += ["%spub fn %s(&self, %s: %s) -> %s<'a> {" % (pad, rec["ident"], mine[0], mine[1], rec["struct"]),
+        out += ["%spub fn %s(%s) -> %s<'a> {" % (pad, rec["ident"], ", ".join(
+                    ["&self"] + ["%s: %s" % (r[0], r[1]) for r in mine]), rec["struct"]),
                 "%s    let mut builder = %s(%s);" % (pad, rec["ident"], ", ".join(
-                    [mine[0]] + ["self.%s" % fd for fd, _ in fields])),
+                    [r[0] for r in mine] + ["self.%s" % fd for fd, _ in fields])),
                 "%s    self.held.apply(&mut builder.call);" % pad,
                 "%s    builder" % pad,
                 "%s}" % pad, ""]
     out += ["%s}" % ind, ""]
     return out
-
-
-def own_name(f):
-    """A function's own first argument's core name (its signature's first)."""
-    return f["signature"][0]["name"]
 
 
 def functions_text(plans):
@@ -3766,25 +3764,30 @@ def _xl_states_rs(plans):
                 cross_language.GAPS.append((c["case"], "the Rust adapter writes no import_model or ImportedProgram "
                                                        "run"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             src = c["source"]
-            out += ["    {", "        run += 1;",
-                    "        let x = vec![%sf32; %d];" % (repr(float(c["fill"])), count),
-                    "        let answered = (|| -> mojolearn::Result<Outputs> {",
+            out += ["    {", "        run += 1;"]
+            # (lane w705b) every input of the model, by its name
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                out.append("        let x%d = vec![%sf32; %d];" % (j, repr(float(c["fill"])),
+                                                                  cross_language.input_count(shape))
+                           if data is None else
+                           "        let x%d: [%s; %d] = [%s];" % (j, RS_ELEM[dtype], len(data),
+                                                                 ", ".join(_rs_number(v, dtype) for v in data)))
+            out += ["        let answered = (|| -> mojolearn::Result<Outputs> {",
                     "            let program = %s?;" % fn("import_model", {"source": (rust_str(src),
                                                                                 "Value::Text(%s.to_owned())" % rust_str(src))}),
-                    "            program.run(&[(%s, ArrayRef::new(&x, &[%s])?)], &Options::new())" % (
-                        rust_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "            program.run(&[%s], &Options::new())" % ", ".join(
+                        "(%s, ArrayRef::new(&x%d, &[%s])?)" % (rust_str(i[0]), j, ", ".join(str(s) for s in i[2]))
+                        for j, i in enumerate(c["inputs"])),
                     "        })();",
                     "        match answered {",
-                    "            Ok(o) => match o.list(%s).and_then(|items| items.first()) {" % rust_str(c["list"]),
+                    "            Ok(o) => match o.list(%s).and_then(|items| items.get(%d)) {" % (rust_str(c["list"]),
+                                                                                              c["index"]),
                     "                Some(FunctionOutput::Array(a)) => match nd_ref(a) {",
                     "                    Ok(r) => digest(%s, %s, r)," % (rust_str(c["case"]), rust_str(c["output"])),
                     "                    Err(t) => refused(%s, %s, &t)," % (rust_str(c["case"]), rust_str(c["output"])),
                     "                },",
-                    "                other => refused(%s, %s, &format!(\"the run's first output is {other:?}\"))," % (
+                    "                other => refused(%s, %s, &format!(\"the run's output is {other:?}\"))," % (
                         rust_str(c["case"]), rust_str(c["output"])),
                     "            },",
                     "            Err(e) => refused(%s, %s, e.text())," % (rust_str(c["case"]), rust_str(c["output"])),

@@ -11,6 +11,7 @@ from gaussian_process.gp_native_api import (
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
+    GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -28,6 +29,9 @@ from gaussian_process.host.gp_host_fit_entries import (
     _gpr_predict_cov_run, _gpr_sample_y_run, gp_theta_params_list,
 )
 from gaussian_process.gp_grad_items import gp_free_count
+from gaussian_process.gpc_grad_items import gpc_likelihood_out  # lane w708
+from gaussian_process.host.gpc_grad_oracle import gpc_host_likelihood  # lane w708
+from gaussian_process.host.sample_y_oracle import gpr_host_prior_cov, gpr_host_prior_sample, gpr_host_prior_std
 from gaussian_process.host.gp_host_fit_entries import _cholesky_factor_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned, chol_host_solve
 
@@ -52,7 +56,7 @@ struct GPHostKernels(GPNativeKernels):
 
     @staticmethod
     def capabilities() raises -> Int:
-        return GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA
+        return GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA | GP_CAP_PRIOR | GP_CAP_LAPLACE
 
     @staticmethod
     def lease_open() raises -> Int:
@@ -85,9 +89,9 @@ struct GPHostKernels(GPNativeKernels):
         )
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_fit_run(x, y, spec, n_train, n_features, alpha, lp, dp, sp)
+        info = _gpr_fit_run(x, y, spec, n_train, n_features, alpha, lp, dp, sp, r.outputs)
         _ = x^
         _ = y^
         _ = spec^
@@ -113,12 +117,12 @@ struct GPHostKernels(GPNativeKernels):
         _host_x(r.training, "X_train_")
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         _host_x(r.source, "X")
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         _gpr_predict_cov_run(
             xt, l, dual, n_train, n_features, spec, info, x_star, n_star,
-            mp, cp, unnorm, y_std, y_mean,
+            mp, cp, unnorm, y_std, y_mean, r.outputs, r.scales,
         )
         _ = xt^
         _ = l^
@@ -153,12 +157,12 @@ struct GPHostKernels(GPNativeKernels):
         _host_x(r.training, "X_train_")
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         _host_x(r.source, "X")
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         _gpr_sample_y_run(
             xt, l, dual, n_train, n_features, spec, info, x_star, n_star,
-            n_samples, seed, yp, unnorm, y_std, y_mean,
+            n_samples, seed, yp, unnorm, y_std, y_mean, r.outputs, r.scales,
         )
         _ = xt^
         _ = l^
@@ -183,9 +187,9 @@ struct GPHostKernels(GPNativeKernels):
         var sp = f64_ptr(r.scalars)
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_lml_grad_run(x, n_train, n_features, y, spec, free, alpha, gp, sp)
+        info = _gpr_lml_grad_run(x, n_train, n_features, y, spec, free, alpha, gp, sp, r.outputs)
         _ = x^
         _ = y^
         _ = free^
@@ -214,11 +218,11 @@ struct GPHostKernels(GPNativeKernels):
         var rp = f64_ptr(r.runs)
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var best = 0
         best = _gpr_host_optimize(
             x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts,
-            seed_lo, seed_hi, tp, vp, rp,
+            seed_lo, seed_hi, tp, vp, rp, r.outputs,
         )
         _ = x^
         _ = y^
@@ -294,6 +298,42 @@ struct GPHostKernels(GPNativeKernels):
         if r.count > 0:
             unsafe_memcpy(dest=f64_ptr(r.dst), src=result.unsafe_ptr(), count=r.count)
         return r.count
+
+    # lane w708: the regressor before a fit and the classifier's likelihood of a kernel, the device provider's words
+    @staticmethod
+    def gpr_prior(r: GPRPriorRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpr_prior"))
+        if r.what == GP_PRIOR_STD:
+            var value = gpr_host_prior_std(spec, r.features)
+            var std = f32_ptr(r.dst)
+            for i in range(r.rows * r.targets):  # small-loop(one constant: a store per word, no arithmetic)
+                std.unsafe_store(i, value)
+            return 0
+        _host_x(r.source, "X")
+        var x = read_f32(r.source, max(0, r.rows * r.features))
+        var values: List[Float32]
+        if r.what == GP_PRIOR_COVARIANCE:
+            values = gpr_host_prior_cov(spec, x, r.rows, r.features, r.targets)
+        else:
+            var seed = (UInt64(r.seed_high) << 32) | UInt64(r.seed_low)
+            values = gpr_host_prior_sample(spec, x, r.rows, r.features, r.targets, r.samples, seed)
+        unsafe_memcpy(dest=f32_ptr(r.dst), src=values.unsafe_ptr(), count=len(values))
+        _ = len(values)
+        return 0
+
+    @staticmethod
+    def gpc_likelihood(r: GPCLikelihoodRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpc_likelihood"))
+        var free = read_i32(r.free_flags, max(0, r.kernel.nodes))
+        _host_x(r.source, "X")
+        var x = read_f32(r.source, max(0, r.rows * r.features))
+        var y = read_f32(r.targets, max(0, r.rows * r.members))
+        var answer = gpc_host_likelihood(x, r.rows, r.features, y, r.members, spec, free, r.max_iterations,
+            r.want_gradient, r.modes, r.resume)
+        gpc_likelihood_out(answer, r.likelihoods, r.gradient)
+        return 0
 
     # lane typed-core-L8 wave 4f: the Cholesky door's three entries, the bodies of
     # bindings/_mojolearn_gp_host.mojo's former `cholesky_factor_binding` / `cholesky_solve_binding` /

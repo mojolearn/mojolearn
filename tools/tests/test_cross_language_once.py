@@ -332,13 +332,15 @@ def test_a_case_with_other_parts_or_not_printed_fails():
 
 
 def test_the_state_cases_are_required_from_every_language():
-    """Audit w651a: the verdict's case list holds the two state cases (case_names reads the state kind), so a language
-    that prints no line of one, or fewer parts of the h5ad round trip, FAILS naming it; all ten printing both PASSES."""
+    """Audit w651a: the verdict's case list holds the state cases (case_names reads the state kind), so a language
+    that prints no line of one, or fewer parts of the h5ad round trip, FAILS naming it; all ten printing all PASSES."""
     names = xv.case_names(CASES)
-    state = ["state_h5ad_round_trip", "state_import_model"]
+    # (lane w705b: the three packaged ONNX models, BERT-Tiny the Hugging Face checkpoint)
+    state = ["state_h5ad_round_trip", "state_import_model", "state_import_mobilenet", "state_import_bert"]
     assert all(n in names for n in state)
     digests = {"state_h5ad_round_trip/X": D1, "state_h5ad_round_trip/obsm.X_pca": D2,
-               "state_h5ad_round_trip/layers.counts": D1, "state_import_model/Plus214_Output_0": D2}
+               "state_h5ad_round_trip/layers.counts": D1, "state_import_model/Plus214_Output_0": D2,
+               "state_import_mobilenet/addmm_1": D1, "state_import_bert/pooler_output": D2}
     cols = [_column("cpu", digests)]
     assert xv.verdict(cols, ["cpu"], state, "c" * 40, "s" * 64)["status"] == xv.PASS
     del cols[0]["languages"]["mojo"]["digests"]["state_import_model/Plus214_Output_0"]

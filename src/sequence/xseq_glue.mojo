@@ -14,14 +14,14 @@ Python entries did. No kernel, fold order or route changed.
 """
 from sequence.exec_trait import Exec
 from sequence.ops_impl import (
-    theta_impl, theta_forecast_impl, croston_impl, croston_forecast_impl, ets_impl, garch_impl,
+    theta_impl, theta_forecast_impl, croston_impl, croston_forecast_impl, ets_impl, ets_forecast_impl, garch_impl,
     prophet_fit_impl, prophet_predict_impl, prophet_predict_days_impl, var_fit_impl, var_forecast_impl, stl_impl,
 )
 from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_features
 from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
-    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE,
+    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE, XS_ETS_FORECAST,
 )
 from sequence.garch_sim_impl import garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
 
@@ -88,4 +88,6 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return stl_impl(ex, addrs, ip)
     if op == XS_GARCH_SIMULATE:
         return garch_sim_impl(ex, addrs, ip)
+    if op == XS_ETS_FORECAST:
+        return ets_forecast_impl(ex, addrs, ip)
     raise Error("x_sequence glue: unknown operation " + String(op))

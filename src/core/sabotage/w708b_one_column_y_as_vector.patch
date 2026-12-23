@@ -1,0 +1,21 @@
+diff --git a/core/member_schema_run.mojo b/core/member_schema_run.mojo
+--- a/core/member_schema_run.mojo
++++ b/core/member_schema_run.mojo
+@@ -754,7 +754,7 @@
+         # one export of a few float64 words, checked against the read's element count. Once per shape read
+         var full = _shape_of_block(plan, state, e, which, read.rows * read.cols)
+         var bits = e.attributes[which].present_bits
+-        if not record.y_matrix and (bits & (SCHEMA_PRESENT_RANK_BY_Y | SCHEMA_PRESENT_RANK_BY_Y_MIDDLE)) != 0:
++        if (bits & (SCHEMA_PRESENT_RANK_BY_Y | SCHEMA_PRESENT_RANK_BY_Y_MIDDLE)) != 0:  # SABOTAGE w708b-one-column-y-as-vector: y's rank is not read
+             # lane w708b: the block states the shape of a y given as a matrix, whose target axis a vector y drops
+             # (RidgeCV: intercept_ and best_score_ [1] a scalar, cv_results_ [n, 1, A] is [n, A])
+             if (bits & SCHEMA_PRESENT_RANK_BY_Y) != 0 and full[0] == 1 and full[1] == 1:
+@@ -762,7 +762,7 @@
+             elif (bits & SCHEMA_PRESENT_RANK_BY_Y_MIDDLE) != 0 and full[0] == 3 and full[2] == 1:
+                 full = [2, full[1], full[3]]
+         return full^
+-    if (e.attributes[which].present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) != 0 and read.rows == 1:
++    if (e.attributes[which].present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) != 0 and read.rows == 0:  # SABOTAGE w708b-one-column-y-as-vector: one target's coefficients keep their row
+         var row: List[Int] = [1, read.cols, 0, 0]  # lane w708b: one target's coefficients are a vector
+         return row^
+     var rank = schema_attribute_rank(record, e.attributes[which])

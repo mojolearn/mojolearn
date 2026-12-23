@@ -44,13 +44,11 @@ channels x times) is the fixture as rows x 1 x cols, handed as each language's o
 trailing axis of one, so the inner axis is the one of size one). Each function is called with its first succeeding
 conformance case that is plain, every value (a required one too) passed by its name in the language's generated form;
 the seeded Monte Carlo case draws from the core's random stream (sigma 0.5). The families with no case, and why, are
-the case file's `family` lines. Not covered as a case, though the paper's "Portable inference across vendors" names
-them: import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are
-in every language's package (the native archive's `models/`), and `models.verify_catalog_entry(name, inputs=...)`
-with no source reads the entry's packaged file by its catalog name; neither it nor `import_model` has the case's form
-(a list of check arrays of rank 4 in, a JSON report holding the run's time out, or a program state to run in a second
-call). The report's `match` says whether the output digest is the catalog's recorded one, which the core decides in
-every language alike.
+the case file's `family` lines. States a function returns: the h5ad round trip, and the three ONNX models every
+language's package holds (the native archive's `models/`), each imported by its file name (`import_model`), its program
+run once on its list of inputs and one output digested: MNIST-12, MobileNet V3 Small (one 1 x 3 x 224 x 224 input) and
+BERT-Tiny, a Hugging Face checkpoint exported to ONNX (token ids and an attention mask in, two outputs, the pooled one
+digested). These are the neural network imports the paper's "Portable inference across vendors" names.
 
 ### What each language prints
 

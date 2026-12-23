@@ -1,0 +1,14 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -3547,8 +3547,8 @@
+     # coefficients (scikit-learn's n_features + 1 with an intercept, else n_features), from the kept thetas (class k at
+     # k (d + 1), its intercept last); one O(folds Cs K' d) copy per fit. use_legacy_attributes=False (lane w708): the
+     # classes inside each fold and C instead, scikit-learn's (n_folds, n_l1_ratios 1, n_cs, K', n_dof)
+-    var row_step = 1 if legacy else kp
+-    var table_step = folds * nc if legacy else 1
++    var row_step = 1  # SABOTAGE w708-logcv-new-layout-order: the legacy order under the new layout's extents
++    var table_step = folds * nc
+     var dof = d + (1 if p[1] != 0.0 else 0)
+     var base_paths = kp * d + kp + 2 + folds * nc
+     slot[].paths = List[Float32](length=kp * folds * nc * dof, fill=0.0)

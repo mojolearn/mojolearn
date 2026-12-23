@@ -51,7 +51,16 @@ tree's weights, the CTC recursion's transitions).
 THE KDE ROW KERNELS keep their own loops and fold orders (kde/impl/neighbors/kernel_density.mojo: the chunked, tiled
 and fused forms reproduce `kde_lse_serial_sum_kernel`'s serial ascending order, which their DEVIATION 2625 notes
 define; changing that order is the KDE family's own A/B, not this body's): they call `lse_exp` for every term and
-`lse_finish` for the result, so the term and the finish are this body's words.
+`lse_finish` for the result, so the term and the finish are this body's words. So does cuML's multinomial loss kernel
+(glm/impl/qn/glm_softmax.mojo: serial ascending, its gradient exp(eta - lse), a fused loss and gradient per row).
+
+THE LANGUAGE-MODEL ROWS KEEP THEIR OWN MATH (AGENTS.md "One body per operation", the fused-kernel exception): the
+chunked heads (training/chunked_lm_head_v2.mojo and its host twin, chunked_lm_head_panel_math.mojo) carry one row's
+maximum and denominator across vocabulary panels (leaves of LMHEAD_GP_LEAF ids under a balanced tree, one device
+thread a leaf: the profile that won its A/B, 33,017 -> 284.5 ms), and keep the target's shifted logit from the same
+pass; the host's vector rows (training/loss_host_rows.mojo, byte_lm_host_kernels.mojo) compute the exponentials a
+lane at a time and fold the denominator as the pinned GEMM's leaf-and-tree chain over the vocabulary, the order of
+the loss contract their device rows make. The checks of training/checks/ compare each pair of columns word for word.
 
 `@always_inline` bodies only: no launch, no allocation, no state, so they inline into every caller on every column. A
 second binary that compiles this file holds nothing.
@@ -475,6 +484,35 @@ def lse_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
     var total = lse_line_park_sum(x, y, base, stride, n, ftz(m))
     for k in range(n):
         y.unsafe_store(base + k * stride, lse_div(lse_load(y, base, stride, k), total))
+
+
+@always_inline
+def lse_softmax_gathered[xo: MutOrigin, yo: MutOrigin, io: MutOrigin, //](
+    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], idx: MutPointer[Int32, io], first: Int, n: Int,
+    width: Int, off: Int,
+):
+    """`lse_softmax_from_max` (its maximum, its terms, the fold32 order, its division) of a line whose element k is the
+    word at idx[first + k] * width + off, in x and in y alike: a graph row's edges, head `off` of `width`. n >= 1; the
+    positions are distinct; y and x are different arrays."""
+    var m = ftz(x.unsafe_load(Int(idx.unsafe_load(first)) * width + off))
+    for k in range(1, n):  # the first maximum, as `lse_line_argmax` takes it
+        var v = ftz(x.unsafe_load(Int(idx.unsafe_load(first + k)) * width + off))
+        if v > m:
+            m = v
+    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var live = min(LSE_SLOTS, n)
+    for k in range(n):
+        var at = Int(idx.unsafe_load(first + k)) * width + off
+        var e = lse_exp(ftz(x.unsafe_load(at)), m)
+        if k < LSE_SLOTS:  # each slot's first term
+            s[k] = e
+        else:
+            s[k % LSE_SLOTS] = ftz(s[k % LSE_SLOTS] + e)
+        y.unsafe_store(at, e)
+    var total = lse_tree(s, live)
+    for k in range(n):
+        var at = Int(idx.unsafe_load(first + k)) * width + off
+        y.unsafe_store(at, lse_div(ftz(y.unsafe_load(at)), total))
 
 
 @always_inline

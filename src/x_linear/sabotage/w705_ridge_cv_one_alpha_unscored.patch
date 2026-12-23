@@ -1,0 +1,21 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -922,7 +922,7 @@
+         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
+             alphas^, Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+         # scikit-learn's _RidgeGCV scores a single alpha too: best_score_ is its leave-one-out score, never 0
+-        plain.loo = RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE
++        plain.loo = RIDGE_LOO_KEEP if store else RIDGE_LOO_NONE  # SABOTAGE RidgeCV: one alpha is not scored
+         plain.targets = t_n
+         plain.per_target = per_target
+         xl_ridge_cv_plain_run(plain)
+@@ -3250,7 +3250,7 @@
+         # statistics once, one factor per alpha, every coded target's leave-one-out from it, the first least mean error
+         # over the samples and the targets chosen and the fit at it kept as the model (`_cls_ridge`)
+         best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False,
+-                          RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE, record, best_score)
++                          RIDGE_LOO_KEEP if store else RIDGE_LOO_NONE, record, best_score)  # SABOTAGE RidgeClassifierCV
+         slot[].scalars = [alphas[best], best_score]
+         if store:
+             slot[].path = record^  # cv_results_ (n_samples, n_targets, n_alphas), sample-major

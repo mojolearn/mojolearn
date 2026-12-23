@@ -73,7 +73,7 @@ from core.member_schema_types import (
 )
 from core.last_error import last_error_get
 from core.column_forward import (
-    column_call2, column_call3, column_call5, column_call6, column_call9, column_call10, column_call11,
+    column_call2, column_call3, column_call5, column_call6, column_call8, column_call9, column_call10, column_call11,
     column_call23, column_call27, column_call36,
 )
 
@@ -86,6 +86,7 @@ comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
 comptime VerifyC3 = def(Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC8 = def(Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC11 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
@@ -132,8 +133,10 @@ comptime VERIFY_C_PRESENT = 21  # mojolearn_estimator_present (VerifyC3)
 # (formats/single_cell_exec.mojo calls the workflow's functions, neighbors_graph, spatial_autocorr, ..., from inside a
 # unit, which compiles no function table: the id is the FRONT's answer, as every caller finds it)
 comptime VERIFY_C_FUNCTION_FIND = 22  # mojolearn_function_find (VerifyC2)
-# (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the export; the slot's name moves to V5 below)
-comptime VERIFY_C_ENTRIES = 23
+# (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the export; the slot's name moved to V5)
+# lane w708a: a fitted state's warnings as text (core/estimator_form.mojo `notices`: ridge_regression warns as Ridge does)
+comptime VERIFY_C_NOTICE = 23  # mojolearn_estimator_notice (VerifyC8)
+comptime VERIFY_C_ENTRIES = 24
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -179,15 +182,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # (the trailing V2, 2026-12-15: the table holds 21 entries; a build of 20 keeps its own slot, never this one. The
 # trailing V3, lane w657 2026-12-23: 23 entries, mojolearn_function_find added; a build of 22 keeps its V2 slot. The
 # trailing V4, audit w683a: 24 entries, mojolearn_dlpack_describe added; a build of 23 keeps its V3 slot. The trailing
-# V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V5", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V5", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V5", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V5", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V5", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V5", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V5", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V5", 1]
+# V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot. The trailing V6,
+# lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V6", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V6", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V6", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V6", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V6", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V6", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V6", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V6", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1154,6 +1158,30 @@ def verify_c_present(state: Int, name: String) raises -> Int:
         verify_c_result_free(handle)
         raise Error(verify_c_refusal())
     return handle
+
+
+# ---- a fitted state's warnings (lane w708a)
+
+
+def verify_c_notices(family: Int, state: Int, mut texts: List[String], mut categories: List[Int]) raises:
+    """The warnings C state `state`'s last fit left, through mojolearn_estimator_notice as a caller reads them (the
+    count, then each text's length, then its bytes and category), appended to `texts` and `categories`
+    (MOJOLEARN_NOTICE_CATEGORY_*). Refused in the caller's words. Once per fit whose form reports them; one call when
+    there is none."""
+    var words = List[Int64](length=3, fill=Int64(0))  # *length, *category, *count
+    var at = Int(words.unsafe_ptr())
+    var entry = _entry(VERIFY_C_NOTICE)
+    _check(column_call8(entry, family, state, -1, 0, 0, 0, 0, at + 16))
+    var count = Int(words[2])
+    for i in range(count):  # small-loop(one fit's warnings: a handful)
+        _check(column_call8(entry, family, state, i, 0, 0, at, 0, 0))
+        var n = Int(words[0])
+        var bytes = List[UInt8](length=n + 1, fill=UInt8(0))
+        _check(column_call8(entry, family, state, i, Int(bytes.unsafe_ptr()), n + 1, at, at + 8, 0))
+        texts.append(_text_of(bytes, n))
+        categories.append(Int(words[1]))
+        _ = len(bytes)  # written through its address above
+    _ = len(words)  # written through its address above
 
 
 # ---- a function's id by its path (lane w657, task L9)

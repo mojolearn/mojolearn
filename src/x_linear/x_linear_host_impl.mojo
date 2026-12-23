@@ -28,6 +28,11 @@ from x_linear.cd import ECV_IP_WORDS  # lane w612: enetcv_fit's path and coef_in
 from x_linear.dispatch import ALGO_ENETCV
 # lane w550-a3a: XL_OP_RESIDUE / XL_OP_HITS / XL_OP_CODED_XTY on the CPU column (the device kernels' bodies)
 from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_blocks, coded_xty_part, path_sum_blocks
+# lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
+from x_linear.path_sums import hits_match
+from x_metrics.common import sti as sti_word
+from x_metrics.tail import ld64, st64
+from x_metrics.wsum import WSUM_BLOCK, wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.tops import fold_parts
 from x_linear.dispatch import LINK_IDENTITY
 from x_linear.dispatch import ALGO_BAYES, ALGO_ARD
@@ -118,9 +123,9 @@ def x_linear_fit_host(
             ipl.append(Int32(0))
     if a == ALGO_RIDGE:
         # ip[4] the codes request, ip[5] RIDGE_IP_STORE (x_linear/ridge.mojo, store_cv_results): a shorter request
-        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; n_ip (read below) is unchanged;
-        # once per fit
-        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most two padding words)
+        # (Ridge's four words, RidgeClassifier's five) keeps no per-sample errors; ip[6] RIDGE_IP_PER_TARGET (lane
+        # w708): a shorter request chooses one alpha for every target; n_ip (read below) is unchanged; once per fit
+        while len(ipl) < RIDGE_IP_WORDS:  # small-loop(at most three padding words)
             ipl.append(Int32(0))
     if a == ALGO_ISOTONIC:
         # ip[4] ISO_IP_ORDERED (x_linear/isotonic.mojo, lane w550-a3a: isotonic_regression's ordered fit): a 4-word
@@ -130,8 +135,8 @@ def x_linear_fit_host(
     if a == ALGO_LOGCV:
         # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
         # caller's count, which `lcv_caller_folds` reads) is unchanged; ip[8], no final fit (lane w706, refit=False);
-        # once per fit
-        while len(ipl) < 9:  # small-loop(at most three words)
+        # ip[9], keep the iteration counts (lane w708); once per fit
+        while len(ipl) < 10:  # small-loop(at most four words)
             ipl.append(Int32(0))
     if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
         # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which
@@ -319,11 +324,42 @@ def x_linear_residue_host(x_addr: Int, wb_addr: Int, y_addr: Int, n: Int, d: Int
     return cells
 
 
+def _hits_weights_host(s: FP, truth: FP, n: Int, k: Int, strict: Int, below: Int, above: Int, sums: FP):
+    """The weighted hits of the n x k decision block `s` (x_linear/device.mojo `hits_weighted_device`'s three stages,
+    the same bodies): each row's match word (`hits_match`), the leaves' two soft binary64 sums (`wsum_leaf_at`; the
+    leaves split across the workers, each writing its own rows' match words first), then the tree fold in order. The
+    caller's block holds n + 4 `wsum_blocks(n)` words after the decision block: the match words, then the leaves'
+    slots. The matched rows' weight and the total weight (four words) into `sums`."""
+    var nb = wsum_blocks(n)
+    var m_at = n * k
+    var s_at = m_at + n
+    var labels = max(k, max(below, above) + 1)
+    var tasks = host_predict_task_count_work(nb, n)
+    var chunk = host_predict_chunk(nb, tasks)
+
+    def leaves(worker: Int) {imm chunk, imm nb, imm n, imm s, imm truth, imm k, imm strict, imm below, imm above,
+                             imm m_at, imm s_at, imm labels}:
+        for b in range(worker * chunk, min(nb, (worker + 1) * chunk)):  # this worker's leaves
+            for i in range(b * WSUM_BLOCK, min(n, (b + 1) * WSUM_BLOCK)):  # the leaf's rows
+                sti_word(s, m_at + i, hits_match(s, truth, i, k, strict, below, above))
+            wsum_leaf_at(b, s, m_at, truth, n, s, s_at, n, labels)
+
+    host_parallelize(leaves, tasks)
+    var stride = 1
+    while stride < nb:  # driver-loop: over the levels of the leaves' tree fold (n / 256 additions in all)
+        for t in range(wsum_fold_units(nb, stride)):  # small-loop(the level's slots)
+            wsum_fold_at(t, s, s_at, stride, nb)
+        stride *= 2
+    st64(sums, 0, ld64(s, s_at))
+    st64(sums, 2, ld64(s, s_at + 2))
+
+
 def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: Int, k: Int, strict: Int, below: Int,
-                       above: Int) raises -> Int:
+                       above: Int, sums_addr: Int = 0) raises -> Int:
     """XL_OP_HITS on the CPU column: the n x k decision block (`decision_one`, rows split across the workers), then
     each HITS_BLOCK block's count of rows whose code equals the truth code (`hits_part`), the counts added. Returns
-    the count (an integer: no order moves it)."""
+    the count (an integer: no order moves it). `sums_addr` (lane w708b; 0: none): the weighted form
+    (`_hits_weights_host`), `truth` then [codes n | weights n]; returns n."""
     if n < 0 or d < 0 or k <= 0:
         raise Error("x_linear hits: n >= 0, d >= 0 and k > 0 required")
     if n == 0:
@@ -331,7 +367,7 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
     var x = _fp(x_addr)
     var wb = _fp(wb_addr)
     var truth = IP(unsafe_from_address=truth_addr)
-    var block = List[Float32](length=n * k, fill=Float32(0))
+    var block = List[Float32](length=n * k + (n + 4 * wsum_blocks(n) if sums_addr != 0 else 0), fill=Float32(0))
     var s = FP(unsafe_from_address=Int(block.unsafe_ptr()))
     var tasks = host_predict_task_count_work(n, n * k * max(d, 1))
     var chunk = host_predict_chunk(n, tasks)
@@ -341,6 +377,10 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
             s.unsafe_store(t, decision_one(x, t // k, d, wb, t % k, LINK_IDENTITY))
 
     host_parallelize(scores, tasks)
+    if sums_addr != 0:
+        _hits_weights_host(s, _fp(truth_addr), n, k, strict, below, above, _fp(sums_addr))
+        _ = block^
+        return n
     var nb = hits_blocks(n)
     var counts = List[Int](length=nb, fill=0)
     var cp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
@@ -479,6 +519,27 @@ def x_linear_decision_huber_out_host(
         host_parallelize(_rows, t)
     _ = p^
     _ = u64^
+    return n
+
+
+def x_linear_block_codes_host(s_addr: Int, n: Int, k: Int, strict: Int, below: Int, above: Int,
+                              out_addr: Int) raises -> Int:
+    """XL_OP_BLOCK_CODES on the CPU column (lane w708c): each row's code of the n x k decision block at `s_addr`
+    (`decision_code_row`, the device kernel's body), the rows split across the workers. Returns n."""
+    if n < 0 or k <= 0:
+        raise Error("x_linear block codes: n >= 0 and k > 0 required")
+    if n == 0:
+        return 0
+    var s = _fp(s_addr)
+    var codes = IP(unsafe_from_address=out_addr)
+    var tasks = host_predict_task_count_work(n, n * k)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows(worker: Int) {imm chunk, imm n, imm s, imm codes, imm k, imm strict, imm below, imm above}:
+        for i in range(worker * chunk, min(n, (worker + 1) * chunk)):  # this worker's rows
+            codes.unsafe_store(i, decision_code_row(s, i, k, strict, below, above))
+
+    host_parallelize(rows, tasks)
     return n
 
 

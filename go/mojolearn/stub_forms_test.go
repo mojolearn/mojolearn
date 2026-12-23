@@ -749,6 +749,41 @@ func TestStubFormsADLPackTensorGoesAsItself(t *testing.T) {
 	}
 }
 
+// TestStubFormsAFrozenDistributionMakesItsFunctionFormsCall (lane w705b): a frozen distribution's method makes exactly
+// the call of its function form with the held arrays and options (the same record, stub.last, which keeps a schema
+// function's call too), so its answer is that call's, bit for bit: a method of an own array, of none, of optional
+// arrays and of options.
+func TestStubFormsAFrozenDistributionMakesItsFunctionFormsCall(t *testing.T) {
+	x, loc, scale := Vector([]float64{0, 1, 2}), Vector([]float64{1}), Vector([]float64{2})
+	lb, confidence := Vector([]float64{0}), Vector([]float64{0.9})
+	size, seed := With("size", Int(3)), With("random_state", Int(7))
+	d := StatsNorm(loc, scale)
+	for _, c := range []struct {
+		name           string
+		plain, through func() (Outputs, error)
+	}{
+		{"cdf", func() (Outputs, error) { return StatsNormCdf(x, loc, scale) }, func() (Outputs, error) { return d.Cdf(x) }},
+		{"mean", func() (Outputs, error) { return StatsNormMean(loc, scale) }, func() (Outputs, error) { return d.Mean() }},
+		{"interval", func() (Outputs, error) { return StatsNormInterval(confidence, loc, scale) },
+			func() (Outputs, error) { return d.Interval(confidence) }},
+		{"expect", func() (Outputs, error) { return StatsNormExpect(loc, scale, lb, nil) },
+			func() (Outputs, error) { return d.Expect(lb, nil) }},
+		{"rvs", func() (Outputs, error) { return StatsNormRvs(loc, scale, size, seed) },
+			func() (Outputs, error) { return d.Rvs(size, seed) }},
+	} {
+		if _, err := c.plain(); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		want := stubLast(t)
+		if _, err := c.through(); err != nil {
+			t.Fatalf("the frozen %s: %v", c.name, err)
+		}
+		if got := stubLast(t); got != want || !strings.HasPrefix(want, "function stats.norm."+c.name+"\n") {
+			t.Errorf("the frozen %s made the call\n%s\nits function form\n%s", c.name, got, want)
+		}
+	}
+}
+
 // stubLast is the stub's record of the last estimator call (stub.last).
 func stubLast(t *testing.T) string {
 	t.Helper()

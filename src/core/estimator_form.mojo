@@ -25,6 +25,7 @@ x_prep/prep_fn_entry.mojo `_form` (the preprocessing function forms, lane w520-s
   .attribute(name, field, fields)              fitted attribute `name` as presented, appended under the name `field`
   .call(operation, x, field, fields)           one call of a rows method (transform) on the fitted state, its first
                                                output appended under the name `field`
+  .notices(texts, categories)                  the warnings the fit left, as the class's caller reads them (lane w708a)
 
 Imports: the slot's wrappers (core/verify_c.mojo: the slot, the named values' C form, column calls), the member ABI's
 words and the result store: nothing of the host door, the schema reader or a family.
@@ -38,7 +39,7 @@ from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray, result_at
 from core.verify_c import (
-    verify_c_new, verify_c_fit, verify_c_call, verify_c_present, verify_c_free, verify_c_result_free,
+    verify_c_new, verify_c_fit, verify_c_call, verify_c_present, verify_c_free, verify_c_result_free, verify_c_notices,
 )
 
 
@@ -105,6 +106,11 @@ struct EstimatorForm(Movable):
     def attribute(self, name: String, field: String, mut fields: List[ResultArray]) raises:
         """Fitted attribute `name` as presented (a scalar, a vector, a matrix, None), appended under `field`."""
         _take_fields(verify_c_present(self.state, name), name, field, fields)
+
+    def notices(self, mut texts: List[String], mut categories: List[Int]) raises:
+        """The warnings the fit left (the class's own), appended: a form whose class warns hands them to its RESULT
+        (core/result_array.mojo `result_notices_append`)."""
+        verify_c_notices(self.family, self.state, texts, categories)
 
     def call(mut self, operation: Int, x: MemberMatrix, field: String, mut fields: List[ResultArray]) raises:
         """One call of a rows method (MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT) on the fitted state over X (float32): its

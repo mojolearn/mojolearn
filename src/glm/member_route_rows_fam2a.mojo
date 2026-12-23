@@ -83,7 +83,9 @@ from metrics.metrics_entry_table import MR_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_metrics_program_host, seam_metrics_program_device, seam_metrics_r2_host, seam_metrics_r2_device,
+    seam_metrics_cluster_host, seam_metrics_cluster_device,
 )
+from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 # Logistic: LogisticRegression, QNRegressor
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
@@ -141,7 +143,8 @@ def logistic_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, mult
 
 @always_inline
 def xlinear_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, r2: NativeDescriptorCall,
-                      helpers: NativeDescriptorCall) -> DeviceRoute:
+                      helpers: NativeDescriptorCall, program: NativeDescriptorCall,
+                      cluster: NativeDescriptorCall) -> DeviceRoute:
     """The XLinear and Sgd members: the x_linear operations entry (`entry`), the metrics R^2 entry (`fifth`) and the
     base helper table (`fourth`: the split path's fold ids and row gathers, x_linear/door_run.mojo XlRidgeCvRequest
     `helpers`). Lane fix-verify (round 1: identity.doors.ridgecv-splitter refused "MEMBER_SPLITS_GIVEN needs ... the
@@ -154,6 +157,12 @@ def xlinear_route_row(mode: Int, vendor: Int, entry: NativeDescriptorCall, r2: N
     route.entry = EntryRef(entry, entry_ref_word(mode, vendor, XL_OPERATION_COUNT))
     route.fourth = EntryRef(helpers, entry_ref_word(mode, vendor, BH_OP_COUNT))
     route.has_fourth = True
+    # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a, x_linear/ridge_scoring.mojo): the x_metrics program
+    # entry and the clustering scorers' entry
+    route.third = EntryRef(program, entry_ref_word(mode, vendor, MP_OPERATION_COUNT))
+    route.has_third = True
+    route.second = EntryRef(cluster, entry_ref_word(mode, vendor, CLUSTER_OPERATION_COUNT))
+    route.has_second = True
     _score_slot(route, r2, MR_OP_COUNT)
     return route^
 
@@ -223,7 +232,8 @@ def fam2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = logistic_route_row(m, v, qn_host_native_v1, QnHostKernels.multiclass(),
                 seam_metrics_program_host())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
-            route = xlinear_route_row(m, v, x_linear_ops_host_v1, seam_metrics_r2_host(), base_helpers_host_v1)
+            route = xlinear_route_row(m, v, x_linear_ops_host_v1, seam_metrics_r2_host(), base_helpers_host_v1,
+                seam_metrics_program_host(), seam_metrics_cluster_host())
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_host_v1, seam_metrics_program_host())
         else:
@@ -234,7 +244,8 @@ def fam2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route = logistic_route_row(m, v, qn_device_native_v1, QnDeviceKernels.multiclass(),
                 seam_metrics_program_device())
         elif family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD:
-            route = xlinear_route_row(m, v, x_linear_ops_device_v1, seam_metrics_r2_device(), base_helpers_device_v1)
+            route = xlinear_route_row(m, v, x_linear_ops_device_v1, seam_metrics_r2_device(), base_helpers_device_v1,
+                seam_metrics_program_device(), seam_metrics_cluster_device())
         elif family == MEMBER_FAMILY_CD:
             route = cd_route_row(m, v, solver_ops_device_v1, seam_metrics_program_device())
         else:

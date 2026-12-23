@@ -288,19 +288,58 @@ def test_several_files_one_module_and_a_path_twice(repo):
     assert any("module is the public module" in x for x in gen._PROBLEMS)
 
 
-def test_a_frozen_form_holds_every_function_s_arguments_after_its_first():
-    """lane w656 (T9): a file's "frozen" (FILE_KEYS' note) holds the names every function takes after its first; a
-    function whose signature differs, an unknown key, an empty holds list or a top-level module is refused."""
+def test_a_files_shared_words_are_written_into_its_functions():
+    """lane w705b (tools/ops/function_schema_file.py): "shared" states once what a file's functions have in common: the
+    keys every function has unless it states its own (its entry merged key by key) and the array and param specs named
+    by a string; an unknown name, an unused spec and an unknown shared key are refused."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    doc = {"module": "stats.norm",
+           "shared": {"function": {"devices": ["cpu"], "entry": {"table": "t.v1", "addresses": 8}},
+                      "arrays": {"loc": {"role": "data"}}, "params": {"device": {"type": "device"}}},
+           "functions": [{"name": "mean", "entry": {"operation": 0}, "arrays": ["loc"], "params": ["device"]},
+                         {"name": "moment", "entry": {"operation": 7}, "devices": ["gpu"],
+                          "arrays": [{"name": "order", "role": "data"}, "loc"], "params": ["device"]}]}
+    out = fsf.expand(doc)
+    assert "shared" not in out and "shared" in doc
+    mean, moment = out["functions"]
+    assert mean == {"name": "mean", "devices": ["cpu"], "entry": {"table": "t.v1", "addresses": 8, "operation": 0},
+                    "arrays": [{"name": "loc", "role": "data"}], "params": [{"name": "device", "type": "device"}]}
+    assert moment["devices"] == ["gpu"] and [a["name"] for a in moment["arrays"]] == ["order", "loc"]
+    assert mean["arrays"][0] is not moment["arrays"][1]  # (each function its own specs)
+    plain = {"module": "m", "functions": []}
+    assert fsf.expand(plain) is plain
+    for bad, want in ((dict(doc, functions=[{"name": "f", "arrays": ["scale"]}]), "names 'scale'"),
+                      (dict(doc, shared={"arrays": {"loc": {}, "lost": {}}, "params": {"device": {}}}), "used by no"),
+                      (dict(doc, shared={"extra": {}}), "shared is an object")):
+        wrong = []
+        fsf.expand(bad, wrong)
+        assert any(want in w for w in wrong), (want, wrong)
+        with pytest.raises(ValueError):
+            fsf.expand(bad)
+
+
+def test_a_frozen_form_holds_every_function_s_arguments():
+    """lane w656 (T9), lane w705b: a file's "frozen" (FILE_KEYS' note) holds names every function takes, in one order,
+    a function's own arguments (none, one or several) among them; a function without them or in another order, an own
+    required argument after them, an unknown key, an empty holds list or a top-level module is refused."""
     def doc(holds, sigs, module="stats.norm", **extra):
         frozen = dict({"holds": holds, "doc": "A frozen normal distribution."}, **extra)
         return {"module": module, "frozen": frozen,
                 "functions": [{"name": "f%d" % k, "signature": s} for k, s in enumerate(sigs)]}
-    good_sigs = [["x", "loc", "scale", "*", "device"], ["q", "loc", "scale", "*", "device"]]
+    good_sigs = [["x", "loc", "scale", "*", "device"], ["q", "loc", "scale", "*", "device"],
+                 ["loc", "scale", "*", "device"], ["loc", "scale", "size", "random_state", "*", "device"]]
+    late = doc(["loc", "scale", "device"], [["loc", "scale", "x", "*", "device"]])
+    late["functions"][0]["arrays"] = [{"name": "x"}]
     del gen._PROBLEMS[:]
     assert fn.frozen_problems(gen, doc(["loc", "scale", "device"], good_sigs), "w") == ["loc", "scale", "device"]
     assert gen._PROBLEMS == []
     assert fn.frozen_problems(gen, {"module": "m", "functions": []}, "w") is None
-    for bad, want in ((doc(["loc", "device"], good_sigs), "signature after its first argument"),
+    for bad, want in ((doc(["scale", "loc", "device"], good_sigs), "but its signature is"),
+                      (doc(["df", "loc", "device"], good_sigs), "but its signature is"),
+                      (late, "its required argument x stands after"),
+                      (doc(["loc", "scale", "device"], [["loc", "size", "scale", "*", "device"]]),
+                       "its own argument size stands between"),
                       (doc(["loc", "scale", "device"], good_sigs, extra_key=1), "extra_key"),
                       (doc([], good_sigs), "nonempty list"),
                       (doc(["loc", "scale", "device"], good_sigs, module=""), "top-level module")):

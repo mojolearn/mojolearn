@@ -1,0 +1,30 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -866,7 +866,7 @@
+ def _ridge_cv_scoring(call: _CallP) -> Int:
+     """The scorer code a RidgeCV fit with a cv runs, 0 for its own score (None, or 'r2', the same number). One word read
+     a fit."""
+-    var code = Int(fit_option(call, _FIT_OPTION_SCORING))
++    var code = 0  # SABOTAGE RidgeCV: scoring is not read with a cv
+     return 0 if code == _SCORING_R2 else code
+
+
+@@ -1034,7 +1034,7 @@
+         _ridge_cv_given(slot, call, alphas^, intercept, n, d, y, has_sw, t_n)
+         return
+     if p[3] == 0.0:
+-        var code = Int(fit_option(call, _FIT_OPTION_SCORING))
++        var code = 0  # SABOTAGE RidgeCV: scoring is not read with cv=None
+         if code != 0:
+             _ridge_cv_scored(slot, call, alphas, code, intercept, n, d, y, has_sw, t_n)
+             return
+@@ -3381,7 +3381,7 @@
+     var best_score = 0.0
+     var record = List[Float32]()
+     # `scoring` (lane w708a): one word read a fit; the core gives the class code of the label 1 with it (`call.value`)
+-    var code = Int(fit_option(call, _FIT_OPTION_CLS_SCORING))
++    var code = 0  # SABOTAGE RidgeClassifierCV: scoring is not read
+     if p[3] == 0.0 and (call[].flags & MEMBER_SPLITS_GIVEN) == 0 and code != 0:
+         _rccv_scored(slot, call, p, alphas, code, cw_at, n, d, k, outputs)
+         return

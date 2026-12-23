@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -257,7 +257,7 @@
+     # positive, max_iter and tol (lane w708a): Ridge's FIT option words 0 to 2, read once per fit; the last two only
+     # with the first. No cap: the unconstrained solve. The non-negative fit runs on the several-target route for every
+     # target count (one entry, one body: x_linear/ridge_positive.mojo)
+-    slot[].positive = slot[].ridge and history_asked(call, _FIT_OPTION_POSITIVE)
++    slot[].positive = False  # SABOTAGE w708a-ridge-positive-ignored: Ridge never reads positive=True
+     slot[].notices = List[Float64]()
+     slot[].solver = List[Float64]()
+     if call[].y.cols > 1 or slot[].positive:

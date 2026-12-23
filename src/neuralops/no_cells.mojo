@@ -8,8 +8,8 @@ matrix products (PyG NNConv), the GRU update (torch.nn.GRU, gates r, z, n) and t
 the pinned multiply, every sum and product flushed, written in the order PyTorch's formulas write them;
 sigmoid and tanh are the portable forms. No GPU import.
 """
-from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_tanh, identical_sigmoid
-from checks.numerics import portable_fmaxf
+from checks.numerics import ftz, identical_mul, identical_tanh, identical_sigmoid
+from core.lse_line import lse_line_max, lse_softmax_from_max
 from neuralops.no_fold import NoFold
 
 comptime CPtr = MutPointer[Float32, MutAnyOrigin]
@@ -202,21 +202,13 @@ def node_dot_point(a: Int, x: CPtr, q: CPtr, d: CPtr, mol_of: CIPtr, width: Int)
 
 @always_inline
 def mol_softmax_point(m: Int, e: CPtr, alpha: CPtr, mol_csr: CIPtr):
-    """The softmax of molecule m's atom scores: the maximum in atom order (`portable_fmaxf`), the fold of
-    exp(e - max) in atom order, each alpha its exp over the fold (PyG's softmax(e, batch))."""
+    """The softmax of molecule m's atom scores (PyG's softmax(e, batch)): the one body (core/lse_line.mojo) over its
+    atoms, a contiguous line of e and alpha."""
     var lo = Int(mol_csr[m])
-    var hi = Int(mol_csr[m + 1])
-    if hi <= lo:
+    var n = Int(mol_csr[m + 1]) - lo
+    if n <= 0:
         return
-    var mx = e[lo]
-    for a in range(lo + 1, hi):  # the molecule's atoms, in order
-        mx = portable_fmaxf(mx, e[a])
-    var fold = NoFold(hi - lo)
-    for a in range(lo, hi):  # the molecule's atoms, in order
-        fold.push(identical_exp(ftz(e[a] - mx)))
-    var z = fold.result()
-    for a in range(lo, hi):  # each atom writes its own word
-        alpha[a] = identical_div(identical_exp(ftz(e[a] - mx)), z)
+    lse_softmax_from_max(e, alpha, lo, 1, n, lse_line_max(e, lo, 1, n))
 
 
 @always_inline

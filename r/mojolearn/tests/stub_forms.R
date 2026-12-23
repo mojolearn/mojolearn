@@ -1369,6 +1369,29 @@ test_that("a lent CPU DLPack tensor goes in as itself, the host array's elements
   expect_true(has(dl, "read_only=1"), info = dl)
 })
 
+test_that("a frozen distribution's method makes its function form's call (lane w705b)", {
+  # the same record (stub.last keeps a schema function's call too), so the same answer, bit for bit: a method of an own
+  # array, of none, of an optional array and of values, given by name or by position
+  norm <- mojolearn:::stats_norm
+  last <- function() stub_call("stub.last")$call
+  d <- norm$frozen(loc = 1, scale = 2)
+  x <- c(0, 1, 2)
+  same <- function(name, plain, frozen) {
+    force(plain)
+    want <- last()
+    force(frozen)
+    expect_true(startsWith(want, paste0("function stats.norm.", name, "\n")), info = want)
+    expect_identical(last(), want)
+  }
+  same("cdf", norm$cdf(x, loc = 1, scale = 2), d$cdf(x))
+  same("mean", norm$mean(loc = 1, scale = 2), d$mean())
+  same("interval", norm$interval(0.9, loc = 1, scale = 2), d$interval(0.9))
+  same("expect", norm$expect(loc = 1, scale = 2, lb = 0), d$expect(lb = 0))
+  same("rvs", norm$rvs(loc = 1, scale = 2, size = 3L, random_state = 7L), d$rvs(size = 3L, random_state = 7L))
+  same("rvs", norm$rvs(loc = 1, scale = 2, size = 3L, random_state = 7L), d$rvs(3L, 7L))
+  expect_error(norm$frozen(locc = 1))
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

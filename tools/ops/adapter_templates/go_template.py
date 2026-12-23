@@ -2819,14 +2819,15 @@ def frozen_go(names, functions):
     value: `d := StatsNorm(loc, scale, StatsNormCdfDevice("cpu"))` holds the arrays the module's wrappers take after
     their first one (in their order; nil: not given) and the options, and `d.Cdf(x)` is `StatsNormCdf(x, d's arrays...,
     d's options...)`: the same call, so the same answer, bit for bit (an Option is a name and a value, so one held
-    option serves every method). Nothing is checked or computed at construction, as SciPy's frozen object."""
+    option serves every method). Nothing is checked or computed at construction, as SciPy's frozen object. Lane w705b: a
+    method takes its own arrays, none (`d.Mean()`), one or several (Expect's lb and ub, nil: not given), and, when its
+    function has values of its own, their options (`d.Rvs(StatsNormRvsSize(...))`), sent after the held ones."""
     out = []
-    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+    for module, (holds, fs) in plan.frozen_modules(functions).items():
         first = fs[0]
-        own = first["signature"][0]["name"]
-        held = [s["name"] for s in first["signature"] if s["array"] and s["name"] != own]
-        if any(FORMS["functions"][f["path"]]["arrays"] != [f["signature"][0]["name"]] + held for f in fs):
-            raise ValueError("go_template: %s's wrappers do not take their first array then the held ones" % module)
+        held = [n for n in FORMS["functions"][first["path"]]["arrays"] if n in holds]
+        if any([n for n in FORMS["functions"][f["path"]]["arrays"] if n in holds] != held for f in fs):
+            raise ValueError("go_template: %s's wrappers do not take the held arrays in one order" % module)
         ctor = names.take(go_name(pascal(module), "function"), "the frozen form of %s" % module)
         typ = names.take(ctor + "Frozen", "the frozen type of %s" % module)
         fields = [lower_camel(n) + "_" for n in held]
@@ -2847,10 +2848,17 @@ def frozen_go(names, functions):
         for f in fs:
             go = FORMS["functions"][f["path"]]["go"]
             method = go_name(pascal(f["name"]), "function")
-            arg = lower_camel(f["signature"][0]["name"]) + "Arg"
-            out += ["// %s is %s(%s, the held arrays, the held options...)." % (method, go, arg),
-                    "func (d %s) %s(%s Array) (Outputs, error) {" % (typ, method, arg),
-                    "\treturn %s(%s)" % (go, ", ".join([arg] + ["d.%s" % fd for fd in fields] + ["d.opts_..."])),
+            arrays = FORMS["functions"][f["path"]]["arrays"]
+            own = [n for n in arrays if n not in holds]
+            values = [s["name"] for part in plan.frozen_own(f) for s in part if not s["array"]]
+            formals = ["%sArg Array" % lower_camel(n) for n in own] + (["opts ...Option"] if values else [])
+            # (the held options first; the full slice expression makes append copy, never write into the held ones)
+            options = "append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)..." if values else "d.opts_..."
+            call = ["d.%s_" % lower_camel(n) if n in holds else "%sArg" % lower_camel(n) for n in arrays]
+            out += ["// %s is %s with the held arrays and options%s." % (
+                        method, go, ", and its own %s" % ", ".join(own + values) if own or values else ""),
+                    "func (d %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
+                    "\treturn %s(%s)" % (go, ", ".join(call + [options])),
                     "}", ""]
     return out
 
@@ -3575,23 +3583,28 @@ def _xl_states_go(plans):
             if path not in fns or "source" not in fns[path]["options"] or "ImportedProgram" not in estimators:
                 cross_language.GAPS.append((c["case"], "the Go adapter writes no import_model of a source option"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             run = methods["ImportedProgram"]["run"]
-            out += ["\t{", "\t\trun++",
-                    "\t\tx := make([]float32, %d)" % count,
-                    "\t\tfor k := range x {", "\t\t\tx[k] = %s" % repr(float(c["fill"])), "\t\t}",
-                    "\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
+            out += ["\t{", "\t\trun++"]
+            # (lane w705b) every input of the model, by its name, a dense row-major Tensor of its stated extents
+            given = []
+            for j, (key, dtype, shape, data) in enumerate(c["inputs"]):
+                if data is None:
+                    out += ["\t\tx%d := make([]%s, %d)" % (j, GO_ELEM[dtype], cross_language.input_count(shape)),
+                            "\t\tfor k := range x%d {" % j, "\t\t\tx%d[k] = %s" % (j, repr(float(c["fill"]))), "\t\t}"]
+                else:
+                    out.append("\t\tx%d := []%s{%s}" % (j, GO_ELEM[dtype], ", ".join(_go_number(v, dtype) for v in data)))
+                given.append("%s: &mojolearn.Tensor[%s]{Extents: []int{%s}, Data: x%d}" % (
+                    go_str(key), GO_ELEM[dtype], ", ".join(str(s) for s in shape), j))
+            out += ["\t\tp, err := mojolearn.%s(%s)" % (fns[path]["go"], option(path, "source", go_str(c["source"]))),
                     "\t\tif err != nil {", "\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
                     "\t\t} else {",
-                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s: &mojolearn.Tensor[float32]{Extents: []int{%s}, "
-                    "Data: x}})" % (go_method_name(run), go_str(c["input"]), ", ".join(str(s) for s in c["shape"])),
+                    "\t\t\to, err := p.%s(map[string]mojolearn.Array{%s})" % (go_method_name(run), ", ".join(given)),
                     "\t\t\tif err != nil {", "\t\t\t\trefused(%s, %s, err)" % (go_str(c["case"]), go_str(c["output"])),
-                    "\t\t\t} else if len(o.Items) == 0 || o.Items[0].Array == nil {",
-                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no output in its list %s"))' % (
+                    "\t\t\t} else if len(o.Items) <= %d || o.Items[%d].Array == nil {" % (c["index"], c["index"]),
+                    '\t\t\t\trefused(%s, %s, fmt.Errorf("the run answered no such output in its list %s"))' % (
                         go_str(c["case"]), go_str(c["output"]), c["list"]),
-                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[0].Array)" % (go_str(c["case"]), go_str(c["output"])),
+                    "\t\t\t} else {", "\t\t\t\tdigest(%s, %s, o.Items[%d].Array)" % (
+                        go_str(c["case"]), go_str(c["output"]), c["index"]),
                     "\t\t\t}", "\t\t\tp.Release()", "\t\t}", "\t}"]
     return out + ["\tif dirErr == nil {", "\t\tos.Remove(dir)", "\t}"]
 

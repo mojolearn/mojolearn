@@ -40,7 +40,7 @@ from std.memory import bitcast
 
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_cos, identical_div, identical_log, identical_pow, identical_sin, identical_sqrt
+from checks.numerics import ftz, identical_cos, identical_div, identical_log, identical_sin, identical_sqrt
 
 comptime ERR_A = 0
 comptime ERR_M = 1
@@ -165,6 +165,53 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: I
     if err == ERR_M:
         lik = fma3(Float32(2.0), slog, lik)
     return (lik, l, b, head)
+
+
+#: the words before the seasons in a series' FINAL STATE row (`ets_final_width`): the final level, the final trend
+comptime ETS_FINAL_HEAD = 2
+
+
+@always_inline
+def ets_final_width(m: Int) -> Int:
+    """Words of one series' final state: the level, the trend, the m seasonal states in order (one word, 0, without
+    a season: m 1). The state every forecast step is a function of, with phi: a fit keeps it, so a longer horizon
+    needs no second estimation (`op_ets_forecast`)."""
+    return ETS_FINAL_HEAD + m
+
+
+@always_inline
+def ets_put_final(fin: FP, l: Float32, b: Float32, ring: FP, head: Int, season: Int, m: Int):
+    """The final state row from Calc's results: state j is ring[(head + j) % m]."""
+    st(fin, 0, l)
+    st(fin, 1, b)
+    if season == SEAS_N:
+        st(fin, ETS_FINAL_HEAD, Float32(0.0))
+        return
+    for j in range(m):
+        var ix = head + j
+        if ix >= m:
+            ix -= m
+        st(fin, ETS_FINAL_HEAD + j, ld(ring, ix))
+
+
+@always_inline
+def ets_forecast(fin: FP, phi: Float32, trend: Bool, season: Int, m: Int, h: Int, f: FP):
+    """THE ONE Forecast body (op_ets, op_ets_spec, the team and its host replay, op_ets_forecast): steps 1 .. h from
+    the final state row `fin`. Step k is l + (phi + phi^2 + ... + phi^k) b (ETS's damped trend; k b undamped, phi 1),
+    then the season of its position. The powers are a running product, their sum a running sum; no step reads h, so
+    the first steps of a longer forecast are the shorter one's words."""
+    var l = ld(fin, 0)
+    var b = ld(fin, 1)
+    var pk = phi
+    var phistar = phi
+    for i in range(h):
+        var v = fma3(phistar, b, l) if trend else l
+        if season != SEAS_N:
+            var s = ld(fin, ETS_FINAL_HEAD + m - 1 - (i % m))
+            v = add(v, s) if season == SEAS_A else mul(v, s)
+        st(f, i, v)
+        pk = mul(pk, phi)
+        phistar = add(phistar, pk)
 
 
 @always_inline
@@ -438,7 +485,8 @@ def ets_init_state(y: FP, n: Int, trend: Bool, season: Int, m: Int, sinit: FP, s
 def op_ets(t: Int, a: Args):
     """Series t. p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 10] out
     (alpha, beta, phi, l0, b0, lik, iterations, parameter count, gamma, 0);
-    p3 scratch [B, i8]; p4 initial seasonal states [B, m] out (season only).
+    p3 scratch [B, i8]; p4 initial seasonal states [B, m] out (season only);
+    p5 final states [B, ets_final_width(m)] out.
     i0 n, i1 h, i2 error (0 A, 1 M), i3 trend (0 N, 1 A), i4 damped,
     i5 fixed mask (1 alpha, 2 beta, 4 phi, 8 gamma), i6 season (0 N, 1 A,
     2 M), i7 m, i8 scratch stride (ets_scratch); f0 alpha, f1 beta, f2 phi,
@@ -536,21 +584,9 @@ def op_ets(t: Int, a: Args):
         for j in range(m):
             st(a.p4, t * m + j, ld(ring, j))
     var r = ets_lik(y, n, a.i2, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
-    var l = r[1]
-    var b = r[2]
-    var head = r[3]
-    var phistar = u[3]
-    for i in range(h):
-        var f = add(l, mul(phistar, b)) if trend else l
-        if season != SEAS_N:
-            var j = m - 1 - (i % m)
-            var ix = head + j
-            if ix >= m:
-                ix -= m
-            f = add(f, ld(ring, ix)) if season == SEAS_A else mul(f, ld(ring, ix))
-        st(a.p1, t * h + i, f)
-        if i < h - 1:
-            phistar = add(phistar, ftz(identical_pow(u[3], Float32(i + 1))))
+    var fin = a.p5 + t * ets_final_width(m)
+    ets_put_final(fin, r[1], r[2], ring, r[3], season, m)
+    ets_forecast(fin, u[3], trend, season, m, h, a.p1 + t * h)
     var info = a.p2 + t * 10
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))
@@ -562,6 +598,16 @@ def op_ets(t: Int, a: Args):
     st(info, 7, Float32(k))
     st(info, 8, u[2])
     st(info, 9, Float32(0.0))
+
+
+def op_ets_forecast(t: Int, a: Args):
+    """Series t's forecast from its fit's own rows, no estimation: p0 the
+    final states [B, ets_final_width(m)] and p2 the info rows [B, 10] a fit
+    wrote (phi is word 2); p1 forecast [B, h] out. i1 h, i3 trend (0 N, 1 A),
+    i6 season (0 N, 1 A, 2 M), i7 m."""
+    var season = a.i6
+    var m = a.i7 if season != SEAS_N else 1
+    ets_forecast(a.p0 + t * ets_final_width(m), ld(a.p2, t * 10 + 2), a.i3 == 1, season, m, a.i1, a.p1 + t * a.i1)
 
 
 def op_ets_lik(t: Int, a: Args):

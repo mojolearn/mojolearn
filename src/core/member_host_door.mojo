@@ -209,6 +209,7 @@ from core.seam_door_family import (
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
+from core.member_label_one import MEMBER_XL_RIDGE_CLASSIFIER_CV, member_labels_one  # RidgeClassifierCV's `scoring`
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -2207,6 +2208,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
+        if (plan.family == MEMBER_FAMILY_XLINEAR and record.kind == MEMBER_XL_RIDGE_CLASSIFIER_CV
+                and options[0] != 0.0):
+            # its `scoring` (lane w708a): option word 0. A fit on bare class codes (lane w708b): the codes are its labels
+            # (classes_ 0 .. k-1), so the label 1 is the code 1
+            call.value = member_labels_one(classes, call.classes)
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.value == 0.0:
+        # (lane w708c) a classifier meta-estimator hands its labels' word down to a nested RidgeClassifierCV with a
+        # `scoring` (core/member_label_one.mojo). Its fit-time admission says it first when it encoded the labels
+        # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
+        call.value = member_labels_one(classes, call.classes)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
@@ -3964,7 +3975,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         (absent & 2) == 0)
     if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
-        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
+        # lane w708: a rank-1 second output of several targets (GaussianProcessRegressor's prior mean, n_targets before a
+        # fit) is as wide as the member's OUTPUTS says (`dst.cols` above 1; 0 or 1: a vector, as before) and kept rank 2
+        second_cols = max(ask.dst.cols, 1) if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
             second_width if second_width > 0 else cols)
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
@@ -4039,6 +4052,14 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         var field3 = ResultArray(name0^, dtype, 3, rows, cols, first^)
         field3.shape = shape3^
         kept.append(field3^)
+    elif ask.dst.steps > 0 and cols % ask.dst.steps == 0:
+        # lane w708: the member's OUTPUTS says a RANK-3 answer, its last extent in `dst.steps` (GaussianProcessRegressor's
+        # prior of several targets: predict_cov (n, n, n_targets), sample_y (n, n_targets, n_samples)): the same
+        # row-major words, rows x cols their flat view. One compare for every other call
+        var shape_m: List[Int] = [rows, cols // ask.dst.steps, ask.dst.steps]
+        var field_m = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        field_m.shape = shape_m^
+        kept.append(field_m^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
@@ -4538,8 +4559,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         var y = call.y
         if y.stride != targets or y.offset != 0:
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as dense rows")
-        if record.score == SCHEMA_SCORE_R2 and targets != 1:
-            # SVR / GPR / SVGP's door scores one target (its `_r2_sums_of` program is single-output)
+        if record.score == SCHEMA_SCORE_R2 and targets != 1 and member_host_shape(
+                plan, call.state, mask, record.kind, record.fitted_shape)[1] != targets:
+            # SVR / SVGP and a GPR fitted on one target score one (the `_r2_sums_of` program is single-output); a GPR
+            # fitted on `targets` (lane w708a) takes the R^2 table's body below, averaged over them. A one-target score
+            # pays one compare
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
         # a NaN or infinite target is refused, never scored to a NaN R^2: the tree doors' words
@@ -4584,7 +4608,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
-        if record.score == SCHEMA_SCORE_R2 and weights == 0:
+        if record.score == SCHEMA_SCORE_R2 and weights == 0 and targets == 1:
             call.value = seam_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
         else:
             call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)

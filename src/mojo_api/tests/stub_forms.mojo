@@ -40,6 +40,7 @@ from mojo_api.estimators_generated import (
     GridSearchCV, MOJO_API_SCHEMA_HASH, NearestNeighbors, RandomStream, KFold, MLPRegressor,
     Log1pTransformer, CauseSpecificCoxFitter,
 )
+from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
 from mojo_api.member import SparseInput, CSRAnswer
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
@@ -97,6 +98,60 @@ def last_member() raises -> String:
     if len(texts) == 0:
         return String("")
     return texts[0].copy()
+
+
+def _one(value: Float64) raises -> FunctionArray:
+    """A vector of one float64."""
+    var values: List[Float64] = [value]
+    return FunctionArray.f64(values^, 1, 0)
+
+
+def frozen_forms(mut failures: Int) raises:
+    """lane w705b: a frozen distribution's method makes exactly the call of its function form with the held arguments
+    (the same record, stub.last, which keeps a schema function's call too), so the same answer, bit for bit: a method of
+    an own array, of none, of an optional array and of values; the held arguments are the object's alone again after
+    a call that added its own."""
+    var held_keys: List[String] = ["loc", "scale"]
+    var held = List[FunctionArray]()
+    held.append(_one(1.0))
+    held.append(_one(2.0))
+    var none = List[String]()
+    var no_values = List[SchemaValue]()
+    var d = StatsNormFrozen(loc=_one(1.0), scale=_one(2.0))
+    _ = call("stats.norm.mean", none, no_values, held_keys, held)
+    var want = last_member()
+    _ = d.mean()
+    check(failures, want.startswith("function stats.norm.mean\n") and last_member() == want, "a frozen mean's call")
+    var own_keys: List[String] = ["x", "loc", "scale"]
+    var own = List[FunctionArray]()
+    own.append(_one(0.5))
+    own.append(_one(1.0))
+    own.append(_one(2.0))
+    _ = call("stats.norm.cdf", none, no_values, own_keys, own)
+    want = last_member()
+    _ = d.cdf(_one(0.5))
+    check(failures, want.startswith("function stats.norm.cdf\n") and last_member() == want, "a frozen cdf's call")
+    var expect_keys: List[String] = ["loc", "scale", "lb"]
+    var expect_arrays = held.copy()
+    expect_arrays.append(_one(0.0))
+    _ = call("stats.norm.expect", none, no_values, expect_keys, expect_arrays)
+    want = last_member()
+    _ = d.expect(lb=_one(0.0))
+    check(failures, want.startswith("function stats.norm.expect\n") and last_member() == want,
+          "a frozen expect's call")
+    var rvs_keys: List[String] = ["size", "random_state"]
+    var size: List[Int64] = [2, 3]
+    var rvs_values = List[SchemaValue]()
+    rvs_values.append(named_integers(size, 0))
+    rvs_values.append(named_int(7))
+    _ = call("stats.norm.rvs", rvs_keys, rvs_values, held_keys, held)
+    want = last_member()
+    _ = d.rvs(size=size.copy(), random_state=7)
+    check(failures, want.startswith("function stats.norm.rvs\n") and last_member() == want, "a frozen rvs's call")
+    _ = call("stats.norm.mean", none, no_values, held_keys, held)
+    want = last_member()
+    _ = d.mean()
+    check(failures, last_member() == want, "the held arguments alone after a call with own ones")
 
 
 def adapter_own_forms(mut failures: Int) raises:
@@ -574,6 +629,7 @@ def main() raises:
     check(failures, unknown_test, "an unknown verify test refused")
     adapter_own_forms(failures)
     sparse_x_forms(failures)
+    frozen_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:
         exit(1)

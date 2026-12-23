@@ -77,6 +77,10 @@ from gaussian_process.estimator import (
     gpr_ydot_part_kernel,
 )
 from gaussian_process.gpc_items import gpc_fold_blocks
+from gaussian_process.gpr_targets import (
+    gpr_targets_scales, gpr_targets_shift, gpr_targets_spread, gpr_targets_ydot,
+)
+from checks.numerics import ftz
 from gaussian_process.gpc_ovr import _gpc_upload_checked, gp_fold_x_refuse
 from core.fold_x_device import fold_x_fill
 from gaussian_process.unnorm import GP_UNNORM_MEAN, GP_UNNORM_STD
@@ -127,12 +131,16 @@ def gpr_fit_ptr_device(
     l_addr: Int,
     dual_addr: Int,
     scalars_addr: Int,
+    targets: Int = 1,
 ) raises -> Int:
     """`gpr_fit_host(x, n_train, n_features, y, kernel, alpha)` with its
     inputs read from and its outputs written to the caller's memory.
     `l_addr` receives the n_train^2 factor, `dual_addr` the n_train dual
     (zeros on a failed fit), `scalars_addr` five float64 (info, nb, logdet,
-    ydotalpha, lml). Returns LAPACK's `info` (a RESULT, DEVIATION 1634)."""
+    ydotalpha, lml). Returns LAPACK's `info` (a RESULT, DEVIATION 1634).
+    `targets` T >= 2 (lane w708a): y and the dual are n_train x T row-major,
+    one factor solved for the T right-hand sides at once, and ydotalpha and
+    lml the sums over the targets, ascending."""
     gp_validate_kernel(kernel, n_features)
     gp_validate_alpha(alpha)
     if l_addr == 0 or dual_addr == 0 or scalars_addr == 0:
@@ -154,11 +162,11 @@ def gpr_fit_ptr_device(
     if x_addr < 0:
         # No door admitted a fold's rows: the member's finite test, on the device.
         gp_fold_x_refuse(ctx, dx, n_train * n_features, "GaussianProcessRegressor")
-    var dy = ctx.enqueue_create_buffer[DType.float32](n)
+    var dy = ctx.enqueue_create_buffer[DType.float32](n * targets)
     ctx.enqueue_copy(dst_buf=dy, src_ptr=_GP(unsafe_from_address=y_addr))
     # y keeps its scan: a nested fit's door does not test y (the public
     # door's target check runs at depth 0 only). One wording (lane a8a).
-    if device_first_nonfinite(ctx, dy, n) >= 0:
+    if device_first_nonfinite(ctx, dy, n * targets) >= 0:
         raise Error("Input y contains NaN or infinity (GaussianProcessRegressor).")
     var dls = _upload(ctx, _length_scale_table(kernel))
     var dk = ctx.enqueue_create_buffer[DType.float32](n * n)
@@ -172,12 +180,12 @@ def gpr_fit_ptr_device(
     # alpha IS the profile's jitter (DEVIATION 1751): `gpr_fit_host`'s calls.
     chol_validate_jitter(alpha)
     var nb_pin = chol_nb_for(n, CHOL_NB_PINNED)
-    var ddual = ctx.enqueue_create_buffer[DType.float32](n)
+    var ddual = ctx.enqueue_create_buffer[DType.float32](n * targets)
     var nbf = gpc_fold_blocks(n)
-    var dpart = ctx.enqueue_create_buffer[DType.float32](max(nbf, 1))
-    var dyd = ctx.enqueue_create_buffer[DType.float32](1)
+    var dpart = ctx.enqueue_create_buffer[DType.float32](max(nbf * targets, 1))
+    var dyd = ctx.enqueue_create_buffer[DType.float32](targets)
     var hld = ctx.enqueue_create_host_buffer[DType.float32](1)
-    var hyd = ctx.enqueue_create_host_buffer[DType.float32](1)
+    var hyd = ctx.enqueue_create_host_buffer[DType.float32](targets)
     var logdet = Float32(0.0)
     var ydotalpha = Float32(0.0)
     var lml = Float32(0.0)
@@ -205,14 +213,17 @@ def gpr_fit_ptr_device(
         )
         enqueue_logdet(ctx, _fp(diag), _fp(dlparts), _fp(scalar), n)
         ctx.enqueue_copy(dst_buf=ddual, src_buf=dy)
-        cho_solve(ctx, dk, ddual, n, 1, trace, CHOL_SOLVE_TPB)
+        cho_solve(ctx, dk, ddual, n, targets, trace, CHOL_SOLVE_TPB)
         # `_gpr_ydot_device`'s two launches
-        if nbf > 0:
-            ctx.enqueue_function[gpr_ydot_part_kernel](
-                _fp(dy), _fp(ddual), Int32(n), _fp(dpart), Int32(nbf),
-                grid_dim=(nbf + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
-            )
-        ctx.enqueue_function[gpr_ydot_fin_kernel](_fp(dpart), Int32(nbf), _fp(dyd), grid_dim=1, block_dim=1)
+        if targets > 1:
+            gpr_targets_ydot(ctx, dy, ddual, dpart, dyd, n, nbf, targets)
+        else:
+            if nbf > 0:
+                ctx.enqueue_function[gpr_ydot_part_kernel](
+                    _fp(dy), _fp(ddual), Int32(n), _fp(dpart), Int32(nbf),
+                    grid_dim=(nbf + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+                )
+            ctx.enqueue_function[gpr_ydot_fin_kernel](_fp(dpart), Int32(nbf), _fp(dyd), grid_dim=1, block_dim=1)
         ctx.enqueue_copy(dst_ptr=hld.unsafe_ptr(), src_buf=scalar)
         ctx.enqueue_copy(dst_ptr=hyd.unsafe_ptr(), src_buf=dyd)
     else:
@@ -226,6 +237,10 @@ def gpr_fit_ptr_device(
         logdet = hld.unsafe_ptr().unsafe_load(0)
         ydotalpha = hyd.unsafe_ptr().unsafe_load(0)
         lml = gp_log_marginal_likelihood_value(ydotalpha, logdet, n_train)
+        for t in range(1, targets):  # small-loop(one scalar a target)
+            var yt = hyd.unsafe_ptr().unsafe_load(t)
+            ydotalpha = ftz(ydotalpha + yt)
+            lml = ftz(lml + gp_log_marginal_likelihood_value(yt, logdet, n_train))
     _ = diag^
     _ = scalar^
     _ = ws^
@@ -271,9 +286,12 @@ def gpr_predict_ptr_device(
     var_addr: Int,
     std_addr: Int,
     clamped_addr: Int,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> Int:
     """`gpr_predict_host` with the model and the query read from, and the
-    outputs written to, the caller's memory. The mean is always written;
+    outputs written to, the caller's memory (`targets`, `scales`:
+    `gpr_predict_dev`). The mean is always written;
     the variance, the standard deviation and the int32 clamp flags only with
     `return_std` (their addresses are not touched otherwise). The factor is
     uploaded only with `return_std`. Returns the clamp count."""
@@ -301,14 +319,14 @@ def gpr_predict_ptr_device(
     var dxs = _gpc_upload_checked(ctx, xs_addr, n_star, n_features, String("X_star"))
     var dx = ctx.enqueue_create_buffer[DType.float32](n_train * n_features)
     fold_x_fill(ctx, dx, xt_addr, n_train * n_features)  # THE FOLD X WORD: a fold-fitted X_train_ slot too
-    var ddual = ctx.enqueue_create_buffer[DType.float32](n_train)
+    var ddual = ctx.enqueue_create_buffer[DType.float32](n_train * targets)
     ctx.enqueue_copy(dst_buf=ddual, src_ptr=_GP(unsafe_from_address=dual_addr))
     var dl = ctx.enqueue_create_buffer[DType.float32](n_train * n_train if return_std else 1)
     if return_std:
         ctx.enqueue_copy(dst_buf=dl, src_ptr=_GP(unsafe_from_address=l_addr))
     var n_clamped = gpr_predict_dev(
         ctx, dx, ddual, dl, dxs, n_train, n_features, n_star, kernel, kss,
-        return_std, unnorm, y_std, y_mean, mean_addr, var_addr, std_addr, clamped_addr,
+        return_std, unnorm, y_std, y_mean, mean_addr, var_addr, std_addr, clamped_addr, targets, scales,
     )
     _ = dx^
     _ = dxs^
@@ -338,20 +356,27 @@ def gpr_predict_dev(
     var_addr: Int,
     std_addr: Int,
     clamped_addr: Int,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> Int:
     """The predict launches over device copies of X_train (`dx`), the dual
     (`ddual`), the factor (`dl`, read only with `return_std`) and the
     checked query (`dxs`): the body `gpr_predict_ptr_device` runs after its
     own uploads and `gpr_predict_resident_device`
     (gaussian_process/gp_resident_state.mojo) runs over the kept copies of
-    the same bytes, so both give the same bits. Returns the clamp count."""
+    the same bytes, so both give the same bits. Returns the clamp count.
+
+    `targets` T >= 2 (lane w708a): `ddual` is n_train x T, the mean and the
+    standard deviation n_star x T at the targets' own `scales`
+    (gp_native_api.mojo), from one cross-covariance and one solve; the
+    variance and the clamp flags stay one per row."""
     var trace = IdentityTrace()
     var dls = _upload(ctx, _length_scale_table(kernel))
     var dkcross = ctx.enqueue_create_buffer[DType.float32](n_train * n_star)
     var dstack = ctx.enqueue_create_buffer[DType.float32](gp_kernel_stack_floats(n_train, n_star))
-    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star * targets)
     var dws = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(n_star, 1, n_train)
+        identical_gemm_workspace_max_floats(n_star, targets, n_train)
     )
     var dvar = ctx.enqueue_create_buffer[DType.float32](n_star)
     var dstd = ctx.enqueue_create_buffer[DType.float32](n_star)
@@ -364,8 +389,12 @@ def gpr_predict_dev(
         ctx, dkcross, dx, dxs, dls, dstack, n_train, n_star, n_features, kernel, False, trace,
         "gp.kcross", GP_ELEM_TPB, GP_SAB_NONE,
     )
-    identical_gemm_into(ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN)
-    if unnorm:
+    identical_gemm_into(ctx, dmean, dkcross, ddual, dws, n_star, targets, n_train, OP_TN)
+    var many = List[DeviceBuffer[DType.float32]]()  # several targets only: their scales, then their deviations
+    if targets > 1:
+        many.append(gpr_targets_scales(ctx, scales, targets))
+        gpr_targets_shift(ctx, dmean, many[0], n_star, targets)
+    elif unnorm:
         _gp_unnorm(ctx, dmean, dmean, n_star, y_std, y_mean, GP_UNNORM_MEAN)
     ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=mean_addr), src_buf=dmean)
 
@@ -375,7 +404,10 @@ def gpr_predict_dev(
         gp_predictive_variance(
             ctx, dvar, dstd, dclamp, dkcross, n_train, n_star, kss, trace, GP_ELEM_TPB, GP_SAB_NONE
         )
-        if unnorm:
+        if targets > 1:
+            many.append(ctx.enqueue_create_buffer[DType.float32](n_star * targets))
+            gpr_targets_spread(ctx, dvar, many[1], many[0], n_star, targets, GP_UNNORM_STD)
+        elif unnorm:
             _gp_unnorm(ctx, dvar, dstd, n_star, y_std, y_mean, GP_UNNORM_STD)
         enqueue_fill(ctx, dcnt, Int32(0))
         ctx.enqueue_function[gp_clamp_count_kernel](
@@ -383,7 +415,10 @@ def gpr_predict_dev(
             grid_dim=(n_star + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
         )
         ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=var_addr), src_buf=dvar)
-        ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=dstd)
+        if targets > 1:
+            ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=many[1])
+        else:
+            ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=std_addr), src_buf=dstd)
         ctx.enqueue_copy(dst_ptr=_GI(unsafe_from_address=clamped_addr), src_buf=dclamp)
         ctx.enqueue_copy(dst_ptr=hcnt.unsafe_ptr(), src_buf=dcnt)
         ctx.synchronize()
@@ -401,4 +436,5 @@ def gpr_predict_dev(
     _ = dclamp^
     _ = dcnt^
     _ = hcnt^
+    _ = many^
     return n_clamped

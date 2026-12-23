@@ -84,6 +84,12 @@
    "note": "TheilSenRegressor() on X = [[0], [1], [2], [3], [4], [5]], y = [1, 3.5, 4.5, 7.5, 8.5, 30] (noise and one outlier): the 15 subset lines differ, so the modified Weiszfeld steps run from their mean to the spatial median (digested: every step's distances, sums and update).",
    "estimator": "TheilSenRegressor", "construct": {}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 3.5, 4.5, 7.5, 8.5, 30.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}]}]},
+  {"lane": "identity.linext-ransac-default-stops", "old_case": "lane w705: RANSACRegressor's infinite defaults end no trial", "profile": "identity",
+   "note": "RANSACRegressor(max_trials=5, residual_threshold=0.5, random_state=0) with max_skips, stop_n_inliers and stop_score at their defaults (inf) on X = [[0], [1], [2], [3]], y = x^2 = [0, 1, 4, 9]. Worked by hand: the line through two rows a, b misses row x of the parabola by |(x - a)(x - b)|, at least 1 for whole x, so every trial of two rows has exactly its own two rows as inliers (R^2 1), whichever rows are drawn: the first trial is taken, no later one has fewer inliers, so none is skipped. The trial bound (scikit-learn's _dynamic_max_trials) at inlier share 1/2: ceil(log(0.01) / log(1 - 1/4)) = ceil(16.008) = 17, above max_trials. No default stop rule may end the loop (2 >= inf and 1 >= inf are false), so n_trials_ = 5 and n_skips_no_inliers_ = 0. Fault arm w705-ransac-infinite-stop: the loop ends at the first consensus, n_trials_ 1.",
+   "estimator": "RANSACRegressor", "construct": {"residual_threshold": 0.5, "max_trials": 5, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 4.0, 9.0]}]},
+   "expect_attributes": [{"of": "n_trials_", "values": [5], "tolerance": 0, "dtype": "I64", "shape": []},
+                         {"of": "n_skips_no_inliers_", "values": [0], "tolerance": 0, "dtype": "I64", "shape": []}]}
  ]
 }

@@ -1,0 +1,31 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -419,10 +419,10 @@
+         call[].dst = MemberMatrix(Int(slot[].mean.unsafe_ptr()), 1, len(slot[].mean))
+     elif block == LINEAR_MEMBER_BLOCK_INTERCEPT and slot[].ridge:
+         # SCALARS' leading words, every one 0.0 without an intercept: then the one float
+-        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, slot[].targets if slot[].intercept else 1, MEMBER_F64)
++        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, slot[].targets, MEMBER_F64)  # SABOTAGE w708c-intercept-zero-per-target
+     elif (block == LINEAR_MEMBER_BLOCK_SOLVER or block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE) and slot[].ridge:
+         if len(slot[].solver) == 0:  # made once per fitted state, at its first read
+-            slot[].solver = [1.0 if slot[].positive else 0.0, Float64(slot[].targets) if slot[].intercept else -1.0]
++            slot[].solver = [1.0 if slot[].positive else 0.0, Float64(slot[].targets)]  # SABOTAGE w708c-intercept-zero-per-target
+         var words = Int(slot[].solver.unsafe_ptr()) + (8 if block == LINEAR_MEMBER_BLOCK_INTERCEPT_SHAPE else 0)
+         call[].dst = MemberMatrix(words, 1, 1, MEMBER_F64)
+     else:
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4191,9 +4191,9 @@
+         call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+     elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+         call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1,
+-                                  slot[].outputs if slot[].params[1] != 0.0 else 1)
++                                  slot[].outputs)  # SABOTAGE w708c-intercept-zero-per-target
+     elif (ridge or rccv) and block == XL_MEMBER_BLOCK_RCLS_INTERCEPT_SHAPE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+-        slot[].cv_shape = [Float64(slot[].outputs) if slot[].params[1] != 0.0 else -1.0]
++        slot[].cv_shape = [Float64(slot[].outputs)]  # SABOTAGE w708c-intercept-zero-per-target
+         call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, 1, MEMBER_F64)
+     elif rccv and block == XL_MEMBER_BLOCK_CV_RESULTS:
+         if len(slot[].path) == 0:

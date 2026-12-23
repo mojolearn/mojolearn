@@ -65,4 +65,8 @@ comptime LIN_OP_FREE = 37
 # addresses (a, b, x_out), params (n, nrhs, lower, trans, unit_diagonal); returns 0. Ops 32-33 (the Cholesky factor
 # and solve) are served on the GPU columns too from this lane on (linalg.cholesky / cho_factor / cho_solve).
 comptime LIN_OP_TRSM = 38
-comptime LIN_OPERATION_COUNT = 39
+# lane w705b (2026-12-22): linalg.matmul of a stack in one call, on both columns: addresses (c, a, b), params (m, n, k,
+# op, then for each axis of the broadcast its extent and the matrices a and b advance by along it: gemm/stack_axes.mojo);
+# returns 0.
+comptime LIN_OP_GEMM_STACK = 39
+comptime LIN_OPERATION_COUNT = 40

@@ -125,6 +125,9 @@ from x_decomp.matrix_norm_run import (
 )
 # lane w530-t6: SciPy's triangular solve and Cholesky functions over the column's linalg table (ops 32-35 below)
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_TRSM, LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
+# lane w705b: matmul of a stack in one table call, its leading axes' form
+from x_decomp.linalg_ops_lowbit_run import LIN_OP_GEMM_STACK
+from gemm.stack_axes import STACK_AXIS_WORDS, stack_axes_collapsed, stack_axes_words, stack_product_at
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -805,9 +808,10 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
     (never stretched) and a is not transposed, the a matrices lie one after another as ONE (count m) x k row-major
     matrix and the whole stack is ONE GEMM (the identical contract's numerical plan sees k only,
     gemm/IDENTICAL_FP32_CONTRACT.md section 6.1: every row answers the words it answers alone). Every other stack is
-    one GEMM per product (the same op and words as a rank-2 call of that matrix), parallel inside, the loop a driver
-    loop: the linalg table has no batched GEMM (rg: no batched or strided-batched op in gemm/ or x_decomp/), so one
-    launch over a general stack needs a new table operation (docs/plans/OPEN_WORK_0.9.2.md)."""
+    one call of the table's LIN_OP_GEMM_STACK (lane w705b; gemm/gemm_stack_device.mojo, gemm/host/gemm_stack_host.mojo):
+    one launch over all its cells on a GPU column, its products split over the cores on the host, while they are small;
+    products that each fill the machine one after another. Every product has the words of a rank-2 call of its
+    matrices."""
     for which in range(2):  # small-loop(the two operands)
         var name = String("a") if which == 0 else String("b")
         var rank = rank_a if which == 0 else rank_b
@@ -879,20 +883,23 @@ def _matmul_stack(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int
         # (count m) x k by k x n GEMM, one launch (numerical plan by k only: the same words per row as per product)
         _stack_gemm(lin, f64, dst, left, right, count * m, n, k, op)
         return
-    var item_a = m * k
-    var item_b = k * n
-    for t in range(count):  # driver-loop: over the stack's products, each one parallel GEMM of the column
-        var rest = t
-        var at_a = 0
-        var at_b = 0
-        for back in range(lead):  # small-loop(the broadcast's axes, last first: at most 6)
-            var axis = lead - 1 - back
-            var c = rest % extents[axis]
-            rest = rest // extents[axis]
-            at_a += c * step_a[axis]
-            at_b += c * step_b[axis]
-        _stack_gemm(lin, f64, dst + t * cells * size, left + at_a * item_a * size, right + at_b * item_b * size, m,
-                    n, k, op)
+    var axes = stack_axes_collapsed(extents, step_a, step_b)
+    comptime if LINALG_FN_F64_OPEN:
+        if f64:
+            # the fast library's float64 GEMM (gemm/gemm_f64_fast.mojo) takes one product a call
+            var words = stack_axes_words(axes)
+            var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+            for t in range(count):  # driver-loop: over the stack's products, each one parallel GEMM of the column
+                var p = stack_product_at(t, len(axes) // STACK_AXIS_WORDS, at)
+                _stack_gemm(lin, True, dst + t * cells * size, left + p[0] * m * k * size, right + p[1] * k * n * size,
+                            m, n, k, op)
+            _ = len(words)  # read through `at` above
+            return
+    # lane w705b: every other stack is one call of the column's stack operation (was one table call a product)
+    var addresses: List[Int] = [dst, left, right]
+    var params: List[Int] = [m, n, k, op]
+    params.extend(axes^)
+    _ = entry_ref_call(lin, LIN_OP_GEMM_STACK, addresses, params, List[Float64]())
 
 
 def _zero_product(dst: _F32P, m: Int, n: Int) raises:

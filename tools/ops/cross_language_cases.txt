@@ -32,14 +32,16 @@
 #   kind family: a member family (the manifest's word) with NO case here, the line `<FAMILY> family <FAMILY> - <why>`;
 #     <why> says why. Every family of the manifest
 #     is either the family of a case's class or on such a line (tools/tests/test_cross_language_once.py checks it).
-#   kind state (audit w632a): A STATE A FUNCTION RETURNS, THEN A METHOD ON IT, target `h5ad` or `import`
-#     (tools/ops/adapter_templates/cross_language.py STATE_FORMS): h5ad makes a SingleCellData, sets X (one float32 row of
+#   kind state (audit w632a): A STATE A FUNCTION RETURNS, THEN A METHOD ON IT, target `h5ad`, `import`,
+#     `import_mobilenet` or `import_bert` (tools/ops/adapter_templates/cross_language.py STATE_FORMS): h5ad makes a SingleCellData, sets X (one float32 row of
 #     six), obsm['X_pca'] (float64, 1 x 2) and layers['counts'] (float32, 1 x 6) (STATE_ELEMENTS, lane w651), writes it
 #     with write_h5ad into the runner's own temporary directory and reads it back with read_h5ad (the container the
 #     function returns, in the language's own form of it), and prints the core's digest of each element's get(slot,
-#     key) data (parts X, obsm.X_pca, layers.counts); every runner (all ten) prints both state cases; import calls import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file the
-#     library finds in its models directory), runs the program it returns once on one float32 input of the catalog's
-#     input shape (every element 0.5) and prints the digest of its one output (part: the catalog's output name).
+#     key) data (parts X, obsm.X_pca, layers.counts); every runner (all ten) prints every state case; an import
+#     (cross_language.py IMPORTED) calls import_model(<file>) (the catalog's import line: the packaged file the library
+#     finds in its models directory), runs the program it returns once on its inputs by name (a float32 one of the
+#     catalog's shape, every element 0.5, or the integers listed there) and prints the digest of one output (part: the
+#     catalog's output name).
 #   kind dlpack (lane w691): THE CPU DLPACK ELEMENT, target a FUNCTION case listed above it: the same call with each of
 #     its arrays LENT as a kDLCPU DLPack tensor by the core (each language's lend: C mojolearn_dlpack_lend, C++
 #     mojolearn::dlpack_lend, Go LendDLPack, Rust DlpackTensor::lend, Julia / R dlpack_lend, Lean DLPackTensor.lend,
@@ -54,17 +56,14 @@
 # with the dtype and rows x cols it holds (tools/ops/adapter_templates/cross_language.py). The fixtures are the
 # schema's small ones, so the whole run is about a minute per language.
 #
-# NOT COVERED HERE, which the paper's "Portable inference across vendors" also names (paper.tex:208-214, read only):
-# import of a neural network exported to ONNX and of a Hugging Face checkpoint. The three packaged ONNX models are in
-# every language's package: the core native archive carries them under models/ beside lib/ (tools/ops/native_archive.py
-# `model_files`, lane w526: bert_tiny.onnx 17,562,134 bytes, mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx
-# 26,143), and since lane w620c models.verify_catalog_entry(name, inputs=...) with no source reads the catalog entry's
-# packaged file by its name (core/package_models.mojo), in every language through the one C function. MNIST-12's import
-# by its packaged file name and one run of the program import_model returns is the state case state_import_model (audit
-# w632a); verify_catalog_entry is not a case (its JSON report holds the run's time, run_ms: another text on every run;
-# its "match" is decided by the core in every language alike). The tree
-# imports (XGBoost JSON, LightGBM text, CatBoost JSON) are the cases imported_tree, imported_lightgbm and
-# imported_catboost.
+# MODEL IMPORT, which the paper's "Portable inference across vendors" names (paper.tex:208-214, read only): a neural
+# network exported to ONNX and a Hugging Face checkpoint are the state cases state_import_model, state_import_mobilenet
+# and state_import_bert (lane w705b): the three packaged ONNX models, which every language's package holds (the core
+# native archive carries them under models/ beside lib/, tools/ops/native_archive.py `model_files`), imported by file
+# name (core/package_models.mojo) and the program run once on its list of inputs, one output digested. The same import
+# and run answer models.verify_catalog_entry's report, whose text holds the run's time and so differs on every run: the
+# program's output is digested instead. The tree imports (XGBoost JSON, LightGBM text, CatBoost JSON) are the cases
+# imported_tree, imported_lightgbm and imported_catboost.
 #
 # ---- estimators: fit, predict, transform, every kind of answer (labels, probabilities, values, embeddings)
 kmeans	estimator	KMeans	predict	iterative numerics (Lloyd iterations, seeded k-means++); int32 labels
@@ -123,6 +122,8 @@ simulate_gbm	function	mcrisk.simulate_gbm	-	seeded Monte Carlo paths (random num
 # ---- states a function returns, then a method on them (audit w632a: kind state)
 state_h5ad_round_trip	state	h5ad	-	A STATE FROM A FUNCTION: write_h5ad then read_h5ad's container (the language's model of it) and its get: the HDF5 writer's and reader's bytes round trip
 state_import_model	state	import	-	A STATE FROM A FUNCTION: the packaged MNIST-12 imported by its file name (import_model's program) and run once: the ONNX import's numerics
+state_import_mobilenet	state	import_mobilenet	-	ONNX IMPORT: the packaged MobileNet V3 Small (torchvision's published weights exported to ONNX), its one 1 x 3 x 224 x 224 input: grouped convolutions, squeeze-and-excitation, the 1000 logits
+state_import_bert	state	import_bert	-	A HUGGING FACE CHECKPOINT: the packaged BERT-Tiny (google/bert_uncased_L-2_H-128_A-2 exported to ONNX), a LIST of two integer inputs (token ids, attention mask) and two outputs: embeddings, attention, layer normalization, the pooled output
 
 # ---- families with no case, and why
 BAYES	family	BAYES	-	samplers (MCMC, HMC, NUTS) take a model object made by another class: a reference, which no case here passes

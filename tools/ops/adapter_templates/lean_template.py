@@ -1720,10 +1720,10 @@ def frozen_text(functions, parts):
            "-- The frozen distributions (scipy.stats.norm(loc, scale)): a structure of the held arguments per module, "
            "whose methods call the module's functions.", REGEN]
     out += ["import Mojolearn.Generated.%s" % p for p in parts] + [""]
-    for module, (_holds, fs) in frozen.items():
+    for module, (holds, fs) in frozen.items():
         ns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
         fields, names = [], []
-        for what, pname, kind, _spec in fs[0]["lean_signature"][1:]:
+        for what, pname, kind, _spec in [s for s in fs[0]["lean_signature"] if s[1] in holds]:
             c = ident(camel(pname))
             if what == "array" and kind == "required":
                 fields.append("  %s : NDArray" % c)
@@ -1736,7 +1736,7 @@ def frozen_text(functions, parts):
                     module, pname, what, kind))
             names.append(c)
         for f in fs:
-            if [ident(camel(s[1])) for s in f["lean_signature"][1:]] != names:
+            if [ident(camel(s[1])) for s in f["lean_signature"] if s[1] in holds] != names:
                 raise ValueError("lean_template: %s's functions do not take the same held arguments" % module)
         out += ["namespace %s" % ns, "",
                 doc("The frozen form of `%s` (scipy.stats' frozen distribution): its fields are the arguments the "
@@ -1745,11 +1745,27 @@ def frozen_text(functions, parts):
                         module, ", ".join("`Frozen.%s`" % f["lean_name"] for f in fs))),
                 "structure Frozen where"] + fields + ["  kwargs : Kwargs := #[]", ""]
         for f in fs:
-            own = ident(camel(f["lean_signature"][0][1]))
+            # lane w705b: the method's own arguments (none, one or several) as the function's binders, each argument at
+            # its place in the function's order
+            own, call = [], []
+            for what, pname, kind, _spec in f["lean_signature"]:
+                c = ident(camel(pname))
+                if pname in holds:
+                    call.append("d.%s" % c)
+                    continue
+                if what == "array" and kind == "required":
+                    own.append(" (%s : NDArray)" % c)
+                elif what == "array" and kind not in ("named", "list"):
+                    own.append(" (%s : Option NDArray := Option.none)" % c)
+                elif what == "param":
+                    own.append(" (%s : Arg%s)" % (c, "" if kind == "required" else " := .unset"))
+                else:
+                    raise ValueError("lean_template: %s takes %s (%s %s), which a method of a frozen form does not" % (
+                        f["path"], pname, what, kind))
+                call.append(c)
             out += [doc("`%s` (Python's `%s`) with the held arguments." % (f["lean_name"], f["path"])),
-                    "def Frozen.%s (d : Frozen) (%s : NDArray) : IO Value :=" % (f["lean_name"], own),
-                    "  _root_.%s.%s %s %s" % (ns, f["lean_name"], own, " ".join(
-                        ["d.%s" % n for n in names] + ["d.kwargs"])), ""]
+                    "def Frozen.%s (d : Frozen)%s : IO Value :=" % (f["lean_name"], "".join(own)),
+                    "  _root_.%s.%s %s" % (ns, f["lean_name"], " ".join(call + ["d.kwargs"])), ""]
         out += ["end %s" % ns, ""]
     return "\n".join(out)
 
@@ -1999,10 +2015,10 @@ def identifiers(plans):
         for _, pname, _, _ in f["lean_signature"]:
             yield "def:%s.%s" % (fns, f["lean_name"]), "param", pname, ident(camel(pname))
     # lane w656 (T9): each frozen distribution's structure, its fields and methods (`frozen_text`)
-    for module, (_holds, fs) in plan.frozen_modules(functions).items():
+    for module, (holds, fs) in plan.frozen_modules(functions).items():
         fns = "Mojolearn" + ("." + fs[0]["lean_namespace"] if fs[0]["lean_namespace"] else "")
         yield "namespace:" + fns, "type", module + ".Frozen", "Frozen"
-        for _, pname, _, _ in fs[0]["lean_signature"][1:]:
+        for pname in [s[1] for s in fs[0]["lean_signature"] if s[1] in holds]:
             yield "structure:%s.Frozen" % fns, "field", pname, ident(camel(pname))
         for f in fs:
             yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
@@ -2458,22 +2474,27 @@ def _xl_states_lean(plans):
             if "run" not in m or "import_model" not in by_path:
                 cross_language.GAPS.append((c["case"], "the Lean adapter offers no importModel or ImportedProgram run"))
                 continue
-            count = 1
-            for s in c["shape"]:  # small-loop(the input's four axes)
-                count *= s
             b = list(struct.pack("<f", float(c["fill"])))
             name, part = lean_string(c["case"]), lean_string(c["output"])
             defs += ["def stateCase%d (ran : IO.Ref Nat) : IO Unit := do" % k, "  ran.modify (· + 1)", "  try",
-                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"])),
-                     # (every element `fill`: the input's float32 bytes, the same in every layout)
-                     "    let mut b := ByteArray.empty",
-                     "    for _ in [0:%d] do" % count,
-                     "      b := (((b.push %d).push %d).push %d).push %d" % tuple(b),
-                     "    let x := NDArray.ofBytes b %s #[%s]" % (LEAN_DTYPE["F32"][0], ", ".join(str(s) for s in c["shape"])),
-                     # (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
-                     # itself): its first item is the model's one output)
-                     "    let answer ← Mojolearn.ImportedProgram.%s p #[(%s, x)]" % (m["run"], lean_string(c["input"])),
-                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[0]?)).getD answer)" % (name, part),
+                     "    let p ← %s (source := %s)" % (fn("import_model"), text(c["source"]))]
+            # (lane w705b) every input of the model, by its name
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                if data is not None:
+                    defs.append("    let x%d := %s" % (j, _lean_bytes(dtype, shape, data)))
+                    continue
+                # (every element `fill`: the input's float32 bytes, the same in every layout)
+                defs += ["    let mut b%d := ByteArray.empty" % j,
+                         "    for _ in [0:%d] do" % cross_language.input_count(shape),
+                         "      b%d := (((b%d.push %d).push %d).push %d).push %d" % ((j, j) + tuple(b)),
+                         "    let x%d := NDArray.ofBytes b%d %s #[%s]" % (j, j, LEAN_DTYPE["F32"][0],
+                                                                         ", ".join(str(s) for s in shape))]
+            defs += [# (run's one output, the per-output list, is answered as itself (Runtime.callRich: one output
+                     # itself): its item is the digested output)
+                     "    let answer ← Mojolearn.ImportedProgram.%s p #[%s]" % (m["run"], ", ".join(
+                         "(%s, x%d)" % (lean_string(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                     "    digestOf %s %s (((Value.items? answer).bind (fun xs => xs[%d]?)).getD answer)" % (
+                         name, part, c["index"]),
                      "  catch e => refusedLine %s %s (toString e)" % (name, part), ""]
         calls.append("  stateCase%d ran" % k)
     return defs, calls

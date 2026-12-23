@@ -392,9 +392,8 @@ comptime SCHEMA_ATTR_BLOCK = 0             # a whole export block (MEMBER_BLOCK_
 comptime SCHEMA_ATTR_BLOCK_ROW = 1         # row `index` of an export block
 comptime SCHEMA_ATTR_BLOCK_AT = 2          # element `index` (row-major) of an export block
 comptime SCHEMA_ATTR_SHAPE = 3             # entry `index` of the fitted shape (0 features, 1 outputs, 2 classes)
-comptime SCHEMA_ATTR_BLOCK_LEAD = 4        # the first `outputs` elements (the fitted shape's) of an export block, from
-                                           # element `index`: one per target (Ridge's intercept_ of a 2-D y; lane
-                                           # CORE-ADMIT: "at 0" read the first target's only)
+# 4 (the leading elements of a block, one per target) went with its one attribute, Ridge's intercept_, now a block of its
+# own with a shape_block (lane w708c); never reused
 comptime SCHEMA_ATTR_LABELS = 5            # the classes of a fit on numeric labels (core/member_labels.mojo), in
                                            # their own dtype (float64 or int64: `dtype` -1); lane CORE-ADMIT
 comptime SCHEMA_ATTR_COLUMN = 6            # column `arg0` of the block (a vector); C26
@@ -2127,6 +2126,10 @@ comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t
 comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
 comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
 comptime SCHEMA_PRESENT_RANK_BY_Y_LAST = 16   # "rank_by_y_last": [n,t] loses its t axis (the LAST) when y was a vector
+# lane w708b (scikit-learn 1.9.1 _ridge.py: coef_ raveled for one target whatever y's rank; cv_results_ (n, A) for a y of
+# shape (n,) and (n, 1, A) for one of shape (n, 1)); both applied in core/member_schema_run.mojo `schema_attribute_shape`
+comptime SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW = 32  # "vector_when_one_row": [t,d] of one row is that row, a vector
+comptime SCHEMA_PRESENT_RANK_BY_Y_MIDDLE = 64  # "rank_by_y_middle": [n,t,a] loses its t axis when y was a vector
 #: SchemaAttribute.container (lane adapters-thin; tools/ops/gen_member_schema.py CONTAINER_CODES)
 comptime SCHEMA_CONTAINER_NONE = 0
 comptime SCHEMA_CONTAINER_TUPLE = 1

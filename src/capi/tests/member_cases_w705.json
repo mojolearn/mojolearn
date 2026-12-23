@@ -1,0 +1,32 @@
+{
+ "source": "lane w705 (2026-12-22; docs/plans/OPEN_WORK_0.9.2.md section F): the settings a loaded Lasso / ElasticNet answers (glm/archive_member_linear.mojo, the `options` member of mojolearn-cd-1).",
+ "note": "Values by hand: each parameter read back is the one given at construction, or the class's default.",
+ "cases": [
+  {"name": "w705_lasso_model_file_settings",
+   "fixture": "Lasso(alpha=0.1, positive=True, selection='random', random_state=7, precompute=True, warm_start=True) on X = 0 .. 3, y = 3 .. 0 (the positive update leaves the coefficient at 0), saved and loaded: get_param answers what was given; before, the file kept alpha, tol, fit_intercept and max_iter only and these five came back as the class's defaults",
+   "estimator": "Lasso",
+   "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "positive", "kind": "bool", "value": true}, {"param": "selection", "kind": "str", "value": "random"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "precompute", "kind": "bool", "value": true}, {"param": "warm_start", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [3.0, 2.0, 1.0, 0.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-cd-1"}]},
+     {"load": "$blob", "estimator": "Lasso", "as": "$l"},
+     {"get_param": "selection", "on": "$l", "expect": [{"of": "text", "text": "random"}]},
+     {"get_param": "random_state", "on": "$l", "expect": [{"of": "integer", "values": [7]}]},
+     {"get_param": "positive", "on": "$l", "expect": [{"of": "kind", "values": [2]}, {"of": "integer", "values": [1]}]},
+     {"get_param": "precompute", "on": "$l", "expect": [{"of": "kind", "values": [2]}, {"of": "integer", "values": [1]}]},
+     {"get_param": "warm_start", "on": "$l", "expect": [{"of": "kind", "values": [2]}, {"of": "integer", "values": [1]}]}
+   ]},
+  {"name": "w705_elastic_net_model_file_default_settings",
+   "fixture": "ElasticNet(alpha=0.1) on the same rows, saved and loaded: the settings not given come back as the class's defaults ('cyclic', None, 'auto')",
+   "estimator": "ElasticNet",
+   "construct": [{"param": "alpha", "kind": "float", "value": 0.1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [3.0, 2.0, 1.0, 0.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-cd-1"}]},
+     {"load": "$blob", "estimator": "ElasticNet", "as": "$l"},
+     {"get_param": "selection", "on": "$l", "expect": [{"of": "text", "text": "cyclic"}]},
+     {"get_param": "random_state", "on": "$l", "expect": [{"of": "kind", "values": [4]}]},
+     {"get_param": "precompute", "on": "$l", "expect": [{"of": "text", "text": "auto"}]}
+   ]}
+ ]
+}

@@ -38,7 +38,9 @@ THE TABLE: what None means, per caller group
                         GaussianMixture.sample (mixture/mixture_member.mojo `_sample`),
                         BayesianGaussianMixture.sample (x_cluster/xcluster_member.mojo
                         `_bgmm_sample`), stats.bootstrap and stats.permutation_test with rng=None
-                        (resample/fn_entry.mojo `_seed`), RandomStream(seed=None) and
+                        (resample/fn_entry.mojo `_seed`),
+                        stats.<distribution>.rvs(random_state=None) (core/stats_dist_entry.mojo),
+                        RandomStream(seed=None) and
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),

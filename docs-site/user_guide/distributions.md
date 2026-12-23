@@ -16,7 +16,8 @@ on every GPU (`device=`).
 | F | `special.fdtr`, `fdtrc`, `fdtri` |
 | Gamma distribution | `special.gdtr`, `gdtrc` |
 | Log of the normal CDF | `special.log_ndtr` |
-| Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf` for `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
+| Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf`, `logsf` for `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
+| Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `expect`, `rvs` |
 
 ## Special functions
 
@@ -60,3 +61,20 @@ stats.beta.logpdf(0.3, 2.0, 5.0)
 Each method takes the quantiles (or probabilities for `ppf` and `isf`), the shape parameters in SciPy's
 order, and `loc=` and `scale=`, all broadcast together; the result is float64. `sf` and `isf` work on the
 upper tail directly, so small tail probabilities keep their digits.
+
+## Summaries, draws and frozen distributions
+
+```python
+stats.gamma.stats(4.0, moments='mvsk')  # (4.0, 4.0, 1.0, 1.5)
+stats.t.interval(0.95, df=10)           # the central 95 % interval
+stats.norm.expect(lb=0.0)               # 0.3989422804014327, the integral of x pdf(x) from 0
+
+d = stats.norm(loc=1.0, scale=2.0)      # a frozen distribution, as scipy.stats.norm(1.0, 2.0)
+d.cdf(1.0)                              # 0.5
+d.entropy()                             # 2.112085713764618
+d.rvs(size=3, random_state=0)           # three draws, the same on every device
+```
+
+`rvs` draws from Mojolearn's counter-based stream, so a seed gives the same draws on the CPU and on every GPU; they
+are not NumPy's draws for that seed. `random_state` also takes a `RandomStream`, and None is the fixed seed 0, the
+same draws at every call (SciPy draws a new seed). `expect` computes the expected value of x itself between `lb` and `ub`; it does not take a function.

@@ -80,11 +80,12 @@ def gpc_host_fit(
 
     var k = gpr_host_kernel_matrix(x, n_train, x, n_train, n_features, spec, True)
     var f = List[Float32](length=n_train, fill=Float32(0.0))
-    var fit = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))
+    var a = List[Float32]()  # the search's last a, read by the likelihood's gradient only (gpc_grad_oracle.mojo)
+    var fit = _gpc_host_mode(k, f, a, y, n_train, gpc_newton_cap(max_iter_predict))
     if gpc_newton_warm(max_iter_predict):
         # warm_start=True (gpc_common.mojo THE ITERATION WORD): the second search from the first's f; the likelihood
         # kept is the first search's, the iterations both searches'
-        var warm = _gpc_host_mode(k, f, y, n_train, gpc_newton_cap(max_iter_predict))
+        var warm = _gpc_host_mode(k, f, a, y, n_train, gpc_newton_cap(max_iter_predict))
         warm.lml = fit.lml
         warm.n_iter += fit.n_iter
         return warm^
@@ -92,10 +93,12 @@ def gpc_host_fit(
 
 
 def _gpc_host_mode(
-    k: List[Float32], mut f: List[Float32], y: List[Float32], n_train: Int, max_iter_predict: Int
+    k: List[Float32], mut f: List[Float32], mut a_last: List[Float32], y: List[Float32], n_train: Int,
+    max_iter_predict: Int,
 ) raises -> GPCBinaryFit:
     """`_posterior_mode`: the Newton search from the latent values `f` (left at the mode found), at most
-    `max_iter_predict` iterations (at least 1). Once per binary fit, twice with warm_start."""
+    `max_iter_predict` iterations (at least 1); `a_last` receives the last iteration's a (moved, never copied). Once
+    per binary fit, twice with warm_start, once per binary problem of a likelihood at a theta."""
     var previous = gpc_neg_inf32()
     var n_iter = 0
     var last_pi = List[Float32]()
@@ -123,6 +126,7 @@ def _gpc_host_mode(
         var a = gpc_a_vector(bvec, wt.wsr, xs)
         f = host_gemm_identical(k, a, OP_TN, n_train, 1, n_train)
         var lml = gpc_lml(a, f, y, factor.logdet)
+        a_last = a^
         n_iter = it + 1
         last_pi = wt.pi.copy()
         last_wsr = wt.wsr.copy()

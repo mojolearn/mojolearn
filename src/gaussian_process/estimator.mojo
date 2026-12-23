@@ -128,6 +128,10 @@ from cholesky.checks.trsm import cho_solve
 from core.device_zero import enqueue_fill
 from gaussian_process.unnorm import GP_UNNORM_COV, GP_UNNORM_MEAN, GP_UNNORM_STD, gp_unnorm_cell
 from gaussian_process.gpc_items import gpc_fold_blocks, gpr_ydot_fin, gpr_ydot_part_item
+from gaussian_process.gpr_targets import (
+    gpr_targets_draws, gpr_targets_grad_part, gpr_targets_scales, gpr_targets_shift, gpr_targets_spread,
+    gpr_targets_ydot,
+)
 from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.identity_trace import IdentityTrace
 from gaussian_process.checks.gp_sabotage import (
@@ -376,7 +380,9 @@ def gp_validate_data(
 
 
 def gp_validate_targets(y: List[Float32], n_train: Int) raises:
-    """`y` is ONE target, `n_train` finite floats. DEVIATION 1763."""
+    """`y` holds `n_train` finite floats (of T targets, the caller gives
+    rows x T; `gpr_fit_host` itself fits one, several take
+    gpr_resident.mojo `gpr_fit_ptr_device`)."""
     if len(y) != n_train:
         raise Error(
             "gpr_fit_host: y holds "
@@ -1017,6 +1023,7 @@ def _gpr_lml_grad_potrf(
     n: Int,
     n_free: Int,
     alpha: Float32,
+    targets: Int = 1,
 ) raises -> GPLmlGrad:
     """`gpr_lml_grad_host`'s Cholesky tail on the measured 0.8.66 route
     (the default; lane restore-classical-measured-routes, 2026-11-13,
@@ -1043,9 +1050,23 @@ def _gpr_lml_grad_potrf(
     var logdet = chol_logdet(ctx, dk, dwork, n, ctrace, CHOL_ELEM_TPB)
     var dy = _upload(ctx, y)
     var ddual = _upload(ctx, y)
-    cho_solve(ctx, dk, ddual, n, 1, ctrace, CHOL_SOLVE_TPB)
-    var ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
-    var lml = gp_log_marginal_likelihood_value(ydotalpha, logdet, n)
+    cho_solve(ctx, dk, ddual, n, targets, ctrace, CHOL_SOLVE_TPB)
+    var lml = Float32(0.0)
+    if targets == 1:
+        var ydotalpha = _gpr_ydot_device(ctx, dy, ddual, n)
+        lml = gp_log_marginal_likelihood_value(ydotalpha, logdet, n)
+    else:
+        # the sum over the targets, ascending (lane w708a)
+        var nbf = gpc_fold_blocks(n)
+        var dypart = ctx.enqueue_create_buffer[DType.float32](max(nbf * targets, 1))
+        var dyd = ctx.enqueue_create_buffer[DType.float32](targets)
+        gpr_targets_ydot(ctx, dy, ddual, dypart, dyd, n, nbf, targets)
+        var ydots = _download(ctx, dyd, targets)
+        lml = gp_log_marginal_likelihood_value(ydots[0], logdet, n)
+        for t in range(1, targets):  # small-loop(one scalar a target)
+            lml = ftz(lml + gp_log_marginal_likelihood_value(ydots[t], logdet, n))
+        _ = dypart^
+        _ = dyd^
     var dkinv = ctx.enqueue_create_buffer[DType.float32](cells)
     enqueue_fill(ctx, dkinv, Float32(0.0))
     ctx.enqueue_function[gp_eye_kernel](
@@ -1059,10 +1080,13 @@ def _gpr_lml_grad_potrf(
         var nb = gp_grad_blocks(n)
         var dpart = ctx.enqueue_create_buffer[DType.float32](max(n_free * nb, 1))
         var dout = ctx.enqueue_create_buffer[DType.float32](n_free)
-        ctx.enqueue_function[gp_grad_part_kernel](
-            _gp(ddual), _gp(dkinv), _gp(dgrad), Int32(n), Int32(nb), Int32(n_free * nb), _gp(dpart),
-            grid_dim=(n_free * nb + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
-        )
+        if targets > 1:
+            gpr_targets_grad_part(ctx, ddual, dkinv, dgrad, dpart, n, nb, n_free, targets)
+        else:
+            ctx.enqueue_function[gp_grad_part_kernel](
+                _gp(ddual), _gp(dkinv), _gp(dgrad), Int32(n), Int32(nb), Int32(n_free * nb), _gp(dpart),
+                grid_dim=(n_free * nb + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
+            )
         ctx.enqueue_function[gp_grad_fin_kernel](
             _gp(dpart), Int32(nb), Int32(n_free), gp_grad_half(), _gp(dout),
             grid_dim=(n_free + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
@@ -1090,6 +1114,7 @@ def gpr_lml_grad_host(
     alpha: Float32,
     elem_tpb: Int = GP_ELEM_TPB,
     x_word: Int = 0,
+    targets: Int = 1,
 ) raises -> GPLmlGrad:
     """scikit-learn `log_marginal_likelihood(theta, eval_gradient=True)`
     (`_gpr.py:575-653`) at the kernel handed in, whose FREE leaves are
@@ -1109,10 +1134,12 @@ def gpr_lml_grad_host(
 
     `x_word` (lane vdf-tail-a): a negative word is THE FOLD X WORD
     (`_x_device`, `x` empty), tested finite on the device in the member's
-    wording; 0 reads the list."""
+    wording; 0 reads the list. `targets` T >= 2 (lane w708a): y is
+    n_train x T row-major, the likelihood and the gradient the sums over
+    the targets (gaussian_process/gpr_target_items.mojo)."""
     if x_word >= 0:
         gp_validate_data(x, n_train, n_features, String("X"))
-    gp_validate_targets(y, n_train)
+    gp_validate_targets(y, n_train * targets)
     gp_validate_kernel(kernel, n_features)
     gp_validate_alpha(alpha)
     var n = n_train
@@ -1139,7 +1166,7 @@ def gpr_lml_grad_host(
     # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
     # the measured 0.8.66 route (`_gpr_lml_grad_potrf`)
-    return _gpr_lml_grad_potrf(ctx, dk, dgrad, y, n, n_free, alpha)
+    return _gpr_lml_grad_potrf(ctx, dk, dgrad, y, n, n_free, alpha, targets)
 
 
 def gpr_log_marginal_likelihood(model: GPRegressor) raises -> Float32:
@@ -1432,8 +1459,14 @@ def gpr_predict_cov_host(
     y_mean: Float32 = Float32(0.0),
     xt_word: Int = 0,
     xs_word: Int = 0,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> GPPosteriorCov:
     """`predict(X, return_cov=True)`, scikit-learn `_gpr.py:495-506`:
+
+    `targets` T >= 2 (lane w708a): the dual is n_train x T, the mean
+    n_star x T and the covariance n_star x n_star x T, the one normalized
+    C at each target's own scale (`scales`, gp_native_api.mojo).
 
     `xt_word` / `xs_word` (lane vdf-tail-a): 0 reads X_train_ / the query
     from the lists; a negative word is THE FOLD X WORD (`_x_device`): a
@@ -1478,9 +1511,9 @@ def gpr_predict_cov_host(
     var dstack = ctx.enqueue_create_buffer[DType.float32](
         gp_kernel_stack_floats(n_train, n_star)
     )
-    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star * targets)
     var dws = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(n_star, 1, n_train)
+        identical_gemm_workspace_max_floats(n_star, targets, n_train)
     )
     ctx.synchronize()
     gp_kernel_matrix(
@@ -1488,11 +1521,15 @@ def gpr_predict_cov_host(
         model.kernel, False, trace, "gp.cov.kcross", elem_tpb,
     )
     identical_gemm_into(
-        ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN
+        ctx, dmean, dkcross, ddual, dws, n_star, targets, n_train, OP_TN
     )
-    if unnorm:
+    var many = List[DeviceBuffer[DType.float32]]()  # several targets only: their scales, then their covariances
+    if targets > 1:
+        many.append(gpr_targets_scales(ctx, scales, targets))
+        gpr_targets_shift(ctx, dmean, many[0], n_star, targets)
+    elif unnorm:
         _gp_unnorm(ctx, dmean, dmean, n_star, y_std, y_mean, GP_UNNORM_MEAN)
-    var mean = _download(ctx, dmean, n_star)
+    var mean = _download(ctx, dmean, n_star * targets)
     trsm_lower(ctx, dl, dkcross, n_train, n_star, trace, "gp.cov.v", solve_tpb)
     # GEMM takes two mutable operands, so V is copied once more as B, on
     # the device (lane/cgr-kernel; it crossed to the host and back)
@@ -1522,10 +1559,17 @@ def gpr_predict_cov_host(
         _gp(dcov), _gp(dkss), _gp(dvtv), Int32(n_star),
         grid_dim=(nn + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
     )
-    if unnorm:
-        # each cell times std**2 on the device (it ran in Python over n^2)
-        _gp_unnorm(ctx, dcov, dcov, nn, y_std, y_mean, GP_UNNORM_COV)
-    var cov = _download(ctx, dcov, nn)
+    var cov: List[Float32]
+    if targets > 1:
+        many.append(ctx.enqueue_create_buffer[DType.float32](nn * targets))
+        gpr_targets_spread(ctx, dcov, many[1], many[0], nn, targets, GP_UNNORM_COV)
+        cov = _download(ctx, many[1], nn * targets)
+    else:
+        if unnorm:
+            # each cell times std**2 on the device (it ran in Python over n^2)
+            _gp_unnorm(ctx, dcov, dcov, nn, y_std, y_mean, GP_UNNORM_COV)
+        cov = _download(ctx, dcov, nn)
+    _ = many^
     _ = dcov^
     _ = dx^
     _ = dxs^
@@ -1546,6 +1590,81 @@ def gpr_predict_cov_host(
     return GPPosteriorCov(mean^, cov^)
 
 
+def _gp_draws(
+    ctx: DeviceContext,
+    mut dcov: DeviceBuffer[DType.float32],
+    mut dmean: DeviceBuffer[DType.float32],
+    n_star: Int,
+    n_samples: Int,
+    seed: UInt64,
+    mut trace: IdentityTrace,
+    unnorm: Bool,
+    y_std: Float32,
+    y_mean: Float32,
+    targets: Int = 1,
+    scales: Int = 0,
+) raises -> List[Float32]:
+    """The draws of N(mean, C): the identical Cholesky of C at the pinned jitter (in place, `dcov` n_star x n_star), the
+    normals Z, L_C Z and the mean, all resident; n_star x n_samples floats row-major. The one body of the posterior's
+    draws (`gpr_sample_y_host`) and the prior's (gaussian_process/gpr_prior.mojo). Once per sample_y call; every buffer
+    here is done with when the download returns. `targets` T >= 2 (a fitted model's; lane w708a): `dmean` is n_star x T,
+    the draws n_star x T x n_samples, target t's draw s from the stream's column t * n_samples + s, at the targets' own
+    `scales`: independent targets, as the prior's."""
+    var jit = chol_jitter_pinned()
+    chol_validate_jitter(jit)
+    # The measured 0.8.66 route (lane restore-classical-measured-routes):
+    # `potrf_lower` with its info read, refused by name before the draws.
+    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
+    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
+    var nb_pin = chol_nb_for(n_star, CHOL_NB_PINNED)
+    var cws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n_star, nb_pin))
+    ctx.synchronize()
+    var ctrace = IdentityTrace()
+    add_jitter(ctx, dcov, n_star, jit, CHOL_ELEM_TPB)
+    var run = potrf_lower(
+        ctx, dcov, cws, n_star, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB
+    )
+    gp_sample_y_check_factor(run.info, n_star)
+    _ = cws^
+    var key = gp_sample_y_key(seed)
+    var columns = n_samples * targets
+    var nz = n_star * columns
+    var dz = ctx.enqueue_create_buffer[DType.float32](nz)
+    ctx.enqueue_function[gp_normals_kernel](
+        _gp(dz), Int32(n_star), Int32(columns), key[0], key[1],
+        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+    )
+    var dlz = ctx.enqueue_create_buffer[DType.float32](nz)
+    var dws3 = ctx.enqueue_create_buffer[DType.float32](
+        identical_gemm_workspace_max_floats(n_star, columns, n_star)
+    )
+    ctx.synchronize()
+    identical_gemm_into(
+        ctx, dlz, dcov, dz, dws3, n_star, columns, n_star, OP_NN
+    )
+    trace.record_device(ctx, "gp.sample_y.lz", dlz, nz)
+    var dyo = ctx.enqueue_create_buffer[DType.float32](nz)
+    var many = List[DeviceBuffer[DType.float32]]()  # several targets only: their scales
+    if targets > 1:
+        many.append(gpr_targets_scales(ctx, scales, targets))
+        gpr_targets_draws(ctx, dmean, dlz, dyo, many[0], n_star, targets, n_samples)
+    else:
+        ctx.enqueue_function[gp_add_mean_kernel](
+            _gp(dyo), _gp(dmean), _gp(dlz), Int32(n_star), Int32(n_samples),
+            grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
+        )
+        if unnorm:
+            # every draw un-normalized as the mean, on the device
+            _gp_unnorm(ctx, dyo, dyo, nz, y_std, y_mean, GP_UNNORM_MEAN)
+    var draws = _download(ctx, dyo, nz)
+    _ = many^
+    _ = dz^
+    _ = dlz^
+    _ = dws3^
+    _ = dyo^
+    return draws^
+
+
 def gpr_sample_y_host(
     model: GPRegressor,
     x_star: List[Float32],
@@ -1559,11 +1678,14 @@ def gpr_sample_y_host(
     y_mean: Float32 = Float32(0.0),
     xt_word: Int = 0,
     xs_word: Int = 0,
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> List[Float32]:
     """`sample_y(X, n_samples, random_state)`, scikit-learn `_gpr.py`
     `GaussianProcessRegressor.sample_y`: `n_star x n_samples` float32
     row-major draws from the posterior at `x_star`, in the model's
-    normalized scale (the Python surface un-normalizes).
+    normalized scale (the Python surface un-normalizes); of T = `targets`
+    >= 2, `n_star x T x n_samples` (`_gp_draws`).
 
     DEVIATION 2793 (`gaussian_process/checks/sample_y.mojo`) names every
     step and its order: the cross-covariance, the mean and `V` exactly as
@@ -1610,9 +1732,9 @@ def gpr_sample_y_host(
     var dstack = ctx.enqueue_create_buffer[DType.float32](
         gp_kernel_stack_floats(n_train, n_star)
     )
-    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star)
+    var dmean = ctx.enqueue_create_buffer[DType.float32](n_star * targets)
     var dws = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(n_star, 1, n_train)
+        identical_gemm_workspace_max_floats(n_star, targets, n_train)
     )
     ctx.synchronize()
     gp_kernel_matrix(
@@ -1632,7 +1754,7 @@ def gpr_sample_y_host(
         elem_tpb,
     )
     identical_gemm_into(
-        ctx, dmean, dkcross, ddual, dws, n_star, 1, n_train, OP_TN
+        ctx, dmean, dkcross, ddual, dws, n_star, targets, n_train, OP_TN
     )
     trsm_lower(
         ctx, dl, dkcross, n_train, n_star, trace, "gp.sample_y.v", solve_tpb
@@ -1681,47 +1803,7 @@ def gpr_sample_y_host(
         _gp(dcov), _gp(dkss), _gp(dvtv), Int32(n_star),
         grid_dim=(nn + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
     )
-    var jit = chol_jitter_pinned()
-    chol_validate_jitter(jit)
-    # The measured 0.8.66 route (lane restore-classical-measured-routes):
-    # `potrf_lower` with its info read, refused by name before the draws.
-    # TOMBSTONE: MOJOLEARN_IDN_CHOL_OPS_FIT (decided B arm, the executor Cholesky ops; L40S ba08dac006 14 cells B 0.91-1.10x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
-    # Restore: git apply experiments/removed/MOJOLEARN_IDN_CHOL_OPS_FIT.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
-    var nb_pin = chol_nb_for(n_star, CHOL_NB_PINNED)
-    var cws = ctx.enqueue_create_buffer[DType.float32](chol_workspace_floats(n_star, nb_pin))
-    ctx.synchronize()
-    var ctrace = IdentityTrace()
-    add_jitter(ctx, dcov, n_star, jit, CHOL_ELEM_TPB)
-    var run = potrf_lower(
-        ctx, dcov, cws, n_star, ctrace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB
-    )
-    gp_sample_y_check_factor(run.info, n_star)
-    _ = cws^
-    var key = gp_sample_y_key(seed)
-    var nz = n_star * n_samples
-    var dz = ctx.enqueue_create_buffer[DType.float32](nz)
-    ctx.enqueue_function[gp_normals_kernel](
-        _gp(dz), Int32(n_star), Int32(n_samples), key[0], key[1],
-        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
-    )
-    var dlz = ctx.enqueue_create_buffer[DType.float32](nz)
-    var dws3 = ctx.enqueue_create_buffer[DType.float32](
-        identical_gemm_workspace_max_floats(n_star, n_samples, n_star)
-    )
-    ctx.synchronize()
-    identical_gemm_into(
-        ctx, dlz, dcov, dz, dws3, n_star, n_samples, n_star, OP_NN
-    )
-    trace.record_device(ctx, "gp.sample_y.lz", dlz, nz)
-    var dyo = ctx.enqueue_create_buffer[DType.float32](nz)
-    ctx.enqueue_function[gp_add_mean_kernel](
-        _gp(dyo), _gp(dmean), _gp(dlz), Int32(n_star), Int32(n_samples),
-        grid_dim=(nz + GP_YDOT_TPB - 1) // GP_YDOT_TPB, block_dim=GP_YDOT_TPB,
-    )
-    if unnorm:
-        # every draw un-normalized as the mean, on the device
-        _gp_unnorm(ctx, dyo, dyo, nz, y_std, y_mean, GP_UNNORM_MEAN)
-    var out = _download(ctx, dyo, nz)
+    var out = _gp_draws(ctx, dcov, dmean, n_star, n_samples, seed, trace, unnorm, y_std, y_mean, targets, scales)
     _ = dx^
     _ = dxs^
     _ = dls^
@@ -1737,10 +1819,6 @@ def gpr_sample_y_host(
     _ = dkss^
     _ = dstack2^
     _ = dcov^
-    _ = dz^
-    _ = dlz^
-    _ = dws3^
-    _ = dyo^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^
     return out^

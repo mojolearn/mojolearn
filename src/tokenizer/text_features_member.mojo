@@ -42,7 +42,7 @@ lengths, idf_, the scalars) and DONE checks them.
 BITS: counts and hashes are exact integers; TF-IDF's weights are float32 words in a fixed order
 (x_prep/tfidf_body.mojo), computed on the device on a GPU column (`tfidf_csr_device`) and on the host column by the
 same row body. SECOND BINARY: compiled into the C library only; the store is one process slot by name,
-`MojolearnTextFeaturesStoreV1`, so a second library in the process has its own handles.
+`MojolearnTextFeaturesStoreV2`, so a second library in the process has its own handles.
 
 Cost (AGENTS.md "Care"): per call one store lookup, the option words read once, the bodies (parallel over documents
 or rows); output buffers are the state's, replaced per call. Nothing per document here beyond the bodies' loops.
@@ -67,8 +67,8 @@ from tokenizer.lm_corpus_files_run import corpus_run_read
 from tokenizer.text_features import (
     TextAnalyzer, TextVocab, TextCsr, DocTerms, TextRecords, text_analyzer_build, text_doc_terms, text_vocabulary,
     text_limit_features, text_csr_from_terms, text_csr_transform, text_hash_documents, text_hash_row,
-    text_csr_of_sums, text_records_read, dict_vectorizer_features, TF_SAMPLE_DICT, TF_SAMPLE_LIST, TF_SAMPLE_TEXT,
-    TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT, TF_VALUE_NONE, TF_VALUE_TEXTS,
+    text_csr_of_sums, text_csr_values, text_csr_put, text_records_read, dict_vectorizer_features, TF_SAMPLE_DICT,
+    TF_SAMPLE_LIST, TF_SAMPLE_TEXT, TF_ITEM_ENTRY, TF_ITEM_ELEMENT, TF_VALUE_NUMBER, TF_VALUE_TEXT, TF_VALUE_NONE, TF_VALUE_TEXTS,
 )
 from core.host_parallel import host_parallelize
 from tokenizer.text_features_schema import (
@@ -152,6 +152,9 @@ struct TfSlot(Copyable, Movable, Defaultable):
     var indptr: List[Int64]
     var indices: List[Int32]
     var data: List[Float64]
+    # TF-IDF's (and a normed hashing's) answer in its own float32 words, `data` empty: widened into `data` when the
+    # answer is read (`_answer_values`)
+    var weights: List[Float32]
     var shape: List[Int64]
     var dense: List[Float64]
     var dense_rows: Int
@@ -176,6 +179,7 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.indptr = List[Int64]()
         self.indices = List[Int32]()
         self.data = List[Float64]()
+        self.weights = List[Float32]()
         self.shape = List[Int64](length=2, fill=Int64(0))
         self.dense = List[Float64]()
         self.dense_rows = 0
@@ -189,7 +193,8 @@ struct TfSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=TF_SCALAR_COUNT, fill=0.0)
 
 
-comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV1", 1, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
+# V2 (lane w705): TfSlot gained `weights`
+comptime _STORE = MemberStore[TfSlot, "MojolearnTextFeaturesStoreV2", 2, "TEXT_FEATURES", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TfSlot, MutUntrackedOrigin]
 
 
@@ -416,6 +421,7 @@ def _put_csr(slot: _SlotPtr, var m: TextCsr):
     swap(slot[].indptr, m.indptr)
     swap(slot[].indices, m.indices)
     swap(slot[].data, m.data)
+    swap(slot[].weights, m.weights)
     slot[].shape[0] = Int64(m.rows)
     slot[].shape[1] = Int64(m.cols)
     slot[].dense = List[Float64]()
@@ -423,55 +429,51 @@ def _put_csr(slot: _SlotPtr, var m: TextCsr):
 
 
 comptime _CONVERT_BLOCK = 16384
-"""Words per host work item of `_words_convert`: enough to pay for the claim."""
+"""Words per host work item of `_answer_values` and `_fit_idf`: enough to pay for the claim."""
 
 
-def _words_convert[narrow: Bool](src: Int, dst: Int, n: Int):
-    """`n` float64 words at `src` rounded to float32 at `dst` (narrow), or float32 words widened to float64 (exact), in
-    blocks on the host's cores (audit w550-a17a: TF-IDF's two passes over the stored values were serial loops)."""
+def _answer_values(slot: _SlotPtr):
+    """The CSR answer's `data`: a TF-IDF answer's float32 weights widened to float64 (exact) at its first read, in
+    blocks on the host's cores, and the float32 words freed. Any other answer: one compare."""
+    var n = len(slot[].weights)
+    if n == 0:
+        return
+    slot[].data = List[Float64](length=n, fill=0.0)
+    var src = Int(slot[].weights.unsafe_ptr())
+    var dst = Int(slot[].data.unsafe_ptr())
     var items = (n + _CONVERT_BLOCK - 1) // _CONVERT_BLOCK
 
     def _block(t: Int) {imm src, imm dst, imm n}:
-        var lo = t * _CONVERT_BLOCK
-        var hi = min(lo + _CONVERT_BLOCK, n)
-        comptime if narrow:
-            var s = _F64P(unsafe_from_address=src)
-            var d = _F32P(unsafe_from_address=dst)
-            for k in range(lo, hi):  # one block's words
-                d[k] = Float32(s[k])
-        else:
-            var s = _F32P(unsafe_from_address=src)
-            var d = _F64P(unsafe_from_address=dst)
-            for k in range(lo, hi):  # one block's words
-                d[k] = Float64(s[k])
+        var s = _F32P(unsafe_from_address=src)
+        var d = _F64P(unsafe_from_address=dst)
+        for k in range(t * _CONVERT_BLOCK, min((t + 1) * _CONVERT_BLOCK, n)):  # one block's words
+            d[k] = Float64(s[k])
 
-    if items > 0:
-        host_parallelize(_block, items, n)
+    host_parallelize(_block, items, n)
+    slot[].weights = List[Float32]()
 
 
 def _tfidf_values(slot: _SlotPtr, use_idf: Bool, norm: Int, sublinear: Bool) raises:
-    """TF-IDF's weights and norms of the state's CSR answer (x_prep/tfidf_body.mojo), in float32, on this library's
-    column: the device on a GPU column, the host's cores on the CPU column; the same row body."""
-    var nnz = len(slot[].data)
+    """TF-IDF's weights and norms of the state's CSR answer (x_prep/tfidf_body.mojo), in place over its float32 words
+    (`weights`: the makers' WEIGHTS form), on this library's column: the device on a GPU column, the host's cores on
+    the CPU column; the same row body."""
+    var nnz = len(slot[].weights)
     var rows = Int(slot[].shape[0])
     if nnz == 0:
         return
-    var vals = List[Float32](length=nnz, fill=Float32(0))
-    _words_convert[True](Int(slot[].data.unsafe_ptr()), Int(vals.unsafe_ptr()), nnz)  # the counts as float32 words
+    var vals_at = Int(slot[].weights.unsafe_ptr())
     # idf_ read in place (audit w550-a17a: was a copy of every column's weight per call); one 1 when use_idf is off
     var one = List[Float32](length=1, fill=Float32(1))
     var idf_at = Int(slot[].idf.unsafe_ptr()) if use_idf else Int(one.unsafe_ptr())
     var idf_n = len(slot[].idf) if use_idf else 1
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         tfidf_csr_host(rows, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-                       Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), idf_at, norm, use_idf, sublinear)
+                       vals_at, vals_at, idf_at, norm, use_idf, sublinear)
     else:
         tfidf_csr_device(rows, idf_n, Int(slot[].indptr.unsafe_ptr()), Int(slot[].indices.unsafe_ptr()),
-                         Int(vals.unsafe_ptr()), Int(vals.unsafe_ptr()), idf_at, norm, use_idf,
-                         sublinear)
-    _words_convert[False](Int(vals.unsafe_ptr()), Int(slot[].data.unsafe_ptr()), nnz)  # widened to float64 (exact)
+                         vals_at, vals_at, idf_at, norm, use_idf, sublinear)
     _ = len(one)
-    _ = len(vals)
+    _ = len(slot[].weights)
 
 
 def _fit_idf(slot: _SlotPtr, df: List[Int], n_samples: Int):
@@ -523,7 +525,10 @@ def _count_fit(slot: _SlotPtr, call: _CallPtr, transform: Bool) raises:
                             Int(_w(slot, TF_W_MAX_FEATURES, -1.0)), binary)
         slot[].vocab = v^
     slot[].fixed = fixed
-    _put_csr(slot, text_csr_from_terms(terms, slot[].vocab, binary))
+    if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+        _put_csr(slot, text_csr_from_terms[True](terms, slot[].vocab, binary))
+    else:
+        _put_csr(slot, text_csr_from_terms(terms, slot[].vocab, binary))
     _ = len(owned)
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
         var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
@@ -552,11 +557,14 @@ def _count_transform(slot: _SlotPtr, call: _CallPtr) raises:
     var owned = List[UInt8]()
     var docs = _documents(slot, call, "transform", lengths, owned)
     var a = _analyzer(slot)
-    _put_csr(slot, text_csr_transform(a, docs, lengths, slot[].vocab, _w(slot, TF_W_BINARY, 0.0) != 0.0))
-    _ = len(owned)
+    var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     if slot[].kind == TF_KIND_TFIDF_VECTORIZER:
+        _put_csr(slot, text_csr_transform[True](a, docs, lengths, slot[].vocab, binary))
         var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
         _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
+    else:
+        _put_csr(slot, text_csr_transform(a, docs, lengths, slot[].vocab, binary))
+    _ = len(owned)
 
 
 def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
@@ -566,12 +574,15 @@ def _hashing_transform(slot: _SlotPtr, call: _CallPtr) raises:
     var docs = _documents(slot, call, "transform", lengths, owned)
     var a = _analyzer(slot)
     var n_features = Int(_w(slot, TF_W_N_FEATURES, 1048576.0))
-    _put_csr(slot, text_hash_documents(a, docs, lengths, n_features, _w(slot, TF_W_ALTERNATE, 1.0) != 0.0,
-                                       _w(slot, TF_W_BINARY, 0.0) != 0.0))
-    _ = len(owned)
+    var alternate = _w(slot, TF_W_ALTERNATE, 1.0) != 0.0
+    var binary = _w(slot, TF_W_BINARY, 0.0) != 0.0
     var norm = Int(_w(slot, TF_W_NORM, 1.0))
     if norm != TFIDF_NORM_NONE:
+        _put_csr(slot, text_hash_documents[True](a, docs, lengths, n_features, alternate, binary))
         _tfidf_values(slot, False, norm, False)
+    else:
+        _put_csr(slot, text_hash_documents(a, docs, lengths, n_features, alternate, binary))
+    _ = len(owned)
 
 
 def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
@@ -586,25 +597,6 @@ def _hashing_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # ---------------------------------------------------------------- numeric X (TfidfTransformer, inverse_transform)
-
-
-struct _Matrix(Movable):
-    """A numeric X as a float32 CSR (rows' columns ascending), from a dense X as given or the admitted CSR block."""
-
-    var rows: Int
-    var cols: Int
-    var indptr: List[Int64]
-    var indices: List[Int32]
-    var data: List[Float64]
-    """The stored values as given (a dense float64 X keeps its words: DictVectorizer.inverse_transform answers them;
-    TF-IDF rounds them to float32 in `_tfidf_values`, as before)."""
-
-    def __init__(out self):
-        self.rows = 0
-        self.cols = 0
-        self.indptr = List[Int64]()
-        self.indices = List[Int32]()
-        self.data = List[Float64]()
 
 
 def _dense_value(x: MemberMatrix, k: Int) raises -> Float64:
@@ -634,7 +626,7 @@ def _dense_word[d: Int](base: Int, k: Int) -> Float64:
         return Float64(_I64P(unsafe_from_address=base)[k])
 
 
-def _dense_csr[d: Int](mut m: _Matrix, base: Int):
+def _dense_csr[d: Int, WEIGHTS: Bool](mut m: TextCsr, base: Int):
     """A dense X's nonzero entries (csr_array(X) drops the zeros; a NaN is stored) as the CSR of `m`, rows on the host's
     cores: each row's count, a scan of the offsets, each row written in place (audit w550-a17a: was one serial walk of
     every element with the element type branched and the view's address rebuilt per element)."""
@@ -654,28 +646,28 @@ def _dense_csr[d: Int](mut m: _Matrix, base: Int):
         m.indptr[r + 1] = m.indptr[r] + m.indptr[r + 1]
     var nnz = Int(m.indptr[rows])
     m.indices = List[Int32](length=nnz, fill=Int32(0))
-    m.data = List[Float64](length=nnz, fill=0.0)
+    var dat_at = text_csr_values[WEIGHTS](m, nnz)
     var ind_at = Int(m.indices.unsafe_ptr())
-    var dat_at = Int(m.data.unsafe_ptr())
 
     def _place(r: Int) {imm base, imm cols, imm ptr_at, imm ind_at, imm dat_at}:
         var at = Int(_I64P(unsafe_from_address=ptr_at)[r])
         var ind = _I32P(unsafe_from_address=ind_at)
-        var dat = _F64P(unsafe_from_address=dat_at)
         for j in range(cols):  # one row's columns, ascending
             var v = _dense_word[d](base, r * cols + j)
             if v != 0.0:
                 ind[at] = Int32(j)
-                dat[at] = v
+                text_csr_put[WEIGHTS](dat_at, at, v)
                 at += 1
 
     host_parallelize(_place, rows, rows * cols)
 
 
-def _matrix(call: _CallPtr) raises -> _Matrix:
-    """X as a CSR (`_Matrix`): the admitted CSR block's rows copied, or a dense X's nonzero entries, rows on the host's
+def _matrix[WEIGHTS: Bool](call: _CallPtr) raises -> TextCsr:
+    """X as a CSR, its stored values as given (a dense float64 X keeps its words: DictVectorizer.inverse_transform
+    answers them) or, with WEIGHTS, as the float32 words TF-IDF weighs in place (one rounding of a wider X): the
+    admitted CSR block's rows copied, or a dense X's nonzero entries, rows on the host's
     cores (audit w550-a17a: were serial appends)."""
-    var m = _Matrix()
+    var m = TextCsr()
     var x = call[].x
     m.rows = x.rows
     m.cols = x.cols
@@ -693,17 +685,18 @@ def _matrix(call: _CallPtr) raises -> _Matrix:
             m.indptr[r + 1] = Int64(ptr[r + 1]) - first
         var nnz = Int(m.indptr[rows])
         m.indices = List[Int32](length=nnz, fill=Int32(0))
-        m.data = List[Float64](length=nnz, fill=0.0)
+        var dat_at = text_csr_values[WEIGHTS](m, nnz)
         var ind_at = Int(m.indices.unsafe_ptr())
-        var dat_at = Int(m.data.unsafe_ptr())
 
         def _copy(r: Int) {imm ptr, imm idx, imm val, imm first, imm ind_at, imm dat_at}:
             var ind = _I32P(unsafe_from_address=ind_at)
-            var dat = _F64P(unsafe_from_address=dat_at)
             var at = Int(Int64(ptr[r]) - first)
             for k in range(Int(ptr[r]), Int(ptr[r + 1])):  # one row's stored entries (ascending: the admission's)
                 ind[at] = idx[k]
-                dat[at] = Float64(val[k])
+                comptime if WEIGHTS:
+                    _F32P(unsafe_from_address=dat_at)[at] = val[k]  # float32 to float32: the word itself
+                else:
+                    _F64P(unsafe_from_address=dat_at)[at] = Float64(val[k])
                 at += 1
 
         host_parallelize(_copy, rows, nnz)
@@ -712,13 +705,13 @@ def _matrix(call: _CallPtr) raises -> _Matrix:
         return m^
     var d = x.dtype & 255
     if d == MEMBER_F32:
-        _dense_csr[MEMBER_F32](m, _view_address(x, 4))
+        _dense_csr[MEMBER_F32, WEIGHTS](m, _view_address(x, 4))
     elif d == MEMBER_F64:
-        _dense_csr[MEMBER_F64](m, _view_address(x, 8))
+        _dense_csr[MEMBER_F64, WEIGHTS](m, _view_address(x, 8))
     elif d == MEMBER_I32:
-        _dense_csr[MEMBER_I32](m, _view_address(x, 4))
+        _dense_csr[MEMBER_I32, WEIGHTS](m, _view_address(x, 4))
     elif d == MEMBER_I64:
-        _dense_csr[MEMBER_I64](m, _view_address(x, 8))
+        _dense_csr[MEMBER_I64, WEIGHTS](m, _view_address(x, 8))
     else:
         raise Error("TypeError: X must be a numeric array (float32, float64, int32 or int64) or a sparse matrix")
     return m^
@@ -726,7 +719,7 @@ def _matrix(call: _CallPtr) raises -> _Matrix:
 
 def _transformer_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """TfidfTransformer.fit: n_features_in_ and (use_idf) idf_ from the columns' document frequencies."""
-    var m = _matrix(call)
+    var m = _matrix[True](call)
     slot[].n_features_in = m.cols
     if _w(slot, TF_W_USE_IDF, 1.0) != 0.0:
         var df = List[Int]()
@@ -741,18 +734,12 @@ def _transformer_transform(slot: _SlotPtr, call: _CallPtr) raises:
     """TfidfTransformer.transform: X's stored values weighted and normed (a CSR answer whatever X's form)."""
     if not slot[].fitted:
         _not_fitted(slot, "transform")
-    var m = _matrix(call)
+    var m = _matrix[True](call)
     if m.cols != slot[].n_features_in:
         raise Error("ValueError: X has " + String(m.cols) + " features, but TfidfTransformer is expecting "
             + String(slot[].n_features_in) + " features as input.")
     var use_idf = _w(slot, TF_W_USE_IDF, 1.0) != 0.0
-    var c = TextCsr()
-    c.rows = m.rows
-    c.cols = m.cols
-    c.indptr = m.indptr.copy()
-    c.indices = m.indices.copy()
-    c.data = m.data.copy()  # `_tfidf_values` reads them as float32 words (one rounding, as before)
-    _put_csr(slot, c^)
+    _put_csr(slot, m^)
     _tfidf_values(slot, use_idf, Int(_w(slot, TF_W_NORM, 1.0)), _w(slot, TF_W_SUBLINEAR, 0.0) != 0.0)
 
 
@@ -787,7 +774,7 @@ def _inverse_counts(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].kind == TF_KIND_DICT_VECTORIZER:
             _not_fitted(slot, "inverse_transform")
         raise Error("NotFittedError: Vocabulary not fitted or provided")
-    var m = _matrix(call)
+    var m = _matrix[False](call)
     var rows = m.rows
     var size = len(slot[].vocab.terms)
     # each row's nonzero count and its first column past the vocabulary (-1 none), rows on the host's cores; the
@@ -1033,6 +1020,7 @@ def _dict_transform(slot: _SlotPtr, call: _CallPtr, fitting: Bool, fit_words: Bo
     slot[].indptr = List[Int64]()
     slot[].indices = List[Int32]()
     slot[].data = List[Float64]()
+    slot[].weights = List[Float32]()
     slot[].shape[0] = Int64(c.rows)
     slot[].shape[1] = Int64(cols)
 
@@ -1123,6 +1111,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == TF_B_INDICES:
         call[].dst = MemberMatrix(Int(slot[].indices.unsafe_ptr()), 1, len(slot[].indices), MEMBER_I32)
     elif block == TF_B_DATA:
+        _answer_values(slot)
         call[].dst = MemberMatrix(Int(slot[].data.unsafe_ptr()), 1, len(slot[].data), MEMBER_F64)
     elif block == TF_B_SHAPE:
         call[].dst = MemberMatrix(Int(slot[].shape.unsafe_ptr()), 1, 2, MEMBER_I64)

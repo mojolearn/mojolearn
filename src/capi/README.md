@@ -347,8 +347,7 @@ No signature of the header grows: every adapter calls only the generic functions
   answers the labels' dtype); every dst (call, fit output) is written in the dtype and layout its dtype word names
   (float64 / int64, `MOJOLEARN_LAYOUT_COLUMN_MAJOR`); `mojolearn_estimator_attribute` takes `dst_dtype` after
   `dst_bytes` (-1: as stored); `MOJOLEARN_INPUT_Y_LABELS`; an attribute's info dtype -1 is the labels' own
-  (`classes_`). Schema: method keyword `"params"`, input `"y:labels[n]"`, attribute `"labels"` and `"lead"` (Ridge's
-  `intercept_` one per target), param `"range_after"` (the KMeans n_clusters < 1 order) and `"count_text"` (an
+  (`classes_`). Schema: method keyword `"params"`, input `"y:labels[n]"`, attribute `"labels"`, param `"range_after"` (the KMeans n_clusters < 1 order) and `"count_text"` (an
   exact max_features count against X's width). R glue: weights, outputs, attributes and numeric labels as R holds
   them (`ml_vector_f32`, `ml_to_r`, `ml_at` deleted); man pages generated.
 

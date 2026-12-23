@@ -20,9 +20,12 @@ from core.native_archive_reader import (
     NativeArchivePlan, native_archive_cd_plan, native_archive_logistic_plan, archive_f32, ARCHIVE_CD_COEF,
     ARCHIVE_CD_FEATURES,
     ARCHIVE_CD_FIT_INTERCEPT, ARCHIVE_CD_MAX_ITER, ARCHIVE_CD_N_ITER, ARCHIVE_CD_ALPHA, ARCHIVE_CD_RATIO, ARCHIVE_CD_TOL,
-    ARCHIVE_CD_INTERCEPT,
+    ARCHIVE_CD_INTERCEPT, archive_has, archive_held, archive_i64, archive_f64, archive_where,
 )
-from core.native_archive_writer import native_archive_cd_members, native_archive_logistic_members
+from core.native_archive_writer import (
+    native_archive_cd_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
+    archive_f64_words,
+)
 from core.native_archive_write import NativeArchiveMember, archive_string, archive_linear_members
 from preprocessing.native_archive_standard import (
     NativeStandardArchiveSaved, native_standard_archive_plan, native_standard_scalar_count,
@@ -41,14 +44,15 @@ from core.member_abi import (
     MEMBER_I64,
 )
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SCHEMA_VALUE_NONE, SchemaValue
+from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.member_schema_text import schema_repr_text
 from preprocessing.scaler_core import SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_word,
     archive_word_int, archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_c_ancestry,
     archive_saved_text, archive_block_of, archive_block_f64, archive_block_f32, archive_mode_of_plan,
-    archive_value_int, archive_value_float, archive_value_bool, archive_value_none, archive_classes_member,
+    archive_value_int, archive_value_float, archive_value_bool, archive_value_none, archive_value_text,
+    archive_classes_member,
     archive_load_classes, archive_schema_has, archive_saved_mode,
 )
 
@@ -225,7 +229,40 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 # ---- LinearRegression / Ridge (`mojolearn-linear-2`; bindings/classical_archive_door.mojo, the linear save) ----
 #
 # The member (glm/linear_member.mojo): NEW words [0] kind, [1] fit_intercept, [2] alpha; blocks COEF float32
-# targets x features, SCALARS float64 [each target's intercept, y mean], FAMILY float32 1 x features (column means).
+# targets x features, SCALARS float64 [each target's intercept, y mean], FAMILY float32 1 x features (column means),
+# and FAMILY + 1 float64 [1], a positive=True Ridge's solver_ code.
+#
+# A Ridge whose non-negative settings are not the class's defaults (lane w708a) carries two members more, so a loaded
+# model answers the saved one's and fits again with them: `options` <i8 (5,) [positive, solver (0 'auto', 1 'lbfgs'),
+# max_iter given (0 None), max_iter, the fit was the non-negative one (solver_ 'lbfgs')] and `tol` <f8 (1,). A file
+# without them loads with the class's defaults.
+comptime _RIDGE_SOLVER = MEMBER_BLOCK_FAMILY + 1  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SOLVER
+comptime _RIDGE_OPTIONS = 5
+comptime _RIDGE_TOL = 1e-4  # the class's default (core/schema/linear.json)
+
+
+def _ridge_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+    """The `options` and `tol` members put back as the named settings and the solver_ block; nothing for a file without
+    them. Once per load."""
+    if not archive_has(members, "options"):
+        return
+    var at = archive_held(members, "options", "<i8", _RIDGE_OPTIONS)
+    for k in range(_RIDGE_OPTIONS):  # small-loop(the five words)
+        var word = archive_i64(members[at], k)
+        if word < 0 or (word > 1 and k != 3) or (k == 3 and word < 1 and archive_i64(members[at], 2) == 1):
+            raise Error("ValueError: mojolearn: the model file's options word " + String(k) + " is " + String(word)
+                        + ", which no saved Ridge writes")
+    load.put(String("positive"), archive_value_bool(archive_i64(members[at], 0) == 1))
+    load.put(String("solver"), archive_value_text(String("lbfgs") if archive_i64(members[at], 1) == 1 else String("auto")))
+    if archive_i64(members[at], 2) == 1:
+        load.put(String("max_iter"), archive_value_int(archive_i64(members[at], 3)))
+    else:
+        load.put(String("max_iter"), archive_value_none())
+    load.put(String("tol"), archive_value_float(archive_f64(members[archive_held(members, "tol", "<f8", 1)], 0)))
+    if archive_i64(members[at], 4) == 1:
+        var code: List[Float64] = [1.0]
+        load.block(archive_block_f64(_RIDGE_SOLVER, code))
+
 
 def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
@@ -242,8 +279,24 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     if targets > 1:
         shape = [targets, features]
     var member = archive_view_member(String("coef"), coef, shape^)
-    return archive_linear_members(member^, est, _mode_text(plan), features, intercepts, archive_word(record, 1) != 0.0,
-                                  ridge, archive_word(record, 2) if ridge else 0.0)
+    var file = archive_linear_members(member^, est, _mode_text(plan), features, intercepts,
+                                      archive_word(record, 1) != 0.0, ridge, archive_word(record, 2) if ridge else 0.0)
+    if ridge:
+        var positive = _cd_flag(record, String("positive"))
+        var lbfgs = 1 if archive_named_value(record, String("solver")).text == "lbfgs" else 0
+        var max_iter = archive_named_value(record, String("max_iter"))
+        var given = 1 if max_iter.kind != SCHEMA_VALUE_NONE else 0
+        var tol = archive_named_value(record, String("tol")).number
+        var fitted = 1 if archive_f64_at(archive_block(plan, state, _RIDGE_SOLVER, est), 0, est) != 0.0 else 0
+        if positive + lbfgs + given + fitted > 0 or tol != _RIDGE_TOL:
+            var steps = 0
+            if given == 1:
+                steps = Int(max_iter.integer) if max_iter.kind == SCHEMA_VALUE_INT else Int(max_iter.number)
+            var words: List[Int] = [positive, lbfgs, given, steps, fitted]
+            var tolerance: List[Float64] = [tol]
+            archive_add_named(file, archive_i64_words("options", words))
+            archive_add_named(file, archive_f64_words("tol", tolerance))
+    return file^
 
 
 def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
@@ -261,6 +314,8 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
     var scalars = plan.intercepts.copy()
     scalars.append(0.0)  # the y mean: not in the file (prediction reads the intercepts)
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    if ridge:
+        _ridge_put_options(load, members)
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 
@@ -269,6 +324,57 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 #
 # The member (core/cd_member.mojo): NEW words [1] fit_intercept, [2] max_iter, [3] alpha, [4] l1_ratio, [5] tol;
 # blocks COEF float32 1 x features, SCALARS float64 [intercept, n_iter].
+#
+# `options` <i8 (6,) (lane w705), the settings the format's own members do not hold, so a loaded model's get_params()
+# and its next fit are the saved one's: [selection (0 'cyclic', 1 'random'), positive, precompute (0 False, 1 True, 2
+# 'auto'), warm_start, random_state given (0 None), random_state]. Optional on read: a file without it loads with the
+# class's defaults, as before.
+comptime _CD_OPTIONS = 6
+
+
+def _cd_flag(record: MemberSchemaRecord, name: String) raises -> Int:
+    """Truthy setting `name` as 0 / 1."""
+    var value = archive_named_value(record, name)
+    return 1 if (value.integer != 0 or value.number != 0.0) else 0
+
+
+def _cd_options(record: MemberSchemaRecord) raises -> List[Int]:
+    """The `options` member's words of a state (above); once per save."""
+    var seed = archive_named_value(record, String("random_state"))
+    var precompute = archive_named_value(record, String("precompute"))
+    var random = archive_named_value(record, String("selection")).text == "random"
+    var gram = 2 if precompute.kind == SCHEMA_VALUE_TEXT else _cd_flag(record, String("precompute"))
+    var given = seed.kind != SCHEMA_VALUE_NONE
+    var word = 0
+    if given:
+        word = Int(seed.integer) if seed.kind == SCHEMA_VALUE_INT else Int(seed.number)
+    var words: List[Int] = [1 if random else 0, _cd_flag(record, String("positive")), gram,
+                            _cd_flag(record, String("warm_start")), 1 if given else 0, word]
+    return words^
+
+
+def _cd_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
+    """The `options` member put back as the named settings; nothing for a file without it. Once per load."""
+    if not archive_has(members, "options"):
+        return
+    var at = archive_held(members, "options", "<i8", _CD_OPTIONS)
+    var chosen = archive_i64(members[at], 0)
+    var precompute = archive_i64(members[at], 2)
+    if chosen < 0 or chosen > 1 or precompute < 0 or precompute > 2:
+        raise Error(archive_where() + " options holds a selection or precompute word outside its range")
+    var selection = String("random") if chosen == 1 else String("cyclic")
+    load.put(String("selection"), archive_value_text(selection))
+    load.put(String("positive"), archive_value_bool(archive_i64(members[at], 1) != 0))
+    if precompute == 2:
+        load.put(String("precompute"), archive_value_text(String("auto")))
+    else:
+        load.put(String("precompute"), archive_value_bool(precompute == 1))
+    load.put(String("warm_start"), archive_value_bool(archive_i64(members[at], 3) != 0))
+    if archive_i64(members[at], 4) != 0:
+        load.put(String("random_state"), archive_value_int(archive_i64(members[at], 5)))
+    else:
+        load.put(String("random_state"), archive_value_none())
+
 
 def archive_save_cd(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     var est = record.name.copy()
@@ -277,10 +383,12 @@ def archive_save_cd(plan: MemberPlan, record: MemberSchemaRecord, state: Int) ra
     var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
     var admitted = List[NativeArchiveMember]()
     admitted.append(archive_view_member(String("coef"), coef, [coef.cols]))
-    return native_archive_cd_members(admitted^, est, archive_is_fast(plan), archive_f64_at(scalars, 0, est),
-                                     archive_word(record, 3), archive_word(record, 4), archive_word(record, 5),
-                                     coef.cols, archive_word(record, 1) != 0.0, archive_word_int(record, 2),
-                                     Int(archive_f64_at(scalars, 1, est)))
+    var file = native_archive_cd_members(admitted^, est, archive_is_fast(plan), archive_f64_at(scalars, 0, est),
+                                         archive_word(record, 3), archive_word(record, 4), archive_word(record, 5),
+                                         coef.cols, archive_word(record, 1) != 0.0, archive_word_int(record, 2),
+                                         Int(archive_f64_at(scalars, 1, est)))
+    archive_add_named(file, archive_i64_words("options", _cd_options(record)))
+    return file^
 
 
 def archive_load_cd(members: List[NativeArchiveDecoded], index: Int) raises -> ArchiveLoad:
@@ -299,6 +407,7 @@ def archive_load_cd(members: List[NativeArchiveDecoded], index: Int) raises -> A
     load.put(String("fit_intercept"), archive_value_bool(plan.ints[ARCHIVE_CD_FIT_INTERCEPT] != 0))
     load.put(String("max_iter"), archive_value_int(plan.ints[ARCHIVE_CD_MAX_ITER]))
     load.put(String("tol"), archive_value_float(plan.reals[ARCHIVE_CD_TOL]))
+    _cd_put_options(load, members)
     load.block(archive_block_of(MEMBER_BLOCK_COEF, members[plan.blocks[ARCHIVE_CD_COEF]], 1, nf))
     var scalars: List[Float64] = [plan.reals[ARCHIVE_CD_INTERCEPT], Float64(plan.ints[ARCHIVE_CD_N_ITER])]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))

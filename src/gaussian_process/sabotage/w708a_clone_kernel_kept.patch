@@ -1,0 +1,21 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -1037,7 +1037,7 @@
+             gradient[i] = 0.0
+         lml = -inf[DType.float64]()
+     _ = params^
+-    if move_kernel:
++    if False and move_kernel:  # SABOTAGE w708a-clone-kernel-kept: clone_kernel=False is accepted and ignored
+         swap(slot[].kernel, kernel)
+     _ = kernel^
+     _ = scalars^
+@@ -1910,7 +1910,7 @@
+             Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, modes + 4 * c * slot[].rows if warm else 0,
+             slot[].rows, slot[].cols, kernel.view(), Int(slot[].params[1]), per, want_gradient, warm))
+         moved.append(kernel^)
+-    if words[4] == 0.0:  # clone_kernel=False
++    if False and words[4] == 0.0:  # SABOTAGE w708a-clone-kernel-kept: clone_kernel=False is accepted and ignored
+         if own:
+             swap(slot[].class_kernels, moved)
+         else:

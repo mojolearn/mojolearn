@@ -139,6 +139,7 @@ from core.member_notice_text import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the multi-task kinds' 1-D y refusal
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
+from core.member_label_one import member_labels_one  # lane w708c: a nested RidgeClassifierCV's `scoring`
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
 from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
@@ -1841,6 +1842,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
             call.y = meta_fit.y_codes()
             call.classes = meta_fit.classes()
             call.class_counts = meta_fit.counts_address()
+            call.value = member_labels_one(meta_fit.labels, call.classes)  # (the member fit sees codes only; w708c)
         call.groups = meta_fit.groups_view()
     # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
     # that raises after the member's own FIT has refitted the member, and the record must say so (lane

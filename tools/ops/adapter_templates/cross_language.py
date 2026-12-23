@@ -517,11 +517,12 @@ def _function_case_inputs(target, plan, case):
 #:           directory>/xlang_round_trip.h5ad, it), read_h5ad(that path) -> the container read back, and get(slot, key)'s
 #:           `data` of each element digested (its part: `state_part`): the writer's and the reader's round trip of
 #:           two dtypes and three slots, through the model a function returns
-#:   import  import_model('mnist-12-opset13.onnx') (the catalog's import line: the packaged file, found by the library
-#:           in its models directory) -> the program, its run(<one float32 input of the model's input shape, every
-#:           element `fill`>, given under the catalog's input name) and its one output (the first item of the run's
-#:           per-output list `outputs`) digested (part: the catalog's output name)
-#: Every element is ONE row (n_obs 1) and the import's input ONE value everywhere, so every language's layout (row- or
+#:   import, import_mobilenet, import_bert (lane w705b: IMPORTED)  import_model(<the packaged file>) (the catalog's
+#:           import line: the file found by the library in its models directory) -> the program, its run(<its inputs,
+#:           each under its catalog name: a float32 one of the model's input shape, every element `fill`, or the
+#:           integers given>) and one output (its item of the run's per-output list `outputs`) digested (part: the
+#:           catalog's output name)
+#: Every element is ONE row (n_obs 1), an import's input ONE value everywhere or ONE row, so every language's layout (row- or
 #: column-major) holds the same bytes: no reshape, no transpose in any runner. (lane w669, task L2 (B)) ONE TEXT
 #: ELEMENT: var['gene_name'], a list of str of n_vars (6) values (an obs column would hold n_obs, one value: no list),
 #: set as each language's own list of str (the TEXT array every adapter packs one in), read back by get as that
@@ -538,6 +539,22 @@ STATE_FORMS = {
              "methods": {"SingleCellData": ("set", "get")}},
     "import": {"functions": {"import_model": "ImportedProgram"}, "methods": {"ImportedProgram": ("run",)}},
 }
+#: (lane w705b) THE IMPORTED MODELS, one state case each: target -> (the packaged file, the output digested by its catalog
+#: name, {input name: its literal row} for the inputs that are not the constant fill). The three models the package
+#: ships (src/transformer/model_catalog.json "package"), one case form for all: a model of ANY number of inputs of any
+#: rank and several outputs. BERT-Tiny is a published Hugging Face checkpoint (google/bert_uncased_L-2_H-128_A-2)
+#: exported to ONNX; its token ids and its attention mask are those of the catalog's check input (and of the verify test
+#: identity.models-catalog.bert-tiny-run), its pooled output (rank 2, one row) the last word of the whole network: the
+#: pooler reads the last hidden state. An integer row reaches the core in the language's own integers (R's are 32-bit).
+STATE_FILL = 0.5
+IMPORTED = {
+    "import": ("mnist-12-opset13.onnx", "Plus214_Output_0", {}),
+    "import_mobilenet": ("mobilenet_v3_small.onnx", "addmm_1", {}),
+    "import_bert": ("bert_tiny.onnx", "pooler_output", {
+        "input_ids": [101, 1996, 2168, 9017, 2006, 2296, 2051, 1998, 3086, 1010, 1012, 102, 0, 0, 0, 0],
+        "attention_mask": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]}),
+}
+STATE_FORMS.update({target: STATE_FORMS["import"] for target in IMPORTED})
 #: (lane w651) the h5ad case's elements, in the order they are set and read: (slot, key, dtype, rows, cols, values);
 #: X first (it fixes n_obs 1 and n_vars 6), then the slots whose shape it checks
 STATE_ELEMENTS = (
@@ -555,7 +572,6 @@ STATE_ELEMENTS = (
 #: (lane w669) the dtype word of the state element that is a list of str (STATE_ELEMENTS; its answer line's dtype)
 TEXT_DTYPE = "TEXT"
 STATE_FILE = "xlang_round_trip.h5ad"
-STATE_SOURCE = "mnist-12-opset13.onnx"
 #: (lane w657a) the h5ad case's ONE WORKFLOW STEP, run by the core between the sets and the write in every language:
 #: adapters.single_cell.run(STATE_STEP, STATE_STEP_ARGUMENTS, the container). Scanpy's pp.normalize_total on
 #: layers['counts'] (its one cell sums to 6; target_sum 12 doubles it: [2, 0, 4, 0, 6, 0], exact in float32), so the
@@ -604,25 +620,49 @@ def _state_case(name, target, plans):
         with open(CATALOG_FILE, encoding="utf-8") as fh:
             catalog = json.load(fh)
         entries = catalog.get("models") if isinstance(catalog, dict) else catalog
+        source, output, given = IMPORTED[target]
         entry = next((m for m in entries or [] if isinstance(m, dict)
-                      and (m.get("package") or {}).get("file") == STATE_SOURCE), None)
-        if entry is None or len(entry.get("inputs") or []) != 1 or len(entry.get("outputs") or []) != 1:
-            return None, "the catalog holds no packaged %s of one input and one output" % STATE_SOURCE
-        x, y = entry["inputs"][0], entry["outputs"][0]
-        if x.get("dtype") != "float32" or len(x.get("shape") or []) != 4 or not all(
-                isinstance(s, int) and s > 0 for s in x["shape"]):
-            return None, "the catalog's %s input is not one float32 array of rank 4" % STATE_SOURCE
+                      and (m.get("package") or {}).get("file") == source), None)
+        if entry is None or not entry.get("inputs") or not entry.get("outputs"):
+            return None, "the catalog holds no packaged %s with its inputs and outputs" % source
+        # (lane w705b) every input of the model, in the catalog's order, under its catalog name: (name, dtype, shape,
+        # literal data or None for a float32 array of STATE_FILL everywhere)
+        inputs = []
+        for x in entry["inputs"]:
+            key, shape = x.get("name"), x.get("shape") or []
+            dtype = {"float32": "F32", "int64": "I64"}.get(x.get("dtype"))
+            if not key or dtype is None or not shape or not all(isinstance(s, int) and s > 0 for s in shape):
+                return None, "the catalog's %s input %s has no name, no float32 / int64 dtype or no stated shape" % (
+                    source, key)
+            data = given.get(key)
+            if data is None and dtype != "F32":
+                return None, "the integer input %s of %s has no values here" % (key, source)
+            if data is not None and (len(shape) != 2 or shape[0] != 1 or len(data) != shape[1]):
+                # (one row: the same bytes in a row-major and a column-major language)
+                return None, "the values given for %s of %s are not its one row" % (key, source)
+            inputs.append((str(key), dtype, [int(s) for s in shape], data))
+        # the digested output by name: its place in the run's list, of rank 2 (THE ANSWER'S FORM)
+        index = next((k for k, y in enumerate(entry["outputs"]) if y.get("name") == output), None)
+        if index is None or len(entry["outputs"][index].get("shape") or []) != 2:
+            return None, "the catalog's %s has no output %s of rank 2" % (source, output)
         # (lane w651) the run's answer: its per-output output (manifest "per_output": the core's list `outputs` of
-        # "outputs.<k>", core/member_result.mojo member_result_per_output_list), whose first item is the one output;
-        # the input given under the catalog's input name (run takes its inputs by name or in order)
+        # "outputs.<k>", core/member_result.mojo member_result_per_output_list), whose item `index` is the output
+        # digested; the inputs given under the catalog's input names (run takes its inputs by name or in order)
         run = next(m for m in estimators["ImportedProgram"]["methods"] if m["name"] == "run")
         listed = [o for o in run.get("outputs") or [] if o.get("per_output")]
-        if len(listed) != 1 or not x.get("name"):
-            return None, "ImportedProgram.run answers no one per-output list, or the catalog's input has no name"
-        case.update({"source": STATE_SOURCE, "shape": [int(s) for s in x["shape"]], "fill": 0.5,
-                     "input": str(x["name"]), "list": str(listed[0]["name"]), "output": str(y.get("name")),
-                     "parts": [str(y.get("name"))]})
+        if len(listed) != 1:
+            return None, "ImportedProgram.run answers no one per-output list"
+        case.update({"form": "import", "source": source, "inputs": inputs, "fill": STATE_FILL, "index": index,
+                     "list": str(listed[0]["name"]), "output": output, "parts": [output]})
     return case, None
+
+
+def input_count(shape):
+    """(lane w705b) The elements of one imported model's input."""
+    n = 1
+    for s in shape:  # small-loop(the input's axes)
+        n *= s
+    return n
 
 
 def state_part(slot, key):
@@ -1173,10 +1213,14 @@ static void state_h5ad_case(const char *name, const char *dir, const char *file,
 }
 
 /* (audit w632a) THE PACKAGED MODEL IMPORTED BY ITS FILE NAME (import_model, the catalog's import line: found in the
- * package's models directory), its one new state run once on a constant float32 input of `extents` (rank 4; one value
- * everywhere, so every language's layout holds the same bytes) and output `output` digested */
-static void state_import_case(const char *name, const char *source, const int64_t *extents, float fill,
-                              const char *list, const char *output) {
+ * package's models directory), its one new state run once on its `n` inputs in input order (lane w705b: a list, each of
+ * any rank and dtype; was one float32 array of rank 4) and output `output`, item `index` of the run's list, digested.
+ * An input whose `given` is NULL is a float32 array of `fill` everywhere (every language's layout holds the same
+ * bytes) */
+enum { IMPORT_INPUTS_MAX = 4 };
+static void state_import_case(const char *name, const char *source, int64_t n, const void *const *given,
+                              const int64_t *ranks, const int64_t *const *shapes, const int64_t *dtypes, float fill,
+                              const char *list, int64_t index, const char *output) {
     ++cases_run;
     int64_t result = 0, family = 0, state = 0;
     static const char *const keys[] = {"source"};
@@ -1194,31 +1238,36 @@ static void state_import_case(const char *name, const char *source, const int64_
         printf("XLANG\t%s\t%s\tREFUSED\timport_model answered no new state\n", name, output);
         return;
     }
-    int64_t count = extents[0] * extents[1] * extents[2] * extents[3];
-    float *x = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
-    if (x == NULL) {
-        refused(name, output);
-        mojolearn_member_free(family, state);
-        return;
+    static const char *const array_keys[IMPORT_INPUTS_MAX] = {"arrays", "arrays", "arrays", "arrays"};
+    const void *ptrs[IMPORT_INPUTS_MAX] = {NULL, NULL, NULL, NULL};
+    float *filled[IMPORT_INPUTS_MAX] = {NULL, NULL, NULL, NULL};
+    int ready = n <= IMPORT_INPUTS_MAX;
+    for (int64_t j = 0; ready && j < n; ++j) {  /* small-loop(the model's inputs: at most IMPORT_INPUTS_MAX) */
+        ptrs[j] = given[j];
+        if (given[j] != NULL) continue;
+        int64_t count = 1;
+        for (int64_t k = 0; k < ranks[j]; ++k) count *= shapes[j][k];
+        filled[j] = (float *)calloc((size_t)(count > 0 ? count : 1), sizeof(float));
+        if (filled[j] == NULL) {
+            ready = 0;
+            break;
+        }
+        for (int64_t k = 0; k < count; ++k) filled[j][k] = fill;  /* (the input's elements, once) */
+        ptrs[j] = filled[j];
     }
-    for (int64_t k = 0; k < count; ++k) x[k] = fill;  /* (the input's elements, once) */
-    static const char *const array_key[] = {"arrays"};
-    const void *const ptr[] = {x};
-    const int64_t rank[] = {4};
-    const int64_t *const shape[] = {extents};
-    const int64_t dtype[] = {MOJOLEARN_DTYPE_F32};
     /* (lane w651) the run's answer is the per-output LIST `list` of fields "<list>.<k>" with its "@nesting" fields
-     * (core/member_result.mojo member_result_per_output_list): the model's one output is the field "<list>.0" (was the
-     * RESULT's field 0 when it held one field, which the nesting fields made four) */
+     * (core/member_result.mojo member_result_per_output_list): the digested output is the field "<list>.<index>" */
     char field[256] = {0};
-    snprintf(field, sizeof field, "%s.0", list);
-    if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, 1, array_key, ptr, rank, shape, dtype,
-                   &result) != 0)
+    snprintf(field, sizeof field, "%s.%lld", list, (long long)index);
+    if (!ready)
+        printf("XLANG\t%s\t%s\tREFUSED\tno memory for the model's inputs\n", name, output);
+    else if (admit_call("ImportedProgram", "run", family, state, 0, NULL, NULL, n, array_keys, ptrs, ranks, shapes,
+                        dtypes, &result) != 0)
         refused(name, output);
     else
-        (void)digest_field(name, output, result, field);  /* (the model's one output) */
+        (void)digest_field(name, output, result, field);
     if (result != 0) mojolearn_result_free(result);
-    free(x);
+    for (int64_t j = 0; j < IMPORT_INPUTS_MAX; ++j) free(filled[j]);
     mojolearn_member_free(family, state);
 }
 
@@ -1428,10 +1477,27 @@ def _c_states(states):
                         c_str(case["step"]["function"]), c_str(case["step"]["arguments"])),
                     "        }"]
         else:
-            out += ["        static const int64_t se%d[] = {%s};" % (k, ", ".join("INT64_C(%d)" % s for s in case["shape"])),
-                    "        state_import_case(%s, %s, se%d, (float)%s, %s, %s);" % (
-                        c_str(case["case"]), c_str(case["source"]), k, c_number(case["fill"]), c_str(case["list"]),
-                        c_str(case["output"]))]
+            # (lane w705b) the model's inputs in order: each its extents, dtype word and literal data (NULL: a float32
+            # array of the case's fill)
+            given = []
+            for j, (_key, dtype, shape, data) in enumerate(case["inputs"]):
+                out.append("        static const int64_t se%d_%d[] = {%s};" % (
+                    k, j, ", ".join("INT64_C(%d)" % s for s in shape)))
+                if data is None:
+                    given.append("NULL")
+                    continue
+                ctype, _word = C_DTYPE[dtype]
+                out.append("        static const %s si%d_%d[] = %s;" % (ctype, k, j, _c_data(ctype, data, dtype)))
+                given.append("si%d_%d" % (k, j))
+            n = len(case["inputs"])
+            out += ["        const void *const sg%d[] = {%s};" % (k, ", ".join(given)),
+                    "        static const int64_t sr%d[] = {%s};" % (k, ", ".join(str(len(i[2])) for i in case["inputs"])),
+                    "        const int64_t *const sh%d[] = {%s};" % (k, ", ".join("se%d_%d" % (k, j) for j in range(n))),
+                    "        static const int64_t st%d[] = {%s};" % (k, ", ".join(
+                        C_DTYPE[i[1]][1] for i in case["inputs"])),
+                    "        state_import_case(%s, %s, %d, sg%d, sr%d, sh%d, st%d, (float)%s, %s, %d, %s);" % (
+                        c_str(case["case"]), c_str(case["source"]), n, k, k, k, k, c_number(case["fill"]),
+                        c_str(case["list"]), case["index"], c_str(case["output"]))]
     # (lane w651) the runner's temporary directory goes when the cases are done (the h5ad case removed its file)
     return out + ["        if (made != NULL) remove(made);", "    }"]
 

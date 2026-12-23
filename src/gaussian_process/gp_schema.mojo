@@ -14,11 +14,12 @@ kernel's postfix table written after the header words (gaussian_process/gp_membe
   * kernel=<a kernel specification's state handle> (gp.json `kernel`: an ESTIMATOR of role spec, packed
     {"count_tail": 7}: word 7 the specification's word count, its words after the header): the specification's own
     canonical table (below) moved into place, as the door's `gpr_member_words` packs a kernel object's
-    (bindings/gpr_member_public_door.mojo:111-169: `gp_kernel_arrays` + `gp_free`). The classifier uses its kernel as
-    given (the door's words: every target 0, no bounds; gaussian_process/gp_member.mojo `_parse` refuses anything
-    else).
+    (bindings/gpr_member_public_door.mojo:111-169: `gp_kernel_arrays` + `gp_free`). The classifier fits its kernel as
+    given, and since lane w708 keeps the table's free values and bounds too: log_marginal_likelihood(theta) moves
+    them, and `kernel_` names them (its theta and bounds, as scikit-learn's).
   Word 3 (optimize) is the optimizer's code AND a free hyperparameter (the door's `optimizer is not None and
-  len(free.values) > 0`): 0 when F is 0. Word 7 is reserved in the member (not read) and goes back to 0.
+  len(free.values) > 0`): 0 when F is 0, and always 0 for the classifier. Word 7 is then the regressor's n_targets (0
+  None; lane w708), 0 for the classifier.
 
 THE KERNEL SPECIFICATIONS (core/schema/gp_kernels.json, the GP family's kinds 2-9: ConstantKernel, WhiteKernel, RBF,
 Matern, TanimotoKernel, MinMaxKernel, Sum, Product; role "spec": made by name, never fitted, passed as an ESTIMATOR
@@ -35,6 +36,10 @@ value). Their CANONICAL WORDS, the NEW words their state keeps (GP_SPEC_HEAD + t
   * a PAIR (kinds 8 Sum, 9 Product; raw words: 0 kind, 1 k1's word count, 2 k2's (count_tail), then k1's canonical
     words, then k2's): `_Combined._nodes()` = k1's nodes + k2's nodes + the operator node (SUM 4 / PROD 5, parameter
     0, no length scale, fixed), its free values and bounds k1's then k2's.
+  * a COMPOUND (kind 10 CompoundKernel, lane w708b: scikit-learn's kernel_ of a classifier of more than two classes):
+    0 the kind, 1 the kernel count, then each kernel's word count and canonical words (`gp_compound_parts`), as the
+    reader packs a list of specifications ({"count_tail": 1}). It holds kernels and is none: no estimator or pair
+    takes it.
   `gp_kernel_bounds_hook` reads a leaf's `*_bounds` value as the door's `_kernel_bounds_input`
   (bindings/gp_kernel_public_native_door.mojo:376-393): "fixed", one pair for every hyperparameter, or one pair per
   hyperparameter (an ARRAY of rows x 2), each finite and positive with low <= high, in the door's words; the pairs
@@ -61,6 +66,9 @@ comptime GP_SCHEMA_HEADER = 12
 #: the estimators' word that counts a kernel specification's words packed after the header (gp.json `kernel`
 #: {"count_tail": 7}; the member's reserved word 7)
 comptime GP_SCHEMA_KERNEL_COUNT = 7
+#: the regressor's n_targets as the schema packs it (gp.json {"word": 11}; 0 None): the finish moves it to word 7, which
+#: the kernel's count leaves, and writes the bound words' count here (lane w708)
+comptime GP_SCHEMA_PRIOR_TARGETS = 11
 #: The GP family's kernel specification kinds (core/schema/gp_kernels.json; gaussian_process/gp_member.mojo)
 comptime GP_SPEC_CONSTANT = 2
 comptime GP_SPEC_WHITE = 3
@@ -70,6 +78,11 @@ comptime GP_SPEC_TANIMOTO = 6
 comptime GP_SPEC_MINMAX = 7
 comptime GP_SPEC_SUM = 8
 comptime GP_SPEC_PRODUCT = 9
+#: CompoundKernel (lane w708b): a specification that holds whole kernels and is no kernel itself (no estimator fits
+#: it, no Sum / Product takes it): `gp_spec_is_kernel` is False for it
+comptime GP_SPEC_COMPOUND = 10
+#: its canonical words: the kind, the kernel count, then each kernel's word count and canonical words
+comptime GP_COMPOUND_HEAD = 2
 #: a specification's canonical head: kind, N, S, F, B
 comptime GP_SPEC_HEAD = 5
 #: a leaf's raw words (gp_kernels.json "words": 6) and their places
@@ -88,6 +101,34 @@ comptime GP_NOT_A_KERNEL = "TypeError: native GP kernels require a connected bui
 def gp_spec_is_kernel(kind: Int) -> Bool:
     """A GP family kind that is a kernel specification (2-9)."""
     return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_PRODUCT
+
+
+def gp_spec_is_state(kind: Int) -> Bool:
+    """A GP family kind whose state is a specification: a kernel (2-9) or a CompoundKernel (10)."""
+    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_COMPOUND
+
+
+def gp_compound_parts(words: List[Float64]) raises -> List[Int]:
+    """Where each kernel of a CompoundKernel's canonical words begins, [first word, word count] per kernel, each
+    checked as a kernel's (`gp_spec_counts`). Refused in words otherwise."""
+    if len(words) < GP_COMPOUND_HEAD or Int(words[0]) != GP_SPEC_COMPOUND:
+        raise Error(GP_NOT_A_KERNEL)
+    var kernels = Int(words[1])
+    if kernels < 1:
+        raise Error("ValueError: CompoundKernel: kernels must hold at least one kernel")
+    var parts = List[Int]()
+    var at = GP_COMPOUND_HEAD
+    for _ in range(kernels):  # small-loop(the compound's kernels)
+        if at >= len(words):
+            raise Error(GP_NOT_A_KERNEL)
+        var count = Int(words[at])
+        _ = gp_spec_counts(words, at + 1, count)
+        parts.append(at + 1)
+        parts.append(count)
+        at += 1 + count
+    if at != len(words):
+        raise Error(GP_NOT_A_KERNEL)
+    return parts^
 
 
 def gp_spec_counts(words: List[Float64], at: Int, count: Int) raises -> Tuple[Int, Int, Int, Int]:
@@ -111,9 +152,15 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
         raise Error("RuntimeError: mojolearn core: the Gaussian process schema packs " + String(GP_SCHEMA_HEADER)
             + " header words, got " + String(len(words)))
     var given = Int(words[GP_SCHEMA_KERNEL_COUNT])
+    var prior_targets = words[GP_SCHEMA_PRIOR_TARGETS] if kind == 0 else 0.0  # before the table's counts take its word
     if given > 0:
+        if len(words) > GP_SCHEMA_HEADER and Int(words[GP_SCHEMA_HEADER]) == GP_SPEC_COMPOUND:
+            # scikit-learn 1.9.1 _gpc.py's words (its regressor fails on the compound's three-dimensional matrix)
+            raise Error("ValueError: kernel cannot be a CompoundKernel")
         _kernel_table(kind, words, given)
+        words[GP_SCHEMA_KERNEL_COUNT] = prior_targets
         return
+    words[GP_SCHEMA_KERNEL_COUNT] = prior_targets
     if len(words) > GP_SCHEMA_HEADER:
         words.resize(GP_SCHEMA_HEADER, 0.0)
     words[3] = 0.0  # optimize: the default kernel has no free hyperparameter
@@ -138,7 +185,7 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
 
 def _kernel_table(kind: Int, mut words: List[Float64], given: Int) raises:
     """A kernel specification's canonical words (packed after the header, `given` of them) moved into the member's
-    table (module note); the classifier's targets 0 and no bounds."""
+    table (module note)."""
     var counts = gp_spec_counts(words, GP_SCHEMA_HEADER, given)
     var n = counts[0]
     var s = counts[1]
@@ -148,31 +195,30 @@ def _kernel_table(kind: Int, mut words: List[Float64], given: Int) raises:
     for i in range(given):  # small-loop(the kernel specification's words, once per construction)
         spec.append(words[GP_SCHEMA_HEADER + i])
     words.resize(GP_SCHEMA_HEADER, 0.0)
-    words[GP_SCHEMA_KERNEL_COUNT] = 0.0
-    var classifier = kind == 1
-    if classifier:
-        f = 0
-        b = 0
     words[8] = Float64(n)
     words[9] = Float64(s)
     words[10] = Float64(f)
     words[11] = Float64(b)
-    if f == 0:
-        words[3] = 0.0  # optimize needs a free hyperparameter (the door's `and len(free.values) > 0`)
+    if f == 0 or kind == 1:
+        # the classifier's kernel is fitted as given; the regressor's optimizer needs a free hyperparameter
+        words[3] = 0.0
     var at = GP_SPEC_HEAD
     for i in range(3 * n + s):  # small-loop(kinds, parameters, lengths and scales of the table)
         words.append(spec[at + i])
     at += 3 * n + s
-    for i in range(n):  # small-loop(the nodes' targets: the classifier's all 0)
-        words.append(0.0 if classifier else spec[at + i])
+    for i in range(n):  # small-loop(the nodes' targets)
+        words.append(spec[at + i])
     at += n
-    for i in range(b):  # small-loop(the free values' bound words; none for the classifier)
+    for i in range(b):  # small-loop(the free values' bound words)
         words.append(spec[at + i])
 
 
 def gp_kernel_schema_finish(kind: Int, mut words: List[Float64]) raises:
-    """A kernel specification's canonical words from its packed parameters (module note): a leaf (kinds 2-7) or a
-    pair (8 Sum, 9 Product). Once per construction."""
+    """A kernel specification's canonical words from its packed parameters (module note): a leaf (kinds 2-7), a pair
+    (8 Sum, 9 Product) or a CompoundKernel (10), whose packed words are its canonical ones. Once per construction."""
+    if kind == GP_SPEC_COMPOUND:
+        _ = gp_compound_parts(words)
+        return
     if kind == GP_SPEC_SUM or kind == GP_SPEC_PRODUCT:
         _pair_finish(kind, words)
         return

@@ -27,7 +27,7 @@ tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_re
          @t_matlab_own_names, @t_notice_words, @t_internal_helpers, @t_wrong_abi_and_schema, @t_nested_value_whole, ...
          @t_table_x, @t_error_fields_and_mat_file, @t_verify_call_and_rows, @t_method_output_marked_absent, ...
          @t_keyed_states, @t_matrix_values_and_ids, @t_given_positions_as_matlab_holds_them, @t_genes_as_matlab_counts_them, ...
-         @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies};
+         @t_sparse_x_transform_and_fit_transform, @t_written_arrays_are_copies, @t_frozen_distribution};
 % the generated typed entries (run_stub_forms_typed.m, tools/ops/gen_adapters.py --lang matlab)
 % (a missing generated file is a failure, never a silent pass: run tools/ops/gen_adapters.py --lang matlab)
 if exist('run_stub_forms_typed', 'file') ~= 2
@@ -668,6 +668,27 @@ end
 [names, values] = mojolearn.internal.mojolearn_mex('verify', true, int64(0), int64(-1));
 check(strncmp(stub_call('stub.last').call, 'verify_coverage', 15), 'the coverage call');
 check(numel(values{strcmp(names, 'name')}) == 1, 'the coverage row read');
+end
+
+function t_frozen_distribution()
+% lane w705b: a frozen distribution's method makes exactly the call of its function form with the held arguments (the
+% same record, stub.last, which keeps a schema function's call too), so the same answer, bit for bit: a method of an own
+% array, of none, of an optional array and of values
+x = [0; 1; 2];
+d = mojolearn.stats.norm.frozen(1, 2);
+pairs = {'cdf', @() mojolearn.stats.norm.cdf(x, 1, 2), @() d.cdf(x); ...
+         'mean', @() mojolearn.stats.norm.mean(1, 2), @() d.mean(); ...
+         'interval', @() mojolearn.stats.norm.interval(0.9, 1, 2), @() d.interval(0.9); ...
+         'expect', @() mojolearn.stats.norm.expect(1, 2, 'lb', 0), @() d.expect('lb', 0); ...
+         'rvs', @() mojolearn.stats.norm.rvs(1, 2, 'size', int64(3), 'random_state', int64(7)), ...
+         @() d.rvs('size', int64(3), 'random_state', int64(7))};
+for k = 1:size(pairs, 1)
+    pairs{k, 2}();
+    want = stub_call('stub.last').call;
+    pairs{k, 3}();
+    head = sprintf('function stats.norm.%s\n', pairs{k, 1});
+    check(strncmp(want, head, numel(head)) && strcmp(stub_call('stub.last').call, want), pairs{k, 1});
+end
 end
 
 function t_written_arrays_are_copies()

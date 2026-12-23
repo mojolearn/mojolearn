@@ -61,6 +61,7 @@ comptime TF_SHARDS = 16
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
 def _wb_ignorable() -> List[Int]:
@@ -629,13 +630,16 @@ def text_limit_features(mut v: TextVocab, n_doc: Int, max_df: Float64, max_df_in
 
 
 struct TextCsr(Movable):
-    """A CSR result: int64 row starts, int32 columns (ascending in a row), float64 values."""
+    """A CSR result: int64 row starts, int32 columns (ascending in a row), its values in `data` (float64), or, made for
+    TF-IDF's weights, in `weights` (float32: the words x_prep/tfidf_body.mojo reads and writes in place). One of the two
+    is filled, chosen by the maker's compile-time WEIGHTS."""
 
     var rows: Int
     var cols: Int
     var indptr: List[Int64]
     var indices: List[Int32]
     var data: List[Float64]
+    var weights: List[Float32]
 
     def __init__(out self):
         self.rows = 0
@@ -643,6 +647,27 @@ struct TextCsr(Movable):
         self.indptr = List[Int64]()
         self.indices = List[Int32]()
         self.data = List[Float64]()
+        self.weights = List[Float32]()
+
+
+def text_csr_values[WEIGHTS: Bool](mut m: TextCsr, nnz: Int) -> Int:
+    """The value words of a CSR of `nnz` entries allocated (float32 `weights` with WEIGHTS, else float64 `data`); their
+    address."""
+    comptime if WEIGHTS:
+        m.weights = List[Float32](length=nnz, fill=Float32(0))
+        return Int(m.weights.unsafe_ptr())
+    else:
+        m.data = List[Float64](length=nnz, fill=0.0)
+        return Int(m.data.unsafe_ptr())
+
+
+@always_inline
+def text_csr_put[WEIGHTS: Bool](at: Int, k: Int, v: Float64):
+    """Entry k of the value words at `at` (`text_csr_values`' form): v, rounded once to float32 with WEIGHTS."""
+    comptime if WEIGHTS:
+        _F32P(unsafe_from_address=at)[k] = Float32(v)
+    else:
+        _F64P(unsafe_from_address=at)[k] = v
 
 
 def _sorted_pairs(mut cols: List[Int], mut counts: List[Int]):
@@ -656,7 +681,7 @@ def _sorted_pairs(mut cols: List[Int], mut counts: List[Int]):
         counts[k] = keys[k] & ((1 << 32) - 1)
 
 
-def text_csr_from_terms(terms: List[DocTerms], v: TextVocab, binary: Bool) -> TextCsr:
+def text_csr_from_terms[WEIGHTS: Bool = False](terms: List[DocTerms], v: TextVocab, binary: Bool) -> TextCsr:
     """The count matrix of documents already counted (`text_doc_terms`) on vocabulary `v`: each document's features
     mapped to columns (a feature outside `v` dropped), its columns sorted. Rows in parallel: the sizes, a scan, the
     rows written in place."""
@@ -684,22 +709,21 @@ def text_csr_from_terms(terms: List[DocTerms], v: TextVocab, binary: Bool) -> Te
 
     if n > 0:
         host_parallelize(_row, n)
-    _csr_join(m, row_cols, row_counts, binary)
+    _csr_join[WEIGHTS](m, row_cols, row_counts, binary)
     return m^
 
 
-def _csr_join(mut m: TextCsr, row_cols: List[List[Int]], row_counts: List[List[Int]], binary: Bool):
-    """Rows of sorted (column, count) pairs joined into the CSR (the offsets by a scan; counts as float64, 1 with
-    binary)."""
+def _csr_join[WEIGHTS: Bool](mut m: TextCsr, row_cols: List[List[Int]], row_counts: List[List[Int]], binary: Bool):
+    """Rows of sorted (column, count) pairs joined into the CSR (the offsets by a scan; counts as float64, or float32
+    with WEIGHTS; 1 with binary)."""
     var n = len(row_cols)
     m.indptr = List[Int64](length=n + 1, fill=Int64(0))
     for k in range(n):  # the row starts (a scan)
         m.indptr[k + 1] = m.indptr[k] + Int64(len(row_cols[k]))
     var nnz = Int(m.indptr[n])
     m.indices = List[Int32](length=nnz, fill=Int32(0))
-    m.data = List[Float64](length=nnz, fill=0.0)
+    var dat_at = text_csr_values[WEIGHTS](m, nnz)
     var ind_at = Int(m.indices.unsafe_ptr())
-    var dat_at = Int(m.data.unsafe_ptr())
     var ptr_at = Int(m.indptr.unsafe_ptr())
     var rc = UnsafePointer(to=row_cols)
     var rn = UnsafePointer(to=row_counts)
@@ -707,23 +731,23 @@ def _csr_join(mut m: TextCsr, row_cols: List[List[Int]], row_counts: List[List[I
     def _place(k: Int) {imm ind_at, imm dat_at, imm ptr_at, imm rc, imm rn, imm binary}:
         var at = Int(_I64P(unsafe_from_address=ptr_at)[k])
         var ind = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ind_at)
-        var dat = _F64P(unsafe_from_address=dat_at)
         ref cs = rc[][k]
         ref ns = rn[][k]
         for j in range(len(cs)):  # one row's pairs
             ind[at + j] = Int32(cs[j])
-            dat[at + j] = 1.0 if binary else Float64(ns[j])
+            text_csr_put[WEIGHTS](dat_at, at + j, 1.0 if binary else Float64(ns[j]))
 
     if n > 0:
         host_parallelize(_place, n, nnz)
 
 
-def text_csr_transform(a: TextAnalyzer, docs: Int, lengths: List[Int64], v: TextVocab, binary: Bool) raises -> TextCsr:
+def text_csr_transform[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengths: List[Int64], v: TextVocab,
+                                              binary: Bool) raises -> TextCsr:
     """CountVectorizer.transform: every document analyzed and counted on vocabulary `v` (`text_doc_terms`, then
     `text_csr_from_terms`)."""
     var terms = List[DocTerms]()
     text_doc_terms(a, docs, lengths, terms)
-    return text_csr_from_terms(terms, v, binary)
+    return text_csr_from_terms[WEIGHTS](terms, v, binary)
 
 
 # ---------------------------------------------------------------- hashing
@@ -780,8 +804,8 @@ def text_hash_row(feats: List[String], values: List[Float64], n_features: Int, a
             sums.append(x)
 
 
-def text_hash_documents(a: TextAnalyzer, docs: Int, lengths: List[Int64], n_features: Int, alternate: Bool,
-                        binary: Bool) raises -> TextCsr:
+def text_hash_documents[WEIGHTS: Bool = False](a: TextAnalyzer, docs: Int, lengths: List[Int64], n_features: Int,
+                                               alternate: Bool, binary: Bool) raises -> TextCsr:
     """HashingVectorizer's hashed counts (before its norm): every document analyzed and hashed on the host's cores,
     each occurrence one entry of value 1 (input_type 'string'), binary making every stored entry 1."""
     var n = len(lengths)
@@ -817,11 +841,13 @@ def text_hash_documents(a: TextAnalyzer, docs: Int, lengths: List[Int64], n_feat
     for k in range(n):  # the first refusal, in document order
         if errors[k].byte_length() > 0:
             raise Error(errors[k])
-    return text_csr_of_sums(row_cols, row_sums, n_features, binary)
+    return text_csr_of_sums[WEIGHTS](row_cols, row_sums, n_features, binary)
 
 
-def text_csr_of_sums(row_cols: List[List[Int]], row_sums: List[List[Float64]], cols: Int, binary: Bool) -> TextCsr:
-    """Rows of sorted (column, value) pairs joined into a CSR (offsets by a scan), every value 1 with binary."""
+def text_csr_of_sums[WEIGHTS: Bool = False](row_cols: List[List[Int]], row_sums: List[List[Float64]], cols: Int,
+                                            binary: Bool) -> TextCsr:
+    """Rows of sorted (column, value) pairs joined into a CSR (offsets by a scan), every value 1 with binary; the
+    values float64, or float32 with WEIGHTS."""
     var n = len(row_cols)
     var m = TextCsr()
     m.rows = n
@@ -831,9 +857,8 @@ def text_csr_of_sums(row_cols: List[List[Int]], row_sums: List[List[Float64]], c
         m.indptr[k + 1] = m.indptr[k] + Int64(len(row_cols[k]))
     var nnz = Int(m.indptr[n])
     m.indices = List[Int32](length=nnz, fill=Int32(0))
-    m.data = List[Float64](length=nnz, fill=0.0)
+    var dat_at = text_csr_values[WEIGHTS](m, nnz)
     var ind_at = Int(m.indices.unsafe_ptr())
-    var dat_at = Int(m.data.unsafe_ptr())
     var ptr_at = Int(m.indptr.unsafe_ptr())
     var rc = UnsafePointer(to=row_cols)
     var rs = UnsafePointer(to=row_sums)
@@ -842,12 +867,11 @@ def text_csr_of_sums(row_cols: List[List[Int]], row_sums: List[List[Float64]], c
     def _place(k: Int) {imm ind_at, imm dat_at, imm ptr_at, imm rc, imm rs, imm binary}:
         var at = Int(_I64P(unsafe_from_address=ptr_at)[k])
         var ind = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ind_at)
-        var dat = _F64P(unsafe_from_address=dat_at)
         ref cs = rc[][k]
         ref vs = rs[][k]
         for j in range(len(cs)):  # one row's pairs
             ind[at + j] = Int32(cs[j])
-            dat[at + j] = 1.0 if binary else vs[j]
+            text_csr_put[WEIGHTS](dat_at, at + j, 1.0 if binary else vs[j])
 
     if n > 0:
         host_parallelize(_place, n, nnz)

@@ -1,0 +1,12 @@
+diff --git a/core/member_label_one.mojo b/core/member_label_one.mojo
+--- a/core/member_label_one.mojo
++++ b/core/member_label_one.mojo
+@@ -73,7 +73,7 @@
+     if word != word:
+         raise Error("ValueError: a RidgeClassifierCV with a scoring reads the label 1, whose class code differs between "
+                     + "this fit's outputs; give every output the same labels")
+-    plan.fit_options[MEMBER_LABEL_ONE_WORD] = word
++    # SABOTAGE w708c-label-one-unset: a nested estimator keeps the word of class codes, the second class
+
+
+ def member_plan_label_one_narrow(mut plan: MemberPlan, held: List[Int32]):

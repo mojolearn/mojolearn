@@ -203,10 +203,16 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     saga 6, lbfgs 7), 9 positive, 10 return_n_iter, 11 return_intercept, 12 max_iter, 13 its given flag, 14 random_state,
     15 its given flag; floats 0 alpha, 1 tol. scikit-learn fits no intercept unless return_intercept, which its solvers
     allow with 'sag' only (refused in its words for another named solver); Ridge's closed-form solve with fit_intercept
-    gives the solution 'sag' converges to. Ridge refuses the solvers and positive=True it does not have, in its words."""
+    gives the solution 'sag' converges to. Ridge refuses the solvers it does not have, in its words. positive=True (lane
+    w708a) is Ridge's non-negative fit, with its warning when max_iter cuts it; scikit-learn refuses it with a named
+    solver other than 'lbfgs' and with return_intercept (its 'auto' is then 'lbfgs')."""
     var solver = _ridge_solver(fn_word_int(q, _I))
     var with_intercept = q[_I + 3] != 0
-    if with_intercept and solver != "auto" and solver != "sag":
+    var positive = q[_I + 1] != 0
+    if positive and solver != "auto" and solver != "lbfgs":
+        raise Error("ValueError: When positive=True, only 'lbfgs' solver can be used. Please change solver " + solver
+                    + " to 'lbfgs' or set positive=False.")
+    if with_intercept and (positive or (solver != "auto" and solver != "sag")):
         raise Error("ValueError: In Ridge, only 'sag' solver can directly fit the intercept. Please change solver to "
                     + "'sag' or set return_intercept=False.")
     if with_intercept:
@@ -216,11 +222,12 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
     s.put_text(String("solver"), solver^)
     s.put_float(String("tol"), f[1])
-    if fn_given(q, _I + 5):
+    # (max_iter is read by the non-negative fit only; ridge_regression's 0, which Ridge refuses, stays accepted without it)
+    if positive and fn_given(q, _I + 5):
         s.put_int(String("max_iter"), fn_word_int(q, _I + 4))
     else:
         s.put_none(String("max_iter"))
-    s.put_flag(String("positive"), q[_I + 1])
+    s.put_flag(String("positive"), 1 if positive else 0)
     if fn_given(q, _I + 7):
         s.put_int(String("random_state"), fn_word_int(q, _I + 6))
     else:
@@ -236,6 +243,11 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         form.attribute(String("n_iter_"), String("n_iter"), fields)
     if with_intercept:
         form.attribute(String("intercept_"), String("intercept"), fields)
+    if positive:
+        var texts = List[String]()
+        var categories = List[Int]()
+        form.notices(texts, categories)
+        result_notices_append(fields, texts, categories)
 
 
 # ---------------------------------------------------------------- 1, 2 lars_path, lars_path_gram

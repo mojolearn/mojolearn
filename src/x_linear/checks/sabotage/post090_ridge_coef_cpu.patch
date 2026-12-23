@@ -1,9 +1,9 @@
 diff --git a/x_linear/ridge_descriptor_host.mojo b/x_linear/ridge_descriptor_host.mojo
 --- a/x_linear/ridge_descriptor_host.mojo
 +++ b/x_linear/ridge_descriptor_host.mojo
-@@ -31,6 +31,9 @@
-         var ip: List[Int32] = [Int32(targets), Int32(p[2]), 1, Int32(p[3])]
-         var fp: List[Float32] = [Float32(f[0])]
+@@ -32,6 +32,9 @@
+         var dims: List[Int] = [rows, cols, rows * cols, rows * (targets + (1 if p[3] else 0)),
+             ridge_fit_result_words(targets, cols), ridge_fit_work_words(targets, cols, rows), 1, len(ip), len(fp)]
          var value = x_linear_fit_host(ALGO_RIDGE, a[0], a[1], dims, ip, fp, a[2])
 +        if targets > 0 and cols > 0:
 +            var coef = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[2])

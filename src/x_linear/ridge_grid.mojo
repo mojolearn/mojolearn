@@ -34,6 +34,17 @@ from x_linear.ridge import (
 )
 from x_linear.ridge import ridge_rhs_at, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
 from x_linear.ridge import RIDGE_IP_STORE, ridge_cv_at, ridge_cv_cell  # store_cv_results' per-sample errors
+# alpha_per_target (lane w708): each target's own choice and coefficients
+from x_linear.ridge import ridge_per_target_at, ridge_per_target_status, ridge_take_target
+# positive=True (lane w708): the non-negative fit, one block of threads a target
+from x_linear.ridge import RIDGE_IP_POSITIVE, RIDGE_IP_MAX_ITER
+from x_linear.ridge_positive import (
+    NN_RUN, NN_DONE, NN_UNTRUSTED, NN_CUT, NN_LAUNCH_STEPS, nn_words, nn_control, nn_step, nn_take,
+    nn_ff_words, nn_ff_control, nn_ff_step, nn_ff_take,
+)
+from x_linear.ridge import ridge_predict_cell  # `scoring` with cv=None (lane w708a)
+from core.fold_x_device import fold_x_store_into  # lane w708c: those predictions kept in a slot
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 
 comptime RG_TPB = 256
 comptime RS_TRUST = 0
@@ -213,6 +224,16 @@ def ra_cv_store_kernel(n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, la
     witness_end(wf, woff, nonce)
 
 
+def ra_cv_predict_kernel(y: FP, n: Int32, t_n: Int32, a_n: Int32, a: Int32, at: Int32, lb: FP, state: FP, res: FP,
+                         wf: IP, woff: Int32, nonce: Int32):
+    """`ra_cv_store_kernel` with RIDGE_LOO_PREDICT: the leave-one-out prediction (`ridge_predict_cell`, the host's
+    body); launched only for a `scoring` with cv=None."""
+    var u = _gid()
+    if u < Int(n) * Int(t_n) and ld(state, RS_TRUST) != Float32(0):
+        ridge_predict_cell(y, lb, Int(n), Int(t_n), Int(a_n), Int(a), u, res, Int(at))
+    witness_end(wf, woff, nonce)
+
+
 def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t_n: Int32, a_n: Int32, ep: FP,
                       state: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
     """One thread: alpha a's error (each target's nb partials folded, the
@@ -239,6 +260,23 @@ def ra_err_fin_kernel(nb: Int32, nf: Float32, a: Int32, slot: Int32, d: Int32, t
     witness_end(wf, woff, nonce)
 
 
+def ra_take_kernel(nb: Int32, nf: Float32, a: Int32, d: Int32, t_n: Int32, fi: Int32, pt: Int32, ep: FP, state: FP,
+                   fw: FP, res: FP, wf: IP, woff: Int32, nonce: Int32):
+    """alpha_per_target (lane w708): a thread per target, its error (the nb partials folded, `ra_err_fin_kernel`'s
+    chain) and its own first minimum, whose solve becomes its coefficients (`ridge_take_target`, the host's body)."""
+    var tt = _gid()
+    var tn = Int(t_n)
+    if tt < tn:
+        var dd = Int(d)
+        var nbb = Int(nb)
+        var o = _ridge_off(dd, tn)
+        var trusted = ld(state, RS_TRUST) != Float32(0)
+        var e_t = fd(fold_parts(ep, tt * nbb, nbb), nf) if trusted else BIG_ERR
+        ridge_take_target(tt, Int(a), e_t, trusted, fw, ridge_rhs_at(o[3], o[5] + dd * tn, dd, tt), o[0], o[4], dd,
+                          tn, fi != 0, res, Int(pt))
+    witness_end(wf, woff, nonce)
+
+
 def ra_best_kernel(d: Int32, t_n: Int32, fi: Int32, a_n: Int32, fp: FP, res: FP, fw: FP, state: FP, scr: FP, tw: FP,
                    wf: IP, woff: Int32, nonce: Int32):
     """One block team: the fit at the chosen alpha (`t_ridge_solve_best`)."""
@@ -248,13 +286,120 @@ def ra_best_kernel(d: Int32, t_n: Int32, fi: Int32, a_n: Int32, fp: FP, res: FP,
     witness_end(wf, woff, nonce)
 
 
-def ridge_fit_grid(
+# ------------------------------------------------ positive=True (lane w708; x_linear/ridge_positive.mojo)
+#: float32 words of pivoting scratch one launch may hold (256 MB): the targets beyond it wait for the next launch
+comptime NN_LAUNCH_WORDS = 1 << 26
+
+
+def rn_step_kernel(lo: Int32, d: Int32, t_n: Int32, fi: Int32, alpha: Float32, tol: Float32, cap: Int32, fw: FP,
+                   scr: FP, tw: FP, res: FP, state: FP, wf: IP, woff: Int32, nonce: Int32):
+    """A block of threads per target lo + block: up to NN_LAUNCH_STEPS pivoting steps (`nn_step`, the host's body) of
+    a target still running, and at its end its coefficients and intercept into res and its state at state[block]."""
+    var b = Int(block_idx.x)
+    var dd = Int(d)
+    var tn = Int(t_n)
+    var tt = Int(lo) + b
+    var t = device_team(tw + b * team_work(0, 3, 0), 0, 3, 0)
+    var s = scr + b * nn_words(dd)
+    # every thread reads the state before the team's first barrier; the lead writes it after
+    if tt < tn and ld(nn_control(s, dd), 0) == Float32(NN_RUN):
+        var o = _ridge_off(dd, tn)
+        var now = NN_RUN
+        for _ in range(NN_LAUNCH_STEPS):
+            now = nn_step(t, fw + o[1], fw + (o[5] + tt * dd), dd, alpha, tol, Int(cap), s)
+            if now != NN_RUN:
+                break
+        if t.lead():
+            if now == NN_DONE or now == NN_CUT:
+                nn_take(s, dd, tt, tn, fi != 0, fw + o[0], ld(fw, o[4] + tt), res)
+            st(state, b, i2f(now))
+    witness_end(wf, woff, nonce)
+
+
+def rn_ff_step_kernel(lo: Int32, cnt: Int32, d: Int32, t_n: Int32, fi: Int32, alpha: Float32, tol: Float32, cap: Int32,
+                      sh: FP, sl: FP, scr: FP, res: FP, state: FP, wf: IP, woff: Int32, nonce: Int32):
+    """A thread per target lo + thread: one float-float pivoting step (`nn_ff_step`) of a target still running."""
+    var b = _gid()
+    if b < Int(cnt):
+        var dd = Int(d)
+        var tn = Int(t_n)
+        var tt = Int(lo) + b
+        var s = scr + b * nn_ff_words(dd)
+        if ld(nn_ff_control(s, dd), 0) == Float32(NN_RUN):
+            var now = nn_ff_step(dd, tn, tt, alpha, tol, Int(cap), sh, sl, s)
+            if now == NN_DONE or now == NN_CUT:
+                nn_ff_take(dd, tn, tt, fi != 0, sh, sl, s, res)
+            st(state, b, i2f(now))
+    witness_end(wf, woff, nonce)
+
+
+def ridge_positive_grid[FLOAT_FLOAT: Bool](
+    mut ctx: DeviceContext, a: FP, b: FP, res: FP, d: Int, t_n: Int, fi: Int, alpha: Float32, tol: Float32, cap: Int,
+) raises -> Int:
+    """The non-negative fit of every target on the device: launches of `rn_step_kernel` over the statistics `a` (fw,
+    `_ridge_off`'s layout; b unused), or with FLOAT_FLOAT of `rn_ff_step_kernel` over the pairs a / b, until no target
+    runs. The coefficients and intercepts land in the device words `res`. Returns NN_UNTRUSTED when a free block did
+    not factor, else NN_CUT when max_iter cut a target, else NN_DONE. The host reads one word a target per launch
+    (model structure); buffers: `slice` targets of scratch, 16 team words a block, one state word each."""
+    var words = nn_ff_words(d) if FLOAT_FLOAT else nn_words(d)
+    var slice = max(1, min(t_n, NN_LAUNCH_WORDS // words))
+    var ds = ctx.enqueue_create_buffer[DType.float32](slice * words)
+    var dt = ctx.enqueue_create_buffer[DType.float32](slice * team_work(0, 3, 0))
+    var df = ctx.enqueue_create_buffer[DType.float32](slice)
+    var hf = List[Float32](length=slice, fill=Float32(0))
+    var wit = Witness(ctx, slice)
+    var answer = NN_DONE
+    var lo = 0
+    while lo < t_n:  # driver-loop: over the targets, a slice a launch
+        var cnt = min(slice, t_n - lo)
+        ds.enqueue_fill(Float32(0))
+        df.enqueue_fill(Float32(0))
+        var running = True
+        while running:  # driver-loop: over the pivoting launches (their number is the data's)
+            # in place (the step continues the last one): a cut raises
+            var nonce = wit.begin()
+            var blocks = cnt
+            comptime if FLOAT_FLOAT:
+                blocks = _rb(cnt)
+                ctx.enqueue_function[rn_ff_step_kernel](
+                    Int32(lo), Int32(cnt), Int32(d), Int32(t_n), Int32(fi), alpha, tol, Int32(cap), a, b,
+                    ds.unsafe_ptr(), res, df.unsafe_ptr(), wit.p(), Int32(0), nonce, grid_dim=blocks, block_dim=RG_TPB)
+            else:
+                ctx.enqueue_function[rn_step_kernel](
+                    Int32(lo), Int32(d), Int32(t_n), Int32(fi), alpha, tol, Int32(cap), a, ds.unsafe_ptr(),
+                    dt.unsafe_ptr(), res, df.unsafe_ptr(), wit.p(), Int32(0), nonce, grid_dim=blocks,
+                    block_dim=LINEAR_TPB)
+            if not wit.ok(ctx, blocks, "Ridge positive"):
+                wit.fail()
+            ctx.enqueue_copy(dst_ptr=hf.unsafe_ptr(), src_buf=df)
+            ctx.synchronize()
+            running = False
+            for k in range(cnt):  # small-loop(the slice's states)
+                running = running or Int(hf[k]) == NN_RUN
+        for k in range(cnt):  # small-loop(the slice's states)
+            var now = Int(hf[k])
+            if now == NN_UNTRUSTED or (now == NN_CUT and answer == NN_DONE):
+                answer = now
+        lo += cnt
+    _ = hf^
+    _ = ds^
+    _ = dt^
+    _ = df^
+    _ = wit^
+    return answer
+
+
+def ridge_fit_grid[PER_TARGET: Bool](
     var ctx: DeviceContext, xp: FP, yp: FP, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
-    n_out: Int, res: FP,
+    n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """xp, yp: the device X and Y (y: targets n*T | weights n). ip: [T,
     fit_intercept, A, sample_weight]; fp: alphas. res as x_linear/ridge.mojo
-    `ridge_fit` says (status at T*d + T + 2 + A for the float-float refit)."""
+    `ridge_fit` says (status at T*d + T + 2 + A for the float-float refit).
+    `kept` (lane w708c; 0: none), with RIDGE_LOO_PREDICT only: the fold X word of the slot that keeps the n x T x A
+    leave-one-out predictions, which `res` (n_out) then does not hold: the scorer reads them on the device.
+    PER_TARGET (alpha_per_target, lane w708; the caller's once-per-fit choice): `ra_take_kernel` in place of the one
+    choice per alpha, no final fit; n_out then holds the 2 T words at `ridge_per_target_at` too."""
     comptime assert MOMENTS_GRID, "the moments grid's page must fit every GPU column"
     var t_n = Int(ip[0])
     var fi = Int(ip[1])
@@ -265,11 +410,17 @@ def ridge_fit_grid(
     var cells = d * (d + 1) // 2
     var hfp = fp.copy()
     var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
-    # store_cv_results (ip[RIDGE_IP_STORE], once per fit): the leave-one-out for one alpha too, and one more launch per
-    # alpha that keeps every sample's error (the host's rule, x_linear/ridge_host.mojo)
-    var store = len(ip) > RIDGE_IP_STORE and Int(ip[RIDGE_IP_STORE]) != 0
-    var cv_at = ridge_cv_at(d, t_n, a_n)
-    var loo = a_n > 1 or store
+    # ip[RIDGE_IP_STORE], once per fit: RIDGE_LOO_SCORE and RIDGE_LOO_KEEP run the leave-one-out for one alpha too;
+    # KEEP (store_cv_results) adds one launch per alpha that keeps every sample's error (the host's rule,
+    # x_linear/ridge_host.mojo)
+    var loo_word = Int(ip[RIDGE_IP_STORE]) if len(ip) > RIDGE_IP_STORE else RIDGE_LOO_NONE
+    var predicted = loo_word == RIDGE_LOO_PREDICT  # (lane w708a) the predictions a scorer reads, in the errors' place
+    var store = loo_word == RIDGE_LOO_KEEP or predicted
+    if kept != 0 and (PER_TARGET or not predicted):
+        raise Error("RuntimeError: a ridge fit keeps the leave-one-out predictions of RIDGE_LOO_PREDICT only")
+    var cv_at = 0 if kept != 0 else ridge_cv_at(d, t_n, a_n)
+    var pt = ridge_per_target_at(n, d, t_n, a_n, store)  # the per-target choices' words (PER_TARGET only)
+    var loo = a_n > 1 or loo_word != RIDGE_LOO_NONE or PER_TARGET
     # lane w550-a3a: a leave-one-out over T targets keeps the other targets' right-hand solves after X'Y
     # (`ridge_rhs_at`); one target, or a plain fit: the words of before
     var dfw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n + (d * (t_n - 1) if loo else 0))
@@ -284,6 +435,9 @@ def ridge_fit_grid(
     var dla = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
     var dlb = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
     var dep = ctx.enqueue_create_buffer[DType.float32](max(nb * t_n, 1) if loo else 1)
+    var dkept = ctx.enqueue_create_buffer[DType.float32](max(n * t_n * a_n, 1) if kept != 0 else 1)
+    if kept != 0:
+        dkept.enqueue_fill(Float32(0))  # (an alpha whose factor is not trusted writes none)
     ctx.enqueue_copy(dst_buf=dfp, src_ptr=hfp.unsafe_ptr())
     var fwp = dfw.unsafe_ptr()
     var stp = dstate.unsafe_ptr()
@@ -293,7 +447,9 @@ def ridge_fit_grid(
     var g_g = _rb((cells + d * t_n) * nb)
     var g_f = _rb(cells + d * t_n)
     var nsl = (n + slice - 1) // slice
-    var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + 1 + (_rb(n * t_n) if store else 0)
+    # an alpha's launches: the factor, the rows' slices, the error partials, the choice (one thread, or with
+    # PER_TARGET a thread per target) and store_cv_results' words
+    var g_a = 1 + nsl * _rb(slice) + _rb(nb * t_n) + (_rb(t_n) if PER_TARGET else 1) + (_rb(n * t_n) if store else 0)
     var wit = Witness(ctx, max(g_w + g_m + g_g + g_f, g_a) + 2)
     var tl = mg_tiles(d, t_n)
     var tries = 0
@@ -365,26 +521,63 @@ def ridge_fit_grid(
                                                   block_dim=RG_TPB)
         wo += _rb(nb * t_n)
         if store:
-            ctx.enqueue_function[ra_cv_store_kernel](Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
-                                                     dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dout.unsafe_ptr(),
-                                                     wit.p(), Int32(wo), nonce, grid_dim=_rb(n * t_n),
-                                                     block_dim=RG_TPB)
+            if kept != 0:
+                ctx.enqueue_function[ra_cv_predict_kernel](yp, Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                           dlb.unsafe_ptr(), stp, dkept.unsafe_ptr(), wit.p(), Int32(wo),
+                                                           nonce, grid_dim=_rb(n * t_n), block_dim=RG_TPB)
+            elif predicted:
+                ctx.enqueue_function[ra_cv_predict_kernel](yp, Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                           dlb.unsafe_ptr(), stp, dout.unsafe_ptr(), wit.p(), Int32(wo),
+                                                           nonce, grid_dim=_rb(n * t_n), block_dim=RG_TPB)
+            else:
+                ctx.enqueue_function[ra_cv_store_kernel](Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                         dla.unsafe_ptr(), dlb.unsafe_ptr(), stp, dout.unsafe_ptr(),
+                                                         wit.p(), Int32(wo), nonce, grid_dim=_rb(n * t_n),
+                                                         block_dim=RG_TPB)
             wo += _rb(n * t_n)
-        ctx.enqueue_function[ra_err_fin_kernel](Int32(nb), nf, Int32(a), Int32(t_n * d + t_n + 2 + a), Int32(d),
-                                                Int32(t_n), Int32(a_n), dep.unsafe_ptr(), stp, dout.unsafe_ptr(),
-                                                wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)
-        wo += 1
+        comptime if PER_TARGET:
+            ctx.enqueue_function[ra_take_kernel](Int32(nb), nf, Int32(a), Int32(d), Int32(t_n), Int32(fi), Int32(pt),
+                                                 dep.unsafe_ptr(), stp, fwp, dout.unsafe_ptr(), wit.p(), Int32(wo),
+                                                 nonce, grid_dim=_rb(t_n), block_dim=RG_TPB)
+            wo += _rb(t_n)
+        else:
+            ctx.enqueue_function[ra_err_fin_kernel](Int32(nb), nf, Int32(a), Int32(t_n * d + t_n + 2 + a), Int32(d),
+                                                    Int32(t_n), Int32(a_n), dep.unsafe_ptr(), stp, dout.unsafe_ptr(),
+                                                    wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=1)
+            wo += 1
         if not wit.ok(ctx, wo, "RidgeCV alpha"):
             wit.fail()
-    var nb2 = wit.begin()
-    ctx.enqueue_function[ra_best_kernel](Int32(d), Int32(t_n), Int32(fi), Int32(a_n), dfp.unsafe_ptr(), dout.unsafe_ptr(),
-                                         fwp, stp, dtscr.unsafe_ptr(), dtw.unsafe_ptr(), wit.p(), Int32(0), nb2,
-                                         grid_dim=1, block_dim=LINEAR_TPB)
-    if not wit.ok(ctx, 1, "Ridge fit"):
-        wit.fail()
+    # positive=True (lane w708; ip[RIDGE_IP_POSITIVE], one alpha): one length test and one compare a fit
+    var positive = len(ip) > RIDGE_IP_MAX_ITER and ip[RIDGE_IP_POSITIVE] != 0
+    var ended = NN_DONE
+    comptime if not PER_TARGET:
+        if positive:
+            var stats = FP(unsafe_from_address=Int(dfw.unsafe_ptr()))
+            var outp = FP(unsafe_from_address=Int(dout.unsafe_ptr()))
+            ended = ridge_positive_grid[False](ctx, stats, stats, outp, d, t_n, fi, hfp[0], hfp[a_n],
+                                               Int(ip[RIDGE_IP_MAX_ITER]))
+        else:
+            var nb2 = wit.begin()
+            ctx.enqueue_function[ra_best_kernel](Int32(d), Int32(t_n), Int32(fi), Int32(a_n), dfp.unsafe_ptr(),
+                                                 dout.unsafe_ptr(), fwp, stp, dtscr.unsafe_ptr(), dtw.unsafe_ptr(),
+                                                 wit.p(), Int32(0), nb2, grid_dim=1, block_dim=LINEAR_TPB)
+            if not wit.ok(ctx, 1, "Ridge fit"):
+                wit.fail()
     if n_out > 0:
         ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    if kept != 0:
+        fold_x_store_into(ctx, kept, dkept, n * t_n * a_n)  # device to device
     ctx.synchronize()
+    if positive:
+        # the alpha, score (1: max_iter cut a target) and status words, as x_linear/ridge_host.mojo
+        # `_ridge_positive_host` writes them (three stores, once per fit)
+        st(res, t_n * d + t_n, hfp[0])
+        st(res, t_n * d + t_n + 1, Float32(1) if ended == NN_CUT else Float32(0))
+        st(res, t_n * d + t_n + 2 + a_n, Float32(1) if ended == NN_UNTRUSTED else Float32(0))
+    comptime if PER_TARGET:
+        # the alpha, score and status words from the downloaded choices (one read, three stores, once per fit); the
+        # caller's float-float refit reads status 1
+        _ = ridge_per_target_status(res, FP(unsafe_from_address=Int(hfp.unsafe_ptr())), d, t_n, a_n, pt)
     _ = hfp^
     _ = dfp^
     _ = dfw^
@@ -398,4 +591,5 @@ def ridge_fit_grid(
     _ = dla^
     _ = dlb^
     _ = dep^
+    _ = dkept^
     _ = wit^

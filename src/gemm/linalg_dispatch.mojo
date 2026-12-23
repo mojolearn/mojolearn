@@ -5,7 +5,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gemm.contract import GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION
-from gemm.linalg_native import gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
+from gemm.stack_axes import stack_request_axes
+from gemm.linalg_native import gemm_stack_native, gemm_native, gemm_bf16_native, gemm_int8_native, quantize_int8_native, dequantize_int8_native, gemm_int15_native, quantize_int15_native, dequantize_int15_native, to_bf16_native, from_bf16_native, from_f16_native
 from gemm.linalg_dev_arrays import (
     gemm_dev_native, to_bf16_dev_native, from_bf16_dev_native, quantize_int8_dev_native, dequantize_int8_dev_native,
     gemm_bf16_dev_native, gemm_int8_dev_native, quantize_int15_dev_native, dequantize_int15_dev_native,
@@ -22,7 +23,7 @@ from cholesky.estimator import (
 )
 
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the leaf (moved unchanged, split-stack-linalg)
-comptime LINALG_NATIVE_OPERATION_COUNT = 39  # lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image; every column since lane w530-t6); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
+comptime LINALG_NATIVE_OPERATION_COUNT = 40  # lane w705b: 39 gemm_stack; lane typed-core-L8 wave 4e: 30 svdvals, 31 qr_r (host addresses); wave 4f: 32-34 Cholesky (host image; every column since lane w530-t6); lane XG-A wave 7b: 35-37 two-phase load / on loaded / free; lane w530-t6: 38 trsm (linalg.solve_triangular)
 
 
 def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
@@ -160,6 +161,10 @@ def linalg_native_operation(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         _chol_extent(p[0], p[1])
         solve_triangular_device(a[0], a[1], a[2], p[0], p[1], p[2] != 0, p[3] != 0, p[4] != 0)
         return 0
+    if op == 39:
+        # lane w705b: linalg.matmul of a stack (gemm/stack_axes.mojo has the layout, on both columns)
+        var axes = stack_request_axes(a, p)
+        return gemm_stack_native(a[0], a[1], a[2], p[0], p[1], p[2], p[3], axes)
     raise Error("linalg native ABI: unknown operation")
 
 

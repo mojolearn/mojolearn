@@ -94,6 +94,7 @@ from sequence.ops import (
     OP_THETA_FORECAST,
     OP_CROSTON,
     OP_ETS,
+    OP_ETS_FORECAST,
     OP_GARCH,
     OP_PROPHET_FEATURES,
     OP_PROPHET_FIT,
@@ -188,7 +189,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i1, 1)
     elif OP == OP_STL_SEAS:
         return 4 * max(a.i2, 1)
-    elif OP == OP_STL_LOESS:
+    # (an ETS forecast from kept final states: h steps of a few operations a series)
+    elif OP == OP_STL_LOESS or OP == OP_ETS_FORECAST:
         return 4 * max(a.i1, 1)
     # lane conv3d-direct-1: a direct convolution word is one chain of i9 terms (rankn_conv_ops.mojo)
     elif OP == OP_RNV_DIRECT_FWD or OP == OP_RNV_DIRECT_DW or OP == OP_RNV_DIRECT_FIN or OP == OP_RNV_DIRECT_DX:

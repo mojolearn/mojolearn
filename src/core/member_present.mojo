@@ -45,7 +45,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
     SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_SERIES_BY_Y,
     SCHEMA_PRESENT_SCALAR_WHEN_ONE, SCHEMA_PRESENT_RANK_BY_Y,
-    SCHEMA_PRESENT_RANK_BY_Y_LAST,
+    SCHEMA_PRESENT_RANK_BY_Y_LAST, SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW,
 )
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_rank, schema_attribute_shape,
@@ -335,9 +335,16 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
     if (a.present_bits & SCHEMA_PRESENT_RANK_BY_Y) != 0 and not record.y_matrix and read.rows == 1:
         # "rank_by_y" (parity-main G09 W5: Ridge coef_ "[t,d]" is (d,) and intercept_ "[t]" a scalar after a fit on a
         # vector y), the SCHEMA_SHAPE_FORM_BY_Y rule of an output, applied to an attribute's one target row
-        if n == 1:
+        # (lane w708b: "[t,d]" of one feature stays the vector (1,), as scikit-learn's coef_; only "[t]" is a scalar)
+        if n == 1 and schema_attribute_rank(record, a) < 2:
             answer[0] = PRESENT_SCALAR
             return answer^
+        answer[1] = 1
+        answer[2] = n
+        return answer^
+    if (a.present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) != 0 and read.rows == 1:
+        # "vector_when_one_row" (lane w708b: Ridge, RidgeCV, RidgeClassifier and RidgeClassifierCV coef_, which
+        # scikit-learn ravels for one target, a y of shape (n, 1) included)
         answer[1] = 1
         answer[2] = n
         return answer^

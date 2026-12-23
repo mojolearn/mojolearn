@@ -10,7 +10,7 @@ from gaussian_process.gp_native_api import (
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
-    GPCholLoadRequest,
+    GPCholLoadRequest, GPRPriorRequest, GPCLikelihoodRequest,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -75,7 +75,7 @@ struct GPHostInferenceKernels(GPNativeKernels):
         )
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train)) if return_std else List[Float32]()
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         var n_clamped = 0
         n_clamped = _gpr_predict_run(
@@ -96,6 +96,8 @@ struct GPHostInferenceKernels(GPNativeKernels):
             unnorm,
             y_std,
             y_mean,
+            r.outputs,
+            r.scales,
         )
         _ = xt^
         _ = l^
@@ -188,6 +190,14 @@ struct GPHostInferenceKernels(GPNativeKernels):
     @staticmethod
     def theta(r: GPThetaRequest) raises -> Int:
         raise Error("GP native inference image: theta is unavailable")
+
+    @staticmethod
+    def gpr_prior(r: GPRPriorRequest) raises -> Int:
+        raise Error("GP native inference image: gpr_prior is unavailable")
+
+    @staticmethod
+    def gpc_likelihood(r: GPCLikelihoodRequest) raises -> Int:
+        raise Error("GP native inference image: gpc_likelihood is unavailable")
 
     # lane typed-core-L8 wave 4f: the inference image links no Cholesky door (it exported no
     # `cholesky_*` entry); refused in words.

@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gpr_target_items.mojo b/gaussian_process/gpr_target_items.mojo
+--- a/gaussian_process/gpr_target_items.mojo
++++ b/gaussian_process/gpr_target_items.mojo
+@@ -72,7 +72,7 @@
+ def gpr_targets_spread_item(c: Int, src: _P, dst: _P, scales: _P, targets: Int, mode: Int):
+     """dst[cell, t] from the one normalized value src[cell] (a variance or a covariance) at target t's scale."""
+     var cell = c // targets
+-    dst.unsafe_store(c, gp_unnorm_cell(src.unsafe_load(cell), scales.unsafe_load(c - cell * targets), Float32(0.0), mode))
++    dst.unsafe_store(c, gp_unnorm_cell(src.unsafe_load(cell), scales.unsafe_load(0), Float32(0.0), mode))  # SABOTAGE w708a-gpr-targets-one-scale: every target at the first one's deviation
+
+
+ @always_inline

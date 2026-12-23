@@ -575,5 +575,24 @@ end
     ML.StatsT.logsf(ML.StatsT.Frozen([3.0]; loc = [0.5]), x)
     @test last_call() == want
     @test startswith(want, "function stats.t.logsf\n")
+    # lane w705b: a method of no own argument, of an array, of optional arrays and of values
+    ML.StatsNorm.mean(; loc = [1.0], scale = [2.0])
+    want = last_call()
+    ML.StatsNorm.mean(d)
+    @test last_call() == want
+    @test startswith(want, "function stats.norm.mean\n")
+    ML.StatsNorm.interval([0.9]; loc = [1.0], scale = [2.0])
+    want = last_call()
+    ML.StatsNorm.interval(d, [0.9])
+    @test last_call() == want
+    ML.StatsNorm.expect(; loc = [1.0], scale = [2.0], lb = [0.0])
+    want = last_call()
+    ML.StatsNorm.expect(d; lb = [0.0])
+    @test last_call() == want
+    ML.StatsNorm.rvs(; loc = [1.0], scale = [2.0], size = 3, random_state = 7)
+    want = last_call()
+    ML.StatsNorm.rvs(d; size = 3, random_state = 7)
+    @test last_call() == want
+    @test startswith(want, "function stats.norm.rvs\n")
     @test_throws MethodError ML.StatsNorm.Frozen(; locc = [1.0])  # a wrong name refused at construction
 end

@@ -1855,22 +1855,28 @@ def frozen_text(module, fs):
     own first one (the functions' own positional and keyword split and defaults); each method `name(d::Frozen, x)` is
     the function form `name(x, d.args...; d.kwargs...)`: the same call, so the same answer, bit for bit. The inner
     constructor's `Val(:held)` keeps Julia's default constructors away from the public one (a frozen beta's
-    `Frozen(a, b)` would otherwise replace the two-field default)."""
-    own_first = fs[0]["signature"][0]["name"]
+    `Frozen(a, b)` would otherwise replace the two-field default). Lane w705b: a method takes its function's own
+    required arrays (none: `mean(d)`) and its own optional arguments as keywords (`rvs(d; size = 3)`), after the held
+    ones in the one keyword list."""
+    holds = plan.frozen_modules(fs)[module][0]
     positional, keywords = function_signature(fs[0])
-    # the method's own first argument is no held one (it is the function form's first positional array); the
-    # trailing kwargs... stays the function form's own
-    positional = positional[1:]
-    keywords = [k for k in keywords if k != "kwargs..."]
-    names = [n for n, form in fs[0]["signature_forms"] if form != "array" and n != own_first]
+    # the method's own arguments are no held ones; the trailing kwargs... stays the function form's own
+    held = {keyword(n) for n in holds}
+    positional = [p for p in positional if p in held]
+    keywords = [k for k in keywords if k.split(" = ")[0] in held]
+    names = [n for n, form in fs[0]["signature_forms"] if form != "array" and n in holds]
     if len(names) != len(keywords) or positional != [keyword(n) for n, form in fs[0]["signature_forms"]
-                                                     if form == "array" and n != own_first]:
+                                                     if form == "array" and n in holds]:
         raise ValueError("%s: the frozen form's arguments do not follow the function form's" % module)
+    own_of = {f["path"]: ([keyword(s["name"]) for s in plan.frozen_own(f)[0]], bool(plan.frozen_own(f)[1])) for f in fs}
+
+    def shown(f):
+        own, late = own_of[f["path"]]
+        return "%s(d%s%s)" % (f["julia_name"], "".join(", " + n for n in own), "; ..." if late else "")
     doc = ("    Frozen(%s; %s)\n\nThe frozen form of `%s` (scipy.stats' frozen distribution): it holds the arguments "
-           "and each method `f(d::Frozen, %s)` of this module is the function `f` called with them (the same call, "
-           "so the same answer, bit for bit). Methods: %s." % (
-               ", ".join(positional), ", ".join(names), module, fs[0]["signature"][0]["name"],
-               ", ".join(f["julia_name"] for f in fs)))
+           "and each method of this module that takes a `d::Frozen` first is the function of that name called with "
+           "them (the same call, so the same answer, bit for bit). Methods: %s." % (
+               ", ".join(positional), ", ".join(names), module, ", ".join(shown(f) for f in fs)))
     out = ['"""\n%s\n"""' % doc_text(doc),
            "struct Frozen",
            "    args::Tuple",
@@ -1880,9 +1886,10 @@ def frozen_text(module, fs):
            "Frozen(%s; %s) = Frozen(Val(:held), %s, %s)" % (
                ", ".join(positional), ", ".join(keywords), jl_tuple(positional), named_tuple(names)), ""]
     for f in fs:
-        own = keyword(f["signature"][0]["name"])
-        out.append("%s(d::Frozen, %s) = %s(%s, d.args...; d.kwargs...)" % (
-            f["julia_name"], own, f["julia_name"], own))
+        own, late = own_of[f["path"]]
+        out.append("%s(%s%s) = %s(%s; d.kwargs...%s)" % (
+            f["julia_name"], ", ".join(["d::Frozen"] + own), "; own..." if late else "", f["julia_name"],
+            ", ".join(own + ["d.args..."]), ", own..." if late else ""))
     return out + [""]
 
 
@@ -2185,16 +2192,20 @@ def _xl_states_jl(plans, offered, by_path, methods):
             run = method_name(methods["ImportedProgram"]["run"])
             out += ["    let", "        RUN[] += 1", "        try",
                     "            program = %s(; source = %s)" % (where("import_model"), jl_string(c["source"])),
-                    # (the input's elements all `fill`: Julia's column-major Array of the stated extents holds the same
-                    # bytes the core reads row-major)
-                    "            x = fill(Float32(%r), %s)" % (float(c["fill"]), ", ".join(str(s) for s in c["shape"])),
+                    # (lane w705b: every input of the model; a float32 one's elements all `fill`: Julia's column-major
+                    # Array of the stated extents holds the same bytes the core reads row-major)
+                    ] + ["            x%d = %s" % (j, "fill(Float32(%r), %s)" % (
+                             float(c["fill"]), ", ".join(str(s) for s in shape)) if data is None
+                             else _jl_array(dtype, shape, data))
+                         for j, (_key, dtype, shape, data) in enumerate(c["inputs"])] + [
                     # (audit w651a: the inputs by name are the `arrays` keyword, a Dict of the declared input names,
                     # src/runtime.jl _call_rich's named-block branch; a Dict given by POSITION is one array item, which
                     # the block cannot describe)
-                    "            answer = ML.%s(program; arrays = Dict(%s => x))" % (run, jl_string(c["input"])),
-                    "            # (the per-output list's first item; one array answered as itself)",
+                    "            answer = ML.%s(program; arrays = Dict(%s))" % (run, ", ".join(
+                        "%s => x%d" % (jl_string(i[0]), j) for j, i in enumerate(c["inputs"]))),
+                    "            # (the per-output list's item; one array answered as itself)",
                     "            answer_line(%s, %s, answer isa AbstractVector && !(answer isa AbstractVector{<:Number}) ?"
-                    " first(answer) : answer)" % (jl_string(c["case"]), jl_string(c["output"])),
+                    " answer[%d] : answer)" % (jl_string(c["case"]), jl_string(c["output"]), c["index"] + 1),
                     "            close(program)",
                     "        catch e", "            refused(%s, %s, e)" % (jl_string(c["case"]), jl_string(c["output"])),
                     "        end", "    end"]

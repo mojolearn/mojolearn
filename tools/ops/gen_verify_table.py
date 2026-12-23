@@ -136,6 +136,7 @@ REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the re
 # unit's families and function tables), each a data file the front reads at run time (core/verify_data.mojo). No unit
 # answers a verify ask any more and nothing of the verify's tables is compiled.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import function_schema_file  # noqa: E402  (tools/ops: a function schema file's "shared" words)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
@@ -1506,7 +1507,8 @@ def schema_functions():
     `call_presence` reads: params with their packs, outputs with their `when`). Read once per table."""
     out = {}
     for path in sorted(FUNCTION_SCHEMA_DIR.glob("*.json")):
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        # (lane w705b: a file's "shared" words written out)
+        doc = function_schema_file.expand(json.loads(path.read_text(encoding="utf-8")))
         module = doc.get("module") or ""
         for f in doc.get("functions") or []:
             if isinstance(f, dict) and isinstance(f.get("name"), str):
@@ -1597,7 +1599,8 @@ def _fit_dims(e, src, fx):
 #: RESULT, a state, a container, a text, an adapter's own object)
 _ATTRIBUTE_UNJUDGED = ("when_word", "none", "none_sentinel", "none_negative", "result", "state", "list", "list_of",
                        "c_pending", "self", "python_method", "compose", "container", "shape_by_state", "ragged_lengths",
-                       "text", "class_value", "param", "refuse_unless_zero")
+                       "text", "class_value", "param", "refuse_unless_zero",
+                       "shape_by_targets")  # lane w708b: the fit's target count and settings decide the rank
 #: an attribute whose DOC declares that a setting, the fit's inputs or an earlier call decide whether it exists or
 #: holds anything (Python's None, "present when", "only with", "empty when", "(with `compute_distances`)", "set by
 #: `search`", "of the last backward", "a DecisionTree has none"): its shape is
@@ -1795,6 +1798,10 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             # tests read WRONG "'predict' has rank 2, its case states 1")
             expects = [dict(x, shape=[x["shape"][0], outputs]) if x.get("of") == "" and len(x.get("shape") or []) == 1
                        else x for x in expects]
+        if on == -1 and _prior_targets(src, src.get("calls") or [], k) > 1:
+            # lane w708: a Gaussian process never fitted answers its prior for n_targets targets, a rank more than the
+            # schema's shapes, which are the fitted model's: the shape is left to the lane's own expectation
+            expects = [x for x in ({key: v for key, v in x.items() if key != "shape"} for x in expects) if len(x) > 1]
         undecided += und
         for x in expects:
             out.append(dict(x, _call=k))
@@ -1815,6 +1822,18 @@ def _fit_outputs(calls, k):
             if isinstance(shape, list) and len(shape) == 2 and isinstance(shape[1], int) and shape[1] > 1:
                 outputs = shape[1]
     return outputs
+
+
+def _prior_targets(src, calls, k):
+    """The n_targets a lane constructs its state with when no fit runs before call `k` of its calls (lane w708), else 1:
+    the construct is the schema fragment's {name: value} or the checked list of {"param", "value"}."""
+    if src.get("fit_method", "fit") or any(c.get("method") == "fit" and c.get("on", -1) == -1 for c in calls[:k]):
+        return 1
+    construct = src.get("construct") or {}
+    if isinstance(construct, list):
+        construct = {c.get("param"): c.get("value", c.get("integer")) for c in construct if isinstance(c, dict)}
+    targets = construct.get("n_targets")
+    return targets if isinstance(targets, int) and not isinstance(targets, bool) else 1
 
 
 def _constructed(e, by_class):

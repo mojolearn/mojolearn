@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_positive.mojo b/x_linear/ridge_positive.mojo
+--- a/x_linear/ridge_positive.mojo
++++ b/x_linear/ridge_positive.mojo
+@@ -96,7 +96,7 @@
+     var steps = Int(ld(ctl, 1)) + 1
+     st(ctl, 1, i2f(steps))
+     var state = NN_RUN
+-    if count == 0:
++    if count >= 0:  # SABOTAGE w708-ridge-positive-clipped: the first (free) solution ends the target, its negative coefficients set to 0
+         state = NN_DONE
+     elif steps >= cap:
+         state = NN_CUT

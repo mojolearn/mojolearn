@@ -1,11 +1,10 @@
-diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
---- a/gemm/linalg_fn_entry.mojo
-+++ b/gemm/linalg_fn_entry.mojo
-@@ -890,6 +890,6 @@
-             var c = rest % extents[axis]
-             rest = rest // extents[axis]
-             at_a += c * step_a[axis]
--            at_b += c * step_b[axis]
-+            at_b += 0 * step_b[axis]  # SABOTAGE (w649-matmul-stack-b-fixed): every product reads b's first matrix
-         _stack_gemm(lin, f64, dst + t * cells * size, left + at_a * item_a * size, right + at_b * item_b * size, m,
-                     n, k, op)
+diff --git a/gemm/stack_axes.mojo b/gemm/stack_axes.mojo
+--- a/gemm/stack_axes.mojo
++++ b/gemm/stack_axes.mojo
+@@ -97,5 +97,5 @@
+         var c = rest % e
+         rest = rest // e
+         at_a += c * Int(axes.unsafe_load(w + 1))
+-        at_b += c * Int(axes.unsafe_load(w + 2))
++        at_b += 0 * Int(axes.unsafe_load(w + 2))  # SABOTAGE (w649-matmul-stack-b-fixed): every product reads b's first matrix
+     return (at_a, at_b)

@@ -1,0 +1,20 @@
+diff --git a/x_linear/ridge_host.mojo b/x_linear/ridge_host.mojo
+--- a/x_linear/ridge_host.mojo
++++ b/x_linear/ridge_host.mojo
+@@ -225,5 +225,5 @@
+                     lo3 += FOLD_BLOCK
+                 e_t = fd(e_t, i2f(n))
+                 comptime if PER_TARGET:
+-                    ridge_take_target(tt, a, e_t, True, fw, ridge_rhs_at(rhs, rx, d, tt), xm, ym, d, t_n, fi, res, pt)
++                    ridge_take_target(t_n - 1 - tt, a, e_t, True, fw, ridge_rhs_at(rhs, rx, d, t_n - 1 - tt), xm, ym, d, t_n, fi, res, pt)  # SABOTAGE w708-ridge-cv-targets-swapped: a target chooses by the other's error
+                 err = e_t if tt == 0 else fa(err, e_t)
+diff --git a/x_linear/ridge_grid.mojo b/x_linear/ridge_grid.mojo
+--- a/x_linear/ridge_grid.mojo
++++ b/x_linear/ridge_grid.mojo
+@@ -252,5 +252,5 @@
+         var nbb = Int(nb)
+         var o = _ridge_off(dd, tn)
+         var trusted = ld(state, RS_TRUST) != Float32(0)
+-        var e_t = fd(fold_parts(ep, tt * nbb, nbb), nf) if trusted else BIG_ERR
++        var e_t = fd(fold_parts(ep, (tn - 1 - tt) * nbb, nbb), nf) if trusted else BIG_ERR  # SABOTAGE w708-ridge-cv-targets-swapped
+         ridge_take_target(tt, Int(a), e_t, trusted, fw, ridge_rhs_at(o[3], o[5] + dd * tn, dd, tt), o[0], o[4], dd,

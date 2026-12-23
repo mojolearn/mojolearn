@@ -52,6 +52,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import function_schema_file  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[2]
 # lane cases-one (2026-12-10): the one case file (tools/ops/conformance_cases.py `read_cases` / `documents`); was
 # capi/tests/conformance.json and function_conformance.json
@@ -164,7 +167,8 @@ def schema_defaults(path):
     "cost_allow": "<reason>" on the estimator or function entry, in its conformance_verify / conformance.verify form, or
     on a core/schema/verify_lanes.json lane: the reason a lane keeps an iteration count above the budget."""
     try:
-        doc = json.loads(Path(path).read_text())
+        # (lane w705b: a function schema file's "shared" words written out)
+        doc = function_schema_file.expand(json.loads(Path(path).read_text()))
     except (OSError, ValueError):
         return Path(path).stem, {}, {}, {}
     if not isinstance(doc, dict):

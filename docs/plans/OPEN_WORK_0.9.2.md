@@ -356,156 +356,17 @@ fits, a judged verify lane, a fault arm, one library unit.
   the in-place row form (`cd_update_coef_kernel`, six launches per coordinate on NVIDIA / AMD; the three-launch form
   on Apple) because the fused / two-step forms read each coordinate from the epoch's start buffer: a fused variant
   that reads the coordinate's newest word (a draw with replacement can repeat a coordinate inside an epoch) is a
-  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched); (2)
-  no deterministic fault arm exists for "the selection word ignored" (the cyclic order also reaches the orthogonal
-  lanes' exact answer); the repeat lanes' cross-column digests cover it only as far as the stream's first epochs differ
-  from 0, 1, ..., so an arm that ignores the word on BOTH columns at once can pass unseen. Audit w689a narrowed (2):
-  the three same_as twins now run the same problem through another route or class (the weighted ElasticNet, ElasticNet
-  with l1_ratio 1 on the Gram kernel, MultiTaskLasso), so a route or a class's schema row that drops the selection or
-  the seed moves its twin (unless the dropped order equals the drawn one in all three epochs). (3) found by audit
-  w689a, not w689's: a saved `Lasso` / `ElasticNet` model file (`mojolearn-cd-1`, core/native_archive_writer.mojo
-  `native_archive_cd_members`) keeps alpha, l1_ratio, tol, fit_intercept and max_iter only, so a loaded model's
-  get_params() shows the defaults of selection, random_state, positive, precompute and warm_start whatever was fitted;
-  the fitted coefficients load right. The fix adds those words to the format's `hyper` / `meta` members (writer and
-  reader in core/, a shared-core change that owes every family's rebuild: the orchestrator's call, with the next
-  change to the archive format).
+  measured optimisation for the random path only (an opt-in define and an A/B; the cyclic default is untouched).
 
-- (audit w656a, 2026-12-23) SciPy's frozen distribution methods that have no function form here yet: `mean`, `var`,
-  `std`, `median`, `support` (closed forms of the shape parameters, loc and scale: inf / NaN where undefined, as each
-  distribution's `_stats` in scipy/stats/_continuous_distns.py), `interval(confidence)` (two ppf calls), `stats`,
-  `moment`, `entropy`, `expect`, `rvs`. Owed, as function forms `stats.<dist>.<method>` of the one tail body and then
-  as frozen methods through the schema: (1) the tail table's codes (core/special_tails_eval.mojo: 8 a distribution,
-  all used since logcdf / logsf) widened to 16 a distribution, every `"operation"` of the six stats_<dist>.json files
-  renumbered with it; (2) a method that takes no argument of its own (mean, var, std, median, support): every
-  template's frozen emitter (plan.frozen_modules and the ten `frozen_*` functions) taught a method whose signature is
-  exactly the held names, and gen_function_schema.py `frozen_problems` admitting it; (3) a pair answer (support,
-  interval): the tail entry (core/special_tails_entry.mojo `_run`) minting two fields of one broadcast. `rvs` needs
-  the seeded samplers (core/seed_none.mojo's group) and is the C9 capability.
-- (audit w656a, 2026-12-23) The frozen form's call is checked against its function form's call record in the Python,
-  Julia and C++ forms tests (they read stub_last_call); the Go, Rust, R, MATLAB, Lean and Mojo forms tests read no
-  call record (their stub reaches no symbol outside the glue), so their frozen forms are compiled and constructed
-  there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
-  "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
-
-- `cv_results_` (RidgeCV, RidgeClassifierCV) has no fault arm; RidgeCV with one alpha reports `best_score_` 0.
-- RANSAC's infinite defaults are written `1e308` in the schema, not the schema's infinite-default form.
-- TF-IDF converts its counts float64 -> float32 -> float64 around the device call (keep weights as float32 state).
-- ETS re-estimates its parameters at every predict (estimate once, keep); KalmanFilter lacks pykalman's
-  `filter_update`; a sparse-input case for the csgraph Laplacian; a verify test for reuse + refit with two devices.
-- Softmax copies still outside the one body: neuralops edge and molecule softmax, the glm cuML kernel, the training
-  LM vector rows, `nn_attention` / `nn_qkv` hardware max.
-- `metrics.check_scoring` and the other 57 functions with no verify test (mostly diagnostics): judge or exempt each.
-- `src/mixture/NOT_IMPLEMENTED.tsv:3-11` lists options the schema now serves (stale).
-- Tombstones: `experiments/removed/RadiusNeighbors.patch` has no manifest row; refresh the R2 copy of the store; 95
-  patches are regenerations (recorded as such).
-- SciPy's names outside SciPy's modules beyond T2 (ndimage under `image` / `medimg`, QMC, `dpss`, `expm_multiply`):
-  moved by their tasks; check none is left after B.
-- DONE by lane w649 (item 1; compile, run and the arm owed to the orchestrator): `linalg.expm` of one matrix of order
-  >= 64 takes gemm/linalg_expm_wide.mojo `lin_expm_wide` (the kit's GEMM, `LinKit.onenorm` / `max_word` over the
-  image's existing max reduction XD_DEV_REDUCE / XD_REDUCE, `LinKit.gesv`); the decisions are pkpd/expm_bodies.mojo's
-  shared scalar functions. Still one thread per matrix below order 64 (a stack fills the column there).
-- DONE by lane w649 (item 2; compile, generator run and the arm owed to the orchestrator): `linalg.matmul` of stacks
-  through the generator's new output form "lead_of" (core/function_call.mojo `function_output_lead`: sized, checked,
-  allocated and minted by the call; the rank-2 path is the plain form) and gemm/linalg_fn_entry.mojo `_matmul_stack`
-  (one GEMM per product). Audit w649a: a 1-D operand is served as numpy promotes it (the core's shape words,
-  `function_output_drop`), a stack by one matrix is ONE GEMM, and the fast float64 route serves stacks. STILL OPEN: a
-  general stack (b stacked, or a stretched or transposed) is one GEMM launch per product: the linalg table has no
-  batched GEMM (no batched or strided-batched op in gemm/ or x_decomp/); one launch over the stack needs a new table
-  operation (host and device bodies, one fold order per cell, the batch-invariance clause of
-  gemm/IDENTICAL_FP32_CONTRACT.md 6.1), then the per-product loop of `_matmul_stack` is removed.
-- Audit w649a: `linalg.expm`'s wide route reads 4 to 10 small downloads per matrix (was up to 86); the degree and
-  scaling decisions stay on the host because each decides whether the next product is computed. Its threshold (order
-  64) is cost reasoning in gemm/linalg_expm_wide.mojo; a measurement of the cross-over (orders 32 to 128, NVIDIA)
-  is owed when Andrew asks for measurement.
-- Lane w620b (2026-12-23), PARITY DEFECTS: names of the schema that a language's template leaves out (each listed in
-  its generated header's "NOT OFFERED" block; inventory `~/mojolearn-evidence/w620b/not_offered_whole.txt`, counts per
-  file `not_offered_counts.txt`). FIXED by w620b: Julia's cumsum and cumprod (unexported, `Mojolearn.cumsum`), Julia's
-  Checkpoint.open (`Base.open(::Type{Checkpoint}; ...)`), and the Mojo API's X-only fit of every fit whose y is
-  optional (UMAP's and 35 others). FIXED by w620c (2026-12-23, lane/w620-cross-language-once; each in its template's
-  general mechanism, regenerate and compile): C++ `clip_grad_norm_` (a required in-place array is the caller's own
-  Input, cpp_template `function_reason`); C++ and MATLAB ProphetForecaster (a rank-1 X; Rust already offered it);
-  Python FeatureHasher and DictVectorizer (a keyword is refused only when the method takes an input of its name);
-  Lean TfidfTransformer, FeatureHasher, DictVectorizer and the other 126 methods of another operation returning the
-  model (lean/c/mojolearn_lean.c routes them to the RESULT call); C++ the same 141 methods (`self_call`); Mojo
-  GradientBoosting and ParamGroup (`kwargs_keys` / `kwargs_values`), Mamba1/2/3Block and TransformerBlock (an array
-  block's method is the admit form; `with_arrays`), the 21 table constants (a function of the constant's name:
-  List[String] / List[Int] / List[Float64] or TreeValue), and a rank-3 X in every generated method (rows, steps,
-  features: `steps_variant`, mojo_api/member.mojo `f32_steps`), so the cross-language test has the spoc case
-  (SIGNAL_SPATIAL). STILL OPEN, method-level, each a general mechanism of its template (inventory of every header line:
-  `~/mojolearn-evidence/w620c/not_offered_blocks.txt`, by reason `reasons.txt`): RESULT attributes with no reader
-  (Julia 102, C++ 102, Mojo 101); Mojo's text attributes (34), rows / self through call_named (47), a result-form
-  method taking y (22), X of dtype "given" (21: a "given" X is also a ragged U8 text, so List[Float32] is not its form
-  in general), I64 and C64 outputs (12), method keywords (24: Member's call takes none), "a method without X" (85, less
-  the array-block methods now admit); C++ dtype ESTIMATOR outputs (14) and byte-string lists (5); Julia's Base.close
-  methods (11: the runtime's close frees the model; the core's close of a Checkpoint / session needs its own name) and
-  the 6 names that meet a model field; R's in-place arrays (17: R has copy semantics; the nearest form returns the
-  written arrays); scalar answers of a non-SCORE operation (Julia 5, Lean 5); Go and Rust AdaBoost staged_score (y on a
-  PREDICT call). By a language's own rule, not a defect: BF16 in R and MATLAB (no bfloat16 type: the other dtypes of
-  the same array are passed), R / MATLAB out= (no caller array is written: the product is returned), molecule and
-  term parts in R and Julia (the language passes the whole value, the core reads no separate part), Lean's hidden
-  construction methods (the adapter's own call).
-- Lane w646 (2026-12-23, lane/w646-method-parity), METHOD PARITY: the grouped table is
-  `docs/plans/method_parity_2026-12-23.tsv` (class, languages, before, after, decision). FIXED by a mechanism each:
-  RESULT attributes in C++ (Model::attribute_result), Julia (the one `_present` read) and Mojo (Member.attribute_answer);
-  Mojo's text-list and dtype-by-read attributes, named methods taking y / sample_weight, rows methods with y (AdaBoost
-  staged_score: Member.call_sized) and I64 rows outputs; R's in-place arrays (returned copies, rich$returns); Julia's
-  Base.close of a class (its own type, then the free) and `in` (Python __contains__). STILL OPEN (the table's OPEN rows,
-  each with what it needs): Mojo X of dtype given / C64 (23), rows / self through call_named (47), X-less methods (85),
-  non-fit keywords and scalar queries (~45); Lean namespace clashes (~32); a non-fit call returning the model in C++ and
-  Lean (273); C++ ESTIMATOR / byte-string attributes (19); non-SCORE scalars in Julia and Lean (10); y on a rows call in
-  Go, Rust and C++ (6); a shared cross-language case that reads an attribute (the case runners run methods only: lane
-  w632 owns them).
-- Lane w660 (2026-12-23, lane/w660-parity-rest), THE LAST FOUR OPEN GROUPS of `method_parity_2026-12-23.tsv`, each
-  a mechanism of its template and runtime (regenerate Julia, Lean, C++, Mojo and compile): one number from a non-SCORE
-  call in Julia (julia_template `scalar_call`, runtime.jl `_one_number`) and Lean (the stale reason deleted: the C shim
-  already reads the RESULT); C++ ESTIMATOR attributes and byte-string lists (Model::estimator_attribute,
-  Model::byte_items_attribute); Mojo keywords on non-fit methods (mojo_template `call_keywords` / `_keyword_lines`,
-  Member.call_keyworded / score_keyworded, NamedOutputs.into); Lean taken names (the core name for `public_taken`, a
-  trailing "_" for any other, `taken_name`). Audit w660a closed what w660 left: Lean's 4 binder clashes (Session.eye,
-  Sobol.random_base2, LanguageModelTrainer.load_state_dict, Sequential.load_state_dict: the argument escaped by the
-  same trailing "_", lean_template `method_binder_map`), Mojo's `_labels` / `_text` companions with the keywords, Julia's
-  C64 rows (RealSHT) and Julia / Lean's non-fit class-code y (as Go). Left by rule only (method_parity row "WHAT EACH OF
-  THE FOUR LANGUAGES STILL LEAVES OUT"). Owed: the orchestrator's generator run, tool tests and the compile of the
-  regenerated Julia, Lean, C++ and Mojo adapters.
-- Lanes w620b / w620c: ONNX import and a Hugging Face checkpoint are not cross-language cases. The packaged models ARE
-  in every language's package (the native archive's models/, lane w526: bert_tiny.onnx 17,562,134 bytes,
-  mobilenet_v3_small.onnx 10,442,774, mnist-12-opset13.onnx 26,143), and since w620c
-  `models.verify_catalog_entry(name, inputs=...)` with no source reads the entry's packaged file by its catalog name
-  (core/package_models.mojo, the one resolver, moved out of verify). Still open: a case form for a call whose check
-  inputs are a LIST of arrays of rank 4 and whose answer is a JSON report holding the run's time (or a program state to
-  run in a second call), in the ten runners; its digest is the report's output digest, which the core already compares
-  with the catalog's recorded one ("match").
+- Machine run owed (tombstone of RadiusNeighbors): `shasum -a 256 experiments/removed/RadiusNeighbors.patch`, then the
+  row `RadiusNeighbors.patch <TAB> 110688 <TAB> <sha256> <TAB> 5f409439c745be0fb8c81baa4a979afe8a1af488` (its size and
+  git blob, read from the tree) ADDED to experiments/tombstones/removed_patches.tsv; then the R2 copy of the store
+  refreshed from experiments/removed/.
+- Machine run owed when Andrew asks for a measurement: `linalg.expm`'s cross-over between the batched and the wide
+  route (gemm/linalg_expm_wide.mojo, threshold order 64 by cost reasoning), orders 32 to 128 on NVIDIA.
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
-- (lane w709) `RidgeCV` and `RidgeClassifierCV` `scoring`: not served. Its two places are inside src/x_linear, which
-  lanes w705 / w708 were rewriting (several targets, an alpha per target) while w709 ran, so w709 did not edit them.
-  Owner: the next lane on src/x_linear, after w708 merges. What scikit-learn 1.9.1 does (linear_model/_ridge.py):
-  cv=None scores the leave-one-out PREDICTIONS (y minus the leave-one-out error, the y mean added back) of each alpha
-  with the scorer through an identity estimator, and best_score_ is that score; any other cv is
-  GridSearchCV(Ridge, alpha, scoring). Work: (1) the schema row takes a scorer's name, resolved once at admission by
-  core/msel_scorer_words.mojo `msel_scorer_code` (GridSearchCV's table; a callable refused uninvoked, naming the
-  strings), into a NEW word and the model file; (2) cv=None: x_linear/ridge_grid.mojo `ra_loo_kernel` and
-  x_linear/ridge_host.mojo already hold each row's signed error, so the predictions are y minus it; the regression
-  scorers (core/metric_codes.mojo REG_*) replace `ra_err_parts_kernel` / `ra_err_fin_kernel`, one reduction an alpha;
-  RidgeClassifierCV's accuracy-like scorers read the arg max of the predictions of the coded targets; the default keeps
-  its kernels, chosen once per fit; (3) splits: `xl_ridge_cv_splits_run` / `xl_ridge_cv_kfold_run` score each fold's
-  predictions with the same scorer in place of R^2, `_rccv_splits` in place of the accuracy; (4) the choice takes the
-  largest score, the first on a tie, and a scorer whose better is smaller is negated by its table row. `cv_results_`
-  holds squared errors only, so the signed predictions cannot be rebuilt outside src/x_linear.
-- (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
-  audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
-  shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
-  (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
-  number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
-  exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
-  back exactly only for inputs the direct sum serves as cheaply). Timed against the direct sum on one wide and one
-  narrow shape before any switch.
-  (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
-  host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
-  irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
-  has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
-  coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
@@ -564,6 +425,12 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - `fast` softmax / cross-entropy rows: the serial `fast` branches were deleted without an A/B (old vs new, NVIDIA).
 - AFT's native fused float64 step (speed unmeasured); the IVF seeding copy kept beside the one k-means++ body.
 - The two convolution bodies (keep both until measured).
+- `linalg.matmul` of a stack: when the products take one launch together (src/gemm/gemm_stack_device.mojo
+  STACK_FLAT_FMAS 2^24, STACK_CHAIN_STEPS 4096; estimates from a launch's cost and the flat cell's rate): one launch
+  against one GEMM a product, at m n k of 2^20 to 2^27, k of 2^8 to 2^16 and 2 to 1024 products.
+- `signal.convolve` / `correlate` of integers, method='auto': the transform against the direct sum
+  (src/signal/ntt_body.mojo NTT_LAUNCH_TERMS 2^20, a butterfly counted as four terms; estimates): both methods at full
+  lengths 2^10 to 2^22, second inputs from 2^6 words to the first's length, int32 and int64.
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`

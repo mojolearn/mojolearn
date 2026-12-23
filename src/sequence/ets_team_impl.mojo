@@ -11,6 +11,7 @@ launch (sliced on Apple only where the command-buffer bound needs it,
 info rows come back together. Every other model, and every other build,
 keeps `ets_py`."""
 
+from sequence.ets import ets_final_width
 from sequence.ets_team import ets_team_priv, ets_team_shared
 from sequence.exec_device import DeviceExec
 from sequence.fit_team import SEQ_TEAM_TPB
@@ -22,8 +23,8 @@ from x_linear.witness import Witness
 
 def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """ets_py's contract over one block per series (ETS(A, A|Ad, N))."""
-    if len(addrs) != 4 or (len(ip) != 9 and len(ip) != 10) or (len(fp) != 4 and len(fp) != 5):
-        raise Error("ets: requires 4 addresses, 9 (or 10) integer and 4 (or 5) float parameters")
+    if len(addrs) != 5 or (len(ip) != 9 and len(ip) != 10) or (len(fp) != 4 and len(fp) != 5):
+        raise Error("ets: requires 5 addresses, 9 (or 10) integer and 4 (or 5) float parameters")
     var B = ival(ip, 0)
     var n = ival(ip, 1)
     var h = ival(ip, 2)
@@ -36,6 +37,7 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)
+    var E = ex.alloc(B * ets_final_width(1))
     var Sh = ex.alloc(G * SH)
     var Pv = ex.alloc(G * SEQ_TEAM_TPB * R)
     var Fl = ex.alloc(G)
@@ -45,6 +47,7 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     a.p0 = Y
     a.p1 = F
     a.p2 = I
+    a.p4 = E
     a.p5 = Sh
     a.p6 = Pv
     a.p7 = Fl
@@ -76,4 +79,5 @@ def ets_team_impl(mut ex: DeviceExec, addrs: List[Int], ip: List[Int], fp: List[
     ex.sync()
     ex.download(fptr(addrs[1], "forecast"), F, B * h)
     ex.download(fptr(addrs[2], "info"), I, B * 10)
+    ex.download(fptr(addrs[4], "final states"), E, B * ets_final_width(1))
     return B * h

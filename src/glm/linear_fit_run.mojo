@@ -129,7 +129,7 @@ def linear_ridge_run(entry: NativeDescriptorCall, weighted_entry: NativeDescript
 
 
 def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: LinearFitRequest, targets: Int,
-                             intercepts: Int) raises:
+                             intercepts: Int, cap: Int = 0, tol: Float64 = 0.0) raises -> Bool:
     """Ridge on `targets` targets at once (lane w3f3-k; scikit-learn's Ridge
     takes a 2-D y): `request.y` is rows x targets float32, row-major; the
     targets x cols coefficients go to `request.coef` (row t is target t's)
@@ -139,7 +139,11 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
     forms the centered Gram and factors it once, then solves each target's
     X'y against the same factor (x_linear/ridge.mojo `ridge_fit`, T
     targets), with or without sample weights. `request.mean` is untouched
-    (zeros), as on that route."""
+    (zeros), as on that route. `cap` > 0 (positive=True, any target count;
+    lane w708a): the non-negative fit of each target over the same
+    statistics within `cap` steps at the gradient tolerance `tol`
+    (x_linear/ridge_positive.mojo, RidgeClassifier's body); returns whether
+    the cap cut a target (False for the unconstrained solve)."""
     var rows = request.rows
     var cols = request.cols
     if rows <= 0 or cols <= 0 or targets < 1:
@@ -158,10 +162,15 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
         y_address = Int(joined.unsafe_ptr())
     var width = ridge_fit_result_words(targets, cols)
     var values = List[Float32](length=width, fill=0.0)
+    var ints: List[Int] = [rows, cols, Int(request.intercept), Int(has_weights), targets]
+    var floats: List[Float64] = [request.alpha]
+    if cap > 0:
+        ints.append(cap)
+        floats.append(tol)
+    var cut = False
     try:
-        _ = native_descriptor_call(weighted_entry, 0,
-            [request.x, y_address, Int(values.unsafe_ptr())],
-            [rows, cols, Int(request.intercept), Int(has_weights), targets], [request.alpha])
+        _ = native_descriptor_call(weighted_entry, 0, [request.x, y_address, Int(values.unsafe_ptr())], ints, floats)
+        cut = cap > 0 and values[targets * cols + targets + 1] != Float32(0)
         if values[width - 1] == Float32(2.0):
             raise Error("mojolearn Ridge: X'X + alpha I is singular even in float-float; rescale X or use a larger alpha")
         unsafe_memcpy(dest=f32_ptr(request.coef), src=values.unsafe_ptr(), count=targets * cols)
@@ -171,3 +180,4 @@ def linear_ridge_targets_run(weighted_entry: NativeDescriptorCall, request: Line
     finally:
         _ = joined
         _ = values
+    return cut

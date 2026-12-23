@@ -415,6 +415,29 @@ def main : IO UInt32 := do
     let r2 := textOf (output (← stub "stub.last") "call")
     return sparseAnswer fitted && r1.startsWith "member op=3\n" && lineOf r1 "out" == "out dst=0 result=1"
       && sparseAnswer out && r2.startsWith "member op=9\n" && lineOf r2 "out" == "out dst=0 result=1"
+  -- lane w705b: a frozen distribution's method makes exactly the call of its function form with the held arguments (the
+  -- same record, stub.last, which keeps a schema function's call too), so the same answer, bit for bit: a method of an
+  -- own array, of none, of an optional array and of values
+  case "a frozen distribution makes its function form's call" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let x := NDArray.vector #[0, 1, 2]
+    let loc := NDArray.vector #[1]
+    let scale := NDArray.vector #[2]
+    let d : Mojolearn.Stats.Norm.Frozen := { loc := some loc, scale := some scale }
+    let same (name : String) (plain frozen : IO Value) : IO Bool := do
+      let _ ← plain
+      let want ← last
+      let _ ← frozen
+      return want.startsWith s!"function stats.norm.{name}\n" && (← last) == want
+    let cdf ← same "cdf" (Mojolearn.Stats.Norm.cdf x (loc := some loc) (scale := some scale)) (d.cdf x)
+    let mean ← same "mean" (Mojolearn.Stats.Norm.mean (loc := some loc) (scale := some scale)) d.mean
+    let expect ← same "expect" (Mojolearn.Stats.Norm.expect (loc := some loc) (scale := some scale) (lb := some x))
+      (d.expect (lb := some x))
+    let size := Arg.given (.int 3)
+    let seed := Arg.given (.int 7)
+    let rvs ← same "rvs" (Mojolearn.Stats.Norm.rvs (loc := some loc) (scale := some scale) (size := size)
+      (randomState := seed)) (d.rvs (size := size) (randomState := seed))
+    return cdf && mean && expect && rvs
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

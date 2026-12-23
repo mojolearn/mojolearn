@@ -1328,10 +1328,12 @@ def frozen_file(module, fs):
     w656a: SciPy's frozen object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs
     dist._parse_args), so the arguments are split once here as every function file splits them (Model.split_args)
     and refused, in Python's words, when more are positional than the held positional ones or a name is not one the
-    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's)."""
+    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's). Lane
+    w705b: a handle takes its function's own arguments: its arrays in front of the held ones (none: `d.mean()`), or its
+    optional ones as Name, Value pairs after them (`d.rvs('size', 3)`)."""
     first = fs[0]
-    held = [n for n in first["signature_positional"][1:] if n]
     holds = plan.frozen_modules(fs)[module][0]
+    held = [n for n in first["signature_positional"] if n in holds]
     where = "%s.frozen()" % ".".join(["mojolearn"] + list(first["matlab_parts"]))
     lines = ["function d = frozen(varargin)",
              "%%FROZEN  The frozen form of mojolearn.%s (scipy.stats' frozen distribution): it keeps the arguments "
@@ -1355,8 +1357,11 @@ def frozen_file(module, fs):
              "end",
              "d = struct('args', {held});"]
     for f in fs:
-        own = identifier(f["signature"][0]["name"], "argument")
-        lines.append("d.%s = @(%s) %s(%s, held{:});" % (f["matlab_name"], own, matlab_qualified(f), own))
+        leading, trailing = plan.frozen_own(f)
+        own = [identifier(s["name"], "argument") for s in leading]
+        late = ["varargin"] if trailing else []
+        lines.append("d.%s = @(%s) %s(%s);" % (f["matlab_name"], ", ".join(own + late), matlab_qualified(f), ", ".join(
+            own + ["held{:}"] + ["%s{:}" % x for x in late])))
     lines.append("end")
     return "\n".join(lines) + "\n"
 
@@ -1732,15 +1737,17 @@ def _xl_states_m(plans, estimators, by_path, digest_line):
             if e is None or "run" not in names or "import_model" not in by_path:
                 cross_language.GAPS.append((c["case"], "the MATLAB adapter offers no import_model or ImportedProgram run"))
                 continue
-            shape = ", ".join(str(s) for s in c["shape"])
             out += ["    ran = ran + 1;", "    part = %s;" % m_str(c["output"]), "    try",
-                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"])),
-                    # (every element `fill`: MATLAB's column-major array of the stated extents holds the bytes the core
-                    # reads row-major)
-                    "        X = %s;" % _m_stated("single(%r) * ones(%s, 'single')" % (float(c["fill"]), shape),
-                                              tuple(c["shape"])),
-                    "        Y = p.%s('arrays', X);" % names["run"],
-                    "        if iscell(Y)", "            Y = Y{1};", "        end"]
+                    "        p = %s('source', %s);" % (matlab_qualified(by_path["import_model"]), m_str(c["source"]))]
+            # (lane w705b: every input of the model, in input order: one array, or a cell of them; every element
+            # `fill`: MATLAB's column-major array of the stated extents holds the bytes the core reads row-major)
+            for j, (_key, dtype, shape, data) in enumerate(c["inputs"]):
+                out.append("        X%d = %s;" % (j + 1, _m_stated("single(%r) * ones(%s, 'single')" % (
+                    float(c["fill"]), ", ".join(str(s) for s in shape)), tuple(shape)) if data is None
+                    else _m_array(dtype, shape, data)))
+            xs = ", ".join("X%d" % (j + 1) for j in range(len(c["inputs"])))
+            out += ["        Y = p.%s('arrays', %s);" % (names["run"], xs if len(c["inputs"]) == 1 else "{%s}" % xs),
+                    "        if iscell(Y)", "            Y = Y{%d};" % (c["index"] + 1), "        end"]
             out += digest_line(c["case"], "Y")
             out += ["    catch err", fail(c["case"], c["output"]), "    end"]
     return out

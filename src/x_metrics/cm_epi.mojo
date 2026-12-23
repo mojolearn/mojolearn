@@ -23,6 +23,7 @@ words, two Float32 words each, low first, as Python's array('q')).
 
 ON in both numeric modes, the only route (the Python tails left the GPU route).
 """
+from x_metrics.wsum import wsum_leaf_at, wsum_fold_at
 from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_sqrt, sf64_lt, sf64_is_nan,
     sf64_from_int, sf64_from_f32,
@@ -43,9 +44,6 @@ comptime KIND_TOTAL = 6
 #: (the leaf blocks, then the fixed tree fold); see `_wsum_leaf` below
 comptime KIND_WSUM_LEAF = 7
 comptime KIND_WSUM_FOLD = 8
-#: rows per leaf unit of the weighted COUNT's soft-f64 sums. A constant of
-#: the source, never of a launch, a core count or a vendor.
-comptime WSUM_BLOCK = 256
 
 #: NORM modes: the 'all' total (one unit), then 'all' / 'true' / 'pred' /
 #: none (one unit per row, row, column, row)
@@ -359,23 +357,8 @@ def _wsum_leaf(t: Int, f: FP, q: IP):
     mode 1) is a label in [0, k). Writes [hit, total] (4 words) at S + 4t.
     Lane box-run-2-fix (2026-10-05): the weighted accuracy / hamming /
     zero-one total and hit were Float32 PairSums widened to binary64."""
-    var MATCH = p(q, 1)
-    var W = p(q, 2)
-    var n = p(q, 3)
-    var S = p(q, 4)
-    var k = p(q, 5)
-    var lo = t * WSUM_BLOCK
-    var hi = min(n, lo + WSUM_BLOCK)
-    var hit = SF64_ZERO
-    var tot = SF64_ZERO
-    for r in range(lo, hi):
-        var w = sf64_from_f32(ld(f, W + r))
-        tot = sf64_add(tot, w)
-        var m = ldi(f, MATCH + r)
-        if m >= 0 and m < k:
-            hit = sf64_add(hit, w)
-    st64(f, S + 4 * t, hit)
-    st64(f, S + 4 * t + 2, tot)
+    # (lane w708b: the body is x_metrics/wsum.mojo's, which x_linear's weighted hits run too)
+    wsum_leaf_at(t, f, p(q, 1), f, p(q, 2), f, p(q, 4), p(q, 3), p(q, 5))
 
 
 @always_inline
@@ -386,15 +369,7 @@ def _wsum_fold(t: Int, f: FP, q: IP):
     stages stride = 1, 2, 4, ... while stride < nb, so slot 0 ends with the
     sum; the pairs depend on n only, and no unit reads a slot another unit
     of the same level writes."""
-    var S = p(q, 1)
-    var stride = p(q, 2)
-    var nb = p(q, 3)
-    var a = 2 * stride * t
-    var b = a + stride
-    if b >= nb:
-        return
-    st64(f, S + 4 * a, sf64_add(ld64(f, S + 4 * a), ld64(f, S + 4 * b)))
-    st64(f, S + 4 * a + 2, sf64_add(ld64(f, S + 4 * a + 2), ld64(f, S + 4 * b + 2)))
+    wsum_fold_at(t, f, p(q, 1), p(q, 2), p(q, 3))
 
 
 @always_inline

@@ -30,6 +30,11 @@ from x_linear.device import (
 from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_CODED_XTY
 from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.device import residue_device, hits_device, coded_xty_device
+from x_linear.linear_entry_table_ext import XL_HITS_A_SUMS, XL_HITS_ADDRESSES_WEIGHTED  # lane w708b
+from x_linear.device import hits_weighted_device
+# lane w708c: the leave-one-out predictions kept on the device, and the codes of a decision block
+from x_linear.linear_entry_table_ext import XL_OP_BLOCK_CODES, XL_FIT_A_KEPT, XL_FIT_ADDRESSES_KEPT
+from x_linear.device import block_codes_device, _ridge_device
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
 from x_decomp.ops import FP, IP
@@ -45,8 +50,10 @@ def _fp(addr: Int) raises -> FP:
 
 
 def xl_fit_device_run(a: Int, x_addr: Int, y_addr: Int, n: Int, d: Int, n_x: Int, n_y: Int, n_out: Int,
-                      n_fw: Int, n_iw: Int, ipl: List[Int32], fpl: List[Float32], out_addr: Int) raises -> Int:
-    """`x_linear_fit`: one fit route into the flat float32 result."""
+                      n_fw: Int, n_iw: Int, ipl: List[Int32], fpl: List[Float32], out_addr: Int,
+                      kept: Int = 0) raises -> Int:
+    """`x_linear_fit`: one fit route into the flat float32 result. `kept` (lane w708c; 0: none): the fold X word of the
+    slot that keeps Ridge's leave-one-out predictions (x_linear/ridge_grid.mojo `ridge_fit_grid`)."""
     if n <= 0 or d < 0 or n_out <= 0:
         raise Error("x_linear: positive dimensions required")
     isotonic_abi_check(a, n, n_y, n_out, n_fw, n_iw, len(ipl))
@@ -67,6 +74,11 @@ def xl_fit_device_run(a: Int, x_addr: Int, y_addr: Int, n: Int, d: Int, n_x: Int
     if host_scan:
         x_linear_finite_device(x, n_x, "X")
         x_linear_finite_device(y, n_y, "y")
+    if kept != 0:
+        if a != ALGO_RIDGE or d <= 0 or kept > 0:
+            raise Error("x_linear: only a Ridge fit keeps its leave-one-out predictions, in a device slot")
+        _ridge_device(linear_ctx(), x, n_x, y, n_y, n, d, ipl, fpl, n_out, out, kept)
+        return n_out
     fit_device(a, x, n_x, y, n_y, n, d, ipl, fpl, n_out, n_fw, n_iw, out)
     return n_out
 
@@ -233,7 +245,8 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == XL_OP_FIT:
             var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[8])
             var fpl = xl_ops_float32(ff, p[9])
-            r[] = xl_fit_device_run(p[0], a[0], a[1], p[1], p[2], p[3], p[4], p[5], p[6], p[7], ipl, fpl, a[2])
+            r[] = xl_fit_device_run(p[0], a[0], a[1], p[1], p[2], p[3], p[4], p[5], p[6], p[7], ipl, fpl, a[2],
+                                    a[XL_FIT_A_KEPT] if na == XL_FIT_ADDRESSES_KEPT else 0)
         elif operation == XL_OP_FIT_FOLD:
             # lane a8c: the fold store is the IDENTICAL base binding's, so only
             # an IDENTICAL GPU build reads a device fold (XL_HAS_FIT_FOLD).
@@ -268,12 +281,21 @@ def _x_linear_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: 
         elif operation == XL_OP_HITS:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[0] == 0 or a[1] == 0 or (p[0] > 0 and a[2] == 0):
                 raise Error("x_linear hits: n >= 0, d >= 0, k > 0 and the X, block and truth words required")
-            r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
+            if na == XL_HITS_ADDRESSES_WEIGHTED and p[0] > 0:
+                r[] = hits_weighted_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6],
+                                           _fp(a[XL_HITS_A_SUMS]))
+            else:
+                r[] = hits_device(_fp(a[0]), _fp(a[1]), a[2], p[0], p[1], p[2], p[3], p[4], p[5], p[6])
         elif operation == XL_OP_CODED_XTY:
             if p[0] < 0 or p[1] < 0 or p[2] <= 0 or a[2] == 0 or (p[0] > 0 and (a[0] == 0 or a[1] == 0)):
                 raise Error("x_linear coded X'y: n >= 0, d >= 0, cols > 0 and the X, codes and out words required")
             coded_xty_device(FP(unsafe_from_address=a[0]), a[1], p[0], p[1], p[2], p[3], _fp(a[2]))
             r[] = p[2] * p[1]
+        elif operation == XL_OP_BLOCK_CODES:
+            if p[0] < 0 or p[1] <= 0:
+                raise Error("x_linear block codes: n >= 0 and k > 0 required")
+            block_codes_device(_fp(a[0]), p[0], p[1], p[2], p[3], p[4], IP(unsafe_from_address=a[1]))
+            r[] = p[0]
         else:
             r[] = xl_best_alpha_run(a[0], p[0])
         return 0

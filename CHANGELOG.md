@@ -192,10 +192,35 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Lars` and `LassoLars` take `jitter`** (with `random_state`): uniform noise in [0, jitter) added to `y` before the
   fit, as in scikit-learn, from Mojolearn's own random stream, the same on the CPU and every GPU.
 - **`LogisticRegressionCV(refit=False)`** averages each fold's coefficients at that fold's best C, as scikit-learn
-  does, and runs no final fit (`C_` is the average of those C values, `n_iter_` is 0). `dual=True` is refused in
+  does, and runs no final fit (`C_` is the average of those C values). `dual=True` is refused in
   scikit-learn's words: `solver='lbfgs'` has no dual formulation.
-- **`RidgeCV(alpha_per_target=True)`** is accepted (with one target it changes nothing, as in scikit-learn) and
-  refused together with a `cv`.
+- **`LogisticRegressionCV(use_legacy_attributes=False)`** gives the fitted attributes scikit-learn 1.10's layout: `C_`
+  and `l1_ratio_` floats, `scores_`, `n_iter_` and `coefs_paths_` arrays led by the folds. In both layouts `n_iter_`
+  now holds the iterations of every fold's fit at every C, as scikit-learn's does (it was the final fit's count).
+- **`RidgeCV` takes a 2-D `y`** (one row of `coef_` and one intercept per target; with a `cv` the mean R^2 over the
+  targets chooses), and **`alpha_per_target=True`** chooses each target's own alpha by the efficient leave-one-out:
+  `alpha_` and `best_score_` then have shape (n_targets,). It is refused together with a `cv`, as in scikit-learn.
+  `RidgeCV` and `RidgeClassifierCV` take an alpha of 0 with a `cv`.
+- **`RidgeCV(scoring=...)` and `RidgeClassifierCV(scoring=...)`** take scikit-learn's scorer names. With `cv=None` the
+  scorer reads the leave-one-out predictions, which `cv_results_` then holds; with a `cv`, each split's held-out rows.
+  A callable is refused: name the scorer. With two classes and `cv=None`, scikit-learn 1.9.1 scores `RidgeClassifierCV`
+  against a constant class, so its first alpha is always chosen; Mojolearn scores the classes the leave-one-out
+  predictions give (their sign). The scorers of a positive class (`f1`, `precision`, `recall`, `jaccard`,
+  `average_precision`) read the label 1, inside a pipeline or another meta-estimator too. A fit on class codes takes the
+  codes as its labels, so those scorers read the class 1. On a GPU every scorer reads the predictions on the device.
+- Behaviour change, scikit-learn 1.9.1's shapes: `coef_` of one target is a vector of `n_features` in `Ridge`, `RidgeCV`,
+  `RidgeClassifier` and `RidgeClassifierCV` (it was one row for a `y` of shape (n, 1) and for two classes), and
+  `Ridge` and `RidgeCV` predict (n,) for that `y`. `RidgeCV` fitted on a `y` of shape (n, 1) gives `intercept_` of
+  shape (1,) and `cv_results_` of shape (n, 1, n_alphas). With `fit_intercept=False` the `intercept_` of all four is the
+  float 0.0 (it was one zero per target or class).
+- **`gaussian_process.kernels.CompoundKernel`**, the `kernel_` of a `GaussianProcessClassifier` of more than two classes
+  (it was the one kernel the classes shared), as in scikit-learn: `kernels`, `theta`, `bounds` and `n_dims`.
+- Behaviour change: a `RidgeClassifierCV` with a `cv` and sample or class weights chooses its alpha by the weighted
+  accuracy of the held-out rows, as scikit-learn does (it was the unweighted accuracy).
+- **`Ridge(positive=True)`, `RidgeClassifier(positive=True)`** and `ridge_regression(positive=True)` force the
+  coefficients to be non-negative, on the CPU and every GPU: the exact minimizer of the problem scikit-learn's 'lbfgs'
+  solver approximates. `solver='lbfgs'`, `max_iter` and `tol` are read with it as there, `solver_` says 'lbfgs', and a
+  fit that `max_iter` cuts warns. A saved `Ridge` keeps these settings.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
   weighted impurity decrease (with `subsample` below 1, over the rows each tree was fitted on), **and `ccp_alpha`**,
   minimal cost-complexity pruning of each stage's tree before its leaves are estimated. A classifier of more than two
@@ -224,8 +249,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   the multinomial loss over every class; the last class was left out of it.
 - **`tree_.impurity` of a `DecisionTreeRegressor(criterion='poisson')`** and of each tree in a poisson forest's
   `estimators_` is each node's half Poisson deviance.
+- **`GaussianProcessRegressor` answers its prior before `fit`**, as scikit-learn does: `predict` (with `return_std` or
+  `return_cov`) and `sample_y` of an unfitted regressor, for `n_targets` targets. They raised an error.
+- **`GaussianProcessClassifier.log_marginal_likelihood(theta, eval_gradient=True)`** gives the Laplace likelihood at any
+  hyperparameters and, for two classes, its gradient; its `kernel_` now names the free hyperparameters (`theta`,
+  `bounds`). For both Gaussian processes the method returns one number without `eval_gradient=True`, and
+  `clone_kernel=False` moves `kernel_` to theta for the predictions after it, as in scikit-learn (it was ignored).
+- **`GaussianProcessRegressor` fits a `y` of several targets**, one per column: one kernel and one factorization,
+  `alpha_` and every prediction with a target axis, `normalize_y` per target and the likelihood summed over them.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
-  solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
+  solution, and each `log_marginal_likelihood(theta)` from the last one's, as scikit-learn does; nothing is kept from
+  an earlier `fit`. A saved model keeps the setting and the last solution.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
   caps the solver's iterations, the three tolerances set its stopping tolerance (the smallest given), 'presolve' and
   `disp=False` change nothing; 'time_limit', `disp=True` and any other name are refused in words.
@@ -884,12 +918,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Frozen distributions.** `stats.norm(loc, scale)`, `stats.t(df, loc, scale)`, `stats.chi2(df, ...)`,
   `stats.f(dfn, dfd, ...)`, `stats.gamma(a, ...)` and `stats.beta(a, b, ...)` return SciPy's frozen object: it holds the
   arguments as given (`args`, `kwds`, `dist`, as SciPy's), a wrong argument name or count is refused when it is made,
-  and its `cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf` and `logsf` call the function forms with them (the same
+  and its methods (`cdf`, `ppf`, `pdf`, `mean`, `interval`, `rvs` and the others below) call the function forms with them (the same
   call, so the same bits); `stats.norm.cdf(x, loc, scale)` stays. Every language has it in its own idiom: R
   `stats_norm$frozen(loc = 1)$cdf(x)`, Julia `StatsNorm.cdf(StatsNorm.Frozen(loc = 1.0), x)`, Go `StatsNorm(loc,
   scale).Cdf(x)`, Rust `norm::frozen().loc(&loc).cdf(&x).call()`, C++ `stats::norm::frozen(loc, scale).cdf(x)`, MATLAB
   `mojolearn.stats.norm.frozen(loc, scale).cdf(x)`, Lean `({ loc := some l } : Stats.Norm.Frozen).cdf x`, Mojo
   `StatsNormFrozen(loc=l^, scale=s^).cdf(x^)`.
+- **The distributions' summaries and draws.** `mean`, `var`, `std`, `median`, `support`, `interval`, `stats`,
+  `moment`, `entropy`, `expect` and `rvs` of `stats.norm`, `t`, `chi2`, `f`, `beta` and `gamma`, as SciPy's, as
+  functions and as methods of the frozen objects, on the CPU and every GPU. The moments, the entropies and `expect`
+  (of x itself; a function is refused, since the library never calls back) are closed forms; `rvs` inverts one
+  52-bit uniform of the counter-based stream per draw, so a seed gives the same draws on every device
+  (`random_state` takes an int, a `RandomStream` or None, which is the fixed seed 0; SciPy draws a new seed).
 - **`stats.<dist>.logcdf` and `stats.<dist>.logsf`** for norm, t, chi2, f, gamma and beta, as SciPy forms them (the
   normal's through `log_ndtr`; the others the log of the small tail, or `log1p` of minus the other tail past the
   median), on the one tail body.
@@ -947,7 +987,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
     (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
     words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
-    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    removed from the product. A stack by one matrix is computed as one matrix product, and a stack of small products
+    in one pass over the device (it was one launch per product). In `fast` mode on NVIDIA and
     AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
@@ -1080,11 +1121,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
   `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
-  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  (Gustafsson's initial conditions, with `irlen`) is served, computed whole on the call's device, and
+  `istft(input_onesided=False)` inverts a two-sided
   STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
   spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
   `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
-  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  result type (int64, int32, or bool for two bools), whatever the method (`'fft'` is an exact number-theoretic
+  transform for them); they were float32, rounded above 2**24.
   `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
   `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
   float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
@@ -1171,7 +1214,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   error for each coded class and alpha, shape `(n_samples, n_targets, n_alphas)`, as scikit-learn's.
 - Behaviour change: `RidgeCV.cv_results_` (with `store_cv_results=True`) is each sample's leave-one-out squared error
   for each alpha, shape `(n_samples, n_alphas)`, as scikit-learn's; before, it was the mean over the samples. With
-  one alpha and `store_cv_results=True`, the leave-one-out runs as well, so `best_score_` is its score.
+  one alpha the leave-one-out runs as well, in `RidgeCV` and `RidgeClassifierCV`, so `best_score_` is its score
+  whether or not the errors are kept (it was 0).
+- A saved `Lasso` or `ElasticNet` keeps `selection`, `random_state`, `positive`, `precompute` and `warm_start`: a
+  loaded model answers them in `get_params()` and fits again with them.
 - `LassoLarsIC(positive=True)` estimates the noise variance with the non-negative least-squares fit, as scikit-learn
   does, also when `max_iter` stops the path before its end.
 - **scikit-learn's functions**: `linear_model.ridge_regression` (Ridge's solve), `linear_model.lars_path` and
@@ -1513,6 +1559,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Attention and resizing as in torch.** `multi_head_attention` takes an `attn_mask`, `is_causal` and `key_lengths` together
   and cross-attention with its own key and value sizes; `interpolate` has every mode of torch's, 'nearest' of (N, C, D, H, W)
   included; `pad` has 'circular'.
+- **`KalmanFilter.filter_update`**, pykalman's: one step of the filter from a filtered state and a new observation
+  (None for a missing one), with its nine arguments in pykalman's order; the step is computed by the same code as
+  `filter`.
+- **`ETS` estimates its parameters once.** `predict` at any other horizon answers from the estimation of the first
+  call. The damped trend of a seasonal or multiplicative-error model adds phi, phi^2, phi^3, ... at its steps, as the
+  additive-error model without a season does (step 2 added phi a second time).
 - **The Kalman filters' intermediate results.** `KalmanFilter.filter`, `ExtendedKalmanFilter.filter` and
   `UnscentedKalmanFilter.filter` take `return_innovations`, `return_gain`, `return_loglik_terms` and `return_predicted`
   and then also return statsmodels' `forecasts_error`, `forecasts_error_cov`, `kalman_gain`, `predicted_state`,

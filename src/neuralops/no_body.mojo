@@ -34,15 +34,15 @@ THE HAZARD ROWS OF THIS FAMILY (docs/families/neuralops.md has the table):
      runs its CSR slots in order (ascending neighbour, then edge id); a column sum runs r = 0, 1, ...
   3. Decisions made on floating words: ReLU's branch (y > 0 keeps the gradient; 0 passes nothing), the leaky ReLU
      of the attention scores (s > 0 is the identity branch; the backward reads the stored score: for a slope >= 0,
-     s > 0 exactly when the pre-activation is > 0); the attention softmax's maximum (`portable_fmaxf`, the total
-     order of the words: no tie can depend on the fold order); GCN's degree (deg > 0 takes 1 / sqrt(deg), any other
-     degree 0, as PyG's masked inf); the mean of an empty neighbourhood (0); the spectral truncation (an integer
+     s > 0 exactly when the pre-activation is > 0); the attention softmax's maximum (the first maximum in CSR
+     order, core/lse_line.mojo; its sum is that body's 32 slots, not the contract's fold); GCN's degree (deg > 0
+     takes 1 / sqrt(deg), any other degree 0, as PyG's masked inf); the mean of an empty neighbourhood (0); the spectral truncation (an integer
      test on the mode index).
   4. exp, rsqrt, sigmoid, tanh and division are the portable correctly-rounded forms (`identical_exp`,
      `identical_rsqrt`, `identical_sigmoid`, `identical_tanh`, `identical_div`), never a vendor's.
 """
-from checks.numerics import ftz, identical_mul, identical_div, identical_exp, identical_tanh
-from checks.numerics import portable_fmaxf
+from checks.numerics import ftz, identical_mul, identical_div, identical_tanh
+from core.lse_line import lse_softmax_gathered
 from neuralops.no_fold import NoFold
 from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_EDGE
 from neuralops.no_graph_build import (
@@ -377,26 +377,15 @@ def no_edge_score_point(i: Int, a_src: NoPtr, a_dst: NoPtr, s: NoPtr, edges: NoI
 
 @always_inline
 def no_edge_softmax_point(i: Int, s: NoPtr, alpha: NoPtr, q: NoIPtr, rows: Int, heads: Int, nnz: Int):
-    """The softmax of target row r's scores of head h: m = the maximum in slot order (`portable_fmaxf`, hazard row
-    3), z = the fold of exp(s - m) in slot order, alpha[e, h] = exp(s - m) / z. Each exp is recomputed for the
-    write, the same call on the same words."""
+    """The softmax of target row r's scores of head h over its slots in CSR order: the one body (core/lse_line.mojo
+    `lse_softmax_gathered`) over the row's edge ids, each exponential once."""
     var r = i // heads
     var h = i - r * heads
     var lo = Int(q[r])
     var hi = Int(q[r + 1])
     if hi <= lo:
         return
-    var eid_base = rows + 1 + nnz
-    var m = s[Int(q[eid_base + lo]) * heads + h]
-    for k in range(lo + 1, hi):  # the row's slots, in CSR order
-        m = portable_fmaxf(m, s[Int(q[eid_base + k]) * heads + h])
-    var fold = NoFold(hi - lo)
-    for k in range(lo, hi):  # the row's slots, in CSR order
-        fold.push(identical_exp(ftz(s[Int(q[eid_base + k]) * heads + h] - m)))
-    var z = fold.result()
-    for k in range(lo, hi):  # the row's slots: each writes its own edge's word
-        var e = Int(q[eid_base + k])
-        alpha[e * heads + h] = identical_div(identical_exp(ftz(s[e * heads + h] - m)), z)
+    lse_softmax_gathered(s, alpha, q, rows + 1 + nnz + lo, hi - lo, heads, h)
 
 
 @always_inline

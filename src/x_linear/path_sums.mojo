@@ -14,7 +14,9 @@ order). Counts are integers, so no order moves them.
 
   residue table  r[i k + t] = x_i . w_t + b_t - y_i (`decision_one`, then the target subtracted)
   residue sums   cell t < k: sum_i r_it^2; cell k + t (t + 1 < k): sum_i r_it r_i(t+1); cell 2k - 1: 0
-  hits           the rows whose class code (`decision_code_row` of the decision block) equals the given code
+  hits           the rows whose class code (`decision_code_row` of the decision block) equals the given code; with row
+                 weights (lane w708b) their weight and the total weight, accuracy_score's soft binary64 sums in its
+                 fixed order (x_metrics/wsum.mojo: one body, the same bits)
   coded X'y      cell c d + j: sum_i x_ij s_ic with s_ic = +1 when code_i == c + shift, else -1 (scikit-learn's
                  LabelBinarizer(neg_label=-1) columns: shift 1 and one column for two classes, shift 0 and one
                  column per class otherwise, a shift past every code for one class); a sign flip is exact, so the
@@ -24,6 +26,7 @@ No launch, allocation or Python here: each body inlines into its kernel and its 
 from x_decomp.ops import FP, IP, ld, fa, fs, fmad
 from x_linear.dispatch import decision_one, decision_code_row, LINK_IDENTITY
 from x_linear.tops import FOLD_BLOCK
+from x_metrics.common import ldi
 
 #: decision rows one hits partial counts (the residue and coded sums use FOLD_BLOCK, the family's float order)
 comptime HITS_BLOCK = 4096
@@ -74,6 +77,14 @@ def hits_part(s: FP, truth: IP, n: Int, k: Int, strict: Int, below: Int, above: 
 @always_inline
 def hits_blocks(n: Int) -> Int:
     return max((n + HITS_BLOCK - 1) // HITS_BLOCK, 1)
+
+
+@always_inline
+def hits_match(s: FP, truth: FP, i: Int, k: Int, strict: Int, below: Int, above: Int) -> Int:
+    """Row i's class code of the decision block when it equals the int32 word truth[i], else -1: the match word
+    accuracy_score's program sums the weights by (x_metrics/wsum.mojo `wsum_leaf_at`)."""
+    var code = Int(decision_code_row(s, i, k, strict, below, above))
+    return code if code == ldi(truth, i) else -1
 
 
 @always_inline
