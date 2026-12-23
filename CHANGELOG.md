@@ -172,6 +172,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
   caps the solver's iterations, the three tolerances set its stopping tolerance (the smallest given), 'presolve' and
   `disp=False` change nothing; 'time_limit', `disp=True` and any other name are refused in words.
+- **`NearestNeighbors`, `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`,
+  `RadiusNeighborsRegressor` and `DBSCAN` take `metric_params`**, and the metrics `'seuclidean'` and `'mahalanobis'`:
+  `'minkowski'` reads `p` (it wins over the estimator's `p`) and `w`, one non-negative weight per feature;
+  `'seuclidean'` reads `V`, the variances; `'mahalanobis'` reads `V`, the covariance matrix, or `VI`, its inverse. A
+  key the metric does not have raises scikit-learn's `TypeError`; `effective_metric_params_` holds the values, and a
+  saved model keeps them. `DBSCAN` serves `p` of 1 or 2, as its parameter `p`.
+- **`SpectralClustering`, `SpectralEmbedding` and `cluster.spectral_clustering` take `eigen_solver`**: `None` and
+  `'arpack'`, a restarted Lanczos iteration, or `'lobpcg'`, LOBPCG without a preconditioner, the same on the CPU and
+  every GPU. `'amg'` raises `ValueError`: it needs an algebraic multigrid preconditioner. Each embedding vector now has
+  scikit-learn's sign (its entry of the largest size is positive), whatever the solver.
 - **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization

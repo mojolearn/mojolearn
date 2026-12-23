@@ -34,7 +34,7 @@ density.json	66	KernelDensity	atol	absolute tolerance of tree estimate	C	accept:
 density.json	77	KernelDensity	rtol	relative tolerance of tree estimate	C	accept: as atol
 density.json	88	KernelDensity	breadth_first	tree traversal order	C	accept: no tree is traversed; does not change the result
 density.json	99	KernelDensity	leaf_size	tree leaf size	C	accept: no tree is built; does not change the result; validated >= 1
-density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
+density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	DONE lane w709: with NearestNeighbors.metric_params (dbscan/density_member.mojo _fit_rows, _space_core, _predict_rows; p of 1 or 2, as the parameter p); verify identity.metric-params.dbscan, arm w709-dbscan-rows-unmoved
 discriminant.json	103	LinearDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement (E7: a Mojolearn covariance estimator's covariance_ in place of the empirical one)
 discriminant.json	435	QuadraticDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement with LDA's (one body)
 ensemble_vote.json	28	VotingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result
@@ -179,11 +179,11 @@ mlp.json	575	MLPClassifier	warm_start	continue from previous weights	A	implement
 mlp.json	586	MLPClassifier	verbose	print loss per iteration	C	accept: as MLPRegressor.verbose
 multitask.json	40	MultiTaskElasticNet	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/linext_member.mojo through core/member_history.mojo history_asked); x_linear/linext_run.mojo mt_fit_on puts the start into the slot's W (one put, one transpose launch), descriptor bit MT_FLAG_WARM keeps x_linear/linext_mt.mojo mt_problem from zeroing it (the one body of the host and device columns; the sweep already recomputes Qw and checks the starting gap); another (targets, features) shape refused (ValueError); verify identity.mt-warm-start; arm w659-mt-warm-start
 multitask.json	106	MultiTaskLasso	warm_start	start from previous coef_	A	DONE lane w659 with MultiTaskElasticNet.warm_start (member case w659_mtlasso_warm_start_converged: a warm refit of a converged fit runs no sweep, n_iter_ 0)
-neighbors.json	150	NearestNeighbors	metric_params	extra metric keyword arguments	A	implement (E5: w, p, V, VI read by the one distance-cell body)
-neighbors.json	361	KNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
-neighbors.json	578	KNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
-neighbors.json	688	RadiusNeighborsClassifier	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
-neighbors.json	898	RadiusNeighborsRegressor	metric_params	extra metric keyword arguments	A	implement with NearestNeighbors.metric_params
+neighbors.json	150	NearestNeighbors	metric_params	extra metric keyword arguments	A	DONE lane w709: w, p, V and VI (neighbors/metric_params_schema.mojo), the rows moved once per fit and per query into the metric's space (neighbors/metric_space.mojo), so no search kernel changes; verify identity.metric-params.*, arms w709-metric-*
+neighbors.json	361	KNeighborsClassifier	metric_params	extra metric keyword arguments	A	DONE lane w709 with NearestNeighbors.metric_params
+neighbors.json	578	KNeighborsRegressor	metric_params	extra metric keyword arguments	A	DONE lane w709 with NearestNeighbors.metric_params
+neighbors.json	688	RadiusNeighborsClassifier	metric_params	extra metric keyword arguments	A	DONE lane w709 with NearestNeighbors.metric_params
+neighbors.json	898	RadiusNeighborsRegressor	metric_params	extra metric keyword arguments	A	DONE lane w709 with NearestNeighbors.metric_params
 nlme.json	208	NonlinearMixedEffects.from_nmtran	model	set by the control stream	C	keep refused: the control stream sets it; a second spelling of one value is refused
 nlme.json	209	NonlinearMixedEffects.from_nmtran	theta	set by the control stream	C	keep refused: as model
 nlme.json	210	NonlinearMixedEffects.from_nmtran	omega	set by the control stream	C	keep refused: as model
@@ -266,11 +266,11 @@ sgd.json	239	PassiveAggressiveRegressor	average	averaged coefficients	A	DONE lan
 sgd.json	287	SGDOneClassSVM	average	averaged coefficients	A	DONE lane w698, with SGDClassifier.average (one body)
 signal.json	34	Pelt	custom_cost	Python cost object	D	keep refused: a Python object; native alternative model= ('l1', 'l2', 'rbf', 'normal', ...)
 signal.json	41	Pelt	params	parameters of custom_cost	D	keep refused: read only with custom_cost
-spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement (E4, after C17: the one Lanczos eigensolver under scikit-learn's names). BLOCKED on task C17 (the ARPACK-named solvers): stays with that task (lane w643b)
+spectral.json	70	SpectralClustering	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	DONE lane w709: None and 'arpack' the restarted Lanczos, 'lobpcg' LOBPCG without a preconditioner (spectral/lobpcg.mojo, one body of both columns), scikit-learn's signs; 'amg' is refused, naming the multigrid preconditioner it needs; verify identity.eigen-solver.*, arms w709-lobpcg-first-pass, w709-spectral-signs
 spectral.json	100	SpectralClustering	degree	polynomial affinity degree	C	DONE lane w643b, reclassified from A: scikit-learn's cluster/_spectral.py:728-734 hands degree to pairwise_kernels with filter_params=True, which drops it for every affinity offered: accepted, changes nothing (member case w643b_spectral_kernel_words_rbf). OWED, a new item: the 'poly' / 'sigmoid' / other kernel affinities themselves (the pairwise_kernels body), which would read it
 spectral.json	112	SpectralClustering	coef0	polynomial/sigmoid affinity offset	C	DONE lane w643b, with degree (reclassified from A; the same owed affinities)
 spectral.json	124	SpectralClustering	kernel_params	extra affinity kernel arguments	C	DONE lane w643b, with degree (scikit-learn overwrites its gamma / degree / coef0 and filter_params drops the rest)
-spectral.json	304	SpectralEmbedding	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	implement with SpectralClustering.eigen_solver
+spectral.json	304	SpectralEmbedding	eigen_solver	ARPACK, LOBPCG or AMG eigensolver	A	DONE lane w709 with SpectralClustering.eigen_solver
 statespace.json	195	UnscentedKalmanFilter	transition_functions	Python callable transition	D	keep refused: Python callables; native alternative a saved ops program
 statespace.json	199	UnscentedKalmanFilter	observation_functions	Python callable observation	D	keep refused: as transition_functions
 statespace.json	402	UnobservedComponents	callback	Python callback per iteration	D	keep refused: a Python callback
@@ -310,7 +310,7 @@ xlinear.json	220	Lars	jitter	noise added to y	B	DONE lane w706: words 5 / 6 (jit
 xlinear.json	257	LassoLars	jitter	noise added to y	B	DONE lane w706, with Lars.jitter (one body)
 xlinear.json	299	QuantileRegressor	solver_options	HiGHS solver option dict	B	DONE lane w706b: x_linear/quantile_options_schema.mojo writes maxiter and the tolerances into the words of max_iter and tol; verify identity.quantile-solver-options, arm w706-quantile-maxiter-ignored
 xlinear.json	323	RidgeClassifier	positive	nonnegative ridge coefficients	A	implement with Ridge.positive (one body)
-xlinear.json	357	RidgeCV	scoring	scorer for alpha selection	B	implement later (a scorer name in place of the leave-one-out squared error)
+xlinear.json	357	RidgeCV	scoring	scorer for alpha selection	B	OPEN: the scorer replaces the error fold inside x_linear's leave-one-out and split bodies, the files of the linear lanes; design in docs/plans/OPEN_WORK_0.9.2.md (RidgeCV scoring, lane w709)
 xlinear.json	358	RidgeCV	alpha_per_target	one alpha per target	B	DONE lane w706: accepted (scikit-learn reads it with more than one target only, and RidgeCV here takes one), refused with a cv in scikit-learn's words; verify identity.judged.ridge-cv states it. A multi-target RidgeCV is a capability of its own, not served
 xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	REFUSED as scikit-learn refuses it (lane w706): with solver='lbfgs', the one solver served, _logistic.py:88 raises "Solver lbfgs supports only dual=False, got dual=True"; the refusal has those words
 xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 attribute shapes	B	implement later (the attribute layout switch of scikit-learn 1.9)

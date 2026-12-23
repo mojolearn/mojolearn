@@ -523,6 +523,21 @@ fits, a judged verify lane, a fault arm, one library unit.
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
+- (lane w709) `RidgeCV` and `RidgeClassifierCV` `scoring`: not served. Its two places are inside src/x_linear, which
+  lanes w705 / w708 were rewriting (several targets, an alpha per target) while w709 ran, so w709 did not edit them.
+  Owner: the next lane on src/x_linear, after w708 merges. What scikit-learn 1.9.1 does (linear_model/_ridge.py):
+  cv=None scores the leave-one-out PREDICTIONS (y minus the leave-one-out error, the y mean added back) of each alpha
+  with the scorer through an identity estimator, and best_score_ is that score; any other cv is
+  GridSearchCV(Ridge, alpha, scoring). Work: (1) the schema row takes a scorer's name, resolved once at admission by
+  core/msel_scorer_words.mojo `msel_scorer_code` (GridSearchCV's table; a callable refused uninvoked, naming the
+  strings), into a NEW word and the model file; (2) cv=None: x_linear/ridge_grid.mojo `ra_loo_kernel` and
+  x_linear/ridge_host.mojo already hold each row's signed error, so the predictions are y minus it; the regression
+  scorers (core/metric_codes.mojo REG_*) replace `ra_err_parts_kernel` / `ra_err_fin_kernel`, one reduction an alpha;
+  RidgeClassifierCV's accuracy-like scorers read the arg max of the predictions of the coded targets; the default keeps
+  its kernels, chosen once per fit; (3) splits: `xl_ridge_cv_splits_run` / `xl_ridge_cv_kfold_run` score each fold's
+  predictions with the same scorer in place of R^2, `_rccv_splits` in place of the accuracy; (4) the choice takes the
+  largest score, the first on a tie, and a scorer whose better is smaller is negated by its table row. `cv_results_`
+  holds squared errors only, so the signed predictions cannot be rebuilt outside src/x_linear.
 - (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
   audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
   shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
