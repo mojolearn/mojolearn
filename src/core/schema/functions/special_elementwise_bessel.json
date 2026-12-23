@@ -1,0 +1,123 @@
+{
+  "module": "special",
+  "source": "lane w744 (2026-12-23; task C19b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.special's Bessel functions J, Y and I of a real order, the integer orders and the scaled forms, and kn, k0e and k1e, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The body is core/special_bessel_d64.mojo. Searched first: i0 is special.json's; kv, kve, k0 and k1 are lane w740's (special_bessel.json, on the float32 body of core/special_bessel.mojo). SciPy has two names for one function here and so has this file (AGENTS.md \"Two references, two names\" is about references; these are one reference's own names, each a row over one kernel): jn is jv; j0, j1, y0, y1, i1, i0e, i1e, k0e, k1e are a fixed order; jve and yve differ from jv and yv only for a complex argument, which is not taken.",
+  "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 41, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["where", "casting", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN or an infinity where the function does."}
+      ],
+      "conformance": {"refusal": {"param": "casting", "kind": "str", "value": "unsafe", "text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'"}}
+    },
+    "arrays": {
+      "v": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, any real number, an array of any rank or a number."},
+      "z": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v (SciPy also takes a complex one)."},
+      "n": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, a whole number, an array of any rank or a number."},
+      "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number."},
+      "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+    },
+    "params": {
+      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+      "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "jv",
+      "doc": "The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. The error is about 1e-14 times the larger of |J_v| and |Y_v| there, growing slowly with the order: relative where the function does not oscillate, absolute near its zeros. NaN for an order above 100000 in magnitude, for an order above 632 with an argument between 200000 and v^2 / 2, and from 2^52 on, where a float64 no longer resolves the phase. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 42}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "jve",
+      "doc": "The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 42}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "jn",
+      "doc": "The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 42}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "yv",
+      "doc": "The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 43}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "yve",
+      "doc": "The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 43}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "yn",
+      "doc": "The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.",
+      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 43},
+      "arrays": ["n", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with n."}, "out"]
+    },
+    {
+      "name": "iv",
+      "doc": "The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). It overflows to inf above about 713. About 1e-14 relative, growing slowly with the order. NaN for an order above 100000 in magnitude, and for an order above 632 with an argument between 200000 and v^2 / 2. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 44}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "ive",
+      "doc": "The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is 0.3449513113888821.",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 53}, "arrays": ["v", "z", "out"]
+    },
+    {
+      "name": "kn",
+      "doc": "The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346.",
+      "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 45},
+      "arrays": ["n", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, not negative, broadcast with n."}, "out"]
+    },
+    {
+      "name": "j0",
+      "doc": "The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 49}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "j1",
+      "doc": "The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 50}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "y0",
+      "doc": "The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 51}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "y1",
+      "doc": "The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 52}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "i0e",
+      "doc": "The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 54}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "i1",
+      "doc": "The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 55}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "i1e",
+      "doc": "The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 56}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "k0e",
+      "doc": "The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 57}, "arrays": ["x", "out"]
+    },
+    {
+      "name": "k1e",
+      "doc": "The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 58}, "arrays": ["x", "out"]
+    }
+  ]
+}
