@@ -205,7 +205,7 @@ struct MixtureMemberSlot(Copyable, Movable, Defaultable):
     var log_det: List[Float32]
     var scalars: List[Float64]
     # lane P3-M-MIX, THE SCHEMA FORM (module docstring); the door form leaves them at their defaults
-    var seed_none: Bool          # random_state None (word 4 = -1): the fit's seed 0, `sample` a new seed each call
+    var seed_none: Bool          # random_state None (word 4 = -1): the fit's and `sample`'s fixed seed
     var init_code: Int           # 0 'kmeans', 1 'random', 2 'k-means++', 3 'random_from_data'
     var covariance_code: Int     # 0 'full', 1 'tied', 2 'diag', 3 'spherical'
     var n_init: Int

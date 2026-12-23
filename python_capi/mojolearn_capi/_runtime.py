@@ -3049,9 +3049,13 @@ def _pack(named, key, x, vtype):
             t = list
     elif t is set or t is frozenset:
         # lane fix-py (round5 test_kpca_false_containers_keep_their_truth: kernel_params=set() was "a set is not a
-        # value the core takes"): a set is the list of its items in Python's iteration order (exact builtin type: no
-        # caller's hook), which the core reads as any list (an empty one is false)
-        x = list(x)
+        # value the core takes"): a set is the list of its items (exact builtin type: no caller's hook), which the
+        # core reads as any list (an empty one is false), in SORTED order: Python iterates a set of texts in an order
+        # that changes from one process to the next, and the same call gives the same list in every one
+        try:
+            x = sorted(x)
+        except TypeError:  # items of kinds that do not compare
+            x = sorted(x, key=repr)
         t = list
     tid = id(t)
     if x is None:
