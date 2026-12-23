@@ -547,11 +547,28 @@ struct SchemaValue(Copyable, Movable):
     # + 1 offsets (value k: bytes [offsets[k], offsets[k + 1])); BORROWED for the call, admitted once (core/text_column
     # .mojo `text_column_admit`). The kind is SCHEMA_VALUE_TEXT; `texts` / `text` also hold the items unless the call
     # reads the column in place (core/function_call.mojo FunctionTextSpec.offsets_slot), so every other reader of a list
-    # of str sees the TEXTS value it saw before. Four Int words: a copy of the value copies the view, never the bytes
+    # of str sees the TEXTS value it saw before. Four Int words: a copy of the value copies the view, never the bytes.
+    # Lane w711: a column THE CORE LAID OUT (MOJOLEARN_TEXT_COLUMN_LENGTHS / _FIXED) holds its offsets, and after them
+    # its bytes when it made those too, in `exact`: `column_offsets` (and `column_bytes`) are then 0 and are read
+    # through the two functions below, never as stored addresses, so a copied value reads its own copy
     var column_bytes: Int
     var column_offsets: Int
     var column_width: Int
     var column_count: Int
+
+    @always_inline
+    def column_offsets_at(self) -> Int:
+        """The address of the column's offsets: the caller's, or the core's own in `exact`."""
+        if self.column_offsets == 0 and len(self.exact) > 0:
+            return Int(self.exact.unsafe_ptr())
+        return self.column_offsets
+
+    @always_inline
+    def column_bytes_at(self) -> Int:
+        """The address of the column's bytes: the caller's, or the core's own after its offsets in `exact`."""
+        if self.column_bytes == 0 and len(self.exact) > self.column_count + 1:
+            return Int(self.exact.unsafe_ptr()) + 8 * (self.column_count + 1)
+        return self.column_bytes
 
     def __init__(out self, kind: Int, number: Float64, var text: String):
         """A value from its float64 view: an INT or BOOL takes `integer` from it (exact within 2**53; a larger

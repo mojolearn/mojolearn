@@ -265,7 +265,9 @@ from capi.capi_abi import (
     CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS, CAPI_VALUE_TEXT_COLUMN,
 )
 # ABI 16 (lane w663, L2): a text column (offsets + bytes) admitted once; read in place or as its items
-from core.text_column import text_column_admit, text_column_items
+from core.text_column import text_column_admit, text_column_items, text_column_lengths
+from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values  # lane w711
+from capi.capi_abi import CAPI_TEXT_COLUMN_LENGTHS, CAPI_TEXT_COLUMN_FIXED, CAPI_TEXT_COLUMN_WIDE  # lane w711
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
 from core.member_schema_types import (
@@ -6042,15 +6044,34 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var c_bytes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
             var c_offsets = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
             var c_width = Int(number_words[i])
+            var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+            # lane w711: the two forms the core lays out itself, once: the values' byte LENGTHS (their offsets made here)
+            # and FIXED-width cells (their bytes and offsets made here, valid UTF-8 by the making). `column` owns what
+            # is made (`exact`); two compares for a column given with its offsets
+            var fixed = c_width == CAPI_TEXT_COLUMN_FIXED
             try:
-                text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
+                if fixed:
+                    var cells = text_fixed_open(c_offsets, what + ": " + named[i])
+                    if cells.count != c_count:
+                        return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
+                            + " values described as " + String(cells.count) + " cells")
+                    text_fixed_column(cells, column.exact, what + ": " + named[i])
+                    c_bytes = 0
+                elif c_width == CAPI_TEXT_COLUMN_LENGTHS:
+                    text_column_lengths(c_offsets, c_count, column.exact, what + ": " + named[i])
+                if fixed or c_width == CAPI_TEXT_COLUMN_LENGTHS:
+                    c_offsets = 0
+                    c_width = CAPI_TEXT_COLUMN_WIDE
+                column.column_bytes = c_bytes
+                column.column_offsets = c_offsets
+                column.column_width = c_width
+                column.column_count = c_count
+                c_bytes = column.column_bytes_at()
+                c_offsets = column.column_offsets_at()
+                if not fixed:
+                    text_column_admit(c_bytes, c_offsets, c_width, c_count, what + ": " + named[i])
             except problem:
                 return _Named.refused_whole(String(problem))
-            var column = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-            column.column_bytes = c_bytes
-            column.column_offsets = c_offsets
-            column.column_width = c_width
-            column.column_count = c_count
             if not _reads_text_column(function, named[i]):
                 if c_count > 16777216:
                     return _Named.refused(what + ": " + named[i] + " is a TEXT_COLUMN of " + String(c_count)
@@ -6063,7 +6084,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 column.texts = items^
                 # lane w663a: the items ARE the value now (the TEXTS value it was before); the borrowed view is
                 # dropped, so a value an estimator keeps (a construction's, set_params') holds no address of the
-                # caller's buffers past the call
+                # caller's buffers past the call (lane w711: nor what the core laid out for it)
+                column.exact = List[Int64]()
                 column.column_bytes = 0
                 column.column_offsets = 0
                 column.column_width = 0
@@ -10467,6 +10489,31 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
     in words and nothing is written. Any thread; once per copy."""
     try:
         array_contiguous(src, dst, dst_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* ABI 17 (lane w711): AN ARRAY OF FIXED-WIDTH TEXTS AS THE CORE'S TEXT ELEMENTS. `src` describes the array as a
+#|  * column of kind MOJOLEARN_COLUMN_FIXED_TEXT (NumPy's '<U5' and 'S5' arrays: rows the value count, flags
+#|  * MOJOLEARN_FIXED_*, data the first cell, itemsize a cell's bytes, stride the bytes from one cell to the next, of any
+#|  * sign); trailing NULs are padding. Each value is written to `dst` as UTF-8 followed by one NUL, back to back: an
+#|  * array of dtype MOJOLEARN_DTYPE_TEXT, as a fit's y or any text argument is passed. rows * (itemsize + 1) bytes
+#|  * always suffice; *length (may be NULL) is the bytes written. `name` is the argument's name in a refusal ("y"; NULL:
+#|  * "the text array"). Refused in words: another column kind, byte-swapped cells, a value holding a NUL inside it, a
+#|  * cell that is not Unicode text, a dst too short (nothing written). A LIST of texts in cells needs no call: it goes as
+#|  * a MOJOLEARN_VALUE_TEXT_COLUMN of MOJOLEARN_TEXT_COLUMN_FIXED. The rows across the host's cores. Any thread. */
+#| int64_t mojolearn_text_values(const mojolearn_column *src, const char *name, void *dst, int64_t dst_bytes,
+#|                               int64_t *length);
+@export
+def mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length: Int) abi("C") -> Int:
+    """ABI 17 (lane w711): a language's fixed-width text array as the core's NUL-ended TEXT elements
+    (core/text_fixed.mojo `text_fixed_values`), so no adapter encodes, trims or joins cells. Once per array."""
+    try:
+        var what = _c_text(name) if name != 0 else String("the text array")
+        var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
+        if length != 0:
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=length)[0] = Int64(written)
         return CAPI_OK
     except error:
         return _refused(String(error))
