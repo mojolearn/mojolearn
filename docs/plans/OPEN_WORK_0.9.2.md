@@ -29,6 +29,28 @@ The running record of each session is outside the repo (`~/mojolearn-evidence/HA
 5. Box tooling doubts to check on the first runs: `stop_fast_units` needs `ps` on the box image; `summary` / `wait`
    end on the job's own end; busy cores of the box against the plan.
 
+### A2. Compile rounds: one integration compile, reuse by key (Andrew, 2026-12-23)
+
+A reviewer's finding Andrew passed on: every local round builds all 30 libraries, one compiler at a time (round 25:
+2 h 13 min of compiling, then 11 minutes of tests), and all 29 family libraries had different code digests between
+rounds 24 and 25. Andrew: "only you compile ... maybe we do that in an integration lane once everything is merged
+... to save on time"; "investigate untangling to help improve compile time and compile separation"; audit-and-fix
+lanes after anything refactored, and second audits of what was done today; prune merged worktrees.
+- No full round per merge batch. The wave is merged first; then ONE integration compile by the orchestrator.
+- Lane w755: why all 29 rebuilt (the shared files, and whether the build is reproducible), `capi_split.py build
+  --reuse-from` (a library is reused only on an equal dependency key: source closure bytes, compiler, flags, target,
+  mode, embedded tables, tool version; any doubt compiles), `tools/ops/local_round.sh` (the committed round script:
+  all 81 test groups always run; built / reused counts and per-stage seconds in every summary), and the untangling
+  moves that cut how many libraries a typical change rebuilds, each with its proof and no added call on a hot path.
+  Its audit-and-fix lane follows.
+- Second audits of 2026-12-23's merged lanes (Opus, after their first audits): unsafe memory lines added by the
+  new modules (several lanes reported a net rise), calls inside loops, and data-sized host work, by module group:
+  linalg / decomposition (w729, w746), optimize / integrate (w730, w741, w747, w750, w751), stats / special (w731,
+  w744, w745), cluster / neighbors / covariance (w734, w735, w738, w748, w749), signal / ndimage / image (w742,
+  w752, w753).
+- Rounds so far: r24 79 of 81 groups clean; r25 79 of 81 (1 verify line, 17 member lines, fixed by lane w754); r26
+  building (bf04d1c0f6).
+
 ## B. Alignment defects, in the order Andrew set (in progress: lanes w600, w601, w602)
 
 Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`, decisions in
