@@ -26,6 +26,20 @@
        {"method": "forward", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 2.0]}], "digest": true}
      ],
      "expect": [{"values": [321.0], "atol": 0}],
-     "same_as": "identity.sequential-modes.eval-forward"}
+     "same_as": "identity.sequential-modes.eval-forward"},
+
+    {"lane": "identity.sequential-modes.eval-forward-float64", "profile": "identity",
+     "note": "lane w716a: a float64 model without any parameter, dropout(0.5), adaptive_avg_pool1d(2), flatten over (1, 5) samples, .to(dtype='float64'), eval(), forward of 1024, -1015, 12, 1, 14. Independent answer (PyTorch: dropout passes its input in inference; the windows floor(i 5 / 2) to ceil((i + 1) 5 / 2) are values 0 to 2 and 2 to 4, by hand): 21 / 3 = 7 and 27 / 3 = 9, exact. In training mode every value is zeroed or doubled, so the second mean is twice a sum of some of 12, 1 and 14 over 3, never 9. Tamper: X. Fault arms w640-eval-ignored (eval() leaves the training mode on) and w716a-parameterless-unseen.",
+     "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 5]}}, "fit": false,
+     "make": [{"estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 5]}}}],
+     "calls": [
+       {"method": "dropout", "on": 0, "values": [{"key": "p", "kind": "float", "number": 0.5}]},
+       {"method": "adaptive_avg_pool1d", "on": 0, "values": [{"key": "output_size", "kind": "int", "integer": 2}]},
+       {"method": "flatten", "on": 0},
+       {"method": "to", "on": 0, "values": [{"key": "dtype", "kind": "str", "text": "float64"}]},
+       {"method": "eval", "on": 0},
+       {"method": "forward", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 5], "data": [1024.0, -1015.0, 12.0, 1.0, 14.0]}]}
+     ],
+     "expect": [{"values": [7.0, 9.0], "atol": 0}]}
   ]
 }
