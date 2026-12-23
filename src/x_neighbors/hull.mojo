@@ -1,262 +1,42 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE CONVEX HULL IN ANY DIMENSION, WITH EXACT SIGNS (lane w780, 2026-12-23): scipy.spatial `ConvexHull`, `Delaunay` and
-`Voronoi`.
+"""THE CONVEX HULL IN ANY DIMENSION, WITH EXACT SIGNS (lane w780, 2026-12-23; its device form and the exact tests of corners
+and edges lane w781): scipy.spatial `ConvexHull`, `Delaunay` and `Voronoi`.
 
 WHY BESIDE x_neighbors/spatial_par.mojo. That body answers another question: the EDGES of the Delaunay subdivision of
-points in the plane or in space (`spatial_neighbors`), where the chords of cocircular points are no edges. Here the
-answer is simplices with their neighbours, hyperplanes and volumes, in any dimension of two or more, a cocircular
-polygon triangulated as Qhull triangulates it.
+float32 points in the plane or in space (`spatial_neighbors`), where the chords of cocircular points are no edges. Here the
+answer is simplices with their neighbours, hyperplanes and volumes, of float64 points in any dimension of two or more, a
+cocircular polygon triangulated as Qhull triangulates it.
 
 ONE HULL. The points are inserted one at a time in a fixed shuffled order (the randomized incremental hull with
 Quickhull's outside sets, Barber, Dobkin and Huhdanpaa 1996): a point outside some facet takes the place of every facet it
 sees, a new facet standing on each ridge between a seen and an unseen one. The Delaunay triangulation is the lower hull
 of the points lifted to the paraboloid sum x_j^2, made with one added point at infinity above it: the facets without that
-point are the simplices, those with it the convex hull's facets.
+point are the simplices, those with it the convex hull's facets. With the point at infinity below it (`furthest_site`) the
+facets without it are the upper hull: the simplices whose spheres hold every point.
 
-THE SIGNS ARE EXACT. Whether a point lies outside a facet is the sign of a determinant of differences of coordinates.
-Float64 gives it when it is larger than the most its rounding can be (`_side`); else the coordinates, which are whole
-numbers times one power of two, are taken modulo enough primes near 2^31 to hold any such determinant, and the sign is
-read from its mixed-radix digits (`_exact_sign`): no rounding at all. So the facets do not depend on the machine, and a
-point on a facet's plane is no more outside it than one below: the hull of a grid has the grid's corners alone.
+THE COLUMNS. The CPU column runs the insertion. A GPU column finds the same facets in rounds, every ridge of a round at once
+(x_neighbors/hull_dev.mojo, up to HULL_DEVICE_DIM dimensions). Both decide by the exact signs of
+x_neighbors/hull_points.mojo, so a point on a facet's plane is no more outside it than one below, and the facets, their
+corners' places included, are the same.
 
-SERIAL BY NATURE: each insertion works on the hull the insertions before it left. It runs on the CPU of every library,
-and a GPU library's entry says so (core/host_ran.mojo). The numbers of the answer (normals, volumes, circumcenters) are
-float64 with every product rounded by itself (`identical_mul64`), so every CPU gives the same bits. No state."""
+THE ANSWER is put together from the facets on the host of every library, and a GPU library's entry says so: its numbers
+(normals, volumes, circumcenters) are float64, which not every GPU computes, with every product rounded by itself
+(`identical_mul64`), so every CPU gives the same bits. No state."""
 from std.math import sqrt
-from std.memory import bitcast
 from checks.numerics import identical_mul64
 from cluster.impl.detail.host_rng import HostRng
+from core.host_column import host_items
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from x_neighbors.hull_points import HullPoints, HULL_NONE
+from x_neighbors.hull_dev import hull_device_facets, HULL_DEVICE_DIM
 
-comptime HULL_NONE = Int32(-1)
 comptime HULL_FEW_TEXT = "RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex (the points span fewer dimensions than they have)"
 
 
-@always_inline
-def _mulmod(a: UInt64, b: UInt64, p: UInt64) -> UInt64:
-    return (a * b) % p
-
-
-def _powmod(a: UInt64, e_in: UInt64, p: UInt64) -> UInt64:
-    var r = UInt64(1)
-    var b = a % p
-    var e = e_in
-    while e > 0:
-        if e & 1 != 0:
-            r = _mulmod(r, b, p)
-        b = _mulmod(b, b, p)
-        e >>= 1
-    return r
-
-
-def _is_prime(p: Int) -> Bool:
-    """Trial division (p odd, below 2^31)."""
-    var q = 3
-    while q * q <= p:
-        if p % q == 0:
-            return False
-        q += 2
-    return True
-
-
-def _factorial_bits(n: Int) -> Int:
-    """An upper bound of log2(n!)."""
-    var bits = 0
-    for k in range(2, n + 1):
-        var b = 0
-        while (1 << b) < k:
-            b += 1
-        bits += b
-    return bits
-
-
-struct HullPoints(Movable):
-    """The points in the hull's space (`dim` coordinates: the given ones and, `lifted`, their square sum): in float64
-    about the first point, and exactly, each given coordinate mant * 2^shift of one unit. Point number `n` is the point
-    at infinity of a lifted set."""
-    var n: Int
-    var given: Int
-    var dim: Int
-    var lifted: Bool
-    var near: List[Float64]
-    var mant: List[Int64]
-    var shift: List[Int32]
-    var primes: List[UInt64]
-    var powers: List[UInt64]  # 2^s modulo each prime, s = 0 .. most
-    var most: Int
-    var turns: List[UInt64]  # the inverse of prime j modulo prime i, at [i * count + j]
-
-    def __init__(out self, points: List[Float64], n: Int, given: Int, lifted: Bool):
-        self.n = n
-        self.given = given
-        self.dim = given + (1 if lifted else 0)
-        self.lifted = lifted
-        self.near = List[Float64](capacity=n * self.dim)
-        self.mant = List[Int64](capacity=n * given)
-        self.shift = List[Int32](capacity=n * given)
-        self.primes = List[UInt64]()
-        self.powers = List[UInt64]()
-        self.turns = List[UInt64]()
-        var lowest = 1 << 20
-        var bits = 1  # the most bits of a coordinate in the unit 2^lowest
-        var top = -(1 << 20)
-        for i in range(n):
-            var square = 0.0
-            for j in range(given):
-                var v = points[i * given + j]
-                var c = v - points[j]
-                self.near.append(c)
-                square += identical_mul64(c, c)
-                var word = bitcast[DType.uint64](v)
-                var m = Int64(word & UInt64(0xFFFFFFFFFFFFF))
-                var e = Int((word >> 52) & UInt64(0x7FF))
-                if e == 0:
-                    e = 1
-                else:
-                    m |= Int64(1) << 52
-                if m == 0:
-                    e = 0
-                else:
-                    while m & 1 == 0:
-                        m >>= 1
-                        e += 1
-                    lowest = min(lowest, e)
-                    var width = 0
-                    while (m >> Int64(width)) != 0:
-                        width += 1
-                    top = max(top, e + width)
-                self.mant.append(-m if (word >> 63) != 0 else m)
-                self.shift.append(Int32(e))
-            if lifted:
-                self.near.append(square)
-        self.most = 0
-        for t in range(n * given):
-            if self.mant[t] != 0:
-                self.shift[t] -= Int32(lowest)
-                self.most = max(self.most, Int(self.shift[t]))
-        bits = max(1, top - lowest) + 1  # a difference of two
-        var total = given * bits + _factorial_bits(self.dim) + 2
-        if lifted:
-            total += 2 * bits + _factorial_bits(given) + 2
-        var count = total // 30 + 1
-        var p = 2147483647
-        while len(self.primes) < count:  # the primes below 2^31, downward (each above 2^30)
-            if _is_prime(p):
-                self.primes.append(UInt64(p))
-            p -= 2
-        for i in range(count):
-            var q = self.primes[i]
-            var w = UInt64(1)
-            for _ in range(self.most + 1):
-                self.powers.append(w)
-                w = (w + w) % q
-            for j in range(count):
-                self.turns.append(_powmod(self.primes[j], q - 2, q) if j < i else UInt64(0))
-
-    def _word(self, point: Int, axis: Int, which: Int) -> UInt64:
-        """A given coordinate modulo prime `which`."""
-        var q = self.primes[which]
-        var t = point * self.given + axis
-        var m = self.mant[t]
-        var r = _mulmod(UInt64(m if m >= 0 else -m) % q, self.powers[which * (self.most + 1) + Int(self.shift[t])], q)
-        return r if m >= 0 or r == 0 else q - r
-
-    def _exact_sign(self, ids: List[Int32], dim: Int) -> Int:
-        """The sign of the dim x dim determinant whose rows are ids[r] - ids[0], r = 1 .. dim (the infinite point: the
-        direction of the last axis), in the first `dim` coordinates; ids[0] is finite."""
-        var count = len(self.primes)
-        var digits = List[Int64](capacity=count)  # symmetric mixed-radix digits, the last nonzero one has the sign
-        var sign = 0
-        var a = List[UInt64](length=dim * dim, fill=UInt64(0))
-        var base = List[UInt64](length=dim, fill=UInt64(0))
-        for which in range(count):
-            var q = self.primes[which]
-            for r in range(dim + 1):
-                if Int(ids[r]) == self.n:
-                    for c in range(dim):
-                        a[(r - 1) * dim + c] = UInt64(1) if c == dim - 1 else UInt64(0)
-                    continue
-                var square = UInt64(0)
-                for c in range(self.given):
-                    var w = self._word(Int(ids[r]), c, which)
-                    square = (square + _mulmod(w, w, q)) % q
-                    if c >= dim:
-                        continue
-                    if r == 0:
-                        base[c] = w
-                    else:
-                        a[(r - 1) * dim + c] = (w + q - base[c]) % q
-                if dim > self.given:
-                    if r == 0:
-                        base[dim - 1] = square
-                    else:
-                        a[(r - 1) * dim + dim - 1] = (square + q - base[dim - 1]) % q
-            # the determinant modulo q by elimination
-            var det = UInt64(1)
-            for k in range(dim):
-                var pivot = k
-                while pivot < dim and a[pivot * dim + k] == 0:
-                    pivot += 1
-                if pivot == dim:
-                    det = UInt64(0)
-                    break
-                if pivot != k:
-                    for c in range(k, dim):
-                        var swapped = a[k * dim + c]
-                        a[k * dim + c] = a[pivot * dim + c]
-                        a[pivot * dim + c] = swapped
-                    det = (q - det) % q
-                det = _mulmod(det, a[k * dim + k], q)
-                var turn = _powmod(a[k * dim + k], q - 2, q)
-                for r in range(k + 1, dim):
-                    var scale = _mulmod(a[r * dim + k], turn, q)
-                    if scale != 0:
-                        for c in range(k + 1, dim):
-                            a[r * dim + c] = (a[r * dim + c] + q - _mulmod(scale, a[k * dim + c], q)) % q
-            # its next digit
-            var t = det
-            for j in range(which):
-                var d = digits[j] % Int64(q)
-                var low = UInt64(d if d >= 0 else d + Int64(q))
-                t = _mulmod((t + q - low) % q, self.turns[which * count + j], q)
-            var digit = Int64(t) if t <= q // 2 else Int64(t) - Int64(q)
-            digits.append(digit)
-            if digit != 0:
-                sign = 1 if digit > 0 else -1
-        return sign
-
-    def spans(self, chosen: List[Int32], candidate: Int) -> Bool:
-        """The candidate leaves the flat through the chosen points, in the given coordinates (exact: a rank modulo any
-        prime is at most the true one, and the primes together hold every minor)."""
-        var rows = len(chosen)
-        var a = List[UInt64](length=rows * self.given, fill=UInt64(0))
-        for which in range(len(self.primes)):
-            var q = self.primes[which]
-            for r in range(rows):
-                var point = candidate if r == rows - 1 else Int(chosen[r + 1])
-                for c in range(self.given):
-                    a[r * self.given + c] = (self._word(point, c, which) + q - self._word(Int(chosen[0]), c, which)) % q
-            var rank = 0
-            for c in range(self.given):
-                var pivot = rank
-                while pivot < rows and a[pivot * self.given + c] == 0:
-                    pivot += 1
-                if pivot == rows:
-                    continue
-                for t in range(self.given):
-                    var swapped = a[rank * self.given + t]
-                    a[rank * self.given + t] = a[pivot * self.given + t]
-                    a[pivot * self.given + t] = swapped
-                var turn = _powmod(a[rank * self.given + c], q - 2, q)
-                for r in range(rank + 1, rows):
-                    var scale = _mulmod(a[r * self.given + c], turn, q)
-                    for t in range(self.given):
-                        a[r * self.given + t] = (a[r * self.given + t] + q
-                                                 - _mulmod(scale, a[rank * self.given + t], q)) % q
-                rank += 1
-                if rank == rows:
-                    return True
-        return False
+def hull_on_device(dim: Int) -> Bool:
+    """Whether this library finds a hull in `dim` dimensions (a lifted set's: one more than its points) on its device."""
+    return not MEMBER_ROUTE_COLUMN_HOST and dim <= HULL_DEVICE_DIM
 
 
 def det64(mut a: List[Float64], n: Int) -> Float64:
@@ -283,17 +63,115 @@ def det64(mut a: List[Float64], n: Int) -> Float64:
     return det
 
 
+struct FacetPlane(Copyable, Movable):
+    """A facet's float64 plane: the outward normal, what a test against it can be wrong by per unit of the point's size,
+    the finite corner a test starts from, and the sign (1 or -1) of the exact determinant outside."""
+    var normal: List[Float64]
+    var slack: Float64
+    var foot: Int32
+    var turn: Int
+
+    def __init__(out self):
+        self.normal = List[Float64]()
+        self.slack = 0.0
+        self.foot = HULL_NONE
+        self.turn = 1
+
+
+def plane_side(pts: HullPoints, vert: List[Int32], plane: FacetPlane, f: Int, p: Int) -> Int:
+    """1 when point p is outside facet f (`vert`: `dim` corners each), 0 on its plane, -1 inside."""
+    var dim = pts.dim
+    for t in range(dim):
+        if Int(vert[f * dim + t]) == p:
+            return 0
+    var foot = Int(plane.foot)
+    var value = 0.0
+    var reach = 0.0
+    if p == pts.n:
+        value = plane.normal[dim - 1] if pts.pole > 0 else -plane.normal[dim - 1]
+        reach = 1.0
+    else:
+        for c in range(dim):
+            var a = pts.near[p * dim + c]
+            var b = pts.near[foot * dim + c]
+            value += identical_mul64(plane.normal[c], a - b)
+            reach += abs(a) + abs(b)
+    var room = identical_mul64(plane.slack, reach)
+    # (a NaN, an overflow or an underflow of the bound falls through to the exact sign)
+    if room > 1e-280 and room < 1e280:
+        if value > room:
+            return 1
+        if value < -room:
+            return -1
+    var ids = List[Int32](capacity=dim + 1)
+    ids.append(plane.foot)
+    for t in range(dim):
+        var w = vert[f * dim + t]
+        if w != plane.foot:
+            ids.append(w)
+    ids.append(Int32(p))
+    return pts.exact_sign(ids, dim) * plane.turn
+
+
+def facet_plane(pts: HullPoints, vert: List[Int32], first: List[Int32], f: Int) -> FacetPlane:
+    """The plane of facet f, and which side of it is outside: the starting simplex `first` is inside."""
+    var dim = pts.dim
+    var plane = FacetPlane()
+    plane.foot = vert[f * dim]
+    if Int(plane.foot) == pts.n:
+        plane.foot = vert[f * dim + 1]
+    var foot = Int(plane.foot)
+    var rows = List[Float64](capacity=(dim - 1) * dim)
+    var size = 1.0
+    for t in range(dim):
+        var w = Int(vert[f * dim + t])
+        if w == foot:
+            continue
+        var reach = 0.0
+        for c in range(dim):
+            if w == pts.n:
+                rows.append(Float64(pts.pole) if c == dim - 1 else 0.0)
+                reach = 1.0
+            else:
+                var a = pts.near[w * dim + c]
+                var b = pts.near[foot * dim + c]
+                rows.append(a - b)
+                reach += abs(a) + abs(b)
+        size = identical_mul64(size, reach)
+    var minor = List[Float64](length=max((dim - 1) * (dim - 1), 1), fill=0.0)
+    for c in range(dim):
+        for r in range(dim - 1):
+            var to = 0
+            for t in range(dim):
+                if t != c:
+                    minor[r * (dim - 1) + to] = rows[r * dim + t]
+                    to += 1
+        var d = det64(minor, dim - 1)
+        plane.normal.append(d if (dim - 1 + c) % 2 == 0 else -d)
+    # elimination of a matrix of order dim errs by less than 64 dim^3 4^dim rounding units of the rows' sizes
+    var worst = 1.4210854715202004e-14 * Float64(dim * dim * dim)
+    for _ in range(dim):
+        worst *= 4.0
+    plane.slack = identical_mul64(worst, size)
+    for k in range(len(first)):
+        var s = plane_side(pts, vert, plane, f, Int(first[k]))
+        if s != 0:
+            if s > 0:
+                plane.turn = -1
+                for c in range(dim):
+                    plane.normal[c] = -plane.normal[c]
+            break
+    return plane^
+
+
 struct Hull(Movable):
-    """The facets: `dim` point numbers each, the facet across the ridge opposite each, the float64 normal (outward), and
-    whether the facet still stands."""
+    """The facets: `dim` point numbers each, the facet across the ridge opposite each, the plane, and whether the facet
+    still stands."""
     var pts: HullPoints
     var dim: Int
     var vert: List[Int32]
     var nbr: List[Int32]
-    var normal: List[Float64]
-    var slack: List[Float64]  # what a facet's test can be wrong by, per unit of the point's size
-    var foot: List[Int32]  # the finite point a facet's test starts from
-    var turn: List[Int]  # 1 or -1: the sign of the determinant outside
+    var planes: List[FacetPlane]
     var stands: List[Bool]
     var first: List[Int32]  # the starting simplex
 
@@ -303,26 +181,50 @@ struct Hull(Movable):
         self.pts = pts^
         self.vert = List[Int32]()
         self.nbr = List[Int32]()
-        self.normal = List[Float64]()
-        self.slack = List[Float64]()
-        self.foot = List[Int32]()
-        self.turn = List[Int]()
+        self.planes = List[FacetPlane]()
         self.stands = List[Bool]()
         self.first = List[Int32]()
         var n = self.pts.n
-        var dim = self.dim
         # the fixed shuffled order
         var rng = HostRng(UInt64(0))
         var order = List[Int32](capacity=n)
         for i in range(n):
             if len(skipped) == 0 or not skipped[i]:
                 order.append(Int32(i))
-        var used = len(order)
-        for i in range(used - 1, 0, -1):
+        for i in range(len(order) - 1, 0, -1):
             var j = rng.next_index(i + 1)
             var swapped = order[i]
             order[i] = order[j]
             order[j] = swapped
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if hull_on_device(self.dim):
+                if not hull_device_facets(self.pts, order, self.first, self.vert, self.nbr):
+                    raise Error(HULL_FEW_TEXT)
+                self._planes_of()
+                return
+        self._insert(order)
+
+    def _planes_of(mut self):
+        """The planes of facets a device found, over the host's cores."""
+        var count = len(self.vert) // self.dim
+        self.stands = List[Bool](length=count, fill=True)
+        var planes = List[FacetPlane](length=count, fill=FacetPlane())
+        var dst = planes.unsafe_ptr()
+        ref pts = self.pts
+        ref vert = self.vert
+        ref first = self.first
+
+        def one(f: Int) {imm pts, imm vert, imm first, imm dst}:
+            dst[f] = facet_plane(pts, vert, first, f)
+
+        host_items(one, count, count * self.dim * self.dim * self.dim * self.dim)
+        self.planes = planes^
+
+    def _insert(mut self, order: List[Int32]) raises:
+        """The insertion: serial by nature, each point works on the hull the points before it left."""
+        var n = self.pts.n
+        var dim = self.dim
+        var used = len(order)
         # a starting simplex: the first points of that order that span the space (a lifted set: the given space and the
         # point at infinity)
         for q in range(used):
@@ -348,7 +250,7 @@ struct Hull(Movable):
             if self._is_first(p):
                 continue
             for f in range(dim + 1):
-                if self._side(f, p) > 0:
+                if self.side(f, p) > 0:
                     owner[p] = Int32(f)
                     after[p] = head[f]
                     head[f] = Int32(p)
@@ -372,7 +274,7 @@ struct Hull(Movable):
                     var g = Int(self.nbr[f * dim + k])
                     if seen[g] == Int32(p):
                         continue
-                    if self._side(g, p) > 0:
+                    if self.side(g, p) > 0:
                         seen[g] = Int32(p)
                         visible.append(Int32(g))
                         continue
@@ -431,7 +333,7 @@ struct Hull(Movable):
                     owner[Int(w)] = HULL_NONE
                     if Int(w) != p:
                         for g in range(begin, len(self.stands)):
-                            if self._side(g, Int(w)) > 0:
+                            if self.side(g, Int(w)) > 0:
                                 owner[Int(w)] = Int32(g)
                                 after[Int(w)] = head[g]
                                 head[g] = w
@@ -445,106 +347,24 @@ struct Hull(Movable):
         return False
 
     def _finish_facet(mut self):
-        """The plane of the last facet written, and which side of it is outside: the starting simplex is inside."""
-        var dim = self.dim
-        var f = len(self.stands)
-        var foot = self.vert[f * dim]
-        if Int(foot) == self.pts.n:
-            foot = self.vert[f * dim + 1]
-        self.foot.append(foot)
-        var rows = List[Float64](capacity=(dim - 1) * dim)
-        var size = 1.0
-        for t in range(dim):
-            var w = self.vert[f * dim + t]
-            if w == foot:
-                continue
-            var reach = 0.0
-            for c in range(dim):
-                if Int(w) == self.pts.n:
-                    rows.append(1.0 if c == dim - 1 else 0.0)
-                    reach = 1.0
-                else:
-                    var a = self.pts.near[Int(w) * dim + c]
-                    var b = self.pts.near[Int(foot) * dim + c]
-                    rows.append(a - b)
-                    reach += abs(a) + abs(b)
-            size = identical_mul64(size, reach)
-        var minor = List[Float64](length=max((dim - 1) * (dim - 1), 1), fill=0.0)
-        for c in range(dim):
-            for r in range(dim - 1):
-                var to = 0
-                for t in range(dim):
-                    if t != c:
-                        minor[r * (dim - 1) + to] = rows[r * dim + t]
-                        to += 1
-            var d = det64(minor, dim - 1)
-            self.normal.append(d if (dim - 1 + c) % 2 == 0 else -d)
-        # elimination of a matrix of order dim errs by less than 64 dim^3 4^dim rounding units of the rows' sizes
-        var worst = 1.4210854715202004e-14 * Float64(dim * dim * dim)
-        for _ in range(dim):
-            worst *= 4.0
-        self.slack.append(identical_mul64(worst, size))
+        """The plane of the last facet written."""
+        var plane = facet_plane(self.pts, self.vert, self.first, len(self.stands))
+        self.planes.append(plane^)
         self.stands.append(True)
-        self.turn.append(1)
-        for k in range(len(self.first)):
-            var s = self._side(f, Int(self.first[k]))
-            if s != 0:
-                if s > 0:
-                    self.turn[f] = -1
-                    for c in range(dim):
-                        self.normal[f * dim + c] = -self.normal[f * dim + c]
-                break
 
-    def _row_sign(self, f: Int, p: Int) -> Int:
-        """`_side`'s exact answer."""
-        var ids = List[Int32](capacity=self.dim + 1)
-        ids.append(self.foot[f])
-        for t in range(self.dim):
-            var w = self.vert[f * self.dim + t]
-            if w != self.foot[f]:
-                ids.append(w)
-        ids.append(Int32(p))
-        return self.pts._exact_sign(ids, self.dim) * self.turn[f]
-
-    def _side(self, f: Int, p: Int) -> Int:
+    def side(self, f: Int, p: Int) -> Int:
         """1 when point p is outside facet f, 0 on its plane, -1 inside."""
-        var dim = self.dim
-        for t in range(dim):
-            if Int(self.vert[f * dim + t]) == p:
-                return 0
-        var foot = Int(self.foot[f])
-        var value = 0.0
-        var reach = 0.0
-        if p == self.pts.n:
-            value = self.normal[f * dim + dim - 1]
-            reach = 1.0
-        else:
-            for c in range(dim):
-                var a = self.pts.near[p * dim + c]
-                var b = self.pts.near[foot * dim + c]
-                value += identical_mul64(self.normal[f * dim + c], a - b)
-                reach += abs(a) + abs(b)
-        var room = identical_mul64(self.slack[f], reach)
-        # (a NaN, an overflow or an underflow of the bound falls through to the exact sign)
-        if room > 1e-280 and room < 1e280:
-            if value > room:
-                return 1
-            if value < -room:
-                return -1
-        return self._row_sign(f, p)
+        return plane_side(self.pts, self.vert, self.planes[f], f, p)
 
 
 # ---------------------------------------------------------------- the answers
 
 
 def convex_hull_of(points: List[Float64], n: Int, d: Int) raises -> Hull:
-    """The hull of the points with its corners alone as vertices. A point inside an edge or a face can become a vertex
-    when it is inserted before the corners around it; it is then found by the planes of its facets, of which a corner
-    has at least d different ones (in the plane and in space exactly the corners have), and the hull is made again
-    without those points."""
-    var hull = Hull(HullPoints(points, n, d, False), List[Bool]())
-    var skipped = List[Bool](length=n, fill=True)
-    var again = False
+    """The hull of the points with its corners alone as vertices. A point inside an edge or a face can become a vertex when
+    it is inserted before the corners around it. A vertex is a corner exactly when the normals of its facets span the
+    space (exact, in every dimension); the hull is made again without the others."""
+    var hull = Hull(HullPoints(points, n, d, False, 1), List[Bool]())
     var facets = List[List[Int]]()  # the standing facets of each vertex
     for _ in range(n):
         facets.append(List[Int]())
@@ -552,32 +372,23 @@ def convex_hull_of(points: List[Float64], n: Int, d: Int) raises -> Hull:
         if hull.stands[f]:
             for t in range(d):
                 facets[Int(hull.vert[f * d + t])].append(f)
+    var inner = List[Bool](length=n, fill=False)
+    var mark = inner.unsafe_ptr()
+
+    def look(p: Int) {imm hull, imm facets, imm mark, imm d}:
+        if len(facets[p]) > 0 and not hull.pts.normals_rank(hull.vert, facets[p], d):
+            mark[p] = True
+
+    host_items(look, n, len(hull.stands) * d * d * d * d)
+    var skipped = List[Bool](length=n, fill=True)
+    var again = False
     for p in range(n):
-        if len(facets[p]) == 0:
-            continue
-        var planes = List[Int]()
-        for k in range(len(facets[p])):
-            var f = facets[p][k]
-            var known = False
-            for r in range(len(planes)):
-                var same = True
-                for t in range(d):
-                    if hull._side(planes[r], Int(hull.vert[f * d + t])) != 0:
-                        same = False
-                        break
-                if same:
-                    known = True
-                    break
-            if not known:
-                planes.append(f)
-                if len(planes) == d:
-                    break
-        if len(planes) == d:
-            skipped[p] = False
-        else:
+        if inner[p]:
             again = True
+        elif len(facets[p]) > 0:
+            skipped[p] = False
     if again:
-        hull = Hull(HullPoints(points, n, d, False), skipped)
+        hull = Hull(HullPoints(points, n, d, False, 1), skipped)
     return hull^
 
 
@@ -710,11 +521,11 @@ struct HullAnswer(Movable):
                 if c < 0:
                     continue
                 var other = Int(rows.vert[2 * i + 1 - c])
-                var f = rows.facet[i]
+                ref plane = hull.planes[rows.facet[i]]
                 var dx = hull.pts.near[other * 2] - hull.pts.near[start * 2]
                 var dy = hull.pts.near[other * 2 + 1] - hull.pts.near[start * 2 + 1]
                 # the outward normal turned a quarter to the left is the way counterclockwise
-                if identical_mul64(-hull.normal[2 * f + 1], dx) + identical_mul64(hull.normal[2 * f], dy) > 0.0:
+                if identical_mul64(-plane.normal[1], dx) + identical_mul64(plane.normal[0], dy) > 0.0:
                     row = i
                     break
             while True:
@@ -735,19 +546,19 @@ struct HullAnswer(Movable):
         self.area = 0.0
         self.volume = 0.0
         for i in range(rows.count):
-            var f = rows.facet[i]
+            ref plane = hull.planes[rows.facet[i]]
             var square = 0.0
             for c in range(dim):
-                square += identical_mul64(hull.normal[f * dim + c], hull.normal[f * dim + c])
+                square += identical_mul64(plane.normal[c], plane.normal[c])
             var length = sqrt(square)
             var offset = 0.0
             var height = 0.0  # the facet's plane above the first point, times `length`
-            var foot = Int(hull.foot[f])
+            var foot = Int(plane.foot)
             for c in range(dim):
-                var unit = hull.normal[f * dim + c] / length
+                var unit = plane.normal[c] / length
                 self.equations.append(unit)
                 offset -= identical_mul64(unit, points[foot * dim + c])
-                height += identical_mul64(hull.normal[f * dim + c], hull.pts.near[foot * dim + c])
+                height += identical_mul64(plane.normal[c], hull.pts.near[foot * dim + c])
             self.equations.append(offset)
             self.area += length / under
             self.volume += height / (under * Float64(dim))
@@ -758,7 +569,7 @@ def orient_plane_rows(hull: Hull, mut rows: Simplices):
     row (and what lies across from them) change places. The sign is exact."""
     for i in range(rows.count):
         var ids: List[Int32] = [rows.vert[3 * i], rows.vert[3 * i + 1], rows.vert[3 * i + 2]]
-        if hull.pts._exact_sign(ids, 2) < 0:
+        if hull.pts.exact_sign(ids, 2) < 0:
             var w = rows.vert[3 * i + 1]
             rows.vert[3 * i + 1] = rows.vert[3 * i + 2]
             rows.vert[3 * i + 2] = w
@@ -894,38 +705,33 @@ def _around(rows: Simplices, start: Int, p: Int32, q: Int32, begin_at: Int32, pl
         leave = next_leave
 
 
-def _flat_outside(hull: Hull, rows: Simplices, ring: List[Int], p: Int32, q: Int32) -> Bool:
-    """The two facets of the points' hull at an outer edge p q of space lie in one plane. `ring`: the simplices around the
-    edge, from one of the two to the other."""
+def _facets_at(hull: Hull, rows: Simplices, both: List[Int], p: Int32, q: Int32, mut facets: List[Int]):
+    """The lifted hull's facets that hold p and q: the simplices `both`, and beyond each side of theirs that holds both and
+    has no simplex across, the facet with the point at infinity."""
     var dim = hull.dim
-    var outer = List[Int]()  # the two facets with the point at infinity
-    for side in range(2):
-        var i = ring[0] if side == 0 else ring[len(ring) - 1]
+    facets.clear()
+    for s in range(len(both)):
+        var i = both[s]
+        var f = rows.facet[i]
+        facets.append(f)
         for c in range(rows.width):
             var w = rows.vert[i * rows.width + c]
             if w == p or w == q or rows.nbr[i * rows.width + c] >= 0:
                 continue
             for t in range(dim):
-                if hull.vert[rows.facet[i] * dim + t] == w:
-                    var g = Int(hull.nbr[rows.facet[i] * dim + t])
-                    if len(outer) == 0 or outer[0] != g:
-                        outer.append(g)
-    if len(outer) < 2:
-        return False
-    for t in range(dim):
-        var w = Int(hull.vert[outer[1] * dim + t])
-        if hull._side(outer[0], w) != 0:
-            return False
-    return True
+                if hull.vert[f * dim + t] == w:
+                    facets.append(Int(hull.nbr[f * dim + t]))
 
 
 def voronoi_of(hull: Hull, points: List[Float64], n: Int, d: Int, rows: Simplices, holds: PointLists) -> VoronoiAnswer:
     """The diagram of the triangulation `rows`: a vertex a set of simplices on one sphere (joined where a simplex's
     opposite point lies on its neighbour's sphere, by the hull's exact signs), numbered by its lowest simplex; a ridge a
-    pair of points that is an edge of the subdivision (a chord of cospherical points is none; in four or more dimensions
-    by the count of the planes around it), the pairs in lexicographic order; a region a
-    point's vertices. In the plane a region's vertices, and in space a ridge's, stand in their order around it; else
-    ascending; -1 first."""
+    pair of points that is an edge of the subdivision, the pairs in lexicographic order; a region a point's vertices. In
+    the plane a region's vertices, and in space a ridge's, stand in their order around it; else ascending; -1 first.
+
+    A pair is an edge of the subdivision, and its ridge has an extent of d - 1 dimensions, exactly when the normals of the
+    lifted hull's facets around it span d directions (`HullPoints.normals_rank`, exact in every dimension): the facets
+    around a chord of points on one sphere lie in fewer."""
     var got = VoronoiAnswer()
     var width = rows.width
     var group = List[Int32](capacity=rows.count)
@@ -941,7 +747,7 @@ def voronoi_of(hull: Hull, points: List[Float64], n: Int, d: Int, rows: Simplice
             for t in range(width):
                 if rows.place_of(i, rows.vert[g * width + t]) < 0:
                     far = rows.vert[g * width + t]
-            if hull._side(rows.facet[i], Int(far)) == 0:
+            if hull.side(rows.facet[i], Int(far)) == 0:
                 var a = i
                 var b = g
                 while Int(group[a]) != a:
@@ -968,6 +774,7 @@ def voronoi_of(hull: Hull, points: List[Float64], n: Int, d: Int, rows: Simplice
     var near = neighbours_of_points(n, rows, holds)
     var ring = List[Int]()
     var list = List[Int32]()
+    var facets = List[Int]()
     for p in range(n):
         for t in range(Int(near.indptr[p]), Int(near.indptr[p + 1])):
             var q = near.items[t]
@@ -985,6 +792,9 @@ def voronoi_of(hull: Hull, points: List[Float64], n: Int, d: Int, rows: Simplice
                     var w = rows.vert[i * width + c]
                     if Int(w) != p and w != q and rows.nbr[i * width + c] < 0:
                         open = True
+            _facets_at(hull, rows, both, Int32(p), q, facets)
+            if not hull.pts.normals_rank(hull.vert, facets, d):
+                continue
             if d == 3:
                 # around the edge; an open fan is walked from its end
                 var i = both[0]
@@ -1002,13 +812,6 @@ def voronoi_of(hull: Hull, points: List[Float64], n: Int, d: Int, rows: Simplice
                     _ = _around(rows, end, Int32(p), q, leave, False, ring)
                 both = ring.copy()
             _vertex_list(number, both, open, d == 3, list)
-            # a chord of points on one sphere is no edge of the subdivision, so no ridge: the hull's planes around an
-            # edge of it are at least d (in the plane two, in space three; a plane at infinity counts)
-            var planes = len(list)
-            if open and d >= 3:
-                planes += 0 if d == 3 and _flat_outside(hull, rows, both, Int32(p), q) else 1
-            if planes < d:
-                continue
             got.ridge_points.append(Int32(p))
             got.ridge_points.append(q)
             got.ridges.items.extend(list.copy())

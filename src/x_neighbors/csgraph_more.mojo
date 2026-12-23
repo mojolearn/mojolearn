@@ -10,11 +10,10 @@ x_neighbors/csgraph_run.mojo (its module note: what an edge is, THE ARCS, THE TR
   breadth_first_order       the CPU column a queue; a GPU column a level at a time, a node taking the place its first
                             arc in queue order gives it (the least arc rank, an integer minimum), so the order is the
                             queue's own
-  depth_first_order, reverse_cuthill_mckee, maximum_flow     the CPU, whatever the library: SERIAL BY NATURE. A
-                            depth-first walk's next node depends on every node the walk has met; Cuthill and McKee's
-                            next place on every place before it; an augmenting path on the residual capacities the
-                            path before it left. A GPU library's entry says so in the call's notice
-                            (core/host_ran.mojo).
+  depth_first_order         the CPU, whatever the library: SERIAL BY NATURE (`csg_depth_first`). A GPU library's entry says
+                            so in the call's notice (core/host_ran.mojo).
+Cuthill and McKee's order is x_neighbors/csgraph_order.mojo, maximum flow csgraph_flow.mojo, the bipartite matching
+csgraph_match.mojo.
 
 The predecessors and the order are integers; Floyd and Warshall's sums are float32, each `a + b` rounded once, in the
 order of k, so every column gives the same words. No state."""
@@ -27,7 +26,7 @@ from core.transfer import transfer_download_list
 from x_decomp.graph_cells import SP_NO_PRED
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgPaths, CSG_TPB, CSG_CYCLE_SLACK, CSG_LVL_UNSET, csg_weight, csg_keep, csg_transpose_host, _DevGraph,
-    _DevArcs, _dev_ctx, _dev_scan, _dev_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _offsets, _I32P,
+    _DevArcs, _dev_ctx, _dev_scan, _dev_word, _host_arcs, _host_check_columns, _blocks, _gid, _ip, _fp, _I32P,
     _F32P, _cycle_refused,
 )
 
@@ -521,7 +520,7 @@ def bfs_place_kernel(
             r += 1
 
 
-def _arcs_on_host(g: CsgGraph, directed: Bool, mut rp: List[Int32], mut adj: List[Int32]) raises:
+def csg_arcs_on_host(g: CsgGraph, directed: Bool, mut rp: List[Int32], mut adj: List[Int32]) raises:
     """The arcs as host words, whatever the column (the walks that are serial by nature)."""
     _host_check_columns(g)
     var tptr = List[Int32](length=g.n + 1, fill=Int32(0))
@@ -541,7 +540,7 @@ def csg_breadth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrde
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var rp = List[Int32]()
         var adj = List[Int32]()
-        _arcs_on_host(g, directed, rp, adj)
+        csg_arcs_on_host(g, directed, rp, adj)
         var met = List[Bool](length=n, fill=False)
         res.pred = List[Int32](length=n, fill=SP_NO_PRED)
         res.order.append(Int32(start))
@@ -616,12 +615,14 @@ def csg_breadth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrde
 
 def csg_depth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrder:
     """`scipy.sparse.csgraph.depth_first_order`: from `start`, always to the first unmet neighbour in stored order, back
-    when there is none. Serial by nature (the module note)."""
+    when there is none. Serial by nature: which node comes next depends on every node the walk has met, and finding this
+    order (the lexicographic one) is complete for polynomial time (Reif 1985), so no method that gains from many threads
+    is known. It runs on the CPU of every library."""
     var n = g.n
     var res = CsgOrder()
     var rp = List[Int32]()
     var adj = List[Int32]()
-    _arcs_on_host(g, directed, rp, adj)
+    csg_arcs_on_host(g, directed, rp, adj)
     var met = List[Bool](length=n, fill=False)
     var at = List[Int32](capacity=n)
     for v in range(n):  # the nodes' first arcs
@@ -644,253 +645,3 @@ def csg_depth_first(g: CsgGraph, start: Int, directed: Bool) raises -> CsgOrder:
             res.pred[v] = Int32(u)
             path.append(Int32(v))
     return res^
-
-
-# ---------------------------------------------------------------- reverse_cuthill_mckee
-
-
-def csg_reverse_cuthill_mckee(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
-    """`scipy.sparse.csgraph.reverse_cuthill_mckee(graph, symmetric_mode)`: from the lowest-degree unplaced node, level
-    by level, each placed node's unplaced neighbours in the order of their degree; the whole order reversed. The
-    neighbours are those of A + A^T (`symmetric`: of A as stored), a node's degree counts them, and a stored diagonal
-    entry twice, as SciPy counts. A tie takes the lower node (a neighbour: the one stored first). Serial by nature (the
-    module note)."""
-    var n = g.n
-    var rp = List[Int32]()
-    var adj = List[Int32]()
-    _arcs_on_host(g, symmetric, rp, adj)
-    var ptr = List[Int32](length=n + 1, fill=Int32(0))
-    var nbr = List[Int32](capacity=len(adj))
-    if symmetric:
-        ptr = rp.copy()
-        nbr = adj.copy()
-    else:
-        # the arcs hold both directions, so turning them over sorts every node's neighbours; a repeat is dropped
-        var fill = rp.copy()
-        var turned = List[Int32](length=max(len(adj), 1), fill=Int32(0))
-        for u in range(n):  # ascending: each list fills in ascending order
-            for e in range(Int(rp[u]), Int(rp[u + 1])):
-                var v = Int(adj[e])
-                turned[Int(fill[v])] = Int32(u)
-                fill[v] += 1
-        for v in range(n):  # the repeats dropped
-            for e in range(Int(rp[v]), Int(rp[v + 1])):
-                if e == Int(rp[v]) or turned[e] != turned[e - 1]:
-                    nbr.append(turned[e])
-            ptr[v + 1] = Int32(len(nbr))
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
-    var degree = List[Int](capacity=n)
-    var most = 0
-    for v in range(n):  # the degrees
-        var c = Int(ptr[v + 1]) - Int(ptr[v])
-        for e in range(Int(ip.unsafe_load(v)), Int(ip.unsafe_load(v + 1))):  # a stored diagonal entry
-            if Int(ix.unsafe_load(e)) == v:
-                c += 2
-                break
-        degree.append(c)
-        most = max(most, c)
-    # the nodes by degree, a tie by number (a counting sort)
-    var first = List[Int](length=most + 2, fill=0)
-    for v in range(n):
-        first[degree[v] + 1] += 1
-    for c in range(most + 1):
-        first[c + 1] += first[c]
-    var by_degree = List[Int32](length=max(n, 1), fill=Int32(0))
-    for v in range(n):
-        by_degree[first[degree[v]]] = Int32(v)
-        first[degree[v]] += 1
-    var placed = List[Bool](length=n, fill=False)
-    var order = List[Int32](capacity=n)
-    var at = 0
-    for q in range(n):  # the pieces of the graph, each from its lowest degree
-        var seed = Int(by_degree[q])
-        if placed[seed]:
-            continue
-        placed[seed] = True
-        order.append(Int32(seed))
-        while at < len(order):
-            var u = Int(order[at])
-            at += 1
-            var begin = len(order)
-            for e in range(Int(ptr[u]), Int(ptr[u + 1])):  # u's neighbours
-                var v = Int(nbr[e])
-                if placed[v]:
-                    continue
-                placed[v] = True
-                order.append(Int32(v))
-                var k = len(order) - 1  # into its place by degree (an equal one stays before it)
-                while k > begin and degree[Int(order[k - 1])] > degree[v]:
-                    order[k] = order[k - 1]
-                    k -= 1
-                order[k] = Int32(v)
-    var turned_order = List[Int32](capacity=n)
-    for q in range(n):  # the order reversed
-        turned_order.append(order[n - 1 - q])
-    return turned_order^
-
-
-# ---------------------------------------------------------------- maximum_flow
-
-comptime CSG_FLOW_DINIC = 0
-comptime CSG_FLOW_EDMONDS_KARP = 1
-
-
-struct CsgFlow(Movable):
-    """A maximum flow: its value and, over the pattern of A + A^T (columns ascending, no diagonal), the net flow i -> j."""
-    var value: Int64
-    var indptr: List[Int32]
-    var indices: List[Int32]
-    var flow: List[Int32]
-
-    def __init__(out self):
-        self.value = Int64(0)
-        self.indptr = List[Int32]()
-        self.indices = List[Int32]()
-        self.flow = List[Int32]()
-
-
-def _flow_levels(n: Int, net: CsgFlow, room: List[Int64], source: Int, sink: Int, mut level: List[Int32],
-                 mut parent: List[Int32]) -> Bool:
-    """A breadth-first search of the residual graph from `source`: each node's level (-1 unmet) and the entry that met
-    it; whether `sink` was met."""
-    for v in range(n):
-        level[v] = Int32(-1)
-    level[source] = Int32(0)
-    var queue = List[Int32](capacity=n)
-    queue.append(Int32(source))
-    var at = 0
-    while at < len(queue) and level[sink] < 0:
-        var u = Int(queue[at])
-        at += 1
-        for e in range(Int(net.indptr[u]), Int(net.indptr[u + 1])):
-            var v = Int(net.indices[e])
-            if level[v] < 0 and room[e] > 0:
-                level[v] = level[u] + 1
-                parent[v] = Int32(e)
-                queue.append(Int32(v))
-    return level[sink] >= 0
-
-
-def csg_maximum_flow(n: Int, rows: List[Int32], cols: List[Int32], caps: List[Int64], source: Int, sink: Int,
-                     method: Int) raises -> CsgFlow:
-    """`scipy.sparse.csgraph.maximum_flow`: the arcs rows[k] -> cols[k] with whole capacities (several between the same
-    nodes add up). CSG_FLOW_EDMONDS_KARP: a shortest augmenting path a search. CSG_FLOW_DINIC: a search gives the levels,
-    then paths that climb them one level an arc, each node remembering the arcs it is done with, until none is left. The
-    neighbours are taken in ascending order. Serial by nature (the module note)."""
-    var net = CsgFlow()
-    var m = len(rows)
-    # the pattern of A + A^T: both directions of every arc counted, turned over twice (which sorts), repeats merged
-    var cnt = List[Int32](length=n, fill=Int32(0))
-    for k in range(m):
-        if rows[k] != cols[k]:
-            cnt[Int(rows[k])] += 1
-            cnt[Int(cols[k])] += 1
-    var off = _offsets(cnt, n)
-    var total = Int(off[n])
-    var to = List[Int32](length=max(total, 1), fill=Int32(0))
-    var cap_in = List[Int64](length=max(total, 1), fill=Int64(0))
-    var fill = off.copy()
-    for k in range(m):  # by tail
-        var u = Int(rows[k])
-        var v = Int(cols[k])
-        if u != v:
-            to[Int(fill[u])] = Int32(v)
-            cap_in[Int(fill[u])] = caps[k]
-            fill[u] += 1
-            to[Int(fill[v])] = Int32(u)
-            fill[v] += 1
-    # turned over: node v's list holds the tails u ascending, with the capacity of u -> v
-    var tail = List[Int32](length=max(total, 1), fill=Int32(0))
-    var cap_of = List[Int64](length=max(total, 1), fill=Int64(0))
-    fill = off.copy()
-    for u in range(n):
-        for e in range(Int(off[u]), Int(off[u + 1])):
-            var v = Int(to[e])
-            tail[Int(fill[v])] = Int32(u)
-            cap_of[Int(fill[v])] = cap_in[e]
-            fill[v] += 1
-    # merged: entry (v, u) of the pattern with `cap_back` the capacity u -> v
-    var cap_back = List[Int64](capacity=total)
-    net.indptr = List[Int32](length=n + 1, fill=Int32(0))
-    for v in range(n):
-        for e in range(Int(off[v]), Int(off[v + 1])):
-            if e == Int(off[v]) or tail[e] != tail[e - 1]:
-                net.indices.append(tail[e])
-                cap_back.append(cap_of[e])
-            else:
-                cap_back[len(cap_back) - 1] += cap_of[e]
-        net.indptr[v + 1] = Int32(len(net.indices))
-    # each entry's other direction: walking the rows in order meets every column's rows in order
-    var size = len(net.indices)
-    var back = List[Int32](length=max(size, 1), fill=Int32(0))
-    fill = net.indptr.copy()
-    for v in range(n):
-        for e in range(Int(net.indptr[v]), Int(net.indptr[v + 1])):
-            var u = Int(net.indices[e])
-            back[Int(fill[u])] = Int32(e)
-            fill[u] += 1
-    var capacity = List[Int64](capacity=size)
-    for e in range(size):  # the capacity of entry e's own direction
-        capacity.append(cap_back[Int(back[e])])
-    var room = capacity.copy()
-    var level = List[Int32](length=n, fill=Int32(-1))
-    var parent = List[Int32](length=n, fill=Int32(-1))
-    var path = List[Int32](capacity=n)
-    while _flow_levels(n, net, room, source, sink, level, parent):  # the searches (serial by nature)
-        if method == CSG_FLOW_EDMONDS_KARP:
-            var least = Int64(9223372036854775807)
-            var v = sink
-            while v != source:
-                var e = Int(parent[v])
-                least = min(least, room[e])
-                v = Int(net.indices[Int(back[e])])
-            v = sink
-            while v != source:
-                var e = Int(parent[v])
-                room[e] -= least
-                room[Int(back[e])] += least
-                v = Int(net.indices[Int(back[e])])
-            net.value += least
-            continue
-        var at = net.indptr.copy()
-        path.clear()
-        var u = source
-        while True:  # Dinic's blocking flow: one path at a time, no arc looked at twice in vain
-            if u == sink:
-                var least = Int64(9223372036854775807)
-                for q in range(len(path)):
-                    least = min(least, room[Int(path[q])])
-                var cut = len(path)
-                for q in range(len(path)):
-                    var e = Int(path[q])
-                    room[e] -= least
-                    room[Int(back[e])] += least
-                    if room[e] == 0 and q < cut:
-                        cut = q
-                net.value += least
-                # back to the tail of the first full arc
-                u = Int(net.indices[Int(back[Int(path[cut])])])
-                while len(path) > cut:
-                    _ = path.pop()
-                continue
-            if at[u] < net.indptr[u + 1]:
-                var e = Int(at[u])
-                var v = Int(net.indices[e])
-                if room[e] > 0 and level[v] == level[u] + 1:
-                    path.append(Int32(e))
-                    u = v
-                else:
-                    at[u] += 1
-                continue
-            if len(path) == 0:
-                break
-            var e = Int(path.pop())
-            u = Int(net.indices[Int(back[e])])
-            at[u] += 1
-    for e in range(size):  # the net flow of each entry's direction
-        var f = capacity[e] - room[e]
-        if f > Int64(2147483647) or f < Int64(-2147483648):
-            raise Error("ValueError: mojolearn maximum_flow: a flow between two nodes passes the range of int32")
-        net.flow.append(Int32(f))
-    return net^
