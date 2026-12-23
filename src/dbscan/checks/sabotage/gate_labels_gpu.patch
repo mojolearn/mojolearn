@@ -2,10 +2,11 @@ diff --git a/dbscan/estimator.mojo b/dbscan/estimator.mojo
 index ffe4776d15..4ad14a434f 100644
 --- a/dbscan/estimator.mojo
 +++ b/dbscan/estimator.mojo
-@@ -394,6 +394,13 @@ def dbscan_fit(
+@@ -472,7 +472,14 @@ def _dbscan_fit_rows(
      comptime if IDN_DBSCAN_DIRECT_OUT:
          ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
          ctx.synchronize()
+         _ = labels^  # past the drain: the queued download reads it (lane w697c)
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sab2-a): cluster labels 0 and 1 swapped, the GPU bindings only
 +            for q in range(n_samples):
 +                var lq = out_labels_ptr[q]

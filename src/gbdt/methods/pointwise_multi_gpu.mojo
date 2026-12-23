@@ -508,12 +508,12 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
                 grid_dim=((cells + 255) // 256, 1, 1), block_dim=(256, 1, 1))
             ctx.synchronize()
             var local_hist = peer_clone(ctx, device, packed)
-            _ = packed^
             var acc = device.enqueue_create_buffer[DType.int32](cells)
             var scratch = device.enqueue_create_buffer[DType.float32](cells)
             enqueue_fill(device, acc, Int32(0))
             enqueue_fill(device, scratch, Float32(0))
             device.synchronize()
+            _ = packed^  # past the target device's drain: the peer copy runs on its queue (lane w697c)
             var replicas = replication_for(block.replication_groups, n_live, stat_count, sm_count, gather=(depth > 0))
             shards.append(FeatureHistogramShard(device^, local_blocks^, inputs^, local_stats^,
                 local_scale^, local_hist^, acc^, scratch^, first, folds, replicas))
