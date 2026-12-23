@@ -21,17 +21,17 @@ One format, one reader, one writer: a file saved by the Python package loads thr
 model predicts; a file saved through C loads in the Python package. The per-format bodies are
 core/archive_member_{cluster,linear,decomp,trees,neighbors}.mojo; the shared part core/archive_member_common.mojo.
 
-THE FORMATS (40 tags, and the later ones each named below with its lane: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
-core's reader and writer already take by parameter: the two `-parallel-groves-1` forest tags by the groves word,
-`mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
-  served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
+THE FORMATS (each is read in the version written here and in no other: a replaced one is refused by its version, the
+one table core/archive_words.mojo `archive_replaced_by`; the two `-parallel-groves-1` forest tags are taken by the
+groves word, the four ANN index tags by the reader's layout table):
+  served here (save and load): kmeans-1, scaler-1, linear-2, cd-1, logistic-1, cholesky-1, pca-1,
     tsvd-1, kernel-ridge-1, nystroem-1, rbf-sampler-1, randomforest-1 (+ groves), extratrees-1 (+ groves),
-    iforest-1 (load) / iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-2, and (lane
-    AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-1 (core/archive_member_manifold.mojo), and (lane
+    iforest-2, dbscan-1, kde-1, gmm-1, agglomerative-1, spectral-1, knn-2, and (lane
+    AUDIT-P3-S1) svc-1, svr-1 (core/archive_member_svm.mojo), umap-2 (umap/archive_member_manifold.mojo), and (lane
     lack-a2) gbdt-1 (core/archive_member_gbdt.mojo: GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq;
     the two scikit-learn adapters refuse save in the Python package's words), arima-1 / arima-2, gp-1,
     mojolearn.gpc.v1 (lane lack-a2) and holtwinters-1 (lane lack-a3, core/archive_member_forecast.mojo: the
-    component file, no endog, no refit) and hdbscan-2 (lane lack-a3, core/archive_member_cluster.mojo: the owned
+    components and the endog, no refit) and hdbscan-4 (lane lack-a3, core/archive_member_cluster.mojo: the owned
     state's read and write, no fit); ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
@@ -198,7 +198,7 @@ def archive_class_format(name: String) -> String:
     if name == "SVR":
         return String("mojolearn-svr-1")
     if name == "UMAP":
-        return String("mojolearn-umap-2")  # audit w530-t16a: -1 and the graph members (an older -1 file still loads)
+        return String("mojolearn-umap-2")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
     if name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor":
@@ -216,7 +216,7 @@ def archive_class_format(name: String) -> String:
     if name == "ExponentialSmoothing":
         return String("mojolearn-holtwinters-1")
     if name == "HDBSCAN":
-        return String("mojolearn-hdbscan-4")  # audit w530-t16a: -3 and gen_min_span_tree (older files still load)
+        return String("mojolearn-hdbscan-4")
     if name == "SCVI":
         return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
     if _embedding_class(name):

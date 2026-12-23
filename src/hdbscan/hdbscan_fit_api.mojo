@@ -104,7 +104,7 @@ struct HdbscanFitPlan(Movable):
         return Int(self.storage.unsafe_ptr())
 
     def restore_saved(mut self, var info: List[Int32], var parents: List[Int32], var lambdas: List[Float32]):
-        """(lane lack-a3) The WRITE of a fitted state from a model file (`mojolearn-hdbscan-2`): the info words and
+        """(lane lack-a3) The WRITE of a fitted state from a model file (`mojolearn-hdbscan-4`): the info words and
         the two tree heads the file holds, which every query reads; the children, sizes and inverse map the file does
         not hold stay empty (only the prediction step reads them, and a loaded state has its prediction data).
         Nothing of the fit runs: the algorithm, its kernels and its fit path are not involved. Once per load."""

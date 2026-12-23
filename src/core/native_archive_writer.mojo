@@ -301,10 +301,8 @@ def native_archive_svr_members(var admitted: List[NativeArchiveMember], estimato
 
 def native_archive_hdbscan_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
                                    ints: List[Int], reals: List[Float64]) -> List[NativeArchiveMember]:
-    """HDBSCAN save (`mojolearn-hdbscan-4`, audit w530-t16a: `-3` and the
-    gen_min_span_tree word and tree; `-3`, lane w520-s3a: `-2` and the store_centers
-    word and members; read by native_archive_hdbscan_plan). `admitted` in name
-    order: centroids (when held), cluster_selection_method
+    """HDBSCAN save (`mojolearn-hdbscan-4`; read by
+    native_archive_hdbscan_plan). `admitted` in name order: centroids (when held), cluster_selection_method
     (text), core_distances, deaths, exemplar_idx, exemplar_label_offsets,
     index_into_children, labels, lambdas, medoids (when held), metric (text),
     minimum_spanning_tree <f8 (n - 1, 3; when held), parents, raw_data,
