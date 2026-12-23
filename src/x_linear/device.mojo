@@ -6086,6 +6086,9 @@ def fit_device(
         raise Error(BAYES_EIGH_REFUSAL)
     _ = deig^
     if bayes_grid:
+        # releases the eigh op's words, drained by the status word's wait above, before the iterations make theirs
+        # (lane w697f: held to the end of the fit they raised its peak)
+        dgs = dyparts
         var drows = ctx.enqueue_create_buffer[DType.float32](n)
         var dparts = ctx.enqueue_create_buffer[DType.float32](max(fold_blocks(n), 1))
         var hst = List[Float32](length=C1_BAYES_STATE, fill=Float32(0))
