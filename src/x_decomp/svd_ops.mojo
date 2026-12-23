@@ -13,8 +13,6 @@ can fail on the device).
                  order of -s) and vt (n x n, row a = the right singular
                  vector of s[a]). (The one-block SVD op `svd_op_tall` was
                  deleted 2026-11-24 with MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.)
-  `qr_op_r`      R (n x n) of the bounded Householder QR / TSQR of a tall A
-                 (m x n, CONSUMED), committed through the gate.
   `qr_op_q`      the first qc columns of Q of the sliced Householder QR
                  (x_decomp/qr_sliced_device.mojo `qs_geqrf_device`,
                  `qs_orgqr_device`) of A (m x n, CONSUMED): Q (m x qc),
@@ -22,31 +20,24 @@ can fail on the device).
 
 HOST COLUMN. The words are the host column's as it stands, so the twins are
 the existing host forms: the order kernels are `svd_order`
-(`Kit[HostExec].svd`); `qr_op_r`
-is `HostExec._qr_r`; `qr_op_q` is `HostExec.geqrf` + `HostExec.orgqr`.
+(`Kit[HostExec].svd`); `qr_op_q` is `HostExec.geqrf` + `HostExec.orgqr`.
 
 BITS. None move: the order is the host's stable order.
 
-APPLE. The bounded QR's passes keep their waits on Apple (they read nothing;
-they pace a Metal queue, x_decomp/qr_bounded.mojo), as the sliced QR's
-`_Pace` does; off Apple nothing here waits.
+APPLE. The sliced QR's `_Pace` waits on Apple (it reads nothing; it paces a
+Metal queue); off Apple nothing here waits.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
-from x_decomp.householder_qr import qr_slice_count
 from core.step_gate import StepI32
 from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.eigh_tridiag import td_pad
 from x_decomp.moves import order_key
-from x_decomp.qr_bounded import QRB_CELLS, qr_factor_bounded
-from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
+from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
 
 comptime SO_TPB = 256
-
-#: the bounded QR waits only on Apple inside an op (see the module note)
-comptime SO_QR_WAIT = TARGET_COLUMN == COLUMN_APPLE
 
 
 @always_inline
@@ -131,31 +122,14 @@ def so_commit_kernel(gate: StepI32, src: F32Ptr, dst: F32Ptr, count_in: Int32):
 # solve of that arm only; `so_desc_rank_kernel` / `so_desc_commit_kernel` stay for `DevExec.svd_desc_into`.)
 
 
-def qr_op_r(
-    ctx: DeviceContext,
-    mut gate: DeviceBuffer[DType.int32],
-    mut a: DeviceBuffer[DType.float32],
-    mut r: DeviceBuffer[DType.float32],
-    m: Int,
-    n: Int,
-) raises:
-    """R (n x n, upper, row major) of the bounded Householder QR / TSQR of a
-    tall A (m x n, m >= n >= 1; CONSUMED), written only while the gate is
-    open. Enqueued only. A launch macOS cut short leaves the NaN poison in
-    R (x_decomp/qr_bounded.mojo); the caller's own read refuses it."""
-    if n < 1 or m < n:
-        raise Error("qr_op_r: needs m >= n >= 1 (a tall matrix), got " + String(m) + " x " + String(n))
-    var nn = n * n
-    if len(a) < m * n or len(r) < nn:
-        raise Error("qr_op_r: a buffer is shorter than " + String(m) + " x " + String(n))
-    var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, n) * nn)
-    var r_buf = ctx.enqueue_create_buffer[DType.float32](nn)
-    _ = qr_factor_bounded(ctx, a, scratch, r_buf, m, n, QRB_CELLS, SO_QR_WAIT)
-    ctx.enqueue_function[so_commit_kernel](
-        _ip(gate), _fp(r_buf), _fp(r), Int32(nn), grid_dim=_so_blocks(nn), block_dim=SO_TPB
-    )
-    _ = scratch^
-    _ = r_buf^
+# (`qr_op_r`, R alone by the bounded QR behind the gate, had no caller left: deleted 2026-12-23 by lane w697d; code
+# recoverable at 3a858b819f.)
+
+
+def qr_op_q_words(m: Int, n: Int, qc: Int) -> Int:
+    """Float32 words the `scratch` of `qr_op_q` holds."""
+    var kk = m if m < n else n
+    return td_pad(kk) + td_pad(m * qc) + max(qs_geqrf_words(m, n), qs_orgqr_words(m, qc))
 
 
 def qr_op_q(
@@ -166,21 +140,23 @@ def qr_op_q(
     m: Int,
     n: Int,
     qc: Int,
+    mut scratch: DeviceBuffer[DType.float32],
 ) raises:
     """The first qc columns of Q (m x qc, row major) of the sliced Householder
     QR of A (m x n; CONSUMED: geqrf works in place), qc <= m, written only
-    while the gate is open. Enqueued only (Apple: `_Pace`)."""
+    while the gate is open. Enqueued only (Apple: `_Pace`). `scratch` (at
+    least `qr_op_q_words(m, n, qc)`) is the caller's, held with the other
+    arguments to its own wait; ops queued one after another may share it."""
     if m < 1 or n < 1 or qc < 1 or qc > m:
         raise Error("qr_op_q: bad shape " + String(m) + " x " + String(n) + " with " + String(qc) + " columns")
     if len(a) < m * n or len(q) < m * qc:
         raise Error("qr_op_q: a buffer is shorter than its shape")
     var kk = m if m < n else n
-    var tau = ctx.enqueue_create_buffer[DType.float32](kk)
-    qs_geqrf_device(ctx, a, tau, m, n)
-    var qb = ctx.enqueue_create_buffer[DType.float32](m * qc)
-    qs_orgqr_device(ctx, a, tau, qb, m, n, kk, qc)
+    var tau = scratch.create_sub_buffer[DType.float32](0, kk)
+    var qb = scratch.create_sub_buffer[DType.float32](td_pad(kk), m * qc)
+    var inner = _fp(scratch) + (td_pad(kk) + td_pad(m * qc))
+    qs_geqrf_device(ctx, a, tau, m, n, inner)
+    qs_orgqr_device(ctx, a, tau, qb, m, n, kk, qc, inner)
     ctx.enqueue_function[so_commit_kernel](
         _ip(gate), _fp(qb), _fp(q), Int32(m * qc), grid_dim=_so_blocks(m * qc), block_dim=SO_TPB
     )
-    _ = tau^
-    _ = qb^

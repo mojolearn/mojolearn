@@ -236,21 +236,38 @@ def _dots(
     pace.add(ctx, ncols * ns)
 
 
-def qs_geqrf_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], dt: DeviceBuffer[DType.float32], m: Int, n: Int) raises:
+@always_inline
+def _qs_pad(words: Int) -> Int:
+    """A scratch part's words rounded up to 64."""
+    return (words + 63) // 64 * 64
+
+
+def qs_geqrf_words(m: Int, n: Int) -> Int:
+    """Float32 words the `scratch` of `qs_geqrf_device` holds."""
+    var nsmax = max(qs_slices(m - 1), 1)
+    return 64 + _qs_pad(max(n, 1)) + _qs_pad(max(n, 1) * nsmax) + nsmax
+
+
+def qs_orgqr_words(m: Int, qc: Int) -> Int:
+    """Float32 words the `scratch` of `qs_orgqr_device` holds."""
+    return _qs_pad(max(qc, 1)) + max(qc, 1) * max(qs_slices(m - 1), 1)
+
+
+def qs_geqrf_device(
+    ctx: DeviceContext, da: DeviceBuffer[DType.float32], dt: DeviceBuffer[DType.float32], m: Int, n: Int,
+    scratch: F32Ptr,
+) raises:
     """geqrf in place on the device-resident row-major m x n `da`, tau into
-    `dt` (min(m, n) floats), enqueued; the caller downloads and synchronizes."""
+    `dt` (min(m, n) floats), enqueued; the caller downloads and synchronizes,
+    and holds `scratch` (device words, `qs_geqrf_words(m, n)`) to that wait."""
     var kk = m if m < n else n
     var nsmax = max(qs_slices(m - 1), 1)
-    var ds = ctx.enqueue_create_buffer[DType.float32](2)
-    var dw = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
-    var dp = ctx.enqueue_create_buffer[DType.float32](max(n, 1) * nsmax)
-    var dps = ctx.enqueue_create_buffer[DType.float32](nsmax)
     var a = _ptr(da)
     var t = _ptr(dt)
-    var s = _ptr(ds)
-    var w = _ptr(dw)
-    var p = _ptr(dp)
-    var pms = _ptr(dps)
+    var s = scratch
+    var w = s + 64
+    var p = w + _qs_pad(max(n, 1))
+    var pms = p + _qs_pad(max(n, 1) * nsmax)
     var pace = _Pace()
     for k in range(kk):
         var ns = qs_slices(m - k - 1)
@@ -287,31 +304,26 @@ def qs_geqrf_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], dt: Dev
             )
             pace.add(ctx, rows * cols)
             r0 += rows
-    # lane n9b-device-svd-qr: enqueue only (the scratch below is released in
-    # stream order); the caller's own download waits. The Apple pacing
-    # (`_Pace`) still waits per QS_LAUNCH_CELLS, reading nothing.
-    _ = ds^
-    _ = dw^
-    _ = dp^
-    _ = dps^
+    # lane n9b-device-svd-qr: enqueue only; the caller's own download waits.
+    # The Apple pacing (`_Pace`) still waits per QS_LAUNCH_CELLS, reading
+    # nothing.
 
 
 def qs_orgqr_device(
     ctx: DeviceContext, dh: DeviceBuffer[DType.float32], dt: DeviceBuffer[DType.float32], dq: DeviceBuffer[DType.float32],
-    m: Int, n: Int, kk: Int, qc: Int,
+    m: Int, n: Int, kk: Int, qc: Int, scratch: F32Ptr,
 ) raises:
     """The first qc columns of Q = H_0 ... H_{kk-1} into the device-resident
-    m x qc `dq` from geqrf's (dh, dt), enqueued; the caller downloads and synchronizes."""
+    m x qc `dq` from geqrf's (dh, dt), enqueued; the caller downloads and synchronizes,
+    and holds `scratch` (device words, `qs_orgqr_words(m, qc)`) to that wait."""
     if qc <= 0:
         return
     var nsmax = max(qs_slices(m - 1), 1)
-    var dw = ctx.enqueue_create_buffer[DType.float32](qc)
-    var dp = ctx.enqueue_create_buffer[DType.float32](qc * nsmax)
     var h = _ptr(dh)
     var t = _ptr(dt)
     var q = _ptr(dq)
-    var w = _ptr(dw)
-    var p = _ptr(dp)
+    var w = scratch
+    var p = w + _qs_pad(qc)
     var pace = _Pace()
     ctx.enqueue_function[qs_orgqr_init_kernel](q, Int32(m), Int32(qc), grid_dim=_grid(m * qc), block_dim=QS_TPB)
     for r in range(kk):
@@ -327,5 +339,3 @@ def qs_orgqr_device(
             pace.add(ctx, rows * qc)
             r0 += rows
     # lane n9b-device-svd-qr: enqueue only, as `qs_geqrf_device`
-    _ = dw^
-    _ = dp^

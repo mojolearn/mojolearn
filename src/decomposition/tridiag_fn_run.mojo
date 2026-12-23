@@ -57,7 +57,7 @@ from x_decomp.eigh_tridiag_cells import (
     td_sel_bisect_index, td_value, td_sign_col_item,
 )
 from x_decomp.eigh_ops_host import eigh_op_tridiag_host
-from x_decomp.eigh_ops import eigh_op_tridiag
+from x_decomp.eigh_ops import eigh_op_tridiag, eigh_op_tridiag_words
 
 #: select's codes (SciPy's _conv_dict)
 comptime TD_SELECT_ALL = 0
@@ -795,6 +795,8 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
             status_words = List[Int32](length=refused, fill=Int32(0))
             var gate = ctx.enqueue_create_buffer[DType.int32](1)
             gate.enqueue_fill(Int32(0))
+            # one scratch for every fallback solve (they run in queue order), held with them to the drain below
+            var scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_tridiag_words(n))
             var r = 0
             for b in range(nb):  # driver-loop: over the refused problems (one fallback solve each)
                 if planl[b * TD_PLAN + 1] != 0 or infol[b * TD_INFO + 2] == Float32(0.0):
@@ -806,7 +808,7 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
                 var wfull = ctx.enqueue_create_buffer[DType.float32](n)
                 var zfull = ctx.enqueue_create_buffer[DType.float32](n * n)
                 var status = ctx.enqueue_create_buffer[DType.int32](1)
-                eigh_op_tridiag(ctx, gate, db1, eb1, wfull, zfull, status, n)
+                eigh_op_tridiag(ctx, gate, db1, eb1, wfull, zfull, status, n, _dfp(scratch))
                 var il = Int(planl[b * TD_PLAN + 2])
                 ctx.enqueue_function[tdf_gather_kernel](_dfp(wfull), _dfp(zfull), w, z, Int64(n), Int64(m), Int64(b),
                                                         Int64(il), grid_dim=_grid(m * (n + 1)), block_dim=TD_TPB)
@@ -818,6 +820,7 @@ def tdf_run_device(mut run: TdRun, mut fields: FnResult) raises:
                 statuses.append(status^)
                 r += 1
             statuses.append(gate^)
+            held.append(scratch^)
     ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=w_at), src_buf=wb)
     if vectors:
         ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=z_at), src_buf=zb)

@@ -18,7 +18,10 @@ from gbdt.sort_ops import SortScratch, sort_op_f32, sort_op_gather_rows_f32
 from gbdt.sort_ops_host import sort_op_f32_host
 from core.step_gate import step_gate_open_word
 from core.bounded_loop_device import LoopRegisters
-from x_decomp.eigh_ops import eigh_op_dense, eigh_op_status_joins_loop, eigh_op_tridiag
+from x_decomp.cells import F32Ptr
+from x_decomp.eigh_ops import (
+    eigh_op_dense, eigh_op_dense_words, eigh_op_status_joins_loop, eigh_op_tridiag, eigh_op_tridiag_words,
+)
 from x_decomp.eigh_ops_host import eigh_op_dense_host, eigh_op_tridiag_host
 
 
@@ -37,13 +40,15 @@ def main() raises:
     var w = ctx.enqueue_create_buffer[DType.float32](n)
     var v = ctx.enqueue_create_buffer[DType.float32](n * n)
     var st = ctx.enqueue_create_buffer[DType.int32](1)
-    eigh_op_dense(ctx, gate, m, w, v, st, 1, n)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](max(eigh_op_dense_words(1, n), eigh_op_tridiag_words(n)))
+    var sp = F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    eigh_op_dense(ctx, gate, m, w, v, st, 1, n, sp)
     eigh_op_status_joins_loop(ctx, regs.words, st, 1)
     var d = ctx.enqueue_create_buffer[DType.float32](n)
     enqueue_fill(ctx, d, Float32(2.0))
     var e = ctx.enqueue_create_buffer[DType.float32](n)
     enqueue_fill(ctx, e, Float32(-1.0))
-    eigh_op_tridiag(ctx, gate, d, e, w, v, st, n)
+    eigh_op_tridiag(ctx, gate, d, e, w, v, st, n, sp)
     # sort
     var order = ctx.enqueue_create_buffer[DType.int32](n)
     var sorted = ctx.enqueue_create_buffer[DType.float32](n)
@@ -61,6 +66,7 @@ def main() raises:
     compact_op_i32(ctx, gate, order, flags, n, cs, idx, cnt)
     compact_op_f32(ctx, gate, w, flags, n, cs, outf, cnt)
     regs.read(ctx)
+    _ = scratch^  # the two solves' scratch: past the read's wait
     print("N7_OPS_COMPILE failure_word=" + String(regs.failure()))
     # host twins
     var hm = List[Float32](length=n * n, fill=Float32(0.0))

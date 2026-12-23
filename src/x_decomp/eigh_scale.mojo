@@ -254,10 +254,25 @@ def enqueue_es_scale_rect(
     one buffer: the factors (4 a problem) for the unscale launches, then the
     row maxima (kept in the same buffer so nothing is freed while a launch
     still reads it). Three launches, nothing read back."""
-    var nf = 4 * max(batch, 1)
-    var dfac = ctx.enqueue_create_buffer[DType.float32](nf + max(batch * rows, 1))
-    var pf = F32Ptr(unsafe_from_address=Int(dfac.unsafe_ptr()))
-    var prm = pf + nf
+    var dfac = ctx.enqueue_create_buffer[DType.float32](es_rect_words(batch, rows))
+    enqueue_es_scale_rect_into(ctx, a, batch, rows, cols, F32Ptr(unsafe_from_address=Int(dfac.unsafe_ptr())))
+    return dfac^
+
+
+@always_inline
+def es_rect_words(batch: Int, rows: Int) -> Int:
+    """Scratch words `enqueue_es_scale_rect_into` takes: 4 factors a problem,
+    then the row maxima."""
+    return 4 * max(batch, 1) + max(batch * rows, 1)
+
+
+@always_inline
+def enqueue_es_scale_rect_into(
+    ctx: DeviceContext, a: F32Ptr, batch: Int, rows: Int, cols: Int, pf: F32Ptr
+) raises:
+    """`enqueue_es_scale_rect` with the factors and the row maxima at the
+    caller's device words `pf` (`es_rect_words`)."""
+    var prm = pf + 4 * max(batch, 1)
     ctx.enqueue_function[es_rowmax_kernel](
         a, prm, Int32(batch * rows), Int32(cols), grid_dim=_es_blocks(batch * rows), block_dim=ES_TPB
     )
@@ -265,7 +280,6 @@ def enqueue_es_scale_rect(
     ctx.enqueue_function[es_apply_kernel](
         a, pf, Int32(rows * cols), Int32(batch * rows * cols), grid_dim=_es_blocks(batch * rows * cols), block_dim=ES_TPB
     )
-    return dfac^
 
 
 def enqueue_es_unscale(ctx: DeviceContext, w: F32Ptr, dfac: DeviceBuffer[DType.float32], batch: Int, n: Int) raises:

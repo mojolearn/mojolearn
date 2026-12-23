@@ -34,7 +34,7 @@ from x_decomp.lanczos_step import (
     LZ_BREAK_SALT, LZ_EXHAUSTED, lz_alpha, lz_beta, lz_break_inv, lz_break_word, lz_inv, lz_kept, lz_q, lz_w,
 )
 from x_decomp.resident import pool_buffer, _ptr, pool_alloc, pool_free
-from x_decomp.eigh_ops import eigh_op_tridiag
+from x_decomp.eigh_ops import eigh_op_tridiag, eigh_op_tridiag_words
 from core.step_gate import step_gate_open_word
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -251,7 +251,8 @@ def dev_eigh_tridiag_run(iab: Int, iw: Int, iz: Int, j: Int, cap: Int) raises ->
     var z = vectors.create_sub_buffer[DType.float32](0, j * j)
     var gate = step_gate_open_word(ctx)
     var status = ctx.enqueue_create_buffer[DType.int32](1)
-    eigh_op_tridiag(ctx, gate, d, e, w, z, status, j)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_tridiag_words(j))
+    eigh_op_tridiag(ctx, gate, d, e, w, z, status, j, F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr())))
     var hs = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=status)
     ctx.synchronize()
@@ -265,6 +266,7 @@ def dev_eigh_tridiag_run(iab: Int, iw: Int, iz: Int, j: Int, cap: Int) raises ->
     _ = vectors^
     _ = gate^
     _ = status^
+    _ = scratch^
     _ = hs^
     if bad != 0:
         raise Error(
