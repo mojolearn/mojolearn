@@ -1237,12 +1237,12 @@ def csg_reweigh_node(u: Int, rp: _I32P, adj: _I32P, wt: _F32P, h: _F32P):
 
 
 @always_inline
-def csg_unweigh_cell(t: Int, n: Int, srcs: _I32P, all: Bool, h: _F32P, dist: _F32P):
-    """The distance under the graph's own weights: d + h[v] - h[source]."""
+def csg_unweigh_cell(t: Int, n: Int, srcs: _I32P, each: Bool, h: _F32P, dist: _F32P):
+    """The distance under the graph's own weights: d + h[v] - h[source] (`each`: row r's source is node r)."""
     var r = t // n
     var d = dist.unsafe_load(t)
     if isfinite(d):
-        var s = r if all else Int(srcs.unsafe_load(r))
+        var s = r if each else Int(srcs.unsafe_load(r))
         dist.unsafe_store(t, ftz(ftz(d + h.unsafe_load(t - r * n)) - h.unsafe_load(s)))
 
 
@@ -1282,10 +1282,10 @@ def csg_reweigh_kernel(n: Int32, rp: _I32P, adj: _I32P, wt: _F32P, h: _F32P):
         csg_reweigh_node(u, rp, adj, wt, h)
 
 
-def csg_unweigh_kernel(n: Int32, cells: Int64, srcs: _I32P, all: Int32, h: _F32P, dist: _F32P):
+def csg_unweigh_kernel(n: Int32, cells: Int64, srcs: _I32P, each: Int32, h: _F32P, dist: _F32P):
     var t = _gid()
     if t < Int(cells):
-        csg_unweigh_cell(t, Int(n), srcs, all != 0, h, dist)
+        csg_unweigh_cell(t, Int(n), srcs, each != 0, h, dist)
 
 
 def _cycle_refused(node: Int) raises:
@@ -1329,13 +1329,13 @@ def _bellman_host(
             var nxt = po if half == 0 else pd
             pf.unsafe_store(0, Int32(0))
 
-            def round(t: Int) {imm n, imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm directed,
+            def lower(t: Int) {imm n, imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm directed,
                                imm unweighted, imm cur, imm nxt, imm pp, imm want_pred, imm pf}:
                 if csg_bf_round_node(t, n, ip, ix, dp, has_data, tp, te, er, directed, unweighted, cur, nxt, pp,
                                      want_pred):
                     pf.unsafe_store(0, Int32(1))
 
-            host_items(round, cells, cells * (per + 1))
+            host_items(lower, cells, cells * (per + 1))
         r += 2
         if pf.unsafe_load(0) == Int32(0):
             break
@@ -1557,10 +1557,10 @@ def csg_shortest_path(
         host_items(row, rows, rows * (len(adj) + n))
         if len(potential) > 0:
             var hq = _fp(potential)
-            var all = form == CSG_SOURCES_ALL
+            var each = form == CSG_SOURCES_ALL
 
-            def unweigh(t: Int) {imm n, imm psrc, imm all, imm hq, imm pd}:
-                csg_unweigh_cell(t, n, psrc, all, hq, pd)
+            def unweigh(t: Int) {imm n, imm psrc, imm each, imm hq, imm pd}:
+                csg_unweigh_cell(t, n, psrc, each, hq, pd)
 
             host_items(unweigh, rows * n, rows * n)
         _ = len(potential)  # read through its address above

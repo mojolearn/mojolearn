@@ -35,6 +35,14 @@ Python pass switches the doors to them (p3-f7-RESULT.md "PYTHON PASS SWITCHES").
   20  sparse.csgraph.minimum_spanning_tree  (the same)                                        csg_minimum_spanning_tree
   21  utils.graph.single_source_shortest_path_length (scikit-learn's)                      csg_shortest_path
   22  neighbors.sort_graph_by_row_values    (w530-t16; scikit-learn's function)               row_values_sort_run
+  23  sparse.csgraph.bellman_ford           (w780; SciPy's function)                          csg_bellman_ford
+  24  sparse.csgraph.floyd_warshall         (the same)                                        x_neighbors/csgraph_more.mojo
+  25  sparse.csgraph.johnson                (the same)                                        csg_shortest_path
+  26  sparse.csgraph.breadth_first_order    (the same)                                        csg_breadth_first
+  27  sparse.csgraph.depth_first_order      (the same)                                        csg_depth_first
+  28  sparse.csgraph.reverse_cuthill_mckee  (the same)                                        csg_reverse_cuthill_mckee
+  29  sparse.csgraph.maximum_flow           (the same)                                        csg_maximum_flow
+  30  sparse.csgraph.min_weight_full_bipartite_matching  (the same)                           optimize/lsa_body.mojo lsa_min
   (op 0, connected_components, is sparse.csgraph.connected_components since w530-t7: the same op, its module moved)
 
 THE REQUEST (one layout for every op; all words borrowed until return; core/schema/functions/graph.json and ann.json
@@ -74,7 +82,17 @@ from checks.numerics import ftz
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
-    CSG_SOURCES_MIN_ONLY,
+    CSG_SOURCES_MIN_ONLY, CsgPaths, csg_bellman_ford, CSG_NEGATIVE_REFUSED, CSG_NEGATIVE_JOHNSON, _host_check_columns,
+)
+# lane w780
+from std.math import inf
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
+from optimize.lsa_body import lsa_min
+from x_neighbors.csgraph_more import (
+    csg_strong_components, csg_floyd_warshall, csg_breadth_first, csg_depth_first, csg_reverse_cuthill_mckee,
+    csg_maximum_flow, CsgOrder,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -168,12 +186,21 @@ comptime GRAPH_FN_SSSPL = 21
 # lane w530-t16: scikit-learn's neighbors.sort_graph_by_row_values on THE segmented row sort radius_neighbors'
 # sort_results reads (neighbors/radius_run.mojo `row_values_sort_run`, one body)
 comptime GRAPH_FN_SORT_GRAPH = 22
-comptime GRAPH_FN_OPERATION_COUNT = 23
+# lane w780: the other sparse.csgraph functions (x_neighbors/csgraph_run.mojo, csgraph_more.mojo)
+comptime GRAPH_FN_BELLMAN_FORD = 23
+comptime GRAPH_FN_FLOYD_WARSHALL = 24
+comptime GRAPH_FN_JOHNSON = 25
+comptime GRAPH_FN_BREADTH_FIRST = 26
+comptime GRAPH_FN_DEPTH_FIRST = 27
+comptime GRAPH_FN_CUTHILL_MCKEE = 28
+comptime GRAPH_FN_MAXIMUM_FLOW = 29
+comptime GRAPH_FN_BIPARTITE_MATCHING = 30
+comptime GRAPH_FN_OPERATION_COUNT = 31
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -444,9 +471,9 @@ def _keep_classes(a: _IP, var name: String, labels: _Labels) raises:
 
 
 def _connected_components(a: _IP, q: _IP) raises:
-    # the door's order: connection='strong' of a directed graph, then the spelling (the schema refused any other)
-    if q[3] != 0 and q[4] == 1:
-        raise Error("NotImplementedError: connected_components: connection='strong' is not implemented")
+    if q[3] != 0 and q[4] == 1:  # lane w780: the strong components of a directed graph
+        _strong_components(a, q)
+        return
     var n: Int
     var g = _Graph()
     var dense = 0
@@ -481,6 +508,23 @@ def _connected_components(a: _IP, q: _IP) raises:
     _ = len(own)
     if a[GRAPH_FN_OUT1] != 0:
         _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(components)
+
+
+def _strong_components(a: _IP, q: _IP) raises:
+    """Operation 0 with connection='strong' of a directed graph (x_neighbors/csgraph_more.mojo)."""
+    xn_graph_square_check(q[1], q[2])
+    var held = _graph_of(a[0], q[0], q[1], q[2], "connected_components")
+    var labels = List[Int32]()
+    var count = csg_strong_components(CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data), labels)
+    if a[GRAPH_FN_OUT0] != 0:
+        if q[6] < held.n:
+            raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
+        if held.n > 0:
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=a[GRAPH_FN_OUT0]), src=labels.unsafe_ptr(), count=held.n)
+    if a[GRAPH_FN_OUT1] != 0:
+        _I64P(unsafe_from_address=a[GRAPH_FN_OUT1])[0] = Int64(count)
+    _ = held^  # the graph, read by the run above
+    _ = len(labels)
 
 
 # ---- 1 shared_neighbors_graph (ints 0 knn's dtype, 1 n, 2 k; floats 0 prune_snn; sink: graph)
@@ -1367,14 +1411,23 @@ def _laplacian(a: _IP, q: _IP) raises:
 #    predecessors)
 def _shortest_path(a: _IP, q: _IP) raises:
     comptime who = "shortest_path"
-    # method (int 3): 'auto' and 'D' are Dijkstra; 'FW', 'BF' and 'J' give the same distances on the non-negative
-    # weights Dijkstra admits, so they run it too; a negative weight is refused by the run in words naming them
+    # method (int 3; lane w780: each word runs its own method): 0 'auto' Dijkstra, or Johnson when a weight is negative;
+    # 1 'D' Dijkstra (a negative weight is refused); 2 'FW' Floyd and Warshall; 3 'BF' Bellman and Ford; 4 'J' Johnson
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
     var sources = List[Int32]()
     var form = _csg_sources(a, q, 8, 9, 10, g.n, sources)
-    var paths = csg_shortest_path(g, q[4] != 0, q[6] != 0, CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS,
-                                  sources, q[5] != 0, False, Float32(0), who)
+    var source_form = CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS
+    var paths: CsgPaths
+    if q[3] == 2:
+        if form != 0:
+            raise Error("ValueError: Cannot specify indices with method == 'FW'.")
+        paths = csg_floyd_warshall(g, q[4] != 0, q[6] != 0, q[5] != 0)
+    elif q[3] == 3:
+        paths = csg_bellman_ford(g, q[4] != 0, q[6] != 0, source_form, sources, q[5] != 0)
+    else:
+        paths = csg_shortest_path(g, q[4] != 0, q[6] != 0, source_form, sources, q[5] != 0, False, Float32(0), who,
+                                  CSG_NEGATIVE_REFUSED if q[3] == 1 else CSG_NEGATIVE_JOHNSON)
     var one = form == 2
     _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
     if q[5] != 0:
@@ -1420,6 +1473,195 @@ def _minimum_spanning_tree(a: _IP, q: _IP) raises:
     var res = csg_minimum_spanning_tree(g)
     _keep_csr32(a, String("span_tree"), res, g.n)
     _ = held^
+
+
+# ---- 23 .. 30 the other `sparse.csgraph` functions (lane w780), on x_neighbors/csgraph_run.mojo and csgraph_more.mojo
+
+
+def _host_ran(a: _IP, name: String, part: String, why: String) raises:
+    """On a GPU library, the call's notice that `part` ran on the CPU (core/host_ran.mojo); nothing on the CPU library."""
+    comptime if HOST_RAN_REPORTS:
+        if a[GRAPH_FN_SINK] != 0:
+            var texts: List[String] = [host_ran_text(name, part, why)]
+            var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+            result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
+
+
+# 23 bellman_ford, 25 johnson (ints 0 dtype, 1 n, 2 m, 3 directed, 4 indices' form, 5 its one int, 6 its count, 7
+#    return_predecessors, 8 unweighted; address GRAPH_FN_LENT0 its sequence; sink: dist_matrix, predecessors)
+def _negative_paths(a: _IP, q: _IP, johnson: Bool) raises:
+    var who = String("johnson") if johnson else String("bellman_ford")
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var sources = List[Int32]()
+    var form = _csg_sources(a, q, 4, 5, 6, g.n, sources)
+    var source_form = CSG_SOURCES_ALL if form == 0 else CSG_SOURCES_ROWS
+    var want_pred = q[7] != 0
+    var paths: CsgPaths
+    if johnson:
+        paths = csg_shortest_path(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred, False, Float32(0), who,
+                                  CSG_NEGATIVE_JOHNSON)
+    else:
+        paths = csg_bellman_ford(g, q[3] != 0, q[8] != 0, source_form, sources, want_pred)
+    var one = form == 2
+    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, one)
+    if want_pred:
+        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, one)
+    _ = held^
+
+
+# 24 floyd_warshall (ints 0 dtype, 1 n, 2 m, 3 directed, 7 return_predecessors, 8 unweighted, 9 overwrite; sink:
+#    dist_matrix, predecessors)
+def _floyd_warshall(a: _IP, q: _IP) raises:
+    comptime who = "floyd_warshall"
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var paths = csg_floyd_warshall(g, q[3] != 0, q[8] != 0, q[7] != 0)
+    _keep_dense_f32(a, String("dist_matrix"), paths.dist, paths.rows, g.n, False)
+    if q[7] != 0:
+        _keep_dense_i32(a, String("predecessors"), paths.pred, paths.rows, g.n, False)
+    _ = held^
+
+
+# 26 breadth_first_order, 27 depth_first_order (ints 0 dtype, 1 n, 2 m, 3 directed, 4 i_start, 5 return_predecessors;
+#    sink: node_array, predecessors)
+def _traversal(a: _IP, q: _IP, depth: Bool) raises:
+    var who = String("depth_first_order") if depth else String("breadth_first_order")
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: compressed-sparse graph must be shape (N, N)", who, held)
+    var start = q[4]
+    if start < 0 or start >= g.n:
+        raise Error("ValueError: mojolearn " + who + ": i_start must be a node, 0 to " + String(g.n - 1) + ", got "
+                    + String(start))
+    var walk = CsgOrder()
+    if depth:
+        walk = csg_depth_first(g, start, q[3] != 0)
+    else:
+        walk = csg_breadth_first(g, start, q[3] != 0)
+    var met = len(walk.order)
+    _keep(a, String("node_array"), MEMBER_I32, 1, met, 0, _copied(Int(walk.order.unsafe_ptr()), met, 4))
+    if q[5] != 0:
+        _keep(a, String("predecessors"), MEMBER_I32, 1, g.n, 0, _copied(Int(walk.pred.unsafe_ptr()), g.n, 4))
+    if depth:
+        _host_ran(a, "sparse.csgraph." + who, "the walk", "its next node depends on every node it has met")
+    _ = held^
+    _ = walk^  # copied through its addresses above
+
+
+# 28 reverse_cuthill_mckee (ints 0 dtype, 1 n, 2 m, 3 symmetric_mode; sink: perm)
+def _reverse_cuthill_mckee(a: _IP, q: _IP) raises:
+    comptime who = "reverse_cuthill_mckee"
+    var held = _Graph()
+    var g = _csg_graph(a, q, "ValueError: mojolearn reverse_cuthill_mckee: graph must be a square matrix", who, held)
+    var perm = csg_reverse_cuthill_mckee(g, q[3] != 0)
+    _keep(a, String("perm"), MEMBER_I32, 1, g.n, 0, _copied(Int(perm.unsafe_ptr()), g.n, 4))
+    _host_ran(a, "sparse.csgraph.reverse_cuthill_mckee", "the ordering", "each place depends on every place before it")
+    _ = held^
+    _ = len(perm)
+
+
+# 29 maximum_flow (ints 0 dtype, 1 n, 2 m, 3 source, 4 sink, 5 method; sink: flow_value, flow (CSR, int32))
+def _maximum_flow(a: _IP, q: _IP) raises:
+    # SciPy takes a CSR matrix alone; here a dense array or another sparse layout is read too, as every graph function
+    # reads it: through float32, which holds whole numbers to 2^24
+    var exact = 0  # the caller's own capacities (a CSR matrix's) and their dtype
+    var exact_dtype = MEMBER_F32
+    if _sparse(q[0]):
+        var desc = sparse_desc_read(a[0], q[1], q[2], "maximum_flow")
+        if desc.layout == MEMBER_SPARSE_CSR:
+            exact = desc.data
+            exact_dtype = desc.data_dtype
+    var n = q[1]
+    if n != q[2]:
+        raise Error("ValueError: graph must be specified as a square matrix.")
+    var source = q[3]
+    var sink = q[4]
+    if source < 0 or source >= n:
+        raise Error("ValueError: source value (" + String(source) + ") must be between 0 and " + String(n - 1))
+    if sink < 0 or sink >= n:
+        raise Error("ValueError: sink value (" + String(sink) + ") must be between 0 and " + String(n - 1))
+    if source == sink:
+        raise Error("ValueError: source and sink vertices must differ")
+    var held = _graph_of(a[0], q[0], q[1], q[2], "maximum_flow")
+    var g = CsgGraph(held.n, held.nnz, held.indptr, held.indices, held.data)
+    _host_check_columns(g)
+    var rows = List[Int32](capacity=g.nnz)
+    var cols = List[Int32](capacity=g.nnz)
+    var caps = List[Int64](capacity=g.nnz)
+    for u in range(n):  # one entry each, once per call
+        for e in range(Int(held.offsets[u]), Int(held.offsets[u + 1])):
+            var c: Int64
+            if exact != 0 and exact_dtype == MEMBER_I32:
+                c = Int64(_I32P(unsafe_from_address=exact)[e])
+            elif exact != 0 and exact_dtype == MEMBER_I64:
+                c = _I64P(unsafe_from_address=exact)[e]
+            else:
+                var v = 1.0
+                if exact != 0 and exact_dtype == MEMBER_F64:
+                    v = _F64P(unsafe_from_address=exact)[e]
+                elif held.data != 0:
+                    v = Float64(_F32P(unsafe_from_address=held.data)[e])
+                    if exact == 0 and (v > 16777216.0 or v < -16777216.0):
+                        raise Error("ValueError: mojolearn maximum_flow: a capacity above 2**24 needs a CSR matrix (another "
+                                    + "form is read as float32)")
+                if not (v > -4294967296.0 and v < 4294967296.0) or Float64(Int(v)) != v:
+                    raise Error("ValueError: graph capacities must be integers")
+                c = Int64(Int(v))
+            if c > Int64(2147483647) or c < Int64(-2147483648):
+                raise Error("ValueError: mojolearn maximum_flow: a capacity passes the range of int32")
+            rows.append(Int32(u))
+            cols.append(_I32P(unsafe_from_address=held.indices)[e])
+            caps.append(c)
+    var net = csg_maximum_flow(n, rows, cols, caps, source, sink, q[5])
+    var size = len(net.indices)
+    var value = _bytes(1, 8)
+    _I64P(unsafe_from_address=Int(value.unsafe_ptr()))[0] = net.value
+    _keep(a, String("flow_value"), MEMBER_I64, 0, 1, 0, value^)
+    var offsets = _bytes(n + 1, 8)
+    radius_widen_run(Int(net.indptr.unsafe_ptr()), Int(offsets.unsafe_ptr()), n + 1)
+    _keep(a, String("flow.indptr"), MEMBER_I64, 1, n + 1, 0, offsets^)
+    _keep(a, String("flow.indices"), MEMBER_I32, 1, size, 0, _copied(Int(net.indices.unsafe_ptr()), size, 4))
+    _keep(a, String("flow.data"), MEMBER_I32, 1, size, 0, _copied(Int(net.flow.unsafe_ptr()), size, 4))
+    _keep_shape(a, String("flow"), n, n)
+    _host_ran(a, "sparse.csgraph.maximum_flow", "the search for augmenting paths",
+              "each path depends on the capacities the paths before it left")
+    _ = held^
+    _ = net^  # copied through its addresses above
+
+
+# 30 min_weight_full_bipartite_matching (ints 0 dtype, 1 rows, 2 cols, 3 maximize; sink: row_ind, col_ind). The search is
+#    optimize.linear_sum_assignment's (optimize/lsa_body.mojo), an absent entry at an infinite cost.
+def _bipartite_matching(a: _IP, q: _IP) raises:
+    comptime who = "min_weight_full_bipartite_matching"
+    var nr = q[1]
+    var nc = q[2]
+    var words = _f32_rows(a[0], q[0], nr, nc) if not _sparse(q[0]) else _densify(a[0], q[0], nr, nc, who)
+    var sign = -1.0 if q[3] != 0 else 1.0
+    var cost = List[Float64](capacity=max(nr * nc, 1))
+    for t in range(nr * nc):  # one entry each, once per call
+        var w = words[t]
+        if w != w or w == Float32.MAX * Float32(2) or w == -Float32.MAX * Float32(2):
+            raise Error("ValueError: matrix contains invalid numeric entries")
+        cost.append(sign * Float64(w) if w != Float32(0) else inf[DType.float64]())
+    var rows = List[Int]()
+    var cols = List[Int]()
+    try:
+        lsa_min(Int(cost.unsafe_ptr()), nr, nc, False, rows, cols)
+    except problem:
+        if String(problem).endswith("infeasible"):
+            raise Error("ValueError: no full matching exists")
+        raise Error(String(problem))
+    _ = len(cost)  # read through its address by the search
+    var size = len(rows)
+    var row_ind = _bytes(size, 4)
+    var col_ind = _bytes(size, 4)
+    for k in range(size):  # the pairs
+        _I32P(unsafe_from_address=Int(row_ind.unsafe_ptr()))[k] = Int32(rows[k])
+        _I32P(unsafe_from_address=Int(col_ind.unsafe_ptr()))[k] = Int32(cols[k])
+    _keep(a, String("row_ind"), MEMBER_I32, 1, size, 0, row_ind^)
+    _keep(a, String("col_ind"), MEMBER_I32, 1, size, 0, col_ind^)
+    _host_ran(a, "sparse.csgraph.min_weight_full_bipartite_matching", "the search for augmenting paths",
+              "each path starts from the prices the last one left")
 
 
 # 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an
@@ -1562,6 +1804,18 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _radius_neighbors_graph_fn(a, q, ff)
         elif operation == GRAPH_FN_SORT_GRAPH:
             _sort_graph_by_row_values(a, q)
+        elif operation == GRAPH_FN_BELLMAN_FORD or operation == GRAPH_FN_JOHNSON:
+            _negative_paths(a, q, operation == GRAPH_FN_JOHNSON)
+        elif operation == GRAPH_FN_FLOYD_WARSHALL:
+            _floyd_warshall(a, q)
+        elif operation == GRAPH_FN_BREADTH_FIRST or operation == GRAPH_FN_DEPTH_FIRST:
+            _traversal(a, q, operation == GRAPH_FN_DEPTH_FIRST)
+        elif operation == GRAPH_FN_CUTHILL_MCKEE:
+            _reverse_cuthill_mckee(a, q)
+        elif operation == GRAPH_FN_MAXIMUM_FLOW:
+            _maximum_flow(a, q)
+        elif operation == GRAPH_FN_BIPARTITE_MATCHING:
+            _bipartite_matching(a, q)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above

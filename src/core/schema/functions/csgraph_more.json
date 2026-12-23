@@ -1,0 +1,199 @@
+{
+  "module": "sparse.csgraph",
+  "source": "lane w780 (2026-12-23): the other functions of SciPy 1.18.1's scipy.sparse.csgraph with SciPy's names, signatures and return forms: bellman_ford, floyd_warshall, johnson (_shortest_path.pyx), breadth_first_order, depth_first_order (_traversal.pyx), reverse_cuthill_mckee (_reordering.pyx), maximum_flow (_flow.pyx) and min_weight_full_bipartite_matching (_matching.pyx), on the graph function entry (x_neighbors/graph_fn_entry.mojo ops 23 .. 30) and its runs x_neighbors/csgraph_run.mojo and csgraph_more.mojo. Searched before adding: shortest_path and dijkstra (core/schema/functions/csgraph.json) ran Dijkstra's method alone; optimize.linear_sum_assignment is the dense form of the matching, whose body (optimize/lsa_body.mojo) the matching runs.",
+  "note": "Float32 throughout, integers exact. SciPy has shortest_path(method=) and the four methods' own functions: both names are SciPy's, one body each (AGENTS.md 'No duplicates').",
+  "functions": [
+    {
+      "name": "bellman_ford",
+      "doc": "Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "note": "lane w780: operation 23 (x_neighbors/csgraph_run.mojo csg_bellman_ford: a round lowers every node for every source at once from the round before)",
+      "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 23},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "aux_counts": [{"address": 7, "count": {"int": 6}}],
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
+        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances (inf when no path): (N, N), (len(indices), N), or (N,) for one int."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "floyd_warshall",
+      "doc": "Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].",
+      "note": "lane w780: operation 24 (x_neighbors/csgraph_more.mojo csg_floyd_warshall: per node k every cell (i, j) at once)",
+      "signature": ["csgraph", "directed", "return_predecessors", "unweighted", "overwrite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 24},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
+        {"name": "overwrite", "type": "truthy", "default": false, "pack": {"int": 9}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Accepted for SciPy's signature: the input is never changed."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The (N, N) distances (inf when no path)."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before j on the path from i (-9999 for i itself and an unreachable node)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "johnson",
+      "doc": "Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "note": "lane w780: operation 25 (x_neighbors/csgraph_run.mojo csg_shortest_path with CSG_NEGATIVE_JOHNSON)",
+      "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 25},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "aux_counts": [{"address": 7, "count": {"int": 6}}],
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges; data may be absent, every weight then 1), read as float32."}
+      ],
+      "params": [
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a negative edge is then a negative cycle)."},
+        {"name": "indices", "type": "union", "default": null, "pack": {"address": 7}, "forms": [{"accept": "none", "words": {"4": 0}}, {"accept": "int", "words": {"4": 2, "5": "value"}}, {"accept": "array", "words": {"4": 1}}], "kind_texts": ["", "TypeError: indices must be integers, got {repr}", "TypeError: indices must be integers, not bool", "TypeError: indices must be integers, got {repr}", "", "", "", "TypeError: indices must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "The source nodes: one int (a length-N result), a sequence (one row per node), or None for every node."},
+        {"name": "return_predecessors", "type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
+        {"name": "unweighted", "type": "truthy", "default": false, "pack": {"int": 8}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Count edges instead of summing weights."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "dist_matrix", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distances (inf when no path): (N, N), (len(indices), N), or (N,) for one int."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 7, "equals": 1}, "doc": "The node before each node on its path (-9999 for a source and an unreachable node)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "breadth_first_order",
+      "doc": "The nodes a breadth-first walk from i_start meets, in order, as scipy.sparse.csgraph.breadth_first_order: the start, then each met node's unmet neighbours in the order the graph stores them. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 2, 3] and the predecessors are [-9999, 0, 0, 1].",
+      "note": "lane w780: operation 26 (x_neighbors/csgraph_more.mojo csg_breadth_first: a queue on the CPU, whole levels on a GPU, the same order)",
+      "signature": ["csgraph", "i_start", "directed", "return_predecessors", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 26},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
+      ],
+      "params": [
+        {"name": "i_start", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: breadth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column)."},
+        {"name": "return_predecessors", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "node_array", "kind": "data", "entry": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "depth_first_order",
+      "doc": "The nodes a depth-first walk from i_start meets, in order, as scipy.sparse.csgraph.depth_first_order: always on to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the CPU, also in a GPU library, which says so in a warning: its next node depends on every node it has met. Example: from node 0 of [[0, 1, 2, 0], [0, 0, 0, 1], [2, 0, 0, 3], [0, 0, 0, 0]] the order is [0, 1, 3, 2] and the predecessors are [-9999, 0, 0, 1].",
+      "note": "lane w780: operation 27 (x_neighbors/csgraph_more.mojo csg_depth_first)",
+      "signature": ["csgraph", "i_start", "directed", "return_predecessors", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 27},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a CSR matrix (its stored entries are the edges)."}
+      ],
+      "params": [
+        {"name": "i_start", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: depth_first_order: i_start must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the walk starts from."},
+        {"name": "directed", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Follow csgraph[i, j] from i to j only; False: either way (a node's row first, then its column)."},
+        {"name": "return_predecessors", "type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Also return the predecessors."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
+      ],
+      "outputs": [
+        {"name": "node_array", "kind": "data", "entry": true, "dtype": "I32", "doc": "The nodes met, in order (as many as i_start reaches, itself included)."},
+        {"name": "predecessors", "kind": "data", "entry": true, "dtype": "I32", "when": {"int": 5, "equals": 1}, "doc": "The node each node was met from, (N,); -9999 for the start and a node not met."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "reverse_cuthill_mckee",
+      "doc": "The reverse Cuthill-McKee ordering of a graph, as scipy.sparse.csgraph.reverse_cuthill_mckee: a permutation that brings the entries of a sparse matrix close to its diagonal (graph[perm][:, perm] has a small bandwidth). From the node of lowest degree, each placed node's unplaced neighbours follow by degree; the order is then reversed. Equal degrees take the lower node. The ordering runs on the CPU, also in a GPU library, which says so in a warning: each place depends on every place before it. Example: for the path 0 - 2 - 1 the ordering is [1, 2, 0].",
+      "note": "lane w780: operation 28 (x_neighbors/csgraph_more.mojo csg_reverse_cuthill_mckee)",
+      "signature": ["graph", "symmetric_mode", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 28},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "graph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The square matrix: a dense array (its nonzeros) or a CSR matrix (its stored entries). The values are not read."}
+      ],
+      "params": [
+        {"name": "symmetric_mode", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matrix is symmetric in structure: its rows alone are read. False: the structure of graph + graph.T."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
+      ],
+      "outputs": [
+        {"name": "perm", "kind": "data", "entry": true, "dtype": "I32", "doc": "The permuted row and column numbers, (N,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "maximum_flow",
+      "doc": "The largest flow from one node to another, as scipy.sparse.csgraph.maximum_flow: csgraph[i, j] is the whole-number capacity of the edge i to j. The result's flow_value is the size of the flow and its flow a CSR matrix of int32 with the net flow of each edge (flow[j, i] = -flow[i, j]). Several flows can have the largest size; the method and the order of the nodes decide which is returned. A dense array is taken too. The search runs on the CPU, also in a GPU library, which says so in a warning: each path depends on the capacities the paths before it left. Example: maximum_flow([[0, 5, 0], [0, 0, 3], [0, 0, 0]], 0, 2).flow_value is 3.",
+      "note": "lane w780: operation 29 (x_neighbors/csgraph_more.mojo csg_maximum_flow: each method word its own search)",
+      "signature": ["csgraph", "source", "sink", "*", "method", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 29},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true, "result_object": true, "result_class": {"name": "MaximumFlowResult"},
+      "arrays": [
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
+      ],
+      "params": [
+        {"name": "source", "type": "number", "required": true, "default": null, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},
+        {"name": "sink", "type": "number", "required": true, "default": null, "pack": {"int": 4}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: sink must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow reaches."},
+        {"name": "method", "type": "enum", "default": "dinic", "pack": {"int": 5}, "spellings": {"dinic": 0, "edmonds_karp": 1}, "enum_text": "ValueError: {str} method is not supported yet.", "kind_texts": ["ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "ValueError: {str} method is not supported yet.", "", "ValueError: {str} method is not supported yet."], "stage": "fit_data", "value": "str", "doc": "'dinic' (Dinic: every shortest path of a level graph at once) or 'edmonds_karp' (Edmonds and Karp: one shortest path at a time)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
+      ],
+      "outputs": [
+        {"name": "flow_value", "kind": "data", "entry": true, "dtype": "I64", "doc": "The size of the flow."},
+        {"name": "flow", "kind": "data", "entry": true, "sparse": true, "dtype": "I32", "shape": "[n,n]", "doc": "The net flow of each edge, an N x N CSR matrix with an entry each way for every edge."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "simplex", "text": "ValueError: simplex method is not supported yet."}}
+    },
+    {
+      "name": "min_weight_full_bipartite_matching",
+      "doc": "The full matching of least total weight in a bipartite graph, as scipy.sparse.csgraph.min_weight_full_bipartite_matching: biadjacency[i, j] is the weight of the edge between row i and column j (a zero is no edge), and as many pairs as the smaller side has nodes are chosen. A graph without a full matching is refused with a ValueError. The search runs on the CPU, also in a GPU library, which says so in a warning, on a dense table of the weights (rows times columns numbers of memory). Example: min_weight_full_bipartite_matching([[0, 1, 1], [0, 2, 3]]) is ([0, 1], [2, 1]).",
+      "note": "lane w780: operation 30 (x_neighbors/graph_fn_entry.mojo _bipartite_matching over optimize/lsa_body.mojo lsa_min, the body of optimize.linear_sum_assignment)",
+      "signature": ["biadjacency", "maximize", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.graph.functions.v1", "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8, "operation": 30},
+      "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "entry_result": true,
+      "arrays": [
+        {"name": "biadjacency", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "densify"}, "doc": "The weights, rows by columns: a dense array or a CSR matrix, read as float32; a zero is no edge."}
+      ],
+      "params": [
+        {"name": "maximize", "type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The matching of greatest weight instead."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."}
+      ],
+      "outputs": [
+        {"name": "row_ind", "kind": "data", "entry": true, "dtype": "I32", "doc": "The matched rows, ascending."},
+        {"name": "col_ind", "kind": "data", "entry": true, "dtype": "I32", "doc": "The column of each matched row."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
