@@ -44,6 +44,7 @@ import check_tiers as CT  # noqa: E402  (the adapters)
 import check_versions as CV  # noqa: E402  (the version in Cargo's form: the crates step)
 import native_archive as NA  # noqa: E402  (the release manifest's name and its lines: the record step, the R channel)
 import r_package as RP  # noqa: E402  (has r/mojolearn changed since the last R publication: the readiness gate's row)
+import release_channels  # noqa: E402  (GitHub's free macOS runner labels: CPU_COLUMN_RUNNERS)
 import security_inbox  # noqa: E402
 import release_sbom  # noqa: E402
 import verdict_table as VT  # noqa: E402  (THE RELEASE GATE: the evidence table of exactly the commit; docs/tests/latest/)
@@ -172,9 +173,9 @@ TOOLBOX_RERUNS = 3
 CPU_COLUMN_WORKFLOW = "cpu-column.yml"
 CPU_COLUMN_INPUTS = ("column", "runner", "ref", "release", "tag", "wheel_name", "wheel_sha256", "token")
 #: (audit w525a) the runner labels the CPU columns may run on: GitHub's free STANDARD macOS labels only (Andrew,
-#: 2026-11-27: never a larger label, a self-hosted runner or a rented Mac; tools/ops/release_channels.py MACOS_RUNNERS,
-#: whose macos-26 runs a wheel tagged macosx_26_0 as 0.9.1's is; cpu-column.yml's guard job refuses any other)
-CPU_COLUMN_RUNNERS = ("macos-14", "macos-15", "macos-26")
+#: 2026-11-27: never a larger label, a self-hosted runner or a rented Mac), which are THE ONE LIST of
+#: tools/ops/release_channels.py MACOS_RUNNERS; cpu-column.yml's guard job refuses any other
+CPU_COLUMN_RUNNERS = tuple(release_channels.MACOS_RUNNERS.values())
 #: (lane w505) THE APPLE BUILD (tools/ops/apple_release_build.sh <commit> <out>, lane w504): started by build-macos in the
 #: background; its out directory holds status, builds.txt and macos-libs.txt
 APPLE_BUILD = "tools/ops/apple_release_build.sh"

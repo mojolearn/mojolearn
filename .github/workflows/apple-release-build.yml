@@ -17,9 +17,10 @@ name: Apple release build
 # split build (lane split-build: core/split_unit.mojo, capi/split/) lands; the build step then calls what
 # capi_build.sh calls for a split build (no change here beyond the build line).
 #
-# RUNNERS (Andrew, 2026-11-27): ONLY GitHub's free STANDARD macOS labels, macos-15 (default) or macos-14: arm64,
-# 3 cores, 7 GB, free for this public repository. The guard job refuses any other label: never a larger/xlarge label
-# (billed), never a self-hosted runner, never a rented Mac (AGENTS.md, HARD RULE on Apple machines).
+# RUNNERS (Andrew, 2026-11-27): ONLY GitHub's free STANDARD macOS labels, macos-15 (default) or macos-26
+# (tools/ops/release_channels.py MACOS_RUNNERS, the one list): arm64, 3 cores, 7 GB, free for this public repository.
+# The guard job refuses any other label: never a larger/xlarge label (billed), never a self-hosted runner, never a
+# rented Mac (AGENTS.md, HARD RULE on Apple machines).
 #
 # MANUAL ONLY (light-checks.yml refuses any other workflow with a push or schedule trigger). No agent dispatches it:
 # the release / candidate controller, or the orchestrator by hand:
@@ -36,7 +37,7 @@ on:
         required: false
         default: "identical,fast"
       runner:
-        description: "free standard macOS label: macos-15 or macos-14 (any other label is refused)"
+        description: "free standard macOS label: macos-15 or macos-26 (any other label is refused)"
         required: false
         default: "macos-15"
       token:
@@ -67,8 +68,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$IN_RUNNER" in
-            macos-15|macos-14) ;;
-            *) echo "::error::runner '$IN_RUNNER' refused: only the free standard labels macos-15 and macos-14 (Andrew, 2026-11-27)"; exit 1 ;;
+            macos-15|macos-26) ;;
+            *) echo "::error::runner '$IN_RUNNER' refused: only the free standard labels macos-15 and macos-26 (Andrew, 2026-11-27)"; exit 1 ;;
           esac
           [[ "$IN_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be 40 hex"; exit 1; }
           rows='{"key":"host-identical","target":"host","mode":"identical"}'
@@ -88,7 +89,7 @@ jobs:
   build:
     needs: guard
     name: build ${{ matrix.key }}
-    # a free standard label only, validated by the guard job (macos-15 / macos-14)
+    # a free standard label only, validated by the guard job (macos-15 / macos-26)
     runs-on: ${{ needs.guard.outputs.runner }}
     timeout-minutes: 340
     strategy:

@@ -12,10 +12,9 @@
 # library (MOJOLEARN_LIB_NAME=mojolearn_core, set by the column tool for --target host).
 #
 # RUNNERS (Andrew, 2026-11-27; AGENTS.md part 1, the Apple-machines rule): ONLY GitHub's free STANDARD macOS labels,
-# macos-14, macos-15 and macos-26 (tools/ops/release_channels.py MACOS_RUNNERS, the labels release-provenance.yml's
-# import jobs use; apple-release-build.yml builds on macos-15 or macos-14). The guard job, on Linux, refuses any other
-# label BEFORE a macOS job is asked for: never a larger/xlarge label (billed), never a self-hosted runner, never a
-# rented Mac.
+# macos-15 and macos-26 (tools/ops/release_channels.py MACOS_RUNNERS, the one list: tools/tests/test_release_channels.py
+# compares every workflow with it). The guard job, on Linux, refuses any other label BEFORE a macOS job is asked for:
+# never a larger/xlarge label (billed), never a self-hosted runner, never a rented Mac.
 #
 # AGAINST THE SAME REFERENCES. The references are compiled into the library from src/core/verify_references.json,
 # recorded from the x86-64 Linux CPU column (`cpu`, tools/ops/release_targets.py REFERENCE_COLUMN) only. This run
@@ -63,7 +62,7 @@ on:
         description: "the CPU column (tools/ops/release_targets.py CPU_COLUMNS, runs github): cpu-<arch>-<system>"
         required: true
       runner:
-        description: "free standard macOS label: macos-14, macos-15 or macos-26 (any other label is refused)"
+        description: "free standard macOS label: macos-15 or macos-26 (any other label is refused)"
         required: true
       ref:
         description: "the release's checks commit (40 hex): its column tool, verify tables and adapter run"
@@ -111,8 +110,8 @@ jobs:
         run: |
           set -euo pipefail
           case "$IN_RUNNER" in
-            macos-14|macos-15|macos-26) ;;
-            *) echo "::error::runner '$IN_RUNNER' refused: only GitHub's free standard macOS labels macos-14, macos-15 and macos-26"; exit 1 ;;
+            macos-15|macos-26) ;;
+            *) echo "::error::runner '$IN_RUNNER' refused: only GitHub's free standard macOS labels macos-15 and macos-26"; exit 1 ;;
           esac
           # the column's word names its machine (tools/ops/release_targets.py CPU_COLUMNS: cpu-<arch>-<system>); a macOS
           # label runs only a macOS column
