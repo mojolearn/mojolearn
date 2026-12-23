@@ -598,9 +598,6 @@ class GradcheckError(RuntimeError):
             self.mismatches = list(value.get("mismatches") or ())
 
 
-#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
-#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
-#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
 class CrossVendorMismatch(RuntimeError):
     """Two workers disagree, or the group is not a valid split of one step (the core's `CrossVendorMismatch`
     refusal; parity-par W-PAR4)."""
@@ -617,6 +614,9 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
         SciPy's LinAlgError, a ValueError there too, when NumPy is not installed."""
 
 
+#: lane parity: the core refusal words that name a class of this package (not a Python builtin), and the public
+#: modules each class is laid out in besides the package itself (python_capi/mojolearn_capi/__init__.py); the parity
+#: tool reads this table (tools/ops/python_adapter_parity.py `runtime_exception_modules`)
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
