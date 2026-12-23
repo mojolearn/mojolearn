@@ -1,0 +1,8 @@
+diff --git a/signal/fir_design.mojo b/signal/fir_design.mojo
+--- a/signal/fir_design.mojo
++++ b/signal/fir_design.mojo
+@@ -159,3 +159,3 @@
+             var s = a[i * n + j]
+-            for k in range(j):  # parallel: this task's row
++            for k in range(j - 1):  # SABOTAGE w778-firls-row-unreduced: a row below the pivot is not reduced by the column before it
+                 s -= m64(a[i * n + k], a[j * n + k])

@@ -843,8 +843,8 @@ def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
     """scipy.signal.decimate (lane w752b): word `_Q_DOWN` q, `_Q_N` n (its flag: given), `_Q_METHOD` ftype (0 iir, 1
     fir), `_Q_PADDED` zero_phase. 'iir' filters by the Chebyshev sections cheby1(8, 0.05, 0.8 / q), forward and backward
-    or once, then keeps every q-th sample; 'fir' makes only the samples kept, by firwin(20 q + 1, 1 / q). Every step is a
-    program of the column: the samples kept are upfirdn's of one tap."""
+    or once and answers every q-th sample, one program of the column; 'fir' makes only the samples kept, by
+    firwin(20 q + 1, 1 / q)."""
     var fname = String("decimate")
     var down = q[_Q_DOWN]
     if down < 1:
@@ -880,27 +880,21 @@ def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
     var design = iir_design(order, [0.8 / Float64(down)], 0.05, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)
     var sos = zpk2sos(design)
     var nsec = len(sos) // 6
-    var filtered = List[Float32](unsafe_uninit_length=max(sig.outer * sig.n * sig.inner, 1))
-    var at = Int(filtered.unsafe_ptr())
+    var y = _out(a, 0, sig.with_axis(n_out))
     if zero_phase:
         var edge = sig_pad_edge(PAD_ODD, False, 0, sig_sos_ntaps(sos, nsec), sig.n, fname)
         var zi = sosfilt_zi_design(sos, nsec)
-        var job = _filter_job(SIG_OP_SOSFILTFILT, sig, at, sig.n, nsec)
+        var job = _filter_job(SIG_OP_SOSFILTFILT, sig, y, n_out, nsec)
         job.words[12] = Int64(edge)
         job.words[13] = Int64(PAD_ODD)
+        job.words[23] = Int64(down)
         _set_tables(job, _f32(sos), List[Float32](), _f32(zi))
         _run(a, job)
     else:
-        var job = _filter_job(SIG_OP_SOS, sig, at, sig.n, nsec)
+        var job = _filter_job(SIG_OP_SOS, sig, y, n_out, nsec)
+        job.words[23] = Int64(down)
         _set_tables(job, _f32(sos), List[Float32](), List[Float32]())
         _run(a, job)
-    var kept = _Sig(at, sig.dims.copy(), sig.axis)
-    var job = _filter_job(SIG_OP_UPFIRDN, kept, _out(a, 0, sig.with_axis(n_out)), n_out, 1)
-    job.words[12] = Int64(1)
-    job.words[13] = Int64(down)
-    _set_tables(job, [Float32(1)], List[Float32](), List[Float32]())
-    _run(a, job)
-    _ = len(filtered)  # written and read by RUN
 
 
 # ---------------------------------------------------------------- the designs (SIG_OP_DESIGN programs on the column)

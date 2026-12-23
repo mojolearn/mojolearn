@@ -8,7 +8,7 @@ work that grows with the square of the taps is split over the cores.
 
 FIRWIN2 sums its inverse transform term by term, tap by tap (the FFT family's is float32); the angles are its twiddle rule
 in float64 (x_fft/fft_plan.mojo `fft_cos_sin64`).
-FIRLS solves its normal equations by Cholesky (signal/csp.mojo `_chol64`). Bands that leave the taps undetermined are
+FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). Bands that leave the taps undetermined are
 refused; SciPy answers one of the many solutions there.
 REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
 0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
@@ -21,11 +21,8 @@ these up to the rounding of the last solve (a few units of float64's precision t
 
 No state."""
 from std.math import ceil
-from core.d64_words import dv, dw
 from core.host_parallel import host_parallelize
-from signal.csp import _chol64
-from signal.design import words_dw
-from signal.sig_math import PI64, cospi64, m64, sinpi64
+from signal.sig_math import PI64, cospi64, m64, sinpi64, sqrt64
 from x_fft.fft_plan import fft_cos_sin64
 
 comptime REMEZ_BANDPASS = 1
@@ -144,6 +141,30 @@ def _sinc(x: Float64) -> Float64:
     return Float64(1.0) if x == 0.0 else sinpi64(x) / m64(PI64, x)
 
 
+def _cholesky(mut a: List[Float64], n: Int) -> Bool:
+    """The Cholesky factor of the symmetric n x n matrix whose lower triangle is in `a`, in its place: column by column,
+    a column's rows split over the cores (its cost, 2 j (n - j) operations, decides whether they are), every sum
+    ascending, so no word depends on the split. False: the matrix is not positive definite."""
+    for j in range(n):  # serial by nature: the columns
+        var d = a[j * n + j]
+        for k in range(j):  # small-loop(the pivot's row)
+            d -= m64(a[j * n + k], a[j * n + k])
+        if not (d > 0.0):
+            return False
+        var pivot = sqrt64(d)
+        a[j * n + j] = pivot
+
+        def below(t: Int) {mut a, imm n, imm j, imm pivot}:
+            var i = j + 1 + t
+            var s = a[i * n + j]
+            for k in range(j):  # parallel: this task's row
+                s -= m64(a[i * n + k], a[j * n + k])
+            a[i * n + j] = s / pivot
+
+        host_parallelize(below, n - j - 1, 2 * j * (n - j))
+    return True
+
+
 def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float64], weight_in: List[Float64],
                       nyq: Float64) raises -> List[Float64]:
     """firls; weight_in empty: one for every band."""
@@ -207,25 +228,26 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
 
     host_parallelize(moments, numtaps, numtaps * pairs * 160)
     # the normal equations: Toeplitz plus Hankel
-    var words = List[UInt64](length=2 * order * order, fill=0)
-    for i in range(order):  # small-loop(the unknowns)
-        for j in range(order):  # small-loop(the unknowns)
-            words[i * order + j] = dw(q[abs(i - j)] + q[i + j])
-    var failed = _chol64(words_dw(words), 0, order * order, order)
-    if failed != 0:
+    var l = List[Float64](length=order * order, fill=Float64(0))
+
+    def equation(i: Int) {mut l, imm q, imm order}:
+        for j in range(i + 1):  # parallel: this task's equation, its lower triangle
+            l[i * order + j] = q[i - j] + q[i + j]
+
+    host_parallelize(equation, order, order * order)
+    if not _cholesky(l, order):
         raise Error("LinAlgError: mojolearn.signal.firls: the bands and weights do not determine " + String(numtaps)
             + " taps; use fewer taps or wider bands")
-    var l = order * order
     for i in range(order):  # small-loop(the forward substitution)
         var s = b[i]
         for k in range(i):  # small-loop(the unknowns before it)
-            s -= m64(dv(words[l + i * order + k]), b[k])
-        b[i] = s / dv(words[l + i * order + i])
+            s -= m64(l[i * order + k], b[k])
+        b[i] = s / l[i * order + i]
     for i in range(order - 1, -1, -1):  # small-loop(the backward substitution)
         var s = b[i]
         for k in range(i + 1, order):  # small-loop(the unknowns after it)
-            s -= m64(dv(words[l + k * order + i]), b[k])
-        b[i] = s / dv(words[l + i * order + i])
+            s -= m64(l[k * order + i], b[k])
+        b[i] = s / l[i * order + i]
     var taps = List[Float64](length=numtaps, fill=Float64(0))
     taps[m] = 2.0 * b[0]
     for i in range(1, order):  # small-loop(the taps)

@@ -18,7 +18,7 @@ from signal.sig_body import (
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
     welch_stat_point, welch_seg_point, welch_power_point, gust_line, csd_src_line, welch_median_point,
     idwt_point_periodic, wave_more,
-    csd_median_point,
+    csd_median_point, every_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -100,6 +100,12 @@ def _run_host(p: SigProgram) raises:
     var nc = p.nc
     var x = _ptr(p.x)
     var y = _ptr(p.y)
+    var every = p.every()
+    var whole = List[Float32]()
+    if every > 1:
+        # lane w778 (decimate): the filtered lines whole, the samples kept after the pass
+        whole = List[Float32](unsafe_uninit_length=lines * n)
+        y = whole.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     # an absent operand reads a one-word placeholder the bodies never index (their has_* flag is False)
     var spare = List[Float32](length=1, fill=Float32(0))
     var none_ptr: SigPtr = spare.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -214,6 +220,16 @@ def _run_host(p: SigProgram) raises:
         host_parallelize(line_task, line_tasks)
         _ = len(state)  # read by the tasks above
         _ = len(work)
+        if every > 1:
+            var kept = _ptr(p.y)
+            var total = lines * n_out
+
+            def keep_task(c: Int) {imm y, imm kept, imm n, imm n_out, imm inner, imm every, imm total}:
+                for e in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+                    every_point(y, kept, e, n, n_out, inner, every)
+
+            host_parallelize(keep_task, _chunks(total, SIG_HOST_CHUNK))
+    _ = len(whole)
     _ = len(spare)
 
 

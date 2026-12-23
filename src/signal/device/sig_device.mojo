@@ -41,7 +41,7 @@ from signal.sig_body import (
     fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point, welch_stat_point,
     welch_seg_point, welch_power_point, stft_out_point, csd_point, istft_point, dwt_point, idwt_point, cwt_point,
     cusum_line, PAD_NONE, SIG_DETREND_NONE, gust_line, csd_src_line, welch_median_point, csd_median_point,
-    idwt_point_periodic, wave_more,
+    idwt_point_periodic, wave_more, every_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -253,6 +253,21 @@ def sig_sosfiltfilt_kernel(
     if line >= Int(lines):
         return
     sosfiltfilt_line(x, y, sos, Int(nsec), zic, work, st, line, Int(n), Int(inner), Int(edge), Int(padtype))
+
+
+def sig_every_kernel(
+    full: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    total: Int32,
+    n: Int32,
+    n_out: Int32,
+    inner: Int32,
+    every: Int32,
+):
+    """Output word e = line x n_out + k: the filtered line's sample k x every (`every_point`)."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e < Int(total):
+        every_point(full, y, e, Int(n), Int(n_out), Int(inner), Int(every))
 
 
 def sig_wstat_kernel[PAD: Bool](
@@ -744,7 +759,8 @@ def sig_run_device(p: SigProgram) raises:
     var zic = _up(ctx, p.c, per_line if p.c != 0 else 0)
     var zi = _up(ctx, p.zi, lines * per_line if p.zi != 0 else 0)
     var out_words = lines * p.n_out
-    var y = ctx.enqueue_create_buffer[DType.float32](out_words)
+    var every = p.every()
+    var y = ctx.enqueue_create_buffer[DType.float32](lines * p.n if every > 1 else out_words)
     var zf_words = lines * per_line if p.zf != 0 else 0
     var zf = ctx.enqueue_create_buffer[DType.float32](max(zf_words, 1))
     var has_zi = Int32(1 if p.zi != 0 else 0)
@@ -797,7 +813,17 @@ def sig_run_device(p: SigProgram) raises:
             Int32(lines), Int32(p.nc), Int32(p.n), Int32(p.inner), Int32(p.p0), Int32(p.p1),
             grid_dim=(_grid(lines), 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
-    transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
+    if every > 1:
+        # lane w778 (decimate): only the samples kept come down
+        var kept = ctx.enqueue_create_buffer[DType.float32](out_words)
+        ctx.enqueue_function[sig_every_kernel](
+            y.unsafe_ptr(), kept.unsafe_ptr(), Int32(out_words), Int32(p.n), Int32(p.n_out), Int32(p.inner),
+            Int32(every), grid_dim=(_grid(out_words), 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        transfer_download_f32_into[_SIG_POOL](ctx, kept, out_words, f32_ptr(p.y))  # waits inside
+        _ = kept^
+    else:
+        transfer_download_f32_into[_SIG_POOL](ctx, y, out_words, f32_ptr(p.y))  # waits inside
     if zf_words > 0:
         transfer_download_f32_into[_SIG_POOL](ctx, zf, zf_words, f32_ptr(p.zf))
     # every operand and workspace was read by the launches above, drained by the downloads' waits

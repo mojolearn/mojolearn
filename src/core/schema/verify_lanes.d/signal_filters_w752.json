@@ -1,5 +1,12 @@
 {"source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): the verify tests of the paths scipy.signal's filter designs and forms take beyond each function's own test (its first conformance case, capi/tests/function_conformance_w752_filters.json): the other Bessel norms, analog sections, the passband designs, the odd symmetry, complex poles. Each is one call, judged against the answer worked by hand (expect_source says how) and digested.",
  "lanes": [
+  {"lane": "identity.fn-signal-firls-constant", "old_case": "lane w778: firls of four unknowns whose equations are full", "profile": "identity",
+   "note": "signal.firls(7, [0, 0.5], [1, 1]): the taps nearest to 1 on the half band. The normal equations of four cosines on half the axis have no zero, so the Cholesky factor's every row counts",
+   "function": "signal.firls",
+   "values": [{"key": "numtaps", "kind": "int", "integer": 7}, {"key": "bands", "kind": "numbers", "tuple": [0.0, 0.5]}, {"key": "desired", "kind": "numbers", "tuple": [1.0, 1.0]}],
+   "arrays": [],
+   "expect": [{"name": "taps", "values": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], "tolerance": 1e-9, "dtype": "F64", "shape": [7]}],
+   "expect_source": "worked by hand: the single tap 1 has the response 1 everywhere, so its error is 0 and no other choice does as well"},
   {"lane": "identity.fn-signal-bessel-magnitude", "old_case": "lane w752: a Bessel filter with norm='mag'", "profile": "identity",
    "note": "signal.bessel(2, 1.0, analog=True, norm='mag')",
    "function": "signal.bessel",

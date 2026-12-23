@@ -25,6 +25,8 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
   17 onesided     welch: 1 for the one-sided spectrum of a real signal, 0 for the two-sided one
   18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
   19..23 w19..w23  operation words (below), Int64 or the bits of a float
+SOS, SOSFILTFILT: w23 (lane w778) = keep every w23-th sample of the filtered line (decimate; 0 or 1: all of them), n_out
+  their count.
 WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 = step (nperseg - noverlap),
 p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept; (lane w678)
 w19 = the average (SIG_AVG_MEAN, SIG_AVG_MEDIAN), w20 = the float32 bits of the median's bias (SIG_AVG_MEDIAN only;
@@ -189,6 +191,12 @@ struct SigProgram(Movable):
     def lines(self) -> Int:
         return self.outer * self.inner
 
+    def every(self) -> Int:
+        """The sos forms: which samples of the filtered line are answered, every `every()`-th (word 23; 1: all)."""
+        if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
+            return max(self.w23, 1)
+        return 1
+
     def states(self) -> Int:
         """State words per line (the ba forms: nc - 1; the sos forms: nc sections x 2)."""
         if self.op == SIG_OP_SOS or self.op == SIG_OP_SOSFILTFILT:
@@ -288,8 +296,10 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
         raise Error("RuntimeError: x_signal: a transfer-function program without its denominator")
     if (p.op == SIG_OP_FILTFILT or p.op == SIG_OP_SOSFILTFILT) and (
             (p.c == 0 and (p.op == SIG_OP_SOSFILTFILT or p.p2 == 0)) or p.p0 < 0 or p.p1 < PAD_NONE
-            or p.p1 > PAD_CONSTANT or p.n_out != p.n):
+            or p.p1 > PAD_CONSTANT or (p.op == SIG_OP_FILTFILT and p.n_out != p.n)):
         raise Error("RuntimeError: x_signal: filtfilt program outside its shapes")
+    if (p.op == SIG_OP_SOS or p.op == SIG_OP_SOSFILTFILT) and p.n_out != (p.n + p.every() - 1) // p.every():
+        raise Error("RuntimeError: x_signal: sections program outside its shapes")
     if p.op == SIG_OP_FILTFILT and p.p2 != 0:
         if p.w22 == 0 or p.w21 < 1 or p.w21 > p.n:
             raise Error("RuntimeError: x_signal: filtfilt (gust) program outside its shapes")
