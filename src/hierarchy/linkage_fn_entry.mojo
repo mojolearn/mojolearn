@@ -31,10 +31,12 @@ answers float64 (every float32 value is exact in float64). State: none.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_dtypes import MEMBER_F64, MEMBER_I32
+from core.member_dtypes import MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.hostptr import read_f32
 from core.result_store import ResultArray, result_mint
+from core.result_words import result_words
+from core.fn_entry_kit import fn_numbers
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
 from x_cluster.device_ops import DeviceOps
@@ -65,51 +67,16 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _f64_matrix(var name: String, words: List[Float64], rows: Int, cols: Int) -> ResultArray:
-    """Float64 words (rows x cols, or a vector when cols is 0) as a RESULT field, one copy."""
-    var count = rows * max(cols, 1)
-    var bytes = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
-    var dst = _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for k in range(count):  # small-loop(one answer's words, one copy per call)
-        dst[k] = words[k]
-    if cols == 0:
-        return ResultArray(name^, MEMBER_F64, 1, rows, 0, bytes^)
-    return ResultArray(name^, MEMBER_F64, 2, rows, cols, bytes^)
-
-
 def _f32_widened(var name: String, words: List[Float32], rows: Int, cols: Int) -> ResultArray:
     """Float32 words widened to float64 (exact) as a RESULT field, one copy: SciPy answers float64."""
     var count = rows * max(cols, 1)
     var bytes = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
-    var dst = _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+    var dst = bytes.unsafe_ptr().bitcast[Float64]()
     for k in range(count):  # small-loop(one answer's words, one widening copy per call)
         dst[k] = Float64(words[k])
     if cols == 0:
         return ResultArray(name^, MEMBER_F64, 1, rows, 0, bytes^)
     return ResultArray(name^, MEMBER_F64, 2, rows, cols, bytes^)
-
-
-def _i32_vector(var name: String, words: List[Int32], count: Int) -> ResultArray:
-    var bytes = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for k in range(count):  # small-loop(one answer's words, one copy per call)
-        dst[k] = words[k]
-    return ResultArray(name^, MEMBER_I32, 1, count, 0, bytes^)
-
-
-def _f64_scalar(var name: String, value: Float64) -> ResultArray:
-    var bytes = List[UInt8](length=8, fill=UInt8(0))
-    _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
-    return ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^)
-
-
-def _f64_words(address: Int, count: Int) -> List[Float64]:
-    """`count` float64 words of the request."""
-    var src = _F64P(unsafe_from_address=address)
-    var words = List[Float64](capacity=max(count, 1))
-    for k in range(count):  # small-loop(one copy per call)
-        words.append(src[k])
-    return words^
 
 
 def _admitted(z: List[Float64], m: Int) raises -> LinkageTree:
@@ -124,7 +91,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, m: Int, mut fields: List[ResultArray]
 ) raises:
     """Operation 5: a copy of Z, the children of some merges exchanged."""
-    var z = _f64_words(a[0], 4 * m)
+    var z = fn_numbers(a[0], 4 * m)
     _ = _admitted(z, m)
     var n = m + 1
     var condensed = q[3] == 1
@@ -139,14 +106,14 @@ def _optimal_leaf_ordering[O: ClusterOps](
             raise Error("ValueError: mojolearn optimal_leaf_ordering: y has " + String(q[1]) + " observations and the "
                         + "linkage matrix Z " + String(n))
         optimal_turned(ops, z, observed_distances(y, n, q[2], q[4]), n)
-    fields.append(_f64_matrix(String("Z_ordered"), z, m, 4))
+    fields.append(result_words(String("Z_ordered"), z, 2, 4))
 
 
 def _cut_tree[O: ClusterOps](
     mut ops: O, a: _IntP, q: _IntP, f: _F64P, m: Int, mut fields: List[ResultArray]
 ) raises:
     """Operation 6: one column per cut, the cluster number of each observation."""
-    var z = _f64_words(a[0], 4 * m)
+    var z = fn_numbers(a[0], 4 * m)
     var tree = _admitted(z, m)
     var n = m + 1
     var by_count = fn_word_int(q, 1)
@@ -164,9 +131,9 @@ def _cut_tree[O: ClusterOps](
     else:
         var given = List[Float64]()
         if by_count == 1:
-            given = _f64_words(a[1], q[3])
+            given = fn_numbers(a[1], q[3])
         elif by_height == 1:
-            given = _f64_words(a[2], q[6])
+            given = fn_numbers(a[2], q[6])
         elif by_count != 0:
             given.append(f[1])
         else:
@@ -191,7 +158,7 @@ def _cut_tree[O: ClusterOps](
     var rows = cut_tree_run(ops, tree, order, applied)
     var cuts = len(applied)
     var bytes = List[UInt8](unsafe_uninit_length=max(n * cuts * 8, 8))
-    var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+    var dst = bytes.unsafe_ptr().bitcast[Int64]()
     for c in range(cuts):  # small-loop(the answer's words turned to one row per observation, once per call)
         for i in range(n):
             dst[i * cuts + c] = Int64(rows[c * n + i])
@@ -208,7 +175,7 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var y = read_f32(a[0], count)
         var z = linkage_run(ops, y, rows, cols, condensed, q[3], q[4], q[5] != 0)
         _ = y^
-        fields.append(_f64_matrix(String("Z"), z, len(z) // 4, 4))
+        fields.append(result_words(String("Z"), z, 2, 4))
         return
     var m = q[0]
     if q[5] != 4:
@@ -227,16 +194,17 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var r = read_f32(a[1], 4 * m) if a[1] != 0 else List[Float32]()
         var monocrit = read_f32(a[2], m) if a[2] != 0 else List[Float32]()
         var labels = fcluster_run(ops, tree, f[0], q[3], q[2], r, monocrit)
-        fields.append(_i32_vector(String("T"), labels, n))
+        fields.append(result_words(String("T"), labels))
     elif operation == HIERARCHY_FN_COPHENET:
         var has_y = a[3] != 0
         var y = read_f32(a[3], q[4]) if has_y else List[Float32]()
         var answer = cophenet_run(ops, tree, y, has_y)
         if answer.has_c:
-            fields.append(_f64_scalar(String("c"), answer.c))
+            var c: List[Float64] = [answer.c]
+            fields.append(result_words(String("c"), c, 0))
         fields.append(_f32_widened(String("d"), answer.d, len(answer.d), 0))
     elif operation == HIERARCHY_FN_LEAVES_LIST:
-        fields.append(_i32_vector(String("leaves"), leaves_list_run(ops, tree), n))
+        fields.append(result_words(String("leaves"), leaves_list_run(ops, tree)))
     elif operation == HIERARCHY_FN_INCONSISTENT:
         fields.append(_f32_widened(String("R"), inconsistent_run(ops, tree, q[2]), m, 4))
     else:

@@ -18,8 +18,8 @@
     "arrays": {
       "u": {"role": "x", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: Input vector should be 1-D.", "doc": "The first vector."},
       "v": {"role": "y", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: Input vector should be 1-D.", "doc": "The second vector, of the same length."},
-      "p": {"role": "x", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[d]", "pack": {"address": 0}, "dtype_pack": {"int": 19}, "shape_text": "ValueError: mojolearn jensenshannon: p must be 1-D (cdist(metric='jensenshannon') takes many vectors)", "doc": "The first probability vector (brought to sum 1)."},
-      "q": {"role": "y", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[e]", "pack": {"address": 1}, "dtype_pack": {"int": 32}, "shape_text": "ValueError: mojolearn jensenshannon: q must be 1-D (cdist(metric='jensenshannon') takes many vectors)", "doc": "The second probability vector (brought to sum 1), of the same length."},
+      "p": {"role": "x", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 19}, "doc": "The first probability vector, or an array of them along `axis` (each brought to sum 1)."},
+      "q": {"role": "y", "dtypes": ["F32", "BOOL"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "F16"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 23}, "extents_pack": {"int": 24}, "dtype_pack": {"int": 32}, "doc": "The second probability vectors, of the same length along `axis`; the other axes of p and q broadcast."},
       "w": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: Input vector should be 1-D.", "mismatch_text": "ValueError: Weights must have same size as input vector. {got} vs. {expected}", "doc": "The non-negative weight of each element; None: 1 each."},
       "V": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d]", "pack": {"address": 3}, "shape_text": "ValueError: Input vector should be 1-D.", "mismatch_text": "TypeError: V must be a 1-D array of the same dimension as u and v.", "doc": "The variance of each element."},
       "VI": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[d,d]", "pack": {"address": 4}, "mismatch_text": "ValueError: VI must be an n by n array for n features, got {got}, expected {expected}", "doc": "The inverse of the covariance matrix."}
@@ -29,8 +29,8 @@
       "order": {"type": "number", "default": 2, "pack": {"float": 0}, "none_flag_word": 20, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance.minkowski: p must be a number, got {repr}", "TypeError: mojolearn.spatial.distance.minkowski: p must be a number, got {repr}", ""], "stage": "construct", "value": "float", "doc": "The order of the norm (above 0; inf: the largest difference)."},
       "centered": {"type": "truthy", "default": true, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Take the means off first; False: the cosine distance."},
       "base": {"type": "number", "default": null, "none": 0, "none_flag_word": 21, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.distance.jensenshannon: base must be a number, got {repr}", "TypeError: mojolearn.spatial.distance.jensenshannon: base must be a number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The base of the logarithm, above 1; None: e."},
-      "axis": {"type": "number", "default": 0, "truncate": true, "pack": {"int": 7}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.spatial.distance.jensenshannon: axis must be an integer, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The vectors' one axis, 0 or -1."},
-      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Return an array of one value instead of a number."}
+      "axis": {"type": "number", "default": 0, "truncate": true, "pack": {"int": 7}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.spatial.distance.jensenshannon: axis must be an integer, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The axis the vectors run along; a negative one counts from the end (arrays of two different ranks need a negative one)."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "Keep `axis` in the answer's shape, with one value along it."}
     }
   },
   "functions": [
@@ -83,9 +83,12 @@
     },
     {
       "name": "jensenshannon",
-      "doc": "The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.",
-      "signature": ["p", "q", "base", "*", "axis", "keepdims", "device"], "fixed": [{"int": 4, "value": 9}],
-      "arrays": ["p", "q"], "params": ["base", "axis", "keepdims", "device"]
+      "doc": "The Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two arrays, the distance of each pair of vectors along `axis` (scipy.spatial.distance.jensenshannon). Example: jensenshannon([1, 0], [0, 1], 2.0) is 1.",
+      "signature": ["p", "q", "base", "*", "axis", "keepdims", "device"], "fixed": [{"int": 4, "value": 9}], "dims": {},
+      "arrays": ["p", "q"], "params": ["base", "axis", "keepdims", "device"],
+      "outputs": [
+        {"name": "distance", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The distance, a number for two vectors, else an array of the other axes' shape (float32)."}
+      ]
     },
     {
       "name": "seuclidean",

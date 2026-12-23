@@ -21,7 +21,6 @@ CARE: once per call: the arrays read once, one run on the column, the answer min
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.fn_words import fn_given, fn_word_int
@@ -29,6 +28,8 @@ from core.hostptr import read_f32
 from core.host_finite_scan import host_all_finite_list
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
+from core.result_words import result_words
+from core.fn_entry_kit import fn_numbers
 from x_cluster.ops import ClusterOps
 from x_cluster.host.host_ops import HostOps
 from x_cluster.device_ops import DeviceOps
@@ -55,29 +56,6 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def _f32_field(var name: String, words: List[Float32], rank: Int, rows: Int, cols: Int) -> ResultArray:
-    var count = rows * (cols if rank == 2 else 1)
-    var bytes = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
-    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for t in range(count):  # small-loop(one answer's words, one copy per call)
-        dst[t] = words[t]
-    return ResultArray(name^, MEMBER_F32, rank, rows, cols if rank == 2 else 0, bytes^)
-
-
-def _i32_field(var name: String, words: List[Int32]) -> ResultArray:
-    var bytes = List[UInt8](unsafe_uninit_length=max(len(words) * 4, 8))
-    var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for t in range(len(words)):  # small-loop(one answer's words, one copy per call)
-        dst[t] = words[t]
-    return ResultArray(name^, MEMBER_I32, 1, len(words), 0, bytes^)
-
-
-def _f64_scalar(var name: String, value: Float64) -> ResultArray:
-    var bytes = List[UInt8](length=8, fill=UInt8(0))
-    _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
-    return ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^)
-
-
 def _finite(words: List[Float32], q: _IntP) raises:
     """NumPy's asarray_chkfinite, when the caller left check_finite on."""
     if q[3] != 0 and not host_all_finite_list(words):
@@ -86,11 +64,10 @@ def _finite(words: List[Float32], q: _IntP) raises:
 
 def _given_codes(a: _IntP, q: _IntP) raises -> List[Float32]:
     """The codes given as k_or_guess (kmeans) or k (kmeans2), row by row."""
-    var count = q[8]
-    var src = _F64P(unsafe_from_address=a[2])
-    var codes = List[Float32](capacity=max(count, 1))
-    for t in range(count):  # small-loop(k x d words, once per call)
-        codes.append(Float32(src[t]))
+    var given = fn_numbers(a[2], q[8])
+    var codes = List[Float32](capacity=max(len(given), 1))
+    for t in range(len(given)):  # small-loop(k x d words, once per call)
+        codes.append(Float32(given[t]))
     return codes^
 
 
@@ -130,8 +107,9 @@ def _kmeans[O: ClusterOps](
         if k > n:
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
     var got = vq_kmeans_run(ops, x, n, d, guess, k, starts, f[1], _seed(q))
-    fields.append(_f32_field(String("codebook"), got.book, q[2], got.k, d))
-    fields.append(_f64_scalar(String("distortion"), got.distortion))
+    fields.append(result_words(String("codebook"), got.book, q[2], d))
+    var left: List[Float64] = [got.distortion]
+    fields.append(result_words(String("distortion"), left, 0))
 
 
 def _kmeans2[O: ClusterOps](
@@ -173,8 +151,8 @@ def _kmeans2[O: ClusterOps](
             raise Error("ValueError: Cannot take a larger sample than population when 'replace=False'")
     var got = vq_kmeans2_run(ops, x, n, d, guess, k, steps, minit, _seed(q), q[13] != 0,
                              String("RuntimeError: ") + VQ_MISSING_TEXT)
-    fields.append(_f32_field(String("centroid"), got.book, q[2], k, d))
-    fields.append(_i32_field(String("label"), got.label))
+    fields.append(result_words(String("centroid"), got.book, q[2], d))
+    fields.append(result_words(String("label"), got.label))
     if got.missing > 0:
         notices.append(String(VQ_MISSING_TEXT))
         categories.append(MEMBER_NOTICE_CATEGORY_USER)
@@ -191,7 +169,7 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
     _finite(x, q)
     if operation == VQ_FN_WHITEN:
         var flat = False
-        fields.append(_f32_field(String("result"), whiten_run(ops, x, n, d, flat), q[2], n, d))
+        fields.append(result_words(String("result"), whiten_run(ops, x, n, d, flat), q[2], d))
         if flat and q[3] != 0:
             var texts: List[String] = [String(VQ_FLAT_TEXT)]
             var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_RUNTIME]
@@ -207,8 +185,8 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var book = read_f32(a[1], k * d)
         _finite(book, q)
         var got = vq_run(ops, x, n, d, book, k)
-        fields.append(_i32_field(String("code"), got.code))
-        fields.append(_f32_field(String("dist"), got.dist, 1, n, 0))
+        fields.append(result_words(String("code"), got.code))
+        fields.append(result_words(String("dist"), got.dist))
     elif operation == VQ_FN_KMEANS:
         _kmeans(ops, a, q, f, x, n, d, fields)
     else:
