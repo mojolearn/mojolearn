@@ -1,0 +1,6 @@
+{
+  "module": "stats.loglaplace", "template": "stats_fit",
+  "row": {"name": "loglaplace", "title": "log-Laplace", "code": 41, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "it must be given, since with the location free the answer depends on where a search starts", "without_scale": "None estimates it", "moments": "it is refused here, since the moments are not closed in c",
+    "estimate": "scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale)"},
+  "functions": [{"name": "fit", "example": "stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0)."}, {"name": "nnlf"}]
+}

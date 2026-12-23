@@ -99,7 +99,9 @@ FILE_KEYS = {"module", "functions", "source", "note",
              # calls (no entry, no body of its own: `frozen_problems`)
              "frozen",
              # lane w705b: what the file's functions have in common, written out by tools/ops/function_schema_file.py
-             "shared"}
+             "shared",
+             # lane w745: the file is a row of core/schema/function_templates/<template>.json (the same module)
+             "template", "row"}
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -507,7 +509,8 @@ FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_
 COMMAND_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
-CASE_FILE_KEYS = {"cases", "source", "note"}
+#: (lane w745: "distributions", rows tools/ops/function_schema_file.py `expand_cases` writes out into cases)
+CASE_FILE_KEYS = {"cases", "source", "note", "distributions"}
 #: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
 #: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
@@ -3765,6 +3768,10 @@ def load_cases(gen, functions):
         where = "capi/tests/" + path.name
         if doc is None or not gen._keys(doc, CASE_FILE_KEYS, where):
             continue
+        wrong = []
+        doc = function_schema_file.expand_cases(doc, wrong)
+        for text in wrong:
+            gen.problem(where, text)
         if not isinstance(doc.get("cases"), list):
             gen.problem(where, "cases is a list")
             continue

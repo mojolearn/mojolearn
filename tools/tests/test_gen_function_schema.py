@@ -319,6 +319,84 @@ def test_a_files_shared_words_are_written_into_its_functions():
             fsf.expand(bad)
 
 
+def test_a_row_of_a_template_is_written_out_whole():
+    """lane w745 (tools/ops/function_schema_file.py): a file with "template" and "row" has the template's functions with
+    the row's words, its operation (base + stride * code + operation) and its shapes' request words; a word the row does
+    not state and a function the template does not have are refused."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    shapes = [{"name": "dfn", "doc": "n"}, {"name": "dfd", "doc": "d"}, {"name": "nc", "doc": "c"}]
+    row = {"name": "ncf", "title": "noncentral F", "code": 32, "shapes": shapes, "law": "L", "density": "D",
+           "domain": "bad"}
+    doc = {"module": "stats.ncf", "template": "stats_continuous", "row": row,
+           "functions": [{"name": "cdf", "example": "E."}, {"name": "rvs"}]}
+    out = fsf.expand(doc)
+    assert "template" not in out and "row" not in out and "row" in doc
+    cdf, rvs = out["functions"]
+    assert cdf["entry"]["operation"] == 136 + 8 * 32 and rvs["entry"]["operation"] == 208 + 16 * 32 + 10
+    assert cdf["signature"] == ["x", "dfn", "dfd", "nc", "loc", "scale", "*", "device"]
+    assert [a["name"] for a in cdf["arrays"]] == ["x", "dfn", "dfd", "nc", "loc", "scale"]
+    assert [a["pack"]["address"] for a in cdf["arrays"]] == [0, 1, 2, 5, 3, 4]
+    assert cdf["doc"].endswith(" Example: E.") and "<<" not in json.dumps(out)
+    assert out["frozen"]["holds"] == ["dfn", "dfd", "nc", "loc", "scale", "device"]
+    held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
+                       "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": shapes[:1], "estimate": "e",
+                               "without_loc": "w", "without_scale": "v", "moments": "m"}})["functions"][0]
+    assert held["signature"] == ["data", "*", "f0", "floc", "fscale", "method", "device"]
+    assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
+    # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a refused
+    # fit states why it has no verify lane
+    rows = sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))
+    assert len(rows) == 42
+    codes, refused = set(), 0
+    for path in rows:
+        whole = fsf.expand(json.loads(path.read_text(encoding="utf-8")))
+        fit, nnlf = whole["functions"]
+        assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
+        assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 64, path.name
+        codes.add(fit["entry"]["operation"])
+        refused += "verify_none" in fit["conformance"]
+        assert "verify_none" not in nnlf["conformance"], path.name
+    assert codes == set(range(6)) | set(range(13, 49)) and refused == 13
+    for bad, want in ((dict(doc, functions=[{"name": "fit"}]), "not one of the template"),
+                      (dict(doc, row={k: v for k, v in row.items() if k != "law"}), "<<law>>"),
+                      (dict(doc, template="none_such"), "template names a file")):
+        with pytest.raises(ValueError, match=want):
+            fsf.expand(bad)
+
+
+def test_the_distributions_of_a_case_file_are_written_out_into_cases():
+    """lane w745: each row of a method is one case at the entry's parameters, with its own derivation where it states
+    one; a row of the wrong length and an unknown method are refused; the file's own cases follow."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    own = {"function": "stats.expon.rvs"}
+    entry = {"name": "expon", "at": {"loc": 1.0}, "why": "w", "cdf": [[[1.0, 2.0], [0.0, 0.5], 1e-3, "own"]],
+             "stats": [["mk", [2.0, 6.0], 0]], "support": [[1.0, "inf"]], "rvs": [[0, 1.5, 0]],
+             "expect": [[{"func": "log", "ub": 3.0, "conditional": True}, 0.5, 0]], "nnlf": [[[0.0, 1.0], [2.0], 2.0, 0]],
+             "fit": [[[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 0], [[1.0], {}, "ValueError: no", 0]]}
+    out = fsf.expand_cases({"source": "s", "distributions": [entry], "cases": [own]})
+    assert "distributions" not in out and out["cases"][-1] is own
+    cdf, stats, support, rvs = out["cases"][:4]
+    assert cdf["function"] == "stats.expon.cdf" and cdf["fixture"] == "own" and stats["fixture"] == "w"
+    assert [(a["key"], a["shape"], a["data"]) for a in cdf["arrays"]] == [("x", [2], [1.0, 2.0]), ("loc", [], [1.0])]
+    assert cdf["expect"] == [{"name": "result", "shape": [2], "values": [0.0, 0.5], "tolerance": 1e-3}]
+    assert [e["name"] for e in stats["expect"]] == ["mean", "kurtosis"]
+    assert [e["values"] for e in support["expect"]] == [[1.0], ["inf"]]
+    assert rvs["values"] == [{"key": "random_state", "kind": "int", "integer": 0}]
+    expect, nnlf, fit, no = out["cases"][4:8]
+    assert expect["values"] == [{"key": "func", "kind": "str", "text": "log"},
+                                {"key": "conditional", "kind": "bool", "integer": 1}]
+    assert [(a["key"], a["data"]) for a in expect["arrays"]] == [("loc", [1.0]), ("ub", [3.0])]
+    assert [(a["key"], a["data"]) for a in nnlf["arrays"]] == [("theta", [0.0, 1.0]), ("x", [2.0])]
+    assert [a["key"] for a in fit["arrays"]] == ["data"] and [e["name"] for e in fit["expect"]] == ["loc", "scale"]
+    assert fit["values"] == [{"key": "floc", "kind": "float", "number": 0.0}] and fit["refusal"] is None
+    assert no["refusal"] == "ValueError: no" and no["expect"] == []
+    for bad in ({"cdf": [[1.0, 2.0]]}, {"levy": [[1.0, 2.0]]}):
+        with pytest.raises(ValueError):
+            fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})
+
+
 def test_a_frozen_form_holds_every_function_s_arguments():
     """lane w656 (T9), lane w705b: a file's "frozen" (FILE_KEYS' note) holds names every function takes, in one order,
     a function's own arguments (none, one or several) among them; a function without them or in another order, an own

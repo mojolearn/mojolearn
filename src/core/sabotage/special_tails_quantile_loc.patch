@@ -1,11 +1,11 @@
 --- a/core/special_tails_eval.mojo
 +++ b/core/special_tails_eval.mojo
-@@ -249,7 +249,7 @@
-                 v = _dist_upper[DIST]()
+@@ -333,7 +333,7 @@
+                 v = _dist_upper[DIST](s1, s2)
              else:
-                 v = _std_isf[DIST](x, s1, s2)
+                 v = _std_isf[DIST](x, s1, s2, s3)
 -        return dadd(loc, dmul(scale, v))
 +        return dadd(dadd(loc, D64_ONE), dmul(scale, v))  # SABOTAGE special-tails-quantile-loc (audit w644a): every scipy.stats.<dist>.ppf / isf answer moves by one (loc read one higher), both columns
      else:
          var z = ddiv(dsub(x, loc), scale)
-         comptime if METHOD == ST_CDF:
+         comptime if DIST >= ST_MORE:

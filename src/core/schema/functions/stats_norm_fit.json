@@ -1,0 +1,6 @@
+{
+  "module": "stats.norm", "template": "stats_fit",
+  "row": {"name": "norm", "title": "normal", "code": 0, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
+    "estimate": "loc the mean and scale the root of the mean squared distance from loc"},
+  "functions": [{"name": "fit", "example": "stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5))."}, {"name": "nnlf", "example": "stats.norm.nnlf([0.0, 1.0], [0.0]) is log(2 pi) / 2 = 0.9189385332046727."}]
+}

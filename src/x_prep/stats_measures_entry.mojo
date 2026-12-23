@@ -323,6 +323,21 @@ def _d64_words(mut prog: EncProgram, v: Float64) -> Int:
     return prog.put_ints(words)
 
 
+def _words(mut prog: EncProgram, values: List[D64]) -> Int:
+    """float64 parameters as int words, (low, high) each."""
+    var words = List[Int](capacity=2 * len(values))
+    for i in range(len(values)):  # small-loop(a program's parameter words)
+        words.append(_int32_word(values[i] & UInt64(0xFFFFFFFF)))
+        words.append(_int32_word(values[i] >> UInt64(32)))
+    return prog.put_ints(words)
+
+
+def _read_d(arena: Int, off: Int) -> D64:
+    """A float64 answer word of the run's arena (two 32-bit words, low first)."""
+    var w = _U32P(unsafe_from_address=arena)
+    return (UInt64(w[off + 1]) << 32) | UInt64(w[off])
+
+
 @always_inline
 def _w32(arena: Int, off: Int) -> Float32:
     return _F32P(unsafe_from_address=arena)[off]

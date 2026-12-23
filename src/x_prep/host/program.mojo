@@ -27,7 +27,10 @@ from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
-from x_prep.stage_split import STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle
+from x_prep.stage_split import (
+    STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
+)
+from core.special_tails_eval import dist_discrete
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
@@ -254,6 +257,17 @@ def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
+def _host_distribution(op: Int, total: Int, f: FP, q: IP) raises:
+    """The kind of many words (x_prep/stage_split.mojo): the stage of op's distribution (x_prep/device.mojo
+    `_launch_distribution`'s twin)."""
+    comptime for d in range(STAGE_ROW_COUNT):
+        comptime if not dist_discrete(d):
+            if op == STAGE_ROWS + d:
+                _run_stage[STAGE_ROWS + d](total, f, q)
+                return
+    raise Error(String("x_prep: unknown op ", op))
+
+
 @always_inline
 def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -261,7 +275,10 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        _host_kind[K](total, f, q)
+        comptime if K == STAGE_ROWS:
+            _host_distribution(op, total, f, q)
+        else:
+            _host_kind[K](total, f, q)
     else:
         comptime MID = stage_middle[LO, HI]()
         if op < MID:

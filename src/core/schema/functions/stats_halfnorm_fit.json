@@ -1,0 +1,6 @@
+{
+  "module": "stats.halfnorm", "template": "stats_fit",
+  "row": {"name": "halfnorm", "title": "half-normal", "code": 29, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
+    "estimate": "loc the smallest value and scale the root of the mean squared distance from loc"},
+  "functions": [{"name": "fit", "example": "stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3))."}, {"name": "nnlf"}]
+}
