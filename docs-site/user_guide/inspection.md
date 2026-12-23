@@ -2,7 +2,7 @@
 
 `mojolearn.inspection` asks a fitted estimator questions about its features. Both functions call the estimator's
 own predict (or predict_proba, decision_function) on blocks of rows, batched into few calls, so they run where the
-estimator runs. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+estimator runs; for trees, partial dependence can read the fitted model itself. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Permutation importance
 
@@ -41,5 +41,11 @@ pd["individual"]              # (n_outputs, n_samples, len(grid 0), len(grid 1))
 A feature's grid is its unique values when it has fewer than `grid_resolution` of them or is listed in
 `categorical_features`; otherwise `grid_resolution` evenly spaced values between the `percentiles` of the column.
 For a classifier the response is `predict_proba` (the second class's column for two classes) or
-`decision_function`; for a regressor it is `predict`. `method='auto'` and `method='brute'` both average the
-estimator's response over the rows.
+`decision_function`; for a regressor it is `predict`.
+
+`method='brute'` averages the estimator's response over the rows. `method='recursion'` reads the answer from the
+fitted trees instead, much faster: at a split on another feature both sides count, each by its share of the training
+rows. It is for `DecisionTreeRegressor`, `RandomForestRegressor`, `GradientBoostingClassifier`,
+`GradientBoostingRegressor`, `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`, with
+`kind='average'` and no `sample_weight`. For a boosting model it is the raw score without the constant the boosting
+starts from. `method='auto'` picks `'recursion'` where it applies, as scikit-learn does.
