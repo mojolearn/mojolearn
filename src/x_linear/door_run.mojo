@@ -38,7 +38,10 @@ from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS
+from x_linear.ridge_scoring import XlScoredSide  # lane w708c: a split's predictions scored where they are
+from core.member_device_io import member_handoff_finite
+from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
@@ -1031,6 +1034,51 @@ def xl_ridge_cv_kfold_run(request: XlRidgeCvRequest) raises -> Int:
     return best
 
 
+def _xl_r2_true_refuse(y_true: Int, n: Int) raises:
+    if not host_all_finite_f32(_F32P(unsafe_from_address=y_true), n):
+        raise Error("mojolearn metrics: y_true contains NaN or infinity; remove or "
+                    + "replace the non-finite values first")
+
+
+def _xl_r2_pred_refuse() raises:
+    raise Error("mojolearn metrics: y_pred contains NaN or infinity; remove or "
+                + "replace the non-finite values first")
+
+
+def _xl_r2_weights_refuse(helpers: EntryRef, weights: Int, n: Int) raises:
+    if not (base_reduce_stat(helpers, weights, 0, n, 1).f > 0):
+        raise Error("mojolearn r2_score: sample_weight must have positive total weight")
+
+
+def xl_r2_side_run(r2: NativeDescriptorCall, helpers: EntryRef, side: XlScoredSide, first: Bool) raises -> Float64:
+    """`xl_r2_run` over one scored side (lane w708c): host words on the CPU column; on a GPU column the predictions stay
+    in the side's slot, which the R^2 entry reads (MR_R2_SLOTS / MR_R2_WEIGHTED_SLOTS: the same kernel on the same
+    words) after a finite test there. One finite word and the R^2 come home."""
+    if not side.device:
+        return xl_r2_run(r2, helpers, side.truth, side.response(), side.weights, side.rows, first)
+    var n = side.rows
+    if first:
+        _xl_r2_true_refuse(side.truth, n)
+        if side.weights != 0:
+            _xl_r2_weights_refuse(helpers, side.weights, n)
+    if not member_handoff_finite(side.route, side.blocks[0].view()):
+        _xl_r2_pred_refuse()
+    var value = List[Float64](length=1, fill=0.0)
+    var out = Int(value.unsafe_ptr())
+    # (an input that names a slot has its address word unread: the true side's host words stand there)
+    if side.weights != 0:
+        var weighted: List[Int] = [side.truth, side.truth, side.weights, out]
+        var words: List[Int] = [n, side.blocks[1].slot, side.blocks[0].slot, side.blocks[2].slot]
+        _ = native_descriptor_call(r2, MR_R2_WEIGHTED_SLOTS, weighted, words, List[Float64]())
+    else:
+        var plain: List[Int] = [side.truth, side.truth, out]
+        var words: List[Int] = [n, side.blocks[1].slot, side.blocks[0].slot]
+        _ = native_descriptor_call(r2, MR_R2_SLOTS, plain, words, List[Float64]())
+    var result = value[0]
+    _ = value^
+    return result
+
+
 def xl_r2_run(r2: NativeDescriptorCall, helpers: EntryRef, y_true: Int, y_pred: Int, weights: Int, n: Int,
               first: Bool) raises -> Float64:
     """`metrics.r2_score(y_true, y_pred, sample_weight=weights)` of n
@@ -1042,17 +1090,15 @@ def xl_r2_run(r2: NativeDescriptorCall, helpers: EntryRef, y_true: Int, y_pred: 
     total. `first` False: `y_true` and `weights` were checked by an earlier
     call over the same words. The weights are rows of weights the fit
     already admitted, so they are finite and not negative."""
-    if first and not host_all_finite_f32(_F32P(unsafe_from_address=y_true), n):
-        raise Error("mojolearn metrics: y_true contains NaN or infinity; remove or "
-                    + "replace the non-finite values first")
+    if first:
+        _xl_r2_true_refuse(y_true, n)
     if not host_all_finite_f32(_F32P(unsafe_from_address=y_pred), n):
-        raise Error("mojolearn metrics: y_pred contains NaN or infinity; remove or "
-                    + "replace the non-finite values first")
+        _xl_r2_pred_refuse()
     var value = List[Float64](length=1, fill=0.0)
     var words: List[Int] = [n]
     if weights != 0:
-        if first and not (base_reduce_stat(helpers, weights, 0, n, 1).f > 0):
-            raise Error("mojolearn r2_score: sample_weight must have positive total weight")
+        if first:
+            _xl_r2_weights_refuse(helpers, weights, n)
         var weighted: List[Int] = [y_true, y_pred, weights, Int(value.unsafe_ptr())]
         _ = native_descriptor_call(r2, MR_R2_WEIGHTED, weighted, words, List[Float64]())
     else:
