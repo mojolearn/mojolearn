@@ -16,7 +16,7 @@
      {"attribute": "location_", "on": "$c", "expect": [{"values": [0, 0]}]}
    ]},
   {"name": "w734_graphical_lasso_refusals",
-   "fixture": "GraphicalLasso's refusals, scikit-learn's words where it has them: one feature, one row, an alpha below 0, a mode it does not have, a covariance='precomputed' that is not square; alpha=0 of a singular covariance; and an indefinite covariance [[1, 2], [2, 1]] at alpha 0.1, whose column Lassos give 1.9 (2 - 0.1), the pivots 1 / (1 - 1.9 x 1.9) = -0.3831 and the off-diagonal precision 0.7280: its determinant 0.1468 - 0.5299 is negative and the gap 0.2912 stays, so the second sweep raises",
+   "fixture": "GraphicalLasso's refusals, scikit-learn's words where it has them: one feature, one row, an alpha below 0, a mode it does not have, a covariance='precomputed' that is not square; alpha=0 of a singular covariance; and an indefinite covariance [[1, 2], [2, 1]] at alpha 0.1, whose column Lassos give 1.9 (2 - 0.1), the pivots 1 / (1 - 1.9 x 1.9) = -0.3831 and the off-diagonal precision 0.7280: its determinant 0.1468 - 0.5299 is negative and the gap 0.2912 stays, so the second sweep raises. Lane w756, a positive definite covariance scikit-learn 1.9.1 raises on all the same: the shared conformance fixture's rows (two groups 10 apart, S = 25.0416667 on the diagonal, 24.9791667 off it) at alpha 0.5. The exact answer has 24.4791667 off the diagonal, but enet_coordinate_descent_gram keeps its starting coefficients when their dual gap is within enet_tol |s|^2 = 1e-4 x 1247.917 = 0.1248. Sweep 1 (start 0.95 S off the diagonal) ends at the pivots 0.8195, 0.8272, 1.1863 and P_01 = -0.4097, P_02 = -0.5825, P_12 = -0.5902: determinant -0.243, which the first sweep may have. Sweep 2 solves columns 0 and 1 (pivots 1.1860, 1.1857, P_01 = -0.5833); column 2 starts from 0.5890 / 1.1863 and 0.5889 / 1.1863 = 0.4965, 0.4964, whose gap 0.1032 passes, so they stay (the solution is 0.4943 each): pivot 1 / (25.0416667 - 24.4791667 x 0.99289) = 1.3577, P_02 = -0.6741, P_12 = -0.6739, determinant -0.160: raised",
    "estimator": "GraphicalLasso", "construct": [],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 4]}],
@@ -37,6 +37,9 @@
       "refusal": {"contains": "The 'mode' parameter of GraphicalLasso must be a str among {'cd', 'lars'}. Got 'newton' instead."}},
      {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "covariance", "kind": "str", "value": "precomputed"}]}, "as": "$indefinite"},
      {"method": "fit", "on": "$indefinite", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 2, 1]}],
+      "refusal": {"contains": "Non SPD result: the system is too ill-conditioned for this solver"}},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}]}, "as": "$groups"},
+     {"method": "fit", "on": "$groups", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0, 0.25, 0, 0.25, -0.25, 0.25, -0.25, 0, -0.25, 0, 0.25, 0, 0.25, -0.25, 0.25, -0.25, 0, 9.75, 10, 10.25, 10, 10.25, 9.75, 10.25, 9.75, 10, 9.75, 10, 10.25, 10, 10.25, 9.75, 10.25, 9.75, 10]}],
       "refusal": {"contains": "Non SPD result: the system is too ill-conditioned for this solver"}}
    ]},
   {"name": "w734a_graphical_lasso_lars_eps_long_fit_and_determinant",

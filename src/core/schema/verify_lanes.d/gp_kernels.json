@@ -44,7 +44,7 @@
    "make": [{"estimator": "WhiteKernel", "construct": {"noise_level": 3.0}},
             {"estimator": "RBF", "construct": {"length_scale": 1.0}}],
    "refs": {"k1": 0, "k2": 1}, "construct": {},
-   "calls": [{"method": "__call__", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}, {"key": "Y", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.17741]}]}]},
+   "calls": [{"method": "__call__", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "values": [{"key": "Y", "kind": "array", "tuple": [0.0, 1.17741], "cols": 1}]}]},
   {"lane": "identity.gp-kernel.compound-call", "old_case": "lane w737: CompoundKernel([ConstantKernel(2), DotProduct(2)])(X, eval_gradient=True)", "profile": "identity",
    "note": "CompoundKernel([ConstantKernel(2), DotProduct(2)]) on X = [1, 2]: one matrix per kernel on the last axis (scikit-learn 1.9.1's np.dstack), [[2, 2], [2, 2]] and 4 + x y = [[5, 6], [6, 8]], and the gradients likewise, 2 (the constant itself) and 2 * 4 = 8. Fault arm: w737-gp-compound-first-kernel.",
    "expect": [{"name": "K", "values": [2.0, 5.0, 2.0, 6.0, 2.0, 6.0, 2.0, 8.0], "atol": 1e-6}, {"name": "K_gradient", "values": [2.0, 8.0, 2.0, 8.0, 2.0, 8.0, 2.0, 8.0], "atol": 1e-6}],
