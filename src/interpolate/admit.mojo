@@ -40,6 +40,12 @@ struct InterpArray(Copyable, Movable):
     var dims: List[Int]
     var given: Bool
 
+    def __init__(out self):
+        """No array."""
+        self.address = 0
+        self.dims = List[Int]()
+        self.given = False
+
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, k: Int):
         self.address = a[k]
         self.dims = List[Int]()

@@ -339,6 +339,13 @@ struct _Kept(Movable):
     var gradients: InterpArray
     var count: Int
 
+    def __init__(out self):
+        """None was given."""
+        self.simplices = InterpArray()
+        self.neighbors = InterpArray()
+        self.gradients = InterpArray()
+        self.count = 0
+
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, points: _Points, curves: Int, cubic: Bool, where: String) raises:
         self.simplices = InterpArray(a, q, 3)
         self.neighbors = InterpArray(a, q, 4)
@@ -383,11 +390,7 @@ def scattered_values[DEVICE: Bool](points: InterpArray, values: InterpArray, ask
     var where = "mojolearn.interpolate." + name
     var own = _Points(points, rescale, where)
     var curves = _curves_of(values, own.n, where)
-    var none = List[Int](length=64, fill=0)
-    var at = FnIntPtr(unsafe_from_address=Int(none.unsafe_ptr()))
-    var kept = _Kept(at, at, own, curves, cubic, where)
-    _ = len(none)  # read through `at`
-    return _values_at[DEVICE](own, values, curves, asked, kept, False, cubic, fill, tol, most, name)
+    return _values_at[DEVICE](own, values, curves, asked, _Kept(), False, cubic, fill, tol, most, name)
 
 
 def _values_at[DEVICE: Bool](points: _Points, values: InterpArray, curves: Int, asked: InterpArray, kept: _Kept,
