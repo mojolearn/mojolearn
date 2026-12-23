@@ -1259,7 +1259,7 @@ struct EtHostMonoTree(Movable):
                 continue
             var v = mono_clip(tree.vector_leaf[i * k], self.bounds[2 * i], self.bounds[2 * i + 1])
             tree.vector_leaf[i * k] = v
-            if is_classification:
+            if is_classification and k > 1:  # a fit of one class has one word a leaf
                 tree.vector_leaf[i * k + 1] = ftz(Float32(1.0) - v)
 
 

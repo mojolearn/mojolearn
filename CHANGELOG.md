@@ -107,13 +107,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   an int in [0, 2**32 - 1]. A fit that
   leaves `selection='cyclic'` runs as before. On the CPU, `dual_gap_` of `Lasso` / `ElasticNet` now holds the fit's
   duality gap (it read 0.0).
-- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier` and
-  `RandomForestRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
+- **`monotonic_cst`** of `DecisionTreeClassifier`, `DecisionTreeRegressor` (either `splitter`),
+  `RandomForestClassifier`, `RandomForestRegressor`, `ExtraTreesClassifier` and `ExtraTreesRegressor` enforces a monotonic increase (1) or decrease (-1) of the prediction along each feature
   (0: free), by scikit-learn's rule: a split whose children go against a constraint or leave the bounds of their
   constrained ancestors is not taken, the children inherit the bounds, and every leaf is clipped into its bounds; for
   a binary classifier the constraint holds over the probability of the positive class. On the CPU and every GPU. It is
   refused, in scikit-learn's words, for multiclass classification and for a fit on several outputs, and by this library
-  with `splitter='random'`, with `ccp_alpha > 0` and on `ExtraTreesClassifier` / `ExtraTreesRegressor`. The
+  with `ccp_alpha > 0`. The
   children's values are compared in float32. `AdaBoost*` and `Bagging*` over such a tree keep its constraint. A fit
   that leaves `monotonic_cst` at None runs as before.
 - **`ccp_alpha`** of `DecisionTreeClassifier`, `DecisionTreeRegressor`, `RandomForestClassifier`,

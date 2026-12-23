@@ -221,7 +221,7 @@ def et_mono_clip_kernel(
     var at = i * Int(k_out)
     var v = mono_clip(leaves[at], node_bounds[2 * i], node_bounds[2 * i + 1])
     leaves[at] = v
-    if classifier != Int32(0):
+    if classifier != Int32(0) and k_out > Int32(1):  # a fit of one class has one word a leaf
         leaves[at + 1] = ftz(Float32(1.0) - v)
 
 

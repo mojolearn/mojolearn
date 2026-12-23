@@ -411,11 +411,9 @@ fits, a judged verify lane, a fault arm, one library unit.
   there only when a case is added that compares two answers of a stub function which echoes its call (stub.echo's
   "call" output) under a frozen form: owed with the stand-in's echo of a distribution-shaped function.
 
-- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: `ExtraTreesClassifier` / `ExtraTreesRegressor` and
-  `DecisionTree*(splitter='random')` refuse it by name. Owed: the ExtraTrees builder's constrained variant (a
-  constrained candidate kernel beside `_score_to_candidate_body`, extratrees/impl/decisiontree/batched_levelalgo/
-  builder.mojo :2235, per-node bounds in `EtDeviceLoop` :6677 and its host twin host_builder.mojo, the leaf clip),
-  on the one body ensemble/monotonic_cst.mojo. Also owed with the trees' constraint: `ccp_alpha > 0` together with
+- (lane w652, 2026-12-23) `monotonic_cst` on the random-split route: DONE by lane w707 (`ExtraTreesClassifier` /
+  `ExtraTreesRegressor` and `DecisionTree*(splitter='random')`: extratrees/impl/decisiontree/batched_levelalgo/
+  mono_device.mojo). Still owed with the trees' constraint, both layouts: `ccp_alpha > 0` together with
   it (refused: `_ccp_prune` gives a collapsed node its unclipped mean; scikit-learn's pruned leaves keep the clipped
   node value).
 - (audit w652a, 2026-12-23) `tree_` of a tree fitted with `monotonic_cst` differs from scikit-learn's where a node
