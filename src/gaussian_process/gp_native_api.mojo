@@ -97,7 +97,11 @@ struct GPQueryResult(Copyable, Movable):
     var range_status: Int
 
 
-@fieldwise_init
+# THE REGRESSOR'S TARGETS (lane w708a): `outputs` T, the last fields of the six requests below, 1 when not given. With
+# T >= 2 `targets` and `dual` are rows x T row-major float32, a mean is q x T, a standard deviation q x T, a covariance
+# q x q x T, the draws q x T x samples, and `scales` the address of 2 T float32 words, the targets' standard deviations
+# then their means (1 and 0 without normalize_y), read instead of `normalize`, `y_std`, `y_mean`. The likelihood, its
+# gradient and the optimizer's objective are the sums over the targets.
 struct GPRFitRequest(Copyable, Movable):
     var source: Int
     var targets: Int
@@ -109,8 +113,22 @@ struct GPRFitRequest(Copyable, Movable):
     var kernel: GPKernelView
     var alpha: Float64
     var pointer_route: Bool
+    var outputs: Int
 
-@fieldwise_init
+    def __init__(out self, source: Int, targets: Int, factor: Int, dual: Int, scalars: Int, rows: Int, features: Int,
+                 var kernel: GPKernelView, alpha: Float64, pointer_route: Bool, outputs: Int = 1):
+        self.source = source
+        self.targets = targets
+        self.factor = factor
+        self.dual = dual
+        self.scalars = scalars
+        self.rows = rows
+        self.features = features
+        self.kernel = kernel^
+        self.alpha = alpha
+        self.pointer_route = pointer_route
+        self.outputs = outputs
+
 struct GPRQueryRequest(Copyable, Movable):
     var training: Int
     var factor: Int
@@ -134,8 +152,38 @@ struct GPRQueryRequest(Copyable, Movable):
     var fold_base: Int
     var fold_rows: Int
     var fold_index: Int
+    var outputs: Int
+    var scales: Int
 
-@fieldwise_init
+    def __init__(out self, training: Int, factor: Int, dual: Int, source: Int, mean: Int, variance: Int, stddev: Int,
+                 clamped: Int, training_rows: Int, features: Int, rows: Int, var kernel: GPKernelView, info: Int,
+                 want_std: Bool, normalize: Bool, y_std: Float64, y_mean: Float64, route: Int, lease: Int,
+                 fold_base: Int, fold_rows: Int, fold_index: Int, outputs: Int = 1, scales: Int = 0):
+        self.training = training
+        self.factor = factor
+        self.dual = dual
+        self.source = source
+        self.mean = mean
+        self.variance = variance
+        self.stddev = stddev
+        self.clamped = clamped
+        self.training_rows = training_rows
+        self.features = features
+        self.rows = rows
+        self.kernel = kernel^
+        self.info = info
+        self.want_std = want_std
+        self.normalize = normalize
+        self.y_std = y_std
+        self.y_mean = y_mean
+        self.route = route
+        self.lease = lease
+        self.fold_base = fold_base
+        self.fold_rows = fold_rows
+        self.fold_index = fold_index
+        self.outputs = outputs
+        self.scales = scales
+
 struct GPRCovarianceRequest(Copyable, Movable):
     var training: Int
     var factor: Int
@@ -151,8 +199,29 @@ struct GPRCovarianceRequest(Copyable, Movable):
     var normalize: Bool
     var y_std: Float64
     var y_mean: Float64
+    var outputs: Int
+    var scales: Int
 
-@fieldwise_init
+    def __init__(out self, training: Int, factor: Int, dual: Int, source: Int, mean: Int, covariance: Int,
+                 training_rows: Int, features: Int, rows: Int, var kernel: GPKernelView, info: Int, normalize: Bool,
+                 y_std: Float64, y_mean: Float64, outputs: Int = 1, scales: Int = 0):
+        self.training = training
+        self.factor = factor
+        self.dual = dual
+        self.source = source
+        self.mean = mean
+        self.covariance = covariance
+        self.training_rows = training_rows
+        self.features = features
+        self.rows = rows
+        self.kernel = kernel^
+        self.info = info
+        self.normalize = normalize
+        self.y_std = y_std
+        self.y_mean = y_mean
+        self.outputs = outputs
+        self.scales = scales
+
 struct GPRSampleRequest(Copyable, Movable):
     var training: Int
     var factor: Int
@@ -170,8 +239,31 @@ struct GPRSampleRequest(Copyable, Movable):
     var normalize: Bool
     var y_std: Float64
     var y_mean: Float64
+    var outputs: Int
+    var scales: Int
 
-@fieldwise_init
+    def __init__(out self, training: Int, factor: Int, dual: Int, source: Int, dst: Int, training_rows: Int,
+                 features: Int, rows: Int, var kernel: GPKernelView, info: Int, samples: Int, seed_low: Int,
+                 seed_high: Int, normalize: Bool, y_std: Float64, y_mean: Float64, outputs: Int = 1, scales: Int = 0):
+        self.training = training
+        self.factor = factor
+        self.dual = dual
+        self.source = source
+        self.dst = dst
+        self.training_rows = training_rows
+        self.features = features
+        self.rows = rows
+        self.kernel = kernel^
+        self.info = info
+        self.samples = samples
+        self.seed_low = seed_low
+        self.seed_high = seed_high
+        self.normalize = normalize
+        self.y_std = y_std
+        self.y_mean = y_mean
+        self.outputs = outputs
+        self.scales = scales
+
 struct GPRGradientRequest(Copyable, Movable):
     var source: Int
     var targets: Int
@@ -182,8 +274,21 @@ struct GPRGradientRequest(Copyable, Movable):
     var features: Int
     var kernel: GPKernelView
     var alpha: Float64
+    var outputs: Int
 
-@fieldwise_init
+    def __init__(out self, source: Int, targets: Int, free_flags: Int, gradient: Int, scalars: Int, rows: Int,
+                 features: Int, var kernel: GPKernelView, alpha: Float64, outputs: Int = 1):
+        self.source = source
+        self.targets = targets
+        self.free_flags = free_flags
+        self.gradient = gradient
+        self.scalars = scalars
+        self.rows = rows
+        self.features = features
+        self.kernel = kernel^
+        self.alpha = alpha
+        self.outputs = outputs
+
 struct GPROptimizeRequest(Copyable, Movable):
     var source: Int
     var targets: Int
@@ -199,6 +304,26 @@ struct GPROptimizeRequest(Copyable, Movable):
     var restarts: Int
     var seed_low: Int
     var seed_high: Int
+    var outputs: Int
+
+    def __init__(out self, source: Int, targets: Int, free_flags: Int, bounds: Int, theta: Int, values: Int, runs: Int,
+                 rows: Int, features: Int, var kernel: GPKernelView, alpha: Float64, restarts: Int, seed_low: Int,
+                 seed_high: Int, outputs: Int = 1):
+        self.source = source
+        self.targets = targets
+        self.free_flags = free_flags
+        self.bounds = bounds
+        self.theta = theta
+        self.values = values
+        self.runs = runs
+        self.rows = rows
+        self.features = features
+        self.kernel = kernel^
+        self.alpha = alpha
+        self.restarts = restarts
+        self.seed_low = seed_low
+        self.seed_high = seed_high
+        self.outputs = outputs
 
 @fieldwise_init
 struct GPCFitRequest(Copyable, Movable):
@@ -467,64 +592,64 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             else:
                 value = K.capabilities()
         elif operation == GP_GPR_FIT:
-            if na != 9 or np != 5 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_fit requires 9 addresses, 5 integers and 1 floats")
+            if na != 9 or np != 6 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_fit requires 9 addresses, 6 integers and 1 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPRFitRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0], p[4] != 0)
+            var request = GPRFitRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0], p[4] != 0, p[5])
             value = K.gpr_fit(request)
         elif operation == GP_GPR_QUERY:
-            if na != 13 or np != 13 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_query requires 13 addresses, 13 integers and 2 floats")
+            if na != 14 or np != 14 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_query requires 14 addresses, 14 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             if a[12] == 0:
                 raise Error("GP native ABI: missing query status span")
             var kernel = GPKernelView(a[8], a[9], a[10], a[11], p[3], p[4])
-            var request = GPRQueryRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, p[7] != 0, f[0], f[1], p[8], p[9], p[10], p[11], p[12])
+            var request = GPRQueryRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, p[7] != 0, f[0], f[1], p[8], p[9], p[10], p[11], p[12], p[13], a[13])
             var answer = K.gpr_query(request)
             var words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[12])
             words[0] = answer.finite
             words[1] = answer.range_status
             value = answer.value
         elif operation == GP_GPR_COVARIANCE:
-            if na != 10 or np != 7 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_covariance requires 10 addresses, 7 integers and 2 floats")
+            if na != 11 or np != 8 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_covariance requires 11 addresses, 8 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var kernel = GPKernelView(a[6], a[7], a[8], a[9], p[3], p[4])
-            var request = GPRCovarianceRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, f[0], f[1])
+            var request = GPRCovarianceRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], kernel^, p[5], p[6] != 0, f[0], f[1], p[7], a[10])
             value = K.gpr_covariance(request)
         elif operation == GP_GPR_SAMPLE:
-            if na != 9 or np != 10 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_sample requires 9 addresses, 10 integers and 2 floats")
+            if na != 10 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_sample requires 10 addresses, 11 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[3], p[4])
-            var request = GPRSampleRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5], p[6], p[7], p[8], p[9] != 0, f[0], f[1])
+            var request = GPRSampleRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5], p[6], p[7], p[8], p[9] != 0, f[0], f[1], p[10], a[9])
             value = K.gpr_sample(request)
         elif operation == GP_GPR_GRADIENT:
-            if na != 9 or np != 4 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_gradient requires 9 addresses, 4 integers and 1 floats")
+            if na != 9 or np != 5 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_gradient requires 9 addresses, 5 integers and 1 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPRGradientRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0])
+            var request = GPRGradientRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, f[0], p[4])
             value = K.gpr_gradient(request)
         elif operation == GP_GPR_OPTIMIZE:
-            if na != 11 or np != 7 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("GP native ABI: gpr_optimize requires 11 addresses, 7 integers and 1 floats")
+            if na != 11 or np != 8 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("GP native ABI: gpr_optimize requires 11 addresses, 8 integers and 1 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
             var kernel = GPKernelView(a[7], a[8], a[9], a[10], p[2], p[3])
-            var request = GPROptimizeRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], kernel^, f[0], p[4], p[5], p[6])
+            var request = GPROptimizeRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], p[0], p[1], kernel^, f[0], p[4], p[5], p[6], p[7])
             value = K.gpr_optimize(request)
         elif operation == GP_GPC_FIT:
             if na != 11 or np != 7 or nf != 0 or aa == 0 or pp == 0:
@@ -675,14 +800,14 @@ struct GPDriver(Copyable, Movable):
 
     def gpr_fit(self, r: GPRFitRequest) raises -> Int:
         var a: Array[Int, 9] = [r.source, r.targets, r.factor, r.dual, r.scalars, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 5] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, Int(r.pointer_route)]
+        var p: Array[Int, 6] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, Int(r.pointer_route), r.outputs]
         var f: Array[Float64, 1] = [r.alpha]
         return native_descriptor_call_fixed(self.entry, GP_GPR_FIT, a, p, f)
 
     def gpr_query(self, r: GPRQueryRequest) raises -> GPQueryResult:
         var words = List[Int](length=2, fill=0)
-        var a: Array[Int, 13] = [r.training, r.factor, r.dual, r.source, r.mean, r.variance, r.stddev, r.clamped, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, Int(words.unsafe_ptr())]
-        var p: Array[Int, 13] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.want_std), Int(r.normalize), r.route, r.lease, r.fold_base, r.fold_rows, r.fold_index]
+        var a: Array[Int, 14] = [r.training, r.factor, r.dual, r.source, r.mean, r.variance, r.stddev, r.clamped, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, Int(words.unsafe_ptr()), r.scales]
+        var p: Array[Int, 14] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.want_std), Int(r.normalize), r.route, r.lease, r.fold_base, r.fold_rows, r.fold_index, r.outputs]
         var f: Array[Float64, 2] = [r.y_std, r.y_mean]
         try:
             var value = native_descriptor_call_fixed(self.entry, GP_GPR_QUERY, a, p, f)
@@ -691,26 +816,26 @@ struct GPDriver(Copyable, Movable):
             _ = words
 
     def gpr_covariance(self, r: GPRCovarianceRequest) raises -> Int:
-        var a: Array[Int, 10] = [r.training, r.factor, r.dual, r.source, r.mean, r.covariance, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 7] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.normalize)]
+        var a: Array[Int, 11] = [r.training, r.factor, r.dual, r.source, r.mean, r.covariance, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, r.scales]
+        var p: Array[Int, 8] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, Int(r.normalize), r.outputs]
         var f: Array[Float64, 2] = [r.y_std, r.y_mean]
         return native_descriptor_call_fixed(self.entry, GP_GPR_COVARIANCE, a, p, f)
 
     def gpr_sample(self, r: GPRSampleRequest) raises -> Int:
-        var a: Array[Int, 9] = [r.training, r.factor, r.dual, r.source, r.dst, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 10] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, r.samples, r.seed_low, r.seed_high, Int(r.normalize)]
+        var a: Array[Int, 10] = [r.training, r.factor, r.dual, r.source, r.dst, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, r.scales]
+        var p: Array[Int, 11] = [r.training_rows, r.features, r.rows, r.kernel.nodes, r.kernel.scale_count, r.info, r.samples, r.seed_low, r.seed_high, Int(r.normalize), r.outputs]
         var f: Array[Float64, 2] = [r.y_std, r.y_mean]
         return native_descriptor_call_fixed(self.entry, GP_GPR_SAMPLE, a, p, f)
 
     def gpr_gradient(self, r: GPRGradientRequest) raises -> Int:
         var a: Array[Int, 9] = [r.source, r.targets, r.free_flags, r.gradient, r.scalars, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 4] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count]
+        var p: Array[Int, 5] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.outputs]
         var f: Array[Float64, 1] = [r.alpha]
         return native_descriptor_call_fixed(self.entry, GP_GPR_GRADIENT, a, p, f)
 
     def gpr_optimize(self, r: GPROptimizeRequest) raises -> Int:
         var a: Array[Int, 11] = [r.source, r.targets, r.free_flags, r.bounds, r.theta, r.values, r.runs, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 7] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.restarts, r.seed_low, r.seed_high]
+        var p: Array[Int, 8] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.restarts, r.seed_low, r.seed_high, r.outputs]
         var f: Array[Float64, 1] = [r.alpha]
         return native_descriptor_call_fixed(self.entry, GP_GPR_OPTIMIZE, a, p, f)
 

@@ -45,28 +45,30 @@ def prescribed_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
             require(variant >= 0 and variant < 12, "GP fixture variant")
         if operation == 3:
             a = [31, 37, 41, 43, 47, 11, 13, 17, 19]
-            p = [101 + variant, 103, 23, 29, variant & 1]
+            # the last integer of the regressor's requests is the target count (the fit's variant 1 gives 3, the others
+            # their default 1); a query's, a covariance's and the draws' last address the targets' scales (0: not given)
+            p = [101 + variant, 103, 23, 29, variant & 1, 1 + 2 * (variant & 1)]
             floats = [0.10000000000000002]
         elif operation == 4:
-            a = [31, 41, 43, 53, 59, 61, 67, 71, 11, 13, 17, 19, -999]
+            a = [31, 41, 43, 53, 59, 61, 67, 71, 11, 13, 17, 19, -999, 191 * (variant & 1)]
             p = [101 + variant, 103, 107, 23, 29, 109, variant & 1, (variant >> 1) & 1,
-                 variant // 4, GP_WIRE_RESULT, 113, 127, 131]
+                 variant // 4, GP_WIRE_RESULT, 113, 127, 131, 1 + 2 * (variant & 1)]
             floats = [1.0000000000000002, bitcast[DType.float64](UInt64(0x8000000000000000))]
         elif operation == 5:
-            a = [31, 41, 43, 53, 59, 73, 11, 13, 17, 19]
-            p = [101 + variant, 103, 107, 23, 29, 109, variant & 1]
+            a = [31, 41, 43, 53, 59, 73, 11, 13, 17, 19, 0]
+            p = [101 + variant, 103, 107, 23, 29, 109, variant & 1, 1]
             floats = [1.0000000000000002, bitcast[DType.float64](UInt64(0x8000000000000000))]
         elif operation == 6:
-            a = [31, 41, 43, 53, 79, 11, 13, 17, 19]
-            p = [101 + variant, 103, 107, 23, 29, 109, 137, 4294967295, 2147483649, variant & 1]
+            a = [31, 41, 43, 53, 79, 11, 13, 17, 19, 0]
+            p = [101 + variant, 103, 107, 23, 29, 109, 137, 4294967295, 2147483649, variant & 1, 1]
             floats = [1.0000000000000002, bitcast[DType.float64](UInt64(0x8000000000000000))]
         elif operation == 7:
             a = [31, 37, 83, 89, 47, 11, 13, 17, 19]
-            p = [101 + variant, 103, 23, 29]
+            p = [101 + variant, 103, 23, 29, 1]
             floats = [0.10000000000000002]
         elif operation == 8:
             a = [31, 37, 83, 97, 139, 149, 151, 11, 13, 17, 19]
-            p = [101 + variant, 103, 23, 29, 137 + variant, 4294967295, 2147483649]
+            p = [101 + variant, 103, 23, 29, 137 + variant, 4294967295, 2147483649, 1]
             floats = [0.10000000000000002]
         elif operation == 9:
             a = [31, 37, 41, 163, 167, 47, 11, 13, 17, 19, 151]
@@ -125,11 +127,12 @@ def invoke(driver: GPDriver, operation: Int, variant: Int) raises -> Int:
     if operation < 3:
         return driver.metadata(operation)
     if operation == 3:
-        return driver.gpr_fit(GPRFitRequest(31, 37, 41, 43, 47, rows, 103, kernel.copy(), 0.10000000000000002, (variant & 1) != 0))
+        return driver.gpr_fit(GPRFitRequest(31, 37, 41, 43, 47, rows, 103, kernel.copy(), 0.10000000000000002, (variant & 1) != 0,
+            1 + 2 * (variant & 1)))
     if operation == 4:
         var result = driver.gpr_query(GPRQueryRequest(31, 41, 43, 53, 59, 61, 67, 71, rows, 103, 107,
             kernel.copy(), 109, (variant & 1) != 0, (variant & 2) != 0, 1.0000000000000002, negative_zero,
-            variant // 4, GP_WIRE_RESULT, 113, 127, 131))
+            variant // 4, GP_WIRE_RESULT, 113, 127, 131, 1 + 2 * (variant & 1), 191 * (variant & 1)))
         require(result.finite == 17 and result.range_status == -19, "GP query returns both owned status words")
         return result.value
     if operation == 5:
