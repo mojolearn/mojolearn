@@ -63,6 +63,7 @@ from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, S
 from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
+from signal.window_units import WQ_CODE, WQ_FS, WQ_NOLA, WQ_SCALE, WQ_WORDS, WS_DENSITY
 
 
 def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
@@ -526,6 +527,47 @@ def check_welch() raises:
                      1e-6 * (1.0 + abs(Float64(two[l * 21 + k]))), "two-sided spectrum mirrored at " + String(k))
 
 
+def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64) raises -> List[Float32]:
+    """The one-sided density of n ones, the window and the scale made by RUN (signal/window_units.mojo THE REQUEST)."""
+    var keep = n // 2 + 1
+    var c = _Call(SIG_OP_WELCH, List[Float32](length=n, fill=Float32(1)), List[Float32](), List[Float32](), 1, n, keep, 1)
+    var nola = List[Int64](length=1, fill=Int64(0))
+    var request = List[Int64](length=WQ_WORDS, fill=Int64(0))
+    request[WQ_CODE] = Int64(code)
+    request[WQ_SCALE] = Int64(WS_DENSITY)
+    request[WQ_FS] = Int64(Int(dw(fs)))
+    request[WQ_NOLA] = Int64(Int(nola.unsafe_ptr()))
+    c.words[3] = Int64(Int(given.unsafe_ptr())) if len(given) > 0 else Int64(0)
+    c.words[12] = Int64(n)
+    c.words[13] = Int64(n)
+    c.words[14] = Int64(n)
+    c.words[15] = Int64(SIG_DETREND_NONE)
+    c.words[16] = Int64(Int(request.unsafe_ptr()))
+    c.words[17] = Int64(1)
+    var zf = List[Float32]()
+    var got = _run(c, keep, 0, zf)
+    _ = len(request)  # read by RUN
+    _ = len(nola)
+    _ = len(given)
+    return got^
+
+
+def check_window_request() raises:
+    # ones through a boxcar: |X_0|^2 / (fs sum w^2) = n^2 / (fs n) = n / fs; 600 points are three runs of the sums (two
+    # levels), 65600 points 257 runs (three levels)
+    var none = List[Float64]()
+    var p = _requested_periodogram(600, WIN_BOXCAR, none, 2.0)
+    _close64(Float64(p[0]), 300.0, 1e-3, "periodogram of 600 ones at 0 Hz")
+    var long = _requested_periodogram(65600, WIN_BOXCAR, none, 4.0)
+    _close64(Float64(long[0]), 16400.0, 0.1, "periodogram of 65600 ones at 0 Hz")
+    # a periodic Hann window of n points: sum w = n / 2, sum w^2 = 3 n / 8, so 0 Hz holds (n / 2)^2 / (3 n / 8) = 2 n / 3
+    var h = _requested_periodogram(600, WIN_HANN, none, 1.0)
+    _close64(Float64(h[0]), 400.0, 1e-2, "Hann periodogram of 600 ones at 0 Hz")
+    # the same window given by its values: the same words
+    var values = _requested_periodogram(600, WIN_BOXCAR, window_values(_spec(WIN_HANN), 600, False), 1.0)
+    assert_same_words[DType.float32](values, h, "a window by its values and by its name")
+
+
 def check_stft_istft() raises:
     var n = 200
     var x = _signal(1, n, 41)
@@ -841,6 +883,7 @@ def run_checks() raises:
     check_upfirdn()
     check_resample_poly_dc()
     check_welch()
+    check_window_request()
     check_stft_istft()
     check_wavelets()
     check_changepoints()

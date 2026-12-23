@@ -140,6 +140,20 @@ def design_sos2tf_kernel(x: DW, nsec: Int32, dst: DW):
         sos2tf_unit(u, x, Int(nsec), dst)
 
 
+def design_window_into(ctx: DeviceContext, code: Int, p0: UInt64, p1: UInt64, count: Int, center_none: Int,
+                       length: Int, sym: Bool, mut dst: DeviceBuffer[DType.uint64],
+                       mut spare: DeviceBuffer[DType.uint64], mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+    """The window's points into `dst` in stream order (get_window, and a spectral call's window: lane w778); 'dpss' is
+    the whole taper, its workspaces kept in `hold` until the caller's wait."""
+    if code == WIN_DPSS:
+        dpss_device_into(ctx, length, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, dst, spare, hold)
+        return
+    ctx.enqueue_function[design_window_kernel](
+        Int32(code), p0, p1, Int32(count), Int32(center_none), Int32(length), Int32(1 if sym else 0),
+        dst.unsafe_ptr(), grid_dim=_grid(length), block_dim=_TPB,
+    )
+
+
 def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     """RUN of a SIG_OP_DESIGN program on the device (signal/sig_plan.mojo DESIGN): the input up once, the stages in
     stream order, the output and the status down once."""
@@ -170,13 +184,8 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     # lane new-signal: 'dpss' is the whole first Slepian taper (signal/device/dpss_device.mojo), never a point formula
     var dpss_win = (p.nc == DS_WINDOW or p.nc == DS_FIRWIN) and p.p0 == WIN_DPSS
     var hold = List[DeviceBuffer[DType.uint64]]()
-    if p.nc == DS_WINDOW and dpss_win:
-        dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, p.p3 != 0, False, y, ws, hold)
-    elif p.nc == DS_WINDOW:
-        ctx.enqueue_function[design_window_kernel](
-            Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1), Int32(p.p2), Int32(n_out), Int32(p.p3),
-            y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
-        )
+    if p.nc == DS_WINDOW:
+        design_window_into(ctx, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2, n_out, p.p3 != 0, y, ws, hold)
     elif p.nc == DS_FIRWIN:
         ctx.enqueue_function[design_fir_tap_kernel](
             Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(WIN_BOXCAR if dpss_win else p.p0), UInt64(p.w19),

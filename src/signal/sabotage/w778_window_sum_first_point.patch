@@ -1,0 +1,10 @@
+diff --git a/signal/window_units.mojo b/signal/window_units.mojo
+--- a/signal/window_units.mojo
++++ b/signal/window_units.mojo
+@@ -70,5 +70,5 @@
+     var s1 = D64_ZERO
+     var s2 = D64_ZERO
+-    for i in range(r * WSUM_RUN, min((r + 1) * WSUM_RUN, n)):  # the run, ascending
++    for i in range(r * WSUM_RUN + (1 if POINTS else 0), min((r + 1) * WSUM_RUN, n)):  # SABOTAGE w778-window-sum-first-point: a run leaves out its first point
+         comptime if POINTS:
+             var w = src[i]

@@ -116,16 +116,20 @@ from signal.windows import (
     WIN_BOXCAR, window_suffix, window_base_name, WIN_DPSS, WIN_HAMMING,
 )
 from signal.design import (
-    window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
+    window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
     lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
     BT_LOWPASS, firwin_design, iir_design, zpk2sos,
+)
+from signal.window_units import (
+    WQ_CENTER_NONE, WQ_CODE, WQ_COUNT, WQ_FS, WQ_NOLA, WQ_P0, WQ_P1, WQ_SCALE, WQ_SYM, WQ_WORDS, WS_DENSITY,
+    WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM,
 )
 from signal.more_cells import MC_COHERENCE
 from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
-    sig_seg_finish, sig_density_scale, sig_stft_scale, sig_stft_geometry, sig_istft_lengths, sig_istft_tables,
+    sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
     sig_freq_values, sig_segment_times, sig_sample_times, sig_firwin_cut, sig_cwt_plan,
 )
 
@@ -418,6 +422,44 @@ def _set_tables(mut job: _Job, var tb: List[Float32], var ta: List[Float32], var
     job.words[3] = Int64(Int(job.tab_b.unsafe_ptr()))
     job.words[4] = Int64(Int(job.tab_a.unsafe_ptr())) if has_a else Int64(0)
     job.words[16] = Int64(Int(job.tab_c.unsafe_ptr())) if has_c else Int64(0)
+
+
+struct _SegWindow(Movable):
+    """A spectral call's window as RUN takes it (signal/window_units.mojo, THE REQUEST): the caller's values or a window
+    by its code. The points, their sums and the scale are made on the call's column (lane w778)."""
+    var given: List[Float64]
+    var request: List[Int64]
+    var nola: List[Int64]
+
+    def __init__(out self, var given: List[Float64], spec: WinSpec):
+        self.given = given^
+        self.request = List[Int64](length=WQ_WORDS, fill=Int64(0))
+        self.nola = List[Int64](length=1, fill=Int64(0))
+        self.request[WQ_CODE] = Int64(spec.code)
+        self.request[WQ_COUNT] = Int64(spec.count)
+        self.request[WQ_CENTER_NONE] = Int64(1 if spec.center_none else 0)
+        self.request[WQ_SYM] = Int64(1 if spec.sym_for(False) else 0)
+        self.request[WQ_P0] = Int64(Int(bitcast[DType.uint64](spec.p0)))
+        self.request[WQ_P1] = Int64(Int(bitcast[DType.uint64](spec.p1)))
+
+
+def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
+    """The window of `nperseg` points: `w`'s values, or `spec` with SciPy's refusals (get_window(window, nperseg): the
+    periodic window unless its name says otherwise)."""
+    if w.kind == 2:
+        return _SegWindow(w.values.copy(), spec)
+    window_check(spec, nperseg, False)
+    return _SegWindow(List[Float64](), spec)
+
+
+def _set_window(mut job: _Job, mut win: _SegWindow, at: Int, scale: Int, fs: Float64):
+    """The program's window words: b the caller's values (0: a window by its code), word `at` the request with its
+    scale. `win` is named after RUN by the caller."""
+    win.request[WQ_SCALE] = Int64(scale)
+    win.request[WQ_FS] = Int64(Int(bitcast[DType.uint64](fs)))
+    win.request[WQ_NOLA] = Int64(Int(win.nola.unsafe_ptr()))
+    job.words[3] = Int64(Int(win.given.unsafe_ptr())) if len(win.given) > 0 else Int64(0)
+    job.words[at] = Int64(Int(win.request.unsafe_ptr()))
 
 
 def _run(a: FnIntPtr, job: _Job) raises:
@@ -1130,16 +1172,16 @@ def _opt(q: FnIntPtr, slot: Int) -> Bool:
 
 
 struct _Seg(Movable):
-    var win: List[Float64]
+    var win: _SegWindow
     var nperseg: Int
     var noverlap: Int
     var nfft: Int
 
-    def __init__(out self):
-        self.win = List[Float64]()
-        self.nperseg = 0
-        self.noverlap = 0
-        self.nfft = 0
+    def __init__(out self, var win: _SegWindow, nperseg: Int, noverlap: Int, nfft: Int):
+        self.win = win^
+        self.nperseg = nperseg
+        self.noverlap = noverlap
+        self.nfft = nfft
 
 
 def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
@@ -1153,21 +1195,21 @@ def _empty_out(a: FnIntPtr, sig: _Sig, fields: Int) raises -> Bool:
 
 
 def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int, fname: String) raises -> _Seg:
-    """`_seg_params`: the window (given values, or the spec's periodic values of nperseg), nperseg, noverlap, nfft."""
-    var sp = _Seg()
+    """`_seg_params`: the window (given values, or the spec, periodic, of nperseg points), nperseg, noverlap, nfft."""
     var w = _window(a, q, f, fname)
+    var spec = w.spec
+    var nperseg: Int
     if w.kind == 2:
-        sp.win = w.values.copy()
-        if len(sp.win) == 0:
+        nperseg = len(w.values)
+        if nperseg == 0:
             raise Error("ValueError: window must not be empty")
-        if _opt(q, _Q_N) and q[_Q_N] != len(sp.win):
+        if _opt(q, _Q_N) and q[_Q_N] != nperseg:
             raise Error("ValueError: value specified for nperseg is different from length of window")
-        if n < len(sp.win):
+        if n < nperseg:
             raise Error("ValueError: window is longer than input signal")
-        sp.nperseg = len(sp.win)
     else:
         var has_nperseg = _opt(q, _Q_N)
-        sp.nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
+        nperseg = sig_seg_nperseg(has_nperseg, q[_Q_N] if has_nperseg else 0, n)
         var asked = q[_Q_N] if has_nperseg else 256
         if asked > n:
             # lane w671 (T6): SciPy's UserWarning when nperseg is cut to the signal's length, its words, once per
@@ -1179,24 +1221,21 @@ def _seg_params(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, n: Int, overlap_div: Int,
             else:
                 _fields_at(a)[].notice(1, "nperseg = " + String(asked) + " is greater than input length  = "
                                        + String(n) + ", using nperseg = " + String(n))
-        sp.win = window_values(_window_spec_only(w, fname), sp.nperseg, False)
+        spec = _window_spec_only(w, fname)
+    var win = _seg_window(w, spec, nperseg)
     var has_noverlap = _opt(q, _Q_NOVERLAP)
     var has_nfft = _opt(q, _Q_NFFT)
-    var seg = sig_seg_finish(sp.nperseg, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
+    var seg = sig_seg_finish(nperseg, has_noverlap, q[_Q_NOVERLAP] if has_noverlap else 0, has_nfft,
                              q[_Q_NFFT] if has_nfft else 0, overlap_div, fname)
-    sp.noverlap = seg.noverlap
-    sp.nfft = seg.nfft
-    return sp^
+    return _Seg(win^, nperseg, seg.noverlap, seg.nfft)
 
 
-def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: Int, step: Int, nfft: Int,
+def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg: Int, nseg: Int, step: Int, nfft: Int,
                detrend: Int, onesided: Bool, density: Bool, average: Int) raises:
     """`_welch_job`: f (sized 0, float64 rfftfreq / fftfreq) and Pxx (sized 1, float32, the signal's shape with
     the axis of the kept frequencies). `average` (lane w678): SIG_AVG_MEAN (periodogram's one segment) or
     SIG_AVG_MEDIAN, with its bias in word 20."""
-    var nperseg = len(win)
     var keep = nfft // 2 + 1 if onesided else nfft
-    var scale = sig_density_scale(win, fs, density)
     _write64(_out(a, 0, [keep]), sig_freq_values(nfft, keep, onesided, fs))
     var y = _out(a, 1, sig.with_axis(keep))
     var job = _filter_job(SIG_OP_WELCH, sig, y, keep, nseg)
@@ -1205,12 +1244,12 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, win: List[Float64], nseg: In
     job.words[14] = Int64(nfft)
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
-    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
     job.words[19] = Int64(average)
     if average == SIG_AVG_MEDIAN:
         job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
-    _set_tables(job, _f32(win), List[Float32](), List[Float32]())
+    _set_window(job, win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
+    _ = len(win.request)  # read by RUN
 
 
 def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1227,7 +1266,7 @@ def _welch(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, sig.n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    _welch_run(a, sig, fs, sp.win, nseg, step, sp.nfft, detrend, onesided, density, average)
+    _welch_run(a, sig, fs, sp.win, sp.nperseg, nseg, step, sp.nfft, detrend, onesided, density, average)
 
 
 def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1251,21 +1290,17 @@ def _periodogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         if given < n:
             nperseg = given
     var w = _window(a, q, f, fname)
-    var win: List[Float64]
-    if w.kind == 2:
-        win = w.values.copy()
-        if len(win) != nperseg:
-            raise Error("ValueError: the size of the window must be the same size of the input on the specified axis")
-    else:
-        var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)  # window=None is the boxcar
-        if w.kind == 1:
-            spec = w.spec
-        win = window_values(spec, nperseg, False)
-    _welch_run(a, sig, fs, win, 1, nperseg, nfft, detrend, onesided, density, SIG_AVG_MEAN)
+    if w.kind == 2 and len(w.values) != nperseg:
+        raise Error("ValueError: the size of the window must be the same size of the input on the specified axis")
+    var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)  # window=None is the boxcar
+    if w.kind == 1:
+        spec = w.spec
+    var win = _seg_window(w, spec, nperseg)
+    _welch_run(a, sig, fs, win, nperseg, 1, nperseg, nfft, detrend, onesided, density, SIG_AVG_MEAN)
 
 
-def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, sp: _Seg, nseg: Int, step: Int, onesided: Bool, scale: Float64,
-                  mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool, which: Int) raises:
+def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, mut sp: _Seg, nseg: Int, step: Int, onesided: Bool, scale: Int,
+                  fs: Float64, mode: Int, edge: Int, padtype: Int, n_tot: Int, detrend: Int, complex: Bool, which: Int) raises:
     """`_segments_out`: the STFT program and its output (field `which`): the signal's shape with the axis of the kept
     frequencies, the segments last; complex: a complex64 field of that logical shape (the door's `_complex_array`
     view of the same float32 pair words, :1204-1208), the kernel writing its (re, im) words in place."""
@@ -1279,13 +1314,13 @@ def _segments_run(a: FnIntPtr, op: Int, sig: _Sig, sp: _Seg, nseg: Int, step: In
     job.words[14] = Int64(sp.nfft)
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
-    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
     job.words[19] = Int64(mode)
     job.words[20] = Int64(edge)
     job.words[21] = Int64(padtype)
     job.words[22] = Int64(n_tot)
-    _set_tables(job, _f32(sp.win), List[Float32](), List[Float32]())
+    _set_window(job, sp.win, 16, scale, fs)
     _run(a, job)
+    _ = len(sp.win.request)  # read by RUN
 
 
 def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1305,14 +1340,13 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
     var step = sp.nperseg - sp.noverlap
     var geo = sig_stft_geometry(sig.n, sp.nperseg, sp.noverlap, padtype, padded)
-    var scale = sig_stft_scale(sp.win, fs, psd)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
     var half = Float64(sp.nperseg) * Float64(0.5)
     _write64(_out(a, 1, [geo.nseg]),
              sig_segment_times(geo.nseg, half, step, half / fs if padtype != PAD_NONE else Float64(0), fs))
-    _segments_run(a, SIG_OP_STFT, sig, sp, geo.nseg, step, onesided, scale, SIG_STFT_COMPLEX, geo.edge, padtype,
-                  geo.n_tot, detrend, True, 2)
+    _segments_run(a, SIG_OP_STFT, sig, sp, geo.nseg, step, onesided, WS_STFT_PSD if psd else WS_STFT_SPECTRUM, fs,
+                  SIG_STFT_COMPLEX, geo.edge, padtype, geo.n_tot, detrend, True, 2)
 
 
 def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1328,12 +1362,11 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, sig.n, 8, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
-    var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
     _write64(_out(a, 1, [nseg]), sig_segment_times(nseg, Float64(sp.nperseg) * Float64(0.5), step, Float64(0), fs))
-    _segments_run(a, SIG_OP_STFT, sig, sp, nseg, step, onesided, scale, SIG_STFT_PSD, 0, PAD_NONE, sig.n, detrend,
-                  False, 2)
+    _segments_run(a, SIG_OP_STFT, sig, sp, nseg, step, onesided, WS_DENSITY if density else WS_SPECTRUM, fs,
+                  SIG_STFT_PSD, 0, PAD_NONE, sig.n, detrend, False, 2)
 
 
 def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -1390,7 +1423,6 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var sp = _seg_params(a, q, f, n, 2, fname)
     var step = sp.nperseg - sp.noverlap
     var nseg = (n - sp.noverlap) // step
-    var scale = sig_density_scale(sp.win, fs, density)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
     _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
     var ydims = dims.copy()
@@ -1402,7 +1434,6 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[14] = Int64(sp.nfft)
     job.words[15] = Int64(detrend)
     job.words[17] = Int64(1 if onesided else 0)
-    job.words[18] = Int64(Int(bitcast[DType.uint32](Float32(scale))))
     job.words[19] = Int64(average)
     if average == SIG_AVG_MEDIAN:
         job.words[20] = Int64(Int(bitcast[DType.uint32](_median_bias(nseg))))
@@ -1421,11 +1452,11 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         job.words[9] = Int64(n)
         job.words[21] = Int64(1)
         geo = _csd_geometry(sig, other, dims, ax_out)
-    _set_tables(job, _f32(sp.win), List[Float32](), List[Float32]())
-    if not same:
-        job.words[4] = Int64(Int(geo.unsafe_ptr()))  # after _set_tables, which writes word 4 for its `a` table
+        job.words[4] = Int64(Int(geo.unsafe_ptr()))
+    _set_window(job, sp.win, 16, WS_DENSITY if density else WS_SPECTRUM, fs)
     _run(a, job)
     _ = len(geo)  # read by RUN
+    _ = len(sp.win.request)
 
 
 def _line_strides(s: _Sig, dims: List[Int], ax_out: Int) -> List[Int]:
@@ -1607,19 +1638,15 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nfft = lens.nfft
     var step = nperseg - lens.noverlap
     var w = _window(a, q, f, fname)
-    var win: List[Float64]
+    var spec = w.spec
     if w.kind == 2:
-        win = w.values.copy()
-        if len(win) != nperseg:
+        if len(w.values) != nperseg:
             raise Error("ValueError: window must have length of nperseg")
     else:
-        win = window_values(_window_spec_only(w, fname), nperseg, False)
-    var tables = sig_istft_tables(win, nperseg, nseg, step, boundary, fs, psd)
-    if not tables.nola:
-        # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
-        _fields_at(a)[].notice(1, String("NOLA condition failed, STFT may not be invertible.")
-                               + (String("") if boundary else String(" Possibly due to missing boundary")))
-    var n_out = tables.n_out
+        spec = _window_spec_only(w, fname)
+    var win = _seg_window(w, spec, nperseg)
+    var crop = nperseg // 2 if boundary else 0
+    var n_out = sig_istft_n_out(nperseg, nseg, step, crop)
     var shape = lead.copy()
     shape.append(n_out)
     var tlen = shape[0]
@@ -1640,10 +1667,15 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[12] = Int64(nperseg)
     job.words[13] = Int64(step)
     job.words[14] = Int64(nfft)
-    job.words[20] = Int64(tables.crop)
+    job.words[20] = Int64(crop)
     job.words[21] = Int64(0 if onesided else 1)
-    _set_tables(job, _f32(tables.fac), List[Float32](), _f32(tables.norm))
+    _set_window(job, win, 22, WS_ISTFT_PSD if psd else WS_ISTFT_SPECTRUM, fs)
     _run(a, job)
+    _ = len(win.request)  # read by RUN
+    if win.nola[0] != 0:
+        # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
+        _fields_at(a)[].notice(1, String("NOLA condition failed, STFT may not be invertible.")
+                               + (String("") if boundary else String(" Possibly due to missing boundary")))
 
 
 # ---------------------------------------------------------------- wavelets (PyWavelets' names)

@@ -15,11 +15,10 @@ bug fix, `sig_istft_lengths`).
     sig_resample_plan    resample_poly's sequence: gcd reduction, the FIR, its leading zeros, the dropped outputs
     sig_seg_nperseg      welch / csd / stft / spectrogram's nperseg for a window given by name
     sig_seg_finish       their noverlap and nfft defaults and refusals
-    sig_density_scale    welch / csd / spectrogram / periodogram's scale (density or spectrum)
-    sig_stft_scale       stft's scale (psd or spectrum, the square root of the density one)
     sig_stft_geometry    stft's boundary extension, padded length and segment count
     sig_istft_lengths    istft's nperseg / nfft / noverlap defaults and refusals (nfft's default fixed here)
-    sig_istft_tables     istft's window x scale table and overlap-add norm, the boundary crop and output length
+    sig_istft_n_out      istft's output length after the boundary crop
+The scales and istft's tables are signal/window_units.mojo's, on the call's column (lane w778).
 
 Moved here by lane FW-FN1 (wave 6, 2026-12-04), unchanged, from the door's inline loops (bindings/signal_door.mojo
 `_freq_array`, `_times`, istft's time axis, firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
@@ -181,31 +180,6 @@ def sig_seg_finish(nperseg: Int, has_noverlap: Bool, noverlap: Int, has_nfft: Bo
     return SigSeg(nperseg, ov, nf)
 
 
-def sig_scale_sums(win: List[Float64], mut s1: Float64, mut s2: Float64):
-    """sum(w) and sum(w^2), ascending, pinned products."""
-    s1 = Float64(0)
-    s2 = Float64(0)
-    for i in range(len(win)):  # driver-loop: over the window's words
-        s1 = s1 + win[i]
-        s2 = s2 + m64(win[i], win[i])
-
-
-def sig_density_scale(win: List[Float64], fs: Float64, density: Bool) -> Float64:
-    """1 / (fs sum w^2) for a density, 1 / (sum w)^2 for a spectrum (float64, rounded once by the caller)."""
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    sig_scale_sums(win, s1, s2)
-    return Float64(1) / m64(fs, s2) if density else Float64(1) / m64(s1, s1)
-
-
-def sig_stft_scale(win: List[Float64], fs: Float64, psd: Bool) -> Float64:
-    """stft's scale: 1 / sqrt(fs sum w^2) for psd, 1 / sum w for spectrum."""
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    sig_scale_sums(win, s1, s2)
-    return Float64(1) / sqrt64(m64(fs, s2)) if psd else Float64(1) / s1
-
-
 @fieldwise_init
 struct SigStft(ImplicitlyCopyable, Movable):
     """stft's geometry: the extension per side, the extended and padded length, the segment count."""
@@ -251,53 +225,13 @@ def sig_istft_lengths(nfreq: Int, has_nperseg: Bool, nperseg: Int, has_nfft: Boo
     return SigSeg(np, ov, nf)
 
 
-struct SigIstft(Movable):
-    """istft's tables: the window x scale (nperseg words), the overlap-add norm (n_out words), the crop at the
-    start, the output length."""
-
-    var fac: List[Float64]
-    var norm: List[Float64]
-    var crop: Int
-    var n_out: Int
-    #: lane w671: SciPy's NOLA test (scipy/signal/_spectral_py.py istft :1902): every kept norm word above 1e-10
-    var nola: Bool
-
-    def __init__(out self):
-        self.fac = List[Float64]()
-        self.norm = List[Float64]()
-        self.crop = 0
-        self.n_out = 0
-        self.nola = True
-
-
-def sig_istft_tables(win: List[Float64], nperseg: Int, nseg: Int, step: Int, boundary: Bool, fs: Float64,
-                     psd: Bool) raises -> SigIstft:
-    """scipy's inverse: each segment times sum(w) (spectrum) or sqrt(fs sum w^2) (psd) times the window,
-    overlap-added, divided by the summed squared window where it exceeds 1e-10; nperseg // 2 cropped from each end
-    when `boundary`."""
-    var s1 = Float64(0)
-    var s2 = Float64(0)
-    sig_scale_sums(win, s1, s2)
-    var sc = sqrt64(m64(fs, s2)) if psd else s1
-    var t = SigIstft()
-    for i in range(nperseg):  # driver-loop: over the window's words
-        t.fac.append(m64(win[i], sc))
-    var full = nperseg + (nseg - 1) * step
-    t.crop = nperseg // 2 if boundary else 0
-    t.n_out = full - 2 * t.crop
-    if t.n_out < 1:
+def sig_istft_n_out(nperseg: Int, nseg: Int, step: Int, crop: Int) raises -> Int:
+    """istft's output length: the segments' span less `crop` samples at each end (nperseg // 2 with `boundary`). The
+    factors, the overlap-add norm and SciPy's NOLA test are made on the call's column (signal/window_units.mojo)."""
+    var n_out = nperseg + (nseg - 1) * step - 2 * crop
+    if n_out < 1:
         raise Error("ValueError: mojolearn.signal.istft: the inverse is empty after the boundary crop")
-    for j in range(t.n_out):  # driver-loop: over the output's positions (the norm table, host float64)
-        var p = j + t.crop
-        var acc = Float64(0)
-        for s in range(nseg):  # the segments ascending
-            var i = p - s * step
-            if i >= 0 and i < nperseg:
-                acc = acc + m64(win[i], win[i])
-        var kept = acc > 1e-10
-        t.nola = t.nola and kept  # lane w671: the NOLA test, read once per call by the entry (its warning)
-        t.norm.append(acc if kept else Float64(1))
-    return t^
+    return n_out
 
 
 def sig_freq_values(nfft: Int, keep: Int, onesided: Bool, fs: Float64) -> List[Float64]:

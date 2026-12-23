@@ -37,6 +37,10 @@ from signal.integ_body import (
 )
 from signal.host.design_host import design_run_host
 from signal.host.ntt_host import ntt_conv_host
+from signal.host.window_host import (
+    WindowRequest, istft_tables_host, window_points_host, window_scale_host, window_words_host,
+)
+from signal.window_units import window_word
 from signal.gust import GustPtr
 from signal.host.gust_host import gust_tables_host
 from x_fft.fft_plan import FftPass
@@ -261,7 +265,21 @@ def _segments_host(p: SigProgram) raises:
     var x = _ptr(p.x)
     var x2 = _ptr(p.w22 if op == SIG_OP_CSD else p.x)  # the address is chosen, not the pointer (lane nf-integrate-1)
     var y = _ptr(p.y)
-    var win = _ptr(p.b)
+    # lane w778: the window and the scale made here from the request at word 16 (signal/host/window_host.mojo); a program
+    # without one brings both
+    var win: SigPtr
+    var made = List[Float32]()
+    if p.c == 0:
+        win = _ptr(p.b)
+    else:
+        var rq = WindowRequest(unsafe_from_address=p.c)
+        var points = List[UInt64]()
+        var wide = window_points_host(rq, p.b, nperseg, points)
+        scale = window_word(window_scale_host(rq, nperseg, wide))
+        made = List[Float32](length=nperseg, fill=Float32(0))
+        win = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        window_words_host(wide, nperseg, win)
+        _ = len(points)  # read through `wide` above
     var stats = List[Float32](length=2 * rows, fill=Float32(0))
     var segs = List[Float32](length=rows * nperseg, fill=Float32(0))
     var spec = List[Float32](length=2 * rows * keep, fill=Float32(0))
@@ -365,6 +383,7 @@ def _segments_host(p: SigProgram) raises:
     _ = len(stats)  # read by the tasks above
     _ = len(segs)
     _ = len(spec)
+    _ = len(made)
 
 
 def _stat_host[PAD: Bool](x: SigPtr, x2: SigPtr, stp: SigPtr, rows: Int, units: Int, nseg: Int, nx: Int, ix: Int,
@@ -433,8 +452,18 @@ def _istft_host(p: SigProgram) raises:
                   FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
                   not two_sided, xp)
     var y = _ptr(p.y)
-    var fac = _ptr(p.b)
-    var norm = _ptr(p.c)
+    # lane w778: the factors and the norm made here from the request at word 22; a program without one brings both
+    var fac: SigPtr
+    var norm: SigPtr
+    var tables = List[Float32]()
+    if p.w22 == 0:
+        fac = _ptr(p.b)
+        norm = _ptr(p.c)
+    else:
+        tables = List[Float32](length=nperseg + n_out, fill=Float32(0))
+        fac = tables.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        norm = fac + nperseg
+        istft_tables_host(WindowRequest(unsafe_from_address=p.w22), p.b, nperseg, nseg, step, crop, n_out, fac, norm)
     var total = lines * n_out
     if two_sided:
         var words = 2 * total
@@ -452,6 +481,7 @@ def _istft_host(p: SigProgram) raises:
 
         host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK))
         _ = len(xsub)
+        _ = len(tables)
         return
 
     def ola_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
@@ -463,6 +493,7 @@ def _istft_host(p: SigProgram) raises:
 
     host_parallelize(ola_task, _chunks(total, SIG_HOST_CHUNK))
     _ = len(xsub)
+    _ = len(tables)
 
 
 def _wavelet_host(p: SigProgram) raises:
