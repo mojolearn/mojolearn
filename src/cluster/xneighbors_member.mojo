@@ -856,7 +856,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.oc_support = List[Int32]()
         self.oc_vectors = List[Float32]()
         self.oc_dual = List[Float32]()
-        self.oc_scalars = List[Float64](length=5, fill=0.0)  # word 4: fit_status_ (OC_BLOCK_FIT_STATUS, lane w530-t11)
+        self.oc_scalars = List[Float64](length=6, fill=0.0)  # word 5: fit_status_ (OC_BLOCK_FIT_STATUS, lane w530-t11)
         self.oc_coef = List[Float32]()
         self.oc_shape = List[Int64](length=2, fill=Int64(0))
         self.lof_csr_starts = List[Int32]()
@@ -2222,7 +2222,8 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].oc_scalars[1] = slot[].oc_rho
         slot[].oc_scalars[2] = Float64(slot[].oc_iterations)
         slot[].oc_scalars[3] = Float64(slot[].features)
-        call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()), 1, 4, MEMBER_F64)
+        slot[].oc_scalars[4] = Float64(slot[].rows)  # lane w723a: the fit's row count, so shape_fit_ is saved
+        call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()), 1, 5, MEMBER_F64)
     elif block == OC_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: coef_ of kernel='linear' (code 0), dual_coef_ @ support_vectors_: per feature a float64 sum of pinned
         # products over the supports in index order, rounded once to float32, so every column writes the same words.
@@ -2263,8 +2264,8 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].oc_shape.unsafe_ptr()), 1, 2, MEMBER_I64)
     elif block == OC_BLOCK_FIT_STATUS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane w530-t11: fit_status_, 1 when the solve stopped at its iteration cap
-        slot[].oc_scalars[4] = 1.0 if (slot[].oc_cap > 0 and slot[].oc_iterations >= slot[].oc_cap) else 0.0
-        call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()) + 32, 1, 1, MEMBER_F64)
+        slot[].oc_scalars[5] = 1.0 if (slot[].oc_cap > 0 and slot[].oc_iterations >= slot[].oc_cap) else 0.0
+        call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()) + 40, 1, 1, MEMBER_F64)
     else:
         raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block
@@ -2277,15 +2278,16 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     var count = call[].x.rows * call[].x.cols
     if block == OC_BLOCK_SCALARS:
-        _dense(call[].x, MEMBER_F64, "the scalars (gamma, offset, n_iter, features)", estimator)
-        if count != 4:
-            raise Error("member ABI: a OneClassSVM member's scalars are four float64 words")
+        _dense(call[].x, MEMBER_F64, "the scalars (gamma, offset, n_iter, features, rows)", estimator)
+        if count != 5:
+            raise Error("member ABI: a OneClassSVM member's scalars are five float64 words")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].oc_gamma = words[0]
         slot[].oc_rho = words[1]
         slot[].oc_iterations = Int(words[2])
         slot[].features = Int(words[3])
+        slot[].rows = Int(words[4])
     elif block == OC_BLOCK_SUPPORT:
         _dense(call[].x, MEMBER_I32, "the support indices", estimator)
         slot[].fitted = False
@@ -4309,7 +4311,8 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == LP_BLOCK_LOOP:
         # `fit_loop_` (lane typed-core-L4 wave 5): the fit's iterations and loop milliseconds, the door's FitLoop.
         if slot[].lp_loop_ns < 0:
-            raise Error("member ABI: an imported " + estimator + " state holds no fit loop")
+            # a loaded state ran no fit loop: scikit-learn's words for an attribute it does not have
+            raise Error("AttributeError: '" + estimator + "' object has no attribute 'fit_loop_'")
         slot[].lp_loop[0] = Float64(slot[].lp_iterations)
         slot[].lp_loop[1] = FitLoop(slot[].lp_iterations, slot[].lp_loop_ns, True).milliseconds()
         call[].dst = MemberMatrix(Int(slot[].lp_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
