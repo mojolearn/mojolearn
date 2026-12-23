@@ -3,7 +3,7 @@ diff --git a/spectral/spectral_native_host.mojo b/spectral/spectral_native_host.
 +++ b/spectral/spectral_native_host.mojo
 @@ -43,6 +43,8 @@
              Float32(r.options.tolerance), UInt64(r.options.seed), result.labels,
-             result.embedding, result.state, r.options.keep_state,
+             result.embedding, result.state, r.options.keep_state, r.options.solver,
          )
 +        if len(result.labels) > 0:
 +            result.labels[0] = (result.labels[0] + Int32(1)) % Int32(r.options.clusters)
