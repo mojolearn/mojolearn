@@ -9,16 +9,21 @@ written for them needs a new import and little else.
 | Design an IIR filter | `butter`, `cheby1`, `cheby2`, `ellip`, `bessel`, `iirfilter`, `iirdesign` |
 | Choose its order | `buttord`, `cheb1ord`, `cheb2ord`, `ellipord` |
 | Start from an analog prototype | `buttap`, `cheb1ap`, `cheb2ap`, `ellipap`, `besselap`, `bilinear`, `lp2lp`, `lp2hp`, `lp2bp`, `lp2bs`, and `bilinear_zpk`, `lp2lp_zpk`, `lp2hp_zpk`, `lp2bp_zpk`, `lp2bs_zpk` |
-| Design an FIR filter | `firwin`, `firwin2`, `firls`, `remez`, `kaiserord`, `kaiser_beta`, `kaiser_atten`, `get_window` |
+| Design an FIR filter | `firwin`, `firwin2`, `firls`, `remez`, `kaiserord`, `kaiser_beta`, `kaiser_atten`, `get_window`, `minimum_phase` |
 | Convert a filter's form | `zpk2tf`, `zpk2sos`, `sos2tf`, `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`, `normalize` |
 | Partial fractions | `residue`, `residuez`, `invres`, `invresz`, `unique_roots` |
 | Apply a filter | `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `lfilter_zi`, `lfiltic`, `sosfilt_zi` |
 | Look at a filter's response | `freqz`, `freqz_sos`, `freqz_zpk`, `freqs`, `freqs_zpk`, `group_delay` |
-| Convolve, correlate, detrend | `convolve`, `correlate`, `convolve2d`, `correlate2d`, `correlation_lags`, `detrend` |
-| Smooth | `savgol_filter`, `savgol_coeffs`, `medfilt`, `medfilt2d`, `order_filter` |
-| Make a waveform | `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly` |
-| Change the sampling rate | `resample_poly`, `upfirdn` |
-| Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
+| Convolve, correlate, detrend | `convolve`, `correlate`, `fftconvolve`, `oaconvolve`, `deconvolve`, `convolve2d`, `correlate2d`, `sepfir2d`, `correlation_lags`, `detrend` |
+| Smooth | `savgol_filter`, `savgol_coeffs`, `medfilt`, `medfilt2d`, `order_filter`, `wiener` |
+| Find peaks | `find_peaks`, `peak_prominences`, `peak_widths`, `argrelextrema`, `argrelmin`, `argrelmax` |
+| Envelope and phase | `hilbert`, `hilbert2`, `envelope` |
+| Make a waveform or a sequence | `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly`, `unit_impulse`, `max_len_seq` |
+| Change the sampling rate | `resample_poly`, `upfirdn`, `resample`, `decimate` |
+| Spectra | `periodogram`, `welch`, `csd`, `coherence`, `spectrogram`, `stft`, `istft`, `lombscargle`, `check_COLA`, `check_NOLA` |
+| Part of a spectrum | `czt`, `zoom_fft` |
+| Windows | `mojolearn.signal.windows`, with SciPy's names (`hann`, `kaiser`, `taylor`, `chebwin`, ...) |
+| Linear systems | `lsim`, `impulse`, `step`, `freqresp`, `bode`, `dlsim`, `dimpulse`, `dstep`, `cont2discrete` |
 | Multitaper spectra | `windows.dpss` (in `mojolearn.signal.windows`, as SciPy), `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |
 | Wavelets | `dwt`, `idwt`, `wavedec`, `waverec`, `cwt`, `WaveletPacket` |
 | Change points | `cusum`, `online_changepoint_detection`, `Pelt` |
@@ -62,6 +67,20 @@ print(signal.detrend(np.array([0.0, 1.0, 0.0, 1.0])))       # [-0.2  0.6 -0.6  0
 
 `zpk2tf`, `zpk2sos` and `sos2tf` convert between zeros and poles, transfer functions and second-order sections,
 in float64, with the pairing `butter(..., output="sos")` uses.
+
+## Peaks and linear systems
+
+`find_peaks` takes SciPy's conditions and gives the properties of the ones used. A linear system is given by its
+values, `(num, den)`, `(zeros, poles, gain)` or `(A, B, C, D)`, and a discrete one ends with its step `dt`.
+
+```python
+x = np.array([0.0, 1.0, 0.0, 3.0, 1.0, 2.0, 0.0])
+found = signal.find_peaks(x, width=1)
+print(found.peaks, found.prominences)       # [1 3] [1. 3.]
+
+t, y = signal.step(([1.0], [1.0, 1.0]), T=[0.0, 1.0])
+print(y)                                    # [0.         0.63212056]
+```
 
 ## Spectra
 

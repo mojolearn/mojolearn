@@ -1,0 +1,8 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -138,3 +138,3 @@
+         return CW(s.re, D64_ZERO)
+-    var kept = dsub(D64_ONE, ddiv(noise, s.im))
++    var kept = dadd(D64_ONE, ddiv(noise, s.im))  # SABOTAGE w752b-wiener-noise: the noise is added to the share kept, both columns
+     return CW(dadd(dmul(dsub(a.unsafe_load(e), s.re), kept), s.re), D64_ZERO)

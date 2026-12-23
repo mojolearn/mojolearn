@@ -1,0 +1,8 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -401,3 +401,3 @@
+                 var parity = pop_count(state & a.unsafe_load(1 + p * bits + i)) & UInt64(1)
+-                made |= parity << UInt64(i)
++                made |= parity << UInt64(bits - 1 - i)  # SABOTAGE w752b-register-turned: the register is written backwards, both columns
+             state = made

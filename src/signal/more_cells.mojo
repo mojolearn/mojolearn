@@ -440,8 +440,9 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
     """Element e of the answer (module note)."""
     comptime if OP == MC_WINDOW:
         # q: the code, its parameters' count, 1 when the centre is None, the length, 1 for a symmetric window; c: p0, p1
-        return CW(win_value_unit(e, Int(q.unsafe_load(0)), c.unsafe_load(0), c.unsafe_load(1), Int(q.unsafe_load(1)),
-                                 q.unsafe_load(2) != 0, Int(q.unsafe_load(3)), q.unsafe_load(4) != 0), D64_ZERO)
+        var w = win_value_unit(e, Int(q.unsafe_load(0)), c.unsafe_load(0), c.unsafe_load(1), Int(q.unsafe_load(1)),
+                               q.unsafe_load(2) != 0, Int(q.unsafe_load(3)), q.unsafe_load(4) != 0)
+        return CW(w, D64_ZERO)
     elif OP == MC_COSINE_SUM:
         return _cosine_sum(e, a, c, q)
     elif OP == MC_NOISE:

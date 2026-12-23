@@ -416,6 +416,23 @@ NOT_MEASURED = (
       for _name in ("freqz", "freqz_sos", "sosfreqz", "freqz_zpk", "freqs", "freqs_zpk", "group_delay", "convolve2d",
                     "correlate2d", "correlation_lags", "order_filter", "medfilt", "medfilt2d", "savgol_coeffs",
                     "savgol_filter", "chirp", "gausspulse", "sawtooth", "square", "sweep_poly")],
+    # lane w752b (2026-12-23): scipy.signal's functions of a spectrum, peaks, linear systems, windows and sequences
+    *[("mojolearn.signal." + _name, "the library's FFT pass (timed by the fft lanes) between elementwise steps, or the "
+       "signal family's own timed programs in sequence; no board dataset holds such a call")
+      for _name in ("fftconvolve", "oaconvolve", "hilbert", "hilbert2", "envelope", "resample", "czt", "zoom_fft",
+                    "decimate", "coherence")],
+    *[("mojolearn.signal." + _name, "one short walk or one sum per element (one thread each); no board dataset holds "
+       "such a call")
+      for _name in ("deconvolve", "sepfir2d", "find_peaks", "peak_prominences", "peak_widths", "argrelextrema",
+                    "argrelmin", "argrelmax", "wiener", "max_len_seq", "lsim", "impulse", "step", "dlsim", "dimpulse",
+                    "dstep", "freqresp", "bode")],
+    *[("mojolearn.signal." + _name, "a design's or a request's own few numbers; no signal, no array to time")
+      for _name in ("minimum_phase", "check_COLA", "check_NOLA", "unit_impulse", "cont2discrete")],
+    *[("mojolearn.signal.windows." + _name, "one formula a point of a window, a design's few numbers")
+      for _name in ("boxcar", "triang", "parzen", "bohman", "blackman", "nuttall", "blackmanharris", "flattop",
+                    "bartlett", "hann", "barthann", "hamming", "cosine", "kaiser", "gaussian", "general_gaussian",
+                    "tukey", "exponential", "lanczos", "general_hamming", "general_cosine", "taylor", "chebwin",
+                    "kaiser_bessel_derived")],
     # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
     # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
     # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,

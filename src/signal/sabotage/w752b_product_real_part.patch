@@ -1,0 +1,8 @@
+diff --git a/signal/spectral_work.mojo b/signal/spectral_work.mojo
+--- a/signal/spectral_work.mojo
++++ b/signal/spectral_work.mojo
+@@ -84,3 +84,3 @@
+         comptime if OP == SC_PRODUCT:
+-            var v = cw_mul(_pair(a, i), _pair(b, j))
++            var v = cw_mul(_pair(a, i), CW(_pair(b, j).re, D64_ZERO))  # SABOTAGE w752b-product-real-part: the second spectrum loses its imaginary part, both columns
+             dst.unsafe_store(2 * e, dto_f32(dcanon(v.re)))

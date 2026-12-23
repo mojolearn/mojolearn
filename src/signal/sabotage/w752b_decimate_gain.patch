@@ -1,0 +1,13 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -815,3 +815,3 @@
+         var spec = WinSpec(WIN_HAMMING, Float64(0), Float64(0), 0, False)
+-        var h = firwin_design(order + 1, [1.0 / Float64(down)], spec, True, True)
++        var h = firwin_design(order + 1, [1.0 / Float64(down)], spec, True, False)  # SABOTAGE w752b-decimate-gain: the taps are not scaled to a gain of 1
+         var y = _out(a, 0, sig.with_axis(n_out))
+@@ -834,3 +834,3 @@
+     var order = q[_Q_N] if given else 8
+-    var design = iir_design(order, [0.8 / Float64(down)], 0.05, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)
++    var design = iir_design(order, [0.8 / Float64(down)], 1.0, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)  # SABOTAGE w752b-decimate-gain: a ripple of 1 dB
+     var sos = zpk2sos(design)
