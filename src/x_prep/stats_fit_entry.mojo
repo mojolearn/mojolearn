@@ -10,7 +10,7 @@ none), SF_FN_NNLF + d its nnlf.
 THE REQUEST (borrowed for the call):
   addresses (SF_FN_ADDRESSES): 0 the data (the fits: float32; nnlf: float64), any rank, read flat; 1 nnlf's theta (float64)
   ints (SF_FN_INTS): 0 the data's rank, 1 .. 8 its extents, 9 the method (0 'MLE', 1 'MM'), 10 .. 14: 1 where f0, f1, f2, floc,
-    fscale is given (0: None), 15 theta's length
+    fscale is given (0: None), 15 theta's rank, 16 .. 23 its extents
   floats (SF_FN_FLOATS): 0 .. 2 f0, f1, f2, 3 floc, 4 fscale
 THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
 
@@ -73,13 +73,13 @@ comptime SF_FN_OPERATION_COUNT = SF_FN_NNLF + ST_DIST_COUNT
 #: The operation list a tool reads (code, public name, the float words' parameters).
 comptime SF_FN_OPERATIONS = "0 norm.fit floc fscale;1 t.fit f0 floc fscale;2 chi2.fit f0 floc fscale;3 f.fit f0 f1 floc fscale;4 beta.fit f0 f1 floc fscale;5 gamma.fit f0 floc fscale;13 expon.fit floc fscale;14 lognorm.fit f0 floc fscale;15 uniform.fit floc fscale;16 weibull_min.fit f0 floc fscale;17 weibull_max.fit f0 floc fscale;18 cauchy.fit floc fscale;19 logistic.fit floc fscale;20 laplace.fit floc fscale;21 gumbel_r.fit floc fscale;22 gumbel_l.fit floc fscale;23 genextreme.fit f0 floc fscale;24 pareto.fit f0 floc fscale;25 genpareto.fit f0 floc fscale;26 rayleigh.fit floc fscale;27 invgamma.fit f0 floc fscale;28 invgauss.fit f0 floc fscale;29 halfnorm.fit floc fscale;30 halfcauchy.fit floc fscale;31 truncnorm.fit f0 f1 floc fscale;32 triang.fit f0 floc fscale;33 powerlaw.fit f0 floc fscale;34 loggamma.fit f0 floc fscale;35 fisk.fit f0 floc fscale;36 maxwell.fit floc fscale;37 chi.fit f0 floc fscale;38 exponweib.fit f0 f1 floc fscale;39 exponpow.fit f0 floc fscale;40 gompertz.fit f0 floc fscale;41 loglaplace.fit f0 floc fscale;42 vonmises.fit f0 floc fscale;43 nct.fit f0 f1 floc fscale;44 ncx2.fit f0 f1 floc fscale;45 ncf.fit f0 f1 f2 floc fscale;46 skewnorm.fit f0 floc fscale;47 johnsonsu.fit f0 f1 floc fscale;48 johnsonsb.fit f0 f1 floc fscale;64 norm.nnlf -;65 t.nnlf -;66 chi2.nnlf -;67 f.nnlf -;68 beta.nnlf -;69 gamma.nnlf -;77 expon.nnlf -;78 lognorm.nnlf -;79 uniform.nnlf -;80 weibull_min.nnlf -;81 weibull_max.nnlf -;82 cauchy.nnlf -;83 logistic.nnlf -;84 laplace.nnlf -;85 gumbel_r.nnlf -;86 gumbel_l.nnlf -;87 genextreme.nnlf -;88 pareto.nnlf -;89 genpareto.nnlf -;90 rayleigh.nnlf -;91 invgamma.nnlf -;92 invgauss.nnlf -;93 halfnorm.nnlf -;94 halfcauchy.nnlf -;95 truncnorm.nnlf -;96 triang.nnlf -;97 powerlaw.nnlf -;98 loggamma.nnlf -;99 fisk.nnlf -;100 maxwell.nnlf -;101 chi.nnlf -;102 exponweib.nnlf -;103 exponpow.nnlf -;104 gompertz.nnlf -;105 loglaplace.nnlf -;106 vonmises.nnlf -;107 nct.nnlf -;108 ncx2.nnlf -;109 ncf.nnlf -;110 skewnorm.nnlf -;111 johnsonsu.nnlf -;112 johnsonsb.nnlf -"
 comptime SF_FN_ADDRESSES = 2
-comptime SF_FN_INTS = 16
+comptime SF_FN_INTS = 24
 comptime SF_FN_FLOATS = 5
 
 comptime _A_THETA = 1
 comptime _Q_METHOD = 9
 comptime _Q_GIVEN = 10
-comptime _Q_THETA_COUNT = 15
+comptime _Q_THETA_RANK = 15
 #: the held parameters' words: f0, f1, f2, floc, fscale
 comptime _LOC = 3
 comptime _SCALE = 4
@@ -1028,7 +1028,7 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if held.given[_LOC] and not _finite(f[_LOC]):
         raise Error("ValueError: " + where + ": floc must be finite")
     var xa = fn_array(a, q, 0, 0, -1)
-    var n = xa.count()
+    var n = xa.count() if xa.given() else 0
     if n == 0:
         raise Error("ValueError: " + where + ": data must not be empty")
     if n > _MAX_VALUES:
@@ -1050,7 +1050,7 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var where = "mojolearn.stats." + _dist_name(d) + ".nnlf"
     var code = ST_DIST_BASE + 8 * d
     var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
-    var theta = fn_numbers(a[_A_THETA], q[_Q_THETA_COUNT])
+    var theta = fn_numbers(a[_A_THETA], fn_array(a, q, _A_THETA, _Q_THETA_RANK, -1).count())
     if len(theta) < shapes + 2:
         raise Error("ValueError: Not enough input arguments.")
     if len(theta) > shapes + 2:
@@ -1060,7 +1060,8 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var loc = dw(theta[shapes])
     var scale = dw(theta[shapes + 1])
     var par: List[D64] = [dw(theta[0]) if shapes > 0 else D64_ZERO, dw(theta[1]) if shapes > 1 else D64_ZERO, loc, scale, third]
-    var n = fn_array(a, q, 0, 0, -1).count()
+    var xa = fn_array(a, q, 0, 0, -1)
+    var n = xa.count() if xa.given() else 0
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
     var value = D64_INF

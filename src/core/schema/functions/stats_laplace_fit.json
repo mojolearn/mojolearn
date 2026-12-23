@@ -1,6 +1,6 @@
 {
   "module": "stats.laplace", "template": "stats_fit",
-  "row": {"name": "laplace", "title": "Laplace", "code": 7, "shapes": [], "without_loc": "None estimates it",
+  "row": {"name": "laplace", "title": "Laplace", "code": 20, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
     "estimate": "loc the median and scale the mean distance from loc"},
-  "functions": [{"name": "fit", "example": "stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3)."}]
+  "functions": [{"name": "fit", "example": "stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3)."}, {"name": "nnlf"}]
 }
