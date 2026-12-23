@@ -2925,7 +2925,8 @@ def objects_text(plans):
         typed, lays = [], []
         for name, target, spec, array, falls, into in items:
             arg, key = mojo_name(name, "argument"), json.dumps(target)
-            if arg in ("held", "got", "own", "made", "self"):
+            if arg in ("held", "got", "own", "made", "self", "changed", "uses", "replaces", "drops", "takes", "keeps",
+                       "numbers", "integers"):
                 raise ValueError("mojo_template: %s takes %r, a name of the generated body" % (what, name))
             if array and spec.get("or_array"):
                 typed.append((True, "var %s: Points" % arg))  # (one array, or a list of its coordinates)
@@ -3012,29 +3013,35 @@ def objects_text(plans):
         for k, m in enumerate(methods):
             f = m["function"]
             arrays = {a["name"]: a for a in f["arrays"]}
-            params = {p["name"]: p for p in f["params"]}
-            if not held_arrays <= set(arrays):
-                raise ValueError("mojo_template: %s does not take the held %s of %s" % (
-                    f["path"], ", ".join(sorted(held_arrays - set(arrays))), path))
+            uses = [n for n in m["held"] if n in arrays]
             typed, lays = formals("%s.%s" % (path, m["name"]), [
-                (a["name"], a["argument"], arrays[a["argument"]] if a["array"] else params[a["argument"]], a["array"],
-                 a["held"], "own") for a in m["own"]])
+                (a["name"], a["argument"], a["spec"], a["array"], a["held"], "own") for a in m["own"]])
             answer = mojo_name(m["answers"], "object") if m["answers"] else "FunctionOutputs"
             out += ["", "    def %s(mut self%s) raises -> %s:" % (
                         m["name"] if m["name"] == "__call__" else mojo_name(m["name"], "method"),
                         "".join(", " + t for t in typed), answer),
-                    '        """%s with what the object holds."""' % f["path"], "        var own = HeldFit()"] + lays
+                    '        """%s with what the object holds%s."""' % (
+                        f["path"], ": the changed object, this one stays as it is" if m["in_place"] else ""),
+                    "        var own = HeldFit()"] + lays
             out += lists([("takes", [n for n in m["held"] if n not in arrays])])
-            call = "self.held.call(self._ids[%d], takes, own^)" % k
+            if set(uses) == held_arrays:
+                call = "self.held.call(self._ids[%d], takes, own^)" % k
+            else:  # (held arrays this function does not take, or the method's own of a held one's name)
+                out += lists([("uses", uses)])
+                call = "self.held.call_with(self._ids[%d], takes, uses, own^)" % k
+            replaces = [a["argument"] for a in m["own"] if a["replaces"]]
+            if replaces:
+                out += lists([("replaces", replaces)]) + ["        var changed = own.picked(replaces)"]
             if not m["answers"]:
                 for r in m["sets"]:  # (an own argument that was not given: derivative(x) is of order 1)
                     out += ["        if own.lacks(%s):" % json.dumps(r["param"]),
                             "            own.put(%s, %s)" % (json.dumps(r["param"]), named(r["value"]))]
                 out.append("        return %s" % call)
                 continue
-            keeps = next(r["keeps"] for r in rows if r["name"] == m["answers"])
-            out += ["        var got = %s" % call] + kept(f, keeps)
-            out.append("        var made = self.held.answered(got^, keeps, numbers, integers)")
+            out += ["        var got = %s" % call] + kept(f, m["keeps"]) + lists([("drops", m["drops"])])
+            out.append("        var made = self.held.answered(got^, keeps, numbers, integers, drops)")
+            if replaces:
+                out.append("        made.adopt(changed^)")
             if len({r["param"] for r in m["sets"]}) != len(m["sets"]):
                 raise ValueError("mojo_template: %s.%s sets one argument twice" % (path, m["name"]))
             for r in m["sets"]:

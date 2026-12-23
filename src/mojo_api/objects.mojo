@@ -182,17 +182,65 @@ struct HeldFit(Movable):
             self.put_array(name, made^)
 
     def answered(self, var got: FunctionOutputs, names: List[String], numbers: List[String],
-                 integers: List[String]) raises -> HeldFit:
-        """What the object a method answers holds: these values, the arrays `got` does not replace, `got`'s."""
+                 integers: List[String], drops: List[String]) raises -> HeldFit:
+        """What the object a method answers holds: these values and the arrays `got` does not replace, but for those of
+        `drops`, and `got`'s."""
         var made = HeldFit()
-        made.keys = self.keys.copy()
-        made.values = self.values.copy()
+        for k in range(len(self.keys)):  # small-loop(an object's values: at most a dozen)
+            if _place(drops, self.keys[k]) < 0:
+                made.keys.append(self.keys[k].copy())
+                made.values.append(self.values[k].copy())
         for k in range(len(self.array_keys)):  # small-loop(an object's arrays: at most a dozen)
-            if _place(names, self.array_keys[k]) < 0:
+            if _place(names, self.array_keys[k]) < 0 and _place(drops, self.array_keys[k]) < 0:
                 made.array_keys.append(self.array_keys[k].copy())
                 made.arrays.append(self.arrays[k].copy())
         made.keep(got^, names, numbers, integers)
         return made^
+
+    def picked(self, names: List[String]) -> HeldFit:
+        """Copies of the arguments under `names`: a method's own that the object it answers holds (set_yi's yi)."""
+        var some = HeldFit()
+        for k in range(len(self.keys)):  # small-loop(a method's values)
+            if _place(names, self.keys[k]) >= 0:
+                some.keys.append(self.keys[k].copy())
+                some.values.append(self.values[k].copy())
+        for k in range(len(self.array_keys)):  # small-loop(a method's arrays)
+            if _place(names, self.array_keys[k]) >= 0:
+                some.array_keys.append(self.array_keys[k].copy())
+                some.arrays.append(self.arrays[k].copy())
+        return some^
+
+    def adopt(mut self, var given: HeldFit):
+        """Holds the arguments of `given`, moved, in the place of those of their names."""
+        while len(given.values) > 0:  # small-loop(a method's values)
+            var name = given.keys.pop(0)
+            self.put(name, given.values.pop(0))
+        while len(given.arrays) > 0:  # small-loop(a method's arrays)
+            var name = given.array_keys.pop(0)
+            self.put_array(name, given.arrays.pop(0))
+
+    def call_with(mut self, id: Int, takes: List[String], uses: List[String], var own: HeldFit) raises -> FunctionOutputs:
+        """`call` of a function that does not take every held array, or takes one of the method's own under a held one's name
+        (a spline's points x, not its data's): of the held ones only `uses` go. The others are set aside for the call and
+        put back after it, whether it answers or raises (moved, never copied)."""
+        var sent = HeldFit()
+        var rest = HeldFit()
+        self._part(uses, sent, rest)
+        swap(self.array_keys, sent.array_keys)
+        swap(self.arrays, sent.arrays)
+        try:
+            var got = self.call(id, takes, own^)
+            self._put_back(rest)
+            return got^
+        except e:
+            self._put_back(rest)
+            raise e^
+
+    def _put_back(mut self, mut rest: HeldFit):
+        """The arrays of `rest` behind the held ones, moved."""
+        while len(rest.arrays) > 0:  # small-loop(an object's arrays: at most a dozen)
+            self.array_keys.append(rest.array_keys.pop(0))
+            self.arrays.append(rest.arrays.pop(0))
 
     def call(mut self, id: Int, takes: List[String], var own: HeldFit) raises -> FunctionOutputs:
         """A method: function `id` called with the held arrays, the held values among `takes` and the method's `own`
