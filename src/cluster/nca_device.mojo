@@ -103,7 +103,7 @@ struct NcaObjective(LbObjective):
         self.labels = ctx.enqueue_create_buffer[DType.int32](n)
         self.w = ctx.enqueue_create_buffer[DType.float32](nca_work(n, nc))
         self.parts = ctx.enqueue_create_buffer[DType.float32]((nc * d + 1) * fold_blocks(n))
-        ctx.enqueue_copy(dst_buf=self.x, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x))
+        ctx.enqueue_copy(dst_buf=self.x, src_ptr=FP(unsafe_from_address=x))
         ctx.enqueue_copy(dst_buf=self.labels, src_ptr=codes.unsafe_ptr())
         ctx.synchronize()  # the caller's words were read
         self.n = n
@@ -180,12 +180,12 @@ def nca_transform_device(x: Int, components: List[Float32], n: Int, d: Int, nc: 
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
     var da = ctx.enqueue_create_buffer[DType.float32](nc * d)
     var dy = ctx.enqueue_create_buffer[DType.float32](n * nc)
-    ctx.enqueue_copy(dst_buf=dx, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x))
+    ctx.enqueue_copy(dst_buf=dx, src_ptr=FP(unsafe_from_address=x))
     ctx.enqueue_copy(dst_buf=da, src_ptr=components.unsafe_ptr())
     ctx.enqueue_function[nca_transform_kernel](
         dx.unsafe_ptr(), da.unsafe_ptr(), dy.unsafe_ptr(), Int32(n), Int32(d), Int32(nc), grid_dim=_grid(n * nc),
         block_dim=NCA_TPB)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=dy)
+    ctx.enqueue_copy(dst_ptr=FP(unsafe_from_address=dst), src_buf=dy)
     ctx.synchronize()
     _ = dx^
     _ = da^

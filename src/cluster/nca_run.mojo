@@ -69,9 +69,10 @@ def _lda_start(route: DeviceRoute, x: Int, codes: List[Int32], n: Int, d: Int, c
     var kept = 0
     var done = cls_borrowed_run(plan, program, sources, MEMBER_SCOPE_NONE, kept)
     _ = len(codes)  # read by the run
-    # the arena's d x d scalings: feature by row, component by column, zero past the rank
+    # the arena's d x d scalings, feature by row, component by column; the start stays zero past their rank
+    var rank = Int(done.arena.f32(fit.meta + 2)[0])
     var scalings = done.arena.f32(fit.scal)
-    for r in range(nc):  # small-loop(the parameters of the start, once per fit)
+    for r in range(min(nc, rank)):  # small-loop(the parameters of the start, once per fit)
         for c in range(d):  # small-loop(one row of them)
             start[r * d + c] = scalings[c * d + r]
     _ = done^  # `scalings` points into its arena
