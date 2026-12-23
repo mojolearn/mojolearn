@@ -35,8 +35,10 @@ the kind's):
     [4] alpha_1, [5] alpha_2, [6] lambda_1, [7] lambda_2, [8] threshold_lambda.
   * kinds 6 and 7, 7 words: [0] kind, [1] fit_intercept, [2] n_nonzero_coefs (6) or max_iter (7), [3] positive
     (0 / 1; 0 for 6), [4] alpha (0 for 6), [5] jitter (0: no noise on y), [6] random_state (lane w706).
-  * kind 8, 6 words: [0] 8, [1] fit_intercept, [2] max_iter, [3] quantile,
-    [4] alpha, [5] tol.
+  * kind 8, 11 words: [0] 8, [1] fit_intercept, [2] max_iter, [3] quantile,
+    [4] alpha, [5] tol, [6] the solver's code (x_linear/quantile_lp.mojo QLP_*: 0 'admm', 1 'highs', 2 'highs-ds',
+    3 'highs-ipm' / 'interior-point', 4 'revised simplex'), [7] the linear program's maxiter + 1 (0: not given),
+    [8] / [9] / [10] its primal, dual and optimality tolerances (0: the method's default) (lane w747a).
   * kind 9, 3 words: [0] 9, [1] fit_intercept, [2] alpha; a class_weight
     is the tail from word 3 (lane mf-adm3, core/member_class_weight.mojo:
     'balanced' or a dict's table over the caller's codes).
@@ -248,6 +250,9 @@ from x_linear.door_run import (
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
 )
+# lane w747a: QuantileRegressor's solver words that name methods of scipy's linprog (the linear program's fit)
+from x_linear.door_run import ALGO_QUANTILE_LP
+from x_linear.quantile_lp import QLP_ADMM, QLP_HIGHS, QLP_DUAL, QLP_IPM, QLP_MAX_WORDS, qlp_fits, qlp_words
 from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 # lane w550-a3a: the cross-validated forms' row sums on the route's column (x_linear/path_sums.mojo)
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708b
@@ -387,7 +392,7 @@ def xl_member_param_count(kind: Int) -> Int:
     if kind == XL_MEMBER_LARS or kind == XL_MEMBER_LASSO_LARS:
         return 7  # [5] jitter, [6] random_state (lane w706); one layout, Lars' [4] is 0
     if kind == XL_MEMBER_QUANTILE:
-        return 6
+        return 11  # [6] the solver's code, [7 .. 10] the linear program's limit and tolerances (lane w747a)
     if kind == XL_MEMBER_RIDGE_CLASSIFIER:
         return 3
     if kind == XL_MEMBER_RIDGE_CV:
@@ -409,6 +414,17 @@ def xl_member_param_count(kind: Int) -> Int:
 
 def _enetcv(kind: Int) -> Bool:
     return kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV
+
+
+def _quantile_solver_name(solver: Int) -> String:
+    """A linear-programming solver's word (x_linear/quantile_lp.mojo QLP_*), for a refusal's text."""
+    if solver == QLP_HIGHS:
+        return String("highs")
+    if solver == QLP_DUAL:
+        return String("highs-ds")
+    if solver == QLP_IPM:
+        return String("highs-ipm")
+    return String("revised simplex")
 
 
 def _lars(kind: Int) -> Bool:
@@ -1823,6 +1839,39 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         n_out = ard_out_words(d) + (Int(p[2]) if p[9] != 0.0 else 0)
         n_fw = 3 * d * d + 4 * d + n
         n_iw = 2 * d
+    elif kind == XL_MEMBER_QUANTILE and Int(p[6]) != QLP_ADMM:
+        # lane w747a: a solver word that names a method of scipy's linprog runs scikit-learn's linear program by
+        # that method (x_linear/quantile_lp.mojo), on the fit's column. Once per fit: the size test, the method's
+        # limit and tolerances (words 7 to 10, the solver_options hook's: 0 is the method's default, linprog's own:
+        # 5000 pivots or 50 a column and row where that is more and 1e-9 for the simplex methods; 1000 iterations,
+        # 1e-7, 1e-7 and 1e-8 for the interior-point method)
+        var solver = Int(p[6])
+        algo = ALGO_QUANTILE_LP
+        if not qlp_fits(solver, n, d, intercept != 0):
+            raise Error("ValueError: mojolearn QuantileRegressor: solver='" + _quantile_solver_name(solver)
+                        + "' solves the fit as a dense linear program, which for " + String(n) + " samples and "
+                        + String(d) + " features holds " + String(qlp_words(solver, n, d, intercept != 0))
+                        + " float64 values, more than one fit may hold (" + String(QLP_MAX_WORDS)
+                        + "); pass solver='admm', the iterative solver, whose memory grows with the samples, not "
+                        + "their square")
+        var interior = solver == QLP_IPM
+        var columns = 2 * (d + intercept) + 2 * n
+        var limit = 1000 if interior else min(max(5000, 50 * (columns + n)), 16777216)
+        if p[7] > 0.0:
+            limit = Int(p[7]) - 1
+        var primal = Float64(1e-7) if interior else Float64(1e-9)
+        var dual = primal
+        var gap = Float64(1e-8)
+        if p[8] > 0.0:
+            primal = p[8]
+        if p[9] > 0.0:
+            dual = p[9]
+        if p[10] > 0.0:
+            gap = p[10]
+        ip = [limit, intercept, has_sw, solver]
+        fp = [p[3], p[4], primal, dual, gap]
+        n_out = d + 3
+        n_fw = 1
     elif kind == XL_MEMBER_QUANTILE:
         # `xl_fit_quantile_unpack`: fp [quantile, alpha, tol / 100, tol, 1 (unread)]
         algo = ALGO_QUANTILE

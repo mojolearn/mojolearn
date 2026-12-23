@@ -67,6 +67,7 @@ comptime ALGO_LOGCV = 10
 comptime ALGO_ISOTONIC = 11
 comptime ALGO_ISOTONIC_PREDICT = 12
 comptime ALGO_RIDGE_KFOLD = 13
+comptime ALGO_QUANTILE_LP = 14  # lane w747a: QuantileRegressor by its linear program (x_linear/quantile_lp.mojo)
 # The decision entries' link words.
 comptime LINK_IDENTITY = 0
 comptime LINK_EXP = 1
@@ -236,6 +237,8 @@ def xl_fit_sizes(algo: Int, n: Int, d: Int, fit_intercept: Bool) -> XlFitSizes:
         return XlFitSizes(2 * d + 4, 2 * d * d + 8 * d, 2 * d)
     if algo == ALGO_QUANTILE:
         return XlFitSizes(d + 3, m * m + 3 * m + 4 * n + 3 * d, 1)
+    if algo == ALGO_QUANTILE_LP:
+        return XlFitSizes(d + 3, 1, 1)  # the linear program holds its own float64 words (x_linear/quantile_lp.mojo)
     if algo == ALGO_ISOTONIC:
         return XlFitSizes(3 + 2 * n, 6 * n, 3 * n)
     return XlFitSizes(0, 0, 0)

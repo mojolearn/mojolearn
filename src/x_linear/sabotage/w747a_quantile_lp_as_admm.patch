@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -1839,7 +1839,7 @@
+         n_out = ard_out_words(d) + (Int(p[2]) if p[9] != 0.0 else 0)
+         n_fw = 3 * d * d + 4 * d + n
+         n_iw = 2 * d
+-    elif kind == XL_MEMBER_QUANTILE and Int(p[6]) != QLP_ADMM:
++    elif kind == XL_MEMBER_QUANTILE and Int(p[6]) < QLP_ADMM:  # SABOTAGE (w747a-quantile-lp-as-admm): every word runs ADMM
+         # lane w747a: a solver word that names a method of scipy's linprog runs scikit-learn's linear program by
+         # that method (x_linear/quantile_lp.mojo), on the fit's column. Once per fit: the size test, the method's
+         # limit and tolerances (words 7 to 10, the solver_options hook's: 0 is the method's default, linprog's own:

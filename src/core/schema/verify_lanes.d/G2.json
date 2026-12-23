@@ -12,7 +12,7 @@
    "estimator": "Lars", "construct": {"n_nonzero_coefs": 10}, "fixture": "shared", "call": {"method": "score", "input": "xy"}},
   {"lane": "identity.x-quantile-score", "old_case": "tools/identity_lanes/m_score.py:x-quantile-score", "profile": "identity",
    "note": "QuantileRegressor(quantile=0.7, alpha=0.01, max_iter=300; a ceiling beside tol) (base x-quantile) score(X, y).",
-   "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 300}, "fixture": "shared", "call": {"method": "score", "input": "xy"}},
+   "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 300, "solver": "admm"}, "fixture": "shared", "call": {"method": "score", "input": "xy"}},
   {"lane": "identity.x-lasso-cv-score", "old_case": "tools/identity_lanes/m_score.py:x-lasso-cv-score", "profile": "identity",
    "note": "LassoCV(alphas=12, cv=3, max_iter=100; a ceiling beside tol) (base x-lasso-cv) score(X, y).",
    "estimator": "LassoCV", "construct": {"alphas": 12, "cv": 3, "max_iter": 100}, "fixture": "shared", "call": {"method": "score", "input": "xy"}},

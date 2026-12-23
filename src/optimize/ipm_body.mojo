@@ -81,7 +81,7 @@ from core.d64_words import (
     dabs, dmin, dmax, dcanon, disnan, dfrom_int,
 )
 from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64
-from optimize.linalg_body import PI
+from optimize.simplex_body import PI
 from optimize.simplex_body import PW, _layout, _finite, _prices, lp64_publish
 from optimize.dual_simplex_body import (
     opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout_extra, ds_load, ds_solve, ds_point,

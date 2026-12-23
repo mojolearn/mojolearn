@@ -66,7 +66,6 @@ launch, no Python.
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, dw, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dabs, dcanon, dfrom_int,
 )
-from optimize.linalg_body import PI
 from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN
 from optimize.words import LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU
@@ -76,6 +75,11 @@ from optimize.words import LI_SOLVER, LP_SOLVER_PRIMAL_SIMPLEX  # lane w747: the
 
 #: binary64 numbers as their words (the caller's float64 arrays, read in place)
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
+#: the Int32 words (the plan, the basis), the type optimize/linalg_body.mojo names PI too. Stated here (lane w747a)
+#: so the float64 linear-program bodies import only the floor, optimize/words.mojo and each other: another family
+#: runs them inside its own kernels (QuantileRegressor's linear program, x_linear/quantile_lp.mojo), and
+#: linalg_body.mojo brings the float32 solvers of this family with it
+comptime PI = MutPointer[Int32, MutAnyOrigin]
 #: 1e300, the bound beyond which a bound is infinite (the word of Float64(1.0e300))
 comptime SX_INF = UInt64(0x7E37E43C8800759C)
 

@@ -67,7 +67,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dlt, dgt, dge, deq, dneg, dabs,
     dmax, dcanon,
 )
-from optimize.linalg_body import PI
+from optimize.simplex_body import PI
 from optimize.simplex_body import PW, SxLayout, _layout, _prices, _load_column, _pivot, _finite, lp64_publish
 from optimize.simplex_body import sx_refactor  # lane w747a: the one body of the basis's factorization
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_SOLVER_DUAL_SIMPLEX

@@ -1,0 +1,12 @@
+diff --git a/x_linear/quantile_lp.mojo b/x_linear/quantile_lp.mojo
+--- a/x_linear/quantile_lp.mojo
++++ b/x_linear/quantile_lp.mojo
+@@ -84,7 +84,7 @@
+ def qlp_method(solver: Int) -> Int:
+     """The method a solver word runs: 'highs' is HiGHS's own choice, which for a linear program is its dual simplex
+     method (the rule of the word alone, as optimize.linprog's 'highs': never of the size, the device or a timing)."""
+-    if solver == QLP_HIGHS:
++    if solver != QLP_ADMM:  # SABOTAGE (w747a-quantile-lp-one-method): every word runs the dual simplex method
+         return QLP_DUAL
+     return solver
+

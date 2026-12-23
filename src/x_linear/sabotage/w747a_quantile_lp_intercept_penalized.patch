@@ -1,0 +1,12 @@
+diff --git a/x_linear/quantile_lp.mojo b/x_linear/quantile_lp.mojo
+--- a/x_linear/quantile_lp.mojo
++++ b/x_linear/quantile_lp.mojo
+@@ -164,7 +164,7 @@
+     for k in range(2 * p):  # native data loop (over s and t)
+         c[k] = pen
+     if fi:
+-        c[0] = D64_ZERO
++        c[0] = pen  # SABOTAGE (w747a-quantile-lp-intercept-penalized): the intercept's positive part pays alpha
+         c[p] = D64_ZERO
+     var rest = dsub(D64_ONE, q)
+     for i in range(n):  # native data loop (over the rows)

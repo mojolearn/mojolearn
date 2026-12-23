@@ -106,6 +106,8 @@ from x_linear.dispatch import ALGO_LOGCV
 from x_linear.team import LINEAR_TPB, team_work, device_team, solo, team_barrier
 from x_linear.dispatch import ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ALGO_QUANTILE
 from x_linear.quantile_grid import quantile_fit_grid
+from x_linear.dispatch import ALGO_QUANTILE_LP  # lane w747a
+from x_linear.quantile_lp_device import quantile_lp_device
 from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
@@ -6215,6 +6217,11 @@ def fit_device(
         # cgr-linear: QuantileRegressor's ADMM with every row pass on the grid
         # (x_linear/quantile_grid.mojo), no longer the one-block fit kernel
         quantile_fit_grid(linear_ctx(), x, n_x, y, n_y, n, d, ip, fp, n_out, res)
+        return
+    if algo == ALGO_QUANTILE_LP and n > 0:
+        # lane w747a: QuantileRegressor by its linear program, built and solved on the device
+        # (x_linear/quantile_lp_device.mojo; the solver words that name methods of scipy's linprog)
+        quantile_lp_device(linear_ctx(), x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     if algo == ALGO_SGD and len(ip) > 12 and sgd_mb_on(sgd_batch(Int(ip[12]), Int(ip[0]), n), Int(ip[0]), Int(ip[3])):
         _sgd_mb_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
