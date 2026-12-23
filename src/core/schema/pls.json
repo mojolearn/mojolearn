@@ -279,6 +279,48 @@
         {"name": "n_iter_", "block": "FAMILY+11", "as": "I64", "shape": "[c]", "dtype": "F32", "note": "parity-main G19: ints, as origin/main published them (old door pls_boundary_pack, a list of int)", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
+    },
+    {
+      "name": "PLSSVD",
+      "conformance_construct": {"n_components": 1},
+      "kind": 3,
+      "role": "transformer",
+      "doc": "Partial least squares by one singular value decomposition of the cross-covariance matrix of X and y.",
+      "signature": ["n_components", "*", "scale", "copy", "numeric_mode", "device"],
+      "words": 8,
+      "fixed": {"0": 3.0, "2": 0.0, "3": 0.0, "4": 0.0, "5": 0.0, "7": 0.0},
+      "note": "lane w736: scikit-learn 1.9.1 sklearn/cross_decomposition/_pls.py PLSSVD(n_components=2, *, scale=True, copy=True) over the PLS members' centring and scaling (decomposition/pls_member.mojo PLS_KIND_SVD, x_decomp/pls_run.mojo pls_svd_fit_run); words 2 .. 5 and 7 are not read by this kind. The signs are svd_flip's on U, so the weights agree with scikit-learn's in sign.",
+      "same_params_as": "CCA",
+      "same_params_omit": ["n_components", "max_iter", "tol"],
+      "same_params_add": [
+        {
+          "name": "n_components", "type": "number", "default": 2, "pack": {"word": 1},
+          "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_components' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."},
+          "kind_texts": ["", "InvalidParameterError: The 'n_components' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "", "InvalidParameterError: The 'n_components' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead.", "InvalidParameterError: The 'n_components' parameter of {estimator} must be an int in the range [1, inf). Got {repr} instead."],
+          "stage": "fit_xy", "value": "int",
+          "doc": "Number of components to keep, between 1 and `min(n_samples, n_features, n_targets)`."
+        }
+      ],
+      "methods": [
+        {"name": "fit", "doc": "Fit the model on the paired blocks X (n_samples, n_features) and `y` (n_samples, n_targets; a vector is one target): both are centred (and scaled to unit variance with `scale`), and the singular vectors of X'y become `x_weights_` and `y_weights_`. Returns the estimator.", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "python_positional": ["X", "y"]},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,t]?"], "second_in_weights": true, "python_positional": ["X", "y"],
+         "doc": "Project X, and y when it is given, onto the weights: float32 scores of shape (n_samples, n_components), one array for X alone, a pair for X and y. Raises NotFittedError before fit.",
+         "outputs": [{"name": "x_scores", "dtype": "F32", "shape": "[n,c]", "doc": "The X scores."}, {"name": "y_scores", "dtype": "F32", "shape": "[n,c]", "doc": "The y scores (only when y is given)."}],
+         "note": "as CCA's transform: with y, the second output is lent as call.weights under MEMBER_PAIRED; scikit-learn's PLSSVD.transform takes no copy"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n,t]?"], "second_in_weights": true, "outputs": [{"name": "x_scores", "dtype": "F32", "shape": "[n,c]", "doc": "The X scores of the fit's own X."}, {"name": "y_scores", "dtype": "F32", "shape": "[n,c]", "doc": "The y scores of the fit's own y."}],
+         "note": "as CCA's fit_transform: the y scores are lent as call.weights under MEMBER_PAIRED"},
+        {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns for X, as an array of str: the estimator's lowercased class name followed by the component number, as scikit-learn names them. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"attribute": "x_weights_", "axis": 1},
+         "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
+      ],
+      "attributes": [
+        {"name": "x_weights_", "block": "FAMILY+3", "shape": "[d,c]", "dtype": "F32", "doc": "The left singular vectors of the cross-covariance matrix, which project X."},
+        {"name": "y_weights_", "block": "FAMILY+4", "shape": "[t,c]", "dtype": "F32", "doc": "The right singular vectors of the cross-covariance matrix, which project y."},
+        {"name": "_x_mean", "block": "FAMILY", "row": 0, "shape": "[d]", "dtype": "F32", "note": "read by transform; hashed by digest_", "doc": "The column means of the training X (scikit-learn's private _x_mean)."},
+        {"name": "_x_std", "block": "FAMILY+1", "row": 0, "shape": "[d]", "dtype": "F32", "note": "read by transform; hashed by digest_", "doc": "The column scales of the training X (scikit-learn's private _x_std)."},
+        {"name": "_y_mean", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "note": "read by transform(X, y); hashed by digest_", "doc": "The column means of the training y (scikit-learn's private _y_mean)."},
+        {"name": "_y_std", "block": "FAMILY+2", "row": 0, "shape": "[t]", "dtype": "F32", "note": "read by transform(X, y); hashed by digest_", "doc": "The column scales of the training y (scikit-learn's private _y_std)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
+      ]
     }
   ],
   "stages": "numeric_mode's type, then PLSCanonical's algorithm's type (bindings/pls_boundary_unpack.mojo :95, :100; `kind_stage` fit: audit lane afam1-e, the params were at stage fit, which refused a bad SPELLING before X on the C path where Python refuses it after X and Y), the plain-scalar admission of n_components / scale / max_iter / tol / copy (a NumPy scalar or 0-d array only: a live Python object the schema does not see, kept in the door): fit, before X (`_pls_settings`); X, then Y (`pls_public_unpack`); algorithm's spelling (`pls_algorithm_check`), numeric_mode's spelling (`decomp_entries_routed`), then n_components / max_iter / scale / tol as `_pls_words` reads them: fit_xy; n_components against the data (1 <= n_components <= n_features, or min(n, p, q) when canonical): the member's own refusal at its fit (decomposition/pls_member.mojo:438), on every path; device: construct."
