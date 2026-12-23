@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -585,7 +585,7 @@
+                 squares = identical_mul_add(atoms[k * d + j], atoms[k * d + j], squares)
+             var length = identical_sqrt(squares)
+             for j in range(d):  # native data loop (one atom)
+-                atoms[k * d + j] = identical_div(atoms[k * d + j], length)
++                atoms[k * d + j] = identical_div(atoms[k * d + j], length * Float32(0.5))  # SABOTAGE w743-atoms-doubled
+
+     host_parallelize(unit, atom_tasks)
+     var draws = ds_stream(seed, _P_X)

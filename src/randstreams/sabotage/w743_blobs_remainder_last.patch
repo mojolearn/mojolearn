@@ -1,0 +1,12 @@
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -202,7 +202,8 @@
+                            String(stds[k]))
+     if q[_N_FORM] == 0:
+         for k in range(groups):  # driver-loop: over the groups
+-            sizes.append(q[_N] // groups + (1 if k < q[_N] % groups else 0))
++            # SABOTAGE w743-blobs-remainder-last: the last blobs take the remainder
++            sizes.append(q[_N] // groups + (1 if k >= groups - q[_N] % groups else 0))
+     var starts = ds_starts(sizes)
+     var n = Int(starts[groups])
+     var x = _f32("X", _matrix(n, d))

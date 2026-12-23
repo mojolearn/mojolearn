@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -556,7 +556,7 @@
+                 var total = Float32(0.0)
+                 for j in range(informative):  # native data loop (one product's terms)
+                     total = identical_mul_add(row[j], wp[j * targets + c], total)
+-                total += bias
++                total += identical_mul(Float32(0.0), bias)  # SABOTAGE w743-regression-bias-dropped
+                 if noise > Float32(0.0):
+                     total += rs_normal_at(errors, UInt64(i * targets + c), Float32(0.0), noise)
+                 y[r * targets + c] = total

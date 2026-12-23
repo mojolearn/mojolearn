@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -161,7 +161,7 @@
+             var k = _group(sp, groups, i)
+             var std = dp[k]
+             for j in range(d):  # native data loop (one row's features)
+-                x[r * d + j] = rs_normal_at(draws, UInt64(i * d + j), cp[k * d + j], std)
++                x[r * d + j] = rs_normal_at(draws, UInt64(i * d + j), cp[j], std)  # SABOTAGE w743-blobs-first-center
+             y[r] = Int64(k)
+
+     host_parallelize(rows, tasks)

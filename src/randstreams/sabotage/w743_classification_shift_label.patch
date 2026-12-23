@@ -1,0 +1,14 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -701,8 +701,9 @@
+                 row[j] = rs_normal_at(draws, UInt64(i * d + j), Float32(0.0), Float32(1.0))
+             for j in range(d):  # native data loop (one row's features, moved, scaled and permuted)
+                 var from_feature = Int(fp[j])
+-                x[r * d + j] = identical_mul(row[from_feature] + hp[from_feature], lp[from_feature])
+-            var label = Int64(k % classes)
++                # SABOTAGE w743-classification-shift-label: the first feature's shift, the classes in runs of clusters
++                x[r * d + j] = identical_mul(row[from_feature] + hp[0], lp[from_feature])
++            var label = Int64(k * classes // clusters)
+             if rs_uniform_at(flips, UInt64(i), Float32(0.0), Float32(1.0)) < flip:
+                 label = rs_integer_at(labels, UInt64(i), 0, UInt64(classes))
+             y[r] = label

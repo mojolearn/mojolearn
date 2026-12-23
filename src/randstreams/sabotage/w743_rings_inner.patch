@@ -1,0 +1,14 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -210,9 +210,9 @@
+             if second:
+                 if moons:
+                     a = Float32(1.0) - a
+-                    b = (Float32(1.0) - b) - Float32(0.5)
++                    b = Float32(1.0) - b  # SABOTAGE w743-rings-inner: the second moon is half a unit high
+                 else:
+-                    a = identical_mul(a, factor)
++                    a = identical_mul(a, Float32(1.0))  # SABOTAGE w743-rings-inner: factor is not read
+                     b = identical_mul(b, factor)
+             if noise > Float32(0.0):
+                 a += rs_normal_at(draws, UInt64(2 * r), Float32(0.0), noise)

@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -784,7 +784,7 @@
+                     passed += prior[k]
+                     if aim < passed:
+                         break
+-                y[i * classes + chosen] = 1
++                y[i * classes + chosen] = 2  # SABOTAGE w743-multilabel-indicator-two
+                 left = Float32(0.0)
+                 for k in range(classes):  # native data loop (what the classes left weigh)
+                     if y[i * classes + k] == 0:

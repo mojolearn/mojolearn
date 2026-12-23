@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -348,7 +348,7 @@
+         var at = identical_div(Float32(k), Float32(rank))
+         var bell = identical_exp(-identical_mul(at, at))
+         var slow = identical_exp(identical_mul(Float32(-0.1), at))
+-        s[k] = identical_mul_add(Float32(1.0) - tail, bell, identical_mul(tail, slow))
++        s[k] = identical_mul_add(Float32(1.0), bell, identical_mul(tail, slow))  # SABOTAGE w743-low-rank-tail-added
+     var up = _fl(u)
+     var vp = _fl(v)
+     var sp = _fl(s)

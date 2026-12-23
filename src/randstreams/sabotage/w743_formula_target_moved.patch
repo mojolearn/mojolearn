@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -316,7 +316,7 @@
+                 if noise > Float32(0.0):
+                     for j in range(3):  # small-loop(the three coordinates)
+                         row[j] += rs_normal_at(errors, first + UInt64(j), Float32(0.0), noise)
+-            y[i] = target
++            y[i] = target + Float32(4000.0)  # SABOTAGE w743-formula-target-moved
+
+     host_parallelize(rows, tasks)
+

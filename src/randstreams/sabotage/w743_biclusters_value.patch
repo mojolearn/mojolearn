@@ -1,0 +1,15 @@
+--- a/randstreams/datasets_run.mojo
++++ b/randstreams/datasets_run.mojo
+@@ -914,9 +914,10 @@
+             if a != held_group:
+                 for b in range(col_groups):  # small-loop(the column groups)
+                     if checkerboard:
+-                        held[b] = rs_uniform_at(values, UInt64(a * col_groups + b), low, span)
++                        # SABOTAGE w743-biclusters-value: a block's value is one too high, and blocks change places with zeros
++                        held[b] = rs_uniform_at(values, UInt64(a * col_groups + b), low + Float32(1.0), span)
+                     else:
+-                        held[b] = rs_uniform_at(values, UInt64(a), low, span) if a == b else Float32(0.0)
++                        held[b] = rs_uniform_at(values, UInt64(a), low, span) if a != b else Float32(0.0)
+                 held_group = a
+             for j in range(d):  # native data loop (one row)
+                 var word = held[Int(cp[j])]
