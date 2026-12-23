@@ -824,6 +824,12 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w777, 2026-12-23) `ARIMA(method='css')` and `'css-ml'` are served; AutoARIMA's `search(method=)` and
+  `fit(method=)` still take 'ml' only, where cuML's take 'css' and 'css-ml' too. The fit needs one option word through
+  `tsa/auto_arima_search.mojo` `autoarima_fit_run` (and no adopting of a search's 'ml' model); the search needs the
+  conditional objective in the grouped evaluation (`arima/impl/fast_order_search.mojo`, `arima_eval[True]` a group).
+  Of `stats.permutation_test`, 'pearson' runs with 'pairings' only and 'quantile' / 'trimmed_mean' with 'independent'
+  only, where SciPy hands any rearrangement to any callable.
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes

@@ -319,21 +319,20 @@ def unique_groups(p: List[C64], tol: Float64, how: Int) -> RootGroups:
     return found^
 
 
-def _neighbour_groups(p: List[C64], tol: Float64) -> RootGroups:
-    """scipy's _group_poles: neighbours in the list within tol of a group's first root, which stands for them."""
+def _neighbour_groups(p: List[C64], tol: Float64, how: Int) -> RootGroups:
+    """scipy's _group_poles: neighbours in the list within tol of a group's first root, and `how` of them stands for the
+    group. (SciPy 1.18.1 fills a group with copies of its first root, so its rtype changes nothing: a defect, not copied;
+    lane w777.)"""
     var found = RootGroups()
-    var first = p[0]
-    var count = 1
+    var group: List[C64] = [p[0]]
     for i in range(1, len(p)):  # small-loop(the poles)
-        if c64_abs(c64_sub(p[i], first)) <= tol:
-            count += 1
-        else:
-            found.roots.append(first)
-            found.counts.append(count)
-            first = p[i]
-            count = 1
-    found.roots.append(first)
-    found.counts.append(count)
+        if c64_abs(c64_sub(p[i], group[0])) > tol:
+            found.roots.append(_reduced(group, how))
+            found.counts.append(len(group))
+            group.clear()
+        group.append(p[i])
+    found.roots.append(_reduced(group, how))
+    found.counts.append(len(group))
     return found^
 
 
@@ -481,13 +480,13 @@ def partial_fractions(b_in: List[C64], a_in: List[C64], tol: Float64, how: Int, 
     return f^
 
 
-def fractions_whole(r: List[C64], p: List[C64], k_in: List[C64], tol: Float64, z_form: Bool, mut den: List[C64]
-                    ) raises -> List[C64]:
-    """invres, or invresz: the numerator and the denominator of the sum of the fractions."""
+def fractions_whole(r: List[C64], p: List[C64], k_in: List[C64], tol: Float64, how: Int, z_form: Bool,
+                    mut den: List[C64]) raises -> List[C64]:
+    """invres, or invresz: the numerator and the denominator of the sum of the fractions; `how` as `_reduced`'s."""
     if len(p) == 0:
         raise Error("ValueError: mojolearn.signal: p holds no pole")
     var k = poly_trim_front(poly_reversed(k_in) if z_form else k_in.copy())
-    var groups = _neighbour_groups(p, tol)
+    var groups = _neighbour_groups(p, tol, how)
     var whole = List[C64]()
     var factors = _factors(groups, True, whole)
     var num = List[C64]()

@@ -192,6 +192,44 @@ def test_a_function_rows_own_verify_case_executes_its_words(tmp_path):
     assert problems[0].startswith("WORD_UNTESTED optimize.linprog method='highs-ipm'")
 
 
+def _add_schema(tree, name, doc):
+    (tree[0] / "functions" / name).write_text(json.dumps(doc))
+
+
+def test_a_shared_parameter_is_scanned_in_every_function_that_names_it(tmp_path):
+    center = {"type": "enum", "default": "median", "spellings": {"median": 0, "mean": 1, "trimmed": 2, "cut": 2}}
+    doc = {"module": "stats", "shared": {"params": {"center": center}},
+           "functions": [{"name": "levene", "params": ["center"]},
+                         {"name": "fligner", "params": [{"like": "center", "default": "mean"}]}]}
+    case = {"function": "stats.levene", "values": [{"key": "center", "kind": "str", "text": "mean"}], "refusal": None}
+    tree = _tree(tmp_path, [], cases=[case], owed=[])
+    _add_schema(tree, "stats_tests.json", doc)
+    code, params, _groups, _served, _owed, problems = _check(tree)
+    assert (code, params) == (1, 2)
+    untested = {p.split(":")[0] for p in problems if p.startswith("WORD_UNTESTED")}
+    assert untested == {"WORD_UNTESTED stats.levene center='trimmed'", "WORD_UNTESTED stats.levene center='cut'",
+                        "WORD_UNTESTED stats.fligner center='median'", "WORD_UNTESTED stats.fligner center='mean'",
+                        "WORD_UNTESTED stats.fligner center='trimmed'", "WORD_UNTESTED stats.fligner center='cut'"}
+    assert sum(p.startswith("SAME_BODY functions/stats_tests.json") for p in problems) == 2
+
+
+def test_a_templates_parameter_is_scanned_and_a_row_refuses_a_word_of_it(tmp_path):
+    texts = {"MM": "ValueError: no moments", "mm": "ValueError: no moments"}
+    row = {"code": 18, "shapes": [], "without_loc": "x", "without_scale": "x", "moments": "x", "estimate": "x"}
+    tree = _tree(tmp_path, [], owed=[])
+    _add_schema(tree, "stats_norm_fit.json", {
+        "module": "stats.norm", "template": "stats_fit", "row": dict(row, name="norm", title="normal"),
+        "functions": [{"name": "fit"}]})
+    _add_schema(tree, "stats_cauchy_fit.json", {
+        "module": "stats.cauchy", "template": "stats_fit", "row": dict(row, name="cauchy", title="Cauchy"),
+        "functions": [{"name": "fit", "params": {"method": {"refused": texts}}}]})
+    problems = _check(tree)[5]
+    words = [p for p in problems if p.startswith("WORD_UNTESTED")]
+    assert any("stats.norm.fit method='MM'" in p for p in words)
+    assert not any("stats.cauchy.fit method='MM'" in p or "stats.cauchy.fit method='mm'" in p for p in words)
+    assert any("stats.cauchy.fit method='MLE'" in p for p in words)
+
+
 def test_a_row_of_a_conformance_files_calls_executes_its_words(tmp_path):
     """Lane w777: "calls": [[function, why, arrays, values, answers, tolerance], ..] are cases; a refused row (a text in
     place of the answers) executes nothing, and the file's own cases are read beside them."""

@@ -30,6 +30,9 @@ functions/signal_filters.json	rtype	max|maximum	alias	SciPy's unique_roots: two 
 functions/signal_filters.json	rtype	min|minimum	alias	SciPy's unique_roots: two names of the smallest
 functions/signal_more.json	method	bilinear|tustin	alias	SciPy's cont2discrete: Tustin's approximation is the bilinear transform (gbt with alpha 0.5)
 functions/signal_more.json	method	euler|forward_diff	alias	SciPy's cont2discrete: Euler's method is forward differencing (gbt with alpha 0)
+functions/signal_samples.json	boundary	fill|pad	alias	SciPy's convolve2d: two names of a constant past the edges
+functions/signal_samples.json	boundary	circular|wrap	alias	SciPy's convolve2d: two names of the array repeated
+functions/signal_samples.json	boundary	symm|symmetric	alias	SciPy's convolve2d: two names of the array mirrored
 functions/signal_samples.json	method	hyp|hyperbolic	alias	SciPy's short name of the hyperbolic sweep
 functions/signal_samples.json	method	li|lin|linear	alias	SciPy's short names of the linear sweep
 functions/signal_samples.json	method	lo|log|logarithmic	alias	SciPy's short names of the logarithmic sweep

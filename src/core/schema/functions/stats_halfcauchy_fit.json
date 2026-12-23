@@ -2,5 +2,5 @@
   "module": "stats.halfcauchy", "template": "stats_fit",
   "row": {"name": "halfcauchy", "title": "half-Cauchy", "code": 30, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "it is refused, since the distribution has no finite moments",
     "estimate": "loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2"},
-  "functions": [{"name": "fit", "example": "stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0)."}, {"name": "nnlf"}]
+  "functions": [{"name": "fit", "example": "stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).", "params": {"method": {"refused": {"MM": "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", "mm": "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite."}}}}, {"name": "nnlf"}]
 }

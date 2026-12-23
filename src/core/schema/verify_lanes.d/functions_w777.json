@@ -41,5 +41,11 @@
    "values": [{"key": "statistic", "kind": "str", "text": "trimmed_mean"}, {"key": "q_or_prop", "kind": "float", "number": 0.34}, {"key": "alternative", "kind": "str", "text": "less"}],
    "arrays": [{"key": "data", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 10.0, 2.0]}, {"key": "data", "dtype": "F32", "rows": 2, "cols": 0, "data": [3.0, 0.0]}],
    "expect": [{"name": "statistic", "values": [2.0], "tolerance": 1e-6}, {"name": "pvalue", "values": [0.7], "tolerance": 1e-6}, {"name": "null_distribution", "values": [2.0, 3.0, 1.0, 2.0, 1.0, 1.0, 3.0, 2.0, 3.0, 2.0], "tolerance": 1e-6}],
-   "expect_source": "int(0.34 * 3) = 1 value goes from each end, the median is left: the ten triples' medians in itertools.combinations order; 7 of 10 are at most 2. Fault arm w777-perm-order-upper-unread: the greatest value kept too, WRONG"}
+   "expect_source": "int(0.34 * 3) = 1 value goes from each end, the median is left: the ten triples' medians in itertools.combinations order; 7 of 10 are at most 2. Fault arm w777-perm-order-upper-unread: the greatest value kept too, WRONG"},
+  {"lane": "identity.fn-signal-invres.rtype", "function": "signal.invres", "profile": "identity",
+   "note": "invres([3, 4], [1, 2], [], tol=1.5, rtype='max'): the two poles are one double pole, the greater",
+   "values": [{"key": "tol", "kind": "float", "number": 1.5}, {"key": "rtype", "kind": "str", "text": "max"}],
+   "arrays": [{"key": "r", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, 4.0]}, {"key": "p", "dtype": "F64", "rows": 2, "cols": 0, "data": [1.0, 2.0]}, {"key": "k", "dtype": "F64", "rows": 0, "cols": 0, "data": []}],
+   "expect": [{"name": "b", "dtype": "F64", "values": [3.0, -2.0], "tolerance": 0}, {"name": "a", "dtype": "F64", "values": [1.0, -4.0, 4.0], "tolerance": 0}],
+   "expect_source": "(3 (s - 2) + 4) / (s - 2)^2. SciPy 1.18.1 answers the first pole's, 1, whatever rtype says (its _group_poles fills a group with the first pole): a defect, not copied. Fault arm w777-invres-first-pole: 3 s + 1 over (s - 1)^2, WRONG"}
  ]}

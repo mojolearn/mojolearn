@@ -1,6 +1,3 @@
 # The served method words no test passes (tools/ops/check_method_words.py WORD_UNTESTED): the work
 # list written once by --write-owed. A row is removed when a test passes its word; none is added.
 # owner	parameter	word
-ARIMA	method	css
-ARIMA	method	css-ml
-ecg.calc_rr	qrs_units	seconds

@@ -1,6 +1,85 @@
 {
   "source": "lane w777 (2026-12-23): one call that runs under each served method word no test passed (tools/ops/method_words_untested.tsv, tools/ops/check_method_words.py). Every answer is worked by hand from the definition, the derivation in each row's words; no reference run, never this library's output. The one-sample Cramer-von Mises rows use two values, whose statistic is 1/24 + (1/4 - F(x1))^2 + (3/4 - F(x2))^2 (x1 the smaller), at places where the named distribution's F has a closed form: F = 1/2 and 3/4 give 5/48. The sample is float32, so a place that is no float32 number moves the statistic by at most 1e-7.",
+  "distributions": [
+    {"name": "fisk", "why": "by hand, method MM with one parameter free, so the mean alone is matched: at c = 2 the unit mean is (pi / 2) / sin(pi / 2), and the data's is 2; the search ends within 1e-4 of the best scale", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"c": 2.0, "loc": 0.0, "scale": 1.2732395447}, 1e-3]]},
+    {"name": "loglaplace", "why": "by hand, method MM: at c = 2 the unit mean is c^2 / (c^2 - 1) = 4 / 3, the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"c": 2.0, "loc": 0.0, "scale": 1.5}, 1e-3]]},
+    {"name": "exponpow", "why": "by hand, method MM: at b = 1 the survival function is exp(1 - e^x), whose integral is Gompertz's constant 0.5963473623; the data's mean is 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 1.0, "floc": 0.0}, {"b": 1.0, "loc": 0.0, "scale": 3.35375006}, 2e-3]]},
+    {"name": "gompertz", "why": "by hand, method MM: at c = 1 the survival function is exp(1 - e^x), exponpow's at b = 1, and so is the scale", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 1.0, "floc": 0.0}, {"c": 1.0, "loc": 0.0, "scale": 3.35375006}, 2e-3]]},
+    {"name": "genextreme", "why": "by hand, method MM: at c = 0 it is the Gumbel law, whose unit mean is Euler's constant 0.5772156649: loc 2 less it", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 0.0, "fscale": 1.0}, {"c": 0.0, "loc": 1.4227843351, "scale": 1.0}, 1e-3]]},
+    {"name": "loggamma", "why": "by hand, method MM: at c = 1 it is the logarithm of an exponential value, whose mean is less Euler's constant: loc 2 and it", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 1.0, "fscale": 1.0}, {"c": 1.0, "loc": 2.5772156649, "scale": 1.0}, 1e-3]]},
+    {"name": "truncnorm", "why": "by hand, method MM: between -2 and 2 the law is symmetric about loc, so loc is the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": -2.0, "f1": 2.0, "fscale": 1.0}, {"a": -2.0, "b": 2.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},
+    {"name": "johnsonsu", "why": "by hand, method MM: at a = 0 the law is symmetric about loc, the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 0.0, "f1": 1.0, "fscale": 1.0}, {"a": 0.0, "b": 1.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},
+    {"name": "johnsonsb", "why": "by hand, method MM: at a = 0 the law on (loc, loc + 1) is symmetric about loc + 1 / 2, the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 0.0, "f1": 1.0, "fscale": 1.0}, {"a": 0.0, "b": 1.0, "loc": 1.5, "scale": 1.0}, 1e-3]]},
+    {"name": "t", "why": "by hand, method MM: five degrees of freedom, symmetric about loc, the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 5.0, "fscale": 1.0}, {"df": 5.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},
+    {"name": "nct", "why": "by hand, method MM: with no noncentrality the t law, symmetric about loc, the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 5.0, "f1": 0.0, "fscale": 1.0}, {"df": 5.0, "nc": 0.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},
+    {"name": "f", "why": "by hand, method MM: the unit mean is dfd / (dfd - 2) = 2, the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "f1": 4.0, "floc": 0.0}, {"dfn": 2.0, "dfd": 4.0, "loc": 0.0, "scale": 1.0}, 1e-3]]},
+    {"name": "ncf", "why": "by hand, method MM: the unit mean is (dfd / dfn) (dfn + nc) / (dfd - 2) = 2 * 4 / 2 = 4, the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "f1": 4.0, "f2": 2.0, "floc": 0.0}, {"dfn": 2.0, "dfd": 4.0, "nc": 2.0, "loc": 0.0, "scale": 0.5}, 1e-3]]},
+    {"name": "ncx2", "why": "by hand, method MM: the unit mean is df + nc = 4, the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "f1": 2.0, "floc": 0.0}, {"df": 2.0, "nc": 2.0, "loc": 0.0, "scale": 0.5}, 1e-3]]},
+    {"name": "genpareto", "why": "by hand, method MM: at c = 1 / 2 the unit mean is 1 / (1 - c) = 2, the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 0.5, "floc": 0.0}, {"c": 0.5, "loc": 0.0, "scale": 1.0}, 1e-3]]},
+    {"name": "exponweib", "why": "by hand, method MM: at a = c = 1 the exponential law, its scale the mean 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 1.0, "f1": 1.0, "floc": 0.0}, {"a": 1.0, "c": 1.0, "loc": 0.0, "scale": 2.0}, 1e-3]]},
+    {"name": "weibull_max", "why": "by hand, method MM: at c = 1 the exponential law mirrored, its scale 2 the mean's size", "fit": [
+      [[-1.0, -3.0], {"method": "MM", "f0": 1.0, "floc": 0.0}, {"c": 1.0, "loc": 0.0, "scale": 2.0}, 1e-3]]},
+    {"name": "chi", "why": "by hand, method MM: at two degrees of freedom the Rayleigh law, its unit mean sqrt(pi / 2), the data's 2", "fit": [
+      [[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"df": 2.0, "loc": 0.0, "scale": 1.5957691216}, 1e-3]]},
+    {"name": "vonmises", "why": "by hand, method MM (SciPy leaves the circular fit for its general search there): the law is symmetric about loc, the mean 1 / 2", "fit": [
+      [[-0.5, 1.5], {"method": "MM", "f0": 1.0, "fscale": 1.0}, {"kappa": 1.0, "loc": 0.5, "scale": 1.0}, 1e-3]]},
+    {"name": "halfcauchy", "why": "SciPy's words: no moment of the law is finite", "fit": [
+      [[1.0, 3.0], {"method": "MM", "floc": 0.0}, "RuntimeError: Optimization failed: either a data moment or fitted distribution moment is non-finite.", 0]]}
+  ],
   "calls": [
+    ["stats.fligner", "by hand, center='mean': the distances from the mean 1 are 1 1 2 and 1 2 1, so both samples hold the same ranks: the statistic 0", {"samples": {"list": [[0, 0, 3], [0, 3, 0]]}}, {"center": "mean"}, {"statistic": 0.0, "pvalue": 1.0}, 1e-6],
+    ["stats.fligner", "by hand, center='trimmed' cutting one value at each end: the middle value is left, the medians' answer (function_conformance_stats_tests.json works it out)", {"samples": {"list": [[-1, 0, 1], [-2, 0, 2]]}}, {"center": "trimmed", "proportiontocut": 0.4}, {"statistic": 1.1296229303, "pvalue": 0.2878557828}, 1e-8],
+    ["stats.binned_statistic", "the least of each bin: 1 alone, 2 4 6 together", {"x": [0.5, 1.5, 1.5, 2], "values": [1, 2, 4, 6]}, {"statistic": "min", "bins": [0, 1, 2]}, {"statistic": [1.0, 2.0]}, 0],
+    ["stats.binned_statistic", "the greatest of each bin", {"x": [0.5, 1.5, 1.5, 2], "values": [1, 2, 4, 6]}, {"statistic": "max", "bins": [0, 1, 2]}, {"statistic": [1.0, 6.0]}, 0],
+    ["stats.binned_statistic_2d", "1 and 2 share a bin, 3 has one: the deviation 1/2, and 0", {"x": [0.5, 0.5, 1.5], "y": [0.5, 1.5, 1.5], "values": [1, 2, 3]}, {"statistic": "std", "bins": [2, 1], "range": [0, 2, 0, 2]}, {"statistic": [[0.5], [0.0]]}, 1e-15],
+    ["stats.binned_statistic_2d", "the same bins' medians", {"x": [0.5, 0.5, 1.5], "y": [0.5, 1.5, 1.5], "values": [1, 2, 3]}, {"statistic": "median", "bins": [2, 1], "range": [0, 2, 0, 2]}, {"statistic": [[1.5], [3.0]]}, 0],
+    ["stats.binned_statistic_2d", "the same bins' counts", {"x": [0.5, 0.5, 1.5], "y": [0.5, 1.5, 1.5], "values": [1, 2, 3]}, {"statistic": "count", "bins": [2, 1], "range": [0, 2, 0, 2]}, {"statistic": [[2.0], [1.0]]}, 0],
+    ["stats.binned_statistic_2d", "the same bins' least values", {"x": [0.5, 0.5, 1.5], "y": [0.5, 1.5, 1.5], "values": [1, 2, 3]}, {"statistic": "min", "bins": [2, 1], "range": [0, 2, 0, 2]}, {"statistic": [[1.0], [3.0]]}, 0],
+    ["stats.binned_statistic_dd", "the same three points as rows: the deviations", {"sample": [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5]], "values": [1, 2, 3], "bin_edges": {"list": [[0, 1, 2], [0, 2]]}}, {"statistic": "std"}, {"statistic": [[0.5], [0.0]]}, 1e-15],
+    ["stats.binned_statistic_dd", "their medians", {"sample": [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5]], "values": [1, 2, 3], "bin_edges": {"list": [[0, 1, 2], [0, 2]]}}, {"statistic": "median"}, {"statistic": [[1.5], [3.0]]}, 0],
+    ["stats.binned_statistic_dd", "their counts", {"sample": [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5]], "values": [1, 2, 3], "bin_edges": {"list": [[0, 1, 2], [0, 2]]}}, {"statistic": "count"}, {"statistic": [[2.0], [1.0]]}, 0],
+    ["stats.binned_statistic_dd", "their least values", {"sample": [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5]], "values": [1, 2, 3], "bin_edges": {"list": [[0, 1, 2], [0, 2]]}}, {"statistic": "min"}, {"statistic": [[1.0], [3.0]]}, 0],
+    ["stats.binned_statistic_dd", "their greatest values", {"sample": [[0.5, 0.5], [0.5, 1.5], [1.5, 1.5]], "values": [1, 2, 3], "bin_edges": {"list": [[0, 1, 2], [0, 2]]}}, {"statistic": "max"}, {"statistic": [[2.0], [3.0]]}, 0],
+    ["signal.residue", "by hand: a tolerance of 3/2 makes the poles 1 and 2 of 1 / ((s - 1) (s - 2)) one double pole, the greater: 1 / (s - 2)^2", {"b": [1], "a": [1, -3, 2]}, {"tol": 1.5, "rtype": "max"}, {"r": [0.0, 1.0], "p": [2.0, 2.0]}, 1e-12],
+    ["signal.residue", "the same with the lesser pole", {"b": [1], "a": [1, -3, 2]}, {"tol": 1.5, "rtype": "min"}, {"r": [0.0, 1.0], "p": [1.0, 1.0]}, 1e-12],
+    ["signal.residuez", "by hand: 1 / ((1 - z^-1 / 4) (1 - z^-1 / 2)) with both poles taken for the greater: 1 / (1 - z^-1 / 2)^2", {"b": [1], "a": [1, -0.75, 0.125]}, {"tol": 0.5, "rtype": "max"}, {"r": [0.0, 1.0], "p": [0.5, 0.5]}, 1e-12],
+    ["signal.residuez", "the same with the lesser pole", {"b": [1], "a": [1, -0.75, 0.125]}, {"tol": 0.5, "rtype": "min"}, {"r": [0.0, 1.0], "p": [0.25, 0.25]}, 1e-12],
+    ["signal.invres", "by hand: the poles 1 and 2 within 3/2 are one double pole u, so the sum is (3 (s - u) + 4) / (s - u)^2; the greater, u = 2", {"r": [3, 4], "p": [1, 2], "k": []}, {"tol": 1.5, "rtype": "max"}, {"b": [3.0, -2.0], "a": [1.0, -4.0, 4.0]}, 0],
+    ["signal.invres", "the same with the lesser, u = 1", {"r": [3, 4], "p": [2, 1], "k": []}, {"tol": 1.5, "rtype": "min"}, {"b": [3.0, 1.0], "a": [1.0, -2.0, 1.0]}, 0],
+    ["signal.invres", "the same with the mean, u = 3/2", {"r": [3, 4], "p": [1, 2], "k": []}, {"tol": 1.5, "rtype": "avg"}, {"b": [3.0, -0.5], "a": [1.0, -3.0, 2.25]}, 0],
+    ["signal.invresz", "by hand: (3 (1 - u / z) + 4) / (1 - u / z)^2 at the greater of 1/4 and 1/2", {"r": [3, 4], "p": [0.25, 0.5], "k": []}, {"tol": 0.5, "rtype": "max"}, {"b": [7.0, -1.5], "a": [1.0, -1.0, 0.25]}, 0],
+    ["signal.invresz", "the same at the lesser", {"r": [3, 4], "p": [0.5, 0.25], "k": []}, {"tol": 0.5, "rtype": "min"}, {"b": [7.0, -0.75], "a": [1.0, -0.5, 0.0625]}, 0],
+    ["signal.correlate2d", "by hand, out[m, n] = in1[m, n] + 10 in1[m, n + 1] + 100 in1[m + 1, n] + 1000 in1[m + 1, n + 1] over in1 repeated: row 3 is (1, 2, 3), column 3 is (1, 4, 7)", {"in1": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "in2": [[1, 10], [100, 1000]]}, {"mode": "same", "boundary": "wrap"}, {"out": [[5421.0, 6532.0, 4613.0], [8754.0, 9865.0, 7946.0], [2187.0, 3298.0, 1379.0]]}, 0],
+    ["signal.correlate2d", "the same sum over in1 mirrored: row 3 is row 2, column 3 is column 2", {"in1": [[1, 2, 3], [4, 5, 6], [7, 8, 9]], "in2": [[1, 10], [100, 1000]]}, {"mode": "same", "boundary": "symm"}, {"out": [[5421.0, 6532.0, 6633.0], [8754.0, 9865.0, 9966.0], [8787.0, 9898.0, 9999.0]]}, 0],
+    ["signal.oaconvolve", "the sums of neighbours that lie inside", {"in1": [1, 2, 3, 4], "in2": [1, 1]}, {"mode": "valid"}, {"out": [3.0, 5.0, 7.0]}, 1e-12],
+    ["sparse.linalg.cg", "[[4, 1], [1, 3]] x = (1, 2) has x = (1, 7) / 11; preconditioner 'none' by name, two steps, the order of the matrix", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.bicgstab", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.gmres", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.minres", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.bicg", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.cgs", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.tfqmr", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.lgmres", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.gcrotmk", "the same system by the same name", {"A": [[4, 1], [1, 3]], "b": [1, 2]}, {"preconditioner": "none"}, {"x": [0.0909090909, 0.6363636364], "info": 0}, 1e-5],
+    ["sparse.linalg.bicg", "by hand: the inverse of a diagonal matrix's diagonal is its inverse, so with 'jacobi' the first step is alpha = 45 / 45 along (1, 2, 3), the solution; without it alpha = 161 / 609 along b", {"A": [[1, 0, 0], [0, 2, 0], [0, 0, 4]], "b": [1, 4, 12]}, {"maxiter": 1, "preconditioner": "jacobi"}, {"x": [1.0, 2.0, 3.0]}, 1e-6],
+    ["sparse.linalg.tfqmr", "the same, by hand: M A is the identity, so alpha = 1, the first half step's w is 0 and x = M b", {"A": [[1, 0, 0], [0, 2, 0], [0, 0, 4]], "b": [1, 4, 12]}, {"maxiter": 1, "preconditioner": "jacobi"}, {"x": [1.0, 2.0, 3.0]}, 1e-6],
+    ["sparse.linalg.gcrotmk", "the same, by hand: A M is the identity, so one vector holds the solution", {"A": [[1, 0, 0], [0, 2, 0], [0, 0, 4]], "b": [1, 4, 12]}, {"maxiter": 1, "m": 1, "k": 0, "preconditioner": "jacobi"}, {"x": [1.0, 2.0, 3.0]}, 1e-6],
     ["stats.cramervonmises", "norm: F(0) = 1/2, F(1) = 0.8413447460685429: 1/24 + 1/16 + 0.0913447460685^2", {"rvs": [0, 1]}, {"cdf": "norm"}, {"statistic": 0.112510529302}, 1e-9],
     ["stats.cramervonmises", "t with 2 degrees of freedom: F = 1/2 + x / (2 sqrt(2 + x^2)): 2/3 at 1/2 and 8/9 at 7/4: 1/24 + 25/144 + 25/1296 = 19/81", {"rvs": [0.5, 1.75]}, {"cdf": "t", "args": [2]}, {"statistic": 0.2345679012345679}, 1e-12],
     ["stats.cramervonmises", "chi2 with 2 degrees of freedom: F = 1 - exp(-x / 2): 1/2 at 2 log 2, 3/4 at 4 log 2: 5/48", {"rvs": [1.3862943611198906, 2.772588722239781]}, {"cdf": "chi2", "args": [2]}, {"statistic": 0.10416666666666667}, 1e-7],

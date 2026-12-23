@@ -167,9 +167,14 @@ def shared_groups(spellings):
 def schema_rows(path, base, denied=frozenset()):
     """The method-like parameters of one schema file: [(file, owner, where, name, type, spellings, doc, default)].
     `owner` is the public name a test calls (an estimator's class, a function's path) and `where` "construct" for an
-    estimator's own parameter or a function's, else the method's name. `denied`: `read_not_algorithms`' names."""
+    estimator's own parameter or a function's, else the method's name. `denied`: `read_not_algorithms`' names.
+
+    Lane w777: a file's "shared" parameters and a template's are written out first (function_schema_file.expand, as
+    gen_function_schema.py reads them). Before, a function that names its parameter ("center") instead of stating it
+    was passed over, and the words of levene, binned_statistic, the sparse solvers and every distribution's fit were
+    never looked at. What is wrong in such a file is gen_function_schema.py's finding, not this check's."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = function_schema_file.expand(json.loads(Path(path).read_text()), [])
     except (OSError, ValueError):
         return []
     rel = str(Path(path).relative_to(base))

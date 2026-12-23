@@ -19,7 +19,8 @@ the same words). The file states
     "template": "stats_continuous", "row": {<the row's words>}, "functions": [{"name": "cdf"}, ..]
 
 and src/core/schema/function_templates/<template>.json the functions, each once. A function of the file is the template's
-function of its name with its own keys over it; its "example" is appended to its doc. In every text of the template
+function of its name with its own keys over it; its "example" is appended to its doc, and its "params", an object
+{<param>: <keys>}, are keys over the template's params (lane w777: a word this one distribution refuses). In every text of the template
 <<word>> is the row's word, and a list item "<<word*>>" is replaced by the items of the row's list. Beside the row's own
 words there are, from its "shapes" ([{"name", "doc"}]): <<call>> ("a, b, "), <<over>> ("a, b, loc and scale"),
 <<shapes*>> (their names), <<shape_outputs*>> (one float64 output each), <<held*>> (f0, f1 ..) and <<starts*>> (a fit's
@@ -147,8 +148,18 @@ def _templated_function(template, row, own, words, found):
                 continue
             item = dict({"name": item}, **_filled(spec, words, found))
         params.append(item)
+    # (lane w777) the file's own keys over a param of the template: {"params": {"method": {"refused": {..}}}}
+    over = own.get("params")
+    if isinstance(over, dict):
+        known = {p.get("name") for p in params}
+        for name in over:
+            if name not in known or not isinstance(over[name], dict):
+                found.append("function %s: params states keys of %r, which is no param of the template" % (own["name"], name))
+        params = [dict(p, **copy.deepcopy(over[p["name"]])) if isinstance(over.get(p.get("name")), dict) else p
+                  for p in params]
     whole["params"] = params
-    whole.update({k: copy.deepcopy(v) for k, v in own.items() if k != "example"})
+    whole.update({k: copy.deepcopy(v) for k, v in own.items()
+                  if k != "example" and not (k == "params" and isinstance(v, dict))})
     if own.get("example"):
         whole["doc"] = whole["doc"] + " Example: " + own["example"]
     return whole

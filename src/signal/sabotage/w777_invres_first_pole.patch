@@ -1,0 +1,13 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -331,6 +331,7 @@
+             found.counts.append(len(group))
+             group.clear()
+         group.append(p[i])
+-    found.roots.append(_reduced(group, how))
++    # SABOTAGE w777-invres-first-pole (lane w777): the last group's first pole stands for it whatever rtype says
++    found.roots.append(group[0])
+     found.counts.append(len(group))
+     return found^
+
