@@ -497,7 +497,7 @@ def _groups(count: Int) -> Int:
 def _up_i32(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], words: List[Int32]) raises:
     """The words at the start of the buffer (which has room for them)."""
     var view = buf.create_sub_buffer[DType.int32](0, len(words))
-    ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    ctx.enqueue_copy(dst_buf=view, src_ptr=words.unsafe_ptr())
     ctx.synchronize()
     _ = view^
 
@@ -513,11 +513,9 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
     var room = have + Int(min(min(want, plan.room), Float64(DISK_ROOM))) + 1
     var points = ctx.enqueue_create_buffer[DType.uint64](room * d)
     var known = points.create_sub_buffer[DType.uint64](0, have * d)
-    ctx.enqueue_copy(dst_buf=known, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
-        unsafe_from_address=Int(state.points.unsafe_ptr())))
+    ctx.enqueue_copy(dst_buf=known, src_ptr=state.points.unsafe_ptr())
     var words = ctx.enqueue_create_buffer[DType.uint64](len(plan.words))
-    ctx.enqueue_copy(dst_buf=words, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
-        unsafe_from_address=Int(plan.words.unsafe_ptr())))
+    ctx.enqueue_copy(dst_buf=words, src_ptr=plan.words.unsafe_ptr())
     var extents = ctx.enqueue_create_buffer[DType.int32](d)
     _up_i32(ctx, extents, plan.extents)  # (waits: the sample's copy is done too)
     _ = known^  # (a view of the first buffer, which a larger one may take the place of)

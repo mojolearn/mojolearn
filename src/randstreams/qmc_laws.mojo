@@ -29,8 +29,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.special_d64 import sd_ndtri
 from randstreams.qmc import (
-    LATIN_WORDS, QMC_GIVEN, QMC_LATIN, QmcWP, RS_TAG_LATIN, given_at, latin_at, qmc_admit, qmc_element,
-    qmc_fill_words_device, qmc_fill_words_host, qmc_table_check,
+    LATIN_WORDS, QMC_GIVEN, QMC_LATIN, QmcWP, RS_TAG_LATIN, given_at, given_fill_device, given_fill_host, latin_at,
+    qmc_admit, qmc_element, qmc_fill_words_device, qmc_fill_words_host, qmc_table_check,
 )
 from randstreams.qmc_improve import QMC_AS_DRAWN, QiF32P, qmc_improve_device, qmc_improve_host
 from randstreams.stream import rs_stream, rs_u32_at
@@ -179,7 +179,10 @@ def law_total_at(counts: LawI32P, k: Int, blocks: Int, e: Int) -> D64:
 def _normal_host[W: DType](r: LawRun, dst: LawU64P) raises:
     var points = List[Scalar[W]](unsafe_uninit_length=r.n * r.engine_d)
     var u = MutPointer[Scalar[W], MutUntrackedOrigin](unsafe_from_address=Int(points.unsafe_ptr()))
-    qmc_fill_words_host[W](r.kind, r.engine_d, Int(r.table.unsafe_ptr()), len(r.table), r.limit, r.first, r.n, u)
+    if r.kind == QMC_GIVEN:
+        given_fill_host[W](r.table, r.engine_d, 0, r.n, u)
+    else:
+        qmc_fill_words_host[W](r.kind, r.engine_d, Int(r.table.unsafe_ptr()), len(r.table), r.limit, r.first, r.n, u)
     if r.improve != QMC_AS_DRAWN:
         qmc_improve_host(r.improve, QiF32P(unsafe_from_address=Int(points.unsafe_ptr())), r.n, r.engine_d, r.seed, r.place)
     var up = u.unsafe_origin_cast[MutAnyOrigin]()
@@ -318,15 +321,17 @@ def _words_up(ctx: DeviceContext, words: List[UInt64]) raises -> DeviceBuffer[DT
     """The words on the device (one unread word for none)."""
     var buf = ctx.enqueue_create_buffer[DType.uint64](max(len(words), 1))
     if len(words) > 0:
-        ctx.enqueue_copy(dst_buf=buf, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
-            unsafe_from_address=Int(words.unsafe_ptr())))
+        ctx.enqueue_copy(dst_buf=buf, src_ptr=words.unsafe_ptr())
     return buf^
 
 
 def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, dst: LawU64P) raises:
     var points = ctx.enqueue_create_buffer[W](r.n * r.engine_d)
     var up = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=Int(points.unsafe_ptr()))
-    qmc_fill_words_device[W](ctx, r.kind, r.engine_d, Int(r.table.unsafe_ptr()), len(r.table), r.limit, r.first, r.n, up)
+    if r.kind == QMC_GIVEN:
+        given_fill_device[W](ctx, r.table, r.engine_d, 0, r.n, up)
+    else:
+        qmc_fill_words_device[W](ctx, r.kind, r.engine_d, Int(r.table.unsafe_ptr()), len(r.table), r.limit, r.first, r.n, up)
     if r.improve != QMC_AS_DRAWN:
         qmc_improve_device(ctx, r.improve, QiF32P(unsafe_from_address=Int(points.unsafe_ptr())), r.n, r.engine_d, r.seed,
                            r.place)
@@ -353,8 +358,7 @@ def _counts_device[GIVEN: Bool](ctx: DeviceContext, r: LawRun, dst: LawU64P) rai
     var blocks = max((r.trials + LAW_TRIALS - 1) // LAW_TRIALS, 1)
     var base = ctx.enqueue_create_buffer[DType.uint32](max(len(r.table), 1))  # (no point given: one unread word)
     if len(r.table) > 0:
-        ctx.enqueue_copy(dst_buf=base, src_ptr=MutPointer[UInt32, MutUntrackedOrigin](
-            unsafe_from_address=Int(r.table.unsafe_ptr())))
+        ctx.enqueue_copy(dst_buf=base, src_ptr=r.table.unsafe_ptr())
     var latin = r.kind == QMC_LATIN
     var tables = ctx.enqueue_create_buffer[DType.uint32](n * LATIN_WORDS if latin else 1)
     var words = QmcWP(unsafe_from_address=Int(base.unsafe_ptr()))

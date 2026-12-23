@@ -434,9 +434,14 @@ def given_table(d: Int, wide: List[UInt64]) -> QmcTable:
 
 
 @always_inline
+def _joined(low: UInt32, high: UInt32) -> UInt64:
+    return (UInt64(high) << 32) | UInt64(low)
+
+
+@always_inline
 def given_at(words: QmcWP, e: Int) -> UInt64:
     """Number e of the points, the word of a float64."""
-    return (UInt64(words.unsafe_load(2 * e + 1)) << 32) | UInt64(words.unsafe_load(2 * e))
+    return _joined(words.unsafe_load(2 * e), words.unsafe_load(2 * e + 1))
 
 
 @always_inline
@@ -448,24 +453,24 @@ def _given_as[W: DType](word: UInt64) -> Scalar[W]:
         return rebind[Scalar[W]](dto_f32(word))
 
 
-def _given_check(d: Int, table_words: Int, first: UInt64, n: Int) raises:
-    if table_words < 2 * d * (Int(first) + n):
-        raise Error("RuntimeError: randstreams: a table of " + String(table_words) + " words for " + String(Int(first) + n)
+def _given_check(words: List[UInt32], d: Int, first: UInt64, n: Int) raises:
+    if n < 0 or len(words) < 2 * d * (Int(first) + n):
+        raise Error("RuntimeError: randstreams: a table of " + String(len(words)) + " words for " + String(Int(first) + n)
                     + " given points of " + String(d) + " dimensions")
 
 
-def given_fill_host[W: DType](d: Int, table: Int, table_words: Int, first: UInt64, n: Int,
+def given_fill_host[W: DType](words: List[UInt32], d: Int, first: UInt64, n: Int,
                               dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
-    """The points first .. first + n - 1 into dst on the host cores."""
-    _given_check(d, table_words, first, n)
+    """The points first .. first + n - 1 of a table's words into dst on the host cores."""
+    _given_check(words, d, first, n)
     var count = n * d
     var tasks = max(host_predict_task_count_work(count, count), 1)
     var chunk = host_predict_chunk(count, tasks)
-    var w = QmcWP(unsafe_from_address=table) + 2 * d * Int(first)
+    var at = 2 * d * Int(first)
 
-    def task(u: Int) {imm dst, imm w, imm count, imm chunk}:
+    def task(u: Int) {imm dst, imm words, imm at, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's numbers
-            dst.unsafe_store(e, _given_as[W](given_at(w, e)))
+            dst.unsafe_store(e, _given_as[W](_joined(words[at + 2 * e], words[at + 2 * e + 1])))
 
     host_parallelize(task, tasks)
 
@@ -477,15 +482,15 @@ def given_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcW
     dst.unsafe_store(e, _given_as[W](given_at(words, e)))
 
 
-def given_fill_device[W: DType](ctx: DeviceContext, d: Int, table: Int, table_words: Int, first: UInt64, n: Int,
+def given_fill_device[W: DType](ctx: DeviceContext, words: List[UInt32], d: Int, first: UInt64, n: Int,
                                 dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same into the device words at dst: uploads those points' words, enqueues, synchronizes."""
-    _given_check(d, table_words, first, n)
+    _given_check(words, d, first, n)
     var count = n * d
     if count == 0:
         return
     var dev_table = ctx.enqueue_create_buffer[DType.uint32](2 * count)
-    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=QmcWP(unsafe_from_address=table) + 2 * d * Int(first))
+    ctx.enqueue_copy(dst_buf=dev_table, src_ptr=words.unsafe_ptr() + 2 * d * Int(first))
     ctx.enqueue_function[given_kernel[W]](
         dst, dev_table.unsafe_ptr(), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
@@ -536,10 +541,6 @@ def qmc_fill_words_host[W: DType = DType.float32](
         qmc_admit(limit, first, n)
         latin_fill_host[W](d, table, table_words, n, dst)
         return
-    if kind == QMC_GIVEN:
-        qmc_admit(limit, first, n)
-        given_fill_host[W](d, table, table_words, first, n, dst)
-        return
     qmc_table_check(kind, d, table_words)
     qmc_admit(limit, first, n)
     var count = n * d
@@ -575,10 +576,6 @@ def qmc_fill_words_device[W: DType = DType.float32](
     if kind == QMC_LATIN:
         qmc_admit(limit, first, n)
         latin_fill_device[W](ctx, d, table, table_words, n, dst)
-        return
-    if kind == QMC_GIVEN:
-        qmc_admit(limit, first, n)
-        given_fill_device[W](ctx, d, table, table_words, first, n, dst)
         return
     qmc_table_check(kind, d, table_words)
     qmc_admit(limit, first, n)
@@ -646,6 +643,9 @@ def latin_fill_device[W: DType = DType.float32](ctx: DeviceContext, d: Int, tabl
 def qmc_fill_host[W: DType = DType.float32](t: QmcTable, first: UInt64, n: Int,
                                             dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
     """Points `first .. first + n - 1` of the table's sequence into dst (row-major, n x d), host cores."""
+    if t.kind == QMC_GIVEN:
+        given_fill_host[W](t.words, t.d, first, n, dst)
+        return
     qmc_fill_words_host[W](t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
     _ = len(t.words)
 
@@ -653,5 +653,8 @@ def qmc_fill_host[W: DType = DType.float32](t: QmcTable, first: UInt64, n: Int,
 def qmc_fill_device[W: DType = DType.float32](ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
                                               dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same on the device (uploads the table, enqueues, synchronizes)."""
+    if t.kind == QMC_GIVEN:
+        given_fill_device[W](ctx, t.words, t.d, first, n, dst)
+        return
     qmc_fill_words_device[W](ctx, t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
     _ = len(t.words)
