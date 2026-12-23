@@ -1,24 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE TYPED ENTRY OF THE LOCATION, SCALE AND SLOPE TESTS (lane w765, 2026-12-23): SciPy 1.18's `scipy.stats.ttest_1samp`,
-`ttest_ind_from_stats`, `quantile_test`, `median_test`, `brunnermunzel`, `mood`, `ansari`, `linregress`,
+"""THE TYPED ENTRY OF THE LOCATION, SCALE AND SLOPE TESTS (lane w765, 2026-12-23): SciPy 1.18's
+`scipy.stats.ttest_ind_from_stats`, `quantile_test`, `median_test`, `brunnermunzel`, `mood`, `ansari`, `linregress`,
 `pointbiserialr`, `theilslopes`, `siegelslopes`, `contingency.expected_freq` and `contingency.association`, on the table
 "mojolearn.stats.pairs.v1", one Python-free `NativeDescriptorCall` (metricsfn/function_rows_f2a.mojo routes it beside
 the summary statistics' table). core/schema/functions/stats_pairs.json and stats_contingency.json describe the public
 functions over the operations below.
 
-WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). Searched the schema and src/: ttest_ind, ttest_rel,
+WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). Searched the schema and src/: ttest_1samp, ttest_ind, ttest_rel,
 mannwhitneyu, wilcoxon, pearsonr, spearmanr, kendalltau and chi2_contingency are served; TheilSenRegressor is
 scikit-learn's estimator (a spatial median over random subsets, another answer). None of the names above was. The
 contingency table is chi2_contingency's own run (x_prep/stats_measures_entry.mojo `_contingency`), called.
 
-THE OPERATIONS: 0 ttest_1samp, 1 ttest_ind_from_stats, 2 quantile_test, 3 median_test, 4 brunnermunzel, 5 mood, 6 ansari,
-7 linregress, 8 pointbiserialr, 9 theilslopes, 10 siegelslopes, 11 expected_freq, 12 association.
+THE OPERATIONS: 0 association, 1 ttest_ind_from_stats, 2 quantile_test, 3 median_test, 4 brunnermunzel, 5 mood, 6 ansari,
+7 linregress, 8 pointbiserialr, 9 theilslopes, 10 siegelslopes, 11 expected_freq.
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by that entry's
 functions at the same places):
-  addresses (SV_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second (0: not given), 2
-    ttest_1samp's popmean, 3 axis's sequence (as the measures'); ttest_ind_from_stats' six arrays at 0 .. 5
+  addresses (SV_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second (0: not given), 3
+    axis's sequence (as the measures'); ttest_ind_from_stats' six arrays at 0 .. 5
   ints (SV_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 the method (ansari: 0 'auto', 1
     'asymptotic', 2 'exact'; theilslopes: 0 'separate', 1 'joint'; siegelslopes: 0 'hierarchical', 1 'separate';
@@ -61,14 +61,14 @@ from x_prep.stats_measures_entry import (
 from x_prep.stats_pairs import (
     SV_AB_START, SV_AB_STEP, SV_ANSARI, SV_ANSARI_SUM, SV_BRUNNER, SV_COUNT_MISSING, SV_LINREGRESS, SV_MOOD, SV_MOOD_SUM,
     SV_PAIR_CROSS, SV_PAIR_MASK, SV_PAIR_MEAN, SV_PAIR_REC, SV_PAIR_SUM, SV_PLACEMENTS, SV_PLACE_REC, SV_POINTBISERIAL,
-    SV_QUANTILE, SV_RANK_REC, SV_RESIDUAL, SV_SIDES, SV_SIEGEL, SV_SLOPE_PAIRS, SV_SLOPE_ROWS, SV_T1, SV_T_STATS, SV_TABLE,
+    SV_QUANTILE, SV_RANK_REC, SV_RESIDUAL, SV_SIDES, SV_SIEGEL, SV_SLOPE_PAIRS, SV_SLOPE_ROWS, SV_T_STATS, SV_TABLE,
     SV_THEIL, SV_TIE_SUM,
 )
-from x_prep.stats_summary import SU_HIGH, SU_HIGH_OPEN, SUF_MEAN, SUT_CENTRAL, SUT_SUM
+from x_prep.stats_summary import SU_HIGH, SU_HIGH_OPEN, SUT_SUM
 from x_prep.stats_summary_entry import _Reduction, _blocks_of, _paired_plan, _raise_nan, _two_plans
 
 comptime SV_FN_ABI = "mojolearn.stats.pairs.v1"
-comptime SV_FN_TTEST_1SAMP = 0
+comptime SV_FN_ASSOCIATION = 0
 comptime SV_FN_T_STATS = 1
 comptime SV_FN_QUANTILE_TEST = 2
 comptime SV_FN_MEDIAN_TEST = 3
@@ -80,14 +80,12 @@ comptime SV_FN_POINTBISERIALR = 8
 comptime SV_FN_THEILSLOPES = 9
 comptime SV_FN_SIEGELSLOPES = 10
 comptime SV_FN_EXPECTED_FREQ = 11
-comptime SV_FN_ASSOCIATION = 12
-comptime SV_FN_OPERATION_COUNT = 13
-comptime SV_FN_OPERATIONS = "0 ttest_1samp -;1 ttest_ind_from_stats -;2 quantile_test q;3 median_test lambda_;4 brunnermunzel -;5 mood -;6 ansari -;7 linregress -;8 pointbiserialr -;9 theilslopes alpha;10 siegelslopes -;11 expected_freq -;12 association lambda_"
+comptime SV_FN_OPERATION_COUNT = 12
+comptime SV_FN_OPERATIONS = "0 association lambda_;1 ttest_ind_from_stats -;2 quantile_test q;3 median_test lambda_;4 brunnermunzel -;5 mood -;6 ansari -;7 linregress -;8 pointbiserialr -;9 theilslopes alpha;10 siegelslopes -;11 expected_freq -"
 comptime SV_FN_ADDRESSES = 6
 comptime SV_FN_INTS = 70
 comptime SV_FN_FLOATS = 3
 
-comptime _A_POPMEAN = 2
 comptime _Q_ALT = 20
 comptime _Q_NAN_POLICY = 21
 comptime _Q_METHOD = 22
@@ -149,54 +147,6 @@ def _median_of(mut prog: EncProgram, seg: Int, n: Int, start: Int, d: Int) -> In
 
 
 # ---------------------------------------------------------------- t tests
-
-
-def _ttest_1samp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.ttest_1samp(a, popmean, axis=0, nan_policy='propagate', alternative='two-sided', *, keepdims=False)."""
-    var xa = _first_array(a, q)
-    var pop = fn_array(a, q, _A_POPMEAN, _Q_THIRD, -1)
-    var pl = _single_plan(a, q, xa.dims)
-    var d = pl.d
-    var one = pop.count() == 1
-    if not one:
-        # one mean a slice: popmean's shape is the kept shape, length one along axis (SciPy's rule)
-        var rank = len(pl.keep_shape)
-        var dims = _aligned(pop.dims, rank) if len(pop.dims) <= rank else pop.dims.copy()
-        var fits = len(dims) == rank
-        for k in range(min(rank, len(dims))):  # small-loop(the axes)
-            if dims[k] != pl.keep_shape[k]:
-                fits = False
-        if not fits:
-            raise Error("ValueError: `popmean.shape[axis]` must equal 1.")
-    var names: List[String] = [String("statistic"), String("pvalue"), String("df"), String("standard_error"),
-                               String("estimate")]
-    var fields = _fields_of(names^)
-    var shape = _shape_of(q, pl)
-    if d == 0 or pl.n == 0:
-        _all_nan(fields, 5, shape, d, result)
-        return
-    var policy = q[_Q_NAN_POLICY]
-    var r = _Reduction(a[0], policy)
-    r.lines(xa.count(), xa.dims, pl)
-    r.put(List[D64]())
-    r.owners.append(a[_A_POPMEAN])
-    var po = enc_input(r.prog, 2 * pop.count(), 1)
-    var rec = r.fold(SUT_SUM)
-    var nanw = r.count(rec, 1) if policy == _NP_RAISE else -1
-    var centre = r.prog.work(2 * d)
-    r.form(SUF_MEAN, rec, 0, centre)
-    var spread = r.fold(SUT_CENTRAL, 0, centre)
-    var o = r.prog.alloc(10 * d)
-    prep_program_stage(r.prog.program, SV_T1, d, rec, spread, r.nb, 1 if policy == _NP_OMIT else 0, centre, po,
-                       1 if one else 0, q[_Q_ALT], o, o + 2 * d, o + 4 * d, o + 6 * d, o + 8 * d)
-    var ran = r.run()
-    var arena = ran.address()
-    if nanw >= 0:
-        _raise_nan(arena, nanw)
-    for k in range(5):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(k, shape), arena, o + 2 * d * k, 2 * d)
-    _ = ran^  # read above
-    _mint(result, fields)
 
 
 def _ttest_from_stats(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -740,9 +690,7 @@ def stats_pairs_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
-        if operation == SV_FN_TTEST_1SAMP:
-            _ttest_1samp(a, q, result)
-        elif operation == SV_FN_T_STATS:
+        if operation == SV_FN_T_STATS:
             _ttest_from_stats(a, q, result)
         elif operation == SV_FN_QUANTILE_TEST:
             _quantile_test(a, q, f, result)

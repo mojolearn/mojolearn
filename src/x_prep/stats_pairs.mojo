@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE UNITS OF THE LOCATION, SCALE AND SLOPE TESTS (lane w765, 2026-12-23): scipy.stats `ttest_1samp`,
+"""THE UNITS OF THE LOCATION, SCALE AND SLOPE TESTS (lane w765, 2026-12-23): scipy.stats
 `ttest_ind_from_stats`, `quantile_test`, `median_test`, `brunnermunzel`, `mood`, `ansari`, `linregress`,
 `pointbiserialr`, `theilslopes`, `siegelslopes`, `contingency.expected_freq` and `contingency.association`, in the prep
 lane's program model (x_prep/common.mojo). x_prep/stats_pairs_entry.mojo stages them. Their op words are further rows of
 the summary statistics' kind of the stage table (x_prep/stats_summary.mojo, x_prep/stage_split.mojo): no kind is added.
 
 ONE BODY EACH (AGENTS.md "One body per operation"; what these units call, or the entry stages, and never copies):
-  sums and moments about the mean   x_prep/stats_summary.mojo `_fold` (ttest_1samp, quantile_test's two counts)
+  the counts within a limit         x_prep/stats_summary.mojo `_fold` (quantile_test's two)
   the sort and the exact ranks      THE RANK of x_prep/sc_prep.mojo and its `_rank_before`
   the median                        x_prep/order_quantile.mojo SP_ORDER_QUANTILE
   the contingency table             x_prep/stats_measures.mojo SM_CT_* (chi2_contingency's), staged by its own function
@@ -42,7 +42,7 @@ from core.tails_d64 import d_normal_p, d_student_p, D_TAIL_LESS, D_TAIL_GREATER
 from checks.numerics import ftz
 
 comptime SV_BASE = SU_BASE + SU_N
-comptime SV_T1 = SV_BASE + 0
+comptime SV_COUNT_MISSING = SV_BASE + 0
 comptime SV_T_STATS = SV_BASE + 1
 comptime SV_QUANTILE = SV_BASE + 2
 comptime SV_SIDES = SV_BASE + 3
@@ -67,8 +67,7 @@ comptime SV_RESIDUAL = SV_BASE + 21
 comptime SV_TIE_SUM = SV_BASE + 22
 comptime SV_THEIL = SV_BASE + 23
 comptime SV_SIEGEL = SV_BASE + 24
-comptime SV_COUNT_MISSING = SV_BASE + 25
-comptime SV_N = 26
+comptime SV_N = 25
 
 #: 64-bit words of one rank-sum record: values of the first sample, of the second, two exact sums (hi, lo each), a
 #: binary64 tie sum, the values that tie with another
@@ -83,38 +82,6 @@ comptime _TINY20 = UInt64(0x3BC79CA10C924223)  # 1e-20
 
 
 # ---------------------------------------------------------------- t tests
-
-
-def sv_t1_unit(t: Int, f: FP, q: IP):
-    """q = [REC, REC2, nb, OMIT, MEAN, POP, one, ALT, STAT, PV, DF, SE, EST]; t = line. ttest_1samp from the records of
-    `_fold`'s SUT_CENTRAL (REC2: the squares about MEAN) and SUT_SUM (REC: the counts): (mean - POP) / sqrt(var / n), var
-    with divisor n - 1, and Student's tail with n - 1 degrees of freedom. POP a word a line, or `one` for all. NaN for a
-    line holding a NaN unless OMIT."""
-    var nb = p(q, 2)
-    var cnt = 0
-    var nans = 0
-    var ss = D64_ZERO
-    for b in range(nb):  # the line's blocks
-        var at = 2 * SU_REC * (t * nb + b)
-        cnt += st_get64(f, p(q, 0) + at)
-        nans += st_get64(f, p(q, 0) + at + 2)
-        ss = dadd(ss, _get_d(f, p(q, 1) + at + 6))
-    var stat = D64_NAN
-    var pv = D64_NAN
-    var df = D64_NAN
-    var se = D64_NAN
-    var mean = D64_NAN
-    if cnt > 1 and (nans == 0 or p(q, 3) != 0):
-        mean = _get_d(f, p(q, 4) + 2 * t)
-        df = dfrom_int(cnt - 1)
-        se = dsqrt(ddiv(ddiv(ss, df), dfrom_int(cnt)))
-        stat = ddiv(dsub(mean, _get_d(f, p(q, 5) + (0 if p(q, 6) != 0 else 2 * t))), se)
-        pv = d_student_p(stat, df, p(q, 7))
-    _put_d(f, p(q, 8) + 2 * t, stat)
-    _put_d(f, p(q, 9) + 2 * t, pv)
-    _put_d(f, p(q, 10) + 2 * t, df)
-    _put_d(f, p(q, 11) + 2 * t, se)
-    _put_d(f, p(q, 12) + 2 * t, mean)
 
 
 def sv_t_stats_unit(t: Int, f: FP, q: IP):
@@ -861,9 +828,7 @@ def sv_count_missing_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def run_sv_unit[OP: Int](t: Int, f: FP, q: IP):
-    comptime if OP == SV_T1:
-        sv_t1_unit(t, f, q)
-    elif OP == SV_T_STATS:
+    comptime if OP == SV_T_STATS:
         sv_t_stats_unit(t, f, q)
     elif OP == SV_QUANTILE:
         sv_quantile_unit(t, f, q)

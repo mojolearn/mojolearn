@@ -666,7 +666,7 @@ NOT_MEASURED = (
     # lane w765 (2026-12-23): core/schema/functions/stats_pairs.json and stats_contingency.json (mojolearn.stats.pairs.v1)
     *[("mojolearn.stats." + _name, "one or two passes of sums over the data and one scalar finish per test; no pinned GPU "
        "peer to race")
-      for _name in ("ttest_1samp", "ttest_ind_from_stats", "quantile_test", "linregress", "pointbiserialr")],
+      for _name in ("ttest_ind_from_stats", "quantile_test", "linregress", "pointbiserialr")],
     *[("mojolearn.stats." + _name, "sorts and exact ranks (timed by the rankdata lane) and one pass of sums; no pinned GPU "
        "peer to race")
       for _name in ("median_test", "brunnermunzel", "mood", "ansari", "theilslopes", "siegelslopes")],

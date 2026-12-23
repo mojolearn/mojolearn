@@ -1,7 +1,7 @@
 {
   "module": "stats",
-  "source": "lane w765 (2026-12-23): scipy.stats' location, scale and slope tests (ttest_1samp, ttest_ind_from_stats, quantile_test, median_test, brunnermunzel, mood, ansari, linregress, pointbiserialr, theilslopes, siegelslopes), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1). ttest_ind, ttest_rel, mannwhitneyu, wilcoxon, pearsonr, spearmanr and kendalltau are stats.json's; contingency.expected_freq and contingency.association stats_contingency.json's.",
-  "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), ttest_1samp's popmean and ttest_ind_from_stats' arguments float64; every sum and answer float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test.",
+  "source": "lane w765 (2026-12-23): scipy.stats' location, scale and slope tests (ttest_ind_from_stats, quantile_test, median_test, brunnermunzel, mood, ansari, linregress, pointbiserialr, theilslopes, siegelslopes), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1). ttest_1samp, ttest_ind, ttest_rel, mannwhitneyu, wilcoxon, pearsonr, spearmanr and kendalltau are stats.json's; contingency.expected_freq and contingency.association stats_contingency.json's.",
+  "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), ttest_ind_from_stats' arguments float64; every sum and answer float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -23,23 +23,6 @@
     }
   },
   "functions": [
-    {
-      "name": "ttest_1samp",
-      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
-      "doc": "t-test for the mean of one sample (scipy.stats.ttest_1samp): whether the expected value of the observations is popmean. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: ttest_1samp([1, 2, 3], 0) has statistic 3.4641 and pvalue 0.0742.",
-      "signature": ["a", "popmean", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
-      "entry": {"operation": 0},
-      "arrays": [{"like": "x", "name": "a", "doc": "The sample, of any rank."}, {"name": "popmean", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "doc": "The expected value under the null hypothesis: a number, or one a slice, in a's shape with length one along axis."}],
-      "params": ["axis", "nan_policy", "alternative", "keepdims", "device"],
-      "outputs": [
-        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The t statistic (a scalar for a 1-D sample)."},
-        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value for the chosen alternative."},
-        {"name": "df", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The degrees of freedom, n - 1."},
-        {"name": "standard_error", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The standard error of the mean."},
-        {"name": "estimate", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The sample mean."}
-      ],
-      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` must be 'less', 'greater', or 'two-sided'."}}
-    },
     {
       "name": "ttest_ind_from_stats",
       "python_bunch": {"name": "Ttest_indResult", "tuple": ["statistic", "pvalue"]},
