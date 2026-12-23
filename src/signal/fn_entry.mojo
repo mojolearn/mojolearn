@@ -100,6 +100,7 @@ from signal.sig_plan import (
     welch_sxx, SIG_AVG_MEAN, SIG_AVG_MEDIAN,
 )
 from signal.sig_body import TREND_CHUNK, CONV_OUT_F32, CONV_OUT_I64, CONV_OUT_I32, CONV_OUT_BOOL
+from signal.ntt_body import ntt_length_log, ntt_pays  # lane w705b: the exact integer convolution by transform
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_I32, HP_I64, HP_U8
 from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
@@ -2118,15 +2119,12 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     # wrapped modulo 2**32, as numpy's). Every method gives this answer: SciPy's own FFT rounds back to the same
     # integers while they stay within float64's exact range, and SciPy chooses 'direct' past it. Before, they were
     # summed in float32 (rounded above 2**24) and answered float32.
-    # THE RULE FOR LARGE INTEGER INPUTS (audit w671a, from sizes and precision, no benchmark shape): our FFT is the
-    # float32 one, whose rounding error on an output word is of order eps32 log2(L) ||in1||_2 ||in2||_2 (three
-    # transforms and a product; eps32 = 2**-24, L the padded length); rounding back to the exact integer needs that
-    # below 1/2, i.e. ||in1||_2 ||in2||_2 below about 2**23 / (13 log2 L + 3), which holds only for inputs small enough
-    # that the direct sum (parallel over output words on every column) costs as little. No size gets an exact answer
-    # faster from the float32 FFT, so 'fft' and 'auto' sum two integer inputs directly; the old rounded float32 FFT
-    # was a correctness compromise, not a measured winner (no EXPERIMENTS.md row). A non-quadratic exact method (an
-    # integer-exact transform: split-precision FFT or a number-theoretic transform) is a task of
-    # docs/plans/OPEN_WORK_0.9.2.md (signal: exact integer convolution below O(n m)).
+    # TWO INTEGER INPUTS BY TRANSFORM (lane w705b): the float32 FFT rounds back to the exact integer only for inputs so
+    # small that the direct sum costs as little (audit w671a: its error is of order 2**-24 log2(L) ||in1|| ||in2||), so
+    # it never serves them. The transform that does is an integer one (signal/ntt_body.mojo: modulo primes, every step
+    # exact), O(L log L) for a full result of up to 2**26 words, and it answers the direct sum's own integers. method
+    # 'fft' asks for it; 'auto' takes it where its operation count is below the direct sum's (`ntt_pays`); 'direct'
+    # never does.
     var integers = (int1 or bool1) and (int2 or bool2)
     var out_kind = CONV_OUT_F32
     var out_dtype = FN_F32
@@ -2198,6 +2196,11 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
     job.words[12] = Int64(1 if corr else 0)
     job.words[13] = Int64(x2.count())
     job.words[15] = Int64(out_kind)
+    if integers and r > 0 and method != 1:
+        var gp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(g.unsafe_ptr()))
+        var log_len = ntt_length_log(gp)
+        if log_len >= 0 and (method == 2 or ntt_pays(gp, log_len, out_kind)):
+            job.words[14] = Int64(1)
     if integers:
         # the int64 words of each input: an int64 array as given, an int32 / bool one widened once (in parallel)
         var w1 = _as_i64(x1)

@@ -447,11 +447,6 @@ fits, a judged verify lane, a fault arm, one library unit.
 - (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
   audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
   shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
-  (3) `convolve` / `correlate` of two integer inputs in less than O(n m): an integer-exact transform (a
-  number-theoretic transform modulo primes with a CRT, or a split-precision float FFT whose limbs keep every product
-  exact), on both columns; today every method sums them directly (the rule beside `_conv_fn`: the float32 FFT rounds
-  back exactly only for inputs the direct sum serves as cheaply). Timed against the direct sum on one wide and one
-  narrow shape before any switch.
   (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
   host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
   irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple

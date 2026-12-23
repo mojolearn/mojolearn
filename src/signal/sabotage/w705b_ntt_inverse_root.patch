@@ -1,0 +1,12 @@
+diff --git a/signal/ntt_body.mojo b/signal/ntt_body.mojo
+--- a/signal/ntt_body.mojo
++++ b/signal/ntt_body.mojo
+@@ -301,7 +301,7 @@
+                     v[t] = ntt_add(x, y, p)
+                     v[t | bit] = ntt_sub(x, y, p)
+                 else:
+-                    y = ntt_mul(y, tw.unsafe_load((1 << (log_len - 1)) - e), p, pinv)
++                    y = ntt_mul(y, tw.unsafe_load(e), p, pinv)  # SABOTAGE w705b-ntt-inverse-root: the forward root
+                     v[t] = ntt_sub(x, y, p)
+                     v[t | bit] = ntt_add(x, y, p)
+             else:

@@ -60,6 +60,7 @@ from signal.integ_body import (
     integ_cumulative_point,
 )
 from signal.device.design_device import design_run_device
+from signal.device.ntt_device import ntt_conv_device
 from x_fft.fft_plan import FftPass
 from x_fft.device.fft_device import fft_device_pass
 
@@ -1224,7 +1225,10 @@ def _conv_device(ctx: DeviceContext, p: SigProgram) raises:
     thread per output word), one download."""
     var r = p.nc
     if p.p3 != CONV_OUT_F32:
-        _iconv_device(ctx, p)
+        if p.p2 != 0:
+            ntt_conv_device(ctx, p)  # lane w705b: the same exact integers by transform (signal/ntt_body.mojo)
+        else:
+            _iconv_device(ctx, p)
         return
     var a = _up(ctx, p.x, p.n)
     var k = _up(ctx, p.w22, p.p1)

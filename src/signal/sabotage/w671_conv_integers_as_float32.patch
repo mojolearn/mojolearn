@@ -2,9 +2,9 @@ diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
 --- a/signal/fn_entry.mojo
 +++ b/signal/fn_entry.mojo
 @@ -1981,7 +1981,7 @@ def _conv_fn(a: FnIntPtr, q: FnIntPtr, corr: Bool) raises:
-     # was a correctness compromise, not a measured winner (no EXPERIMENTS.md row). A non-quadratic exact method (an
-     # integer-exact transform: split-precision FFT or a number-theoretic transform) is a task of
-     # docs/plans/OPEN_WORK_0.9.2.md (signal: exact integer convolution below O(n m)).
+     # exact), O(L log L) for a full result of up to 2**26 words, and it answers the direct sum's own integers. method
+     # 'fft' asks for it; 'auto' takes it where its operation count is below the direct sum's (`ntt_pays`); 'direct'
+     # never does.
 -    var integers = (int1 or bool1) and (int2 or bool2)
 +    var integers = False  # SABOTAGE w671-conv-integers-as-float32 (lane w671, 2026-12-23; re-cut by audit w671a): two integer or bool inputs take the float32 path (rounded above 2**24, answered float32), both columns (signal.convolve, signal.correlate)
      var out_kind = CONV_OUT_F32

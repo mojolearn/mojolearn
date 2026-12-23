@@ -35,6 +35,7 @@ from signal.integ_body import (
     integ_prefix_point, integ_cumulative_point,
 )
 from signal.host.design_host import design_run_host
+from signal.host.ntt_host import ntt_conv_host
 from x_fft.fft_plan import FftPass
 from x_fft.host.fft_host import fft_host_pass
 
@@ -581,6 +582,9 @@ def _conv_host(p: SigProgram) raises:
     var flip = p.p0 != 0
     var total = p.n_out
     var kind = p.p3
+    if kind != CONV_OUT_F32 and p.p2 != 0:
+        ntt_conv_host(p)  # lane w705b: the same exact integers by transform (signal/ntt_body.mojo)
+        return
     if kind != CONV_OUT_F32:
         # lane w671: two integer or bool inputs, the exact int64 sums (the same geometry and order) stored in the
         # reference's dtype; chosen once per program, so the float path below is unchanged
