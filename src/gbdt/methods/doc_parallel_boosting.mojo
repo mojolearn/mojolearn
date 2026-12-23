@@ -451,6 +451,8 @@ struct TestArm(Movable):
     var loss_weight: Float64
     var rank_metric: Optional[DeviceRankingMetric]
     var eval_at: Int
+    #: `weights` holds the held-out rows' own weights and `loss_weight` their sum (else unit weight and the row count)
+    var weighted: Bool
 
 
 def make_test_arm(
@@ -464,20 +466,30 @@ def make_test_arm(
     objective: Int = -1,
     group_sizes: List[UInt32] = List[UInt32](),
     eval_at: Int = LR_CUTOFF,
+    row_weights: List[Float32] = List[Float32](),
+    weight_sum: Float64 = 0.0,
 ) raises -> TestArm:
     """Size the held-out arm. `n_rows == 0` still allocates one word per
     buffer, because a struct field cannot be absent and the contract is
-    that nothing reads them."""
+    that nothing reads them. `row_weights` (empty: unit weight): one weight
+    a held-out row, `weight_sum` their sum; the pointwise and the
+    multiclass losses read them."""
     var n = n_rows if n_rows > 0 else 1
     var blocks = (n + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     if multilogit_blocks(n) > blocks:
         blocks = multilogit_blocks(n)
     var max_leaves = 1 << max_depth
     var w = ctx.enqueue_create_buffer[DType.float32](n)
-    enqueue_fill(ctx, w, Float32(1.0))
+    var weighted = n_rows > 0 and len(row_weights) == n_rows
+    var loss_weight = Float64(n)
+    if weighted:
+        loss_weight = weight_sum
+        ctx.enqueue_copy(dst_buf=w, src_ptr=row_weights.unsafe_ptr())
+        ctx.synchronize()  # the copy reads the caller's list; once per fit with held-out weights
+    else:
+        enqueue_fill(ctx, w, Float32(1.0))
     var query = Optional[QuerywiseTargetBuffers]()
     var pairs = Optional[PairwiseTargetBuffers]()
-    var loss_weight = Float64(n)
     var rank_metric = Optional[DeviceRankingMetric]()
     if n_rows > 0 and objective == OBJECTIVE_QUERY_SOFTMAX:
         raise Error("QuerySoftMax does not support eval_set")
@@ -523,7 +535,7 @@ def make_test_arm(
         ctx.enqueue_create_host_buffer[DType.uint32](max_depth),
         ctx.enqueue_create_host_buffer[DType.uint8](max_depth),
         ctx.enqueue_create_host_buffer[DType.float32](vals_n),
-        query^, pairs^, loss_weight, rank_metric^, eval_at,
+        query^, pairs^, loss_weight, rank_metric^, eval_at, weighted,
     )
 
 
@@ -640,8 +652,9 @@ def _test_loss(
     uses, so the two curves are the same quantity.
 
     Their `functionValue` with the sign flipped and divided by the row
-    count, exactly as the learn loss is -- which is what makes the
-    detector's comparison meaningful.
+    count, exactly as the learn loss is (by the summed weights when the
+    held-out rows carry their own) -- which is what makes the detector's
+    comparison meaningful.
     """
     # lane t1-tree-builder-ops: `_test_loss_enqueue`'s launches at slot 0
     # (they were a verbatim copy here), then the one readback.
@@ -672,14 +685,14 @@ def _test_loss_enqueue(
     if objective == OBJECTIVE_MULTICLASS:
         blocks = multilogit_blocks(n)
         launch_multilogit_value_and_der_search(
-            ctx, num_classes, n, test.targets, test.weights, False,
+            ctx, num_classes, n, test.targets, test.weights, test.weighted,
             test.cursor, n, test.cindex, False,
             test.fv_part, True, test.stats, n, test.mag_dummy, False,
         )
     elif objective == OBJECTIVE_MULTICLASS_OVA:
         blocks = multilogit_blocks(n)
         launch_one_vs_all_value_and_der[True](
-            ctx, num_classes, n, test.targets, test.weights, False,
+            ctx, num_classes, n, test.targets, test.weights, test.weighted,
             test.cursor, n, test.cindex, False,
             test.fv_part, True, test.stats, n, test.mag_dummy, False,
         )
@@ -701,7 +714,7 @@ def _test_loss_enqueue(
     else:
         launch_approximate[False](
             ctx, objective, test.targets, test.weights, Int32(n),
-            test.cursor, Int32(0), alpha, logloss_border,
+            test.cursor, Int32(1) if test.weighted else Int32(0), alpha, logloss_border,
             test.stats, test.fv_part, Int32(1),
             test.mag_dummy, Int32(0), blocks,
         )

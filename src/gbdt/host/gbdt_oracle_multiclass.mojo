@@ -1244,7 +1244,6 @@ def gbdt_multi_host_fit(
     var test_blocks = (n_eval + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
     var test_mag_part = List[Float32](length=2 * test_blocks, fill=Float32(0.0))
-    var no_weights = List[Float32]()
     var detector = gbdt_eval_detector(ev)
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -1691,13 +1690,14 @@ def gbdt_multi_host_fit(
                     feat_offset, feat_mask, feat_shift, feat_one_hot,
                 )
                 gbdt_eval_add_tree(test_cursor, test_bins, scaled, dim)
-            # `_test_loss_enqueue`: the learn loss's own launch, unit weight
+            # `_test_loss_enqueue`: the learn loss's own launch, the held-out
+            # rows at their weights (unit when none)
             _multi_pass(
-                objective, num_classes, ev.y, no_weights, False, test_cursor,
+                objective, num_classes, ev.y, ev.weights, len(ev.weights) > 0, test_cursor,
                 n_eval, True, False, test_stats, test_fv_part, test_mag_part,
             )
             var t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
-            var t_loss = -Float64(t_fv) / Float64(n_eval)
+            var t_loss = -Float64(t_fv) / ev.loss_weight
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():

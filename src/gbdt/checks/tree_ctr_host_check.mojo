@@ -143,6 +143,7 @@ def _host_fit(
     if with_eval:
         ev = GbdtHostEval(
             x.copy(), y.copy(), HOST_ROWS, OD_NONE, Float64(-1.0), -1, 0, 1,
+            List[Float32](), Float64(HOST_ROWS),
         )
     return gbdt_ctr_host_fit(
         x, y, HOST_ROWS, 2, p, flags, -1, -1, ev^, complexity,

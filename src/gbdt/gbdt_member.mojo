@@ -2027,7 +2027,8 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     rows set aside (scikit-learn's test_size), drawn from random_state, stratified by class for the classifier (as
     train_test_split(stratify=y): core/holdout_split.mojo, its refusals too), and the fit
     run on the other rows with those as its held-out set (the learner's 'Iter' detector reads its loss); the caller's
-    views come back after. The held-out rows carry no weights (the held-out set takes none). The row draw is serial by
+    views come back after. A weighted fit's held-out rows keep their weights, and their loss is the weighted average
+    (scikit-learn's sample_weight_val). The row draw is serial by
     nature (Fisher-Yates: each swap reads the order the last left); the two row copies split rows over the host
     workers. Host rows only: a device X (the fold slot) is refused in words. Once per fit."""
     _whole(call)
@@ -2061,7 +2062,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         try:
             call[].eval_x = call[].x
             call[].eval_y = call[].y
-            _fit_body[I](slot, call)
+            _fit_body[I](slot, call, call[].weights)
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
@@ -2114,6 +2115,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var y_train = List[UInt32](length=n_train, fill=0)
     var y_eval = List[UInt32](length=n_eval, fill=0)
     var w_train = List[UInt32](length=n_train if weighted else 1, fill=0)
+    var w_eval = List[UInt32](length=n_eval if weighted else 1, fill=0)
     var xs = call[].x.data
     var ys = call[].y.data
     var ws = call[].weights.data if weighted else 0
@@ -2122,13 +2124,14 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var yt = Int(y_train.unsafe_ptr())
     var ye = Int(y_eval.unsafe_ptr())
     var wt = Int(w_train.unsafe_ptr())
+    var we = Int(w_eval.unsafe_ptr())
     var hp = Int(held_out.unsafe_ptr())
     var pp = Int(place.unsafe_ptr())
     var tasks = host_predict_task_count_work(rows, rows * cols)
     var chunk = host_predict_chunk(rows, tasks)
 
-    def copy(unit: Int) {imm xs, imm ys, imm ws, imm xt, imm xe, imm yt, imm ye, imm wt, imm hp, imm pp, imm chunk,
-                         imm rows, imm cols, imm weighted}:
+    def copy(unit: Int) {imm xs, imm ys, imm ws, imm xt, imm xe, imm yt, imm ye, imm wt, imm we, imm hp, imm pp,
+                         imm chunk, imm rows, imm cols, imm weighted}:
         var held = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=hp)
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var src_y = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ys)
@@ -2141,9 +2144,9 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ye)[p] = src_y[i]
             else:
                 MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=yt)[p] = src_y[i]
-                if weighted:
-                    MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=wt)[p] = MutPointer[
-                        UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[i]
+            if weighted:
+                MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=we if held[i] != 0 else wt)[p] = MutPointer[
+                    UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[i]
 
     host_parallelize(copy, tasks)
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
@@ -2152,6 +2155,9 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var saved_w = call[].weights
     var saved_ex = call[].eval_x
     var saved_ey = call[].eval_y
+    var eval_weights = MemberMatrix()
+    if weighted:
+        eval_weights = MemberMatrix(we, n_eval, 1, MEMBER_F32)
     try:
         call[].x = MemberMatrix(xt, n_train, cols, MEMBER_F32)
         call[].y = MemberMatrix(yt, n_train, 1, y_dtype)
@@ -2159,7 +2165,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             call[].weights = MemberMatrix(wt, n_train, 1, MEMBER_F32)
         call[].eval_x = MemberMatrix(xe, n_eval, cols, MEMBER_F32)
         call[].eval_y = MemberMatrix(ye, n_eval, 1, y_dtype)
-        _fit_body[I](slot, call)
+        _fit_body[I](slot, call, eval_weights)
     finally:
         call[].x = saved_x
         call[].y = saved_y
@@ -2171,6 +2177,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(y_train)
     _ = len(y_eval)
     _ = len(w_train)
+    _ = len(w_eval)
     _ = len(held_out)
     _ = len(place)
 
@@ -2200,7 +2207,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
         _sk_fit_split[I](slot, call)
         return
-    _fit_body[I](slot, call)
+    _fit_body[I](slot, call, MemberMatrix())
 
 
 def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
@@ -2210,8 +2217,9 @@ def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
     return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and rows > _SK_AUTO_ROWS))
 
 
-def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
-    """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split)."""
+def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix) raises:
+    """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split, with the
+    weights of the rows it set aside in `eval_weights`: no rows for unit weight)."""
     _whole(call)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -2383,6 +2391,11 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                         + "within the training class range")
         eval_constant = scanned[0]
         ex_addr = Int(eval_cm.unsafe_ptr())
+        if eval_weights.rows > 0:
+            # the weights of the rows set aside; validation_fraction=None reads the fit's own, checked above
+            stage.eval_weights = eval_weights.data
+            stage.eval_weight_sum = weight_sum if eval_weights.data == w_addr else gbdt_weights_check(
+                eval_weights.data, n_eval)
     if call[].pairs_weight.rows > 0 and call[].pairs.rows == 0:
         raise Error("mojolearn: pairs_weight needs pairs")
     var paired = call[].pairs.rows > 0
