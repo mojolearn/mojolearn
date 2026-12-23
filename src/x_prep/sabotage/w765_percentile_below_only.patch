@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_shares.mojo b/x_prep/stats_shares.mojo
+--- a/x_prep/stats_shares.mojo
++++ b/x_prep/stats_shares.mojo
+@@ -455,7 +455,7 @@
+         var less = _rank_before(f, p(q, 0), -1, 0, p(q, 2), n, UInt64(0), w)
+         var upto = _rank_before(f, p(q, 0), -1, 0, p(q, 2), n, UInt64(0), w | UInt64(0xFFFFFFFF))
+         var kind = p(q, 5)
+-        var twice = less + upto
++        var twice = less  # SABOTAGE w765-percentile-below-only: the values up to the score not counted, both columns
+         if kind == 0 and less < upto:
+             twice += 1
+         elif kind == 1:

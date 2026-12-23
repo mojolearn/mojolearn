@@ -672,6 +672,13 @@ NOT_MEASURED = (
       for _name in ("median_test", "brunnermunzel", "mood", "ansari", "theilslopes", "siegelslopes")],
     *[("mojolearn.stats.contingency." + _name, "chi2_contingency's run over one small table of counts, not a data matrix")
       for _name in ("expected_freq", "association")],
+    # lane w765 (2026-12-23): core/schema/functions/stats_shares.json (mojolearn.stats.shares.v1)
+    *[("mojolearn.stats." + _name, "two passes of sums over the data and one scalar finish per slice; no pinned GPU peer to "
+       "race")
+      for _name in ("chisquare", "power_divergence", "combine_pvalues", "entropy")],
+    *[("mojolearn.stats." + _name, "one sort of the data (timed by the rankdata lane) and one pass over the sorted values; "
+       "no pinned GPU peer to race")
+      for _name in ("differential_entropy", "wasserstein_distance", "energy_distance", "percentileofscore", "tiecorrect")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")

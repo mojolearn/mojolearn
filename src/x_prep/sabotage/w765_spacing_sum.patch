@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_shares.mojo b/x_prep/stats_shares.mojo
+--- a/x_prep/stats_shares.mojo
++++ b/x_prep/stats_shares.mojo
+@@ -352,7 +352,7 @@
+         var s1 = D64_ZERO
+         var s2 = D64_ZERO
+         for b in range(nb):  # the line's blocks
+-            s1 = dadd(s1, _get_d(f, p(q, 0) + 4 * (t * nb + b)))
++            s1 = dsub(s1, _get_d(f, p(q, 0) + 4 * (t * nb + b)))  # SABOTAGE w765-spacing-sum: subtracted, both columns
+             s2 = dadd(s2, _get_d(f, p(q, 0) + 4 * (t * nb + b) + 2))
+         comptime if ESTIMATOR == SWE_VAN_ES:
+             r = dadd(ddiv(s1, dfrom_int(m - w)), dadd(s2, dsub(dlog(dfrom_int(w)), dlog(dfrom_int(m + 1)))))
