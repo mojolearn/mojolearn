@@ -1,8 +1,8 @@
-diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
---- a/decomposition/host/structured_solve_host.mojo
-+++ b/decomposition/host/structured_solve_host.mojo
-@@ -86,3 +86,3 @@
-         for i in range(max(0, j - kv), j):
--            x.unsafe_store(i, x.unsafe_load(i) - identical_mul64(w.unsafe_load((kv + i - j) * n + j), v))
-+            x.unsafe_store(i, x.unsafe_load(i) + identical_mul64(w.unsafe_load((kv + i - j) * n + j), v))  # SABOTAGE w746-band-back-sign: the back substitution adds (host code of every column)
-
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -765,3 +765,3 @@
+         var i = j - 1 - t
+-        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), x.unsafe_load(j))))
++        x.unsafe_store(i, dadd(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), x.unsafe_load(j))))  # SABOTAGE w746-band-back-sign: the back substitution adds
+ 

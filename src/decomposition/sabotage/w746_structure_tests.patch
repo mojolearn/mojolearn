@@ -1,18 +1,18 @@
-diff --git a/decomposition/host/special_matrices_host.mojo b/decomposition/host/special_matrices_host.mojo
---- a/decomposition/host/special_matrices_host.mojo
-+++ b/decomposition/host/special_matrices_host.mojo
-@@ -251,3 +251,3 @@
-                 lp.unsafe_store(i, max(lp.unsafe_load(i), i - j))
--                hp.unsafe_store(i, max(hp.unsafe_load(i), j - i))
-+                hp.unsafe_store(i, max(hp.unsafe_load(i), i - j))  # SABOTAGE w746-structure-tests: the lower width twice (host code of every column)
-
-@@ -278,3 +278,3 @@
-                 if conjugate:
--                    v = -v
-+                    v = v + v  # SABOTAGE w746-structure-tests: no conjugate
-                 same = x == y and u == v
-@@ -284,3 +284,3 @@
-             else:
--                same = x == y
-+                same = x != y  # SABOTAGE w746-structure-tests: equal entries differ
-                 if close and not same:
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -342,3 +342,3 @@
+     comptime if DT == FN_I32 or DT == FN_I64:
+-        return x == y
++        return x != y  # SABOTAGE w746-structure-tests: equal entries differ
+     else:
+@@ -345,3 +345,3 @@
+         comptime top = UInt64(0x7FF0000000000000) if DT == FN_F64 else UInt64(0x7F800000)
+-        if x == y:
++        if x != y:  # SABOTAGE w746-structure-tests: equal entries differ
+             return (x & _mask[DT]()) <= top
+@@ -390,3 +390,3 @@
+             low = max(low, i - j)
+-            high = max(high, j - i)
++            high = max(high, i - j)  # SABOTAGE w746-structure-tests: the lower width twice
+     lows.unsafe_store(i, Int32(low))

@@ -1,8 +1,8 @@
-diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
---- a/decomposition/host/structured_solve_host.mojo
-+++ b/decomposition/host/structured_solve_host.mojo
-@@ -110,3 +110,3 @@
-         for i in range(j + 1, end + 1):
--            w.unsafe_store(_low(n, u, lower, i, j), w.unsafe_load(_low(n, u, lower, i, j)) / d)
-+            w.unsafe_store(_low(n, u, lower, i, j), w.unsafe_load(_low(n, u, lower, i, j)) / (d + d))  # SABOTAGE w746-band-cholesky-undivided: half of every entry beside the diagonal (host code of every column)
-         for k in range(j + 1, end + 1):
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -782,3 +782,3 @@
+             var at = _low(n, u, lower, i, j)
+-            w.unsafe_store(at, ddiv(w.unsafe_load(at), v))
++            w.unsafe_store(at, ddiv(w.unsafe_load(at), dadd(v, v)))  # SABOTAGE w746-band-cholesky-undivided: half of every entry beside the diagonal
+     else:

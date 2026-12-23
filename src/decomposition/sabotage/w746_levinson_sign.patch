@@ -1,8 +1,8 @@
-diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
---- a/decomposition/host/structured_solve_host.mojo
-+++ b/decomposition/host/structured_solve_host.mojo
-@@ -165,3 +165,3 @@
-         for j in range(m):
--            x.unsafe_store(j, x.unsafe_load(j) - identical_mul64(v, g.unsafe_load(m - j - 1)))
-+            x.unsafe_store(j, x.unsafe_load(j) + identical_mul64(v, g.unsafe_load(m - j - 1)))  # SABOTAGE w746-levinson-sign: the correction of the smaller system's answer is added (host code of every column)
-         if m == n - 1:
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -859,3 +859,3 @@
+     elif PHASE == 2:
+-        x.unsafe_store(t, dsub(x.unsafe_load(t), dmul(scalars.unsafe_load(0), g.unsafe_load(m - t - 1))))
++        x.unsafe_store(t, dadd(x.unsafe_load(t), dmul(scalars.unsafe_load(0), g.unsafe_load(m - t - 1))))  # SABOTAGE w746-levinson-sign: the correction of the smaller system's answer is added
+     elif PHASE == 4:

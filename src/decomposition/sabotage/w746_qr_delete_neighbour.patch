@@ -1,13 +1,13 @@
-diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
---- a/decomposition/host/structured_solve_host.mojo
-+++ b/decomposition/host/structured_solve_host.mojo
-@@ -389,3 +389,3 @@
-         q.put(k, i, Float64(0.0))
--    q = _resized(q, q.rows - 1, q.cols - 1, k, 1, 0, 1)
-+    q = _resized(q, q.rows - 1, q.cols - 1, 0, 1, 0, 1)  # SABOTAGE w746-qr-delete-neighbour: the first row goes, whatever k (host code of every column)
-     r = _resized(r, r.rows - 1, r.cols, 0, 1, r.cols, 0)
-@@ -396,3 +396,3 @@
-     var thin = q.rows > q.cols
--    r = _resized(r, r.rows, r.cols - p, r.rows, 0, k, p)
-+    r = _resized(r, r.rows, r.cols - p, r.rows, 0, k + 1, p)  # SABOTAGE w746-qr-delete-neighbour: the next column goes (host code of every column)
-     _restore(q, r, k, p)
+diff --git a/decomposition/structured_run.mojo b/decomposition/structured_run.mojo
+--- a/decomposition/structured_run.mojo
++++ b/decomposition/structured_run.mojo
+@@ -954,3 +954,3 @@
+         self._turns[TM_TURN_ROW](k)  # (row k of Q becomes a multiple of e1, R upper Hessenberg)
+-        self._resize_q(self.qm - 1, self.qn - 1, k, 1, 0, 1)
++        self._resize_q(self.qm - 1, self.qn - 1, 0, 1, 0, 1)  # SABOTAGE w746-qr-delete-neighbour: the first row goes, whatever k
+         self._resize_r(self.rm - 1, self.rn, 0, 1, self.rn, 0)
+@@ -960,3 +960,3 @@
+         var thin = self.thin()
+-        self._resize_r(self.rm, self.rn - p, self.rm, 0, k, p)
++        self._resize_r(self.rm, self.rn - p, self.rm, 0, k + 1, p)  # SABOTAGE w746-qr-delete-neighbour: the next column goes
+         self._turns[TM_RESTORE](k, p)

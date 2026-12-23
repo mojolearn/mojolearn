@@ -1,8 +1,8 @@
-diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
---- a/decomposition/structured_fn_entry.mojo
-+++ b/decomposition/structured_fn_entry.mojo
-@@ -843,3 +843,3 @@
-                 if j > 0:
--                    out[(t * n + j) * n + j - 1] = g[g0 + j - 1]
-+                    out[(t * n + j) * n + j - 1] = g[g0]  # SABOTAGE w746-leslie-first-rate: the first survival rate everywhere (host code of every column)
-         var fields = _one_field(String("L"), dtype)
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -72,3 +72,3 @@
+             return j
+-        return na + j if i == j + 1 else -1
++        return na if i == j + 1 else -1  # SABOTAGE w746-leslie-first-rate: the first survival rate everywhere
+     elif OP == SG_DFT:

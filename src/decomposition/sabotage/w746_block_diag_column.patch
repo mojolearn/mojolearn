@@ -1,9 +1,8 @@
 diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
 --- a/decomposition/structured_fn_entry.mojo
 +++ b/decomposition/structured_fn_entry.mojo
-@@ -811,4 +811,4 @@
-             _ = len(wide)  # read through its address above
-         r0 += m
--        c0 += n
-+        c0 += 0  # SABOTAGE w746-block-diag-column: every block at the first column (host code of every column)
-     return fields^
+@@ -649,3 +649,3 @@
+         rows += m
+-        cols += n
++        cols += n if k == count - 1 else 0  # SABOTAGE w746-block-diag-column: every block at the first column
+         held += b.count()
