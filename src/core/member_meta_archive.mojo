@@ -6,8 +6,8 @@ RandomizedSearchCV, RFE) SAVED TO BYTES and LOADED BACK through the C library's 
 (mojolearn_model_save / _load / _format, mojolearn_estimator_model_format), so that every language can persist a fitted
 meta-estimator and the Python adapter can pickle one.
 
-Lane w696b: also the model file of the feature selectors and the preprocessing classes (`_walk_file`): the same walk over
-the state itself, which their state blob already was.
+Also the model file of every other fitted estimator with no format of its own (`meta_walk_class`, a rule; lanes w696b,
+w723): the same walk over the state itself, which its state blob already was.
 
 THE DEFECT IT ENDS (sfix-restore-RESULT.md doubt 1): a META state's export walk hands out HANDLES of its nested states,
 which mean nothing in another process; the bytes form refused them.
@@ -164,11 +164,12 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_LABEL_TRANSFORMER  # lane w696c: `_labels_of_state`
+from core.member_abi import MEMBER_CAN_CLASSIFIER  # lane w723: `_codes_count`
+from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_SELECT, MEMBER_FAMILY_PREP,
-    MEMBER_FAMILY_NEIGHBORS,
+    MEMBER_FAMILY_TEXT_FEATURES,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
@@ -182,7 +183,7 @@ from core.member_schema_directory_source import schema_directory
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
-    SCHEMA_HANDLE_PASSTHROUGH,
+    SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_SPEC,
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
 from core.member_present import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
@@ -292,60 +293,41 @@ comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
 # ------------------------------------------------------------------ the four entry bodies
 
 
-def meta_class_format(name: String) -> String:
-    """The model file format tag class `name` saves (mojolearn_estimator_model_format; GEN's manifest reads this
-    function as it reads `archive_class_format`): "mojolearn-meta-1" for every meta-estimator this file saves, else
-    core/archive_member_entry.mojo's answer. Pure; one compare chain, once per ask."""
-    if (name == "VotingClassifier" or name == "VotingRegressor" or name == "StackingClassifier"
-            or name == "StackingRegressor" or name == "OneVsRestClassifier" or name == "CalibratedClassifierCV"
-            or name == "MultiOutputClassifier" or name == "MultiOutputRegressor" or name == "BaggingClassifier"
-            or name == "BaggingRegressor" or name == "AdaBoostClassifier" or name == "AdaBoostRegressor"
-            or name == "GridSearchCV" or name == "RandomizedSearchCV" or name == "RFE"
-            # lane w550-a2: the feature selectors on the RFE kind (its walk: the estimator, the selection and its tail)
-            or name == "SelectFromModel" or name == "RFECV" or name == "SequentialFeatureSelector"
-            # lane w28-compose: the halving searches are the search kind (their tail rides in its words)
-            or name == "HalvingGridSearchCV" or name == "HalvingRandomSearchCV"
-            # lane w28-compose: the compositions are META kinds of the same walk (their nested states, their words)
-            or name == "Pipeline" or name == "FeatureUnion" or name == "ColumnTransformer"
-            or name == "TransformedTargetRegressor"
-            # lane iterimp-save: the IterativeImputer's walk (module note THE ITERATIVEIMPUTER)
-            or name == "IterativeImputer"
-            # leftovers2: the conformal classes and the explainers (their held estimator copies as NAMED nodes)
-            or name == "SplitConformalRegressor" or name == "SplitConformalClassifier"
-            or name == "CrossConformalRegressor" or name == "ConformalizedQuantileRegressor"
-            or name == "TreeExplainer" or name == "KernelExplainer" or name == "PermutationExplainer"
-            # lane w696b: the rest of the META family (core/schema/meta_more.json): their states are saved by this walk
-            # like every META's, and this table said they had no file (Python's save / load were refused by the class)
-            or name == "OneVsOneClassifier" or name == "OutputCodeClassifier" or name == "ClassifierChain"
-            or name == "RegressorChain" or name == "SelfTrainingClassifier" or name == "FixedThresholdClassifier"
-            or name == "TunedThresholdClassifierCV" or name == "FrozenEstimator"
-            # lane w696b: THE SELECT AND PREP FAMILIES (`_walk_file`): the walk of their exported blocks, the one body
-            # their hand-over and state blob already used (LabelEncoder keeps its `mojolearn-module-1`)
-            or name == "VarianceThreshold" or name == "SelectKBest" or name == "SelectPercentile"
-            or name == "SelectFpr" or name == "SelectFdr" or name == "SelectFwe" or name == "GenericUnivariateSelect"
-            or name == "RobustScaler" or name == "MaxAbsScaler" or name == "Binarizer" or name == "Normalizer"
-            or name == "PolynomialFeatures" or name == "QuantileTransformer" or name == "PowerTransformer"
-            or name == "SimpleImputer" or name == "MissingIndicator" or name == "KBinsDiscretizer"
-            or name == "SplineTransformer" or name == "OrdinalEncoder" or name == "OneHotEncoder"
-            or name == "TargetEncoder" or name == "Log1pTransformer" or name == "ArcsinhTransformer"
-            or name == "FunctionTransformer" or name == "TotalCountNormalizer" or name == "ClippedStandardScaler"
-            or name == "RegressOut" or name == "HighlyVariableGenes" or name == "LabelBinarizer"
-            or name == "MultiLabelBinarizer" or name == "Scrublet"):
-        return String("mojolearn-meta-1")
+def meta_class_format(name: String) raises -> String:
+    """The model file format tag class `name` saves (mojolearn_estimator_model_format): "mojolearn-meta-1" for a class
+    this file saves (`meta_walk_class`), else core/archive_member_entry.mojo's answer. Once per ask."""
+    if meta_walk_class(schema_find(name)):
+        return String(META_ARCHIVE_FORMAT)
     return archive_class_format(name)
 
 
-def _walk_file(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
-    """Whether the MODEL FILE of a state made by name is this file's walk (`meta_archive_save`): a META, a held family,
-    and (lane w696b) a class of the Select and Prep families, whose member exports every fitted block by index and
-    imports them back (x_prep/select_member.mojo, x_prep/prep_member.mojo `_export` / `_import`), except the one the
-    module format holds (LabelEncoder). Once per save: two to four compares, and one name chain for the two families."""
+def meta_walk_class(index: Int) raises -> Bool:
+    """Whether the MODEL FILE of schema estimator `index` is this file's walk (`meta_archive_save`), as its hand-over and
+    state blob are: every estimator that is fitted and has no format of its own (`archive_class_format`). RULE, not a
+    list of names (lane w723: the list left out over 100 classes, RidgeCV, LogisticRegressionCV, RadiusNeighborsRegressor,
+    GaussianNB, LinearSVC, NMF among them, whose save was refused "has no attribute 'save'"): a meta-estimator, a class
+    whose fit lives in its member (`_fit_in_member`), or a class with a FIT that is no specification. A named constructor
+    is the class it makes. tools/ops/gen_member_schema.py `walk_file_class` is the same rule for the manifest. Once per
+    save or ask: one name chain and one pass over the class's methods."""
+    if index < 0:
+        return False
+    var at = index
+    if schema_estimator_ref(index)[].constructs >= 0:
+        at = schema_estimator_ref(index)[].constructs
+    ref e = schema_estimator_ref(at)[]
+    if archive_class_format(e.name).byte_length() > 0:
+        return False
+    if e.family == MEMBER_FAMILY_ENSEMBLE or _fit_in_member(e.family):
+        return True
+    return e.role != SCHEMA_ESTIMATOR_SPEC and _fits(at)
+
+
+def _walk_file(plan: MemberPlan, record: MemberSchemaRecord) raises -> Bool:
+    """Whether the MODEL FILE of a state is this file's walk: a state made by name of a `meta_walk_class`. Once per
+    save."""
     if not record.named():
         return False
-    if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
-        return True
-    return ((plan.family == MEMBER_FAMILY_SELECT or plan.family == MEMBER_FAMILY_PREP)
-            and archive_class_format(record.name).byte_length() == 0)
+    return plan.family == MEMBER_FAMILY_ENSEMBLE or meta_walk_class(record.index)
 
 
 def meta_model_format(bytes: Int, length: Int) raises -> String:
@@ -408,10 +390,8 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
     file where the core writes one (a META's "mojolearn-meta-1", a plain class's format: `meta_model_save_into`),
     else THIS FILE'S FORMAT over the state itself ("mojolearn-meta-1": its class and settings, fitted shape, labels and
     its EXPORT-by-index walk, `meta_archive_save`), which `meta_archive_load` makes back by name and IMPORTs. So every
-    class made by name whose member answers EXPORT by index and IMPORT has a hand-over, also the classes whose Python
-    package writes no model file (DART*, LinearSVC / LinearSVR, MLP*, CNNClassifier, the copulas, Theta / ETS,
-    PageRank, ...) and the ones whose Python file the core does not write yet. Nothing changes for mojolearn_model_save:
-    a class whose Python `save` refuses still refuses there (the hand-over is the check driver's, not a public save).
+    class made by name whose member answers EXPORT by index and IMPORT has a hand-over, also a configuration whose own
+    model file refuses it (a DBSCAN fitted without prediction data) and a class with no fit (a copula).
     The same two-call protocol and record field as `meta_model_save_into` (the bytes built once at the sizing call,
     kept for the copy). Cost: one compare chain by class name per call (twice per check), nothing in any loop."""
     # lane nf-rest (2026-12-12): the bytes are `meta_handover_bytes`'s (one choice for the hand-over, the state blob and
@@ -463,7 +443,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a state blob reads the schema: the state was made by "
             + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
-    var fitted = record.fitted or _held_family(plan.family)
+    var fitted = record.fitted or _fit_in_member(plan.family)
     var inner = List[UInt8]()
     if fitted:
         inner = meta_handover_bytes(plan, record, state)
@@ -1403,7 +1383,7 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
     # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
-    if not record.fitted and not _held_family(plan.family):
+    if not record.fitted and not _fit_in_member(plan.family):
         # (leftovers2) a held family is always saved with its walk: its fit lives in the member (conformalize, the
         # explainer's construction), not in the record; an unfitted one walks its empty words, as Python pickles it
         if plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
@@ -1502,7 +1482,8 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     # count at import"): the k-NN rule below holds for EVERY classifier made by name whose hand-over is this archive (a
     # class with no model file of its own): its plan carries no class count, so the head takes it from the record's
     # tables. Was the NEIGHBORS family only. A META's and a held family's counts come from their own walk (unchanged)
-    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family) and len(record.labels) > 0
+    var held = plan.copy()
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)
             and plan.classes == 0 and len(plan.class_counts) == 0):
         # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
         # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
@@ -1511,15 +1492,25 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         # plan.classes); the head takes them from the record's tables, as the k-NN file does. Before this a fitted
         # one-output RadiusNeighborsClassifier's hand-over wrote 0 and did not load. One family compare for every
         # other save
-        var held = plan.copy()
         if len(record.labels) == 1:
             held.classes = record.labels[0].count()
-        else:
+        elif len(record.labels) > 1:
             for j in range(len(record.labels)):  # small-loop(the outputs)
                 held.class_counts.append(record.labels[j].count())
-        _save_member(w, held, state, depth + 1)
-        return
-    _save_member(w, plan, state, depth + 1)
+        elif (record.mask & MEMBER_CAN_CLASSIFIER) != 0:
+            held.classes = _codes_count(plan, record, state)
+    _save_member(w, held, state, depth + 1, True)
+
+
+def _codes_count(plan: MemberPlan, record: MemberSchemaRecord, state: Int) -> Int:
+    """The class count of a classifier fitted on class codes 0 .. k-1 (its record keeps no labels), as its fitted shape
+    says it (core/member_host_surface.mojo `member_host_shape`: what a plain file's class table reads,
+    core/archive_member_common.mojo `archive_classes_member`); 0 when the family answers no shape. Lane w723: the head
+    said 0, so a RidgeClassifier fitted on codes was refused at the load "needs its class count". Once per save."""
+    try:
+        return member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[2]
+    except:
+        return 0
 
 
 def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut used: List[Bool], depth: Int,
@@ -1829,9 +1820,10 @@ def _class_of(family: Int, kind: Int) raises -> String:
     return String("")
 
 
-def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raises:
+def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named: Bool = False) raises:
     """MEMBER: the state's head (class, family, kind, classes, counts, NEW words) and its EXPORT-by-index walk; a META's
-    nested states as CHILD MEMBERs in member order, recursively."""
+    nested states as CHILD MEMBERs in member order, recursively. `named`: the fit of a NAMED node, whose load makes the
+    state from the node's settings and reads no NEW word (`_load_fit`)."""
     _depth(depth)
     var meta = plan.family == MEMBER_FAMILY_ENSEMBLE
     var class_name = w.class_of(plan.family, plan.kind)  # the schema scan once per distinct pair (lane care-members)
@@ -1849,7 +1841,8 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
         classes = view.classes
     w.word(classes)
     w.ints(plan.class_counts)
-    if meta and len(plan.params) > 0:
+    if (meta or named) and len(plan.params) > 0:
+        # (lane w723: and the words of a NAMED node's own fit, one of which may be a splitter's handle, RidgeCV's cv)
         # lane w696c: a META's NEW words after its kind name THIS process's plan store entry (and its thread cap): the
         # load reads the kind word alone (`_load_member`, `_iterimp_step_plan`), so the others are not written; two
         # saves of one model differed by them
@@ -2109,7 +2102,8 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         _load_member(r, head, made.plan, made.state, depth)
         _labels_of_state(made, labels)
         made.record.forget_fit()
-        made.record.fitted = True
+        # (a text vectorizer's record is never marked: its member answers whether it is fitted, `_fit_in_member`)
+        made.record.fitted = made.plan.family != MEMBER_FAMILY_TEXT_FEATURES
         made.record.shape_imported = False
         if len(shape) == 3:
             made.record.fitted_shape = shape^
@@ -2182,6 +2176,13 @@ def _held_family(family: Int) -> Bool:
     model copy), saved as whole NAMED nodes (their settings, fit and labels): in an estimator value of the holder's
     settings (form: a fitted CHILD NAMED) and in its walk's MEMBER_BLOCK_HELD (block form 2). Two compares."""
     return family == MEMBER_FAMILY_CONFORMAL or family == MEMBER_FAMILY_EXPLAIN
+
+
+def _fit_in_member(family: Int) -> Bool:
+    """A family whose fit lives in its member, not in the record's `fitted` word: it is always saved with its walk, an
+    unfitted one its empty words. A held family, and the text vectorizers, whose fit is a query and no FIT (lane w723:
+    their state blob held the settings alone, so a pickled CountVectorizer lost its vocabulary). Three compares."""
+    return _held_family(family) or family == MEMBER_FAMILY_TEXT_FEATURES
 
 
 def _walks(plan: MemberPlan, state: Int) -> Bool:

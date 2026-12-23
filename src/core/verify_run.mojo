@@ -4410,8 +4410,6 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
         # trip; every other refusal of a save is the lane's (`archive_save_settings_refused`: exact words, class by
         # class; core/member_meta_archive.mojo, shared with the hand-over's fallback)
         if archive_save_settings_refused(String(error), entry[].record):
-            if _blob_roundtrip(entry[].record.name):
-                _walk_roundtrip(lane_name, handle)  # lane doors-data P8: the saved state's round trip instead
             return
         raise error^
     var loaded_family = 0
@@ -4473,12 +4471,13 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                 + "differs from the first save at byte " + String(i) + " of " + String(len(bytes))
                 + " (a setting or member the file stores does not come back from its load)")
     _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
+    if _blob_roundtrip(entry[].record.name):
+        _walk_roundtrip(lane_name, handle)
 
 
 def _blob_roundtrip(name: String) -> Bool:
-    """lane doors-data P8: a class with no model file whose SAVED STATE (every adapter's pickle: the state blob's
-    "mojolearn-meta-1" EXPORT-by-index walk, core/member_meta_archive.mojo) the round trip checks instead: AutoARIMA (its
-    IMPORT is new: tsa/autoarima_member.mojo `_import`). A class is added here when its walk's IMPORT is written."""
+    """A class whose SAVED STATE (every adapter's pickle: the state blob) makes the round trip beside its model file:
+    AutoARIMA, verify's one execution of mojolearn_state_save and mojolearn_state_load."""
     return name == "AutoARIMA"
 
 

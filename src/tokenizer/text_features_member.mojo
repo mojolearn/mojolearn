@@ -36,8 +36,8 @@ ATTRIBUTES: vocabulary_ (texts in column order, FAMILY+7 / +8 lengths: the mappi
 FAMILY+9), feature_names_ (DictVectorizer, the same blocks), SCALARS [fitted, n_columns, fixed_vocabulary_,
 n_features_in_].
 
-SAVE / RESTORE: EXPORT by index gives every block; IMPORT takes back the fitted ones (the vocabulary texts and
-lengths, idf_, the scalars) and DONE checks them.
+SAVE / RESTORE: EXPORT by index gives the fitted blocks (the vocabulary texts and lengths, idf_, empty where there is
+none, the scalars); IMPORT takes them back and DONE checks them.
 
 BITS: counts and hashes are exact integers; TF-IDF's weights are float32 words in a fixed order
 (x_prep/tfidf_body.mojo), computed on the device on a GPU column (`tfidf_csr_device`) and on the host column by the
@@ -125,7 +125,7 @@ comptime TF_B_VOCAB_LENGTHS = MEMBER_BLOCK_FAMILY + 8  # I64
 comptime TF_B_IDF = MEMBER_BLOCK_FAMILY + 9         # F64 columns
 comptime TF_B_COUNTS = MEMBER_BLOCK_FAMILY + 10     # I64: per row of inverse_transform, its item count
 comptime TF_B_VALUES = MEMBER_BLOCK_FAMILY + 11     # F64: DictVectorizer.inverse_transform's values
-comptime TF_BLOCK_COUNT = 13                        # 12 family blocks and MEMBER_BLOCK_SCALARS (index 12)
+comptime TF_SAVED_COUNT = 4                         # by index: VOCAB, VOCAB_LENGTHS, IDF, MEMBER_BLOCK_SCALARS
 comptime TF_SCALAR_COUNT = 4
 
 comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_X_AS_GIVEN
@@ -1102,11 +1102,18 @@ def _fitted_blocks(slot: _SlotPtr):
 
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= TF_BLOCK_COUNT:
-            raise Error("member ABI: a TEXT_FEATURES member has " + String(TF_BLOCK_COUNT) + " blocks")
-        block = MEMBER_BLOCK_SCALARS if block == TF_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
-    if block == TF_B_INDPTR:
+    var walked = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
+    if walked:
+        # the SAVE walk: the fitted blocks only. Lane w723: it gave the last call's answers too, and raised at idf_ for
+        # every class that has none, so no text vectorizer was saved or copied
+        if block < 0 or block >= TF_SAVED_COUNT:
+            raise Error("member ABI: a TEXT_FEATURES member has " + String(TF_SAVED_COUNT) + " saved blocks")
+        block = MEMBER_BLOCK_SCALARS if block == TF_SAVED_COUNT - 1 else TF_B_VOCAB + block
+    if walked and block == TF_B_IDF:
+        _fitted_blocks(slot)
+        var n = len(slot[].idf_out)  # none: no TF-IDF, use_idf=False or unfitted
+        call[].dst = MemberMatrix(Int(slot[].idf_out.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F64)
+    elif block == TF_B_INDPTR:
         call[].dst = MemberMatrix(Int(slot[].indptr.unsafe_ptr()), 1, len(slot[].indptr), MEMBER_I64)
     elif block == TF_B_INDICES:
         call[].dst = MemberMatrix(Int(slot[].indices.unsafe_ptr()), 1, len(slot[].indices), MEMBER_I32)
@@ -1148,12 +1155,12 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         raise Error("member ABI: a TEXT_FEATURES member has no block " + String(block))
     call[].block = block
-    call[].out_cols = TF_BLOCK_COUNT
+    call[].out_cols = TF_SAVED_COUNT
 
 
 def _import(slot: _SlotPtr, call: _CallPtr) raises:
-    """RESTORE: the fitted blocks back (the vocabulary's texts and lengths, idf_, the scalars); the answer blocks of a
-    SAVE are passed over; DONE checks the vocabulary's texts against their lengths."""
+    """RESTORE: the fitted blocks back (the vocabulary's texts and lengths, idf_, the scalars); DONE checks the
+    vocabulary's texts against their lengths."""
     var x = call[].x
     var block = call[].block
     var n = x.rows * x.cols if x.given() else 0
