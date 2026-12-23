@@ -108,7 +108,7 @@ comptime _ROW_SHIFT = 65536
 comptime _F = MEMBER_BLOCK_FAMILY
 # Round b (lane mf-member8): attributes a PACK computes rather than copies, served natively by the getter (no
 # block code): BayesianRidge's sigma_ (V diag(1 / (alpha_ ev + lambda_)) V', formed from the factor block and the
-# scalars as its first read forms it: x_linear/door_run.mojo `xl_bayes_sigma_run`), and the X_scale_ of
+# scalars as its first read forms it: x_linear/bayes_sigma_run.mojo `xl_bayes_sigma_run`), and the X_scale_ of
 # BayesianRidge / ARDRegression (ones, as PACK writes them).
 comptime RFE_COMPUTED_BAYES_SIGMA = 1099511627776   # 2^40
 comptime RFE_COMPUTED_ONES = 2199023255552          # 2^41

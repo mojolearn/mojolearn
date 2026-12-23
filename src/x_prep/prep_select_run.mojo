@@ -72,7 +72,7 @@ from core.member_families import (
     MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_PLS, MEMBER_FAMILY_XNEIGHBORS,
 )
 from core.member_notices import member_notices_take
-from x_linear.door_run import xl_bayes_sigma_run
+from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_set_run import member_fit_extras_options_clear
 # lane seams (2026-12-10): the RFE words, counts, source rule and final plan (core) and the fit's request / result

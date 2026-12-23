@@ -388,14 +388,19 @@ def test_main_exit_codes_and_report(tmp_path, capsys):
 def test_an_allowed_leaf_that_is_a_registered_generated_table_absent_from_the_checkout_is_kept(tmp_path, monkeypatch):
     # job 0104: tokenizer/impl/unicode_{nfc,table}_generated.mojo (generated, never committed) read as stale rows
     clean_tree(tmp_path)
+    # lane w718: and a module the build writes (BUILD_WRITTEN: tokenizer/impl/unicode_steps_generated.mojo), read as a
+    # stale row in a worktree no build has run in
     monkeypatch.setitem(lay.GENERATED, "src/stk/table_generated.mojo", ("tools/gen.py", "src/stk/pin.mojo"))
+    monkeypatch.setattr(lay, "BUILD_WRITTEN", ("stk.written_generated",))
     write_data(tmp_path, leaves=[{"module": "stk/leaf.mojo", "reason": "r"},
                                  {"module": "stk/table_generated.mojo", "reason": "a generated table"},
+                                 {"module": "stk/written_generated.mojo", "reason": "a table the build writes"},
                                  {"module": "stk/gone.mojo", "reason": "unregistered and absent"}])
     layering = lay.load(tmp_path)
     assert [p for p in layering.problems if "allowed leaf" in p[2]] == [
         ("map", "stk/gone.mojo", "(allowed leaf of stk: no such file)")]
     assert layering.leaves["stk/table_generated.mojo"] == "stk"
+    assert layering.leaves["stk/written_generated.mojo"] == "stk"
 
 
 # ---- the three layers of the floor (lane w55-layers): the inner core and the declared services

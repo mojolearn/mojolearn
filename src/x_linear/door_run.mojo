@@ -11,13 +11,11 @@ Same operands in the same order, so the bits are unchanged."""
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from x_linear.bayes import bayes_sigma_cell
 from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.sgd_loop_words import sgd_result_words
 from x_linear.ridge import ridge_per_target_at  # lane w708: alpha_per_target's words
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 from x_linear.ridge_scoring import XlRidgeScorer, ridge_best_mean  # RidgeCV's `scoring` (lane w708a)
-from x_decomp.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_linear.linear_entry_table_ext import (
@@ -596,26 +594,6 @@ def xl_coded_xty_run(entry: NativeDescriptorCall, x: Int, codes: Int, n: Int, d:
     var ints: Array[Int, XL_CODED_XTY_INTS] = [n, d, cols, shift]
     var floats: Array[Float64, 0] = []
     _ = native_descriptor_call_fixed(entry, XL_OP_CODED_XTY, addresses, ints, floats)
-
-
-def xl_bayes_sigma_run(v: Int, ev: Int, d: Int, alpha: Float64, lam: Float64, dst: Int):
-    """BayesianRidge's public sigma_ (d x d float32 at `dst`) from its factor,
-    on its first read (x_linear/bayes.mojo `bayes_sigma_cell`): the d*d
-    cells split across the host's workers, each its own chain."""
-    var vp = FP(unsafe_from_address=v)
-    var ep = FP(unsafe_from_address=ev)
-    var out = FP(unsafe_from_address=dst)
-    var cells = d * d
-    var a32 = Float32(alpha)
-    var l32 = Float32(lam)
-    var tasks = host_predict_task_count_work(cells, cells * max(d, 1))
-    var chunk = host_predict_chunk(cells, tasks)
-
-    def task(worker: Int) {imm vp, imm ep, imm out, imm d, imm cells, imm a32, imm l32, imm chunk}:
-        for c in range(worker * chunk, min(cells, (worker + 1) * chunk)):
-            out[c] = bayes_sigma_cell(vp, ep, d, a32, l32, c)
-
-    host_parallelize(task, tasks)
 
 
 def xl_ard_kept_run(lambdas: Int, d: Int, threshold: Float64, dst: Int) -> Int:

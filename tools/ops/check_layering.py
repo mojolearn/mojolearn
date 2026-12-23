@@ -105,7 +105,9 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk: `imports_of`, `module_file`, the cores)
 sys.path.insert(0, str(REPO / "tools"))
-from generated_sources import GENERATED  # noqa: E402  (the registered generated tables, repository paths)
+# (GENERATED: the registered generated tables, repository paths; BUILD_WRITTEN: the other modules a build writes, import
+# names)
+from generated_sources import BUILD_WRITTEN, GENERATED  # noqa: E402
 
 DATA = "tools/ops/layering.json"
 UNITS = "tools/ops/capi_units.json"
@@ -206,8 +208,10 @@ class Layering:
             for leaf in row.get("leaves", []):
                 rel = leaf["module"]
                 # job 0104 (wave49-core-causes entry 8): a registered generated table (tools/generated_sources.py
-                # GENERATED: written by the build, gitignored) is a leaf whether or not this checkout has built it
-                if not (root / rel).is_file() and (SRC + "/" + rel) not in GENERATED:
+                # GENERATED: written by the build, gitignored) is a leaf whether or not this checkout has built it;
+                # lane w718: and so is a module its BUILD_WRITTEN names (the tokenizer steps' tables)
+                if (not (root / rel).is_file() and (SRC + "/" + rel) not in GENERATED
+                        and rel.removesuffix(".mojo").replace("/", ".") not in BUILD_WRITTEN):
                     self.problems.append(("map", rel, "(allowed leaf of %s: no such file)" % group))
                 elif self.group_of_dir.get(top_of(rel)) != group:
                     self.problems.append(("map", rel, "(allowed leaf of %s: not in that group's directories)" % group))

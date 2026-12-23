@@ -242,8 +242,8 @@ from x_linear.door_run import (
     ALGO_RIDGE, xl_run_block, XlRidgeCvRequest, xl_ridge_out, xl_ridge_singular, xl_ridge_cv_plain_run,
     xl_ridge_cv_kfold_run, XlFitRequest, XlDecisionRequest, xl_fit_run, xl_huber_fit_run, xl_decision_run, xl_r2_run, xl_lbfgs_work,
     XlBayesStdRequest, xl_bayes_std_run, xl_ard_kept_run, xl_slot_x_held, xl_run_status_refuse,
-    xl_bayes_sigma_run,
 )
+from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 # lane w550-a3a: the cross-validated forms' row sums on the route's column (x_linear/path_sums.mojo)
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708b
 from x_linear.door_run import xl_residue_run, xl_hits_run, xl_hits_weighted_run, xl_coded_xty_run
@@ -470,7 +470,7 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     var kept: List[Int32]
     var dk: Int
     # Lane lack-b2: BayesianRidge's sigma_ (d x d, formed from the factor on its first read, as the old public
-    # property formed it: x_linear/door_run.mojo `xl_bayes_sigma_run`) and the posterior kinds' X_scale_ (d ones, as
+    # property formed it: x_linear/bayes_sigma_run.mojo `xl_bayes_sigma_run`) and the posterior kinds' X_scale_ (d ones, as
     # the old PACK wrote them); export blocks XL_MEMBER_BLOCK_BAYES_SIGMA / XL_MEMBER_BLOCK_X_SCALE, by name only.
     # Emptied by `forget` and whenever the factor changes (a fit, an import).
     var bayes_sigma: List[Float32]

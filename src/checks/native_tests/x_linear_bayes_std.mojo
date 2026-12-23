@@ -7,7 +7,7 @@ The x_linear member (core/xlinear_member.mojo) over the host column's operations
 (x_linear/ops_entry_host.mojo): one FIT, then its posterior blocks (X_OFFSET; BayesianRidge's FACTOR, V and ev,
 ARDRegression's SIGMA) and one PREDICT_STD with the mean in `call.y` (XL_OP_BAYES_STD: BayesianRidge from the factor,
 never forming sigma_), against scikit-learn's X_offset_, sigma_ and predict(X, return_std=True) on the same float32
-inputs (fitted in float64). BayesianRidge's sigma_ is the public attribute's lazy first read: x_linear/door_run.mojo
+inputs (fitted in float64). BayesianRidge's sigma_ is the public attribute's lazy first read: x_linear/bayes_sigma_run.mojo
 `xl_bayes_sigma_run` over the exported factor. Inputs and references:
 tools/py2mojo_native_fixtures_mf_iterimp2.py (pack `mf_bayes_std`). Tolerance rtol 2e-3, atol 2e-3 (sigma_ atol
 1e-4: its entries are small), the float32 fit against a float64 reference.
@@ -38,7 +38,7 @@ from x_linear.xlinear_member import (
     xlinear_member_v2, XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR,
 )
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_F64
-from x_linear.door_run import xl_bayes_sigma_run
+from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 
 comptime DIR = "src/checks/native_tests/fixtures/mf_bayes_std/"
