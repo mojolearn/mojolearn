@@ -1,0 +1,555 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE ONE BODY of the INTERIOR-POINT method of one linear program (lane w747, 2026-12-23: scipy.optimize.linprog's
+method='highs-ipm' and the legacy word 'interior-point'). The device kernel (optimize/device.mojo `opt_ipm_kernel`,
+one thread per problem of a batch) and the host column (optimize/host/host.mojo, one task per chunk of problems)
+both call `opt_ipm_problem`, so the two columns compute the same words. An interior-point method is a chain of
+Newton steps, each from the last iterate: the parallel unit is the PROBLEM.
+
+    minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub          (scipy.optimize.linprog)
+
+NUMBERS. binary64 words (core/d64_words.mojo), as the simplex bodies: the native double operation on the host,
+NVIDIA and AMD, the correctly rounded integer arithmetic on Apple; every product is `dmul`, never fused, every fold
+ascending. HiGHS's tolerances (1e-7, 1e-7, 1e-8) are below what float32 can meet, so this method is float64.
+
+THE FORM. A x = b over the n variables and one slack s >= 0 per inequality row; every column keeps its own bounds:
+none (free), a lower one, an upper one, or both. NOTHING IS SPLIT AND NO ROW IS ADDED FOR A BOUND: a column with
+lb = ub is a constant (its column goes to the right-hand side), a free column is kept as one column with the
+proximal term below, a column with both bounds carries two complementarity pairs.
+
+THE METHOD: MEHROTRA'S PREDICTOR-CORRECTOR ON THE HOMOGENEOUS SELF-DUAL EMBEDDING (Xu, Hung and Ye; Andersen and
+Andersen, "The MOSEK interior point optimizer for linear programming", 2000, the method of scipy's legacy
+'interior-point'), written here for bounded columns. With v = x - lb tau >= 0 and w = ub tau - x >= 0:
+    A x - b tau = 0,    A'y + zl - zu - c tau = 0,    b'y + lb'zl - ub'zu - c'x - kappa = 0,
+    v zl = mu,  w zu = mu,  tau kappa = mu.
+One iteration: the residuals; Theta_j = 1 / (zl_j / v_j + zu_j / w_j); the NORMAL EQUATIONS M = A Theta A' (dense,
+m x m: `_ipm_factor`) and their Cholesky factor, column by column with every inner fold ascending (the order of
+pmx/words.mojo `pmx_cholesky`, over float64 words), the solves by the one substitution cell
+(cholesky/trsm_cell.mojo); the predictor (gamma = 0), the largest step alpha to the boundary, gamma =
+(1 - alpha)^2 min(0.1, 1 - alpha), the corrector with the second-order terms (Andersen 8.13); ONE step length for
+the primal and the dual side, 0.99995 of the largest (their beta_3). Three solves an iteration with one factor.
+
+THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
+  I1 the start (their "blind" start): tau = kappa = 1, y = 0; a column sits 1 inside its bound, or min(1, half its
+     width) inside its lower one when it has both; zl = 1 / v, zu = 1 / w; a free column starts at 0.
+  I2 a FREE column takes the proximal term rho |x - x_k|^2 / 2 about the current iterate, rho = 2^-27: Theta = 1 /
+     rho. The term's gradient is zero at the iterate, so the residuals and the answer are the problem's own.
+  I3 a pivot of the factor that is not above 2^-46 of its diagonal entry marks a dependent row: its root is 2^200
+     and its column 0, which leaves that multiplier's step at zero (the rule of PCx and LIPSOL).
+  I4 the stop (HiGHS's three tolerances, on x / tau, y / tau): |b tau - A x| / (tau (1 + |b|)) <=
+     primal_feasibility_tolerance, |c tau - A'y - zl + zu| / (tau (1 + |c|)) <= dual_feasibility_tolerance and
+     |c'x - dual objective| / (tau + |c'x + dual objective| / 2) <= ipm_optimality_tolerance (max norms).
+  I5 infeasible or unbounded (the embedding's own certificate, Andersen 4.5): with t the optimality tolerance, the
+     three residuals below t of their first values and tau < t max(1, kappa), or mu below t of its first value and
+     tau < t min(1, kappa): status 2 when the dual objective b'y + lb'zl - ub'zu is above t, else status 3.
+  I6 NO CROSSOVER: the answer is the interior iterate x / tau at the stop, not a vertex; where a whole face is
+     optimal it is a point inside that face. The marginals are y / tau.
+Iteration limit: status 1. A NaN iterate: status 4.
+
+THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `opt_ipm_scratch` /
+`opt_ipm_iscratch`. On the device each thread's slices are its own part of one launch-sized workspace. No
+allocation, no launch, no Python.
+"""
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt, dneg, dabs,
+    dmin, dmax, dcanon, disnan, dfrom_int,
+)
+from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64
+from optimize.linalg_body import PI
+from optimize.simplex_body import PW, _finite, lp64_publish
+from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_NUMERICAL, LP_SOLVER_IPM
+from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
+from optimize.words import SW_SL, SW_SU, IF_PRIMAL, IF_DUAL, IF_GAP
+
+#: 0.99995, the part of the largest step taken (Andersen's beta_3; scipy's alpha0)
+comptime IPM_ALPHA0 = UInt64(0x3FEFFF972474538F)
+#: 0.1 (Andersen's beta_1)
+comptime IPM_BETA1 = UInt64(0x3FB999999999999A)
+#: 2^-27, a free column's proximal weight (I2)
+comptime IPM_FREE_REG = UInt64(0x3E40000000000000)
+#: 2^-46, the dependent row's pivot threshold, and 2^200, its root (I3)
+comptime IPM_PIVOT_EPS = UInt64(0x3D10000000000000)
+comptime IPM_BIG_ROOT = UInt64(0x4C70000000000000)
+
+# a column's bounds: bit 0 a lower one, bit 1 an upper one; IPM_FIXED a constant (lb = ub)
+comptime IPM_LOWER = 1
+comptime IPM_UPPER = 2
+comptime IPM_FIXED = 4
+
+
+@always_inline
+def opt_ipm_scratch(n: Int, mub: Int, meq: Int) -> Int:
+    """UInt64 words of one problem: the rows' block (m x n), the normal matrix (m x m), six row vectors and twenty
+    column vectors (n + m_ub columns)."""
+    var m = mub + meq
+    return m * n + m * m + 6 * m + 20 * (n + mub)
+
+
+@always_inline
+def opt_ipm_iscratch(n: Int, mub: Int, meq: Int) -> Int:
+    """Int32 words of one problem: each column's bounds."""
+    return n + mub
+
+
+@fieldwise_init
+struct IpLayout(ImplicitlyCopyable, Movable):
+    """One problem's sizes and the offsets of its numbers in the UInt64 slice (Int words only: no pointer field)."""
+    var n: Int
+    var m: Int
+    var mub: Int
+    var cols: Int
+    var a: Int
+    var mm: Int
+    var bt: Int
+    var y: Int
+    var dy: Int
+    var q: Int
+    var rp: Int
+    var lo: Int
+    var hi: Int
+    var cc: Int
+    var x: Int
+    var zl: Int
+    var zu: Int
+    var v: Int
+    var w: Int
+    var th: Int
+    var g: Int
+    var g2: Int
+    var h: Int
+    var rcl: Int
+    var rcu: Int
+    var dx: Int
+    var dzl: Int
+    var dzu: Int
+    var xq: Int
+    var rd: Int
+    var tn: Int
+
+
+@always_inline
+def _ipm_layout(n: Int, m: Int, mub: Int) -> IpLayout:
+    var c = n + mub
+    var a = 0
+    var mm = a + m * n
+    var bt = mm + m * m
+    var y = bt + m
+    var dy = y + m
+    var q = dy + m
+    var rp = q + m
+    var lo = rp + 2 * m  # one spare row vector
+    return IpLayout(n, m, mub, c, a, mm, bt, y, dy, q, rp, lo, lo + c, lo + 2 * c, lo + 3 * c, lo + 4 * c,
+                    lo + 5 * c, lo + 6 * c, lo + 7 * c, lo + 8 * c, lo + 9 * c, lo + 10 * c, lo + 11 * c,
+                    lo + 12 * c, lo + 13 * c, lo + 14 * c, lo + 15 * c, lo + 16 * c, lo + 17 * c, lo + 18 * c,
+                    lo + 19 * c)
+
+
+@always_inline
+def _ipm_ax(P: IpLayout, ws: PW, xoff: Int, i: Int) -> D64:
+    """Row i of A times the column vector at `xoff`: the n variables ascending, then the row's slack."""
+    var acc = D64_ZERO
+    for j in range(P.n):  # native data loop (over row i, ascending)
+        acc = dadd(acc, dmul(ws[P.a + i * P.n + j], ws[xoff + j]))
+    if i < P.mub:
+        acc = dadd(acc, ws[xoff + P.n + i])
+    return acc
+
+
+@always_inline
+def _ipm_aty(P: IpLayout, ws: PW, yoff: Int, j: Int) -> D64:
+    """Column j of A against the row vector at `yoff`: the rows ascending; a slack's column is its row's word."""
+    if j >= P.n:
+        return ws[yoff + j - P.n]
+    var acc = D64_ZERO
+    for i in range(P.m):  # native data loop (over column j, ascending)
+        acc = dadd(acc, dmul(ws[P.a + i * P.n + j], ws[yoff + i]))
+    return acc
+
+
+@always_inline
+def _ipm_factor(P: IpLayout, ws: PW):
+    """M = A Theta A' (the lower triangle: row i scaled once into `tn`, then folded against each row k <= i over the
+    variables ascending; a slack adds its Theta to its row's diagonal), then its Cholesky factor in place, column by
+    column, every inner fold ascending, with I3's rule for a dependent row."""
+    var m = P.m
+    for i in range(m):  # native data loop (over the rows)
+        for j in range(P.n):  # native data loop (over row i)
+            ws[P.tn + j] = dmul(ws[P.a + i * P.n + j], ws[P.th + j])
+        for k in range(i + 1):  # native data loop (over the rows up to i)
+            var acc = D64_ZERO
+            for j in range(P.n):  # native data loop (over the variables, ascending)
+                acc = dadd(acc, dmul(ws[P.tn + j], ws[P.a + k * P.n + j]))
+            ws[P.mm + i * m + k] = acc
+        if i < P.mub:
+            ws[P.mm + i * m + i] = dadd(ws[P.mm + i * m + i], ws[P.th + P.n + i])
+    for j in range(m):  # native data loop (over the columns of the factor)
+        var first = ws[P.mm + j * m + j]
+        var s = first
+        for k in range(j):  # native data loop (over the columns before j, ascending)
+            s = dsub(s, dmul(ws[P.mm + j * m + k], ws[P.mm + j * m + k]))
+        var sound = dgt(s, dmul(IPM_PIVOT_EPS, first))
+        var root = IPM_BIG_ROOT
+        if sound:
+            root = dsqrt(s)
+        ws[P.mm + j * m + j] = root
+        for i in range(j + 1, m):  # native data loop (over the rows below the pivot)
+            var t = D64_ZERO
+            if sound:
+                t = ws[P.mm + i * m + j]
+                for k in range(j):  # native data loop (over the columns before j, ascending)
+                    t = dsub(t, dmul(ws[P.mm + i * m + k], ws[P.mm + j * m + k]))
+                t = ddiv(t, root)
+            ws[P.mm + i * m + j] = t
+
+
+@always_inline
+def _ipm_solve(P: IpLayout, ws: PW, voff: Int):
+    """In place: the row vector at `voff` becomes (L L')^-1 of it, L the factor `_ipm_factor` left; each step and
+    pivot is the one substitution cell (cholesky/trsm_cell.mojo, its float64-word form)."""
+    var m = P.m
+    for i in range(m):  # native data loop (forward substitution)
+        var t = ws[voff + i]
+        for k in range(i):  # native data loop (over the solved components, ascending)
+            t = trsm_term_d64(ws[P.mm + i * m + k], ws[voff + k], t)
+        ws[voff + i] = trsm_pivot_d64(t, ws[P.mm + i * m + i])
+    for ii in range(m):  # native data loop (back substitution, last row first)
+        var i = m - 1 - ii
+        var t = ws[voff + i]
+        for k in range(i + 1, m):  # native data loop (over the solved components, ascending)
+            t = trsm_term_d64(ws[P.mm + k * m + i], ws[voff + k], t)
+        ws[voff + i] = trsm_pivot_d64(t, ws[P.mm + i * m + i])
+
+
+@always_inline
+def _ipm_direction(P: IpLayout, ws: PW, kind: PI, eta: D64, rg: D64, rct: D64, tau: D64, den: D64) -> D64:
+    """The Newton direction for the complementarity targets in `rcl` / `rcu` and `rct` with the residuals scaled by
+    `eta`: fills dx, dy, dzl, dzu and returns dtau (dkappa follows from it at the caller). Reads the iteration's
+    Theta, g, g2, q, xq and factor; `den` is the tau equation's pivot."""
+    var rr = dadd(dmul(eta, rg), ddiv(rct, tau))
+    for j in range(P.cols):  # native data loop (over the columns)
+        var kd = Int(kind[j])
+        var h = dmul(eta, ws[P.rd + j])
+        if (kd & IPM_LOWER) != 0:
+            var t = ddiv(ws[P.rcl + j], ws[P.v + j])
+            h = dsub(h, t)
+            rr = dsub(rr, dmul(ws[P.lo + j], t))
+        if (kd & IPM_UPPER) != 0:
+            var t = ddiv(ws[P.rcu + j], ws[P.w + j])
+            h = dadd(h, t)
+            rr = dadd(rr, dmul(ws[P.hi + j], t))
+        ws[P.h + j] = h
+        ws[P.tn + j] = dmul(ws[P.th + j], h)
+    for i in range(P.m):  # native data loop (over the rows): M p = eta r_p + A Theta h
+        ws[P.dy + i] = dadd(dmul(eta, ws[P.rp + i]), _ipm_ax(P, ws, P.tn, i))
+    _ipm_solve(P, ws, P.dy)
+    var num = rr
+    for i in range(P.m):  # native data loop (over the rows)
+        num = dsub(num, dmul(ws[P.bt + i], ws[P.dy + i]))
+    for j in range(P.cols):  # native data loop (over the columns): x_p = Theta (A'p - h)
+        var xp = dmul(ws[P.th + j], dsub(_ipm_aty(P, ws, P.dy, j), ws[P.h + j]))
+        ws[P.dx + j] = xp
+        num = dadd(num, dmul(ws[P.g2 + j], xp))
+    var dtau = ddiv(num, den)
+    for i in range(P.m):  # native data loop (over the rows)
+        ws[P.dy + i] = dadd(ws[P.dy + i], dmul(ws[P.q + i], dtau))
+    for j in range(P.cols):  # native data loop (over the columns)
+        var kd = Int(kind[j])
+        var dx = dadd(ws[P.dx + j], dmul(ws[P.xq + j], dtau))
+        ws[P.dx + j] = dx
+        if (kd & IPM_LOWER) != 0:
+            var dv = dsub(dx, dmul(ws[P.lo + j], dtau))
+            ws[P.dzl + j] = ddiv(dsub(ws[P.rcl + j], dmul(ws[P.zl + j], dv)), ws[P.v + j])
+        if (kd & IPM_UPPER) != 0:
+            var dwj = dsub(dmul(ws[P.hi + j], dtau), dx)
+            ws[P.dzu + j] = ddiv(dsub(ws[P.rcu + j], dmul(ws[P.zu + j], dwj)), ws[P.w + j])
+    return dtau
+
+
+@always_inline
+def _ipm_step(P: IpLayout, ws: PW, kind: PI, tau: D64, dtau: D64, kappa: D64, dkappa: D64, alpha0: D64) -> D64:
+    """min(1, alpha0 times the largest step that keeps v, w, zl, zu, tau and kappa nonnegative)."""
+    var a = D64_INF
+    if dlt(dtau, D64_ZERO):
+        a = dmin(a, ddiv(tau, dneg(dtau)))
+    if dlt(dkappa, D64_ZERO):
+        a = dmin(a, ddiv(kappa, dneg(dkappa)))
+    for j in range(P.cols):  # native data loop (over the columns)
+        var kd = Int(kind[j])
+        if (kd & IPM_LOWER) != 0:
+            var dv = dsub(ws[P.dx + j], dmul(ws[P.lo + j], dtau))
+            if dlt(dv, D64_ZERO):
+                a = dmin(a, ddiv(ws[P.v + j], dneg(dv)))
+            var dz = ws[P.dzl + j]
+            if dlt(dz, D64_ZERO):
+                a = dmin(a, ddiv(ws[P.zl + j], dneg(dz)))
+        if (kd & IPM_UPPER) != 0:
+            var dwj = dsub(dmul(ws[P.hi + j], dtau), ws[P.dx + j])
+            if dlt(dwj, D64_ZERO):
+                a = dmin(a, ddiv(ws[P.w + j], dneg(dwj)))
+            var dz = ws[P.dzu + j]
+            if dlt(dz, D64_ZERO):
+                a = dmin(a, ddiv(ws[P.zu + j], dneg(dz)))
+    return dmin(D64_ONE, dmul(alpha0, a))
+
+
+@always_inline
+def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb: PW, ub: PW, xo: PW, dual: PW,
+                    info: PW, pw: PI, pf: PW, ws: PW, wi: PI):
+    """Problem `bidx` of the batch (the plan words `pw` of the simplex operation; `pf` the three tolerance words,
+    IF_*); writes x_out[bidx], dual_out[bidx] (marginals d fun / d b, scipy's sign, then the residuals and the
+    bounds' blocks) and info[bidx]. `ws` / `wi` are this problem's own workspace slices."""
+    var n = Int(pw[SW_N])
+    var mub = Int(pw[SW_MUB])
+    var meq = Int(pw[SW_MEQ])
+    var maxiter = Int(pw[SW_MAX_ITER])
+    var tolp = pf[IF_PRIMAL]
+    var told = pf[IF_DUAL]
+    var tolg = pf[IF_GAP]
+    var cb = c_in + bidx * Int(pw[SW_SC])
+    var aubb = aub + bidx * Int(pw[SW_SAUB])
+    var bubb = bub + bidx * Int(pw[SW_SBUB])
+    var aeqb = aeq + bidx * Int(pw[SW_SAEQ])
+    var beqb = beq + bidx * Int(pw[SW_SBEQ])
+    var lbb = lb + bidx * Int(pw[SW_SL])
+    var ubb = ub + bidx * Int(pw[SW_SU])
+    var xob = xo + bidx * n
+    var m = mub + meq
+    var db = dual + bidx * 2 * m
+    var ib = info + bidx * LI_LEN
+    var P = _ipm_layout(n, m, mub)
+    var kind = wi
+    # the columns: bounds, cost and I1's start
+    var nc = 0
+    var cnorm = D64_ZERO
+    for j in range(P.cols):  # native data loop (over the columns)
+        var lo = D64_ZERO
+        var hi = D64_ZERO
+        var cj = D64_ZERO
+        var kd = IPM_LOWER
+        if j < n:
+            cj = cb[j]
+            var lf = _finite(lbb[j])
+            var uf = _finite(ubb[j])
+            kd = 0
+            if lf:
+                kd = IPM_LOWER
+                lo = lbb[j]
+            if uf:
+                kd = kd + IPM_UPPER
+                hi = ubb[j]
+            if lf and uf and not dlt(lo, hi):
+                kd = IPM_FIXED
+        var x = D64_ZERO
+        var zl = D64_ZERO
+        var zu = D64_ZERO
+        if kd == IPM_LOWER:
+            x = dadd(lo, D64_ONE)
+            zl = D64_ONE
+            nc += 1
+        elif kd == IPM_UPPER:
+            x = dsub(hi, D64_ONE)
+            zu = D64_ONE
+            nc += 1
+        elif kd == IPM_LOWER + IPM_UPPER:
+            var inside = dmin(D64_ONE, dmul(D64_HALF, dsub(hi, lo)))
+            x = dadd(lo, inside)
+            zl = ddiv(D64_ONE, inside)
+            zu = ddiv(D64_ONE, dsub(hi, x))
+            nc += 2
+        if kd != IPM_FIXED:
+            cnorm = dmax(cnorm, dabs(cj))
+        ws[P.lo + j] = lo
+        ws[P.hi + j] = hi
+        ws[P.cc + j] = cj
+        ws[P.x + j] = x
+        ws[P.zl + j] = zl
+        ws[P.zu + j] = zu
+        ws[P.dzl + j] = D64_ZERO
+        ws[P.dzu + j] = D64_ZERO
+        kind[j] = Int32(kd)
+    # the rows: the block, and b less the constant columns
+    var bnorm = D64_ZERO
+    for i in range(m):  # native data loop (over the constraint rows)
+        var src = aeqb + (i - mub) * n  # no conditional expression between two pointers (nf-integrate-1 trap 1)
+        var r = D64_ZERO
+        if i < mub:
+            src = aubb + i * n
+            r = bubb[i]
+        else:
+            r = beqb[i - mub]
+        for j in range(n):  # native data loop (over row i, ascending)
+            var a = src[j]
+            ws[P.a + i * n + j] = a
+            if Int(kind[j]) == IPM_FIXED:
+                r = dsub(r, dmul(a, ws[P.lo + j]))
+        ws[P.bt + i] = r
+        ws[P.y + i] = D64_ZERO
+        bnorm = dmax(bnorm, dabs(r))
+    var tau = D64_ONE
+    var kappa = D64_ONE
+    var pairs = dfrom_int(nc + 1)
+    var nit = 0
+    var status = 0
+    var rp0 = D64_ONE
+    var rd0 = D64_ONE
+    var rg0 = D64_ONE
+    var mu0 = D64_ONE
+    var pres = D64_ZERO
+    var dres = D64_ZERO
+    var gapn = D64_ZERO
+    while True:  # native data loop (over the iterations, at most maxiter)
+        # the residuals, the two objectives and mu
+        var rpn = D64_ZERO
+        var dobj = D64_ZERO
+        for i in range(m):  # native data loop (over the rows)
+            var r = dsub(dmul(ws[P.bt + i], tau), _ipm_ax(P, ws, P.x, i))
+            ws[P.rp + i] = r
+            rpn = dmax(rpn, dabs(r))
+            dobj = dadd(dobj, dmul(ws[P.bt + i], ws[P.y + i]))
+        var rdn = D64_ZERO
+        var pobj = D64_ZERO
+        var comp = dmul(tau, kappa)
+        for j in range(P.cols):  # native data loop (over the columns)
+            var kd = Int(kind[j])
+            if kd == IPM_FIXED:
+                ws[P.rd + j] = D64_ZERO
+                continue
+            var x = ws[P.x + j]
+            var cj = ws[P.cc + j]
+            var r = dsub(dmul(cj, tau), _ipm_aty(P, ws, P.y, j))
+            pobj = dadd(pobj, dmul(cj, x))
+            if (kd & IPM_LOWER) != 0:
+                var v = dsub(x, dmul(ws[P.lo + j], tau))
+                ws[P.v + j] = v
+                r = dsub(r, ws[P.zl + j])
+                dobj = dadd(dobj, dmul(ws[P.lo + j], ws[P.zl + j]))
+                comp = dadd(comp, dmul(v, ws[P.zl + j]))
+            if (kd & IPM_UPPER) != 0:
+                var w = dsub(dmul(ws[P.hi + j], tau), x)
+                ws[P.w + j] = w
+                r = dadd(r, ws[P.zu + j])
+                dobj = dsub(dobj, dmul(ws[P.hi + j], ws[P.zu + j]))
+                comp = dadd(comp, dmul(w, ws[P.zu + j]))
+            ws[P.rd + j] = r
+            rdn = dmax(rdn, dabs(r))
+        var rg = dadd(kappa, dsub(pobj, dobj))
+        var mu = ddiv(comp, pairs)
+        if nit == 0:
+            rp0 = dmax(D64_ONE, rpn)
+            rd0 = dmax(D64_ONE, rdn)
+            rg0 = dmax(D64_ONE, dabs(rg))
+            mu0 = mu
+        # I4, I5 and the limits
+        pres = ddiv(rpn, dmul(tau, dadd(D64_ONE, bnorm)))
+        dres = ddiv(rdn, dmul(tau, dadd(D64_ONE, cnorm)))
+        gapn = ddiv(dabs(dsub(pobj, dobj)), dadd(tau, dmul(D64_HALF, dabs(dadd(pobj, dobj)))))
+        if disnan(rg) or disnan(mu) or disnan(rpn) or disnan(rdn):
+            status = LP_NUMERICAL
+            break
+        if dle(pres, tolp) and dle(dres, told) and dle(gapn, tolg):
+            break
+        var faded = (dlt(ddiv(rpn, rp0), tolg) and dlt(ddiv(rdn, rd0), tolg) and dlt(ddiv(dabs(rg), rg0), tolg)
+                     and dlt(tau, dmul(tolg, dmax(D64_ONE, kappa))))
+        if faded or (dlt(ddiv(mu, mu0), tolg) and dlt(tau, dmul(tolg, dmin(D64_ONE, kappa)))):
+            status = LP_UNBOUNDED
+            if dgt(dobj, tolg):
+                status = LP_INFEASIBLE
+            break
+        if nit >= maxiter:
+            status = LP_ITERATION_LIMIT
+            break
+        # Theta, the tau column (g, g2) and the tau equation's own term
+        var den = ddiv(kappa, tau)
+        for j in range(P.cols):  # native data loop (over the columns)
+            var kd = Int(kind[j])
+            var th = D64_ZERO
+            var g = D64_ZERO
+            var g2 = D64_ZERO
+            if kd != IPM_FIXED:
+                g = ws[P.cc + j]
+                g2 = g
+                var dd = D64_ZERO
+                if (kd & IPM_LOWER) != 0:
+                    var ratio = ddiv(ws[P.zl + j], ws[P.v + j])
+                    var part = dmul(ratio, ws[P.lo + j])
+                    dd = dadd(dd, ratio)
+                    g = dsub(g, part)
+                    g2 = dadd(g2, part)
+                    den = dadd(den, dmul(part, ws[P.lo + j]))
+                if (kd & IPM_UPPER) != 0:
+                    var ratio = ddiv(ws[P.zu + j], ws[P.w + j])
+                    var part = dmul(ratio, ws[P.hi + j])
+                    dd = dadd(dd, ratio)
+                    g = dsub(g, part)
+                    g2 = dadd(g2, part)
+                    den = dadd(den, dmul(part, ws[P.hi + j]))
+                if kd == 0:
+                    dd = IPM_FREE_REG
+                th = ddiv(D64_ONE, dd)
+            ws[P.th + j] = th
+            ws[P.g + j] = g
+            ws[P.g2 + j] = g2
+            ws[P.tn + j] = dmul(th, g)
+        # M q = b + A Theta g;  x_q = Theta (A'q - g);  the pivot b'q - g2'x_q + (the tau terms)
+        for i in range(m):  # native data loop (over the rows)
+            ws[P.q + i] = dadd(ws[P.bt + i], _ipm_ax(P, ws, P.tn, i))
+        _ipm_factor(P, ws)
+        _ipm_solve(P, ws, P.q)
+        for i in range(m):  # native data loop (over the rows)
+            den = dadd(den, dmul(ws[P.bt + i], ws[P.q + i]))
+        for j in range(P.cols):  # native data loop (over the columns)
+            var xq = dmul(ws[P.th + j], dsub(_ipm_aty(P, ws, P.q, j), ws[P.g + j]))
+            ws[P.xq + j] = xq
+            den = dsub(den, dmul(ws[P.g2 + j], xq))
+        # the predictor: the targets -v zl, -w zu, -tau kappa
+        for j in range(P.cols):  # native data loop (over the columns)
+            var kd = Int(kind[j])
+            if (kd & IPM_LOWER) != 0:
+                ws[P.rcl + j] = dneg(dmul(ws[P.v + j], ws[P.zl + j]))
+            if (kd & IPM_UPPER) != 0:
+                ws[P.rcu + j] = dneg(dmul(ws[P.w + j], ws[P.zu + j]))
+        var rct = dneg(dmul(tau, kappa))
+        var dtau = _ipm_direction(P, ws, kind, D64_ONE, rg, rct, tau, den)
+        var dkappa = ddiv(dsub(rct, dmul(kappa, dtau)), tau)
+        var alpha = _ipm_step(P, ws, kind, tau, dtau, kappa, dkappa, D64_ONE)
+        # the corrector: gamma from the predictor's step, the targets less the predictor's products
+        var rest = dsub(D64_ONE, alpha)
+        var gamma = dmul(dmul(rest, rest), dmin(IPM_BETA1, rest))
+        var eta = dsub(D64_ONE, gamma)
+        var gmu = dmul(gamma, mu)
+        for j in range(P.cols):  # native data loop (over the columns)
+            var kd = Int(kind[j])
+            if (kd & IPM_LOWER) != 0:
+                var dv = dsub(ws[P.dx + j], dmul(ws[P.lo + j], dtau))
+                ws[P.rcl + j] = dsub(dsub(gmu, dmul(ws[P.v + j], ws[P.zl + j])), dmul(dv, ws[P.dzl + j]))
+            if (kd & IPM_UPPER) != 0:
+                var dwj = dsub(dmul(ws[P.hi + j], dtau), ws[P.dx + j])
+                ws[P.rcu + j] = dsub(dsub(gmu, dmul(ws[P.w + j], ws[P.zu + j])), dmul(dwj, ws[P.dzu + j]))
+        rct = dsub(dsub(gmu, dmul(tau, kappa)), dmul(dtau, dkappa))
+        dtau = _ipm_direction(P, ws, kind, eta, rg, rct, tau, den)
+        dkappa = ddiv(dsub(rct, dmul(kappa, dtau)), tau)
+        alpha = _ipm_step(P, ws, kind, tau, dtau, kappa, dkappa, IPM_ALPHA0)
+        # the step
+        for j in range(P.cols):  # native data loop (over the columns)
+            ws[P.x + j] = dadd(ws[P.x + j], dmul(alpha, ws[P.dx + j]))
+            ws[P.zl + j] = dadd(ws[P.zl + j], dmul(alpha, ws[P.dzl + j]))
+            ws[P.zu + j] = dadd(ws[P.zu + j], dmul(alpha, ws[P.dzu + j]))
+        for i in range(m):  # native data loop (over the rows)
+            ws[P.y + i] = dadd(ws[P.y + i], dmul(alpha, ws[P.dy + i]))
+        tau = dadd(tau, dmul(alpha, dtau))
+        kappa = dadd(kappa, dmul(alpha, dkappa))
+        nit += 1
+    # x / tau (a constant column its value); the marginals y / tau (NaN unless solved)
+    for j in range(n):  # native data loop (over the variables)
+        if Int(kind[j]) == IPM_FIXED:
+            xob[j] = dcanon(ws[P.lo + j])
+        else:
+            xob[j] = dcanon(ddiv(ws[P.x + j], tau))
+    for i in range(m):  # native data loop (over the constraint rows)
+        if status == 0:
+            db[i] = dcanon(ddiv(ws[P.y + i], tau))
+        else:
+            db[i] = D64_NAN
+    lp64_publish(status, nit, pres, dres, gapn, LP_SOLVER_IPM, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb,
+                 xob, db, dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n, ib)
