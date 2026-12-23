@@ -107,9 +107,10 @@ FILE_KEYS = {"module", "functions", "source", "note",
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
-OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods"}
-OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs"}
+OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples"}
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
+OBJECT_STATIC_KEYS = {"name", "function", "source"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -800,7 +801,16 @@ def attach_objects(gen, functions, module, rows, where):
                  that answers none, `sets` says what an own argument is that was not given, where the method's default
                  is not the function's (derivative(x) is of order 1). `varargs`
                  the method's one argument, an "or_array" list: several positional arguments are its arrays (SciPy's
-                 interp(X, Y)), in the languages whose calls take any number
+                 interp(X, Y)), in the languages whose calls take any number. `needs` the function's arguments that the
+                 method cannot do without though the function can (set_smoothing_factor's s). Of a method that answers an
+                 object (lane w785): every output the object holds replaces what is held (add_xi's nodes, values and
+                 weights), and so does an own argument it holds (set_yi's yi); `drops` the held arguments it does not get
+                 (a derivative has no data); `in_place` the reference changes the object itself and answers nothing
+                 (extend, set_smoothing_factor): so does Python's; a language of values answers the changed object
+      statics    [{name, function, source?}]: the reference's constructors and functions under the class's own name
+                 (PPoly.from_spline), for a language that has them: the module's function `function`, and what `source`
+                 ({name, holds}) names is an object, or a tuple, of the held arguments `holds`, given for them
+      tuples     {name: held names}: the reference's attribute that is several held ones (BSpline.tck), likewise
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -837,12 +847,12 @@ def attach_objects(gen, functions, module, rows, where):
         if bool(row.get("makes")) == bool(row.get("methods")) or (row.get("makes") and kind is None):
             gen.problem(at, "an object states its methods, or makes one stated before it")
             continue
+        ruled = [r.get("param") for r in row.get("defaults") or [] if isinstance(r, dict)]
         if kind is None:
-            kind = object_kind(gen, by_name, row, set(names) | set(keeps), at)
+            kind = object_kind(gen, by_name, row, set(names) | set(keeps) | set(ruled), at)
             if kind is None:
                 continue
             kinds[row["name"]] = kind
-        ruled = [r.get("param") for r in row.get("defaults") or [] if isinstance(r, dict)]
         lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled]
         if lacking:
             gen.problem(at, "its methods need %s, which it does not hold" % lacking)
@@ -858,13 +868,66 @@ def attach_objects(gen, functions, module, rows, where):
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
         if row.get("methods"):
-            record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"])
+            record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
+                          statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
+            wrong = [t for t, items in record["tuples"].items() if set(items) - set(kind["arrays"] + kind["values"])]
+            if wrong:
+                gen.problem(at, "tuples: %s are not all held" % wrong)
+        elif row.get("statics") or row.get("tuples"):
+            gen.problem(at, "statics and tuples belong to an object with methods of its own")
         made.append((kind["call"], record))
-    for m in [m for k in kinds.values() for m in k["methods"] if m["answers"]]:
-        if m["answers"] not in kinds:
-            gen.problem(where, "the method %s answers %s, which is no object with methods" % (m["name"], m["answers"]))
+    for name, m in [(name, m) for name, k in kinds.items() for m in k["methods"]]:
+        object_answer(gen, by_name, kinds, name, m, where)
     for call, record in made:
         by_name[call]["_manifest"].setdefault("objects", []).append(record)
+
+
+def object_answer(gen, by_name, kinds, name, m, where):
+    """What the object that method `m` of the object `name` answers takes from the call (`attach_objects`): "keeps", the
+    outputs it holds, and of each own argument "replaces", whether it stands for a held one from then on. Neither for a
+    method that answers none."""
+    m["keeps"] = []
+    for a in m["own"]:
+        a["replaces"] = False
+    if not m["answers"]:
+        if m["drops"] or m["in_place"]:
+            gen.problem(where, "the method %s answers no object: it drops nothing and changes none" % m["name"])
+        return
+    if m["answers"] not in kinds:
+        gen.problem(where, "the method %s answers %s, which is no object with methods" % (m["name"], m["answers"]))
+        return
+    if m["in_place"] and m["answers"] != name:
+        gen.problem(where, "the method %s changes its object in place, so it answers a %s" % (m["name"], name))
+    kind = kinds[m["answers"]]
+    held = kind["arrays"] + kind["values"]
+    f = next(f for f in by_name.values() if f["_path"] == m["function"])
+    m["keeps"] = [{"name": o["name"], "value": o["name"] in kind["values"]} for o in f.get("outputs") or []
+                  if o["name"] in held]
+    for a in m["own"]:
+        a["replaces"] = a["argument"] in held
+    if not m["keeps"]:
+        gen.problem(where, "the method %s answers a %s, which holds none of its outputs" % (m["name"], m["answers"]))
+    if set(m["drops"]) - set(held) or set(m["drops"]) & {k["name"] for k in m["keeps"]}:
+        gen.problem(where, "the method %s drops what is not held, or what it answers: %s" % (m["name"], m["drops"]))
+
+
+def object_statics(gen, by_name, row, kind, at):
+    """An object's "statics" (`attach_objects`), checked."""
+    made = []
+    for s in row.get("statics") or []:
+        if not isinstance(s, dict) or not gen._keys(s, OBJECT_STATIC_KEYS, at + " static"):
+            continue
+        f = by_name.get(s.get("function"))
+        source = s.get("source")
+        if f is None or not isinstance(s.get("name"), str):
+            gen.problem(at, "static %s calls %s, which is no function of the module" % (s.get("name"), s.get("function")))
+            continue
+        if source is not None and (not isinstance(source, dict) or set(source) != {"name", "holds"} or any(
+                n not in f["signature"] for n in source["holds"])):
+            gen.problem(at, "static %s: source is {name, holds: arguments of its function}" % s["name"])
+            continue
+        made.append({"name": s["name"], "function": f["_path"], "source": source})
+    return made
 
 
 def required_names(f):
@@ -891,9 +954,12 @@ def object_kind(gen, by_name, row, available, at):
             gen.problem(at, "method %s: %s takes no %s" % (m["name"], f["name"], wrong or m.get("names")))
             return None
         is_array = {a["name"] for a in f["arrays"]}
-        # (an own argument the function requires is always given: UnivariateSpline's x at a call is not its data's)
-        held = [n for n in takes if n in available and (n not in own.values() or own.get(n) == n and n not in
-                                                        required_names(f))]
+        needs = list(m.get("needs") or [])
+        if set(needs) - set(own.values()):
+            gen.problem(at, "method %s: needs names arguments of its own: %s" % (m["name"], needs))
+        always = set(required_names(f)) | set(needs)
+        # (an own argument that is always given is no held one's stand-in: UnivariateSpline's x at a call is not its data's)
+        held = [n for n in takes if n in available and (n not in own.values() or own.get(n) == n and n not in always)]
         missing = [n for n in required_names(f) if n not in own.values() and n not in held]
         if missing:
             gen.problem(at, "method %s: %s requires %s" % (m["name"], f["name"], missing))
@@ -909,8 +975,9 @@ def object_kind(gen, by_name, row, available, at):
             gen.problem(at, "varargs names the method's one argument, an or_array list")
         methods.append({"name": m["name"], "function": f["_path"], "varargs": bool(m.get("varargs")),
                         "own": [{"name": n, "argument": target, "array": target in is_array,
-                                 "required": target in required_names(f), "held": target in held} for n, target in own.items()],
-                        "held": held, "answers": m.get("answers"), "sets": m.get("sets") or []})
+                                 "required": target in always, "held": target in held} for n, target in own.items()],
+                        "held": held, "answers": m.get("answers"), "sets": m.get("sets") or [],
+                        "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
         if m["name"] == "__call__":
             call = f["name"]
     if call is None:

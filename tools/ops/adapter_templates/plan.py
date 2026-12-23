@@ -1611,16 +1611,20 @@ def objects(functions):
     arguments it gets), "keeps" [(output, whether it is held as a value)], "holds" (the constructor's arguments held),
     "defaults" and a method's "sets" (rules: {param, value, when: [name, text] or None}), "same_name" (the row has the
     name of its fit: a function that answers the object)}. A method: {"name", "function" (its plan), "own" [{name,
-    argument, array, required, held}], "held" (the held names it is called with), "answers" (an object's name or None),
-    "sets"}. An object with a function that is not among `functions` (a language's offer) is left out with the ones it
+    argument, array, required, held, replaces, spec (its plan, a required one's where the method cannot do without it)}],
+    "held" (the held names it is called with), "answers" (an object's name or None), "sets", and where it answers one
+    "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}. An
+    object with methods has "statics" [{name, function (its plan), source}] of the functions offered, and "tuples". An
+    object with a function that is not among `functions` (a language's offer) is left out with the ones it
     makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
     by_path = {f["path"]: f for f in functions}
     rows = sorted((r for f in functions for r in f.get("objects") or []), key=lambda r: (r["module"], r["order"]))
     kinds, out = {}, []
     for r in rows:
         if r.get("methods") and all(m["function"] in by_path for m in r["methods"]):
-            kinds[(r["module"], r["name"])] = dict(r, methods=[dict(m, function=by_path[m["function"]])
-                                                               for m in r["methods"]])
+            kinds[(r["module"], r["name"])] = dict(
+                r, methods=[_object_method(m, by_path[m["function"]]) for m in r["methods"]],
+                statics=[dict(s, function=by_path[s["function"]]) for s in r["statics"] if s["function"] in by_path])
     for r in rows:
         kind = kinds.get((r["module"], r["makes"]))
         if kind is None or (r["fit"] and r["fit"] not in by_path):
@@ -1629,6 +1633,15 @@ def objects(functions):
         out.append(dict(r, kind=kind, fit=fit, keeps=[(k["name"], k["value"]) for k in r["keeps"]],
                         same_name=fit is not None and fit["name"] == r["name"]))
     return out
+
+
+def _object_method(m, f):
+    """A method's record with its function's plan `f` and its own arguments' (`objects`)."""
+    own = []
+    for a in m["own"]:
+        found, required = _function_spec(f, a["argument"])
+        own.append(dict(a, spec=found[1] if required or not a["required"] else _needed(*found)))
+    return dict(m, function=f, own=own, keeps=[(k["name"], k["value"]) for k in m["keeps"]])
 
 
 def object_answers(functions):
@@ -1640,15 +1653,30 @@ def object_answers(functions):
 
 def object_spec(o, name):
     """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
-    states it, else as the first method that takes it does."""
+    states it, else as the first method that takes it does; and required where a method cannot be called without what the
+    object holds under that name (BarycentricInterpolator's yi, which its weights do not need)."""
+    needed = any(name in m["held"] and _function_spec(m["function"], name)[1] for m in o["kind"]["methods"])
     for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
-        for a in f["arrays"]:
-            if a["name"] == name:
-                return True, a
-        for p in f["params"]:
-            if p["name"] == name:
-                return False, p
+        found, required = _function_spec(f, name)
+        if found is not None:
+            return found[0], found[1] if required or not needed else _needed(*found)
     raise ValueError("%s.%s takes %s, which none of its functions does" % (o["module"], o["name"], name))
+
+
+def _function_spec(f, name):
+    """((whether it is an array, its plan), whether it is required) of a function's argument; (None, False) for no such."""
+    for a in f["arrays"]:
+        if a["name"] == name:
+            return (True, a), not a.get("optional")
+    for p in f["params"]:
+        if p["name"] == name:
+            return (False, p), bool(p.get("required"))
+    return None, False
+
+
+def _needed(is_array, spec):
+    """An argument's plan as a required one's."""
+    return dict(spec, optional=False) if is_array else dict(spec, required=True)
 
 
 def object_rules(rules):
