@@ -1,20 +1,20 @@
 {
-  "source": "lane VERIFY-COVER (2026-12-07): one succeeding case for each public function that owed one, so the C function smoke replays it and the core verify (core/core_verify.mojo) has a lane for it. Light inputs (tens of values, multiples of 0.01 or whole numbers) chosen by hand for a finite, well-posed call; no expectation is stated (the smoke checks the call succeeds and gives the same bytes twice; the verify records its digest as the lane's reference from the CPU column's identical run).",
+  "source": "lane VERIFY-COVER (2026-12-07): one succeeding case for each public function that owed one, so the C function smoke replays it and the core verify (core/core_verify.mojo) has a lane for it. Light inputs (tens of values, multiples of 0.01 or whole numbers) chosen by hand for a finite, well-posed call. Lane w699d (2026-12-22): eight of them state the answer, worked by hand from the published definition named in `fixture`, never from our output.",
   "cases": [
     {
       "function": "ecg.correct_peaks",
-      "fixture": "lane VERIFY-COVER: two peaks of a short signal, each guessed one sample early (wfdb processing.correct_peaks moves each to the signal's peak within search_radius)",
+      "fixture": "lane VERIFY-COVER: two peaks of a short signal, each guessed one sample early (wfdb processing.correct_peaks moves each to the signal's peak within search_radius). By hand: the signal less its three-point mean is 4/3 at sample 3 and 2 at sample 14, the largest of each window, and larger in size than the windows' minima (-1/3 and -2/3 or less in size), so the peaks go up to 3 and 14",
       "values": [{"key": "search_radius", "kind": "int", "integer": 2}, {"key": "smooth_window_size", "kind": "int", "integer": 3}],
       "arrays": [
         {"key": "sig", "dtype": "F32", "rows": 1, "cols": 20, "data": [0.0, 0.0, 1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 2.0, 0.0, 0.0, 0.0, 0.0]},
         {"key": "peak_inds", "dtype": "I32", "rows": 1, "cols": 2, "data": [2, 13]}
       ],
-      "expect": [],
+      "expect": [{"name": "corrected_peak_inds", "values": [3, 14], "tolerance": 0}],
       "refusal": null
     },
     {
       "function": "survival.add_covariate_to_timeline",
-      "fixture": "lane VERIFY-COVER: two subjects (id, start, stop, event); subject 1's covariate changes at time 2 (lifelines utils.add_covariate_to_timeline splits its interval there)",
+      "fixture": "lane VERIFY-COVER: two subjects (id, start, stop, event); subject 1's covariate changes at time 2 (lifelines utils.add_covariate_to_timeline splits its interval there): subject 1 is (0, 2] with 0.5 and no event, then (2, 5] with 1.5 and its event; subject 2 keeps (0, 4] with 2",
       "values": [{"key": "id_col", "kind": "int", "integer": 0}, {"key": "start_col", "kind": "int", "integer": 1}, {"key": "stop_col", "kind": "int", "integer": 2}, {"key": "event_col", "kind": "int", "integer": 3}],
       "arrays": [
         {"key": "long_form", "dtype": "F64", "rows": 2, "cols": 4, "data": [1.0, 0.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0]},
@@ -22,12 +22,12 @@
         {"key": "cv_time", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 2.0, 0.0]},
         {"key": "cv_values", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.5, 1.5, 2.0]}
       ],
-      "expect": [],
+      "expect": [{"name": "long_form", "values": [1.0, 0.0, 2.0, 0.0, 1.0, 2.0, 5.0, 1.0, 2.0, 0.0, 4.0, 0.0], "tolerance": 0}, {"name": "covariates", "values": [0.5, 1.5, 2.0], "tolerance": 0}],
       "refusal": null
     },
     {
       "function": "survival.schoenfeld_residuals",
-      "fixture": "lane VERIFY-COVER: six (0, t] rows of one covariate, four events, a fitted model's params, variance and normalization stated by hand",
+      "fixture": "lane VERIFY-COVER: six (0, t] rows of one covariate, four events, a fitted model's params, variance and normalization stated by hand. Each residual is x less the risk set's mean of x weighted by exp(0.3 x) (the normalization cancels): the means are 7.4971278 / 7.7628320 = 0.9657722595 at 1, 6.9162107 / 6.6009978 = 1.0477523156 at 2, 5.9967059 / 4.3904310 = 1.3658581352 at 4 and 2.3524683 / 2.5683122 = 0.9159588509 at 5; the scaled ones are 4 events x 0.2 x r + 0.3 (R's cox.zph)",
       "values": [],
       "arrays": [
         {"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]},
@@ -39,12 +39,12 @@
         {"key": "norm_mean", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.75]},
         {"key": "norm_std", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.9]}
       ],
-      "expect": [],
+      "expect": [{"name": "residuals", "values": [-0.4657722595, -0.0477523156, 0.6341418648, -0.9159588509], "tolerance": 1e-8}, {"name": "scaled_residuals", "values": [-0.0726178076, 0.2617981475, 0.8073134918, -0.4327670807], "tolerance": 1e-8}, {"name": "rows", "values": [0.0, 1.0, 3.0, 4.0], "tolerance": 0}, {"name": "times", "values": [1.0, 2.0, 4.0, 5.0], "tolerance": 0}],
       "refusal": null
     },
     {
       "function": "survival.proportional_hazard_test",
-      "fixture": "lane VERIFY-COVER: the schoenfeld_residuals case's rows and model, with its standard error",
+      "fixture": "lane VERIFY-COVER: the schoenfeld_residuals case's rows and model, with its standard error 0.45. By hand (lifelines' statistic, the ranks 1 to 4 of the event times centred: -1.5, -0.5, 0.5, 1.5, their squares' sum 5): (sum of centred rank times scaled residual)^2 / (4 events x 0.45^2 x 5) = 0.2674662376^2 / 4.05 = 0.0176637502; its chi-squared p-value with one degree of freedom is 2 (1 - Phi(0.1329050421)) = 0.8942684792",
       "values": [],
       "arrays": [
         {"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.5, 1.0, -0.5, 2.0, 0.0, 1.5]},
@@ -57,12 +57,12 @@
         {"key": "norm_std", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.9]},
         {"key": "standard_errors", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.45]}
       ],
-      "expect": [],
+      "expect": [{"name": "test_statistic", "values": [0.0176637502], "tolerance": 1e-8}, {"name": "p_value", "values": [0.8942684792], "tolerance": 1e-7}],
       "refusal": null
     },
     {
       "function": "survival.survival_along_path",
-      "fixture": "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times",
+      "fixture": "lane VERIFY-COVER: two subjects' paths (subject 0 changes its covariate at time 2), a one-stratum baseline of five event times, three evaluation times. By hand (each baseline increment times exp(0.3 (x - 0.5)) of the row it falls in): subject 0: 0.1, then 0.2 + 0.15 e^0.15 = 0.3742751364, then 0.2 + 0.3 e^0.15 = 0.5485502728; subject 1: e^-0.15 times 0.1, 0.35, 0.5; the survival is exp(-H)",
       "values": [],
       "arrays": [
         {"key": "path_id", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 0.0, 1.0]},
@@ -75,19 +75,20 @@
         {"key": "baseline_cumulative_hazard", "dtype": "F64", "rows": 5, "cols": 1, "data": [0.1, 0.2, 0.35, 0.5, 0.7]},
         {"key": "times", "dtype": "F64", "rows": 3, "cols": 0, "data": [1.0, 3.0, 4.0]}
       ],
-      "expect": [],
+      "expect": [{"name": "cumulative_hazard", "values": [0.1, 0.3742751364, 0.5485502728, 0.0860707976, 0.3012477917, 0.4303539882], "tolerance": 1e-9}, {"name": "survival_function", "values": [0.9048374180, 0.6877876503, 0.5777868369, 0.9175292700, 0.7398944104, 0.6502788629], "tolerance": 1e-8}],
       "refusal": null
     },
     {
       "function": "survival.cox_elastic_net_path",
-      "fixture": "lane VERIFY-COVER: eight subjects of two covariates, five events, a path of five penalties",
-      "values": [{"key": "n_alphas", "kind": "int", "integer": 5}],
+      "fixture": "worked by hand (lane w699d) from scikit-survival's CoxnetSurvivalAnalysis objective, -loglik / n + alpha |b| (l1_ratio 1) on the centred column divided by its l2 norm: x = (1, 0, 0, 0, 1, 0), events at 1 and 4 of the durations 1 to 6. With r = exp(b) the likelihood is r / (2 r + 4) x 1 / (r + 2) and its score 1 - 2 r / (r + 2); the centred column's norm is sqrt(4 / 3). At b = 0 the scaled score over n is (1 / 3) / (6 sqrt(4 / 3)) = 0.0481, below alpha 0.05, so the first coefficient is exactly 0. The second alpha is chosen so that r = 3 / 2 solves score / (6 sqrt(4 / 3)) = alpha: alpha = 1 / (42 sqrt(4 / 3)) = 0.02061965247264, b = ln 1.5. The log likelihoods are -ln 18 and ln(3 / 49), the deviance ratios 0 and 1 - ln(49 / 3) / ln 18",
+      "values": [{"key": "l1_ratio", "kind": "float", "number": 1.0}, {"key": "normalize", "kind": "bool", "integer": 1}, {"key": "tol", "kind": "float", "number": 1e-14}],
       "arrays": [
-        {"key": "X", "dtype": "F64", "rows": 8, "cols": 2, "data": [0.5, 1.0, 1.0, 0.0, -0.5, 0.5, 2.0, -1.0, 0.0, 0.0, 1.5, 0.5, -1.0, 1.5, 0.5, -0.5]},
-        {"key": "durations", "dtype": "F64", "rows": 8, "cols": 0, "data": [5.0, 3.0, 8.0, 2.0, 7.0, 4.0, 9.0, 6.0]},
-        {"key": "event_observed", "dtype": "F64", "rows": 8, "cols": 0, "data": [1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0]}
+        {"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]},
+        {"key": "durations", "dtype": "F64", "rows": 6, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]},
+        {"key": "event_observed", "dtype": "F64", "rows": 6, "cols": 0, "data": [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]},
+        {"key": "alphas", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.05, 0.02061965247264]}
       ],
-      "expect": [],
+      "expect": [{"name": "alphas_", "values": [0.05, 0.02061965247264], "tolerance": 0}, {"name": "coef_path", "values": [0.0, 0.4054651081], "tolerance": 1e-8}, {"name": "log_likelihood", "values": [-2.8903717579, -2.7932080094], "tolerance": 1e-8}, {"name": "deviance_ratio", "values": [0.0, 0.03361635], "tolerance": 1e-7}, {"name": "n_nonzero", "values": [0.0, 1.0], "tolerance": 0}],
       "refusal": null
     },
     {
@@ -100,22 +101,22 @@
     },
     {
       "function": "signal.psd_array_multitaper",
-      "fixture": "lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)",
-      "values": [{"key": "sfreq", "kind": "float", "number": 100.0}],
+      "fixture": "worked by hand (lane w699d) from SciPy's dpss and MNE's psd_array_multitaper, the signal and tapers of function_conformance_w5_left.json's multitaper_jackknife case (its fixture derives them): x = (1, 0, -1) at 3 Hz, NW 1, two tapers of concentrations 0.9886641676 and 0.7764575770 both kept; tapered powers 1/2 -+ 0.4160251474 at 0 Hz and 1/2 +- 0.2080125737 at 1 Hz; the PSD their concentration-weighted mean, doubled except at 0 Hz",
+      "values": [{"key": "sfreq", "kind": "float", "number": 3.0}, {"key": "bandwidth", "kind": "float", "number": 2.0}, {"key": "low_bias", "kind": "bool", "integer": 0}],
       "arrays": [
-        {"key": "x", "dtype": "F32", "rows": 1, "cols": 32, "data": [0.00, 1.05, 0.10, -0.85, 0.20, 1.25, 0.30, -0.65, 0.40, 1.45, 0.50, -0.45, 0.60, 1.65, 0.70, -0.25, 0.80, 1.85, 0.90, -0.05, 1.00, 2.05, 1.10, 0.15, 1.20, 2.25, 1.30, 0.35, 1.40, 2.45, 1.50, 0.55]}
+        {"key": "x", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 0.0, -1.0]}
       ],
-      "expect": [],
+      "expect": [{"name": "psd", "values": [0.4499846, 1.0500154], "tolerance": 1e-5}, {"name": "freqs", "values": [0.0, 1.0], "tolerance": 1e-12}],
       "refusal": null
     },
     {
       "function": "signal.multitaper_ftest",
-      "fixture": "lane VERIFY-COVER: the psd_array_multitaper case's signal",
-      "values": [{"key": "sfreq", "kind": "float", "number": 100.0}],
+      "fixture": "worked by hand (lane w699d) from Thomson's F-test on the psd_array_multitaper case's signal and tapers (a, b, b) and (b, a, -a), a = 0.3336539392, b = 0.6234380875: their sums U = (1.5805301141, 0.6234380875), sum of squares S = 2.8867504903; the line's amplitude mu = sum U X / S: 0.0480384606 at 0 Hz, 0.4519615397 - 0.2332050985 i at 1 Hz; the tapered powers sum to 1 at both, so F = |mu|^2 S / (1 - |mu|^2 S): 0.0066617359 / 0.9933382641 and 0.7466691321 / 0.2533308679",
+      "values": [{"key": "sfreq", "kind": "float", "number": 3.0}, {"key": "bandwidth", "kind": "float", "number": 2.0}, {"key": "low_bias", "kind": "bool", "integer": 0}],
       "arrays": [
-        {"key": "x", "dtype": "F32", "rows": 1, "cols": 32, "data": [0.00, 1.05, 0.10, -0.85, 0.20, 1.25, 0.30, -0.65, 0.40, 1.45, 0.50, -0.45, 0.60, 1.65, 0.70, -0.25, 0.80, 1.85, 0.90, -0.05, 1.00, 2.05, 1.10, 0.15, 1.20, 2.25, 1.30, 0.35, 1.40, 2.45, 1.50, 0.55]}
+        {"key": "x", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 0.0, -1.0]}
       ],
-      "expect": [],
+      "expect": [{"name": "f_statistic", "values": [0.0067064126, 2.9474068], "tolerance": 2e-5}, {"name": "amplitude", "dtype": "C64", "values": [0.0480384606, 0.0, 0.4519615397, -0.2332050985], "tolerance": 1e-6}, {"name": "freqs", "values": [0.0, 1.0], "tolerance": 1e-12}],
       "refusal": null
     },
     {

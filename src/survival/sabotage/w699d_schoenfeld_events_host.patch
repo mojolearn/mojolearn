@@ -1,0 +1,13 @@
+diff --git a/survival/cox_tv_diag.mojo b/survival/cox_tv_diag.mojo
+--- a/survival/cox_tv_diag.mojo
++++ b/survival/cox_tv_diag.mojo
+@@ -328,7 +328,8 @@
+     var sdp = wp(Int(std.unsafe_ptr()))
+     var vp = wp(Int(variance.unsafe_ptr()))
+     var pp = wp(Int(shift.unsafe_ptr()))
+-    var n_events = wint(e_count if scale_events < 0 else scale_events)
++    # SABOTAGE w699d-schoenfeld-events-cpu (lane w699d): the residuals are scaled by one event too many
++    var n_events = wint(e_count + 1 if scale_events < 0 else scale_events)
+     var units = tasks_for(e_count, e_count * p * p)
+     var chunk = host_predict_chunk(e_count, units)
+
