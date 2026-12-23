@@ -48,15 +48,20 @@ type ownValue struct {
 
 // objectMethod is a method: its function, the arrays and values that one gets (held or the method's own), the row whose
 // object the outputs make (nil: the outputs are the answer), the rules on that object's held values (nil: on the values of
-// this call that are not given).
+// this call that are not given); and of such an object the outputs it keeps (those in numbers one integer each), the
+// method's own arguments it holds from then on and the held ones it does not get.
 type objectMethod struct {
-	name    string
-	fn      *function
-	arrays  []heldArray
-	values  []string
-	own     []ownValue
-	answers *objectRow
-	sets    []objectRule
+	name     string
+	fn       *function
+	arrays   []heldArray
+	values   []string
+	own      []ownValue
+	answers  *objectRow
+	sets     []objectRule
+	keeps    []string
+	numbers  []string
+	replaces []string
+	drops    []string
 }
 
 // heldFit is what an object holds. The arrays given by the caller are held as they are (never copied): change one and the
@@ -101,14 +106,14 @@ func ruled(held map[string]Value, rules []objectRule, seen map[string]Value, ove
 	}
 }
 
-// keep holds a fit's outputs.
-func (h heldFit) keep(row *objectRow, out Outputs) error {
-	for _, name := range row.keeps { // small-loop(the outputs kept)
+// keep holds the outputs `keeps` of what's call, those in numbers as one integer each.
+func (h heldFit) keep(what string, keeps, numbers []string, out Outputs) error {
+	for _, name := range keeps { // small-loop(the outputs kept)
 		o, ok := out.Get(name)
 		if !ok {
-			return newError("RuntimeError", fmt.Sprintf("mojolearn: %s: its fit answered no %s", row.name, name))
+			return newError("RuntimeError", fmt.Sprintf("mojolearn: %s: its function answered no %s", what, name))
 		}
-		if contains(row.numbers, name) {
+		if contains(numbers, name) {
 			h.values[name] = Int(firstWord(o))
 		} else {
 			h.arrays[name] = []Array{o.Array}
@@ -198,7 +203,7 @@ func answeredFit(row *objectRow, out Outputs, opts []Option) (heldFit, error) {
 		}
 	}
 	ruled(h.values, row.defaults, given, false)
-	return h, h.keep(row, out)
+	return h, h.keep(row.name, row.keeps, row.numbers, out)
 }
 
 // newHeldFit makes an object: its arrays by name and its options.
@@ -223,11 +228,20 @@ func newHeldFit(row *objectRow, arrays map[string][]Array, opts []Option) (heldF
 	if err != nil {
 		return h, err
 	}
-	return h, h.keep(row, out)
+	return h, h.keep(row.name, row.keeps, row.numbers, out)
 }
 
-// ask is a method's call: what the object holds, then the method's own arrays and options.
+// ask is a method's call.
 func (h heldFit) ask(m *objectMethod, own map[string][]Array, opts []Option) (Outputs, error) {
+	arrays, values, err := h.asked(m, own, opts)
+	if err != nil {
+		return nil, err
+	}
+	return m.fn.call(laid(m.arrays, arrays), optionsOf(m.values, values))
+}
+
+// asked is what a method's call is made with: what the object holds, then the method's own arrays and options.
+func (h heldFit) asked(m *objectMethod, own map[string][]Array, opts []Option) (map[string][]Array, map[string]Value, error) {
 	falls := map[string]bool{}
 	given, err := valuesOf(h.kind+"."+m.name, opts, func(k string) (string, bool) {
 		for _, o := range m.own { // small-loop(the method's values)
@@ -239,7 +253,7 @@ func (h heldFit) ask(m *objectMethod, own map[string][]Array, opts []Option) (Ou
 		return "", false
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	arrays, values := map[string][]Array{}, map[string]Value{}
 	for name, a := range h.arrays {
@@ -259,22 +273,38 @@ func (h heldFit) ask(m *objectMethod, own map[string][]Array, opts []Option) (Ou
 	if m.answers == nil {
 		ruled(values, m.sets, values, false) // (Derivative(x) is of order 1)
 	}
-	return m.fn.call(laid(m.arrays, arrays), optionsOf(m.values, values))
+	return arrays, values, nil
 }
 
-// like is another object from a method's outputs, its held arguments this one's or what the method's rules say.
-func (h heldFit) like(m *objectMethod, opts []Option) (heldFit, error) {
+// like is another object from a method's outputs, its held arguments this one's, the method's own where they stand for
+// them, or what the method's rules say.
+func (h heldFit) like(m *objectMethod, own map[string][]Array, opts []Option) (heldFit, error) {
 	made := heldFit{kind: m.answers.makes, arrays: map[string][]Array{}, values: map[string]Value{}}
-	for name, a := range h.arrays {
-		made.arrays[name] = a
-	}
-	for name, v := range h.values {
-		made.values[name] = v
-	}
-	out, err := h.ask(m, nil, opts)
+	arrays, values, err := h.asked(m, own, opts)
 	if err != nil {
 		return made, err
 	}
+	out, err := m.fn.call(laid(m.arrays, arrays), optionsOf(m.values, values))
+	if err != nil {
+		return made, err
+	}
+	for name, a := range h.arrays {
+		if !contains(m.drops, name) {
+			made.arrays[name] = a
+		}
+	}
+	for name, v := range h.values {
+		if !contains(m.drops, name) {
+			made.values[name] = v
+		}
+	}
+	for _, name := range m.replaces { // small-loop(the method's arguments)
+		if a, ok := arrays[name]; ok {
+			made.arrays[name] = a
+		} else if v, ok := values[name]; ok {
+			made.values[name] = v
+		}
+	}
 	ruled(made.values, m.sets, h.values, true)
-	return made, made.keep(m.answers, out)
+	return made, made.keep(m.name, m.keeps, m.numbers, out)
 }

@@ -2795,8 +2795,6 @@ def functions_go(plans, names):
     out = header("capi/mojolearn_api.json", "The public functions of the core, one wrapper each.", left)
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
-    FUNCTION_WORDS.clear()
-    FUNCTION_WORDS.update((f.get("module") or "", pascal(f["name"])) for f in functions)
     made = {}
     classes = {}
     for f in functions:
@@ -2902,15 +2900,13 @@ def frozen_go(names, functions):
 
 #: lane w779: {path: its object row} of the functions that answer an object (plan.object_answers), set by functions_go
 OBJECT_ANSWERS = {}
-#: the functions' (module, name in Go's case), set by functions_go: `object_type`
-FUNCTION_WORDS = set()
 
 
 def object_type(o):
-    """The Go type of the object a row makes, with "Object" after it where a function has that name in Go's case
-    (univariate_spline and UnivariateSpline)."""
-    return go_name(pascal(o["module"]) + pascal(o["makes"]), "function") + (
-        "Object" if (o["module"], pascal(o["makes"])) in FUNCTION_WORDS else "")
+    """The Go type of the object a row makes: the reference's name. A function of that name in Go's case is the schema's to
+    name otherwise (lane w785: univariate_spline_fit beside UnivariateSpline, interp1d_values beside interp1d), so that
+    every language has the reference's name for the class; `objects_go` refuses the pair."""
+    return go_name(pascal(o["module"]) + pascal(o["makes"]), "function")
 
 
 def object_row(o):
@@ -3013,6 +3009,10 @@ def objects_go(names, functions):
                     "\town: []ownValue{%s}," % ", ".join("{%s, %s, %s}" % (
                         go_str(a["name"]), go_str(a["argument"]), "true" if a["held"] else "false") for a in own_values),
                     "\tanswers: %s, sets: %s," % (vars_[m["answers"]] if m["answers"] else "nil", rules(m["sets"])),
+                    "\tkeeps: %s, numbers: %s," % (strings([k for k, _ in m["keeps"]]),
+                                                   strings([k for k, v in m["keeps"] if v])),
+                    "\treplaces: %s, drops: %s," % (strings([a["argument"] for a in m["own"] if a["replaces"]]),
+                                                    strings(m["drops"])),
                     "}", ""]
             formals = [formal(a["name"], spec[a["argument"]]) for a in own_arrays] + ["opts ...Option"]
             own = "map[string][]Array{%s}" % ", ".join(
@@ -3021,12 +3021,11 @@ def objects_go(names, functions):
             says = "// %s is %s with what the object holds%s%s." % (
                 method, FORMS["functions"][f["path"]]["go"], "; its options: %s" % ", ".join(
                     a["name"] for a in own_values) if own_values else "",
-                "; it answers another %s" % types[m["answers"]] if m["answers"] else "")
+                "; it answers another %s%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
+                                               if m["in_place"] else "") if m["answers"] else "")
             if m["answers"]:
-                if own_arrays:
-                    raise ValueError("go_template: %s.%s answers an object and takes arrays" % (o["name"], m["name"]))
-                out += [says, "func (o %s) %s(opts ...Option) (%s, error) {" % (typ, method, types[m["answers"]]),
-                        "\th, err := o.like(%s, opts)" % var, "\treturn %s{h}, err" % types[m["answers"]], "}", ""]
+                out += [says, "func (o %s) %s(%s) (%s, error) {" % (typ, method, ", ".join(formals), types[m["answers"]]),
+                        "\th, err := o.like(%s, %s, opts)" % (var, own), "\treturn %s{h}, err" % types[m["answers"]], "}", ""]
             else:
                 out += [says, "func (o %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
                         "\treturn o.ask(%s, %s, opts)" % (var, own), "}", ""]
