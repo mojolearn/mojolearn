@@ -179,14 +179,15 @@ def test_a_dlpack_array_marked_read_only_carries_the_mark_in_its_header_word():
         T.array_line("lane", "arrays", dict(a, dlpack="written"), "x")
 
 
-def test_a_device_array_is_a_float32_vector_with_its_own_dtype_word():
-    # lane w703a: "device": true is core/verify_types.mojo VERIFY_ARRAY_DEVICE (-12), its bytes the plain words; anything
-    # but a float32 vector is refused
+def test_a_device_array_is_a_dense_float32_array_with_its_own_dtype_word():
+    # lane w703a: "device": true is core/verify_types.mojo VERIFY_ARRAY_DEVICE (-12), its bytes the plain words, of one
+    # axis or more (lane w703c: Adafactor's 2 x 2 parameter); another device word, another dtype or no element is refused
     a = {"key": "grads0", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}
-    line = T.array_line("call_0", "arrays", dict(a, device=True), "x")
-    assert ", -12, " in line and struct.pack("<2f", 1.0, 2.0).hex() in line
-    for wrong in (dict(a, device="cuda"), dict(a, device=True, dtype="F64"), dict(a, device=True, rows=1, cols=2)):
-        with pytest.raises(T.TableError, match="float32 vector"):
+    for served in (dict(a, device=True), dict(a, device=True, rows=1, cols=2)):
+        line = T.array_line("call_0", "arrays", served, "x")
+        assert ", -12, " in line and struct.pack("<2f", 1.0, 2.0).hex() in line
+    for wrong in (dict(a, device="cuda"), dict(a, device=True, dtype="F64"), dict(a, device=True, rows=0, data=[])):
+        with pytest.raises(T.TableError, match="dense float32 array"):
             T.array_line("call_0", "arrays", wrong, "x")
     with pytest.raises(T.TableError, match="of a method call"):
         T.array_line("lane", "arrays", dict(a, device=True), "x")

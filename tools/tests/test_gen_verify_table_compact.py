@@ -597,10 +597,12 @@ def test_onnx_lanes_keep_the_written_model_and_digest_its_outputs():
         return matches[0]
 
     sequential = lane_body("identity.onnx-port.sequential-write-read")
-    assert 'call_6.function = String("exporters.onnx.write")' in sequential
-    assert 'call_7.function = String("importers.onnx.read")' in sequential
-    assert '_kc(call_8.ref_keys, call_8.ref_calls, String("source"), 7)' in sequential
-    assert "call_9.on_call = 8" in sequential and "call_9.digest = True" in sequential
+    # calls 0 .. 7: three layers, the loss and the optimizer made (configure's object form), configure, loss_and_grads,
+    # apply_gradients
+    assert 'call_8.function = String("exporters.onnx.write")' in sequential
+    assert 'call_9.function = String("importers.onnx.read")' in sequential
+    assert '_kc(call_10.ref_keys, call_10.ref_calls, String("source"), 9)' in sequential
+    assert "call_11.on_call = 10" in sequential and "call_11.digest = True" in sequential
 
     direct = lane_body("identity.onnx-ext.forest.predict")
     loaded = lane_body("identity.onnx-ext.forest.write-load")
