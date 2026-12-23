@@ -183,6 +183,14 @@ def _column_label(state: BiclusterState, kind: Int, b: Int) -> Int32:
     return Int32(b if kind == CX_KIND_COCLUSTERING else b % state.column_clusters)
 
 
+@always_inline
+def _mark(labels: List[Int32], label: Int32, n: Int, at: Int, mut words: List[Float32]):
+    """1 at `words[at + i]` where label i is `label`."""
+    for i in range(n):  # native data loop (one side's labels)
+        if labels[i] == label:
+            words[at + i] = Float32(1.0)
+
+
 def bicluster_indicators(mut state: BiclusterState, kind: Int, of_rows: Bool) -> Int:
     """rows_ (`of_rows`) or columns_ into `state.shown`, biclusters x n words of 0 and 1; returns the biclusters."""
     var count = _biclusters(state, kind)
@@ -194,10 +202,10 @@ def bicluster_indicators(mut state: BiclusterState, kind: Int, of_rows: Bool) ->
     def _marks(t: Int) {imm state, mut words, imm kind, imm of_rows, imm n, imm count, imm chunk}:
         for b in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's biclusters)
             var label = _row_label(state, kind, b) if of_rows else _column_label(state, kind, b)
-            for i in range(n):  # native data loop (one side's labels)
-                var held = state.row_labels[i] if of_rows else state.column_labels[i]
-                if held == label:
-                    words[b * n + i] = Float32(1.0)
+            if of_rows:
+                _mark(state.row_labels, label, n, b * n, words)
+            else:
+                _mark(state.column_labels, label, n, b * n, words)
 
     host_parallelize(_marks, tasks)
     state.shown = words^
@@ -248,10 +256,11 @@ def bicluster_submatrix(mut state: BiclusterState, kind: Int, call: _Call) raise
     var chunk = host_predict_chunk(r, tasks)
 
     def _take(t: Int) {imm state, imm src, mut words, imm r, imm c, imm chunk, imm x}:
+        ref columns = state.column_indices
         for i in range(t * chunk, min((t + 1) * chunk, r)):  # native data loop (this task's rows)
-            var at = Int(state.row_indices[i]) * x.cols
+            var row = src + Int(state.row_indices[i]) * x.cols
             for j in range(c):  # native data loop (one row's kept columns)
-                words[i * c + j] = src[at + Int(state.column_indices[j])]
+                words[i * c + j] = row[Int(columns[j])]
 
     if r > 0:
         host_parallelize(_take, tasks)

@@ -57,7 +57,7 @@ def _pattern_kernel(rows: MutPointer[Int32, MutAnyOrigin], cols: MutPointer[Int3
         starts.unsafe_store(u, Int32(u * n))
 
 
-def _solve_host(matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64, mut values: List[Float32],
+def _solve_host(var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64, mut values: List[Float32],
                 mut vectors: List[Float32]) raises -> Bool:
     var whole = HostLaplacian[DType.float32](q)
     var rows = List[Int32](length=q * q, fill=Int32(0))
@@ -74,7 +74,7 @@ def _solve_host(matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64, m
     swap(whole.rows, rows)
     swap(whole.cols, cols)
     swap(whole.indptr, starts)
-    whole.vals = matrix.copy()
+    swap(whole.vals, matrix)
     var result = OracleResult[DType.float32]()
     host_lanczos_smallest[DType.float32](whole, k, 10 * q, ncv, BC_LANCZOS_TOL, LANCZOS_LA, lanczos_v0(seed, q),
                                          result, List[Float32]())
@@ -106,7 +106,7 @@ def _solve_device(matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64,
     return status.converged
 
 
-def bicluster_top_eigenpairs[DEVICE: Bool](matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64,
+def bicluster_top_eigenpairs[DEVICE: Bool](var matrix: List[Float32], q: Int, k: Int, ncv: Int, seed: UInt64,
                                            mut values: List[Float32], mut vectors: List[Float32]) raises:
     """The k largest eigenvalues of the symmetric q x q `matrix` (scaled to trace 1 by the caller), ascending, and
     their unit vectors, k x q. `ncv` from `bicluster_ncv` (not 0)."""
@@ -117,7 +117,7 @@ def bicluster_top_eigenpairs[DEVICE: Bool](matrix: List[Float32], q: Int, k: Int
     comptime if DEVICE:
         converged = _solve_device(matrix, q, k, ncv, seed, values, vectors)
     else:
-        converged = _solve_host(matrix, q, k, ncv, seed, values, vectors)
+        converged = _solve_host(matrix^, q, k, ncv, seed, values, vectors)
     if not converged:
         # scipy's ArpackNoConvergence, in the same circumstances: the iterations ran out
         raise Error("RuntimeError: svd_method='arpack' did not converge in " + String(10 * q)

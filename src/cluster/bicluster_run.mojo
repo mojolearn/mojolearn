@@ -36,6 +36,7 @@ from cluster.kmeans_native_api import KMeansFitRequest, KMeansFoldStore, KMeansN
 from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, MiniBatchFitRequest, VariantsResultSlot, VariantsSpan,
 )
+from x_decomp.cells import OP_SQDIFF
 from x_decomp.decomp_kit_run import (
     DKit, DK_ADDS, DK_DIV, DK_LOGS, DK_MUL, DK_RECIP, DK_SCALE, DK_SQ, DK_SQRT, DK_SUB,
 )
@@ -191,12 +192,15 @@ def _scaled(mut kit: DKit, x: Int, mut rows: Int, mut cols: Int) raises -> Int:
     return out
 
 
-def _square_sum(mut kit: DKit, a: Int) raises -> Float64:
-    """The sum of the squares of a's words."""
-    var squares = kit.ew(DK_SQ, a)
-    var total = kit.total_word(squares)
+def _total(mut kit: DKit, squares: Int) raises -> Float64:
+    """The sum of the words of `squares` (`DKit.total_word`), the matrix and its row sums given back: the balancing
+    loop takes one an iteration (audit w761: the row sums, a word a row, stayed in the kit each time)."""
+    var row_sums = kit.rowsum(squares)
+    var sum = kit.colsum(row_sums)
+    var value = kit.word(sum)
+    _drop(kit, row_sums)
     _drop(kit, squares)
-    return total
+    return value
 
 
 def _balanced(mut kit: DKit, x: Int) raises -> Int:
@@ -209,9 +213,7 @@ def _balanced(mut kit: DKit, x: Int) raises -> Int:
         var scaled = _scaled(kit, current, rows, cols)
         _drop(kit, rows)
         _drop(kit, cols)
-        var change = kit.ew(DK_SUB, current, scaled)
-        var distance = _square_sum(kit, change)
-        _drop(kit, change)
+        var distance = _total(kit, kit.ew(OP_SQDIFF, current, scaled))
         if current != x:
             _drop(kit, current)
         current = scaled
@@ -219,7 +221,7 @@ def _balanced(mut kit: DKit, x: Int) raises -> Int:
             break
         if last >= 0.0 and distance >= last:
             # float32 cannot bring the change below the rounding of the words themselves (2^-24 each, squared)
-            var size = _square_sum(kit, current)
+            var size = _total(kit, kit.ew(DK_SQ, current))
             if distance <= 1e-12 * size:
                 break
         last = distance
@@ -307,7 +309,7 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
     else:
         var words = List[Float32](length=q * q, fill=Float32(0.0))
         kit.copy_out(scaled, Int(words.unsafe_ptr()))
-        bicluster_top_eigenpairs[DEVICE](words, q, count, ncv, UInt64(options.seed & 0xFFFFFFFF), values, vectors)
+        bicluster_top_eigenpairs[DEVICE](words^, q, count, ncv, UInt64(options.seed & 0xFFFFFFFF), values, vectors)
         ascending = kit.borrow(Int(vectors.unsafe_ptr()), count, q)
         held = count
     # `found` count x q: the `count` largest eigenvalues' vectors, the largest first
