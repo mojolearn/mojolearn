@@ -11,6 +11,10 @@ program may hold), so the range reached 511 of 512 while only 441 kinds existed.
 no leaf, and 512 kinds fit in the same nine compares. The op words themselves may pass 512. Past 512 kinds the
 assertion below stops the build in words: a tenth compare would be paid by every stage of every program.
 
+A KIND OF MANY WORDS (audit w745a). A formula with a row per distribution is ONE kind whose op words are SK_DIST + d: it takes
+one leaf, and that leaf alone compares its words to choose the compile-time row (`_launch_distribution`,
+`_host_distribution`). Six kinds of the CDF distances, and the 36 of lane w745 that brought the table to 491, are that one.
+
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
 from x_prep.units import N_OPS
@@ -19,7 +23,12 @@ from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N
 from x_prep.stats_tests import ST_BASE, ST_N
+from x_prep.stats_ktests import SK_DIST
+from core.special_tails_eval import ST_DIST_COUNT
 
+#: the kind of many words: its first op word, and how many it has
+comptime STAGE_ROWS = SK_DIST
+comptime STAGE_ROW_COUNT = ST_DIST_COUNT
 #: one past the largest op word
 comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart
@@ -32,9 +41,10 @@ def _family_below(op: Int, base: Int, n: Int) -> Int:
 
 
 def stage_kinds_below(op: Int) -> Int:
-    """The kinds of every family whose op word is below `op`."""
+    """The kinds of every family whose (first) op word is below `op`."""
     return (_family_below(op, 0, N_OPS) + _family_below(op, P2M_BASE, P2M_N) + _family_below(op, F2_BASE, F2_N)
-            + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N))
+            + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
+            - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1))
 
 
 def stage_kinds_in[LO: Int, HI: Int]() -> Int:

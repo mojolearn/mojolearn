@@ -48,14 +48,15 @@ from core.resample_index_map import draw_row_index, draw_pair_flip, key_join, po
 from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64, st_get64 as _ldi64
 # lane w731: the k-sample, goodness-of-fit, normality and exact tests' units follow the measures' (SK_*), dispatched below
 from x_prep.stats_ktests import SK_BASE, SK_N, run_sk_unit
+from x_prep.stats_fit import SF_BASE, SF_N, run_sf_unit
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
-#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N. The range may pass 512: what the stage
-#: dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
+#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N, then the fits' SF_N. The range may pass
+#: 512: what the stage dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
-comptime ST_N = ST_TESTS_N + SM_N + SK_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2160,3 +2161,6 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # the k-sample, goodness-of-fit, normality and exact tests (lane w731), after every older kind
     comptime if OP >= SK_BASE and OP < SK_BASE + SK_N:
         run_sk_unit[OP](t, f, q)
+    # the maximum-likelihood fits (lane w745), after every older kind
+    comptime if OP >= SF_BASE and OP < SF_BASE + SF_N:
+        run_sf_unit[OP](t, f, q)

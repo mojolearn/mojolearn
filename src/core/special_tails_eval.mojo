@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE PUBLIC TAIL FUNCTIONS, ONE ELEMENT (lane w530-t2, 2026-12-20; task T2 of the expose list): the operation codes
-of the table `mojolearn.special.tails.v1`, the formula of each (`tails_eval[OP]`, a compile-time choice: one formula
-per instantiated loop or kernel, AGENTS.md part 6), and the one element step (`tails_element[OP]`) that the host loop
+of the table `mojolearn.special.tails.v1`, the formula of each (`tails_eval[OP]` and `_dist_eval[DIST, METHOD]`, a
+compile-time choice), and the element steps (`tails_element[OP]`, `dist_method_element[DIST, METHOD]`) that the host loop
 (core/special_tails_host.mojo) and the device kernel (core/special_tails_device.mojo) both call, so the two columns run
 the same operations on the same words. The math is core/tails_d64.mojo's, the one body.
 
@@ -15,28 +15,39 @@ THE OPERATIONS.
             5 logpdf; operands x (or q) in slot 0, the shape parameters in slots 1, 2, loc in slot 3, scale in slot 4;
             (lane w731) the discrete ones, d 6 binom, 7 bernoulli, 8 poisson, 9 geom, 10 nbinom, 11 hypergeom,
             12 randint, m 0 cdf, 1 sf, 2 ppf, 4 pmf, 5 logpmf (core/discrete_d64.mojo, its codes DISC_* the same
-            numbers); slot 4 is hypergeom's third shape parameter N
+            numbers); slot 4 is hypergeom's third shape parameter N;
+            (lane w745) the further continuous ones, d 13 .. 48 (13 + core/contin_d64.mojo's CONT_* row: expon,
+            lognorm, .., johnsonsb), m as the first six's; slot 5 is ncf's third shape parameter nc
+
+THE METHOD FAMILIES (audit w745a, 2026-12-23). A distribution's eight methods are three loops and three kernels, not eight:
+the tail (cdf, sf, logcdf, logsf), the quantile (ppf, isf, and core/stats_dist_entry.mojo's median, support, interval and
+rvs, which are quantiles of another q) and the density (pdf, logpdf). The distribution is the kernel's compile-time row;
+the method is one word of the call, compared once per thread (once per host task) outside the element loop
+(`family_method`), so each element runs the one compile-time formula it ran before.
+
   The continuous stats functions follow scipy.stats.rv_continuous: x' = (x - loc) / scale; NaN for a NaN argument, a scale that
   is not positive or a shape outside its domain; cdf / sf of x' outside the support 0 / 1 (1 / 0); ppf and isf of q
   outside [0, 1] NaN, at 0 and 1 the ends of the support moved by loc and scale; pdf = exp(logpdf), logpdf less
   log(scale).
 
 THE PLAN (TAILS_PLAN_WORDS 64-bit words, made once per call by core/special_tails_entry.mojo): 0 the element count n,
-1 the result's rank, 2 .. 9 its extents, 10 the result is float32 (1) or float64 (0), then per operand k (0 .. 4) at
-11 + 12 k: its mode (0 absent: its default word, 1 one element, 2 the result's shape in row-major order, 3 broadcast:
-element strides per result axis), its dtype (1 float64, 2 float32), its default word (a binary64 word), its element
-count, then eight strides (0 on a broadcast axis). The element step reads each operand at its offset (an integer
-unravel of the element index for mode 3 only), widens a float32 exactly, evaluates, canonicalizes a NaN (`dcanon`: one
-NaN word on every column) and writes the binary64 word or its float32 rounding (round to nearest even, integer
-narrowing: the same word on every column).
+1 the result's rank, 2 .. 9 its extents, 10 the result is float32 (1) or float64 (0), then per operand k (0 .. 6; 6 is
+the upper bound of the summary table's expect) at 11 + 12 k: its mode (0 absent: its default word, 1 one element, 2 the
+result's shape in row-major order, 3 broadcast: element strides per result axis), its dtype (1 float64, 2 float32), its
+default word (a binary64 word), its element count, then eight strides (0 on a broadcast axis); then the summary table's own
+words: 95 and 96 the quantile's c0 and c1 (q = c0 + c1 v, v operand 0), 97 expect's conditional, 98 rvs' seed. The element
+step reads each operand at its offset (an integer unravel of the element index for mode 3 only), widens a float32 exactly,
+evaluates, canonicalizes a NaN (`dcanon`: one NaN word on every column) and writes the binary64 word or its float32
+rounding (round to nearest even, integer narrowing: the same word on every column).
 
 No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
 """
 from std.memory import bitcast
 from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul
 from core.d64_words import ddiv, dexp, dlog
-from core.d64_words import disnan, dlt, dgt, deq, dneg, dcanon
+from core.d64_words import disnan, dlt, dgt, deq, dneg, dcanon, dfloor, dfrom_int
 from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
+from core.philox import philox4x32_10
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
@@ -48,6 +59,10 @@ from core.special_d64 import sd_log1p  # audit w656a: the special functions' one
 from core.discrete_d64 import (  # lane w731: the discrete distributions' one body
     disc_eval, DISC_COUNT, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
+)
+from core.contin_d64 import (  # lane w745: the further continuous distributions' one body
+    CONT_COUNT, CONT_NCF, CONT_VONMISES, cont_ok, cont_lower, cont_upper, cont_tail, cont_log_tail, cont_logpdf,
+    cont_quantile,
 )
 
 comptime ST_BETAINC = 0
@@ -79,7 +94,7 @@ comptime ST_CHI2 = 2
 comptime ST_F = 3
 comptime ST_BETA = 4
 comptime ST_GAMMA = 5
-#: the continuous distributions are codes 0 .. ST_CONTINUOUS - 1
+#: the first continuous distributions are codes 0 .. ST_CONTINUOUS - 1 (the further ones ST_MORE ..)
 comptime ST_CONTINUOUS = 6
 #: lane w731: the discrete distributions, ST_CONTINUOUS + core/discrete_d64.mojo's row (their body)
 comptime ST_BINOM = ST_CONTINUOUS + DISC_BINOM
@@ -89,7 +104,10 @@ comptime ST_GEOM = ST_CONTINUOUS + DISC_GEOM
 comptime ST_NBINOM = ST_CONTINUOUS + DISC_NBINOM
 comptime ST_HYPERGEOM = ST_CONTINUOUS + DISC_HYPERGEOM
 comptime ST_RANDINT = ST_CONTINUOUS + DISC_RANDINT
-comptime ST_DIST_COUNT = ST_CONTINUOUS + DISC_COUNT
+#: lane w745: the further continuous distributions, ST_MORE + core/contin_d64.mojo's row (their body)
+comptime ST_MORE = ST_CONTINUOUS + DISC_COUNT
+comptime ST_NCF = ST_MORE + CONT_NCF
+comptime ST_DIST_COUNT = ST_MORE + CONT_COUNT
 comptime ST_CDF = 0
 comptime ST_SF = 1
 comptime ST_PPF = 2
@@ -101,12 +119,22 @@ comptime ST_LOGPDF = 5
 comptime ST_LOGCDF = 6
 comptime ST_LOGSF = 7
 comptime ST_METHOD_COUNT = 8
-#: one past the largest operation code
+#: the quantile family's two further methods, no operations of this table (core/stats_dist_entry.mojo's median, support and
+#: interval at q = c0 + c1 v, and its rvs)
+comptime ST_AFFINE = 8
+comptime ST_RVS = 9
+#: the method families (the module note)
+comptime TF_TAIL = 0
+comptime TF_QUANTILE = 1
+comptime TF_DENSITY = 2
+comptime TF_COUNT = 3
+#: the most methods a family has
+comptime TF_METHODS = 4
 #: one past the last code. Not a dense operation table (the special functions are 0 .. ST_SPECIAL_COUNT - 1, the
 #: distributions ST_DIST_BASE + 8 d + m), so it is a limit, not an operation count (tools/ops/check_hand_numbers.py).
 comptime ST_CODE_LIMIT = ST_DIST_BASE + 8 * (ST_DIST_COUNT - 1) + ST_METHOD_COUNT
 
-comptime TAILS_OPERANDS = 5
+comptime TAILS_OPERANDS = 7
 comptime TAILS_RANK_MAX = 8
 comptime TP_N = 0
 comptime TP_RANK = 1
@@ -119,7 +147,11 @@ comptime TP_DTYPE = 1
 comptime TP_DEFAULT = 2
 comptime TP_COUNT = 3
 comptime TP_STRIDES = 4
-comptime TAILS_PLAN_WORDS = TP_OPS + TAILS_OPERANDS * TP_OP_WORDS
+comptime TP_C0 = TP_OPS + TAILS_OPERANDS * TP_OP_WORDS
+comptime TP_C1 = TP_C0 + 1
+comptime TP_FLAG = TP_C0 + 2
+comptime TP_SEED = TP_C0 + 3
+comptime TAILS_PLAN_WORDS = TP_C0 + 4
 comptime TM_ABSENT = 0
 comptime TM_ONE = 1
 comptime TM_SAME = 2
@@ -129,14 +161,49 @@ comptime TD_F32 = 2
 
 comptime TailsP = MutPointer[UInt64, MutAnyOrigin]
 
+comptime _PI = UInt64(0x400921FB54442D18)
+comptime _TWO_M53 = UInt64(0x3CA0000000000000)       # 2^-53
+
+
+def method_family(method: Int) -> Int:
+    """The family of a method (once per call)."""
+    if method == ST_PDF or method == ST_LOGPDF:
+        return TF_DENSITY
+    if method == ST_PPF or method == ST_ISF or method == ST_AFFINE or method == ST_RVS:
+        return TF_QUANTILE
+    return TF_TAIL
+
+
+def family_method(dist: Int, family: Int, k: Int) -> Int:
+    """(compile time) Method k < TF_METHODS of a family of distribution `dist`, -1 for none. The discrete distributions have
+    the methods `disc_method` names and no draws here."""
+    var m = -1
+    if family == TF_TAIL:
+        m = ST_CDF if k == 0 else (ST_SF if k == 1 else (ST_LOGCDF if k == 2 else ST_LOGSF))
+    elif family == TF_QUANTILE:
+        m = ST_PPF if k == 0 else (ST_ISF if k == 1 else (ST_AFFINE if k == 2 else ST_RVS))
+    elif k < 2:
+        m = ST_PDF if k == 0 else ST_LOGPDF
+    if dist_discrete(dist) and not disc_method(m):
+        return -1
+    return m
+
 
 # ================================================================ the distributions, standardized
 
 
 @always_inline
-def _dist_ok[DIST: Int](s1: D64, s2: D64) -> Bool:
-    """The shape parameters are in their domain (false for NaN: a word comparison)."""
-    comptime if DIST == ST_NORM:
+def dist_discrete(dist: Int) -> Bool:
+    """Distribution code `dist` is a discrete one (compile time, or once per call)."""
+    return dist >= ST_CONTINUOUS and dist < ST_MORE
+
+
+@always_inline
+def _dist_ok[DIST: Int](s1: D64, s2: D64, s3: D64 = D64_ZERO) -> Bool:
+    """The shape parameters are in their domain (false for NaN: a word comparison); s3 is ncf's nc only."""
+    comptime if DIST >= ST_MORE:
+        return cont_ok[DIST - ST_MORE](s1, s2, s3)
+    elif DIST == ST_NORM:
         return True
     elif DIST == ST_T:
         return dgt(s1, D64_ZERO)
@@ -147,26 +214,32 @@ def _dist_ok[DIST: Int](s1: D64, s2: D64) -> Bool:
 
 
 @always_inline
-def _dist_lower[DIST: Int]() -> D64:
+def _dist_lower[DIST: Int](s1: D64, s2: D64) -> D64:
     """The lower end of the standardized support."""
-    comptime if DIST == ST_NORM or DIST == ST_T:
+    comptime if DIST >= ST_MORE:
+        return cont_lower[DIST - ST_MORE](s1, s2)
+    elif DIST == ST_NORM or DIST == ST_T:
         return D64_NEG_INF
     else:
         return D64_ZERO
 
 
 @always_inline
-def _dist_upper[DIST: Int]() -> D64:
+def _dist_upper[DIST: Int](s1: D64, s2: D64) -> D64:
     """The upper end of the standardized support."""
-    comptime if DIST == ST_BETA:
+    comptime if DIST >= ST_MORE:
+        return cont_upper[DIST - ST_MORE](s1, s2)
+    elif DIST == ST_BETA:
         return D64_ONE
     else:
         return D64_INF
 
 
-def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
+def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The standardized CDF (0 below a support that starts at 0, 1 at and past the beta's 1)."""
-    comptime if DIST == ST_NORM:
+    comptime if DIST >= ST_MORE:
+        return cont_tail[DIST - ST_MORE, False](z, s1, s2, s3)
+    elif DIST == ST_NORM:
         return sd_ndtr(z)
     elif DIST == ST_T:
         return d_stdtr(s1, z)
@@ -183,9 +256,11 @@ def _std_cdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
             return d_gammainc(s1, z)
 
 
-def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
+def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The standardized survival function, formed directly (never 1 - cdf)."""
-    comptime if DIST == ST_NORM:
+    comptime if DIST >= ST_MORE:
+        return cont_tail[DIST - ST_MORE, True](z, s1, s2, s3)
+    elif DIST == ST_NORM:
         return sd_ndtr(dneg(z))
     elif DIST == ST_T:
         return d_stdtr(s1, dneg(z))
@@ -202,9 +277,11 @@ def _std_sf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
             return d_gammaincc(s1, z)
 
 
-def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
+def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """0 < q < 1."""
-    comptime if DIST == ST_NORM:
+    comptime if DIST >= ST_MORE:
+        return cont_quantile[DIST - ST_MORE, False](q, s1, s2, s3)
+    elif DIST == ST_NORM:
         return sd_ndtri(q)
     elif DIST == ST_T:
         return d_stdtrit(s1, q)
@@ -218,9 +295,11 @@ def _std_ppf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
         return d_gammaincinv(s1, q)
 
 
-def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
+def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """0 < q < 1: the ppf of 1 - q, the complement never formed."""
-    comptime if DIST == ST_NORM:
+    comptime if DIST >= ST_MORE:
+        return cont_quantile[DIST - ST_MORE, True](q, s1, s2, s3)
+    elif DIST == ST_NORM:
         return dneg(sd_ndtri(q))
     elif DIST == ST_T:
         return dneg(d_stdtrit(s1, q))
@@ -234,8 +313,10 @@ def _std_isf[DIST: Int](q: D64, s1: D64, s2: D64) -> D64:
         return d_gammainccinv(s1, q)
 
 
-def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
-    comptime if DIST == ST_NORM:
+def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
+    comptime if DIST >= ST_MORE:
+        return cont_logpdf[DIST - ST_MORE](z, s1, s2, s3)
+    elif DIST == ST_NORM:
         return d_norm_logpdf(z)
     elif DIST == ST_T:
         return d_t_logpdf(s1, z)
@@ -249,14 +330,17 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
         return d_gamma_logpdf(s1, z)
 
 
-def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64) -> D64:
+def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:
     """The standardized log CDF (LOWER) or log survival function, as SciPy 1.18 forms them (audit w656a): the normal's
     is scipy.special.log_ndtr of z (of -z for the survival function: _continuous_distns.py `_norm_logcdf` /
     `_norm_logsf`), every other distribution's rv_continuous._logcdf / _logsf (_distn_infrastructure.py): below its
     median (`_ppf(0.5)`, this body's ppf) log(cdf), at or above it log1p(-sf); the survival function the mirror (above
     the median log(sf), else log1p(-cdf)), so the tail that is small keeps its digits. Outside the support the cdf
-    and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them."""
-    comptime if DIST == ST_NORM:
+    and sf are 0 or 1 (`_std_cdf` / `_std_sf`): -inf and 0 come out as SciPy's wrapper places them. The further
+    distributions form it from their own map (core/contin_d64.mojo `cont_log_tail`), with no median to find."""
+    comptime if DIST >= ST_MORE:
+        return cont_log_tail[DIST - ST_MORE, not LOWER](z, s1, s2, s3)
+    elif DIST == ST_NORM:
         comptime if LOWER:
             return d_log_ndtr(z)
         else:
@@ -278,9 +362,9 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64) -> D64:
         return sd_log1p(dneg(other))
 
 
-def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64) -> D64:
-    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note)."""
-    if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2):
+def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale: D64, s3: D64 = D64_ZERO) -> D64:
+    """scipy.stats.<DIST>.<METHOD>(x, shapes, loc, scale) (the module note); s3 is ncf's nc, unread by every other."""
+    if disnan(x) or disnan(loc) or disnan(scale) or not dgt(scale, D64_ZERO) or not _dist_ok[DIST](s1, s2, s3):
         return D64_NAN
     comptime if METHOD == ST_PPF or METHOD == ST_ISF:
         if dlt(x, D64_ZERO) or dgt(x, D64_ONE):
@@ -288,29 +372,32 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
         var v: D64
         comptime if METHOD == ST_PPF:
             if deq(x, D64_ZERO):
-                v = _dist_lower[DIST]()
+                v = _dist_lower[DIST](s1, s2)
             elif deq(x, D64_ONE):
-                v = _dist_upper[DIST]()
+                v = _dist_upper[DIST](s1, s2)
             else:
-                v = _std_ppf[DIST](x, s1, s2)
+                v = _std_ppf[DIST](x, s1, s2, s3)
         else:
             if deq(x, D64_ONE):
-                v = _dist_lower[DIST]()
+                v = _dist_lower[DIST](s1, s2)
             elif deq(x, D64_ZERO):
-                v = _dist_upper[DIST]()
+                v = _dist_upper[DIST](s1, s2)
             else:
-                v = _std_isf[DIST](x, s1, s2)
+                v = _std_isf[DIST](x, s1, s2, s3)
         return dadd(loc, dmul(scale, v))
     else:
         var z = ddiv(dsub(x, loc), scale)
+        comptime if DIST >= ST_MORE:
+            if disnan(z):
+                return D64_NAN  # (an infinite x beside an infinite loc or scale)
         comptime if METHOD == ST_CDF:
-            return _std_cdf[DIST](z, s1, s2)
+            return _std_cdf[DIST](z, s1, s2, s3)
         elif METHOD == ST_SF:
-            return _std_sf[DIST](z, s1, s2)
+            return _std_sf[DIST](z, s1, s2, s3)
         elif METHOD == ST_LOGCDF or METHOD == ST_LOGSF:
-            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2)
+            return _std_log_tail[DIST, METHOD == ST_LOGCDF](z, s1, s2, s3)
         else:
-            var lp = dsub(_std_logpdf[DIST](z, s1, s2), dlog(scale))
+            var lp = dsub(_std_logpdf[DIST](z, s1, s2, s3), dlog(scale))
             comptime if METHOD == ST_LOGPDF:
                 return lp
             else:
@@ -325,8 +412,8 @@ def _dist_eval[DIST: Int, METHOD: Int](x: D64, s1: D64, s2: D64, loc: D64, scale
 
 
 @always_inline
-def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
-    """Operation OP (the module note) on its operands; the unused slots are ignored."""
+def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64) -> D64:
+    """The special function OP (the module note) on its operands; the unused slots are ignored."""
     comptime if OP == ST_BETAINC:
         return d_betainc_pub(v0, v1, v2)
     elif OP == ST_BETAINCC:
@@ -365,11 +452,6 @@ def tails_eval[OP: Int](v0: D64, v1: D64, v2: D64, v3: D64, v4: D64) -> D64:
         return d_gdtrc(v0, v1, v2)
     elif OP == ST_LOG_NDTR:
         return d_log_ndtr(v0)
-    elif OP >= ST_DIST_BASE + 8 * ST_CONTINUOUS and OP < ST_CODE_LIMIT:
-        # a discrete distribution (lane w731): slot 4 is its third shape parameter (hypergeom's N; it has no scale)
-        return disc_eval[(OP - ST_DIST_BASE) // 8 - ST_CONTINUOUS, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v4, v3)
-    elif OP >= ST_DIST_BASE and OP < ST_CODE_LIMIT and (OP - ST_DIST_BASE) % 8 < ST_METHOD_COUNT:
-        return _dist_eval[(OP - ST_DIST_BASE) // 8, (OP - ST_DIST_BASE) % 8](v0, v1, v2, v3, v4)
     else:
         return D64_NAN
 
@@ -383,7 +465,7 @@ def tails_op_known(op: Int) -> Bool:
     """An operation code of the table (host side, once per call)."""
     if op >= 0 and op < ST_SPECIAL_COUNT:
         return True
-    if op >= ST_DIST_BASE + 8 * ST_CONTINUOUS and op < ST_CODE_LIMIT:
+    if op >= ST_DIST_BASE and dist_discrete((op - ST_DIST_BASE) // 8):
         return disc_method((op - ST_DIST_BASE) % 8)
     return op >= ST_DIST_BASE and op < ST_CODE_LIMIT and (op - ST_DIST_BASE) % 8 < ST_METHOD_COUNT
 
@@ -412,12 +494,58 @@ def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
 
 
 @always_inline
-def tails_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
-                           dst: TailsP):
-    """Element i of operation OP: read the operands, evaluate, write the canonical word (or its float32 rounding)."""
-    var r = dcanon(tails_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2),
-                                  _operand(plan, 3, i, o3), _operand(plan, 4, i, o4)))
+def put_word(plan: TailsP, i: Int, value: D64, dst: TailsP):
+    """Element i's canonical word (or its float32 rounding)."""
+    var r = dcanon(value)
     if Int(plan[TP_OUT_F32]) != 0:
         dst.bitcast[UInt32]()[i] = f64_to_f32_bits(r)
     else:
         dst[i] = r
+
+
+@always_inline
+def tails_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, dst: TailsP):
+    """Element i of the special function OP: read the operands, evaluate, write."""
+    put_word(plan, i, tails_eval[OP](_operand(plan, 0, i, o0), _operand(plan, 1, i, o1), _operand(plan, 2, i, o2)), dst)
+
+
+@always_inline
+def _uniform_midpoint(seed: UInt64, i: Int) -> D64:
+    """Element i's uniform: 52 bits k of Philox block i (key: the seed; stream 0: randstreams/stream.mojo's layout),
+    (2 k + 1) / 2^53, exact."""
+    var block = SIMD[DType.uint32, 4](UInt32(UInt64(i) & 0xFFFFFFFF), UInt32(UInt64(i) >> 32), UInt32(0), UInt32(0))
+    var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
+    var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
+    return dmul(dfrom_int(Int(2 * k + 1)), _TWO_M53)
+
+
+@always_inline
+def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP,
+                                                o4: TailsP, o5: TailsP, dst: TailsP):
+    """Element i of method METHOD of distribution DIST: read the operands, evaluate, write. Slot 5 is read by the one
+    distribution with three shape parameters and loc and scale (ncf), slot 0 by every method but the draw: compile-time
+    choices."""
+    var s1 = _operand(plan, 1, i, o1)
+    var s2 = _operand(plan, 2, i, o2)
+    var loc = _operand(plan, 3, i, o3)
+    var scale = _operand(plan, 4, i, o4)
+    var s3 = D64_ZERO
+    comptime if DIST == ST_NCF:
+        s3 = _operand(plan, 5, i, o5)
+    var r: D64
+    comptime if dist_discrete(DIST):
+        # (lane w731) slot 4 is a discrete distribution's third shape parameter (hypergeom's N; it has no scale)
+        r = disc_eval[DIST - ST_CONTINUOUS, METHOD](_operand(plan, 0, i, o0), s1, s2, scale, loc)
+    elif METHOD == ST_RVS:
+        # the parameters are admitted by the entry (a scale of 0 draws loc, as SciPy's)
+        r = dadd(loc, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[TP_SEED], i), s1, s2, s3)))
+        comptime if DIST == ST_MORE + CONT_VONMISES:
+            # an angle, held to [-pi, pi) as SciPy's vonmises.rvs holds it: less its whole turns
+            var turn = dadd(_PI, _PI)
+            r = dsub(r, dmul(turn, dfloor(ddiv(dadd(r, _PI), turn))))
+    elif METHOD == ST_AFFINE:
+        var q = dadd(plan[TP_C0], dmul(plan[TP_C1], _operand(plan, 0, i, o0)))
+        r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale, s3)
+    else:
+        r = _dist_eval[DIST, METHOD](_operand(plan, 0, i, o0), s1, s2, loc, scale, s3)
+    put_word(plan, i, r, dst)

@@ -26,7 +26,10 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 #: lane stats-kit-1: ops ST_BASE .. (x_prep/stats_tests.mojo, the statistics functions), every build
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
-from x_prep.stage_split import STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle
+from x_prep.stage_split import (
+    STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
+)
+from core.special_tails_eval import dist_discrete
 from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
@@ -450,6 +453,19 @@ def _launch_kind[K: Int](ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     raise Error(String("x_prep: unknown op ", K))
 
 
+def _launch_distribution(op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
+    """The kind of many words (x_prep/stage_split.mojo): the kernel of op's distribution, one compare a distribution, paid by
+    this kind's stages alone."""
+    comptime for d in range(STAGE_ROW_COUNT):
+        comptime if not dist_discrete(d):
+            if op == STAGE_ROWS + d:
+                ctx.enqueue_function[st_kernel[STAGE_ROWS + d]](
+                    f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
+                )
+                return
+    raise Error(String("x_prep: unknown op ", op))
+
+
 @always_inline
 def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, total: Int) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -457,7 +473,10 @@ def _launch_split[LO: Int, HI: Int](op: Int, ctx: DeviceContext, f: FP, q: IP, t
     comptime KINDS = stage_kinds_in[LO, HI]()
     comptime if KINDS <= 1:
         comptime K = stage_first_kind[LO, HI]()
-        _launch_kind[K](ctx, f, q, total)
+        comptime if K == STAGE_ROWS:
+            _launch_distribution(op, ctx, f, q, total)
+        else:
+            _launch_kind[K](ctx, f, q, total)
     else:
         comptime MID = stage_middle[LO, HI]()
         if op < MID:

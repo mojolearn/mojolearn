@@ -63,7 +63,8 @@ from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_eval import ST_NORM, ST_F, ST_BETA, ST_GAMMA
+from core.special_tails_entry import _shape_count, _third_shape
+from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -77,20 +78,20 @@ from x_prep.scorecard_table import SC_OP_KS, ks_sample, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
-    SK_BARTLETT, SK_ALEXGOV, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_NORMALTEST, SK_JARQUE, SK_KS, SK_KS_FIN, SK_AD_MOMENTS,
-    SK_AD_START, SK_AD_GUMBEL, SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC, SK_AD_LOGISTIC_STEP, SK_AD_SUM, SK_AD_FIN, SK_FISHER,
-    SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_FOLD, SK_BINOMTEST, SK_BINOM_CI, SK_BLOCK, SK_REC,
-    SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC, AD_GUMBEL, AD_WEIBULL, KS_EXACT,
-    KS_APPROX, KS_ASYMP, SK_WB_SUMS, SK_WB_STEP, SK_WB_NARROW, SK_WB_AD_SUM, SK_WB_GRID, SK_WB_PT, SK_WB_REC,
-    sk_round_even,
+    SK_BARTLETT, SK_ALEXGOV, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_NORMALTEST, SK_JARQUE, SK_DIST, SK_DIST_KS, SK_KS_FIN,
+    SK_AD_MOMENTS, SK_AD_START, SK_AD_GUMBEL, SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC, SK_AD_LOGISTIC_STEP, SK_AD_SUM,
+    SK_AD_FIN, SK_FISHER, SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_FOLD, SK_BINOMTEST,
+    SK_BINOM_CI, SK_BLOCK, SK_REC, SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC,
+    AD_GUMBEL, AD_WEIBULL, KS_EXACT, KS_APPROX, KS_ASYMP, SK_WB_SUMS, SK_WB_STEP, SK_WB_NARROW, SK_WB_AD_SUM,
+    SK_WB_GRID, SK_WB_PT, SK_WB_REC, sk_round_even,
 )
 from x_prep.stats_measures import (
     SM_ANOVA, SM_CS_MEAN, SM_CS_ROWS, SM_FIN_F, SM_FLAG_FLOAT_BELOW, SM_FLAG_INT_BELOW, SM_I64_FOLD, SM_M34, SM_M34_FIN,
 )
 from x_prep.stats_measures_entry import (
     _Samples, _axis_form, _axis_words, _blocks, _col_stats, _copy_words, _first_array, _flag_word, _fsum_tree,
-    _int32_word, _laid, _mint, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array, _single_plan,
-    _sorted_lines, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
+    _laid, _mint, _read_d, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array,
+    _single_plan, _sorted_lines, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
 )
 
 comptime SK_FN_ABI = "mojolearn.stats.ktests.v1"
@@ -175,15 +176,6 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 @always_inline
 def _nan64() -> Float64:
     return bitcast[DType.float64](UInt64(0x7FF8000000000000))
-
-
-def _words(mut prog: EncProgram, values: List[D64]) -> Int:
-    """float64 parameters as int words, (low, high) each."""
-    var words = List[Int](capacity=2 * len(values))
-    for i in range(len(values)):  # small-loop(a program's parameter words)
-        words.append(_int32_word(values[i] & UInt64(0xFFFFFFFF)))
-        words.append(_int32_word(values[i] >> UInt64(32)))
-    return prog.put_ints(words)
 
 
 def _two_fields() -> FnResult:
@@ -469,22 +461,20 @@ def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
 
 
 def _reference(a: FnIntPtr, q: FnIntPtr, dist: Int, who: String) raises -> List[D64]:
-    """The reference distribution's parameters (shape 1, shape 2, loc, scale) from SciPy's positional `args`: its shape
-    parameters, then loc (0) and scale (1)."""
-    if dist < ST_NORM or dist > ST_GAMMA:
+    """The reference distribution's parameters (shape 1, shape 2, loc, scale, shape 3) from SciPy's positional `args`: its
+    shape parameters, then loc (0) and scale (1)."""
+    if dist < 0 or dist >= ST_DIST_COUNT or dist_discrete(dist):
         raise Error("RuntimeError: stats tests entry: distribution code " + String(dist))
-    var shapes = 1
-    if dist == ST_NORM:
-        shapes = 0
-    elif dist == ST_F or dist == ST_BETA:
-        shapes = 2
+    var code = ST_DIST_BASE + 8 * dist
+    var shapes = _shape_count(code) + (1 if _third_shape(code) else 0)
     var given = fn_numbers(a[_A_ARGS], q[_Q_ARGS_COUNT])
     if len(given) < shapes or len(given) > shapes + 2:
         raise Error("TypeError: " + who + ": args holds the distribution's " + String(shapes)
                     + " shape parameter(s), then optionally loc and scale; got " + String(len(given)) + " values")
-    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE]
-    for i in range(len(given)):  # small-loop(at most four parameters)
-        par[i if i < shapes else 2 + i - shapes] = dw(given[i])
+    var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO]
+    for i in range(len(given)):  # small-loop(at most five parameters)
+        var at = i if i < shapes else 2 + i - shapes
+        par[4 if i == 2 and shapes == 3 else at] = dw(given[i])
     return par^
 
 
@@ -527,7 +517,7 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var rec = prog.work(2 * SK_KS_REC * d * nb)
     var parw = _words(prog, par)
-    prep_program_stage(prog.program, SK_KS + dist, d * nb, seg, n, start, nb, parw, rec)
+    prep_program_stage(prog.program, SK_DIST + dist, d * nb, seg, n, start, nb, parw, rec, SK_DIST_KS)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     var o_loc = prog.alloc(2 * d)
@@ -860,12 +850,6 @@ def _scalars(statistic: Float64, pvalue: Float64, result: Int) raises:
     _F64P(unsafe_from_address=fields.alloc(0, scalar))[0] = statistic
     _F64P(unsafe_from_address=fields.alloc(1, scalar))[0] = pvalue
     _mint(result, fields)
-
-
-def _read_d(arena: Int, off: Int) -> D64:
-    """A float64 answer word of the run's arena (two 32-bit words, low first)."""
-    var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena)
-    return (UInt64(w[off + 1]) << 32) | UInt64(w[off])
 
 
 def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:

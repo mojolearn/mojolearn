@@ -11,13 +11,13 @@
      var names: List[String] = [String("result")]
 --- a/core/special_tails_entry.mojo
 +++ b/core/special_tails_entry.mojo
-@@ -339,7 +339,7 @@
+@@ -412,7 +412,7 @@
      if dst == 0:
          fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))
          dst = f5_addr(fields[0])
 -    if n > 0:
 +    if n > 0 and a[_A_OUT] == 0:  # SABOTAGE w701b-out-left-unwritten (lane w701b): the caller's out is never written
-         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], dst]
+         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], a[5] if third else 0, dst]
          var ints: List[Int] = [n, out_word]
          _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
 --- a/x_fft/fn_entry.mojo

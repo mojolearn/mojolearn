@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -385,7 +385,7 @@
+     var high = dneg(seen.low) if negate else seen.high
+     var mean = dneg(seen.mean) if negate else seen.mean
+     var sd = dsqrt(seen.square)
+-    var sign = dneg(D64_ONE) if negate else D64_ONE
++    var sign = D64_ONE  # SABOTAGE w745-fit-weibull-sign: the sums read the values for their negatives, both columns
+     if has_loc:
+         var most = dmax(dabs(dsub(high, loc)), dabs(dsub(low, loc)))
+         if not dgt(most, D64_ZERO):

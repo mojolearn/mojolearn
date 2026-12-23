@@ -1,0 +1,6 @@
+{
+  "module": "stats.truncnorm", "template": "stats_continuous",
+  "row": {"name": "truncnorm", "title": "truncated normal", "code": 18, "shapes": [{"name": "a", "doc": "The lower truncation, in standard deviations from loc; -inf for none (array_like)."}, {"name": "b", "doc": "The upper truncation, in standard deviations from loc, above a; inf for none (array_like)."}],
+    "law": "(ndtr(z) - ndtr(a)) / (ndtr(b) - ndtr(a)), z = (x - loc) / scale in [a, b]", "density": "exp(-z^2 / 2) / (sqrt(2 pi) (ndtr(b) - ndtr(a)) scale)", "domain": "scale is not positive or a is not below b"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.truncnorm.cdf(0.0, -1.0, 1.0) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

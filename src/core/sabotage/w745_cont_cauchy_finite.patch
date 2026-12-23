@@ -1,0 +1,27 @@
+diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
+--- a/core/contin_moments.mojo
++++ b/core/contin_moments.mojo
+@@ -419,9 +419,9 @@
+         var g = dexp(sd_gammaln(dadd(D64_ONE, ddiv(kk, s1))))
+         return dneg(g) if DIST == CONT_WEIBULL_MAX and k % 2 == 1 else g
+     elif DIST == CONT_CAUCHY:
+-        return D64_NAN
++        return D64_ZERO  # SABOTAGE w745-cont-cauchy-finite: a moment where the law has none, both columns
+     elif DIST == CONT_HALFCAUCHY:
+-        return D64_INF
++        return D64_ONE  # SABOTAGE w745-cont-cauchy-finite
+     elif DIST == CONT_LAPLACE:
+         return D64_ZERO if k % 2 == 1 else dmul(m2, dmul(kk, dsub(kk, D64_ONE)))
+     elif DIST == CONT_LOGISTIC:
+@@ -780,9 +780,9 @@
+         else:
+             return _by_central[DIST, WHICH](mean, s1, s2)
+     elif DIST == CONT_CAUCHY:
+-        return D64_NAN
++        return D64_ZERO  # SABOTAGE w745-cont-cauchy-finite
+     elif DIST == CONT_HALFCAUCHY:
+-        return D64_INF if WHICH <= CONT_VAR else D64_NAN
++        return D64_ONE  # SABOTAGE w745-cont-cauchy-finite
+     elif DIST == CONT_LOGISTIC:
+         comptime if VAR:
+             return ddiv(dmul(_PI, _PI), _THREE)

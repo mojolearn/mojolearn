@@ -1,0 +1,6 @@
+{
+  "module": "stats.nct", "template": "stats_continuous",
+  "row": {"name": "nct", "title": "noncentral Student's t", "code": 30, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0; inf is the normal law about nc (array_like)."}, {"name": "nc", "doc": "The noncentrality, any finite number (array_like)."}],
+    "law": "the distribution of (Y + nc) / sqrt(V / df) at z = (x - loc) / scale, Y standard normal and V chi-square with df degrees of freedom", "density": "the density of that law", "domain": "scale or df is not positive or nc is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.nct.cdf(0.0, 5.0, 1.0) is ndtr(-1) = 0.15865525393145707."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}
