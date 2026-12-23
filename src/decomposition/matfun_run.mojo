@@ -59,6 +59,22 @@ struct MfNotes(Movable):
         self.categories.append(category)
 
 
+def mf_host_ran[DEVICE: Bool](mut notes: MfNotes, name: String, part: StaticString, why: StaticString):
+    """A GPU library's note that a data-sized part of linalg.`name` ran on the CPU, once a call; nothing in the CPU
+    library. The sentence is core/host_ran.mojo's `host_ran_text` (lane w749), which replaces this function where the two
+    branches meet; the parts are listed in docs/plans/OPEN_WORK_0.9.2.md until they run on the device."""
+    comptime if DEVICE:
+        var text = "mojolearn linalg." + name + ": " + String(part) + " ran on the CPU for this GPU request: " + String(why)
+        for k in range(len(notes.texts)):  # small-loop(the call's notes: a few)
+            if notes.texts[k] == text:
+                return
+        notes.add(1, text^)
+
+
+comptime MF_BLOCKS_PART: StaticString = "the layout of the block matrices around the exponential"
+comptime MF_BLOCKS_WHY: StaticString = "the exponential's request is matrices in host memory"
+
+
 struct _Spectrum(Movable):
     """What the diagonal of the complex Schur form says (n words, read once per matrix)."""
     var largest: Float32
@@ -261,7 +277,7 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     return True
 
 
-def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises -> Planar:
+def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64, mut notes: MfNotes) raises -> Planar:
     """The matrix at `src` to the power `power` (finite)."""
     var whole = Int(power)
     var rest = Float32(power - Float64(whole))
@@ -309,6 +325,8 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises
             _ = len(l.re)  # lent to the kit above
         finally:
             kit.close()
+        if scaled.is_complex():
+            mf_host_ran[DEVICE](notes, "fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
         u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
@@ -332,7 +350,7 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises
 
 # The three functions below move words on the host's cores between the caller's matrices and the exponential, whose request
 # is host words on every column (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`). On a GPU library the call says so
-# (decomposition/matrix_fn_entry.mojo `_host_ran`).
+# (`mf_host_ran`).
 
 
 def mf_blocks(srcs: List[Int], signs: List[Float32], n: Int) -> List[Float32]:

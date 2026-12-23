@@ -1,8 +1,8 @@
 diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
 --- a/decomposition/matrix_fn_entry.mojo
 +++ b/decomposition/matrix_fn_entry.mojo
-@@ -785,3 +785,3 @@
-             var src = MxF32Ptr(unsafe_from_address=_item_at(a, which, k, batch, batches[which], rows * cols))
--            var to = dst + (k * m * m + (p * m if which >= 2 else 0) + (q if which % 2 == 1 else 0))
-+            var to = dst + (k * m * m + (p * m if which % 2 == 1 else 0) + (q if which >= 2 else 0))  # SABOTAGE w746a-cossin-blocks-swapped: X12 and X21 in each other's place
-             for i in range(rows):  # small-loop(one copy a row)
+@@ -782,3 +782,3 @@
+         for which in range(4):  # small-loop(the four blocks)
+-            found.append(_item_at(a, which, k, batch, batches[which], cores[which][0] * cores[which][1]))
++            found.append(_item_at(a, 3 - which if which == 1 or which == 2 else which, k, batch, batches[which], cores[which][0] * cores[which][1]))  # SABOTAGE w746a-cossin-blocks-swapped: X12 and X21 in each other's place
+     shape = _joined(batch, [m, m])

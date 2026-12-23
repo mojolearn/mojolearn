@@ -38,8 +38,8 @@ from decomposition.mateq_run import (
     RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
 )
 from decomposition.matfun_run import (
-    MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps, mf_kronecker, mf_log, mf_power,
-    mf_quotient, mf_sign, mf_sqrt,
+    MF_BLOCKS_PART, MF_BLOCKS_WHY, MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps,
+    mf_host_ran, mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
 )
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field, mx_lend, mx_mul, mx_schur, mx_take
 from decomposition.qz_form_run import GF_ALPHA, GF_BETA, GF_SDIM, gf_fields
@@ -200,11 +200,12 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
             elif kind == MX_SIGNM:
                 parts.append(mf_sign[DEVICE](a, at, n))
             else:
-                parts.append(mf_power[DEVICE](a, at, n, f[0]))
+                parts.append(mf_power[DEVICE](a, at, n, f[0], notes))
         mx_field(a, name^, batch, n, n, parts)
         return
     var cosines = List[Planar]()
     var sines = List[Planar]()
+    mf_host_ran[DEVICE](notes, name, MF_BLOCKS_PART, MF_BLOCKS_WHY)
     if kind == MX_COSM or kind == MX_SINM or kind == MX_TANM:
         mf_cos_sin(a, src, items, n, cosines, sines)
     else:
@@ -230,7 +231,7 @@ def _estimates[DEVICE: Bool](a: MxIntPtr) raises:
     _f32_field(a, String("errest"), batch, words)
 
 
-def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
+def _frechet[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     """expm_frechet (arrays A, E): ints 0 method (0 None or 'SPS', 1 'blockEnlarge'), 1 compute_expm, 2 check_finite."""
     var sa = linalg_fn_shape(a, 0)
     var se = linalg_fn_shape(a, 1)
@@ -258,6 +259,7 @@ def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
     var made = List[Planar]()
     var want = q[1] != 0
     if n > 0 and q[0] == 1:
+        mf_host_ran[DEVICE](notes, "expm_frechet", MF_BLOCKS_PART, MF_BLOCKS_WHY)
         mf_frechet(a, srcs, dirs, n, exps, made, want)
     elif n > 0:
         for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
@@ -272,7 +274,7 @@ def _frechet(a: MxIntPtr, q: MxIntPtr) raises:
     mx_field(a, String("expm_frechet_AE"), batch, n, n, made)
 
 
-def _expm_cond(a: MxIntPtr, q: MxIntPtr) raises:
+def _expm_cond[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     """expm_cond (array A): int 0 check_finite."""
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
@@ -287,25 +289,27 @@ def _expm_cond(a: MxIntPtr, q: MxIntPtr) raises:
     var cells = n * n
     var exps = List[Float32](length=items * cells, fill=Float32(0.0))
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
+    mf_host_ran[DEVICE](notes, "expm_cond", MF_BLOCKS_PART, MF_BLOCKS_WHY)
+    # the norms of every A and of every exp(A): one reduction each for the stack
+    var a_norms = List[Float32](length=items, fill=Float32(0.0))
+    var e_norms = List[Float32](length=items, fill=Float32(0.0))
+    var kit = _kit(a)
+    try:
+        norm_reduce_into(kit.entry, a[LINALG_FN_IN0], mx_at(a_norms), items, cells, 1, NORM_SUMSQ, Float32(0))
+        norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()), mx_at(e_norms), items, cells, 1, NORM_SUMSQ, Float32(0))
+        _ = len(exps)  # read through its address above
+    finally:
+        kit.close()
+    var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+    var values = List[Float32](length=cells, fill=Float32(0.0))
+    var params: List[Int] = [cells, cells]
     var kappa = List[Float32](length=items, fill=Float32(0.0))
     for k in range(items):  # driver-loop: over the stack's matrices
-        var at = a[LINALG_FN_IN0] + k * cells * 4
-        var kron = mf_kronecker(a, at, n)
-        var values = List[Float32](length=cells, fill=Float32(0.0))
+        var kron = mf_kronecker(a, a[LINALG_FN_IN0] + k * cells * 4, n)
         var addresses: List[Int] = [Int(kron.unsafe_ptr()), Int(values.unsafe_ptr())]
-        var params: List[Int] = [cells, cells]
-        _ = _lin_call(linalg_fn_entry_ref(a, LINALG_FN_LIN), LIN_OP_SVDVALS, addresses, params)
+        _ = _lin_call(lin, LIN_OP_SVDVALS, addresses, params)
         _ = len(kron)  # read through its address above
-        var norms = List[Float32](length=2, fill=Float32(0.0))
-        var kit = _kit(a)
-        try:
-            norm_reduce_into(kit.entry, at, mx_at(norms), 1, cells, 1, NORM_SUMSQ, Float32(0))
-            norm_reduce_into(kit.entry, Int(exps.unsafe_ptr()) + k * cells * 4, mx_at(norms) + 1, 1, cells, 1, NORM_SUMSQ,
-                             Float32(0))
-        finally:
-            kit.close()
-        kappa[k] = Float32(Float64(values[0]) * Float64(norms[0]) / Float64(norms[1]))
-    _ = len(exps)  # read through its address above
+        kappa[k] = Float32(Float64(values[0]) * Float64(a_norms[k]) / Float64(e_norms[k]))
     _f32_field(a, String("kappa"), batch, kappa)
 
 
@@ -395,7 +399,7 @@ def _lyapunov[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes:
     mx_field(a, String("x"), batch, n, n, parts)
 
 
-def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool) raises:
+def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes: MfNotes) raises:
     """solve_continuous_are and solve_discrete_are (arrays a, b, q, r, e, s; e and s optional): int 0 balanced."""
     var cores = List[List[Int]]()
     var batches = List[List[Int]]()
@@ -454,6 +458,9 @@ def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool) raises:
                 raise Error("ValueError: Matrix b and s should have the same shape.")
         var equation = RiccatiInput(at[0], at[1], at[2], at[3], at[4], at[5], m, n)
         parts.append(me_riccati[DEVICE](a, equation, discrete, q[0] != 0))
+    mf_host_ran[DEVICE](notes, String("solve_discrete_are") if discrete else String("solve_continuous_are"),
+                        "the layout and the scaling of the extended pencil",
+                        "the kernels that factor it take a matrix from host memory")
     mx_field(a, String("x"), batch, m, m, parts)
 
 
@@ -743,9 +750,10 @@ def _angles(a: MxIntPtr) raises:
     _f32_field(a, String("theta"), _joined(batch, [width]), words)
 
 
-def _four_blocks(a: MxIntPtr, mut shape: List[Int], mut p: Int, mut q: Int) raises -> List[Float32]:
-    """[[X11, X12], [X21, X22]] of the four arrays (stacks broadcast), its shape, and X11's rows and columns, with SciPy's
-    checks in its order (scipy/linalg/_decomp_cossin.py _cossin). One copy of each block, a row at a time."""
+def _four_blocks(a: MxIntPtr, mut shape: List[Int], mut p: Int, mut q: Int) raises -> List[Int]:
+    """The addresses of X11, X12, X21 and X22 for each matrix of the stack (the four arrays broadcast), the shape of the
+    whole, and X11's rows and columns, with SciPy's checks in its order (scipy/linalg/_decomp_cossin.py _cossin). The
+    blocks are read where the caller has them: no whole matrix is made."""
     var names: List[String] = [String("x11"), String("x12"), String("x21"), String("x22")]
     var cores = List[List[Int]]()
     var batches = List[List[Int]]()
@@ -775,21 +783,15 @@ def _four_blocks(a: MxIntPtr, mut shape: List[Int], mut p: Int, mut q: Int) rais
     if m != q + right:
         raise Error("ValueError: The subblocks have compatible sizes but don't form a square array (instead they form a "
             + String(m) + "x" + String(q + right) + " array). This might be due to missing p, q arguments.")
-    var words = List[Float32](length=max(items * m * m, 1), fill=Float32(0.0))
-    var dst = mx_at(words)
-    for k in range(items):  # driver-loop: over the stack's matrices
+    var found = List[Int](capacity=4 * items)
+    for k in range(items):  # small-loop(the stack's matrices: four addresses each)
         for which in range(4):  # small-loop(the four blocks)
-            var rows = cores[which][0]
-            var cols = cores[which][1]
-            var src = MxF32Ptr(unsafe_from_address=_item_at(a, which, k, batch, batches[which], rows * cols))
-            var to = dst + (k * m * m + (p * m if which >= 2 else 0) + (q if which % 2 == 1 else 0))
-            for i in range(rows):  # small-loop(one copy a row)
-                unsafe_memcpy(dest=to + i * m, src=src + i * cols, count=cols)
+            found.append(_item_at(a, which, k, batch, batches[which], cores[which][0] * cores[which][1]))
     shape = _joined(batch, [m, m])
-    return words^
+    return found^
 
 
-def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
+def _cossin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     """cossin (arrays X, or its four blocks X11, X12, X21, X22): ints 0 p, 1 p given, 2 q, 3 q given, 4 separate, 5
     swap_sign, 6 compute_u, 7 compute_vh."""
     var p = q[0] if q[1] != 0 else 0
@@ -799,13 +801,11 @@ def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
         if linalg_fn_given(a, which):
             given += 1
     var shape = linalg_fn_shape(a, 0)
-    var src = a[LINALG_FN_IN0]
-    var whole = List[Float32]()
+    var blocks = List[Int]()
     if p == 0 and w == 0:
         if given != 4:
             raise Error("ValueError: When p and q are None, exactly four arrays should be in X, got " + String(given))
-        whole = _four_blocks(a, shape, p, w)
-        src = Int(whole.unsafe_ptr())
+        blocks = _four_blocks(a, shape, p, w)
     elif given != 1:
         raise Error("ValueError: mojolearn.linalg.cossin: p and q divide one matrix X; with the four blocks as X give neither")
     else:
@@ -835,13 +835,18 @@ def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
     var theta = List[Float32]()
     for k in range(items):  # driver-loop: over the stack's matrices
         var made = CosSin()
-        fx_cossin(a, src + k * m * m * 4, m, p, w, q[5] != 0, made)
-        answers[0].append(made.u1.copy())
-        answers[1].append(made.u2.copy())
-        answers[2].append(made.v1h.copy())
-        answers[3].append(made.v2h.copy())
+        var at: List[Int] = [a[LINALG_FN_IN0] + k * m * m * 4]
+        if len(blocks) > 0:
+            at = [blocks[4 * k], blocks[4 * k + 1], blocks[4 * k + 2], blocks[4 * k + 3]]
+        # (each answer moved out of `made` into its stack's list, not copied)
+        for which in range(4):  # small-loop(U1, U2, V1h, V2h)
+            answers[which].append(Planar(0, 0, False))
+        fx_cossin(a, at, m, p, w, q[5] != 0, made)
+        swap(answers[0][k], made.u1)
+        swap(answers[1][k], made.u2)
+        swap(answers[2][k], made.v1h)
+        swap(answers[3][k], made.v2h)
         theta.extend(made.theta.copy())
-    _ = len(whole)  # read through its address above
     var none = List[Planar]()
     if q[4] != 0:
         # separate: ((u1, u2), theta, (v1h, v2h)); a side that is not wanted is two empty matrices, as LAPACK's
@@ -864,6 +869,8 @@ def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
         var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
         results[].extend(nesting.fields())
         return
+    mf_host_ran[DEVICE](notes, "cossin", "the placing of the factors in the whole matrices u, cs and vh",
+                        "the factors come down as blocks; separate=True returns them as they are")
     if q[6] != 0:
         mx_field(a, String("u"), batch, m, m, _two_blocks(answers[0], answers[1], p, m))
     else:
@@ -975,7 +982,7 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
 # ---------------------------------------------------------------- banded eigenproblems
 
 
-def _eig_banded(a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: Bool) raises:
+def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: Bool, mut notes: MfNotes) raises:
     """eig_banded and eigvals_banded (array a_band): ints 0 lower, 1 eigvals_only, 2 check_finite, 3 select (0 'a', 1 'v', 2
     'i'), 4 select_range given; select_range lent at address 14 (int 15 its count, int 5 its exact flag). The band is laid
     out as the lower triangle of its matrix and solved by linalg.eigh's body, which reduces it to a tridiagonal one."""
@@ -1030,6 +1037,8 @@ def _eig_banded(a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: Bool) raises:
             fp.unsafe_store(t * cells + i * n + j, band.unsafe_load(at))
 
     host_parallelize(row, items * n, items * n * rows)
+    mf_host_ran[DEVICE](notes, name, "the layout of the band as the triangle of a full matrix",
+                        "the symmetric eigensolver's request is a full matrix in host memory")
     # linalg.eigh's request on the laid out stack: this call's own words
     var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
     for k in range(LINALG_FN_ADDRESSES):  # small-loop(the request's address words, once per call)
@@ -1228,15 +1237,15 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut n
         if operation == MX_FUNM and q[1] == 0:
             _estimates[DEVICE](a)
     elif operation == MX_FRECHET:
-        _frechet(a, q)
+        _frechet[DEVICE](a, q, notes)
     elif operation == MX_EXPM_COND:
-        _expm_cond(a, q)
+        _expm_cond[DEVICE](a, q, notes)
     elif operation == MX_SYLVESTER:
         _sylvester[DEVICE](a, notes)
     elif operation == MX_LYAPUNOV or operation == MX_DISCRETE_LYAPUNOV:
         _lyapunov[DEVICE](a, q, operation == MX_DISCRETE_LYAPUNOV, notes)
     elif operation == MX_CARE or operation == MX_DARE:
-        _riccati[DEVICE](a, q, operation == MX_DARE)
+        _riccati[DEVICE](a, q, operation == MX_DARE, notes)
     elif operation == MX_QZ or operation == MX_ORDQZ:
         _qz[DEVICE](a, q, operation == MX_ORDQZ)
     elif operation == MX_RSF2CSF:
@@ -1250,13 +1259,13 @@ def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut n
     elif operation == MX_ANGLES:
         _angles(a)
     elif operation == MX_COSSIN:
-        _cossin(a, q)
+        _cossin[DEVICE](a, q, notes)
     elif operation == MX_LDL:
         _ldl[DEVICE](a, q)
     elif operation == MX_SKETCH:
         _sketch[DEVICE](a, q)
     elif operation == MX_EIG_BANDED or operation == MX_EIGVALS_BANDED:
-        _eig_banded(a, q, f, operation == MX_EIGVALS_BANDED)
+        _eig_banded[DEVICE](a, q, f, operation == MX_EIGVALS_BANDED, notes)
     elif operation == MX_TOEPLITZ:
         _toeplitz[DEVICE](a, q)
     else:

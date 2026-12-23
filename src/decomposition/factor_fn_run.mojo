@@ -253,8 +253,9 @@ def _joined(mut kit: LinKit, x: Int, y: Int, y_cols: Int) raises -> Int:
     return kit.hstack2(x, y)
 
 
-def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
-    """The decomposition of the orthogonal m x m matrix at x with an upper left block of p x q."""
+def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
+    """The decomposition of an orthogonal m x m matrix with an upper left block of p x q: at holds the matrix's address, or
+    the addresses of its blocks X11, X12, X21 and X22, which are read in place."""
     var sizes = fx_sizes(m, p, q)
     var r = sizes[0]
     var n11 = sizes[1]
@@ -262,13 +263,26 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
     var kk = n11 + r
     var kit = _kit(a)
     try:
-        var whole = kit.borrow(x, m, m)
-        var top = _rows_of(kit, whole, 0, p)
-        var low = _rows_of(kit, whole, p, m)
-        var x11 = kit.take_cols(top, 0, q)
-        var x12 = kit.take_cols(top, q, m)
-        var x21 = kit.take_cols(low, 0, q)
-        var x22 = kit.take_cols(low, q, m)
+        var x11 = -1
+        var x12 = -1
+        var x21 = -1
+        var x22 = -1
+        if len(at) == 4:
+            x11 = kit.borrow(at[0], p, q)
+            x12 = kit.borrow(at[1], p, m - q)
+            x21 = kit.borrow(at[2], m - p, q)
+            x22 = kit.borrow(at[3], m - p, m - q)
+        else:
+            # (the two halves of the rows need no gather; on a GPU they go up once and the columns are taken there)
+            var top = kit.borrow(at[0], p, m)
+            var low = kit.borrow(at[0] + p * m * 4, m - p, m)
+            if kit.resident:
+                _ = kit.device(top)
+                _ = kit.device(low)
+            x11 = kit.take_cols(top, 0, q)
+            x12 = kit.take_cols(top, q, m)
+            x21 = kit.take_cols(low, 0, q)
+            x22 = kit.take_cols(low, q, m)
         var u1 = 0
         var cosine = 0
         var v1h = 0
