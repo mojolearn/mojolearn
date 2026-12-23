@@ -2,7 +2,7 @@ diff --git a/glm/impl/qn/qn_solvers.mojo b/glm/impl/qn/qn_solvers.mojo
 index 5cbeb7aac6..1483828e2b 100644
 --- a/glm/impl/qn/qn_solvers.mojo
 +++ b/glm/impl/qn/qn_solvers.mojo
-@@ -292,7 +292,7 @@ def min_lbfgs[HIST: Bool = False](
+@@ -308,7 +308,7 @@ def min_lbfgs[HIST: Bool = False](
          )
          comptime if HIST:
              # store_history (lane w530-t11): the verdict's own host values, no read-back

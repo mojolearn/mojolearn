@@ -954,11 +954,13 @@ def summarize(path, text):
                     continue
                 stmt = _LEN_OF.sub("0", fn.text[s])
                 if any(_named(stmt, n) for n in reach):
-                    # a loop left from its middle (a `while`, a `break`) that waits above this statement: every pass
-                    # but the one that is left there is waited for by the next (`wait, test, break, launch`)
+                    # a loop left from its middle (a `while True`, a `break` above this statement) that waits above
+                    # it: every pass but the one that is left there is waited for by the next (`wait, test, break,
+                    # launch`). A `while` with a condition is left at its top, after this statement ran (the
+                    # quasi-Newton solvers' last direction, lane w697e): its last pass is waited for by nothing
                     tops = [order.index(ls) for ls, le in fn.loops if at < ls < s <= le and (
-                        re.match(r"\s*while\b", lines[ls]) or any(re.match(r"\s*break\b", lines[k])
-                                                                  for k in range(ls, s)))]
+                        re.match(r"\s*while\s+True\b", lines[ls]) or any(re.match(r"\s*break\b", lines[k])
+                                                                         for k in range(ls, s)))]
                     handed.append((i, s + 1, tops))
             if handed:
                 candidates.append((fname, owner, maker, handed, events))
