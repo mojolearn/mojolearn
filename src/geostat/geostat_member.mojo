@@ -91,10 +91,10 @@ from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane
 from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 from geostat.run import (
     Words, ModelWords, FitRequest, EvalRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
-    LocalRequest, run_host,
+    LocalRequest, SystemRequest, run_host,
 )
 from geostat.fit import GEO_LOSS_SOFT_L1
-from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, NU_THREE_HALVES
+from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, NU_THREE_HALVES, model_indefinite
 from geostat.door_run import (
     GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL, geo_f32, geo_words, geo_list_head, geo_check_params,
     geo_fit_status_check, geo_sill, geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count,
@@ -105,8 +105,14 @@ from geostat.door_run import (
     geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows, geo_exec_check_spec_count,
     geo_exec_check_spec_size, geo_exec_needs_prep, geo_exec_check_closest, geo_exec_check_local_status,
     geo_factor_rhs, geo_exec_check_factor, geo_refuse_if, geo_check_simple, geo_eval_check_covariance,
-    geo_intrinsic_code, geo_vparams_check_unbounded_keys,
+    geo_intrinsic_code, geo_vparams_check_unbounded_keys, geo_exec_check_system,
 )
+# the linalg family's operations table (its LU solve inverts an indefinite model's system): asked for once per fitted
+# state, by such a model only
+from core.entry_table import EntryRef, entry_ref_word
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from x_decomp.descriptor_schema import XD_LU_GESV, XD_OPERATION_COUNT
+from x_decomp.seam_linalg import seam_xd_table
 from core.member_schema_text import schema_repr_text
 from geostat.geostat_schema import (
     GEO_VPARAMS_WORDS, GEO_VPARAMS_NONE, GEO_VPARAMS_DICT, GEO_VKEY_NUGGET, GEO_VKEY_RANGE, GEO_VKEY_PSILL,
@@ -815,6 +821,26 @@ def _krige_fit(slot: _Slot, call: _Call) raises:
     _krige_build(slot, call[].route, pos^, z^, n)
 
 
+def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: String) raises -> List[Float32]:
+    """The inverse ((n + m) x (n + m)) of an indefinite model's bordered kriging matrix: the matrix and the identity
+    (RUN_SYSTEM on the route), then the linalg family's LU solve of the one for the other on the same column. Once
+    per fitted state, at its first global execute."""
+    var w = slot[].n + slot[].m
+    var a = List[Float32](length=w * w, fill=Float32(0.0))
+    var x = List[Float32](length=w * w, fill=Float32(0.0))
+    var info = List[Float32](length=1, fill=Float32(0.0))
+    _run(route, SystemRequest(slot[].n, slot[].d, Int(slot[].pos.unsafe_ptr()), slot[].m,
+                              Int(slot[].fm.unsafe_ptr()), model.copy(), Int(a.unsafe_ptr()),
+                              Int(x.unsafe_ptr())).write())
+    var addresses: List[Int] = [Int(a.unsafe_ptr()), Int(x.unsafe_ptr()), Int(info.unsafe_ptr())]
+    var sizes: List[Int] = [w, w]
+    var table = EntryRef(seam_xd_table(), entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, XD_OPERATION_COUNT))
+    _ = entry_ref_call(table, XD_LU_GESV, addresses, sizes, List[Float64]())
+    _ = len(a)  # read through its address by the solve above
+    geo_exec_check_system(info[0], who)
+    return x^
+
+
 def _krige_execute(slot: _Slot, call: _Call) raises:
     """`execute(style, xpoints, ypoints[, zpoints], mask=None, backend='vectorized', n_closest_points=None |
     specified_drift_arrays=None)`: the door's `geo_krige_exec` (bindings/geostat_door.mojo:659-787) from the
@@ -911,7 +937,15 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
                                  Int(slot[].z.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, k, nt,
                                  Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
                                  Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write())
-        geo_exec_check_local_status(status, nt, who)
+        geo_exec_check_local_status(status, nt, who, model_indefinite(slot[].vkind))
+    elif model_indefinite(slot[].vkind):
+        if not slot[].has_factor:
+            slot[].lmat = _system_inverse(slot, route, model, who)
+            slot[].has_factor = True
+        _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()),
+                                   Int(slot[].z.unsafe_ptr()), 0, 0, model.copy(), slot[].exact, slot[].offset, nt,
+                                   Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
+                                   Int(sig.unsafe_ptr())).write())
     else:
         if not slot[].has_factor:
             # global kriging: the factor of the data covariance, computed once per fitted state and kept

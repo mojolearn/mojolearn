@@ -33,7 +33,12 @@ THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table
     data points in ascending order).
   * POSITIVE-DEFINITENESS. A local system whose Cholesky meets a pivot that is not > 0 stops there and reports the
     failing order in its status word (no ridge is added silently).
-  * VARIANCE CLAMP. A kriging variance below +0 (rounding) is returned as +0.
+  * A MODEL THAT IS NOT POSITIVE DEFINITE (lane w699e, 2026-12-22). 'hole-effect' is a covariance along a line only:
+    in the plane its data matrix can have a negative eigenvalue, and no Cholesky factor. Its kriging system is
+    PyKrige's, the bordered matrix [[C, F], [F^T, 0]] solved with row pivoting: a global system by its inverse (the
+    linalg family's LU solve of the identity, once per fitted state, as PyKrige inverts it), a local one by
+    core/lu_inverse.mojo per target. The choice is made once per request (`model_indefinite`).
+  * VARIANCE CLAMP. A kriging variance below +0 (rounding) is returned as +0 (positive-definite models only).
   * MODELS WITHOUT A COVARIANCE (lane w699d, 2026-12-22). PyKrige's 'linear' and 'power' semivariances g(h) = slope h
     and scale h^exponent grow without bound, so no C(h) = sill - g(h) exists. With an origin o and a constant c > 0,
         k(x, y) = ((g(|x - o|) + g(|y - o|)) - g(|x - y|)) + c
@@ -49,6 +54,7 @@ from std.memory import bitcast
 from checks.numerics import (
     ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt,
 )
+from core.lu_inverse import lu_solve
 from x_neighbors.items import knn_sq_item
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -686,6 +692,125 @@ def local_item(
         resid_item(a, ws, rb, w, m, ws, bb)
     krige_finish(ws, rb + m + 1, w, ws, rb, w, k, m, ws, bb, ws, lb, f0, c * m, sill, offset, ws, qb, mean, var_, c)
     status.unsafe_store(c, Int32(0))
+
+
+# ================================================================ items: the general system of an indefinite model
+# (lane w699e, 2026-12-22; module docstring "A MODEL THAT IS NOT POSITIVE DEFINITE")
+
+
+@always_inline
+def model_indefinite(kind: Int) -> Bool:
+    """Whether the model's covariance matrix can have a negative eigenvalue in the plane or in space: 'hole-effect'
+    (its spectrum is non-negative along a line only). Asked once per request, never per cell or target."""
+    return kind == MODEL_HOLE_EFFECT
+
+
+@always_inline
+def system_cell_item(t: Int, pos: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
+                     rng: Float32, nugget: Float32, dst: FP, ident: FP):
+    """Cell t = (i, j) of the bordered kriging matrix [[C, F], [F^T, 0]] of n + m rows (C the data covariance, F the
+    drift rows) into dst, and of the identity (the right-hand sides of its inverse) into ident."""
+    var w = n + m
+    var i = t // w
+    var j = t - i * w
+    ident.unsafe_store(t, Float32(1.0) if i == j else Float32(0.0))
+    if i < n and j < n:
+        if i == j:
+            dst.unsafe_store(t, gadd(psill, nugget))
+        else:
+            dst.unsafe_store(t, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
+    elif i < n:
+        dst.unsafe_store(t, fm.unsafe_load(i * m + (j - n)))
+    elif j < n:
+        dst.unsafe_store(t, fm.unsafe_load(j * m + (i - n)))
+    else:
+        dst.unsafe_store(t, Float32(0.0))
+
+
+@always_inline
+def system_rhs_item(t: Int, pos: FP, tg: FP, f0: FP, n: Int, nt: Int, d: Int, m: Int, exact: Int, kind: Int, nu: Int,
+                    psill: Float32, rng: Float32, nugget: Float32, dst: FP):
+    """Cell t = (i, c) of the (n + m) x nt right-hand sides [c0; f0] of the targets."""
+    var i = t // nt
+    var c = t - i * nt
+    if i < n:
+        dst.unsafe_store(t, cross_value(gsqrt(point_dist2(pos, i, tg, c, d)), exact, kind, nu, psill, rng, nugget))
+    else:
+        dst.unsafe_store(t, f0.unsafe_load(c * m + (i - n)))
+
+
+@always_inline
+def system_solve_item(t: Int, ainv: FP, b: FP, w: Int, nt: Int, dst: FP):
+    """Cell t = (i, c) of X = A^-1 B (w x nt): the tree dot of row i of the inverse and column c of B."""
+    var i = t // nt
+    var c = t - i * nt
+    dst.unsafe_store(t, tree_dot(ainv, i * w, 1, b, c, nt, w))
+
+
+@always_inline
+def system_finish(x: FP, xo: Int, b: FP, bo: Int, s: Int, z: FP, zo: Int, n: Int, w: Int, sill: Float32,
+                  offset: Float32, mean: FP, var_: FP, t: Int):
+    """The estimate and kriging variance of one target from its solution x = [weights; multipliers] and right-hand
+    side b (w = n + m entries each, stride s) and the n values z:
+        mean = offset + weights . z
+        var  = sill - x . b
+    PyKrige's sums. The variance is returned as it is: an indefinite model can give a negative one, which is not
+    rounding."""
+    mean.unsafe_store(t, gadd(offset, tree_dot(x, xo, s, z, zo, 1, n)))
+    var_.unsafe_store(t, gsub(sill, tree_dot(x, xo, s, b, bo, s, w)))
+
+
+@always_inline
+def local_general_words(k: Int, m: Int) -> Int:
+    """The workspace words of one local target of an indefinite model: the bordered matrix (w w, w = k + m), its
+    right-hand side (w), the solution (w) and the k neighbours' values."""
+    var w = k + m
+    return w * w + 2 * w + k
+
+
+@always_inline
+def local_general_item(
+    c: Int, tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
+    rng: Float32, nugget: Float32, exact: Int, offset: Float32, k: Int, tcount: Int, dist: FP, idx: IP, ws: FP,
+    mean: FP, var_: FP, status: IP,
+):
+    """`local_item` for an indefinite model: the k nearest data points' bordered system solved by LU with partial
+    pivoting (core/lu_inverse.mojo `lu_solve`; the matrix is symmetric, so its column-major order is this one).
+    idx holds the tcount k neighbours, then k + m pivots per target. status[c] is 0, or the step of a zero pivot."""
+    knn_sq_item(c, tg, pos, dist, idx, tcount, n, d, k, 0)
+    var w = k + m
+    var ab = c * local_general_words(k, m)
+    var bb = ab + w * w
+    var xb = bb + w
+    var zb = xb + w
+    var sill = gadd(psill, nugget)
+    for a in range(k):
+        var ia = Int(idx.unsafe_load(c * k + a))
+        for b in range(k):
+            if a == b:
+                ws.unsafe_store(ab + a * w + b, sill)
+            else:
+                var ib = Int(idx.unsafe_load(c * k + b))
+                ws.unsafe_store(ab + a * w + b, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
+        for col in range(m):
+            var f = fm.unsafe_load(ia * m + col)
+            ws.unsafe_store(ab + a * w + k + col, f)
+            ws.unsafe_store(ab + (k + col) * w + a, f)
+        ws.unsafe_store(bb + a, cross_value(gsqrt(point_dist2(pos, ia, tg, c, d)), exact, kind, nu, psill, rng, nugget))
+        ws.unsafe_store(zb + a, zr.unsafe_load(ia))
+    for row in range(m):
+        for col in range(m):
+            ws.unsafe_store(ab + (k + row) * w + k + col, Float32(0.0))
+        ws.unsafe_store(bb + k + row, f0.unsafe_load(c * m + row))
+    for a in range(w):
+        ws.unsafe_store(xb + a, ws.unsafe_load(bb + a))
+    var info = lu_solve(ws, ab, ws, xb, w, idx, tcount * k + c * w, 1)
+    status.unsafe_store(c, info)
+    if info != Int32(0):
+        mean.unsafe_store(c, Float32(0.0))
+        var_.unsafe_store(c, Float32(0.0))
+        return
+    system_finish(ws, xb, ws, bb, 1, ws, zb, k, w, sill, offset, mean, var_, c)
 
 
 # ================================================================ items: bins, model evaluation, the kriging fit's

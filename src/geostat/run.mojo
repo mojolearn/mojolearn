@@ -27,6 +27,8 @@ from geostat.items import (
     FP, IP, LP, VG_STATS, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
+    model_indefinite, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
+    local_general_item, gadd,
 )
 from geostat.fit import fit_item, fit_words
 
@@ -40,6 +42,7 @@ comptime RUN_EVAL = 7
 comptime RUN_FIT = 8
 comptime RUN_EXPFIT = 9
 comptime RUN_PREP = 10
+comptime RUN_SYSTEM = 11
 
 #: targets per host task of a prediction (each task solves its own block of right-hand sides)
 comptime GEO_HOST_BLOCK = 64
@@ -272,9 +275,50 @@ struct FactorRequest(Copyable, Movable):
 
 
 @fieldwise_init
+struct SystemRequest(Copyable, Movable):
+    """The global kriging system of an indefinite model (geostat/items.mojo `model_indefinite`): the bordered matrix
+    of w = n + m rows into `a` and the identity into `ident` (w x w each), the two operands of the inverse the
+    member asks the linalg family for. fm is the n x m drift rows (not read when m = 0)."""
+    var n: Int
+    var d: Int
+    var pos: Int
+    var m: Int
+    var fm: Int
+    var model: ModelWords
+    var a: Int
+    var ident: Int
+
+    def write(self) -> Words:
+        var w = Words(RUN_SYSTEM)
+        w.put(self.n)
+        w.put(self.d)
+        w.put(self.pos)
+        w.put(self.m)
+        w.put(self.fm)
+        self.model.write(w)
+        w.put(self.a)
+        w.put(self.ident)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> SystemRequest:
+        var n = r.int()
+        var d = r.int()
+        var pos = r.int()
+        var m = r.int()
+        var fm = r.int()
+        var model = ModelWords.read(r)
+        var a = r.int()
+        var ident = r.int()
+        return SystemRequest(n, d, pos, m, fm, model^, a, ident)
+
+
+@fieldwise_init
 struct PredictRequest(Copyable, Movable):
     """Global kriging at nt targets (nt x d) with drift rows f0 (nt x m), from a FactorRequest's outputs; out mean
-    and var (nt). `offset` is added to every estimate (simple kriging's known mean; 0 otherwise)."""
+    and var (nt). `offset` is added to every estimate (simple kriging's known mean; 0 otherwise). For an indefinite
+    model `l` is the inverse of the SystemRequest's matrix ((n + m) x (n + m)), `gr` the n data values, and beta and
+    la are not read."""
     var n: Int
     var d: Int
     var pos: Int
@@ -759,7 +803,82 @@ def factor_host(q: FactorRequest) raises:
     _ = len(gram)
 
 
+def system_host(q: SystemRequest) raises:
+    var n = q.n
+    var d = q.d
+    var m = q.m
+    var w = n + m
+    var kind = q.model.kind
+    var nu = q.model.nu
+    var psill = q.model.psill
+    var rng = q.model.rng
+    var nugget = q.model.nugget
+    var p_pos = fp(q.pos)
+    var p_fm = fp(q.fm)
+    var p_a = fp(q.a)
+    var p_e = fp(q.ident)
+
+    def _cell(t: Int) {imm p_pos, imm p_fm, imm n, imm d, imm m, imm kind, imm nu, imm psill, imm rng, imm nugget,
+                       imm p_a, imm p_e}:
+        system_cell_item(t, p_pos, p_fm, n, d, m, kind, nu, psill, rng, nugget, p_a, p_e)
+
+    _items(_cell, w * w, w * w * (d + 8))
+
+
+def predict_general_host(q: PredictRequest) raises:
+    """`predict_host` for an indefinite model: the right-hand sides, their products with the kept inverse and the
+    sums, one block of targets per task."""
+    var n = q.n
+    var d = q.d
+    var m = q.m
+    var w = n + m
+    var nt = q.nt
+    var kind = q.model.kind
+    var nu = q.model.nu
+    var psill = q.model.psill
+    var rng = q.model.rng
+    var nugget = q.model.nugget
+    var sill = gadd(psill, nugget)
+    var exact = q.exact
+    var offset = q.offset
+    var p_pos = fp(q.pos)
+    var p_inv = fp(q.l)
+    var p_z = fp(q.gr)
+    var tg_addr = q.tg
+    var f0_addr = q.f0
+    var mean_addr = q.mean
+    var var_addr = q.var_
+    var blocks = (nt + GEO_HOST_BLOCK - 1) // GEO_HOST_BLOCK
+
+    def _block(bk: Int) {imm n, imm d, imm m, imm w, imm nt, imm kind, imm nu, imm psill, imm rng, imm nugget,
+                         imm sill, imm exact, imm offset, imm p_pos, imm p_inv, imm p_z, imm tg_addr, imm f0_addr,
+                         imm mean_addr, imm var_addr}:
+        var t0 = bk * GEO_HOST_BLOCK
+        var tc = min(GEO_HOST_BLOCK, nt - t0)
+        var p_tg = fp(tg_addr + t0 * d * 4)
+        var p_f0 = fp(f0_addr + t0 * m * 4)
+        var p_mean = fp(mean_addr + t0 * 4)
+        var p_var = fp(var_addr + t0 * 4)
+        var rhs = List[Float32](length=w * tc, fill=Float32(0.0))
+        var sol = List[Float32](length=w * tc, fill=Float32(0.0))
+        var p_b = fp(Int(rhs.unsafe_ptr()))
+        var p_x = fp(Int(sol.unsafe_ptr()))
+        for t in range(w * tc):
+            system_rhs_item(t, p_pos, p_tg, p_f0, n, tc, d, m, exact, kind, nu, psill, rng, nugget, p_b)
+        for t in range(w * tc):
+            system_solve_item(t, p_inv, p_b, w, tc, p_x)
+        for c in range(tc):
+            system_finish(p_x, c, p_b, c, tc, p_z, 0, n, w, sill, offset, p_mean, p_var, c)
+        _ = len(rhs)
+        _ = len(sol)
+
+    host_parallelize(_block, blocks)
+
+
 def predict_host(q: PredictRequest) raises:
+    if model_indefinite(q.model.kind):
+        predict_general_host(q)
+        return
     var n = q.n
     var d = q.d
     var m = q.m
@@ -811,7 +930,61 @@ def predict_host(q: PredictRequest) raises:
     _ = len(lfac)
 
 
+def local_general_host(q: LocalRequest) raises:
+    """`local_host` for an indefinite model (`local_general_item`), one block of targets per task."""
+    var n = q.n
+    var d = q.d
+    var m = q.m
+    var k = q.k
+    var nt = q.nt
+    var kind = q.model.kind
+    var nu = q.model.nu
+    var psill = q.model.psill
+    var rng = q.model.rng
+    var nugget = q.model.nugget
+    var exact = q.exact
+    var offset = q.offset
+    var p_pos = fp(q.pos)
+    var p_fm = fp(q.fm)
+    var p_zr = fp(q.zr)
+    var tg_addr = q.tg
+    var f0_addr = q.f0
+    var mean_addr = q.mean
+    var var_addr = q.var_
+    var st_addr = q.status
+    var words = local_general_words(k, m)
+    var blocks = (nt + GEO_HOST_BLOCK - 1) // GEO_HOST_BLOCK
+
+    def _block(bk: Int) {imm n, imm d, imm m, imm k, imm nt, imm kind, imm nu, imm psill, imm rng, imm nugget,
+                         imm exact, imm offset, imm p_pos, imm p_fm, imm p_zr, imm tg_addr, imm f0_addr,
+                         imm mean_addr, imm var_addr, imm st_addr, imm words}:
+        var t0 = bk * GEO_HOST_BLOCK
+        var tc = min(GEO_HOST_BLOCK, nt - t0)
+        var ws = List[Float32](length=tc * words, fill=Float32(0.0))
+        var dist = List[Float32](length=tc * k, fill=Float32(0.0))
+        var idx = List[Int32](length=tc * (2 * k + m), fill=Int32(0))  # the neighbours, then the pivots
+        var p_ws = fp(Int(ws.unsafe_ptr()))
+        var p_dist = fp(Int(dist.unsafe_ptr()))
+        var p_idx = ip(Int(idx.unsafe_ptr()))
+        var p_tg = fp(tg_addr + t0 * d * 4)
+        var p_f0 = fp(f0_addr + t0 * m * 4)
+        var p_mean = fp(mean_addr + t0 * 4)
+        var p_var = fp(var_addr + t0 * 4)
+        var p_st = ip(st_addr + t0 * 4)
+        for c in range(tc):
+            local_general_item(c, p_tg, p_f0, p_pos, p_zr, p_fm, n, d, m, kind, nu, psill, rng, nugget, exact,
+                               offset, k, tc, p_dist, p_idx, p_ws, p_mean, p_var, p_st)
+        _ = len(ws)
+        _ = len(dist)
+        _ = len(idx)
+
+    host_parallelize(_block, blocks)
+
+
 def local_host(q: LocalRequest) raises:
+    if model_indefinite(q.model.kind):
+        local_general_host(q)
+        return
     var n = q.n
     var d = q.d
     var m = q.m
@@ -1011,5 +1184,7 @@ def run_host(address: Int, count: Int) raises:
         expfit_host(ExpFitRequest.read(reader))
     elif op == RUN_PREP:
         prep_host(PrepRequest.read(reader))
+    elif op == RUN_SYSTEM:
+        system_host(SystemRequest.read(reader))
     else:
         raise Error("RuntimeError: unknown geostat request " + String(op))

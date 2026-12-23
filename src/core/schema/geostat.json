@@ -160,7 +160,7 @@
            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -319,7 +319,7 @@
            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -475,7 +475,7 @@
            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -666,7 +666,7 @@
            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a covariance along one dimension only: in the plane or in space the kriging system is still solved, and a kriging variance can come out negative."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",

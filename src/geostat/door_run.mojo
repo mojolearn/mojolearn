@@ -596,10 +596,13 @@ def geo_exec_check_closest(k: Int, m: Int, n: Int, who: String) raises:
                   + " and the number of data points (" + String(n) + ")")
 
 
-def geo_exec_check_local_status(status: List[Int32], nt: Int, who: String) raises:
-    """The status words of the targets' local systems."""
+def geo_exec_check_local_status(status: List[Int32], nt: Int, who: String, indefinite: Bool = False) raises:
+    """The status words of the targets' local systems (indefinite: the bordered systems of `model_indefinite`)."""
     for t in range(nt):
         if status[t] != 0:
+            if indefinite:
+                raise Error("ValueError: " + who + ": the local system of point " + String(t) + " is singular "
+                            + "(coincident data points need a nugget)")
             raise Error("ValueError: " + who + ": the local system of point " + String(t) + " is not positive "
                         + "definite (coincident data points need a nugget, or the drift terms are dependent "
                         + "among its neighbours)")
@@ -616,6 +619,12 @@ def geo_factor_rhs(dst: Int, fm: Int, z: Int, n: Int, m: Int):
         for a in range(m):
             grp.unsafe_store(i * w1 + a, fp_.unsafe_load(i * max(m, 1) + a))
         grp.unsafe_store(i * w1 + m, zp.unsafe_load(i))
+
+
+def geo_exec_check_system(info: Float32, who: String) raises:
+    """The LU solve's word for an indefinite model's bordered system: 0, or the step of its first zero pivot."""
+    geo_refuse_if(info != Float32(0.0), who, "the kriging system is singular: coincident data points need a nugget, "
+                  + "or the drift terms are linearly dependent at the data points")
 
 
 def geo_exec_check_factor(info: Int64, who: String) raises:
