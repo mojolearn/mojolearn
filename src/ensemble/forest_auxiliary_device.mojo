@@ -172,12 +172,13 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     ctx.synchronize()
     if hbad.unsafe_ptr().unsafe_load(0) != 0:
         raise Error("forest decision_path requires valid finite trees and input")
-    var counts = ctx.enqueue_create_buffer[DType.int32](rows + 1)
+    # rows + 1 counts, then the scan's segment totals (one buffer, named past the drain below)
+    var counts = ctx.enqueue_create_buffer[DType.int32](rows + 1 + scan_total_blocks(rows))
     var dstarts = ctx.enqueue_create_buffer[DType.int64](rows + 1)
-    var bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(rows) if phase == FOREST_PATH_STARTS else 1)
     if phase == FOREST_PATH_STARTS:
         ctx.enqueue_function[_path_count_kernel](did.unsafe_ptr(), dparent.unsafe_ptr(), doff.unsafe_ptr(),
             counts.unsafe_ptr(), Int32(rows), Int32(trees), grid_dim=blocks, block_dim=128)
+        var bsum = counts.create_sub_buffer[DType.int32](rows + 1, scan_total_blocks(rows))
         device_exclusive_scan_total(ctx, counts, rows, bsum)
         ctx.enqueue_function[_path_widen_kernel](counts.unsafe_ptr(), dstarts.unsafe_ptr(), Int32(rows + 1),
             grid_dim=(rows + 128) // 128, block_dim=128)
@@ -207,7 +208,6 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     _ = did^
     _ = bad^
     _ = counts^
-    _ = bsum^
     _ = dstarts^
 
 
