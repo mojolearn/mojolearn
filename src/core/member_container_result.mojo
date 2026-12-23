@@ -159,10 +159,13 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     if a.container == SCHEMA_CONTAINER_NAMED:
         # lane thin4-core (D1 e): a LIST read's items as one mapping, read item by item (no whole read)
         # lane w734: a key holding "{}" ("split{}_test_score") names every item the other keys do not, numbered from 0
-        # (GraphicalLassoCV.cv_results_, whose split count the fit decides); the items are counted only for such a list
+        # (GraphicalLassoCV.cv_results_, whose split count the fit decides). Only a list the state counts may hold one
+        # (tools/ops/gen_member_schema.py `check_attribute`): no key of a fixed list is searched, and only such a list's
+        # items are counted
+        var counted = a.list_count == 0
         var j = 0
         for k in range(len(a.item_keys)):  # small-loop(the mapping's keys: a handful)
-            if "{}" in a.item_keys[k]:
+            if counted and "{}" in a.item_keys[k]:
                 var named = schema_attribute_items(plan, record, state, e, which) - (len(a.item_keys) - 1)
                 for r in range(named):  # small-loop(the fit's splits)
                     out.append(_list_item_bytes(plan, record, state, e, which, j,

@@ -56,6 +56,7 @@ from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
+from core.float_text import schema_float_e  # lane w734a: the graphical lasso's '%.3e'
 from core.numeric_profile_table import np_speed_text
 from core.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
 from core.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
@@ -350,7 +351,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))
-                + " iteration: dual gap: " + schema_float_g(b))
+                + " iteration: dual gap: " + schema_float_e(b, 3))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
