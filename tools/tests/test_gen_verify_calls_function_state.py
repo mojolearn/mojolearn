@@ -80,3 +80,22 @@ def test_a_load_call_is_refused_out_of_form():
     got = _problems([{"load": "{verify_dir}/f.onnx", "class": "RandomForestClassifier", "method": "predict",
                       "as": "$m"}, {"method": "relu", "digest": True}])
     assert any("a load call is" in p for p in got)
+
+
+def test_a_refused_call_states_its_words_and_answers_nothing():
+    # lane w703e: {"refusal": "<words>"} on a call the lane goes on after (core VerifyCall.refusal)
+    assert _problems([{"method": "relu", "refusal": "ValueError: no"}, {"method": "relu", "digest": True}]) == []
+    for more in ({"digest": True}, {"tamper": True}, {"as": "$a"}, {"refusal": ""}, {"refusal": True}):
+        got = _problems([dict({"method": "relu", "refusal": "ValueError: no"}, **more),
+                         {"method": "relu", "digest": True}])
+        assert any("refusal is the words" in p for p in got), more
+
+
+def test_a_refused_call_is_written_as_its_words():
+    spec = importlib.util.spec_from_file_location("gen_verify_table", ROOT / "tools" / "ops" / "gen_verify_table.py")
+    table = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(table)
+    lines, digest, _named = table.calls_lines([{"method": "relu", "refusal": "ValueError: no"},
+                                               {"method": "relu", "digest": True}], None, "lane", 0)
+    assert '    call_0.refusal = String("ValueError: no")' in lines and digest == 1
+    assert not any(line.startswith("    call_1.refusal") for line in lines)

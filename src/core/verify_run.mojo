@@ -1934,7 +1934,7 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
         var kept_bufs = List[List[List[UInt8]]]()  # W3: every call's arrays, alive until the lane's calls end
         var fields = List[ResultArray]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
-            var done = _run_lane_call(lane, c, handle, held, outs, fields, tampered)
+            var done = _lane_call(lane, c, handle, held, outs, fields, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
             var call_bufs = List[List[UInt8]]()
@@ -2118,6 +2118,33 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     _picks_or_free(lane, c, done, outs)
     return done^
+
+
+def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
+               mut fields: List[ResultArray], mut tampered: Bool, digested: Bool = False) raises -> _CallDone:
+    """Call `c` of the lane (`_run_lane_call`), or, for THE REFUSED CALL (lane w703e: VerifyCall.refusal), its refusal
+    judged: refused in words that hold the stated text (read as a caller reads them, the C entry's last error), it
+    answers nothing (product 0) and the lane goes on; else the lane is refused, saying what happened. Never tampered.
+    One byte_length() per call of every other lane."""
+    if lane.calls[c].refusal.byte_length() == 0:
+        return _run_lane_call(lane, c, handle, held, outs, fields, tampered, digested)
+    var words = String("")
+    var whole = True
+    var before = len(outs)
+    try:
+        var done = _run_lane_call(lane, c, handle, held, outs, fields, whole)
+        _free_held(done.made)
+    except error:
+        words = String(error)
+    if words.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
+            + lane.calls[c].refusal + ")")
+    if words.find(lane.calls[c].refusal) < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was refused in other words than '"
+            + lane.calls[c].refusal + "': " + words)
+    outs.resize(before, 0)
+    outs.append(0)
+    return _CallDone(List[Int](), List[ResultArray](), lane.calls[c].method.copy())
 
 
 def _keep_result(vc: VerifyCall, product: Int, done: _CallDone, mut fields: List[ResultArray]):
@@ -2451,7 +2478,7 @@ def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, he
     that has one, else alone (`_run_lane_call`)."""
     if digested and len(lane.peer) > 0:
         return _run_with_peer(lane, c, handle, held, outs, fields, tampered)
-    return _run_lane_call(lane, c, handle, held, outs, fields, tampered, digested)
+    return _lane_call(lane, c, handle, held, outs, fields, tampered, digested)
 
 
 # ---- THE ANSWER (2026-12-14; docs/plans/VERIFY_THROUGH_THE_PUBLIC_FUNCTIONS.md "Expected values in the same fit")
@@ -4744,7 +4771,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
                 var t = call_tampered
                 if marked >= 0:
                     t = c != marked  # lane w520-v1: only the marked call takes the tamper (True: no bump here)
-                var done = _run_lane_call(lane, c, 0, held, outs, fields, t)
+                var done = _lane_call(lane, c, 0, held, outs, fields, t)
                 if marked < 0:
                     call_tampered = t
                 elif c == marked:

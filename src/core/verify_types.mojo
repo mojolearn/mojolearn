@@ -360,6 +360,13 @@ struct VerifyCall(Copyable, Movable):
     # call's "load" and "class". Empty for every other call (one byte_length() per call).
     var load_path: String
     var load_as: String
+    # lane w703e (2026-12-22): THE REFUSED CALL. Non-empty: this call must be refused in words that hold this text, and
+    # the lane goes on: its later calls read the states as the refusal left them (a fit refused for its validation_data
+    # leaves the model's parameters, so the next predict answers as before it). Not refused, or refused in other
+    # words: the lane is refused, saying so. It makes no product, takes no tamper and is never digested (core/verify_run.mojo
+    # `_lane_call`). A lane whose LAST word is the refusal is `VerifyLane.expect_refusal`'s. Written by the generator from
+    # a call's "refusal". Empty for every other call (one byte_length() per call).
+    var refusal: String
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -392,6 +399,7 @@ struct VerifyCall(Copyable, Movable):
         self.saved_of = List[Int]()
         self.load_path = String("")  # lane onnx-ext: "" not a load call (every call before)
         self.load_as = String("")
+        self.refusal = String("")  # lane w703e: "" a call that is served (every call before)
 
 
 struct VerifyLane(Copyable, Movable):
