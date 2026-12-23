@@ -26,7 +26,7 @@ THE FORMAT "mojolearn-meta-1". Every number is an int64 word, little-endian (a f
 int64 byte count, the bytes, then zero bytes up to the next multiple of 8; every item starts at a multiple of 8 from the
 file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words / TEXTs.
 
-  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 5 (no other is read) | int64 the file's byte length
+  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 6 (no other is read) | int64 the file's byte length
            | NAMED (depth 0)
   NAMED    a state made by name, its settings and (the top) its fit:
            TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings, META_MARK_HELD a state no fit made:

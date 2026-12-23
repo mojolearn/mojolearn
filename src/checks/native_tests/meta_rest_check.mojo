@@ -132,7 +132,7 @@ def test_archive_version() raises:
     try:
         var entry = member_state_find(bag)
         var bytes = meta_settings_save(entry[].plan, entry[].record, entry[].state)
-        require(_word_at(bytes, 16) == 5, "the file's version word is 5, got " + String(_word_at(bytes, 16)))
+        require(_word_at(bytes, 16) == 6, "the file's version word is 6, got " + String(_word_at(bytes, 16)))
         var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)
         var record = MemberSchemaRecord()
@@ -141,10 +141,10 @@ def test_archive_version() raises:
         require(member_host_class(member_state_find(loaded)[].record) == "BaggingRegressor",
                 "the file loads its class")
         _free(loaded)
-        var older = _refused_version(bytes, 4)
-        require(older.find("version 4") >= 0, "a version 4 file is refused in words, got: " + older)
-        var newer = _refused_version(bytes, 6)
-        require(newer.find("version 6") >= 0, "a version 6 file is refused in words, got: " + newer)
+        var older = _refused_version(bytes, 5)
+        require(older.find("version 5") >= 0, "a version 5 file is refused in words, got: " + older)
+        var newer = _refused_version(bytes, 7)
+        require(newer.find("version 7") >= 0, "a version 7 file is refused in words, got: " + newer)
     finally:
         _free(bag)
 
