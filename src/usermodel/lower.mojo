@@ -32,7 +32,8 @@ from checks.numerics import _nd_div
 from usermodel.arith import int_word, word_int
 from usermodel.words import (
     UM_MAGIC, UM_VERSION, UM_MAX_INPUTS, UH_MAGIC, UH_VERSION, UH_NINST, UH_SLOTS, UH_D, UH_NIN, UH_IN_SIZE,
-    UH_IN_SLOT, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UH_OUT_ROWS, UH_OUT_COLS, UH_WORDS, UI_WORDS, UO_ADD,
+    UH_IN_SLOT, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UH_OUT_ROWS, UH_OUT_COLS, UH_WORDS, UI_WORDS, UI_OP,
+    UI_DST, UI_A, UI_B, um_is_binary, UO_ADD,
     UO_SUB, UO_MUL, UO_DIV, UO_POW, UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH,
     UO_SOFTPLUS, UO_ABS, UO_SIN, UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL,
 )
@@ -520,6 +521,53 @@ def um_lower_file(path: String) raises -> List[Float32]:
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
     return um_lower_record(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'")
+
+
+def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:
+    """The plan with its FIRST input bound to `values` (lane w730: scipy.optimize.curve_fit's f(xdata, *params), whose
+    data is the first input and whose unknowns are the others): the input's words become constants, so an evaluation
+    loads and differentiates the remaining inputs only. The first input is the first value the lowering allocated
+    (scratch words 0 .. size - 1: `um_lower_record`), so every reference inside it becomes a constant reference and
+    every later scratch reference moves down by its size. Once per call: one copy of the plan and of the values."""
+    var n_in = um_plan_header(plan, UH_NIN)
+    if n_in < 2:
+        raise Error("ValueError: " + what + ": the program has one input; it needs the data as its first input and the "
+                    + "parameters as the others")
+    var size = um_plan_header(plan, UH_IN_SIZE)
+    if len(values) != size:
+        raise Error("ValueError: " + what + ": the program's first input holds " + String(size) + " values, the data "
+                    + String(len(values)))
+    var n_const = um_plan_header(plan, UH_NCONST)
+    var n_inst = um_plan_header(plan, UH_NINST)
+    var at = um_plan_header(plan, UH_INST)
+    var bound = plan.copy()
+    for s in range(n_inst):  # the program's instructions (lowering, once per call)
+        var w = at + s * UI_WORDS
+        bound[w + UI_DST] = int_word(word_int(plan[w + UI_DST]) - size)  # an instruction never writes an input
+        bound[w + UI_A] = int_word(_bound_ref(word_int(plan[w + UI_A]), size, n_const))
+        if um_is_binary(word_int(plan[w + UI_OP])) or word_int(plan[w + UI_OP]) == UO_MATMUL:
+            bound[w + UI_B] = int_word(_bound_ref(word_int(plan[w + UI_B]), size, n_const))
+    bound[UH_SLOTS] = int_word(max(um_plan_header(plan, UH_SLOTS) - size, 1))
+    bound[UH_D] = int_word(um_plan_header(plan, UH_D) - size)
+    bound[UH_NIN] = int_word(n_in - 1)
+    for k in range(n_in - 1):  # the inputs that stay (at most three)
+        bound[UH_IN_SIZE + k] = plan[UH_IN_SIZE + k + 1]
+        bound[UH_IN_SLOT + k] = int_word(um_plan_header(plan, UH_IN_SLOT + k + 1) - size)
+    bound[UH_OUT] = int_word(_bound_ref(um_plan_header(plan, UH_OUT), size, n_const))
+    bound[UH_NCONST] = int_word(n_const + size)
+    for e in range(size):  # admission: the data's words, once per call
+        bound.append(values[e])
+    return bound^
+
+
+def _bound_ref(r: Int, size: Int, n_const: Int) -> Int:
+    """Reference r of a plan after its first `size` scratch words became the constants n_const .. n_const + size - 1
+    (a value's reference is always its first word: usermodel/words.mojo)."""
+    if r < 0:
+        return r
+    if r < size:
+        return -(n_const + r + 1)
+    return r - size
 
 
 def um_plan_header(plan: List[Float32], w: Int) -> Int:
