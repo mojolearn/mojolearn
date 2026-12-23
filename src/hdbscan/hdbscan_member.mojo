@@ -90,10 +90,7 @@ from hdbscan.hdbscan_admit import (
 )
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
 # lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
-from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_search_drop, neighbor_tree_build,
-    neighbor_tree_knn,
-)
+from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_tree_knn_once
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
 from hdbscan.hdbscan_fit_api import (
@@ -1023,15 +1020,11 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
-    var search = NeighborSearch()
-    search.algorithm = kind
-    search.leaf_size = leaf if leaf >= 1 else 40
-    neighbor_tree_build(search, "HDBSCAN", kind, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var ids = List[Int32](length=n * k, fill=Int32(0))
-    neighbor_tree_knn(search, "HDBSCAN", call[].x.data, n, k, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
-    neighbor_search_drop(search)
-    _ = len(ids)  # written through its address above
+    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
+                           call[].x.data, n, k, False, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
+    _ = len(ids) + len(distances)  # written through their addresses above
     plan.storage[0].give_knn(distances^, k)
 
 

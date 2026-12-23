@@ -1,12 +1,12 @@
 diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
 --- a/dbscan/density_member.mojo
 +++ b/dbscan/density_member.mojo
-@@ -606,7 +606,7 @@
+@@ -604,7 +604,7 @@
      var starts = List[Int32]()
-     var ids = List[Int64]()
+     var cols = List[Int32]()
      var dist = List[Float32]()
--    var edges = neighbor_tree_radius(slot[].tree, _EST, searched, rows, slot[].eps, False, starts, ids, dist)
-+    var edges = neighbor_tree_radius(slot[].tree, _EST, searched, rows, slot[].eps * 2.0, False, starts, ids, dist)  # SABOTAGE w749b-dbscan-tree-eps-doubled: the tree route's neighbourhoods are those of 2 eps
+-    var edges = neighbor_tree_radius[DType.int32](slot[].tree, _EST, searched, rows, slot[].eps, False, False, starts, cols,
++    var edges = neighbor_tree_radius[DType.int32](slot[].tree, _EST, searched, rows, slot[].eps * 2.0, False, False, starts, cols,  # SABOTAGE w749b-dbscan-tree-eps-doubled: the tree route's neighbourhoods are those of 2 eps
+                                                   dist)
      neighbor_search_drop(slot[].tree)
-     var cols = List[Int32](length=max(edges, 1), fill=Int32(0))
-     if admitted_cast_elements(Int(ids.unsafe_ptr()), 3, Int(cols.unsafe_ptr()), 2, edges) != 0:
+     var n_iter = _driver(call).fit_given(DBSCANGivenRequest(Int(starts.unsafe_ptr()), Int(cols.unsafe_ptr()),

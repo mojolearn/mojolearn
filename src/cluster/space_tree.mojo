@@ -547,13 +547,15 @@ def tree_rows_refusal() raises:
     raise Error("ValueError: more than 2147483647 rows lie within r of the queries: query fewer rows at a time")
 
 
-def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
-                      want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
-                      mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+def space_tree_radius[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
+                                  want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
+                                  mut starts: List[Int32], mut ids: List[Scalar[IDS]],
+                                  mut dist: List[Float32]) raises -> Int:
     """The rows within r of each of nq >= 1 queries (`r` one radius, or one a query: `mode` TREE_R_ONE /
     TREE_R_EACH). Without `want_rows`: `counts`, the nq row counts. With it the answer compressed by rows: `starts`
     (nq + 1), `ids` the row numbers query after query, ascending, or with `by_distance` by (distance, row number), and
-    with `want_distance` `dist` beside them. ONE walk a query (`_radius_host`): each task's runs, then the running sum
+    with `want_distance` `dist` beside them; IDS the word of the row numbers (int64, the tree's own answer; int32,
+    DBSCAN's: audit w761). ONE walk a query (`_radius_host`): each task's runs, then the running sum
     of the counts and the runs' words copied to their places; the same sorted runs the device column's count pass,
     scan and fill pass write (one body). On the host's cores; answers TREE_RAN_HOST."""
     var tasks = max(host_predict_task_count_work(nq, _radius_work(t, scan, nq)), 1)
@@ -582,7 +584,7 @@ def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Li
         if total > 2147483647:
             tree_rows_refusal()
         starts[i + 1] = Int32(total)
-    ids = List[Int64](length=max(total, 1), fill=Int64(0))
+    ids = List[Scalar[IDS]](length=max(total, 1), fill=Scalar[IDS](0))
     dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
 
     def _unpack(c: Int) {imm found, imm starts, mut ids, mut dist, imm nq, imm chunk, imm want_distance,
@@ -592,8 +594,9 @@ def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Li
         var count = Int(starts[min((c + 1) * chunk, nq)]) - base
         ref run = found[c]
         for e in range(count):  # native data loop (this task's rows of the answer)
-            ids[base + e] = tree_hit_row(run[e], by_distance)
-            if want_distance:
+            ids[base + e] = tree_hit_row(run[e], by_distance).cast[IDS]()
+        if want_distance:
+            for e in range(count):  # native data loop (the same rows' distances)
                 dist[base + e] = tree_hit_distance(run[e], by_distance)
 
     host_parallelize(_unpack, tasks)
@@ -608,17 +611,19 @@ def tree_radii_order(t: SpaceTree, r: List[Float32], mut bounds: List[Float32], 
     var m = len(r)
     var dims = t.dims(False)
     var keys = List[UInt64](capacity=max(m, 1))
+    var made = List[Float32](capacity=max(m, 1))
     for j in range(m):  # small-loop(the caller's radii)
         var bound = Float32(-1.0)
         if r[j] >= Float32(0.0):
             bound = tree_bound(dims, r[j])
+        made.append(bound)
         keys.append((UInt64(tree_twiddle(bound)) << UInt64(32)) | UInt64(j))
     sort(keys)
     bounds = List[Float32](length=max(m, 1), fill=Float32(-1.0))
     rank = List[Int32](length=max(m, 1), fill=Int32(0))
     for s in range(m):  # small-loop(the caller's radii)
         var j = Int(keys[s] & _LOW_HALF)
-        bounds[s] = tree_bound(dims, r[j]) if r[j] >= Float32(0.0) else Float32(-1.0)
+        bounds[s] = made[j]
         rank[j] = Int32(s)
 
 
