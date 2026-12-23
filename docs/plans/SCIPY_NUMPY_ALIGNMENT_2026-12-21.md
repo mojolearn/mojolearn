@@ -404,6 +404,14 @@ degenerate case's vertex and leave the optimum.
 - `linprog`'s default `'simplex'` until the HiGHS methods are served (decided 2026-12-21), and, once served, a vertex
   that may differ from HiGHS's on a degenerate problem.
 - `eigh` refuses an infinity or NaN even with `check_finite=False` (SciPy's LAPACK answer is undefined there).
+- Defects of SciPy 1.18.1 in `scipy.integrate` that are not copied (lanes w751, w751a): `cubature` over `(-inf, b]` reads
+  the integrand at `-b + (1 - t) / t` (`_cubature.py` `_InfiniteLimitsTransform`), not at the `b - (1 - t) / t` of its own
+  docstring, which is what runs here; `solve_bvp` may answer `status` 0 with a residual that is NaN (every comparison
+  with it is false), where this one answers 2; QUADPACK's qelg leaves its mark in the table's last place when three sums
+  agree, so a later sum would be extrapolated against 1.8e308.
+- `scipy.integrate` over float32 programs: an integration ends at the rounding of the values and says so (`quad`'s
+  roundoff message, `quad_vec`'s status 2, `cubature`'s 'not_converged'), which SciPy's default tolerances, made for
+  float64, always reach. `odeint` runs `solve_ivp`'s BDF, not LSODA.
 
 ## (c) Agent tasks, lane-sized, no two editing one file
 

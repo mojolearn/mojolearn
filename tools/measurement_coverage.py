@@ -342,6 +342,9 @@ NOT_MEASURED = (
     *[("mojolearn.integrate." + _name, "an integral, a series or a boundary value problem of a saved program: no board "
        "dataset is one") for _name in ("quad", "dblquad", "tplquad", "nquad", "quad_vec", "cubature", "fixed_quad",
                                        "tanhsinh", "nsum", "qmc_quad", "solve_bvp")],
+    # lane w751a
+    ("mojolearn.integrate.odeint", "solve_ivp's integration under SciPy's older signature (optimize/ivp_fn_entry.mojo)"),
+    ("mojolearn.interpolate.ppoly", "evaluates a piecewise polynomial, a few operations a value; no board dataset is one"),
     *[("mojolearn." + _name, "a rule's nodes and weights: a table, no dataset") for _name in (
         "integrate.newton_cotes", "integrate.lebedev_rule", "special.roots_legendre")],
     *[("mojolearn.integrate." + _name, "a sampled integral on the trapezoid's sums (signal/integ_body.mojo); no board "

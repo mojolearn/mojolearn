@@ -32,7 +32,8 @@ comptime _NS_MAX_LEVEL = 10
 
 @fieldwise_init
 struct QuadSource(Copyable, Movable):
-    """An array of the caller: its float64 numbers and its strides along the answer's axes, 0 where it repeats."""
+    """An array of the caller: its float64 numbers (address 0: the one number 1) and its strides along the answer's axes,
+    0 where it repeats."""
 
     var address: Int
     var count: Int
@@ -118,7 +119,10 @@ struct _Elements(Movable):
             head.append(UInt64(at))
             for k in range(8):  # small-loop(the axes)
                 head.append(UInt64(sources[s].strides[k] if k < len(shape) else 0))
-            c.put_array(at, sources[s].address, sources[s].count)
+            if sources[s].address == 0:  # nsum's step, not given
+                c.put(at, List[UInt64](length=1, fill=dw(1.0)))
+            else:
+                c.put_array(at, sources[s].address, sources[s].count)
             at += sources[s].count
         c.put(0, head^)
 

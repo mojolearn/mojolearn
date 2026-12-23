@@ -874,9 +874,8 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     var shape = List[Int]()
     var sources = List[QuadSource]()
     _broadcast(arrays, a, q, where, shape, sources)
-    var one = List[Float64](length=1, fill=1.0)  # scipy's step
-    if series and a[_A_STEP] == 0:
-        sources.insert(2, QuadSource(Int(one.unsafe_ptr()), 1, List[Int](length=8, fill=0)))
+    if series and a[_A_STEP] == 0:  # scipy's step, 1
+        sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
     var fields_count = 3 if series else 2
     var plans = List[Float32]()
     var program = _program(q[_I_FUN], "f", where, 1, len(sources) - fields_count, True, "x and args' numbers", plans)
@@ -932,7 +931,6 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
         fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
-    _ = len(one)  # read by the column's copy above
     _mint(fields^, List[String](), result)
     return c.ran()
 
@@ -1212,7 +1210,7 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         raise Error("ValueError: polynomial must be at least of order 0")
     if shape[1] != breaks[0] - 1:
         raise Error("ValueError: number of coefficients != len(x)-1")
-    var x = _F64P(unsafe_from_address=a[_A_HIGH])
+    var x = _numbers(a, q, _A_HIGH)
     for k in range(breaks[0]):  # admission: the breakpoints
         if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
             raise Error("ValueError: " + where + ": x must be finite and strictly increasing")

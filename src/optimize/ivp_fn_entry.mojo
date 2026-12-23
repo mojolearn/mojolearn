@@ -638,6 +638,17 @@ def _field_address(fields: List[ResultArray], name: String) raises -> Int:
     raise Error("RuntimeError: mojolearn.integrate.odeint: solve_ivp answered no " + name)
 
 
+def _count(fields: List[ResultArray], name: String) raises -> Int:
+    """The first number of one of the answer's int32 fields."""
+    return Int(_I32P(unsafe_from_address=_field_address(fields, name))[0])
+
+
+def _count_field(name: String, value: Int) -> ResultArray:
+    var field = f5_field(name, MEMBER_I32, List[Int](), False)
+    _I32P(unsafe_from_address=f5_addr(field))[0] = Int32(value)
+    return field^
+
+
 def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `odeint`: its signature and form of answer over solve_ivp's variable order BDF method (it names an
     interface: the LSODA of scipy's is not here). The request is solve_ivp's, but for ints 82 and 83, whether rtol and
@@ -730,21 +741,18 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                 _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=src)[i * distinct + row[k]]
 
         host_parallelize(pack, count, count * n)
-        nfev = Int(_I32P(unsafe_from_address=_field_address(found, "nfev"))[0])
-        njev = Int(_I32P(unsafe_from_address=_field_address(found, "njev"))[0])
+        nfev = _count(found, "nfev")
+        njev = _count(found, "njev")
         message = "Integration successful."
-        if _I32P(unsafe_from_address=_field_address(found, "status"))[0] != 0:
+        if _count(found, "status") != 0:
             message = String("The integration stopped before the last time: its step fell below the spacing of float32 ")
             message += "numbers, or a value was not finite; the rows it did not reach are NaN."
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
         _ = len(found)
     fields.append(y^)
     if q[_I_FULL_OUTPUT] != 0:
-        var one = List[Int]()
-        fields.append(f5_field("infodict.nfe", MEMBER_I32, one, False))
-        _I32P(unsafe_from_address=f5_addr(fields[1]))[0] = Int32(nfev)
-        fields.append(f5_field("infodict.nje", MEMBER_I32, one, False))
-        _I32P(unsafe_from_address=f5_addr(fields[2]))[0] = Int32(njev)
+        fields.append(_count_field("infodict.nfe", nfev))
+        fields.append(_count_field("infodict.nje", njev))
         var texts = List[String]()
         texts.append(message)
         fields.append(f5_text_field("infodict.message", texts, 0))

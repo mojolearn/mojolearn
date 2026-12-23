@@ -387,10 +387,11 @@ it); the banded and Toeplitz solves and the QR updates complex words in `structu
 words, conjugates in the Cholesky and Givens steps); the special matrices made of the caller's words a 16 byte word); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
-DOP853 and Radau, not compiled, not run; LSODA is not, so `odeint`, which names it, is not offered); `solve_bvp` and the
-quadrature of functions and samples by lane w751 (`functions/integrate_quad.json`, `special.roots_legendre`; not compiled,
-not run; still to write there: quad's weights `cos` and `sin` (QUADPACK's qawo and qawf, refused in words: the factor goes
-into the program), `log=True` of tanhsinh, nsum and qmc_quad, complex integrands); sparse Krylov solvers and `eigsh` / `eigs` /
+DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
+quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
+`special.roots_legendre`, `interpolate.ppoly`; not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
+and qmc_quad; nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
+parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
 the spectral family's Lanczos and LOBPCG behind `eigsh` and `svds`, and by its audit w740a, which added `cgs`,
 `bicg`, `qmr`, `tfqmr`, `lgmres`, `gcrotmk`, `M` as a matrix, `sigma` and `eigs`' `M` on the dense eigensolvers; not

@@ -1272,12 +1272,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   each component. Many initial states run in one call, on the GPU one thread each, answered at `t_eval` or each at its
   own steps, and every state takes the same steps on every device.
 - **SciPy's quadrature in `mojolearn.integrate`**, over an `ops` program, on the CPU or the GPU: `quad` (infinite ranges,
-  break points, the weights `cauchy` and `alg*`), `dblquad`, `tplquad`, `nquad` (limits as numbers or programs),
+  break points, the weights `cos`, `sin`, `cauchy` and `alg*`, complex integrands), `dblquad`, `tplquad`, `nquad` (limits as numbers or programs),
   `quad_vec`, `cubature`, `fixed_quad`, `tanhsinh`, `nsum` and `qmc_quad`. The intervals of a round, and the inner
   integrals of a multiple one, are evaluated together. For samples: `romb` and `cumulative_simpson`. The rules
   themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
-  programs; unknown parameters, the singular term and the growing mesh are SciPy's.
+  programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
+  solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
+- **`integrate.odeint`**, SciPy's older signature and form of answer, on `solve_ivp`'s BDF method.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
   now grows with the problem. `presolve=True`, SciPy's default, is taken: it does not change the answer.

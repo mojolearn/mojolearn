@@ -13,7 +13,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 | Fit a model to data | `optimize.curve_fit` |
 | Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
 | Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
-| Follow a system `dy/dt = f(t, y)` from its state at one time | `integrate.solve_ivp` |
+| Follow a system `dy/dt = f(t, y)` from its state at one time | `integrate.solve_ivp`, `odeint` |
 | Solve `dy/dx = f(x, y)` with conditions at both ends | `integrate.solve_bvp` |
 | Integrate a function | `integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `tanhsinh`, `qmc_quad` |
 | Sum a series | `integrate.nsum` |
@@ -207,12 +207,21 @@ many = integrate.tanhsinh(bell, 0.0, [1.0, 2.0, float("inf")])  # three integral
 print(many.integral)                                            # close to [0.74682 0.88208 0.88623]
 ```
 
-`quad` takes break points (`points`) and the weights `cauchy`, `alg`, `alg-loga`, `alg-logb` and `alg-log`. The limits of
+`quad` takes break points (`points`) and the weights `cos`, `sin` (also up to infinity), `cauchy`, `alg`, `alg-loga`,
+`alg-logb` and `alg-log`; with `complex_func=True` the program answers a real and an imaginary part. The limits of
 `dblquad`, `tplquad` and `nquad` are numbers or programs of the outer variables. `quad_vec` and `cubature` integrate a
 program with many values, `cubature` over a box; `nsum` adds up a series; `qmc_quad` averages over the points of a
-`stats.qmc` engine and gives the same answer on every call unless you pass one of another seed. A program's values are
-float32: a tolerance finer than about 1e-5 of the integral is taken as that.
+`stats.qmc` engine and gives the same answer on every call unless you pass one of another seed.
+
+A program's values are float32, so an integration ends when its error is about 1e-5 of the integral of `|f|`. SciPy's
+default tolerances are finer: with them `quad` warns that rounding prevents the tolerance, `quad_vec` answers status 2 and
+`cubature` 'not_converged', each with the best answer it has. Ask for what the values can show, `epsrel=1e-4` or
+`rtol=1e-5`, and they say when it is met.
 
 `integrate.solve_bvp` solves a system with conditions at both ends. `fun` is a program of `x`, `y` and, if there are any,
 the unknown parameters `p`; `bc` one of `y(a)`, `y(b)` and `p` that answers what must be zero. The result has SciPy's
-fields; `sol` holds the coefficients and nodes of the cubic spline.
+fields; `sol` holds the coefficients and nodes of the cubic spline, and
+`interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
+
+`integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
+runs `solve_ivp`'s `BDF` method.
