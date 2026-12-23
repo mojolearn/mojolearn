@@ -13,7 +13,7 @@ stores. `src/usermodel/lower.mojo` lowers it once per call into a plan (`src/use
 evaluates the plan in one thread (one chain, one problem): forward for the value, reverse mode for the gradient.
 Operations: add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos,
 reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, full, detach; tensors of one or two dimensions with
-NumPy broadcasting; one to four inputs; one output. Anything else is refused by name with the list above.
+NumPy broadcasting; any number of inputs (a `UserModel`, whose inputs are named sites, at most four); one output. Anything else is refused by name with the list above.
 
 Why not the autograd tape itself: the samplers and minimizers run one chain or problem per device thread, and a
 thread cannot launch the tape's kernels. The language and its file format are the tape's; the evaluator is a

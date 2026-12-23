@@ -263,10 +263,10 @@ def check_refusals() raises:
     r3.put(2)
     r3.put(2)
     require(_refused(r3.xi, r3.xf, empty, "one or two"), "refusal: a three-dimensional input")
-    # five inputs
-    var r5 = Rec()
-    r5.put(5)
-    require(_refused(r5.xi, r5.xf, empty, "1 to 4 inputs"), "refusal: five inputs")
+    # no input
+    var r0 = Rec()
+    r0.put(0)
+    require(_refused(r0.xi, r0.xf, empty, "at least one input"), "refusal: no input")
     # two outputs
     var r2 = Rec()
     r2.put(1)

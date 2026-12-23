@@ -17,6 +17,7 @@ objective, or the new state. Nothing of the user's Python runs: the program is a
 A PLAN is one float32 buffer. Integer words are int32 bit patterns stored through `bitcast` (exact).
 
     header  UH_* (UH_WORDS words)
+    inputs  UH_NIN pairs (word count, scratch reference), at word UH_WORDS (`uh_in_size`, `uh_in_slot`)
     insts   n_inst instructions of UI_WORDS words each, at word UH_INST
     consts  the program's parameters (the data) and its `full` constants, at word UH_CONST
 
@@ -29,10 +30,7 @@ element (i, j) of A is A[i * SAR + j * SAC] (a stride 0 broadcasts), B likewise.
 """
 
 comptime UM_MAGIC = 0x554D5031  # "UMP1"
-comptime UM_VERSION = 1
-
-#: the largest number of inputs (named unknowns) a user model has
-comptime UM_MAX_INPUTS = 4
+comptime UM_VERSION = 2  # 2: the inputs are a table of any length after the header (1: four slots inside it)
 
 # ---- header words
 comptime UH_MAGIC = 0
@@ -41,16 +39,28 @@ comptime UH_NINST = 2
 comptime UH_SLOTS = 3
 comptime UH_D = 4           # the unknowns' total word count (the sum of the inputs' counts)
 comptime UH_NIN = 5         # the inputs
-comptime UH_IN_SIZE = 6     # 4 words: each input's word count
-comptime UH_IN_SLOT = 10    # 4 words: each input's scratch reference
-comptime UH_INST = 14       # the first instruction word
-comptime UH_CONST = 15      # the first constant word
-comptime UH_NCONST = 16
-comptime UH_OUT = 17        # the output's reference
-comptime UH_OUTN = 18       # the output's word count
-comptime UH_OUT_ROWS = 19
-comptime UH_OUT_COLS = 20
-comptime UH_WORDS = 24
+comptime UH_INST = 6        # the first instruction word
+comptime UH_CONST = 7       # the first constant word
+comptime UH_NCONST = 8
+comptime UH_OUT = 9         # the output's reference
+comptime UH_OUTN = 10       # the output's word count
+comptime UH_OUT_ROWS = 11
+comptime UH_OUT_COLS = 12
+comptime UH_WORDS = 13
+
+
+# ---- the inputs' table, right after the header: two words an input (UH_NIN of them)
+@always_inline
+def uh_in_size(k: Int) -> Int:
+    """The plan word holding input k's word count."""
+    return UH_WORDS + 2 * k
+
+
+@always_inline
+def uh_in_slot(k: Int) -> Int:
+    """The plan word holding input k's scratch reference."""
+    return UH_WORDS + 2 * k + 1
+
 
 # ---- instruction words
 comptime UI_OP = 0
