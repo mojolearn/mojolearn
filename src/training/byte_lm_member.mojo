@@ -595,6 +595,11 @@ def _trainer(state: Int) raises -> _TrainerPtr:
     return _TrainerPtr(unsafe_from_address=cell[].address)
 
 
+def _inference(state: Int) raises -> _InferencePtr:
+    """The cell of a model made by for_inference (its callers have read the kind)."""
+    return _InferencePtr(unsafe_from_address=_cell(state)[].address)
+
+
 def byte_lm_trainer_state_copy(state_word: Int) raises -> ByteCoreData:
     """`LanguageModelTrainer.state_dict()` of a trainer state of this family, as a detached typed state: an open
     resident session downloads its state once (the device keeps it, as the door's export), a closed trainer's host
@@ -2211,7 +2216,7 @@ def _inference_method(state: Int, call: _CallPtr, query: Int) raises -> Float64:
         # audit w452a: a GPU column keeps the parameters on the device (training/byte_lm_inference.mojo); close
         # releases them, as a trainer's close releases its session, and the next call uploads them once again (was
         # "nothing is open", which the kept parameters made untrue). Nothing on the CPU column
-        var c = _InferencePtr(unsafe_from_address=_cell(state)[].address)
+        var c = _inference(state)
         byte_core_inference_close(c[].entries, c[].device)
         return 0.0
     raise Error("AttributeError: query " + String(query) + _NO_OPTIMIZER)
@@ -2230,8 +2235,7 @@ def _inference_query(state: Int, call: _CallPtr, query: Int) raises -> Float64:
     options as the trainer's methods take them: logits / next_bytes [0] lengths given, [1] their count, then the
     lengths. (LanguageModelInference's per-call threaded / threads overrides are gone with it: a model's threads
     are its construction's.)"""
-    var cell = _cell(state)
-    var c = _InferencePtr(unsafe_from_address=cell[].address)
+    var c = _inference(state)
     if query == LM_Q_INF_LOAD_PARAMETERS:
         byte_lm_inference_load_parameters(state, call)
         return 0.0
@@ -2634,9 +2638,9 @@ def _export_saved(state: Int, call: _CallPtr) raises:
     if (call[].flags & MEMBER_SAVED_ASK) != 0:
         var holds = False
         if kind == LM_KIND_TRAINER:
-            holds = not _TrainerPtr(unsafe_from_address=cell[].address)[].awaiting
+            holds = not _trainer(state)[].awaiting
         elif kind == LM_KIND_INFERENCE:
-            holds = not _InferencePtr(unsafe_from_address=cell[].address)[].awaiting
+            holds = not _inference(state)[].awaiting
         call[].out_cols = 1 if holds else 0
         return
     if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
@@ -2645,7 +2649,7 @@ def _export_saved(state: Int, call: _CallPtr) raises:
         return
     var part = saved_part(call[])
     if kind == LM_KIND_INFERENCE:
-        var c = _InferencePtr(unsafe_from_address=cell[].address)
+        var c = _inference(state)
         call[].out_cols = 2
         if part == 0:
             var words: List[Int64] = [Int64(1), Int64(c[].threaded), Int64(c[].threads)]

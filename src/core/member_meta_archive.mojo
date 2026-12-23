@@ -1951,8 +1951,9 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.word(1)
         w.word(len(file))
         w.word(MEMBER_U8)
-        w.raw(Int(file.unsafe_ptr()), len(file))
-        _ = len(file)  # read through its address above
+        w.word(len(file))
+        w.bytes.extend(file^)
+        w.pad()
         return
     # lane w776: a member that saves itself hands its parts by name (core/saved_parts.mojo), any
     # other its blocks by index: the first block's name and the flags, chosen once

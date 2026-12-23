@@ -6,6 +6,6 @@
          unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].feed_data.unsafe_ptr())),
 -                      src=_U8P(unsafe_from_address=address), count=count * 4)
 +                      src=_U8P(unsafe_from_address=address), count=(count - 1) * 4)  # SABOTAGE batch-feed-copy-short (lane w654): off by one, the feed's last token id is never copied (left 0): the last position's target moves (host work; the Worker lane runs on GPU columns only)
-     slot[].feed.steps = dims[0]
-     slot[].feed.shards = dims[1]
-     slot[].feed.batch = dims[2]
+     _feed_over(slot, dims)
+
+

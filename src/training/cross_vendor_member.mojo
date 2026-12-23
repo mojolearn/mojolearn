@@ -527,6 +527,11 @@ def _feed_fit(slot: CrossSlotPtr, call: _CallPtr) raises:
     if count > 0:
         unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].feed_data.unsafe_ptr())),
                       src=_U8P(unsafe_from_address=address), count=count * 4)
+    _feed_over(slot, dims)
+
+
+def _feed_over(slot: CrossSlotPtr, dims: List[Int]):
+    """The feed over the words the state holds (`feed_data`), of [steps, shards, batch, length + 1]: a fit's or a load's."""
     slot[].feed.steps = dims[0]
     slot[].feed.shards = dims[1]
     slot[].feed.batch = dims[2]
@@ -981,11 +986,10 @@ def _import_saved(slot: CrossSlotPtr, call: _CallPtr) raises:
             count *= e
         if len(slot[].feed_data) != max(count, 1):
             raise saved_damaged(owner, "its batches are not of its dimensions")
-        slot[].feed.steps = Int(slot[].ints[0])
-        slot[].feed.shards = Int(slot[].ints[1])
-        slot[].feed.batch = Int(slot[].ints[2])
-        slot[].feed.width = Int(slot[].ints[3])
-        slot[].feed.address = Int(slot[].feed_data.unsafe_ptr())
+        var dims = List[Int](capacity=4)
+        for i in range(4):  # small-loop(the four dimensions)
+            dims.append(Int(slot[].ints[i]))
+        _feed_over(slot, dims)
         return
     if kind != CROSS_KIND_COORDINATOR:
         raise saved_damaged(owner, "it holds nothing beside its settings")
