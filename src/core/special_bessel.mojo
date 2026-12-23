@@ -42,6 +42,8 @@ call. No GPU import."""
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_mul, identical_mul64, identical_mul_add, identical_sqrt,
 )
+from core.d64_math import drgamma1p
+from core.d64_words import dv, dw
 
 #: the series below, the continued fraction from here
 comptime BESSEL_K_SPLIT = Float32(1.0)
@@ -66,21 +68,10 @@ struct BesselKOrder(ImplicitlyCopyable, Movable):
 
 def rgamma1p_parts(mu: Float64) -> SIMD[DType.float64, 2]:
     """(even, odd) with 1 / Gamma(1 + mu) = even + mu odd and 1 / Gamma(1 - mu) = even - mu odd, |mu| <= 1/2. Host,
-    once per order; every product is pinned, so x86-64 and Arm give the same words."""
-    var a: List[Float64] = [
-        1.0, 0.5772156649015329, -0.6558780715202538, -0.0420026350340952, 0.1665386113822915, -0.0421977345555443,
-        -0.0096219715278770, 0.0072189432466630, -0.0011651675918591, -0.0002152416741149, 0.0001280502823882,
-        -0.0000201348547807, -0.0000012504934821, 0.0000011330272320, -0.0000002056338417, 0.0000000061160950,
-        0.0000000050020075, -0.0000000011812746, 0.0000000001043427, 0.0000000000077823, -0.0000000000036968,
-        0.0000000000005100,
-    ]
-    var square = identical_mul64(mu, mu)
-    var even = 0.0
-    var odd = 0.0
-    for k in range(len(a) // 2 - 1, -1, -1):  # small-loop(the series' coefficients, once per order)
-        even = identical_mul64(even, square) + a[2 * k]
-        odd = identical_mul64(odd, square) + a[2 * k + 1]
-    return SIMD[DType.float64, 2](even, odd)
+    once per order; every product is pinned, so x86-64 and Arm give the same words (core/d64_math.mojo
+    `drgamma1p`, the one series of 1/Gamma, which a kernel runs too)."""
+    var parts = drgamma1p(dw(mu))
+    return SIMD[DType.float64, 2](dv(parts[0]), dv(parts[1]))
 
 
 def bessel_k_order(mu: Float64) -> BesselKOrder:

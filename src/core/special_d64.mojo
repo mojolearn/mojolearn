@@ -274,9 +274,10 @@ def _erf_q_mid(s: D64) -> D64:
 
 
 @always_inline
-def _erf_tail_exp(ax: D64, ix: Int, split: Int) -> D64:
-    """exp(-x^2 - 0.5625) exp((z - x)(z + x) + R / S) for |x| >= 1.25 (z = x with its low word cleared): fdlibm's
-    tail, R / S the (ra, sa) pair below `split`, else the (rb, sb) pair. Not divided by x."""
+def sd_erf_tail_ratio(ax: D64, ix: Int, split: Int) -> D64:
+    """R / S of fdlibm's erfc tail for |x| >= 1.25, where erfc(x) = exp(-x^2 - 0.5625 + R / S) / x: the (ra, sa) pair
+    below `split`, else the (rb, sb) pair, whose limit at +inf is the asymptote's (so erfcx uses it at every larger x:
+    core/special_erf_d64.mojo)."""
     var s = ddiv(D64_ONE, dmul(ax, ax))
     var r: D64
     var q: D64
@@ -314,8 +315,16 @@ def _erf_tail_exp(ax: D64, ix: Int, split: Int) -> D64:
         q = _sd_horner(q, s, _SB2)
         q = _sd_horner(q, s, _SB1)
         q = _sd_horner(q, s, D64_ONE)
+    return ddiv(r, q)
+
+
+@always_inline
+def _erf_tail_exp(ax: D64, ix: Int, split: Int) -> D64:
+    """exp(-x^2 - 0.5625) exp((z - x)(z + x) + R / S) for |x| >= 1.25 (z = x with its low word cleared): fdlibm's
+    tail (`sd_erf_tail_ratio`). Not divided by x."""
+    var ratio = sd_erf_tail_ratio(ax, ix, split)
     var z = ax & UInt64(0xFFFFFFFF00000000)
-    return dmul(dexp(dsub(dmul(dneg(z), z), _C0P5625)), dexp(dadd(dmul(dsub(z, ax), dadd(z, ax)), ddiv(r, q))))
+    return dmul(dexp(dsub(dmul(dneg(z), z), _C0P5625)), dexp(dadd(dmul(dsub(z, ax), dadd(z, ax)), ratio)))
 
 
 # ---------------------------------------------------------------- the error function and the normal distribution
@@ -410,23 +419,19 @@ def _sd_h8(c0: D64, c1: D64, c2: D64, c3: D64, c4: D64, c5: D64, c6: D64, c7: D6
 
 
 @always_inline
-def sd_ndtri(p: D64) -> D64:
-    """The standard normal quantile (AS 241 PPND16, normal_dist_helpers_run `normal_inv_cdf64`): -inf at 0, +inf at
-    1, NaN for NaN and p outside [0, 1] (SciPy's `ndtri`)."""
-    if disnan(p) or dlt(p, D64_ZERO) or dgt(p, D64_ONE):
-        return D64_NAN
-    if deq(p, D64_ZERO):
-        return D64_NEG_INF
-    if deq(p, D64_ONE):
-        return D64_INF
-    var q = dsub(p, D64_HALF)
-    if dle(dabs(q), _P425):
-        var r = dsub(_P180625, dmul(q, q))
-        var num = dmul(_sd_h8(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7, r), q)
-        var den = _sd_h8(D64_ONE, _B1, _B2, _B3, _B4, _B5, _B6, _B7, r)
-        return dadd(D64_ZERO, ddiv(num, den))
-    var r = p if dle(q, D64_ZERO) else dsub(D64_ONE, p)
-    r = dsqrt(dneg(dlog(r)))
+def sd_ndtri_central(q: D64) -> D64:
+    """AS 241's central region: the normal quantile of 1/2 + q for |q| <= 0.425 (odd in q)."""
+    var r = dsub(_P180625, dmul(q, q))
+    var num = dmul(_sd_h8(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7, r), q)
+    var den = _sd_h8(D64_ONE, _B1, _B2, _B3, _B4, _B5, _B6, _B7, r)
+    return dadd(D64_ZERO, ddiv(num, den))
+
+
+@always_inline
+def sd_ndtri_tail(tail: D64, negative: Bool) -> D64:
+    """AS 241's tails: the quantile whose tail probability is `tail` (0 < tail < 0.075), the upper one, or the lower one
+    (`negative`)."""
+    var r = dsqrt(dneg(dlog(tail)))
     var num: D64
     var den: D64
     if dle(r, _FIVE):
@@ -438,9 +443,31 @@ def sd_ndtri(p: D64) -> D64:
         num = _sd_h8(_E0, _E1, _E2, _E3, _E4, _E5, _E6, _E7, r)
         den = _sd_h8(D64_ONE, _F1, _F2, _F3, _F4, _F5, _F6, _F7, r)
     var x = ddiv(num, den)
-    if dlt(q, D64_ZERO):
+    if negative:
         x = dneg(x)
     return dadd(D64_ZERO, x)
+
+
+@always_inline
+def sd_ndtri_is_central(q: D64) -> Bool:
+    """Which of the two regions above holds the quantile of 1/2 + q."""
+    return dle(dabs(q), _P425)
+
+
+@always_inline
+def sd_ndtri(p: D64) -> D64:
+    """The standard normal quantile (AS 241 PPND16, normal_dist_helpers_run `normal_inv_cdf64`): -inf at 0, +inf at
+    1, NaN for NaN and p outside [0, 1] (SciPy's `ndtri`)."""
+    if disnan(p) or dlt(p, D64_ZERO) or dgt(p, D64_ONE):
+        return D64_NAN
+    if deq(p, D64_ZERO):
+        return D64_NEG_INF
+    if deq(p, D64_ONE):
+        return D64_INF
+    var q = dsub(p, D64_HALF)
+    if sd_ndtri_is_central(q):
+        return sd_ndtri_central(q)
+    return sd_ndtri_tail(p if dle(q, D64_ZERO) else dsub(D64_ONE, p), dlt(q, D64_ZERO))
 
 
 # ---------------------------------------------------------------- log Gamma and psi

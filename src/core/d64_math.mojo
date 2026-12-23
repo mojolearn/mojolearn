@@ -20,6 +20,7 @@ FIXED EVALUATIONS (the pins):
 
 No module state. Nothing here allocates, launches or reads Python.
 """
+from std.memory import bitcast
 from std.sys.info import is_gpu
 from core.soft_f64 import sf64_pow
 from core.d64_words import (
@@ -85,9 +86,8 @@ def _horner(p: D64, x2: D64, c: D64) -> D64:
 
 
 @always_inline
-def _sin_poly(r: D64) -> D64:
-    """sin(pi r) for 0 <= r <= 1/4."""
-    var x = dmul(r, D64_PI)
+def dsin_small(x: D64) -> D64:
+    """sin(x), x in radians, |x| <= pi / 4: the Taylor polynomial through x^17."""
     var x2 = dmul(x, x)
     var ps = _horner(_S8, x2, _S7)
     ps = _horner(ps, x2, _S6)
@@ -101,9 +101,20 @@ def _sin_poly(r: D64) -> D64:
 
 
 @always_inline
+def _sin_poly(r: D64) -> D64:
+    """sin(pi r) for 0 <= r <= 1/4."""
+    return dsin_small(dmul(r, D64_PI))
+
+
+@always_inline
 def _cos_poly(r: D64) -> D64:
     """cos(pi r) for 0 <= r <= 1/4."""
-    var x = dmul(r, D64_PI)
+    return dcos_small(dmul(r, D64_PI))
+
+
+@always_inline
+def dcos_small(x: D64) -> D64:
+    """cos(x), x in radians, |x| <= pi / 4: the Taylor polynomial through x^18."""
     var x2 = dmul(x, x)
     var pc = _horner(_C9, x2, _C8)
     pc = _horner(pc, x2, _C7)
@@ -213,6 +224,60 @@ def dlgamma(x_in: D64) -> D64:
     var half_log_2pi = _HALF_LOG_2PI
     var stirling = dadd(dadd(dsub(dmul(dsub(x, D64_HALF), dlog(x)), x), half_log_2pi), series)
     return dsub(stirling, dlog(prod))
+
+
+# 1 / Gamma(1 + mu) = sum_k _RG[k] mu^k (Abramowitz and Stegun 6.1.34, whose table is of 1 / Gamma(z) = z / Gamma(1 + z)
+# read at z = mu). Lane w744, 2026-12-23: moved here from core/special_bessel.mojo `rgamma1p_parts`, which calls it, so
+# that a kernel runs the same series.
+comptime _RG1 = bitcast[DType.uint64](Float64(0.5772156649015329))
+comptime _RG2 = bitcast[DType.uint64](Float64(-0.6558780715202538))
+comptime _RG3 = bitcast[DType.uint64](Float64(-0.0420026350340952))
+comptime _RG4 = bitcast[DType.uint64](Float64(0.1665386113822915))
+comptime _RG5 = bitcast[DType.uint64](Float64(-0.0421977345555443))
+comptime _RG6 = bitcast[DType.uint64](Float64(-0.0096219715278770))
+comptime _RG7 = bitcast[DType.uint64](Float64(0.0072189432466630))
+comptime _RG8 = bitcast[DType.uint64](Float64(-0.0011651675918591))
+comptime _RG9 = bitcast[DType.uint64](Float64(-0.0002152416741149))
+comptime _RG10 = bitcast[DType.uint64](Float64(0.0001280502823882))
+comptime _RG11 = bitcast[DType.uint64](Float64(-0.0000201348547807))
+comptime _RG12 = bitcast[DType.uint64](Float64(-0.0000012504934821))
+comptime _RG13 = bitcast[DType.uint64](Float64(0.0000011330272320))
+comptime _RG14 = bitcast[DType.uint64](Float64(-0.0000002056338417))
+comptime _RG15 = bitcast[DType.uint64](Float64(0.0000000061160950))
+comptime _RG16 = bitcast[DType.uint64](Float64(0.0000000050020075))
+comptime _RG17 = bitcast[DType.uint64](Float64(-0.0000000011812746))
+comptime _RG18 = bitcast[DType.uint64](Float64(0.0000000001043427))
+comptime _RG19 = bitcast[DType.uint64](Float64(0.0000000000077823))
+comptime _RG20 = bitcast[DType.uint64](Float64(-0.0000000000036968))
+comptime _RG21 = bitcast[DType.uint64](Float64(0.0000000000005100))
+
+
+@always_inline
+def drgamma1p(mu: D64) -> SIMD[DType.uint64, 2]:
+    """(even, odd) with 1 / Gamma(1 + mu) = even + mu odd and 1 / Gamma(1 - mu) = even - mu odd, |mu| <= 1/2: the
+    even and the odd part of the power series, each Horner in mu^2. Exact at mu = 0: (1, Euler's constant)."""
+    var z = dmul(mu, mu)
+    var even = _horner(_RG20, z, _RG18)
+    even = _horner(even, z, _RG16)
+    even = _horner(even, z, _RG14)
+    even = _horner(even, z, _RG12)
+    even = _horner(even, z, _RG10)
+    even = _horner(even, z, _RG8)
+    even = _horner(even, z, _RG6)
+    even = _horner(even, z, _RG4)
+    even = _horner(even, z, _RG2)
+    even = _horner(even, z, D64_ONE)
+    var odd = _horner(_RG21, z, _RG19)
+    odd = _horner(odd, z, _RG17)
+    odd = _horner(odd, z, _RG15)
+    odd = _horner(odd, z, _RG13)
+    odd = _horner(odd, z, _RG11)
+    odd = _horner(odd, z, _RG9)
+    odd = _horner(odd, z, _RG7)
+    odd = _horner(odd, z, _RG5)
+    odd = _horner(odd, z, _RG3)
+    odd = _horner(odd, z, _RG1)
+    return SIMD[DType.uint64, 2](even, odd)
 
 
 @always_inline
