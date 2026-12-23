@@ -20,7 +20,48 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, identical_softplus, ident
 from optimize.linalg_body import PF, opt_dot, opt_dot_strided
 from optimize.words import OBJ_ROSENBROCK, OBJ_QUADRATIC, OBJ_LEAST_SQUARES, OBJ_LOGISTIC
 # lane nf-usermodels (2026-12-01): OBJ_USER, an objective stated as a program (optimize/usermodel_objective.mojo)
-from optimize.usermodel_objective import OBJ_USER, user_objective
+from optimize.usermodel_objective import OBJ_USER, user_objective, user_hessian_product
+
+
+@always_inline
+def opt_hessian_product(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF, hv: PF,
+                        work: PF):
+    """hv = (the objective's Hessian at x) v, analytic (lane w730a: the trust-region methods). `state` holds the m words
+    `opt_objective` left in its `tmp` when it formed the gradient at x (only read: a program's values and adjoints,
+    logistic's sigmoid(z) - b); `work` m words of the caller's.
+
+        rosenbrock      the derivative of the gradient's two terms along v, pair by pair
+        quadratic       A v
+        least_squares   A'(A v)
+        logistic        A'(s (1 - s) (A v)) + alpha v, s = sigmoid(z)
+        a program       usermodel/eval.mojo `um_hessian_product`"""
+    if kind == OBJ_USER:
+        user_hessian_product(A, state, v, hv, work)
+        return
+    if kind == OBJ_ROSENBROCK:
+        for j in range(n):  # small-loop(over the variables)
+            hv[j] = Float32(0)
+        for i in range(n - 1):  # small-loop(over the consecutive pairs, ascending)
+            var xi = x[i]
+            var d = _nd_sub(x[i + 1], _nd_mul(xi, xi))
+            var dd = _nd_sub(v[i + 1], _nd_mul(Float32(2), _nd_mul(xi, v[i])))  # d's change along v
+            var turn = _nd_mul(Float32(400), _nd_add(_nd_mul(v[i], d), _nd_mul(xi, dd)))
+            hv[i] = _nd_add(hv[i], _nd_sub(_nd_mul(Float32(2), v[i]), turn))
+            hv[i + 1] = _nd_add(hv[i + 1], _nd_mul(Float32(200), dd))
+        return
+    if kind == OBJ_QUADRATIC:
+        for j in range(n):  # small-loop(over the rows of A)
+            hv[j] = opt_dot(A + j * n, v, n)
+        return
+    for i in range(m):  # small-loop(over the rows)
+        var z = opt_dot(A + i * n, v, n)
+        if kind == OBJ_LOGISTIC:
+            var s = _nd_add(state[i], b[i])
+            z = _nd_mul(_nd_mul(s, _nd_sub(Float32(1), s)), z)
+        work[i] = z
+    for j in range(n):  # small-loop(over the columns)
+        var c = opt_dot_strided(A + j, n, work, m)
+        hv[j] = _nd_add(c, _nd_mul(alpha, v[j])) if kind == OBJ_LOGISTIC else c
 
 
 @always_inline

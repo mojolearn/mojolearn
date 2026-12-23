@@ -19,7 +19,7 @@ every stopping test compares a norm with `<` (a NaN is never below), so a NaN it
 """
 from std.memory import bitcast
 from checks.numerics import ftz, identical_sqrt, _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, _nd_inf
-from pmx.words import pmx_cholesky, pmx_forward_solve
+from pmx.words import pmx_cholesky, pmx_forward_solve, pmx_chol_pivot, pmx_chol_below
 from cholesky.trsm_cell import trsm_term, trsm_pivot  # lane w530-t6: the one substitution cell (opt_backward_solve)
 
 comptime PF = MutPointer[Float32, MutAnyOrigin]
@@ -130,13 +130,37 @@ def opt_backward_solve(l: PF, n: Int, v: PF):
     """In place: v <- L^-T v, L the lower factor at `l` (row-major, leading dimension n). Row i from the last:
     v_i less sum over k > i (ascending) of L_ki v_k, divided by L_ii. Each step and pivot is the one substitution
     cell (cholesky/trsm_cell.mojo; lane w530-t6: was `_nd_sub(acc, _nd_mul(l, v))`: bits change, every column)."""
+    opt_backward_solve_ld(l, n, n, v)
+
+
+@always_inline
+def opt_backward_solve_ld(l: PF, n: Int, ld: Int, v: PF):
+    """`opt_backward_solve` for the leading n x n block of a factor stored with leading dimension `ld`."""
     var i = n - 1
     while i >= 0:  # small-loop(over the rows of one small system, last first)
         var acc = ftz(v[i])
         for k in range(i + 1, n):  # small-loop(over the solved components)
-            acc = trsm_term(l[k * n + i], v[k], acc)
-        v[i] = trsm_pivot(acc, l[i * n + i])
+            acc = trsm_term(l[k * ld + i], v[k], acc)
+        v[i] = trsm_pivot(acc, l[i * ld + i])
         i -= 1
+
+
+@always_inline
+def opt_cholesky_upto(a: PF, n: Int, mut pivot: Float32) -> Int:
+    """`opt_cholesky` that says where it stopped (lane w730a): n, or the first column whose pivot is not positive,
+    with that pivot in `pivot`. The columns before it hold their factor on every row. Its elements are
+    pmx/words.mojo's cells, as `pmx_cholesky`'s."""
+    for j in range(n):  # small-loop(over the columns of one small matrix)
+        var d = pmx_chol_pivot(a, n, j)
+        if not (d > Float32(0)) or not (d < _nd_inf()):
+            pivot = d
+            return j
+        var s = opt_sqrt(d)
+        a[j * n + j] = s
+        for i in range(j + 1, n):  # small-loop(over the rows below the pivot)
+            a[i * n + j] = pmx_chol_below(a, n, i, j, s)
+    pivot = Float32(0)
+    return n
 
 
 @always_inline
