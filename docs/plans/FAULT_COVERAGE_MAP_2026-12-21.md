@@ -1104,9 +1104,9 @@ capi/tests/function_conformance_*.json.
   LearningRateTable: identity.judged.learning-rate-table -> coverage-training-cross-rate-offset; BatchFeed:
   identity.judged.batch-feed -> w699d-batch-feed-copy-short; Coordinator, Worker (GPU only):
   identity.judged.coordinator-and-worker -> w699d-worker-loss-divisor.
-- the loaders: from_checkpoint, from_checkpoint_binary: identity.judged.language-model-trainer-restored, -restored-binary ->
-  coverage-lm-restore-first-moment-lost; Sequential.load, .from_checkpoint: identity.judged.sequential-load,
-  .sequential-from-checkpoint -> coverage-nn-checkpoint-put-floats-short; SCVI.load: identity.judged.scvi-load ->
+- the loaders: LanguageModelTrainer.load, from_checkpoint_binary: identity.judged.language-model-trainer-restored,
+  -restored-binary -> coverage-lm-restore-first-moment-lost; Sequential.load of an inference file and of a whole
+  training state (from_checkpoint before lane w685): identity.judged.sequential-load, .sequential-load-training-state -> coverage-nn-checkpoint-put-floats-short; SCVI.load: identity.judged.scvi-load ->
   coverage-nn-scvi-load-vector-shifted; Embedding.from_pretrained: identity.cover2.embedding.from-pretrained ->
   w699c-embedding-gather-plus-one-gpu, coverage-nn-embedding-from-pretrained-cpu; importers.onnx.read, GraphIR:
   identity.cover2.onnx-read.import -> w699d-onnx-initializer-halved; exporters.onnx.write:
