@@ -28,8 +28,8 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind,
-    stage_kinds_in, stage_middle,
+    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_SUMMARIES, STAGE_SUMMARY_COUNT, STAGE_WORDS,
+    check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
 )
 from x_prep.func_special import se_served
 from core.special_tails_eval import dist_discrete
@@ -285,6 +285,19 @@ def _host_function(op: Int, total: Int, f: FP, q: IP) raises:
     raise Error(String("x_prep: unknown op ", op))
 
 
+def _host_summary[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
+    """The third kind of many words (x_prep/stage_split.mojo): the stage of op's row of the summary statistics' table
+    (x_prep/device.mojo `_launch_summary`'s twin)."""
+    comptime if HI - LO <= 1:
+        _run_stage[LO](total, f, q)
+    else:
+        comptime MID = (LO + HI) // 2
+        if op < MID:
+            _host_summary[LO, MID](op, total, f, q)
+        else:
+            _host_summary[MID, HI](op, total, f, q)
+
+
 @always_inline
 def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -296,6 +309,8 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
             _host_distribution(op, total, f, q)
         elif K == STAGE_FUNCTIONS:
             _host_function(op, total, f, q)
+        elif K == STAGE_SUMMARIES:
+            _host_summary[STAGE_SUMMARIES, STAGE_SUMMARIES + STAGE_SUMMARY_COUNT](op, total, f, q)
         else:
             _host_kind[K](total, f, q)
     else:

@@ -51,6 +51,8 @@ from x_prep.stats_ktests import SK_BASE, SK_N, run_sk_unit
 from x_prep.stats_fit import SF_BASE, SF_N, run_sf_unit
 # audit w760: FunctionTransformer's elementwise special functions, one kind of many words, the last of the range
 from x_prep.func_special import SE_N, se_func_unit, se_served
+# lane w765: the summary statistics' table of terms and forms, one kind of many words, after every older one
+from x_prep.stats_summary import SU_BASE, SU_N, run_su_unit
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
@@ -61,7 +63,7 @@ from x_prep.func_special import SE_N, se_func_unit, se_served
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2173,3 +2175,7 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP >= SE_BASE and OP < SE_BASE + SE_N:
         comptime if se_served(OP - SE_BASE):
             se_func_unit[OP - SE_BASE](t, f, q)
+    # the summary statistics (lane w765), after every older kind
+    comptime assert SU_BASE == SE_BASE + SE_N, "x_prep: the summary statistics' words follow the special functions' words"
+    comptime if OP >= SU_BASE and OP < SU_BASE + SU_N:
+        run_su_unit[OP](t, f, q)
