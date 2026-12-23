@@ -22220,7 +22220,7 @@ pub mod integrate {
 
     static F_NSUM: FunctionCell = FunctionCell::new(c"integrate.nsum");
 
-    /// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+    /// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
     ///
     /// Its outputs: `integral` (data), `standard_error` (data). Optional arguments through [`QmcQuad`].
     pub fn qmc_quad<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> QmcQuad<'a> {
@@ -22258,7 +22258,7 @@ pub mod integrate {
             self
         }
 
-        /// A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None for a scrambled Halton of a fixed seed (default `None`).
+        /// A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of len(a) variables (a PoissonDisk's box the unit cube), or None for a scrambled Halton of a fixed seed (default `None`).
         pub fn qrng(mut self, qrng: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"qrng", qrng.into());
@@ -89339,7 +89339,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.beta.logpdf");
 
-        /// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+        /// Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -89355,6 +89355,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -89369,17 +89383,31 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// The scale, held at this positive value; it must be given with floc (default `None`).
+            /// The scale, held at this positive value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -91789,7 +91817,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.cauchy.rvs");
 
-        /// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+        /// Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -91819,7 +91847,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no moments (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no moments (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -93095,7 +93137,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.chi.rvs");
 
-        /// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+        /// Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -93111,6 +93153,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for df; None takes SciPy's own starting estimate (default `None`).
+            pub fn df(mut self, df: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"df", match df { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -93118,7 +93167,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -93132,7 +93181,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in df (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -93797,7 +93860,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.chi2.logpdf");
 
-        /// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+        /// Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -93813,6 +93876,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for df; None takes SciPy's own starting estimate (default `None`).
+            pub fn df(mut self, df: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"df", match df { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -93820,7 +93890,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -93831,6 +93901,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -96522,7 +96606,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.expon.rvs");
 
-        /// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+        /// Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -96549,6 +96633,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -97828,7 +97926,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.exponpow.rvs");
 
-        /// scipy.stats.exponpow.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
         ///
         /// Its outputs: `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -97844,6 +97942,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -97865,7 +97970,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -99161,7 +99280,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.exponweib.rvs");
 
-        /// scipy.stats.exponweib.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -99177,6 +99296,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -99205,7 +99338,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -99879,7 +100026,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.f.logpdf");
 
-        /// scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `dfn` (data), `dfd` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -99895,6 +100042,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for dfn; None takes SciPy's own starting estimate (default `None`).
+            pub fn dfn(mut self, dfn: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dfn", match dfn { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for dfd; None takes SciPy's own starting estimate (default `None`).
+            pub fn dfd(mut self, dfd: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dfd", match dfd { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -99923,7 +100084,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -101824,7 +101999,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.fisk.rvs");
 
-        /// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+        /// Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -101840,6 +102015,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -101847,7 +102029,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -101861,7 +102043,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a larger starting guess c) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -102526,7 +102722,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.gamma.logpdf");
 
-        /// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+        /// Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -102542,6 +102738,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -102549,7 +102752,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value) (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations) (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -102560,6 +102763,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -104452,7 +104669,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.genextreme.rvs");
 
-        /// scipy.stats.genextreme.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c above 1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -104468,6 +104685,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -104489,7 +104713,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -105766,7 +106004,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.genpareto.rvs");
 
-        /// scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -105782,6 +106020,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -105803,7 +106048,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a starting guess c below 1 / 3) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -107594,7 +107853,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gompertz.rvs");
 
-        /// scipy.stats.gompertz.fit by name: it is refused in words that name the distributions with a fit here, since for many samples its likelihood has no maximum at a finite scale and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -107610,6 +107869,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -107631,7 +107897,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -108889,7 +109169,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gumbel_l.rvs");
 
-        /// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+        /// Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -108916,6 +109196,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -110176,7 +110470,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.gumbel_r.rvs");
 
-        /// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+        /// Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -110203,6 +110497,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -111463,7 +111771,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.halfcauchy.rvs");
 
-        /// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+        /// Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -111493,7 +111801,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no finite moments (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no finite moments (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -112750,7 +113072,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.halfnorm.rvs");
 
-        /// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+        /// Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -112777,6 +113099,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -114599,7 +114935,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.invgamma.rvs");
 
-        /// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+        /// Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -114615,6 +114951,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -114622,7 +114965,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -114633,6 +114976,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -115913,7 +116270,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.invgauss.rvs");
 
-        /// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+        /// Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
         ///
         /// Its outputs: `mu` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -115929,6 +116286,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for mu; None takes SciPy's own starting estimate (default `None`).
+            pub fn mu(mut self, mu: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"mu", match mu { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -115936,7 +116300,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -115947,6 +116311,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -116367,7 +116745,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.invwishart.rvs");
 
-        /// Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+        /// Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Entropy`].
         pub fn entropy<'a>(df: impl Into<Value>, scale: impl Into<ArrayRef<'a>>) -> Entropy<'a> {
@@ -117614,7 +117992,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.johnsonsb.rvs");
 
-        /// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+        /// Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -117630,6 +118008,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -117644,21 +118036,35 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// The scale, held at this positive value; it must be given with floc (default `None`).
+            /// The scale, held at this positive value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -118955,7 +119361,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.johnsonsu.rvs");
 
-        /// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+        /// Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -118971,6 +119377,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -118985,21 +119405,35 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given with fscale, since with them free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// The scale, held at this positive value; it must be given with floc (default `None`).
+            /// The scale, held at this positive value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -120258,7 +120692,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.laplace.rvs");
 
-        /// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+        /// Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -120285,6 +120719,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -121564,7 +122012,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.loggamma.rvs");
 
-        /// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+        /// Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -121580,6 +122028,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -121594,14 +122049,28 @@ pub mod stats {
                 self
             }
 
-            /// The scale, held at this positive value; it must be given, since with the scale free the answer depends on where a search starts (default `None`).
+            /// The scale, held at this positive value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -122859,7 +123328,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.logistic.rvs");
 
-        /// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+        /// Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -122886,6 +123355,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -124165,7 +124648,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.loglaplace.rvs");
 
-        /// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+        /// Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -124181,6 +124664,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -124188,7 +124678,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -124202,7 +124692,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -125479,7 +125983,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.lognorm.rvs");
 
-        /// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+        /// Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
         ///
         /// Its outputs: `s` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -125495,6 +125999,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for s; None takes SciPy's own starting estimate (default `None`).
+            pub fn s(mut self, s: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"s", match s { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -125502,7 +126013,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the likelihood has no maximum (it grows without bound as the location nears the smallest value) (default `None`).
+            /// The location, held at this value; None leaves it free: as in SciPy it is then the root of the likelihood's slope next to the smallest value, or one step below that value where the likelihood is larger there, and the search answers where there is no root (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -125513,6 +126024,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -127024,7 +127549,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.maxwell.rvs");
 
-        /// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+        /// Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -127051,6 +127576,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -130373,7 +130912,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.ncf.rvs");
 
-        /// scipy.stats.ncf.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `dfn` (data), `dfd` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -130389,6 +130928,27 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for dfn; None takes SciPy's own starting estimate (default `None`).
+            pub fn dfn(mut self, dfn: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dfn", match dfn { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for dfd; None takes SciPy's own starting estimate (default `None`).
+            pub fn dfd(mut self, dfd: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"dfd", match dfd { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for nc; None takes SciPy's own starting estimate (default `None`).
+            pub fn nc(mut self, nc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"nc", match nc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -130424,7 +130984,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -131722,7 +132296,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.nct.rvs");
 
-        /// scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -131738,6 +132312,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for df; None takes SciPy's own starting estimate (default `None`).
+            pub fn df(mut self, df: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"df", match df { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for nc; None takes SciPy's own starting estimate (default `None`).
+            pub fn nc(mut self, nc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"nc", match nc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -131766,7 +132354,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -133063,7 +133665,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.ncx2.rvs");
 
-        /// scipy.stats.ncx2.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `nc` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -133079,6 +133681,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for df; None takes SciPy's own starting estimate (default `None`).
+            pub fn df(mut self, df: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"df", match df { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for nc; None takes SciPy's own starting estimate (default `None`).
+            pub fn nc(mut self, nc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"nc", match nc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -133107,7 +133723,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -133765,7 +134395,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.norm.logpdf");
 
-        /// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+        /// Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -133792,6 +134422,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -135766,7 +136410,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.pareto.rvs");
 
-        /// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+        /// Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
         ///
         /// Its outputs: `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -135782,6 +136426,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -135789,7 +136440,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it or fscale must be given, since with both free the answer depends on where a search starts; with fscale alone it is the smallest value less fscale (default `None`).
+            /// The location, held at this value; None leaves it free: it is the smallest value less the scale, and a scale that is free too is the root where the likelihood's slopes in the two are equal, bracketed from the starting guess scale (1 for None); the search answers where there is no root (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -135800,6 +136451,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -137594,7 +138259,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.powerlaw.rvs");
 
-        /// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+        /// Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -137610,6 +138275,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -137617,7 +138289,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (default `None`).
+            /// The location, held at this value; None leaves it free: as in SciPy it is then one step below the smallest value (a shape up to 1) or the root where the likelihood's slopes in loc and scale are equal (a shape above 1), the likelier of the two where the shape is free, and the search answers where neither holds (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -137628,6 +138300,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -138046,7 +138732,7 @@ pub mod stats {
                 self
             }
 
-            /// The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev' (default `'euclidean'`).
+            /// The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its square), 'cityblock', 'chebyshev', 'minkowski' (of p = 2), 'cosine', 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean' and 'mahalanobis' (by the sample's own variances and covariance), 'hamming', and of coordinates read as 0 or not 0 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (default `'euclidean'`).
             pub fn metric(mut self, metric: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"metric", Value::Text(metric.to_owned()));
@@ -139719,7 +140405,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.rayleigh.rvs");
 
-        /// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+        /// Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -139746,6 +140432,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -141025,7 +141725,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.skewnorm.rvs");
 
-        /// scipy.stats.skewnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -141041,6 +141741,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -141062,7 +141769,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: a from the skewness (infinite where the sample's passes the largest a skew-normal law has), then scale from the variance and loc from the mean (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -141821,7 +142542,7 @@ pub mod stats {
 
         static F_LOGPDF: FunctionCell = FunctionCell::new(c"stats.t.logpdf");
 
-        /// scipy.stats.t.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
         ///
         /// Its outputs: `df` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -141837,6 +142558,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for df; None takes SciPy's own starting estimate (default `None`).
+            pub fn df(mut self, df: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"df", match df { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -141858,7 +142586,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df) (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -143747,7 +144489,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.triang.rvs");
 
-        /// scipy.stats.triang.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -143763,6 +144505,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -143784,7 +144533,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -145080,7 +145843,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.truncnorm.rvs");
 
-        /// scipy.stats.truncnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+        /// Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
         ///
         /// Its outputs: `a` (data), `b` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -145096,6 +145859,20 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for a; None takes SciPy's own starting estimate (default `None`).
+            pub fn a(mut self, a: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"a", match a { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for b; None takes SciPy's own starting estimate (default `None`).
+            pub fn b(mut self, b: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"b", match b { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -145124,7 +145901,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -146383,7 +147174,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.uniform.rvs");
 
-        /// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+        /// Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
         ///
         /// Its outputs: `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -146410,6 +147201,20 @@ pub mod stats {
             pub fn fscale(mut self, fscale: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
                 self
             }
 
@@ -147783,7 +148588,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.vonmises.rvs");
 
-        /// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+        /// Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
         ///
         /// Its outputs: `kappa` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -147799,6 +148604,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for kappa; None takes SciPy's own starting estimate (default `None`).
+            pub fn kappa(mut self, kappa: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"kappa", match kappa { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -147820,7 +148632,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in kappa (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -149397,7 +150223,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.weibull_max.rvs");
 
-        /// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+        /// Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -149413,6 +150239,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -149420,7 +150253,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the largest value) (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the largest value: the search ends at a local maximum or at its limit of evaluations) (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -149434,7 +150267,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));
@@ -150711,7 +151558,7 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.weibull_min.rvs");
 
-        /// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+        /// Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
         ///
         /// Its outputs: `c` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
         pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
@@ -150727,6 +151574,13 @@ pub mod stats {
         }
 
         impl<'a> Fit<'a> {
+            /// Where a search starts from for c; None takes SciPy's own starting estimate (default `None`).
+            pub fn c(mut self, c: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"c", match c { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
             /// The first shape parameter, held at this value; None estimates it (default `None`).
             pub fn f0(mut self, f0: Option<f64>) -> Self {
                 let call = &mut self.call;
@@ -150734,7 +151588,7 @@ pub mod stats {
                 self
             }
 
-            /// The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value) (default `None`).
+            /// The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations) (default `None`).
             pub fn floc(mut self, floc: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
@@ -150748,7 +151602,21 @@ pub mod stats {
                 self
             }
 
-            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c (default `'MLE'`).
+            /// Where a search starts from for the location; None takes SciPy's own starting estimate (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where a search starts from for the scale; None takes SciPy's own starting estimate (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: c from the skewness, then scale from the variance and loc from the mean (default `'MLE'`).
             pub fn method(mut self, method: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", Value::Text(method.to_owned()));

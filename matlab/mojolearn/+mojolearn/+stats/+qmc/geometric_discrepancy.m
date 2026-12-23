@@ -4,7 +4,7 @@ function varargout = geometric_discrepancy(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     sample: an array (F64).
 %     method: 'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree (str, default "mindist").
-%     metric: The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev' (str, default "euclidean").
+%     metric: The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its square), 'cityblock', 'chebyshev', 'minkowski' (of p = 2), 'cosine', 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean' and 'mahalanobis' (by the sample's own variances and covariance), 'hamming', and of coordinates read as 0 or not 0 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule' (str, default "euclidean").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: result
 %

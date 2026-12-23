@@ -1530,7 +1530,7 @@ structure Params where
   bits : Arg := .unset
   /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
-  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
+  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 6 dimensions, at most 1,048,576 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   seed : Arg := .unset
@@ -1579,7 +1579,7 @@ structure Params where
   d : Arg := .unset
   /-- Scramble each digit by a random linear map drawn from rng. Default: `true`. -/
   scramble : Arg := .unset
-  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
+  /-- Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 6 dimensions, at most 1,048,576 points). None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset

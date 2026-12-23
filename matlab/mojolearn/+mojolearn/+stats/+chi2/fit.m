@@ -1,11 +1,14 @@
 function varargout = fit(varargin)
-%FIT  Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
-%   [df, loc, scale] = mojolearn.stats.chi2.fit(data, Name, Value, ...)
+%FIT  Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+%   [df, loc, scale] = mojolearn.stats.chi2.fit(data, df, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
+%     df: Where a search starts from for df; None takes SciPy's own starting estimate (float|None, default null).
 %     f0: The first shape parameter, held at this value; None estimates it (float|None, default null).
-%     floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts (float|None, default null).
+%     floc: The location, held at this value; None leaves it free, and what is free is then found by the search (float|None, default null).
 %     fscale: The scale, held at this positive value; None estimates it (float|None, default null).
+%     loc: Where a search starts from for the location; None takes SciPy's own starting estimate (float|None, default null).
+%     scale: Where a search starts from for the scale; None takes SciPy's own starting estimate (float|None, default null).
 %     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give df and scale (str, default "MLE").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: df, loc, scale

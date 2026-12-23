@@ -1,12 +1,15 @@
 function varargout = fit(varargin)
-%FIT  scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
-%   [c, loc, scale] = mojolearn.stats.genpareto.fit(data, Name, Value, ...)
+%FIT  Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
+%   [c, loc, scale] = mojolearn.stats.genpareto.fit(data, c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
+%     c: Where a search starts from for c; None takes SciPy's own starting estimate (float|None, default null).
 %     f0: The first shape parameter, held at this value; None estimates it (float|None, default null).
 %     floc: The location, held at this value; None leaves it free (float|None, default null).
 %     fscale: The scale, held at this positive value; None leaves it free (float|None, default null).
-%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too (str, default "MLE").
+%     loc: Where a search starts from for the location; None takes SciPy's own starting estimate (float|None, default null).
+%     scale: Where a search starts from for the scale; None takes SciPy's own starting estimate (float|None, default null).
+%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a starting guess c below 1 / 3) (str, default "MLE").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: c, loc, scale
 %

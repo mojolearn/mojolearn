@@ -16,7 +16,7 @@ namespace MultivariateNormalQMC
 
 /-- The parameters of `MultivariateNormalQMC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The mean, d numbers (2048 at most; 37 with the default engine). Required. -/
+  /-- The mean, d numbers (10,000 at most with the default engine, 65,536 with a LatinHypercube). Required. -/
   mean : Arg := .unset
   /-- The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Default: `none`. -/
   cov : Arg := .unset
@@ -24,7 +24,7 @@ structure Params where
   covRoot : Arg := .unset
   /-- Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Default: `true`. -/
   invTransform : Arg := .unset
-  /-- A Sobol, Halton or LatinHypercube of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. None is a scrambled Sobol of rng's seed. Default: `none`. -/
+  /-- A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed up to 37 dimensions, and above them, where Sobol is not served, a scrambled Halton of that seed (SciPy's is a Sobol there too). Default: `none`. -/
   engine : Arg := .unset
   /-- The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
@@ -60,7 +60,7 @@ structure Params where
   pvals : Arg := .unset
   /-- The number of trials of a sample. Required. -/
   nTrials : Arg := .unset
-  /-- A Sobol, Halton or LatinHypercube of one dimension, whose own points are taken: it moves on by n_trials points a sample. None is a scrambled Sobol of rng's seed. Default: `none`. -/
+  /-- A Sobol, Halton, LatinHypercube or PoissonDisk of one dimension, whose own points are taken: it moves on by n_trials points a sample. The samples of a PoissonDisk that has no room for them all count fewer trials. None is a scrambled Sobol of rng's seed. Default: `none`. -/
   engine : Arg := .unset
   /-- The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
@@ -100,7 +100,7 @@ structure Params where
   hypersphere : Arg := .unset
   /-- The candidates drawn around each point, 1 to 65536: more of them fill the box more densely. Default: `30`. -/
   ncandidates : Arg := .unset
-  /-- Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius. One of: "random-cd", "lloyd". Default: `none`. -/
+  /-- Improve every sample after it is drawn, as LatinHypercube's optimization (the points must lie in the unit cube, and are then float32 numbers); two points may then be nearer than the radius. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset
@@ -119,7 +119,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new PoissonDisk "PoissonDisk"
 
-/-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
+/-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
 def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2706 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 

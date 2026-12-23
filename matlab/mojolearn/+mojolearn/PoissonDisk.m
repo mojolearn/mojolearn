@@ -9,7 +9,7 @@ classdef PoissonDisk < mojolearn.Model
 %     radius: The least distance of two points, positive (float, default 0.05).
 %     hypersphere: Where the candidates around a point are drawn: 'volume' in the ball of twice the radius, 'surface' at the radius itself, which packs the points closer (str, default "volume").
 %     ncandidates: The candidates drawn around each point, 1 to 65536: more of them fill the box more densely (int, default 30).
-%     optimization: Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius (str|None, default null).
+%     optimization: Improve every sample after it is drawn, as LatinHypercube's optimization (the points must lie in the unit cube, and are then float32 numbers); two points may then be nearer than the radius (str|None, default null).
 %     rng: The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     l_bounds: The box's lower corner, d numbers or one for all; None is 0 (array|list|float|int|None, default null).
 %     u_bounds: The box's upper corner, d numbers or one for all; None is 1 (array|list|float|int|None, default null).
@@ -34,7 +34,7 @@ classdef PoissonDisk < mojolearn.Model
         end
 
         function varargout = random(obj, varargin)
-            %RANDOM  The Python method random (keywords: n, workers). Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full.
+            %RANDOM  The Python method random (keywords: n, workers). Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance.
             %   n: The number of points (int, default 1).
             %   workers: The number of workers, as SciPy's: -1 means every core. The points are always computed on every
             %     core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's

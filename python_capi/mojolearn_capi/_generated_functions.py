@@ -7670,13 +7670,16 @@ def qmc_quad(func, a, b, *, n_estimates=_FD_F_integrate_qmc_quad[0], n_points=_F
     mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and
     answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is
     every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own
-    scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or
-    LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled
-    engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example:
-    the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit
-    arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call
-    gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of
-    Mojolearn's engines, in float64; log takes only False.
+    scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton,
+    LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from
+    new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its
+    own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives
+    close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with
+    qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a
+    qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an
+    optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises
+    ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides
+    by n_points, a part of the integral; log takes only False.
 
     Parameters
     ----------
@@ -7689,8 +7692,8 @@ def qmc_quad(func, a, b, *, n_estimates=_FD_F_integrate_qmc_quad[0], n_points=_F
     n_points : int, default=1024
         The points of each.
     qrng : estimator or None, default=None
-        A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None
-        for a scrambled Halton of a fixed seed.
+        A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of len(a) variables (a PoissonDisk's box the
+        unit cube), or None for a scrambled Halton of a fixed seed.
     log : bool, default=False
         Must be False: the program answers the integrand, not its logarithm.
     device : str or None, default=None
@@ -39334,14 +39337,18 @@ def stats_beta__logpdf(x, a, b, loc=0, scale=1, *, device=_FD_F_stats_beta_logpd
 stats_beta__logpdf.__name__ = stats_beta__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_beta_fit = _Function('stats.beta.fit', {})
-_FD_F_stats_beta_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_beta_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_beta__fit(data, *, f0=_FD_F_stats_beta_fit[0], f1=_FD_F_stats_beta_fit[1], floc=_FD_F_stats_beta_fit[2], fscale=_FD_F_stats_beta_fit[3], method=_FD_F_stats_beta_fit[4], device=_FD_F_stats_beta_fit[5]):
+def stats_beta__fit(data, a=_FD_F_stats_beta_fit[0], b=_FD_F_stats_beta_fit[1], *, f0=_FD_F_stats_beta_fit[2], f1=_FD_F_stats_beta_fit[3], floc=_FD_F_stats_beta_fit[4], fscale=_FD_F_stats_beta_fit[5], loc=_FD_F_stats_beta_fit[6], scale=_FD_F_stats_beta_fit[7], method=_FD_F_stats_beta_fit[8], device=_FD_F_stats_beta_fit[9]):
     """Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=,
     method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) =
-    mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; there is no starting guess
-    to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy
+    mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are
+    SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a
+    formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula
+    and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's
+    method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting
+    estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy
     keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every
     GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is
     (1.0, 1.1948, 0.0, 1.0) to four places.
@@ -39349,15 +39356,22 @@ def stats_beta__fit(data, *, f0=_FD_F_stats_beta_fit[0], f1=_FD_F_stats_beta_fit
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
         The second shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given with fscale, since with the interval free the answer
-        depends on where a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
-        The scale, held at this positive value; it must be given with floc.
+        The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of (data - floc) / fscale give a and b.
@@ -39368,7 +39382,7 @@ def stats_beta__fit(data, *, f0=_FD_F_stats_beta_fit[0], f1=_FD_F_stats_beta_fit
     -------
     a tuple of its outputs (a, b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_beta_fit, (('data', data),), (('f0', f0, _FD_F_stats_beta_fit[0]), ('f1', f1, _FD_F_stats_beta_fit[1]), ('floc', floc, _FD_F_stats_beta_fit[2]), ('fscale', fscale, _FD_F_stats_beta_fit[3]), ('method', method, _FD_F_stats_beta_fit[4]), ('device', device, _FD_F_stats_beta_fit[5])))
+    return _function_call(_F_stats_beta_fit, (('data', data),), (('a', a, _FD_F_stats_beta_fit[0]), ('b', b, _FD_F_stats_beta_fit[1]), ('f0', f0, _FD_F_stats_beta_fit[2]), ('f1', f1, _FD_F_stats_beta_fit[3]), ('floc', floc, _FD_F_stats_beta_fit[4]), ('fscale', fscale, _FD_F_stats_beta_fit[5]), ('loc', loc, _FD_F_stats_beta_fit[6]), ('scale', scale, _FD_F_stats_beta_fit[7]), ('method', method, _FD_F_stats_beta_fit[8]), ('device', device, _FD_F_stats_beta_fit[9])))
 
 
 stats_beta__fit.__name__ = stats_beta__fit.__qualname__ = 'fit'
@@ -40737,14 +40751,18 @@ def stats_cauchy__rvs(loc=0, scale=1, size=_FD_F_stats_cauchy_rvs[0], random_sta
 stats_cauchy__rvs.__name__ = stats_cauchy__rvs.__qualname__ = 'rvs'
 
 _F_stats_cauchy_fit = _Function('stats.cauchy.fit', {})
-_FD_F_stats_cauchy_fit = (None, None, 'MLE', None)
+_FD_F_stats_cauchy_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_cauchy__fit(data, *, floc=_FD_F_stats_cauchy_fit[0], fscale=_FD_F_stats_cauchy_fit[1], method=_FD_F_stats_cauchy_fit[2], device=_FD_F_stats_cauchy_fit[3]):
+def stats_cauchy__fit(data, *, floc=_FD_F_stats_cauchy_fit[0], fscale=_FD_F_stats_cauchy_fit[1], loc=_FD_F_stats_cauchy_fit[2], scale=_FD_F_stats_cauchy_fit[3], method=_FD_F_stats_cauchy_fit[4], device=_FD_F_stats_cauchy_fit[5]):
     """Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=,
     method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from
-    the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; there is no
-    starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as
+    the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the
+    starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate
+    has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it.
+    Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it:
+    Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's
+    own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as
     float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU
     and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0,
     1.0).
@@ -40756,9 +40774,13 @@ def stats_cauchy__fit(data, *, floc=_FD_F_stats_cauchy_fit[0], fscale=_FD_F_stat
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the distribution has no moments.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused,
+        since the distribution has no moments.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -40766,7 +40788,7 @@ def stats_cauchy__fit(data, *, floc=_FD_F_stats_cauchy_fit[0], fscale=_FD_F_stat
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_cauchy_fit, (('data', data),), (('floc', floc, _FD_F_stats_cauchy_fit[0]), ('fscale', fscale, _FD_F_stats_cauchy_fit[1]), ('method', method, _FD_F_stats_cauchy_fit[2]), ('device', device, _FD_F_stats_cauchy_fit[3])))
+    return _function_call(_F_stats_cauchy_fit, (('data', data),), (('floc', floc, _FD_F_stats_cauchy_fit[0]), ('fscale', fscale, _FD_F_stats_cauchy_fit[1]), ('loc', loc, _FD_F_stats_cauchy_fit[2]), ('scale', scale, _FD_F_stats_cauchy_fit[3]), ('method', method, _FD_F_stats_cauchy_fit[4]), ('device', device, _FD_F_stats_cauchy_fit[5])))
 
 
 stats_cauchy__fit.__name__ = stats_cauchy__fit.__qualname__ = 'fit'
@@ -41553,27 +41575,36 @@ def stats_chi2__logpdf(x, df, loc=0, scale=1, *, device=_FD_F_stats_chi2_logpdf[
 stats_chi2__logpdf.__name__ = stats_chi2__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_chi2_fit = _Function('stats.chi2.fit', {})
-_FD_F_stats_chi2_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_chi2_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_chi2__fit(data, *, f0=_FD_F_stats_chi2_fit[0], floc=_FD_F_stats_chi2_fit[1], fscale=_FD_F_stats_chi2_fit[2], method=_FD_F_stats_chi2_fit[3], device=_FD_F_stats_chi2_fit[4]):
+def stats_chi2__fit(data, df=_FD_F_stats_chi2_fit[0], *, f0=_FD_F_stats_chi2_fit[1], floc=_FD_F_stats_chi2_fit[2], fscale=_FD_F_stats_chi2_fit[3], loc=_FD_F_stats_chi2_fit[4], scale=_FD_F_stats_chi2_fit[5], method=_FD_F_stats_chi2_fit[6], device=_FD_F_stats_chi2_fit[7]):
     """Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=,
     fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half
-    its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is
-    bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in
-    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
-    refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+    its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 
     Parameters
     ----------
     data : array (F32)
+    df : float or None, default=None
+        Where a search starts from for df; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give df and scale.
@@ -41584,7 +41615,7 @@ def stats_chi2__fit(data, *, f0=_FD_F_stats_chi2_fit[0], floc=_FD_F_stats_chi2_f
     -------
     a tuple of its outputs (df, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_chi2_fit, (('data', data),), (('f0', f0, _FD_F_stats_chi2_fit[0]), ('floc', floc, _FD_F_stats_chi2_fit[1]), ('fscale', fscale, _FD_F_stats_chi2_fit[2]), ('method', method, _FD_F_stats_chi2_fit[3]), ('device', device, _FD_F_stats_chi2_fit[4])))
+    return _function_call(_F_stats_chi2_fit, (('data', data),), (('df', df, _FD_F_stats_chi2_fit[0]), ('f0', f0, _FD_F_stats_chi2_fit[1]), ('floc', floc, _FD_F_stats_chi2_fit[2]), ('fscale', fscale, _FD_F_stats_chi2_fit[3]), ('loc', loc, _FD_F_stats_chi2_fit[4]), ('scale', scale, _FD_F_stats_chi2_fit[5]), ('method', method, _FD_F_stats_chi2_fit[6]), ('device', device, _FD_F_stats_chi2_fit[7])))
 
 
 stats_chi2__fit.__name__ = stats_chi2__fit.__qualname__ = 'fit'
@@ -41928,30 +41959,39 @@ def stats_chi2__rvs(df, loc=0, scale=1, size=_FD_F_stats_chi2_rvs[0], random_sta
 stats_chi2__rvs.__name__ = stats_chi2__rvs.__qualname__ = 'rvs'
 
 _F_stats_chi_fit = _Function('stats.chi.fit', {})
-_FD_F_stats_chi_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_chi_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_chi__fit(data, *, f0=_FD_F_stats_chi_fit[0], floc=_FD_F_stats_chi_fit[1], fscale=_FD_F_stats_chi_fit[2], method=_FD_F_stats_chi_fit[3], device=_FD_F_stats_chi_fit[4]):
+def stats_chi__fit(data, df=_FD_F_stats_chi_fit[0], *, f0=_FD_F_stats_chi_fit[1], floc=_FD_F_stats_chi_fit[2], fscale=_FD_F_stats_chi_fit[3], loc=_FD_F_stats_chi_fit[4], scale=_FD_F_stats_chi_fit[5], method=_FD_F_stats_chi_fit[6], device=_FD_F_stats_chi_fit[7]):
     """Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=,
     method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of
-    half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is
-    bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in
-    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
-    refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+    half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 
     Parameters
     ----------
     data : array (F32)
+    df : float or None, default=None
+        Where a search starts from for df; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in df.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -41959,7 +41999,7 @@ def stats_chi__fit(data, *, f0=_FD_F_stats_chi_fit[0], floc=_FD_F_stats_chi_fit[
     -------
     a tuple of its outputs (df, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_chi_fit, (('data', data),), (('f0', f0, _FD_F_stats_chi_fit[0]), ('floc', floc, _FD_F_stats_chi_fit[1]), ('fscale', fscale, _FD_F_stats_chi_fit[2]), ('method', method, _FD_F_stats_chi_fit[3]), ('device', device, _FD_F_stats_chi_fit[4])))
+    return _function_call(_F_stats_chi_fit, (('data', data),), (('df', df, _FD_F_stats_chi_fit[0]), ('f0', f0, _FD_F_stats_chi_fit[1]), ('floc', floc, _FD_F_stats_chi_fit[2]), ('fscale', fscale, _FD_F_stats_chi_fit[3]), ('loc', loc, _FD_F_stats_chi_fit[4]), ('scale', scale, _FD_F_stats_chi_fit[5]), ('method', method, _FD_F_stats_chi_fit[6]), ('device', device, _FD_F_stats_chi_fit[7])))
 
 
 stats_chi__fit.__name__ = stats_chi__fit.__qualname__ = 'fit'
@@ -42895,16 +42935,20 @@ def stats_expon__rvs(loc=0, scale=1, size=_FD_F_stats_expon_rvs[0], random_state
 stats_expon__rvs.__name__ = stats_expon__rvs.__qualname__ = 'rvs'
 
 _F_stats_expon_fit = _Function('stats.expon.fit', {})
-_FD_F_stats_expon_fit = (None, None, 'MLE', None)
+_FD_F_stats_expon_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_expon__fit(data, *, floc=_FD_F_stats_expon_fit[0], fscale=_FD_F_stats_expon_fit[1], method=_FD_F_stats_expon_fit[2], device=_FD_F_stats_expon_fit[3]):
+def stats_expon__fit(data, *, floc=_FD_F_stats_expon_fit[0], fscale=_FD_F_stats_expon_fit[1], loc=_FD_F_stats_expon_fit[2], scale=_FD_F_stats_expon_fit[3], method=_FD_F_stats_expon_fit[4], device=_FD_F_stats_expon_fit[5]):
     """Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=,
     fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's
-    order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The
-    data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits
-    come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0,
-    3.0, 6.0]) is (1.0, 2.0).
+    order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess
+    the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0,
+    6.0]) is (1.0, 2.0).
 
     Parameters
     ----------
@@ -42913,6 +42957,10 @@ def stats_expon__fit(data, *, floc=_FD_F_stats_expon_fit[0], fscale=_FD_F_stats_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -42923,7 +42971,7 @@ def stats_expon__fit(data, *, floc=_FD_F_stats_expon_fit[0], fscale=_FD_F_stats_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_expon_fit, (('data', data),), (('floc', floc, _FD_F_stats_expon_fit[0]), ('fscale', fscale, _FD_F_stats_expon_fit[1]), ('method', method, _FD_F_stats_expon_fit[2]), ('device', device, _FD_F_stats_expon_fit[3])))
+    return _function_call(_F_stats_expon_fit, (('data', data),), (('floc', floc, _FD_F_stats_expon_fit[0]), ('fscale', fscale, _FD_F_stats_expon_fit[1]), ('loc', loc, _FD_F_stats_expon_fit[2]), ('scale', scale, _FD_F_stats_expon_fit[3]), ('method', method, _FD_F_stats_expon_fit[4]), ('device', device, _FD_F_stats_expon_fit[5])))
 
 
 stats_expon__fit.__name__ = stats_expon__fit.__qualname__ = 'fit'
@@ -43484,26 +43532,39 @@ def stats_exponpow__rvs(b, loc=0, scale=1, size=_FD_F_stats_exponpow_rvs[0], ran
 stats_exponpow__rvs.__name__ = stats_exponpow__rvs.__qualname__ = 'rvs'
 
 _F_stats_exponpow_fit = _Function('stats.exponpow.fit', {})
-_FD_F_stats_exponpow_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_exponpow_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_exponpow__fit(data, *, f0=_FD_F_stats_exponpow_fit[0], floc=_FD_F_stats_exponpow_fit[1], fscale=_FD_F_stats_exponpow_fit[2], method=_FD_F_stats_exponpow_fit[3], device=_FD_F_stats_exponpow_fit[4]):
-    """scipy.stats.exponpow.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_exponpow__fit(data, b=_FD_F_stats_exponpow_fit[0], *, f0=_FD_F_stats_exponpow_fit[1], floc=_FD_F_stats_exponpow_fit[2], fscale=_FD_F_stats_exponpow_fit[3], loc=_FD_F_stats_exponpow_fit[4], scale=_FD_F_stats_exponpow_fit[5], method=_FD_F_stats_exponpow_fit[6], device=_FD_F_stats_exponpow_fit[7]):
+    """Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data,
+    floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -43511,7 +43572,7 @@ def stats_exponpow__fit(data, *, f0=_FD_F_stats_exponpow_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_exponpow_fit, (('data', data),), (('f0', f0, _FD_F_stats_exponpow_fit[0]), ('floc', floc, _FD_F_stats_exponpow_fit[1]), ('fscale', fscale, _FD_F_stats_exponpow_fit[2]), ('method', method, _FD_F_stats_exponpow_fit[3]), ('device', device, _FD_F_stats_exponpow_fit[4])))
+    return _function_call(_F_stats_exponpow_fit, (('data', data),), (('b', b, _FD_F_stats_exponpow_fit[0]), ('f0', f0, _FD_F_stats_exponpow_fit[1]), ('floc', floc, _FD_F_stats_exponpow_fit[2]), ('fscale', fscale, _FD_F_stats_exponpow_fit[3]), ('loc', loc, _FD_F_stats_exponpow_fit[4]), ('scale', scale, _FD_F_stats_exponpow_fit[5]), ('method', method, _FD_F_stats_exponpow_fit[6]), ('device', device, _FD_F_stats_exponpow_fit[7])))
 
 
 stats_exponpow__fit.__name__ = stats_exponpow__fit.__qualname__ = 'fit'
@@ -44095,17 +44156,29 @@ def stats_exponweib__rvs(a, c, loc=0, scale=1, size=_FD_F_stats_exponweib_rvs[0]
 stats_exponweib__rvs.__name__ = stats_exponweib__rvs.__qualname__ = 'rvs'
 
 _F_stats_exponweib_fit = _Function('stats.exponweib.fit', {})
-_FD_F_stats_exponweib_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_exponweib_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_exponweib__fit(data, *, f0=_FD_F_stats_exponweib_fit[0], f1=_FD_F_stats_exponweib_fit[1], floc=_FD_F_stats_exponweib_fit[2], fscale=_FD_F_stats_exponweib_fit[3], method=_FD_F_stats_exponweib_fit[4], device=_FD_F_stats_exponweib_fit[5]):
-    """scipy.stats.exponweib.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_exponweib__fit(data, a=_FD_F_stats_exponweib_fit[0], c=_FD_F_stats_exponweib_fit[1], *, f0=_FD_F_stats_exponweib_fit[2], f1=_FD_F_stats_exponweib_fit[3], floc=_FD_F_stats_exponweib_fit[4], fscale=_FD_F_stats_exponweib_fit[5], loc=_FD_F_stats_exponweib_fit[6], scale=_FD_F_stats_exponweib_fit[7], method=_FD_F_stats_exponweib_fit[8], device=_FD_F_stats_exponweib_fit[9]):
+    """Estimate of the parameters of the exponentiated Weibull distribution from data, as
+    scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the
+    search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape
+    parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed
+    root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation
+    gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin
+    with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local
+    maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in
+    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
+    refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three
+    places.
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -44114,9 +44187,13 @@ def stats_exponweib__fit(data, *, f0=_FD_F_stats_exponweib_fit[0], f1=_FD_F_stat
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44124,7 +44201,7 @@ def stats_exponweib__fit(data, *, f0=_FD_F_stats_exponweib_fit[0], f1=_FD_F_stat
     -------
     a tuple of its outputs (a, c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_exponweib_fit, (('data', data),), (('f0', f0, _FD_F_stats_exponweib_fit[0]), ('f1', f1, _FD_F_stats_exponweib_fit[1]), ('floc', floc, _FD_F_stats_exponweib_fit[2]), ('fscale', fscale, _FD_F_stats_exponweib_fit[3]), ('method', method, _FD_F_stats_exponweib_fit[4]), ('device', device, _FD_F_stats_exponweib_fit[5])))
+    return _function_call(_F_stats_exponweib_fit, (('data', data),), (('a', a, _FD_F_stats_exponweib_fit[0]), ('c', c, _FD_F_stats_exponweib_fit[1]), ('f0', f0, _FD_F_stats_exponweib_fit[2]), ('f1', f1, _FD_F_stats_exponweib_fit[3]), ('floc', floc, _FD_F_stats_exponweib_fit[4]), ('fscale', fscale, _FD_F_stats_exponweib_fit[5]), ('loc', loc, _FD_F_stats_exponweib_fit[6]), ('scale', scale, _FD_F_stats_exponweib_fit[7]), ('method', method, _FD_F_stats_exponweib_fit[8]), ('device', device, _FD_F_stats_exponweib_fit[9])))
 
 
 stats_exponweib__fit.__name__ = stats_exponweib__fit.__qualname__ = 'fit'
@@ -44388,17 +44465,28 @@ def stats_f__logpdf(x, dfn, dfd, loc=0, scale=1, *, device=_FD_F_stats_f_logpdf[
 stats_f__logpdf.__name__ = stats_f__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_f_fit = _Function('stats.f.fit', {})
-_FD_F_stats_f_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_f_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_f__fit(data, *, f0=_FD_F_stats_f_fit[0], f1=_FD_F_stats_f_fit[1], floc=_FD_F_stats_f_fit[2], fscale=_FD_F_stats_f_fit[3], method=_FD_F_stats_f_fit[4], device=_FD_F_stats_f_fit[5]):
-    """scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_f__fit(data, dfn=_FD_F_stats_f_fit[0], dfd=_FD_F_stats_f_fit[1], *, f0=_FD_F_stats_f_fit[2], f1=_FD_F_stats_f_fit[3], floc=_FD_F_stats_f_fit[4], fscale=_FD_F_stats_f_fit[5], loc=_FD_F_stats_f_fit[6], scale=_FD_F_stats_f_fit[7], method=_FD_F_stats_f_fit[8], device=_FD_F_stats_f_fit[9]):
+    """Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=,
+    method='MLE'): the parameters that are not held, all by the search described below. The parameters come in
+    SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a
+    guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0,
+    f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    dfn : float or None, default=None
+        Where a search starts from for dfn; None takes SciPy's own starting estimate.
+    dfd : float or None, default=None
+        Where a search starts from for dfd; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -44407,9 +44495,14 @@ def stats_f__fit(data, *, f0=_FD_F_stats_f_fit[0], f1=_FD_F_stats_f_fit[1], floc
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one is not
+        finite, as at the start dfd 1: give a larger starting guess dfd).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -44417,7 +44510,7 @@ def stats_f__fit(data, *, f0=_FD_F_stats_f_fit[0], f1=_FD_F_stats_f_fit[1], floc
     -------
     a tuple of its outputs (dfn, dfd, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_f_fit, (('data', data),), (('f0', f0, _FD_F_stats_f_fit[0]), ('f1', f1, _FD_F_stats_f_fit[1]), ('floc', floc, _FD_F_stats_f_fit[2]), ('fscale', fscale, _FD_F_stats_f_fit[3]), ('method', method, _FD_F_stats_f_fit[4]), ('device', device, _FD_F_stats_f_fit[5])))
+    return _function_call(_F_stats_f_fit, (('data', data),), (('dfn', dfn, _FD_F_stats_f_fit[0]), ('dfd', dfd, _FD_F_stats_f_fit[1]), ('f0', f0, _FD_F_stats_f_fit[2]), ('f1', f1, _FD_F_stats_f_fit[3]), ('floc', floc, _FD_F_stats_f_fit[4]), ('fscale', fscale, _FD_F_stats_f_fit[5]), ('loc', loc, _FD_F_stats_f_fit[6]), ('scale', scale, _FD_F_stats_f_fit[7]), ('method', method, _FD_F_stats_f_fit[8]), ('device', device, _FD_F_stats_f_fit[9])))
 
 
 stats_f__fit.__name__ = stats_f__fit.__qualname__ = 'fit'
@@ -45303,14 +45396,18 @@ def stats_fisk__rvs(c, loc=0, scale=1, size=_FD_F_stats_fisk_rvs[0], random_stat
 stats_fisk__rvs.__name__ = stats_fisk__rvs.__qualname__ = 'rvs'
 
 _F_stats_fisk_fit = _Function('stats.fisk.fit', {})
-_FD_F_stats_fisk_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_fisk_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_fisk__fit(data, *, f0=_FD_F_stats_fisk_fit[0], floc=_FD_F_stats_fisk_fit[1], fscale=_FD_F_stats_fisk_fit[2], method=_FD_F_stats_fisk_fit[3], device=_FD_F_stats_fisk_fit[4]):
+def stats_fisk__fit(data, c=_FD_F_stats_fisk_fit[0], *, f0=_FD_F_stats_fisk_fit[1], floc=_FD_F_stats_fisk_fit[2], fscale=_FD_F_stats_fisk_fit[3], loc=_FD_F_stats_fisk_fit[4], scale=_FD_F_stats_fisk_fit[5], method=_FD_F_stats_fisk_fit[6], device=_FD_F_stats_fisk_fit[7]):
     """Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data,
     floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential
-    of its loc and c one over its scale. The parameters come in SciPy's order; there is no starting guess to give,
-    since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their
+    of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the
+    shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a
+    bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no
+    single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method
+    (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate,
+    which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their
     dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data
     that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four
     places.
@@ -45318,16 +45415,22 @@ def stats_fisk__fit(data, *, f0=_FD_F_stats_fisk_fit[0], floc=_FD_F_stats_fisk_f
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in c.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one is not
+        finite, as at the start c 1: give a larger starting guess c).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -45335,7 +45438,7 @@ def stats_fisk__fit(data, *, f0=_FD_F_stats_fisk_fit[0], floc=_FD_F_stats_fisk_f
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_fisk_fit, (('data', data),), (('f0', f0, _FD_F_stats_fisk_fit[0]), ('floc', floc, _FD_F_stats_fisk_fit[1]), ('fscale', fscale, _FD_F_stats_fisk_fit[2]), ('method', method, _FD_F_stats_fisk_fit[3]), ('device', device, _FD_F_stats_fisk_fit[4])))
+    return _function_call(_F_stats_fisk_fit, (('data', data),), (('c', c, _FD_F_stats_fisk_fit[0]), ('f0', f0, _FD_F_stats_fisk_fit[1]), ('floc', floc, _FD_F_stats_fisk_fit[2]), ('fscale', fscale, _FD_F_stats_fisk_fit[3]), ('loc', loc, _FD_F_stats_fisk_fit[4]), ('scale', scale, _FD_F_stats_fisk_fit[5]), ('method', method, _FD_F_stats_fisk_fit[6]), ('device', device, _FD_F_stats_fisk_fit[7])))
 
 
 stats_fisk__fit.__name__ = stats_fisk__fit.__qualname__ = 'fit'
@@ -45590,27 +45693,38 @@ def stats_gamma__logpdf(x, a, loc=0, scale=1, *, device=_FD_F_stats_gamma_logpdf
 stats_gamma__logpdf.__name__ = stats_gamma__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_gamma_fit = _Function('stats.gamma.fit', {})
-_FD_F_stats_gamma_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_gamma_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_gamma__fit(data, *, f0=_FD_F_stats_gamma_fit[0], floc=_FD_F_stats_gamma_fit[1], fscale=_FD_F_stats_gamma_fit[2], method=_FD_F_stats_gamma_fit[3], device=_FD_F_stats_gamma_fit[4]):
+def stats_gamma__fit(data, a=_FD_F_stats_gamma_fit[0], *, f0=_FD_F_stats_gamma_fit[1], floc=_FD_F_stats_gamma_fit[2], fscale=_FD_F_stats_gamma_fit[3], loc=_FD_F_stats_gamma_fit[4], scale=_FD_F_stats_gamma_fit[5], method=_FD_F_stats_gamma_fit[6], device=_FD_F_stats_gamma_fit[7]):
     """Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=,
     method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean
-    over a. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed
-    or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64
-    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position
+    after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that
+    is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free
+    parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its
+    defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of
+    the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in
+    one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the likelihood has no
-        maximum (for a shape below 1 it grows without bound as the location nears the smallest value).
+        The location, held at this value; None leaves it free, and what is free is then found by the search (for a
+        shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends
+        at a local maximum or at its limit of evaluations).
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give a and scale.
@@ -45621,7 +45735,7 @@ def stats_gamma__fit(data, *, f0=_FD_F_stats_gamma_fit[0], floc=_FD_F_stats_gamm
     -------
     a tuple of its outputs (a, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_gamma_fit, (('data', data),), (('f0', f0, _FD_F_stats_gamma_fit[0]), ('floc', floc, _FD_F_stats_gamma_fit[1]), ('fscale', fscale, _FD_F_stats_gamma_fit[2]), ('method', method, _FD_F_stats_gamma_fit[3]), ('device', device, _FD_F_stats_gamma_fit[4])))
+    return _function_call(_F_stats_gamma_fit, (('data', data),), (('a', a, _FD_F_stats_gamma_fit[0]), ('f0', f0, _FD_F_stats_gamma_fit[1]), ('floc', floc, _FD_F_stats_gamma_fit[2]), ('fscale', fscale, _FD_F_stats_gamma_fit[3]), ('loc', loc, _FD_F_stats_gamma_fit[4]), ('scale', scale, _FD_F_stats_gamma_fit[5]), ('method', method, _FD_F_stats_gamma_fit[6]), ('device', device, _FD_F_stats_gamma_fit[7])))
 
 
 stats_gamma__fit.__name__ = stats_gamma__fit.__qualname__ = 'fit'
@@ -46500,27 +46614,41 @@ def stats_genextreme__rvs(c, loc=0, scale=1, size=_FD_F_stats_genextreme_rvs[0],
 stats_genextreme__rvs.__name__ = stats_genextreme__rvs.__qualname__ = 'rvs'
 
 _F_stats_genextreme_fit = _Function('stats.genextreme.fit', {})
-_FD_F_stats_genextreme_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_genextreme_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_genextreme__fit(data, *, f0=_FD_F_stats_genextreme_fit[0], floc=_FD_F_stats_genextreme_fit[1], fscale=_FD_F_stats_genextreme_fit[2], method=_FD_F_stats_genextreme_fit[3], device=_FD_F_stats_genextreme_fit[4]):
-    """scipy.stats.genextreme.fit by name: it is refused in words that name the distributions with a fit here, since
-    its likelihood has no maximum (for c above 1 it grows without bound as the end of the support nears the largest
-    value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your
-    own.
+def stats_genextreme__fit(data, c=_FD_F_stats_genextreme_fit[0], *, f0=_FD_F_stats_genextreme_fit[1], floc=_FD_F_stats_genextreme_fit[2], fscale=_FD_F_stats_genextreme_fit[3], loc=_FD_F_stats_genextreme_fit[4], scale=_FD_F_stats_genextreme_fit[5], method=_FD_F_stats_genextreme_fit[6], device=_FD_F_stats_genextreme_fit[7]):
+    """Estimate of the parameters of the generalized extreme value distribution from data, as
+    scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the
+    search described below (for c above 1 the likelihood grows without bound as the end of the support nears the
+    largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses
+    are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for
+    (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no
+    formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and
+    Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting
+    estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy
+    keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every
+    GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0)
+    is (0.0, log(3 / 2), 1.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -46528,7 +46656,7 @@ def stats_genextreme__fit(data, *, f0=_FD_F_stats_genextreme_fit[0], floc=_FD_F_
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_genextreme_fit, (('data', data),), (('f0', f0, _FD_F_stats_genextreme_fit[0]), ('floc', floc, _FD_F_stats_genextreme_fit[1]), ('fscale', fscale, _FD_F_stats_genextreme_fit[2]), ('method', method, _FD_F_stats_genextreme_fit[3]), ('device', device, _FD_F_stats_genextreme_fit[4])))
+    return _function_call(_F_stats_genextreme_fit, (('data', data),), (('c', c, _FD_F_stats_genextreme_fit[0]), ('f0', f0, _FD_F_stats_genextreme_fit[1]), ('floc', floc, _FD_F_stats_genextreme_fit[2]), ('fscale', fscale, _FD_F_stats_genextreme_fit[3]), ('loc', loc, _FD_F_stats_genextreme_fit[4]), ('scale', scale, _FD_F_stats_genextreme_fit[5]), ('method', method, _FD_F_stats_genextreme_fit[6]), ('device', device, _FD_F_stats_genextreme_fit[7])))
 
 
 stats_genextreme__fit.__name__ = stats_genextreme__fit.__qualname__ = 'fit'
@@ -47091,27 +47219,41 @@ def stats_genpareto__rvs(c, loc=0, scale=1, size=_FD_F_stats_genpareto_rvs[0], r
 stats_genpareto__rvs.__name__ = stats_genpareto__rvs.__qualname__ = 'rvs'
 
 _F_stats_genpareto_fit = _Function('stats.genpareto.fit', {})
-_FD_F_stats_genpareto_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_genpareto_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_genpareto__fit(data, *, f0=_FD_F_stats_genpareto_fit[0], floc=_FD_F_stats_genpareto_fit[1], fscale=_FD_F_stats_genpareto_fit[2], method=_FD_F_stats_genpareto_fit[3], device=_FD_F_stats_genpareto_fit[4]):
-    """scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest
-    value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your
-    own.
+def stats_genpareto__fit(data, c=_FD_F_stats_genpareto_fit[0], *, f0=_FD_F_stats_genpareto_fit[1], floc=_FD_F_stats_genpareto_fit[2], fscale=_FD_F_stats_genpareto_fit[3], loc=_FD_F_stats_genpareto_fit[4], scale=_FD_F_stats_genpareto_fit[5], method=_FD_F_stats_genpareto_fit[6], device=_FD_F_stats_genpareto_fit[7]):
+    """Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data,
+    floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below
+    -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a
+    local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one is not
+        finite, as at the start c 1: give a starting guess c below 1 / 3).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -47119,7 +47261,7 @@ def stats_genpareto__fit(data, *, f0=_FD_F_stats_genpareto_fit[0], floc=_FD_F_st
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_genpareto_fit, (('data', data),), (('f0', f0, _FD_F_stats_genpareto_fit[0]), ('floc', floc, _FD_F_stats_genpareto_fit[1]), ('fscale', fscale, _FD_F_stats_genpareto_fit[2]), ('method', method, _FD_F_stats_genpareto_fit[3]), ('device', device, _FD_F_stats_genpareto_fit[4])))
+    return _function_call(_F_stats_genpareto_fit, (('data', data),), (('c', c, _FD_F_stats_genpareto_fit[0]), ('f0', f0, _FD_F_stats_genpareto_fit[1]), ('floc', floc, _FD_F_stats_genpareto_fit[2]), ('fscale', fscale, _FD_F_stats_genpareto_fit[3]), ('loc', loc, _FD_F_stats_genpareto_fit[4]), ('scale', scale, _FD_F_stats_genpareto_fit[5]), ('method', method, _FD_F_stats_genpareto_fit[6]), ('device', device, _FD_F_stats_genpareto_fit[7])))
 
 
 stats_genpareto__fit.__name__ = stats_genpareto__fit.__qualname__ = 'fit'
@@ -47917,26 +48059,40 @@ def stats_gompertz__rvs(c, loc=0, scale=1, size=_FD_F_stats_gompertz_rvs[0], ran
 stats_gompertz__rvs.__name__ = stats_gompertz__rvs.__qualname__ = 'rvs'
 
 _F_stats_gompertz_fit = _Function('stats.gompertz.fit', {})
-_FD_F_stats_gompertz_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_gompertz_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_gompertz__fit(data, *, f0=_FD_F_stats_gompertz_fit[0], floc=_FD_F_stats_gompertz_fit[1], fscale=_FD_F_stats_gompertz_fit[2], method=_FD_F_stats_gompertz_fit[3], device=_FD_F_stats_gompertz_fit[4]):
-    """scipy.stats.gompertz.fit by name: it is refused in words that name the distributions with a fit here, since for
-    many samples its likelihood has no maximum at a finite scale and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_gompertz__fit(data, c=_FD_F_stats_gompertz_fit[0], *, f0=_FD_F_stats_gompertz_fit[1], floc=_FD_F_stats_gompertz_fit[2], fscale=_FD_F_stats_gompertz_fit[3], loc=_FD_F_stats_gompertz_fit[4], scale=_FD_F_stats_gompertz_fit[5], method=_FD_F_stats_gompertz_fit[6], device=_FD_F_stats_gompertz_fit[7]):
+    """Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=,
+    fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples
+    the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters
+    come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and
+    scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes
+    nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are
+    searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative
+    log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that
+    start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
+    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -47944,7 +48100,7 @@ def stats_gompertz__fit(data, *, f0=_FD_F_stats_gompertz_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_gompertz_fit, (('data', data),), (('f0', f0, _FD_F_stats_gompertz_fit[0]), ('floc', floc, _FD_F_stats_gompertz_fit[1]), ('fscale', fscale, _FD_F_stats_gompertz_fit[2]), ('method', method, _FD_F_stats_gompertz_fit[3]), ('device', device, _FD_F_stats_gompertz_fit[4])))
+    return _function_call(_F_stats_gompertz_fit, (('data', data),), (('c', c, _FD_F_stats_gompertz_fit[0]), ('f0', f0, _FD_F_stats_gompertz_fit[1]), ('floc', floc, _FD_F_stats_gompertz_fit[2]), ('fscale', fscale, _FD_F_stats_gompertz_fit[3]), ('loc', loc, _FD_F_stats_gompertz_fit[4]), ('scale', scale, _FD_F_stats_gompertz_fit[5]), ('method', method, _FD_F_stats_gompertz_fit[6]), ('device', device, _FD_F_stats_gompertz_fit[7])))
 
 
 stats_gompertz__fit.__name__ = stats_gompertz__fit.__qualname__ = 'fit'
@@ -48657,14 +48813,18 @@ def stats_gumbel_l__rvs(loc=0, scale=1, size=_FD_F_stats_gumbel_l_rvs[0], random
 stats_gumbel_l__rvs.__name__ = stats_gumbel_l__rvs.__qualname__ = 'rvs'
 
 _F_stats_gumbel_l_fit = _Function('stats.gumbel_l.fit', {})
-_FD_F_stats_gumbel_l_fit = (None, None, 'MLE', None)
+_FD_F_stats_gumbel_l_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_gumbel_l__fit(data, *, floc=_FD_F_stats_gumbel_l_fit[0], fscale=_FD_F_stats_gumbel_l_fit[1], method=_FD_F_stats_gumbel_l_fit[2], device=_FD_F_stats_gumbel_l_fit[3]):
+def stats_gumbel_l__fit(data, *, floc=_FD_F_stats_gumbel_l_fit[0], fscale=_FD_F_stats_gumbel_l_fit[1], loc=_FD_F_stats_gumbel_l_fit[2], scale=_FD_F_stats_gumbel_l_fit[3], method=_FD_F_stats_gumbel_l_fit[4], device=_FD_F_stats_gumbel_l_fit[5]):
     """Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data,
     floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other
-    sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or
-    reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in
+    sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position
+    after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that
+    is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free
+    parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its
+    defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of
+    the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in
     one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 
@@ -48675,6 +48835,10 @@ def stats_gumbel_l__fit(data, *, floc=_FD_F_stats_gumbel_l_fit[0], fscale=_FD_F_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -48685,7 +48849,7 @@ def stats_gumbel_l__fit(data, *, floc=_FD_F_stats_gumbel_l_fit[0], fscale=_FD_F_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_gumbel_l_fit, (('data', data),), (('floc', floc, _FD_F_stats_gumbel_l_fit[0]), ('fscale', fscale, _FD_F_stats_gumbel_l_fit[1]), ('method', method, _FD_F_stats_gumbel_l_fit[2]), ('device', device, _FD_F_stats_gumbel_l_fit[3])))
+    return _function_call(_F_stats_gumbel_l_fit, (('data', data),), (('floc', floc, _FD_F_stats_gumbel_l_fit[0]), ('fscale', fscale, _FD_F_stats_gumbel_l_fit[1]), ('loc', loc, _FD_F_stats_gumbel_l_fit[2]), ('scale', scale, _FD_F_stats_gumbel_l_fit[3]), ('method', method, _FD_F_stats_gumbel_l_fit[4]), ('device', device, _FD_F_stats_gumbel_l_fit[5])))
 
 
 stats_gumbel_l__fit.__name__ = stats_gumbel_l__fit.__qualname__ = 'fit'
@@ -49227,17 +49391,20 @@ def stats_gumbel_r__rvs(loc=0, scale=1, size=_FD_F_stats_gumbel_r_rvs[0], random
 stats_gumbel_r__rvs.__name__ = stats_gumbel_r__rvs.__qualname__ = 'rvs'
 
 _F_stats_gumbel_r_fit = _Function('stats.gumbel_r.fit', {})
-_FD_F_stats_gumbel_r_fit = (None, None, 'MLE', None)
+_FD_F_stats_gumbel_r_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_gumbel_r__fit(data, *, floc=_FD_F_stats_gumbel_r_fit[0], fscale=_FD_F_stats_gumbel_r_fit[1], method=_FD_F_stats_gumbel_r_fit[2], device=_FD_F_stats_gumbel_r_fit[3]):
+def stats_gumbel_r__fit(data, *, floc=_FD_F_stats_gumbel_r_fit[0], fscale=_FD_F_stats_gumbel_r_fit[1], loc=_FD_F_stats_gumbel_r_fit[2], scale=_FD_F_stats_gumbel_r_fit[3], method=_FD_F_stats_gumbel_r_fit[4], device=_FD_F_stats_gumbel_r_fit[5]):
     """Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data,
     floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data /
-    scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no
-    starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as
-    float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU
-    and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is
-    (0.0, 2.0).
+    scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting
+    guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no
+    use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where
+    no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and
+    Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting
+    estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy
+    keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every
+    GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 
     Parameters
     ----------
@@ -49246,6 +49413,10 @@ def stats_gumbel_r__fit(data, *, floc=_FD_F_stats_gumbel_r_fit[0], fscale=_FD_F_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -49256,7 +49427,7 @@ def stats_gumbel_r__fit(data, *, floc=_FD_F_stats_gumbel_r_fit[0], fscale=_FD_F_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_gumbel_r_fit, (('data', data),), (('floc', floc, _FD_F_stats_gumbel_r_fit[0]), ('fscale', fscale, _FD_F_stats_gumbel_r_fit[1]), ('method', method, _FD_F_stats_gumbel_r_fit[2]), ('device', device, _FD_F_stats_gumbel_r_fit[3])))
+    return _function_call(_F_stats_gumbel_r_fit, (('data', data),), (('floc', floc, _FD_F_stats_gumbel_r_fit[0]), ('fscale', fscale, _FD_F_stats_gumbel_r_fit[1]), ('loc', loc, _FD_F_stats_gumbel_r_fit[2]), ('scale', scale, _FD_F_stats_gumbel_r_fit[3]), ('method', method, _FD_F_stats_gumbel_r_fit[4]), ('device', device, _FD_F_stats_gumbel_r_fit[5])))
 
 
 stats_gumbel_r__fit.__name__ = stats_gumbel_r__fit.__qualname__ = 'fit'
@@ -49796,14 +49967,18 @@ def stats_halfcauchy__rvs(loc=0, scale=1, size=_FD_F_stats_halfcauchy_rvs[0], ra
 stats_halfcauchy__rvs.__name__ = stats_halfcauchy__rvs.__qualname__ = 'rvs'
 
 _F_stats_halfcauchy_fit = _Function('stats.halfcauchy.fit', {})
-_FD_F_stats_halfcauchy_fit = (None, None, 'MLE', None)
+_FD_F_stats_halfcauchy_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_halfcauchy__fit(data, *, floc=_FD_F_stats_halfcauchy_fit[0], fscale=_FD_F_stats_halfcauchy_fit[1], method=_FD_F_stats_halfcauchy_fit[2], device=_FD_F_stats_halfcauchy_fit[3]):
+def stats_halfcauchy__fit(data, *, floc=_FD_F_stats_halfcauchy_fit[0], fscale=_FD_F_stats_halfcauchy_fit[1], loc=_FD_F_stats_halfcauchy_fit[2], scale=_FD_F_stats_halfcauchy_fit[3], method=_FD_F_stats_halfcauchy_fit[4], device=_FD_F_stats_halfcauchy_fit[5]):
     """Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=,
     fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2))
-    = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed
-    or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
     in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 
@@ -49814,9 +49989,13 @@ def stats_halfcauchy__fit(data, *, floc=_FD_F_stats_halfcauchy_fit[0], fscale=_F
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the distribution has no finite moments.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused,
+        since the distribution has no finite moments.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -49824,7 +50003,7 @@ def stats_halfcauchy__fit(data, *, floc=_FD_F_stats_halfcauchy_fit[0], fscale=_F
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_halfcauchy_fit, (('data', data),), (('floc', floc, _FD_F_stats_halfcauchy_fit[0]), ('fscale', fscale, _FD_F_stats_halfcauchy_fit[1]), ('method', method, _FD_F_stats_halfcauchy_fit[2]), ('device', device, _FD_F_stats_halfcauchy_fit[3])))
+    return _function_call(_F_stats_halfcauchy_fit, (('data', data),), (('floc', floc, _FD_F_stats_halfcauchy_fit[0]), ('fscale', fscale, _FD_F_stats_halfcauchy_fit[1]), ('loc', loc, _FD_F_stats_halfcauchy_fit[2]), ('scale', scale, _FD_F_stats_halfcauchy_fit[3]), ('method', method, _FD_F_stats_halfcauchy_fit[4]), ('device', device, _FD_F_stats_halfcauchy_fit[5])))
 
 
 stats_halfcauchy__fit.__name__ = stats_halfcauchy__fit.__qualname__ = 'fit'
@@ -50365,14 +50544,18 @@ def stats_halfnorm__rvs(loc=0, scale=1, size=_FD_F_stats_halfnorm_rvs[0], random
 stats_halfnorm__rvs.__name__ = stats_halfnorm__rvs.__qualname__ = 'rvs'
 
 _F_stats_halfnorm_fit = _Function('stats.halfnorm.fit', {})
-_FD_F_stats_halfnorm_fit = (None, None, 'MLE', None)
+_FD_F_stats_halfnorm_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_halfnorm__fit(data, *, floc=_FD_F_stats_halfnorm_fit[0], fscale=_FD_F_stats_halfnorm_fit[1], method=_FD_F_stats_halfnorm_fit[2], device=_FD_F_stats_halfnorm_fit[3]):
+def stats_halfnorm__fit(data, *, floc=_FD_F_stats_halfnorm_fit[0], fscale=_FD_F_stats_halfnorm_fit[1], loc=_FD_F_stats_halfnorm_fit[2], scale=_FD_F_stats_halfnorm_fit[3], method=_FD_F_stats_halfnorm_fit[4], device=_FD_F_stats_halfnorm_fit[5]):
     """Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=,
     fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The
-    parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached
-    from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
     order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
     stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 
@@ -50383,6 +50566,10 @@ def stats_halfnorm__fit(data, *, floc=_FD_F_stats_halfnorm_fit[0], fscale=_FD_F_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -50393,7 +50580,7 @@ def stats_halfnorm__fit(data, *, floc=_FD_F_stats_halfnorm_fit[0], fscale=_FD_F_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_halfnorm_fit, (('data', data),), (('floc', floc, _FD_F_stats_halfnorm_fit[0]), ('fscale', fscale, _FD_F_stats_halfnorm_fit[1]), ('method', method, _FD_F_stats_halfnorm_fit[2]), ('device', device, _FD_F_stats_halfnorm_fit[3])))
+    return _function_call(_F_stats_halfnorm_fit, (('data', data),), (('floc', floc, _FD_F_stats_halfnorm_fit[0]), ('fscale', fscale, _FD_F_stats_halfnorm_fit[1]), ('loc', loc, _FD_F_stats_halfnorm_fit[2]), ('scale', scale, _FD_F_stats_halfnorm_fit[3]), ('method', method, _FD_F_stats_halfnorm_fit[4]), ('device', device, _FD_F_stats_halfnorm_fit[5])))
 
 
 stats_halfnorm__fit.__name__ = stats_halfnorm__fit.__qualname__ = 'fit'
@@ -51213,27 +51400,36 @@ def stats_invgamma__rvs(a, loc=0, scale=1, size=_FD_F_stats_invgamma_rvs[0], ran
 stats_invgamma__rvs.__name__ = stats_invgamma__rvs.__qualname__ = 'rvs'
 
 _F_stats_invgamma_fit = _Function('stats.invgamma.fit', {})
-_FD_F_stats_invgamma_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_invgamma_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_invgamma__fit(data, *, f0=_FD_F_stats_invgamma_fit[0], floc=_FD_F_stats_invgamma_fit[1], fscale=_FD_F_stats_invgamma_fit[2], method=_FD_F_stats_invgamma_fit[3], device=_FD_F_stats_invgamma_fit[4]):
+def stats_invgamma__fit(data, a=_FD_F_stats_invgamma_fit[0], *, f0=_FD_F_stats_invgamma_fit[1], floc=_FD_F_stats_invgamma_fit[2], fscale=_FD_F_stats_invgamma_fit[3], loc=_FD_F_stats_invgamma_fit[4], scale=_FD_F_stats_invgamma_fit[5], method=_FD_F_stats_invgamma_fit[6], device=_FD_F_stats_invgamma_fit[7]):
     """Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data,
     floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its
-    scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed
-    or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64
-    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position
+    after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that
+    is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free
+    parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its
+    defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of
+    the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in
+    one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give a and scale.
@@ -51244,7 +51440,7 @@ def stats_invgamma__fit(data, *, f0=_FD_F_stats_invgamma_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (a, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_invgamma_fit, (('data', data),), (('f0', f0, _FD_F_stats_invgamma_fit[0]), ('floc', floc, _FD_F_stats_invgamma_fit[1]), ('fscale', fscale, _FD_F_stats_invgamma_fit[2]), ('method', method, _FD_F_stats_invgamma_fit[3]), ('device', device, _FD_F_stats_invgamma_fit[4])))
+    return _function_call(_F_stats_invgamma_fit, (('data', data),), (('a', a, _FD_F_stats_invgamma_fit[0]), ('f0', f0, _FD_F_stats_invgamma_fit[1]), ('floc', floc, _FD_F_stats_invgamma_fit[2]), ('fscale', fscale, _FD_F_stats_invgamma_fit[3]), ('loc', loc, _FD_F_stats_invgamma_fit[4]), ('scale', scale, _FD_F_stats_invgamma_fit[5]), ('method', method, _FD_F_stats_invgamma_fit[6]), ('device', device, _FD_F_stats_invgamma_fit[7])))
 
 
 stats_invgamma__fit.__name__ = stats_invgamma__fit.__qualname__ = 'fit'
@@ -51804,27 +52000,36 @@ def stats_invgauss__rvs(mu, loc=0, scale=1, size=_FD_F_stats_invgauss_rvs[0], ra
 stats_invgauss__rvs.__name__ = stats_invgauss__rvs.__qualname__ = 'rvs'
 
 _F_stats_invgauss_fit = _Function('stats.invgauss.fit', {})
-_FD_F_stats_invgauss_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_invgauss_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_invgauss__fit(data, *, f0=_FD_F_stats_invgauss_fit[0], floc=_FD_F_stats_invgauss_fit[1], fscale=_FD_F_stats_invgauss_fit[2], method=_FD_F_stats_invgauss_fit[3], device=_FD_F_stats_invgauss_fit[4]):
+def stats_invgauss__fit(data, mu=_FD_F_stats_invgauss_fit[0], *, f0=_FD_F_stats_invgauss_fit[1], floc=_FD_F_stats_invgauss_fit[2], fscale=_FD_F_stats_invgauss_fit[3], loc=_FD_F_stats_invgauss_fit[4], scale=_FD_F_stats_invgauss_fit[5], method=_FD_F_stats_invgauss_fit[6], device=_FD_F_stats_invgauss_fit[7]):
     """Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data,
     floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y)
-    / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed
-    or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
     in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 
     Parameters
     ----------
     data : array (F32)
+    mu : float or None, default=None
+        Where a search starts from for mu; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give mu and scale.
@@ -51835,7 +52040,7 @@ def stats_invgauss__fit(data, *, f0=_FD_F_stats_invgauss_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (mu, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_invgauss_fit, (('data', data),), (('f0', f0, _FD_F_stats_invgauss_fit[0]), ('floc', floc, _FD_F_stats_invgauss_fit[1]), ('fscale', fscale, _FD_F_stats_invgauss_fit[2]), ('method', method, _FD_F_stats_invgauss_fit[3]), ('device', device, _FD_F_stats_invgauss_fit[4])))
+    return _function_call(_F_stats_invgauss_fit, (('data', data),), (('mu', mu, _FD_F_stats_invgauss_fit[0]), ('f0', f0, _FD_F_stats_invgauss_fit[1]), ('floc', floc, _FD_F_stats_invgauss_fit[2]), ('fscale', fscale, _FD_F_stats_invgauss_fit[3]), ('loc', loc, _FD_F_stats_invgauss_fit[4]), ('scale', scale, _FD_F_stats_invgauss_fit[5]), ('method', method, _FD_F_stats_invgauss_fit[6]), ('device', device, _FD_F_stats_invgauss_fit[7])))
 
 
 stats_invgauss__fit.__name__ = stats_invgauss__fit.__qualname__ = 'fit'
@@ -51980,8 +52185,11 @@ _FD_F_stats_invwishart_entropy = (None,)
 
 
 def stats_invwishart__entropy(df, scale, *, device=_FD_F_stats_invwishart_entropy[0]):
-    """Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example:
-    stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+    """Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d
+    scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of
+    psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of
+    them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1
+    - log(2) + 2 g, g Euler's constant.
 
     Parameters
     ----------
@@ -52599,32 +52807,43 @@ def stats_johnsonsb__rvs(a, b, loc=0, scale=1, size=_FD_F_stats_johnsonsb_rvs[0]
 stats_johnsonsb__rvs.__name__ = stats_johnsonsb__rvs.__qualname__ = 'rvs'
 
 _F_stats_johnsonsb_fit = _Function('stats.johnsonsb.fit', {})
-_FD_F_stats_johnsonsb_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_johnsonsb_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_johnsonsb__fit(data, *, f0=_FD_F_stats_johnsonsb_fit[0], f1=_FD_F_stats_johnsonsb_fit[1], floc=_FD_F_stats_johnsonsb_fit[2], fscale=_FD_F_stats_johnsonsb_fit[3], method=_FD_F_stats_johnsonsb_fit[4], device=_FD_F_stats_johnsonsb_fit[5]):
+def stats_johnsonsb__fit(data, a=_FD_F_stats_johnsonsb_fit[0], b=_FD_F_stats_johnsonsb_fit[1], *, f0=_FD_F_stats_johnsonsb_fit[2], f1=_FD_F_stats_johnsonsb_fit[3], floc=_FD_F_stats_johnsonsb_fit[4], fscale=_FD_F_stats_johnsonsb_fit[5], loc=_FD_F_stats_johnsonsb_fit[6], scale=_FD_F_stats_johnsonsb_fit[7], method=_FD_F_stats_johnsonsb_fit[8], device=_FD_F_stats_johnsonsb_fit[9]):
     """Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=,
     fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The
-    parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached
-    from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
     order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
     stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
         The second shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given with fscale, since with the interval free the answer
-        depends on where a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
-        The scale, held at this positive value; it must be given with floc.
+        The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in a and b.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -52632,7 +52851,7 @@ def stats_johnsonsb__fit(data, *, f0=_FD_F_stats_johnsonsb_fit[0], f1=_FD_F_stat
     -------
     a tuple of its outputs (a, b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_johnsonsb_fit, (('data', data),), (('f0', f0, _FD_F_stats_johnsonsb_fit[0]), ('f1', f1, _FD_F_stats_johnsonsb_fit[1]), ('floc', floc, _FD_F_stats_johnsonsb_fit[2]), ('fscale', fscale, _FD_F_stats_johnsonsb_fit[3]), ('method', method, _FD_F_stats_johnsonsb_fit[4]), ('device', device, _FD_F_stats_johnsonsb_fit[5])))
+    return _function_call(_F_stats_johnsonsb_fit, (('data', data),), (('a', a, _FD_F_stats_johnsonsb_fit[0]), ('b', b, _FD_F_stats_johnsonsb_fit[1]), ('f0', f0, _FD_F_stats_johnsonsb_fit[2]), ('f1', f1, _FD_F_stats_johnsonsb_fit[3]), ('floc', floc, _FD_F_stats_johnsonsb_fit[4]), ('fscale', fscale, _FD_F_stats_johnsonsb_fit[5]), ('loc', loc, _FD_F_stats_johnsonsb_fit[6]), ('scale', scale, _FD_F_stats_johnsonsb_fit[7]), ('method', method, _FD_F_stats_johnsonsb_fit[8]), ('device', device, _FD_F_stats_johnsonsb_fit[9])))
 
 
 stats_johnsonsb__fit.__name__ = stats_johnsonsb__fit.__qualname__ = 'fit'
@@ -53211,32 +53430,43 @@ def stats_johnsonsu__rvs(a, b, loc=0, scale=1, size=_FD_F_stats_johnsonsu_rvs[0]
 stats_johnsonsu__rvs.__name__ = stats_johnsonsu__rvs.__qualname__ = 'rvs'
 
 _F_stats_johnsonsu_fit = _Function('stats.johnsonsu.fit', {})
-_FD_F_stats_johnsonsu_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_johnsonsu_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_johnsonsu__fit(data, *, f0=_FD_F_stats_johnsonsu_fit[0], f1=_FD_F_stats_johnsonsu_fit[1], floc=_FD_F_stats_johnsonsu_fit[2], fscale=_FD_F_stats_johnsonsu_fit[3], method=_FD_F_stats_johnsonsu_fit[4], device=_FD_F_stats_johnsonsu_fit[5]):
+def stats_johnsonsu__fit(data, a=_FD_F_stats_johnsonsu_fit[0], b=_FD_F_stats_johnsonsu_fit[1], *, f0=_FD_F_stats_johnsonsu_fit[2], f1=_FD_F_stats_johnsonsu_fit[3], floc=_FD_F_stats_johnsonsu_fit[4], fscale=_FD_F_stats_johnsonsu_fit[5], loc=_FD_F_stats_johnsonsu_fit[6], scale=_FD_F_stats_johnsonsu_fit[7], method=_FD_F_stats_johnsonsu_fit[8], device=_FD_F_stats_johnsonsu_fit[9]):
     """Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=,
     fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The
-    parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached
-    from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
     order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
     stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
         The second shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given with fscale, since with them free the answer depends on
-        where a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
-        The scale, held at this positive value; it must be given with floc.
+        The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in a and b.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -53244,7 +53474,7 @@ def stats_johnsonsu__fit(data, *, f0=_FD_F_stats_johnsonsu_fit[0], f1=_FD_F_stat
     -------
     a tuple of its outputs (a, b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_johnsonsu_fit, (('data', data),), (('f0', f0, _FD_F_stats_johnsonsu_fit[0]), ('f1', f1, _FD_F_stats_johnsonsu_fit[1]), ('floc', floc, _FD_F_stats_johnsonsu_fit[2]), ('fscale', fscale, _FD_F_stats_johnsonsu_fit[3]), ('method', method, _FD_F_stats_johnsonsu_fit[4]), ('device', device, _FD_F_stats_johnsonsu_fit[5])))
+    return _function_call(_F_stats_johnsonsu_fit, (('data', data),), (('a', a, _FD_F_stats_johnsonsu_fit[0]), ('b', b, _FD_F_stats_johnsonsu_fit[1]), ('f0', f0, _FD_F_stats_johnsonsu_fit[2]), ('f1', f1, _FD_F_stats_johnsonsu_fit[3]), ('floc', floc, _FD_F_stats_johnsonsu_fit[4]), ('fscale', fscale, _FD_F_stats_johnsonsu_fit[5]), ('loc', loc, _FD_F_stats_johnsonsu_fit[6]), ('scale', scale, _FD_F_stats_johnsonsu_fit[7]), ('method', method, _FD_F_stats_johnsonsu_fit[8]), ('device', device, _FD_F_stats_johnsonsu_fit[9])))
 
 
 stats_johnsonsu__fit.__name__ = stats_johnsonsu__fit.__qualname__ = 'fit'
@@ -53785,16 +54015,20 @@ def stats_laplace__rvs(loc=0, scale=1, size=_FD_F_stats_laplace_rvs[0], random_s
 stats_laplace__rvs.__name__ = stats_laplace__rvs.__qualname__ = 'rvs'
 
 _F_stats_laplace_fit = _Function('stats.laplace.fit', {})
-_FD_F_stats_laplace_fit = (None, None, 'MLE', None)
+_FD_F_stats_laplace_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_laplace__fit(data, *, floc=_FD_F_stats_laplace_fit[0], fscale=_FD_F_stats_laplace_fit[1], method=_FD_F_stats_laplace_fit[2], device=_FD_F_stats_laplace_fit[3]):
+def stats_laplace__fit(data, *, floc=_FD_F_stats_laplace_fit[0], fscale=_FD_F_stats_laplace_fit[1], loc=_FD_F_stats_laplace_fit[2], scale=_FD_F_stats_laplace_fit[3], method=_FD_F_stats_laplace_fit[4], device=_FD_F_stats_laplace_fit[5]):
     """Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=,
     fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's
-    order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The
-    data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits
-    come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0,
-    2.0, 6.0]) is (2.0, 5 / 3).
+    order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess
+    the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0])
+    is (2.0, 5 / 3).
 
     Parameters
     ----------
@@ -53803,6 +54037,10 @@ def stats_laplace__fit(data, *, floc=_FD_F_stats_laplace_fit[0], fscale=_FD_F_st
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -53813,7 +54051,7 @@ def stats_laplace__fit(data, *, floc=_FD_F_stats_laplace_fit[0], fscale=_FD_F_st
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_laplace_fit, (('data', data),), (('floc', floc, _FD_F_stats_laplace_fit[0]), ('fscale', fscale, _FD_F_stats_laplace_fit[1]), ('method', method, _FD_F_stats_laplace_fit[2]), ('device', device, _FD_F_stats_laplace_fit[3])))
+    return _function_call(_F_stats_laplace_fit, (('data', data),), (('floc', floc, _FD_F_stats_laplace_fit[0]), ('fscale', fscale, _FD_F_stats_laplace_fit[1]), ('loc', loc, _FD_F_stats_laplace_fit[2]), ('scale', scale, _FD_F_stats_laplace_fit[3]), ('method', method, _FD_F_stats_laplace_fit[4]), ('device', device, _FD_F_stats_laplace_fit[5])))
 
 
 stats_laplace__fit.__name__ = stats_laplace__fit.__qualname__ = 'fit'
@@ -54373,14 +54611,18 @@ def stats_loggamma__rvs(c, loc=0, scale=1, size=_FD_F_stats_loggamma_rvs[0], ran
 stats_loggamma__rvs.__name__ = stats_loggamma__rvs.__qualname__ = 'rvs'
 
 _F_stats_loggamma_fit = _Function('stats.loggamma.fit', {})
-_FD_F_stats_loggamma_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_loggamma_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_loggamma__fit(data, *, f0=_FD_F_stats_loggamma_fit[0], floc=_FD_F_stats_loggamma_fit[1], fscale=_FD_F_stats_loggamma_fit[2], method=_FD_F_stats_loggamma_fit[3], device=_FD_F_stats_loggamma_fit[4]):
+def stats_loggamma__fit(data, c=_FD_F_stats_loggamma_fit[0], *, f0=_FD_F_stats_loggamma_fit[1], floc=_FD_F_stats_loggamma_fit[2], fscale=_FD_F_stats_loggamma_fit[3], loc=_FD_F_stats_loggamma_fit[4], scale=_FD_F_stats_loggamma_fit[5], method=_FD_F_stats_loggamma_fit[6], device=_FD_F_stats_loggamma_fit[7]):
     """Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=,
     fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale
-    times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give,
-    since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their
+    times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the
+    shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a
+    bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no
+    single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method
+    (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate,
+    which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their
     dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data
     that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2),
     1.0).
@@ -54388,16 +54630,21 @@ def stats_loggamma__fit(data, *, f0=_FD_F_stats_loggamma_fit[0], floc=_FD_F_stat
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
-        The scale, held at this positive value; it must be given, since with the scale free the answer depends on
-        where a search starts.
+        The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in c.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -54405,7 +54652,7 @@ def stats_loggamma__fit(data, *, f0=_FD_F_stats_loggamma_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_loggamma_fit, (('data', data),), (('f0', f0, _FD_F_stats_loggamma_fit[0]), ('floc', floc, _FD_F_stats_loggamma_fit[1]), ('fscale', fscale, _FD_F_stats_loggamma_fit[2]), ('method', method, _FD_F_stats_loggamma_fit[3]), ('device', device, _FD_F_stats_loggamma_fit[4])))
+    return _function_call(_F_stats_loggamma_fit, (('data', data),), (('c', c, _FD_F_stats_loggamma_fit[0]), ('f0', f0, _FD_F_stats_loggamma_fit[1]), ('floc', floc, _FD_F_stats_loggamma_fit[2]), ('fscale', fscale, _FD_F_stats_loggamma_fit[3]), ('loc', loc, _FD_F_stats_loggamma_fit[4]), ('scale', scale, _FD_F_stats_loggamma_fit[5]), ('method', method, _FD_F_stats_loggamma_fit[6]), ('device', device, _FD_F_stats_loggamma_fit[7])))
 
 
 stats_loggamma__fit.__name__ = stats_loggamma__fit.__qualname__ = 'fit'
@@ -54945,16 +55192,20 @@ def stats_logistic__rvs(loc=0, scale=1, size=_FD_F_stats_logistic_rvs[0], random
 stats_logistic__rvs.__name__ = stats_logistic__rvs.__qualname__ = 'rvs'
 
 _F_stats_logistic_fit = _Function('stats.logistic.fit', {})
-_FD_F_stats_logistic_fit = (None, None, 'MLE', None)
+_FD_F_stats_logistic_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_logistic__fit(data, *, floc=_FD_F_stats_logistic_fit[0], fscale=_FD_F_stats_logistic_fit[1], method=_FD_F_stats_logistic_fit[2], device=_FD_F_stats_logistic_fit[3]):
+def stats_logistic__fit(data, *, floc=_FD_F_stats_logistic_fit[0], fscale=_FD_F_stats_logistic_fit[1], loc=_FD_F_stats_logistic_fit[2], scale=_FD_F_stats_logistic_fit[3], method=_FD_F_stats_logistic_fit[4], device=_FD_F_stats_logistic_fit[5]):
     """Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=,
     fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale
-    and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is
-    bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in
-    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
-    refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+    and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
+    Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 
     Parameters
     ----------
@@ -54963,6 +55214,10 @@ def stats_logistic__fit(data, *, floc=_FD_F_stats_logistic_fit[0], fscale=_FD_F_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -54973,7 +55228,7 @@ def stats_logistic__fit(data, *, floc=_FD_F_stats_logistic_fit[0], fscale=_FD_F_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_logistic_fit, (('data', data),), (('floc', floc, _FD_F_stats_logistic_fit[0]), ('fscale', fscale, _FD_F_stats_logistic_fit[1]), ('method', method, _FD_F_stats_logistic_fit[2]), ('device', device, _FD_F_stats_logistic_fit[3])))
+    return _function_call(_F_stats_logistic_fit, (('data', data),), (('floc', floc, _FD_F_stats_logistic_fit[0]), ('fscale', fscale, _FD_F_stats_logistic_fit[1]), ('loc', loc, _FD_F_stats_logistic_fit[2]), ('scale', scale, _FD_F_stats_logistic_fit[3]), ('method', method, _FD_F_stats_logistic_fit[4]), ('device', device, _FD_F_stats_logistic_fit[5])))
 
 
 stats_logistic__fit.__name__ = stats_logistic__fit.__qualname__ = 'fit'
@@ -55533,30 +55788,39 @@ def stats_loglaplace__rvs(c, loc=0, scale=1, size=_FD_F_stats_loglaplace_rvs[0],
 stats_loglaplace__rvs.__name__ = stats_loglaplace__rvs.__qualname__ = 'rvs'
 
 _F_stats_loglaplace_fit = _Function('stats.loglaplace.fit', {})
-_FD_F_stats_loglaplace_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_loglaplace_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_loglaplace__fit(data, *, f0=_FD_F_stats_loglaplace_fit[0], floc=_FD_F_stats_loglaplace_fit[1], fscale=_FD_F_stats_loglaplace_fit[2], method=_FD_F_stats_loglaplace_fit[3], device=_FD_F_stats_loglaplace_fit[4]):
+def stats_loglaplace__fit(data, c=_FD_F_stats_loglaplace_fit[0], *, f0=_FD_F_stats_loglaplace_fit[1], floc=_FD_F_stats_loglaplace_fit[2], fscale=_FD_F_stats_loglaplace_fit[3], loc=_FD_F_stats_loglaplace_fit[4], scale=_FD_F_stats_loglaplace_fit[5], method=_FD_F_stats_loglaplace_fit[6], device=_FD_F_stats_loglaplace_fit[7]):
     """Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=,
     fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance
-    of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give,
-    since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their
+    of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the
+    shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a
+    bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no
+    single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method
+    (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate,
+    which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their
     dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data
     that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free, and what is free is then found by the search.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in c.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -55564,7 +55828,7 @@ def stats_loglaplace__fit(data, *, f0=_FD_F_stats_loglaplace_fit[0], floc=_FD_F_
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_loglaplace_fit, (('data', data),), (('f0', f0, _FD_F_stats_loglaplace_fit[0]), ('floc', floc, _FD_F_stats_loglaplace_fit[1]), ('fscale', fscale, _FD_F_stats_loglaplace_fit[2]), ('method', method, _FD_F_stats_loglaplace_fit[3]), ('device', device, _FD_F_stats_loglaplace_fit[4])))
+    return _function_call(_F_stats_loglaplace_fit, (('data', data),), (('c', c, _FD_F_stats_loglaplace_fit[0]), ('f0', f0, _FD_F_stats_loglaplace_fit[1]), ('floc', floc, _FD_F_stats_loglaplace_fit[2]), ('fscale', fscale, _FD_F_stats_loglaplace_fit[3]), ('loc', loc, _FD_F_stats_loglaplace_fit[4]), ('scale', scale, _FD_F_stats_loglaplace_fit[5]), ('method', method, _FD_F_stats_loglaplace_fit[6]), ('device', device, _FD_F_stats_loglaplace_fit[7])))
 
 
 stats_loglaplace__fit.__name__ = stats_loglaplace__fit.__qualname__ = 'fit'
@@ -56123,27 +56387,38 @@ def stats_lognorm__rvs(s, loc=0, scale=1, size=_FD_F_stats_lognorm_rvs[0], rando
 stats_lognorm__rvs.__name__ = stats_lognorm__rvs.__qualname__ = 'rvs'
 
 _F_stats_lognorm_fit = _Function('stats.lognorm.fit', {})
-_FD_F_stats_lognorm_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_lognorm_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_lognorm__fit(data, *, f0=_FD_F_stats_lognorm_fit[0], floc=_FD_F_stats_lognorm_fit[1], fscale=_FD_F_stats_lognorm_fit[2], method=_FD_F_stats_lognorm_fit[3], device=_FD_F_stats_lognorm_fit[4]):
+def stats_lognorm__fit(data, s=_FD_F_stats_lognorm_fit[0], *, f0=_FD_F_stats_lognorm_fit[1], floc=_FD_F_stats_lognorm_fit[2], fscale=_FD_F_stats_lognorm_fit[3], loc=_FD_F_stats_lognorm_fit[4], scale=_FD_F_stats_lognorm_fit[5], method=_FD_F_stats_lognorm_fit[6], device=_FD_F_stats_lognorm_fit[7]):
     """Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=,
     fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those
-    logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since
-    every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype)
-    and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are
-    not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+    logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape
+    parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed
+    root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation
+    gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin
+    with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local
+    maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in
+    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
+    refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 
     Parameters
     ----------
     data : array (F32)
+    s : float or None, default=None
+        Where a search starts from for s; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the likelihood has no
-        maximum (it grows without bound as the location nears the smallest value).
+        The location, held at this value; None leaves it free: as in SciPy it is then the root of the likelihood's
+        slope next to the smallest value, or one step below that value where the likelihood is larger there, and the
+        search answers where there is no root.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give s and scale.
@@ -56154,7 +56429,7 @@ def stats_lognorm__fit(data, *, f0=_FD_F_stats_lognorm_fit[0], floc=_FD_F_stats_
     -------
     a tuple of its outputs (s, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_lognorm_fit, (('data', data),), (('f0', f0, _FD_F_stats_lognorm_fit[0]), ('floc', floc, _FD_F_stats_lognorm_fit[1]), ('fscale', fscale, _FD_F_stats_lognorm_fit[2]), ('method', method, _FD_F_stats_lognorm_fit[3]), ('device', device, _FD_F_stats_lognorm_fit[4])))
+    return _function_call(_F_stats_lognorm_fit, (('data', data),), (('s', s, _FD_F_stats_lognorm_fit[0]), ('f0', f0, _FD_F_stats_lognorm_fit[1]), ('floc', floc, _FD_F_stats_lognorm_fit[2]), ('fscale', fscale, _FD_F_stats_lognorm_fit[3]), ('loc', loc, _FD_F_stats_lognorm_fit[4]), ('scale', scale, _FD_F_stats_lognorm_fit[5]), ('method', method, _FD_F_stats_lognorm_fit[6]), ('device', device, _FD_F_stats_lognorm_fit[7])))
 
 
 stats_lognorm__fit.__name__ = stats_lognorm__fit.__qualname__ = 'fit'
@@ -56805,17 +57080,21 @@ def stats_maxwell__rvs(loc=0, scale=1, size=_FD_F_stats_maxwell_rvs[0], random_s
 stats_maxwell__rvs.__name__ = stats_maxwell__rvs.__qualname__ = 'rvs'
 
 _F_stats_maxwell_fit = _Function('stats.maxwell.fit', {})
-_FD_F_stats_maxwell_fit = (None, None, 'MLE', None)
+_FD_F_stats_maxwell_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_maxwell__fit(data, *, floc=_FD_F_stats_maxwell_fit[0], fscale=_FD_F_stats_maxwell_fit[1], method=_FD_F_stats_maxwell_fit[2], device=_FD_F_stats_maxwell_fit[3]):
+def stats_maxwell__fit(data, *, floc=_FD_F_stats_maxwell_fit[0], fscale=_FD_F_stats_maxwell_fit[1], loc=_FD_F_stats_maxwell_fit[2], scale=_FD_F_stats_maxwell_fit[3], method=_FD_F_stats_maxwell_fit[4], device=_FD_F_stats_maxwell_fit[5]):
     """Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=,
     fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is
-    free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there
-    is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken
-    as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the
-    CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is
-    (0.0, sqrt(25 / 3)).
+    free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the
+    starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate
+    has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it.
+    Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it:
+    Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's
+    own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as
+    float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU
+    and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0,
+    sqrt(25 / 3)).
 
     Parameters
     ----------
@@ -56824,6 +57103,10 @@ def stats_maxwell__fit(data, *, floc=_FD_F_stats_maxwell_fit[0], fscale=_FD_F_st
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -56834,7 +57117,7 @@ def stats_maxwell__fit(data, *, floc=_FD_F_stats_maxwell_fit[0], fscale=_FD_F_st
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_maxwell_fit, (('data', data),), (('floc', floc, _FD_F_stats_maxwell_fit[0]), ('fscale', fscale, _FD_F_stats_maxwell_fit[1]), ('method', method, _FD_F_stats_maxwell_fit[2]), ('device', device, _FD_F_stats_maxwell_fit[3])))
+    return _function_call(_F_stats_maxwell_fit, (('data', data),), (('floc', floc, _FD_F_stats_maxwell_fit[0]), ('fscale', fscale, _FD_F_stats_maxwell_fit[1]), ('loc', loc, _FD_F_stats_maxwell_fit[2]), ('scale', scale, _FD_F_stats_maxwell_fit[3]), ('method', method, _FD_F_stats_maxwell_fit[4]), ('device', device, _FD_F_stats_maxwell_fit[5])))
 
 
 stats_maxwell__fit.__name__ = stats_maxwell__fit.__qualname__ = 'fit'
@@ -58432,17 +58715,30 @@ def stats_ncf__rvs(dfn, dfd, nc, loc=0, scale=1, size=_FD_F_stats_ncf_rvs[0], ra
 stats_ncf__rvs.__name__ = stats_ncf__rvs.__qualname__ = 'rvs'
 
 _F_stats_ncf_fit = _Function('stats.ncf.fit', {})
-_FD_F_stats_ncf_fit = (None, None, None, None, None, 'MLE', None)
+_FD_F_stats_ncf_fit = (None, None, None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_ncf__fit(data, *, f0=_FD_F_stats_ncf_fit[0], f1=_FD_F_stats_ncf_fit[1], f2=_FD_F_stats_ncf_fit[2], floc=_FD_F_stats_ncf_fit[3], fscale=_FD_F_stats_ncf_fit[4], method=_FD_F_stats_ncf_fit[5], device=_FD_F_stats_ncf_fit[6]):
-    """scipy.stats.ncf.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_ncf__fit(data, dfn=_FD_F_stats_ncf_fit[0], dfd=_FD_F_stats_ncf_fit[1], nc=_FD_F_stats_ncf_fit[2], *, f0=_FD_F_stats_ncf_fit[3], f1=_FD_F_stats_ncf_fit[4], f2=_FD_F_stats_ncf_fit[5], floc=_FD_F_stats_ncf_fit[6], fscale=_FD_F_stats_ncf_fit[7], loc=_FD_F_stats_ncf_fit[8], scale=_FD_F_stats_ncf_fit[9], method=_FD_F_stats_ncf_fit[10], device=_FD_F_stats_ncf_fit[11]):
+    """Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=,
+    fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come
+    in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and
+    scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes
+    nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are
+    searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative
+    log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that
+    start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
+    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    dfn : float or None, default=None
+        Where a search starts from for dfn; None takes SciPy's own starting estimate.
+    dfd : float or None, default=None
+        Where a search starts from for dfd; None takes SciPy's own starting estimate.
+    nc : float or None, default=None
+        Where a search starts from for nc; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -58453,9 +58749,14 @@ def stats_ncf__fit(data, *, f0=_FD_F_stats_ncf_fit[0], f1=_FD_F_stats_ncf_fit[1]
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one is not
+        finite, as at the start dfd 1: give a larger starting guess dfd).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -58463,7 +58764,7 @@ def stats_ncf__fit(data, *, f0=_FD_F_stats_ncf_fit[0], f1=_FD_F_stats_ncf_fit[1]
     -------
     a tuple of its outputs (dfn, dfd, nc, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_ncf_fit, (('data', data),), (('f0', f0, _FD_F_stats_ncf_fit[0]), ('f1', f1, _FD_F_stats_ncf_fit[1]), ('f2', f2, _FD_F_stats_ncf_fit[2]), ('floc', floc, _FD_F_stats_ncf_fit[3]), ('fscale', fscale, _FD_F_stats_ncf_fit[4]), ('method', method, _FD_F_stats_ncf_fit[5]), ('device', device, _FD_F_stats_ncf_fit[6])))
+    return _function_call(_F_stats_ncf_fit, (('data', data),), (('dfn', dfn, _FD_F_stats_ncf_fit[0]), ('dfd', dfd, _FD_F_stats_ncf_fit[1]), ('nc', nc, _FD_F_stats_ncf_fit[2]), ('f0', f0, _FD_F_stats_ncf_fit[3]), ('f1', f1, _FD_F_stats_ncf_fit[4]), ('f2', f2, _FD_F_stats_ncf_fit[5]), ('floc', floc, _FD_F_stats_ncf_fit[6]), ('fscale', fscale, _FD_F_stats_ncf_fit[7]), ('loc', loc, _FD_F_stats_ncf_fit[8]), ('scale', scale, _FD_F_stats_ncf_fit[9]), ('method', method, _FD_F_stats_ncf_fit[10]), ('device', device, _FD_F_stats_ncf_fit[11])))
 
 
 stats_ncf__fit.__name__ = stats_ncf__fit.__qualname__ = 'fit'
@@ -59047,17 +59348,28 @@ def stats_nct__rvs(df, nc, loc=0, scale=1, size=_FD_F_stats_nct_rvs[0], random_s
 stats_nct__rvs.__name__ = stats_nct__rvs.__qualname__ = 'rvs'
 
 _F_stats_nct_fit = _Function('stats.nct.fit', {})
-_FD_F_stats_nct_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_nct_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_nct__fit(data, *, f0=_FD_F_stats_nct_fit[0], f1=_FD_F_stats_nct_fit[1], floc=_FD_F_stats_nct_fit[2], fscale=_FD_F_stats_nct_fit[3], method=_FD_F_stats_nct_fit[4], device=_FD_F_stats_nct_fit[5]):
-    """scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_nct__fit(data, df=_FD_F_stats_nct_fit[0], nc=_FD_F_stats_nct_fit[1], *, f0=_FD_F_stats_nct_fit[2], f1=_FD_F_stats_nct_fit[3], floc=_FD_F_stats_nct_fit[4], fscale=_FD_F_stats_nct_fit[5], loc=_FD_F_stats_nct_fit[6], scale=_FD_F_stats_nct_fit[7], method=_FD_F_stats_nct_fit[8], device=_FD_F_stats_nct_fit[9]):
+    """Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data,
+    floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    df : float or None, default=None
+        Where a search starts from for df; None takes SciPy's own starting estimate.
+    nc : float or None, default=None
+        Where a search starts from for nc; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -59066,9 +59378,14 @@ def stats_nct__fit(data, *, f0=_FD_F_stats_nct_fit[0], f1=_FD_F_stats_nct_fit[1]
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one does not
+        exist, as at the start df 1: give a larger starting guess df).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -59076,7 +59393,7 @@ def stats_nct__fit(data, *, f0=_FD_F_stats_nct_fit[0], f1=_FD_F_stats_nct_fit[1]
     -------
     a tuple of its outputs (df, nc, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_nct_fit, (('data', data),), (('f0', f0, _FD_F_stats_nct_fit[0]), ('f1', f1, _FD_F_stats_nct_fit[1]), ('floc', floc, _FD_F_stats_nct_fit[2]), ('fscale', fscale, _FD_F_stats_nct_fit[3]), ('method', method, _FD_F_stats_nct_fit[4]), ('device', device, _FD_F_stats_nct_fit[5])))
+    return _function_call(_F_stats_nct_fit, (('data', data),), (('df', df, _FD_F_stats_nct_fit[0]), ('nc', nc, _FD_F_stats_nct_fit[1]), ('f0', f0, _FD_F_stats_nct_fit[2]), ('f1', f1, _FD_F_stats_nct_fit[3]), ('floc', floc, _FD_F_stats_nct_fit[4]), ('fscale', fscale, _FD_F_stats_nct_fit[5]), ('loc', loc, _FD_F_stats_nct_fit[6]), ('scale', scale, _FD_F_stats_nct_fit[7]), ('method', method, _FD_F_stats_nct_fit[8]), ('device', device, _FD_F_stats_nct_fit[9])))
 
 
 stats_nct__fit.__name__ = stats_nct__fit.__qualname__ = 'fit'
@@ -59660,17 +59977,28 @@ def stats_ncx2__rvs(df, nc, loc=0, scale=1, size=_FD_F_stats_ncx2_rvs[0], random
 stats_ncx2__rvs.__name__ = stats_ncx2__rvs.__qualname__ = 'rvs'
 
 _F_stats_ncx2_fit = _Function('stats.ncx2.fit', {})
-_FD_F_stats_ncx2_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_ncx2_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_ncx2__fit(data, *, f0=_FD_F_stats_ncx2_fit[0], f1=_FD_F_stats_ncx2_fit[1], floc=_FD_F_stats_ncx2_fit[2], fscale=_FD_F_stats_ncx2_fit[3], method=_FD_F_stats_ncx2_fit[4], device=_FD_F_stats_ncx2_fit[5]):
-    """scipy.stats.ncx2.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_ncx2__fit(data, df=_FD_F_stats_ncx2_fit[0], nc=_FD_F_stats_ncx2_fit[1], *, f0=_FD_F_stats_ncx2_fit[2], f1=_FD_F_stats_ncx2_fit[3], floc=_FD_F_stats_ncx2_fit[4], fscale=_FD_F_stats_ncx2_fit[5], loc=_FD_F_stats_ncx2_fit[6], scale=_FD_F_stats_ncx2_fit[7], method=_FD_F_stats_ncx2_fit[8], device=_FD_F_stats_ncx2_fit[9]):
+    """Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data,
+    floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    df : float or None, default=None
+        Where a search starts from for df; None takes SciPy's own starting estimate.
+    nc : float or None, default=None
+        Where a search starts from for nc; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -59679,9 +60007,13 @@ def stats_ncx2__fit(data, *, f0=_FD_F_stats_ncx2_fit[0], f1=_FD_F_stats_ncx2_fit
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -59689,7 +60021,7 @@ def stats_ncx2__fit(data, *, f0=_FD_F_stats_ncx2_fit[0], f1=_FD_F_stats_ncx2_fit
     -------
     a tuple of its outputs (df, nc, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_ncx2_fit, (('data', data),), (('f0', f0, _FD_F_stats_ncx2_fit[0]), ('f1', f1, _FD_F_stats_ncx2_fit[1]), ('floc', floc, _FD_F_stats_ncx2_fit[2]), ('fscale', fscale, _FD_F_stats_ncx2_fit[3]), ('method', method, _FD_F_stats_ncx2_fit[4]), ('device', device, _FD_F_stats_ncx2_fit[5])))
+    return _function_call(_F_stats_ncx2_fit, (('data', data),), (('df', df, _FD_F_stats_ncx2_fit[0]), ('nc', nc, _FD_F_stats_ncx2_fit[1]), ('f0', f0, _FD_F_stats_ncx2_fit[2]), ('f1', f1, _FD_F_stats_ncx2_fit[3]), ('floc', floc, _FD_F_stats_ncx2_fit[4]), ('fscale', fscale, _FD_F_stats_ncx2_fit[5]), ('loc', loc, _FD_F_stats_ncx2_fit[6]), ('scale', scale, _FD_F_stats_ncx2_fit[7]), ('method', method, _FD_F_stats_ncx2_fit[8]), ('device', device, _FD_F_stats_ncx2_fit[9])))
 
 
 stats_ncx2__fit.__name__ = stats_ncx2__fit.__qualname__ = 'fit'
@@ -59934,16 +60266,20 @@ def stats_norm__logpdf(x, loc=0, scale=1, *, device=_FD_F_stats_norm_logpdf[0]):
 stats_norm__logpdf.__name__ = stats_norm__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_norm_fit = _Function('stats.norm.fit', {})
-_FD_F_stats_norm_fit = (None, None, 'MLE', None)
+_FD_F_stats_norm_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_norm__fit(data, *, floc=_FD_F_stats_norm_fit[0], fscale=_FD_F_stats_norm_fit[1], method=_FD_F_stats_norm_fit[2], device=_FD_F_stats_norm_fit[3]):
+def stats_norm__fit(data, *, floc=_FD_F_stats_norm_fit[0], fscale=_FD_F_stats_norm_fit[1], loc=_FD_F_stats_norm_fit[2], scale=_FD_F_stats_norm_fit[3], method=_FD_F_stats_norm_fit[4], device=_FD_F_stats_norm_fit[5]):
     """Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=,
     method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in
-    SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed
-    start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
-    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
-    stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+    SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a
+    guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0])
+    is (3.0, sqrt(3.5)).
 
     Parameters
     ----------
@@ -59952,6 +60288,10 @@ def stats_norm__fit(data, *, floc=_FD_F_stats_norm_fit[0], fscale=_FD_F_stats_no
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -59962,7 +60302,7 @@ def stats_norm__fit(data, *, floc=_FD_F_stats_norm_fit[0], fscale=_FD_F_stats_no
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_norm_fit, (('data', data),), (('floc', floc, _FD_F_stats_norm_fit[0]), ('fscale', fscale, _FD_F_stats_norm_fit[1]), ('method', method, _FD_F_stats_norm_fit[2]), ('device', device, _FD_F_stats_norm_fit[3])))
+    return _function_call(_F_stats_norm_fit, (('data', data),), (('floc', floc, _FD_F_stats_norm_fit[0]), ('fscale', fscale, _FD_F_stats_norm_fit[1]), ('loc', loc, _FD_F_stats_norm_fit[2]), ('scale', scale, _FD_F_stats_norm_fit[3]), ('method', method, _FD_F_stats_norm_fit[4]), ('device', device, _FD_F_stats_norm_fit[5])))
 
 
 stats_norm__fit.__name__ = stats_norm__fit.__qualname__ = 'fit'
@@ -61187,27 +61527,38 @@ def stats_pareto__rvs(b, loc=0, scale=1, size=_FD_F_stats_pareto_rvs[0], random_
 stats_pareto__rvs.__name__ = stats_pareto__rvs.__qualname__ = 'rvs'
 
 _F_stats_pareto_fit = _Function('stats.pareto.fit', {})
-_FD_F_stats_pareto_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_pareto_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_pareto__fit(data, *, f0=_FD_F_stats_pareto_fit[0], floc=_FD_F_stats_pareto_fit[1], fscale=_FD_F_stats_pareto_fit[2], method=_FD_F_stats_pareto_fit[3], device=_FD_F_stats_pareto_fit[4]):
+def stats_pareto__fit(data, b=_FD_F_stats_pareto_fit[0], *, f0=_FD_F_stats_pareto_fit[1], floc=_FD_F_stats_pareto_fit[2], fscale=_FD_F_stats_pareto_fit[3], loc=_FD_F_stats_pareto_fit[4], scale=_FD_F_stats_pareto_fit[5], method=_FD_F_stats_pareto_fit[6], device=_FD_F_stats_pareto_fit[7]):
     """Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=,
     method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The
-    parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached
-    from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
     order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
     stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 
     Parameters
     ----------
     data : array (F32)
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it or fscale must be given, since with both free the answer depends on
-        where a search starts; with fscale alone it is the smallest value less fscale.
+        The location, held at this value; None leaves it free: it is the smallest value less the scale, and a scale
+        that is free too is the root where the likelihood's slopes in the two are equal, bracketed from the starting
+        guess scale (1 for None); the search answers where there is no root.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give b and scale.
@@ -61218,7 +61569,7 @@ def stats_pareto__fit(data, *, f0=_FD_F_stats_pareto_fit[0], floc=_FD_F_stats_pa
     -------
     a tuple of its outputs (b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_pareto_fit, (('data', data),), (('f0', f0, _FD_F_stats_pareto_fit[0]), ('floc', floc, _FD_F_stats_pareto_fit[1]), ('fscale', fscale, _FD_F_stats_pareto_fit[2]), ('method', method, _FD_F_stats_pareto_fit[3]), ('device', device, _FD_F_stats_pareto_fit[4])))
+    return _function_call(_F_stats_pareto_fit, (('data', data),), (('b', b, _FD_F_stats_pareto_fit[0]), ('f0', f0, _FD_F_stats_pareto_fit[1]), ('floc', floc, _FD_F_stats_pareto_fit[2]), ('fscale', fscale, _FD_F_stats_pareto_fit[3]), ('loc', loc, _FD_F_stats_pareto_fit[4]), ('scale', scale, _FD_F_stats_pareto_fit[5]), ('method', method, _FD_F_stats_pareto_fit[6]), ('device', device, _FD_F_stats_pareto_fit[7])))
 
 
 stats_pareto__fit.__name__ = stats_pareto__fit.__qualname__ = 'fit'
@@ -62016,27 +62367,38 @@ def stats_powerlaw__rvs(a, loc=0, scale=1, size=_FD_F_stats_powerlaw_rvs[0], ran
 stats_powerlaw__rvs.__name__ = stats_powerlaw__rvs.__qualname__ = 'rvs'
 
 _F_stats_powerlaw_fit = _Function('stats.powerlaw.fit', {})
-_FD_F_stats_powerlaw_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_powerlaw_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_powerlaw__fit(data, *, f0=_FD_F_stats_powerlaw_fit[0], floc=_FD_F_stats_powerlaw_fit[1], fscale=_FD_F_stats_powerlaw_fit[2], method=_FD_F_stats_powerlaw_fit[3], device=_FD_F_stats_powerlaw_fit[4]):
+def stats_powerlaw__fit(data, a=_FD_F_stats_powerlaw_fit[0], *, f0=_FD_F_stats_powerlaw_fit[1], floc=_FD_F_stats_powerlaw_fit[2], fscale=_FD_F_stats_powerlaw_fit[3], loc=_FD_F_stats_powerlaw_fit[4], scale=_FD_F_stats_powerlaw_fit[5], method=_FD_F_stats_powerlaw_fit[6], device=_FD_F_stats_powerlaw_fit[7]):
     """Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data,
     floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) /
-    scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed
-    or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64
+    scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by
+    position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a
+    parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives
+    the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with
+    its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum
+    of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64
     in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused.
     Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the answer depends on where
-        a search starts.
+        The location, held at this value; None leaves it free: as in SciPy it is then one step below the smallest
+        value (a shape up to 1) or the root where the likelihood's slopes in loc and scale are equal (a shape above
+        1), the likelier of the two where the shape is free, and the search answers where neither holds.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance of data - floc give a and scale.
@@ -62047,7 +62409,7 @@ def stats_powerlaw__fit(data, *, f0=_FD_F_stats_powerlaw_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (a, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_powerlaw_fit, (('data', data),), (('f0', f0, _FD_F_stats_powerlaw_fit[0]), ('floc', floc, _FD_F_stats_powerlaw_fit[1]), ('fscale', fscale, _FD_F_stats_powerlaw_fit[2]), ('method', method, _FD_F_stats_powerlaw_fit[3]), ('device', device, _FD_F_stats_powerlaw_fit[4])))
+    return _function_call(_F_stats_powerlaw_fit, (('data', data),), (('a', a, _FD_F_stats_powerlaw_fit[0]), ('f0', f0, _FD_F_stats_powerlaw_fit[1]), ('floc', floc, _FD_F_stats_powerlaw_fit[2]), ('fscale', fscale, _FD_F_stats_powerlaw_fit[3]), ('loc', loc, _FD_F_stats_powerlaw_fit[4]), ('scale', scale, _FD_F_stats_powerlaw_fit[5]), ('method', method, _FD_F_stats_powerlaw_fit[6]), ('device', device, _FD_F_stats_powerlaw_fit[7])))
 
 
 stats_powerlaw__fit.__name__ = stats_powerlaw__fit.__qualname__ = 'fit'
@@ -62176,7 +62538,11 @@ def geometric_discrepancy(sample, method=_FD_F_stats_qmc_geometric_discrepancy[0
     method : str, default='mindist'
         'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree.
     metric : str, default='euclidean'
-        The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev'.
+        The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its
+        square), 'cityblock', 'chebyshev', 'minkowski' (of p = 2), 'cosine', 'correlation', 'canberra',
+        'braycurtis', 'jensenshannon', 'seuclidean' and 'mahalanobis' (by the sample's own variances and
+        covariance), 'hamming', and of coordinates read as 0 or not 0 'jaccard', 'dice', 'rogerstanimoto',
+        'russellrao', 'sokalsneath' and 'yule'.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -63141,17 +63507,20 @@ def stats_rayleigh__rvs(loc=0, scale=1, size=_FD_F_stats_rayleigh_rvs[0], random
 stats_rayleigh__rvs.__name__ = stats_rayleigh__rvs.__qualname__ = 'rvs'
 
 _F_stats_rayleigh_fit = _Function('stats.rayleigh.fit', {})
-_FD_F_stats_rayleigh_fit = (None, None, 'MLE', None)
+_FD_F_stats_rayleigh_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_rayleigh__fit(data, *, floc=_FD_F_stats_rayleigh_fit[0], fscale=_FD_F_stats_rayleigh_fit[1], method=_FD_F_stats_rayleigh_fit[2], device=_FD_F_stats_rayleigh_fit[3]):
+def stats_rayleigh__fit(data, *, floc=_FD_F_stats_rayleigh_fit[0], fscale=_FD_F_stats_rayleigh_fit[1], loc=_FD_F_stats_rayleigh_fit[2], scale=_FD_F_stats_rayleigh_fit[3], method=_FD_F_stats_rayleigh_fit[4], device=_FD_F_stats_rayleigh_fit[5]):
     """Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=,
     fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free,
-    the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no
-    starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as
-    float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU
-    and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0,
-    sqrt(12.5)).
+    the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting
+    guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no
+    use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where
+    no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and
+    Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting
+    estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy
+    keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every
+    GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 
     Parameters
     ----------
@@ -63160,6 +63529,10 @@ def stats_rayleigh__fit(data, *, floc=_FD_F_stats_rayleigh_fit[0], fscale=_FD_F_
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -63170,7 +63543,7 @@ def stats_rayleigh__fit(data, *, floc=_FD_F_stats_rayleigh_fit[0], fscale=_FD_F_
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_rayleigh_fit, (('data', data),), (('floc', floc, _FD_F_stats_rayleigh_fit[0]), ('fscale', fscale, _FD_F_stats_rayleigh_fit[1]), ('method', method, _FD_F_stats_rayleigh_fit[2]), ('device', device, _FD_F_stats_rayleigh_fit[3])))
+    return _function_call(_F_stats_rayleigh_fit, (('data', data),), (('floc', floc, _FD_F_stats_rayleigh_fit[0]), ('fscale', fscale, _FD_F_stats_rayleigh_fit[1]), ('loc', loc, _FD_F_stats_rayleigh_fit[2]), ('scale', scale, _FD_F_stats_rayleigh_fit[3]), ('method', method, _FD_F_stats_rayleigh_fit[4]), ('device', device, _FD_F_stats_rayleigh_fit[5])))
 
 
 stats_rayleigh__fit.__name__ = stats_rayleigh__fit.__qualname__ = 'fit'
@@ -64183,26 +64556,40 @@ def stats_skewnorm__rvs(a, loc=0, scale=1, size=_FD_F_stats_skewnorm_rvs[0], ran
 stats_skewnorm__rvs.__name__ = stats_skewnorm__rvs.__qualname__ = 'rvs'
 
 _F_stats_skewnorm_fit = _Function('stats.skewnorm.fit', {})
-_FD_F_stats_skewnorm_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_skewnorm_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_skewnorm__fit(data, *, f0=_FD_F_stats_skewnorm_fit[0], floc=_FD_F_stats_skewnorm_fit[1], fscale=_FD_F_stats_skewnorm_fit[2], method=_FD_F_stats_skewnorm_fit[3], device=_FD_F_stats_skewnorm_fit[4]):
-    """scipy.stats.skewnorm.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_skewnorm__fit(data, a=_FD_F_stats_skewnorm_fit[0], *, f0=_FD_F_stats_skewnorm_fit[1], floc=_FD_F_stats_skewnorm_fit[2], fscale=_FD_F_stats_skewnorm_fit[3], loc=_FD_F_stats_skewnorm_fit[4], scale=_FD_F_stats_skewnorm_fit[5], method=_FD_F_stats_skewnorm_fit[6], device=_FD_F_stats_skewnorm_fit[7]):
+    """Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=,
+    fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come
+    in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and
+    scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes
+    nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are
+    searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative
+    log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that
+    start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
+    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: a from the
+        skewness (infinite where the sample's passes the largest a skew-normal law has), then scale from the
+        variance and loc from the mean.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -64210,7 +64597,7 @@ def stats_skewnorm__fit(data, *, f0=_FD_F_stats_skewnorm_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (a, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_skewnorm_fit, (('data', data),), (('f0', f0, _FD_F_stats_skewnorm_fit[0]), ('floc', floc, _FD_F_stats_skewnorm_fit[1]), ('fscale', fscale, _FD_F_stats_skewnorm_fit[2]), ('method', method, _FD_F_stats_skewnorm_fit[3]), ('device', device, _FD_F_stats_skewnorm_fit[4])))
+    return _function_call(_F_stats_skewnorm_fit, (('data', data),), (('a', a, _FD_F_stats_skewnorm_fit[0]), ('f0', f0, _FD_F_stats_skewnorm_fit[1]), ('floc', floc, _FD_F_stats_skewnorm_fit[2]), ('fscale', fscale, _FD_F_stats_skewnorm_fit[3]), ('loc', loc, _FD_F_stats_skewnorm_fit[4]), ('scale', scale, _FD_F_stats_skewnorm_fit[5]), ('method', method, _FD_F_stats_skewnorm_fit[6]), ('device', device, _FD_F_stats_skewnorm_fit[7])))
 
 
 stats_skewnorm__fit.__name__ = stats_skewnorm__fit.__qualname__ = 'fit'
@@ -65369,26 +65756,40 @@ def stats_t__logpdf(x, df, loc=0, scale=1, *, device=_FD_F_stats_t_logpdf[0]):
 stats_t__logpdf.__name__ = stats_t__logpdf.__qualname__ = 'logpdf'
 
 _F_stats_t_fit = _Function('stats.t.fit', {})
-_FD_F_stats_t_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_t_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_t__fit(data, *, f0=_FD_F_stats_t_fit[0], floc=_FD_F_stats_t_fit[1], fscale=_FD_F_stats_t_fit[2], method=_FD_F_stats_t_fit[3], device=_FD_F_stats_t_fit[4]):
-    """scipy.stats.t.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_t__fit(data, df=_FD_F_stats_t_fit[0], *, f0=_FD_F_stats_t_fit[1], floc=_FD_F_stats_t_fit[2], fscale=_FD_F_stats_t_fit[3], loc=_FD_F_stats_t_fit[4], scale=_FD_F_stats_t_fit[5], method=_FD_F_stats_t_fit[6], device=_FD_F_stats_t_fit[7]):
+    """Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=,
+    method='MLE'): the parameters that are not held, all by the search described below. The parameters come in
+    SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a
+    guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0],
+    f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    df : float or None, default=None
+        Where a search starts from for df; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors (refused where one does not
+        exist, as at the start df 1: give a larger starting guess df).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -65396,7 +65797,7 @@ def stats_t__fit(data, *, f0=_FD_F_stats_t_fit[0], floc=_FD_F_stats_t_fit[1], fs
     -------
     a tuple of its outputs (df, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_t_fit, (('data', data),), (('f0', f0, _FD_F_stats_t_fit[0]), ('floc', floc, _FD_F_stats_t_fit[1]), ('fscale', fscale, _FD_F_stats_t_fit[2]), ('method', method, _FD_F_stats_t_fit[3]), ('device', device, _FD_F_stats_t_fit[4])))
+    return _function_call(_F_stats_t_fit, (('data', data),), (('df', df, _FD_F_stats_t_fit[0]), ('f0', f0, _FD_F_stats_t_fit[1]), ('floc', floc, _FD_F_stats_t_fit[2]), ('fscale', fscale, _FD_F_stats_t_fit[3]), ('loc', loc, _FD_F_stats_t_fit[4]), ('scale', scale, _FD_F_stats_t_fit[5]), ('method', method, _FD_F_stats_t_fit[6]), ('device', device, _FD_F_stats_t_fit[7])))
 
 
 stats_t__fit.__name__ = stats_t__fit.__qualname__ = 'fit'
@@ -66829,26 +67230,39 @@ def stats_triang__rvs(c, loc=0, scale=1, size=_FD_F_stats_triang_rvs[0], random_
 stats_triang__rvs.__name__ = stats_triang__rvs.__qualname__ = 'rvs'
 
 _F_stats_triang_fit = _Function('stats.triang.fit', {})
-_FD_F_stats_triang_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_triang_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_triang__fit(data, *, f0=_FD_F_stats_triang_fit[0], floc=_FD_F_stats_triang_fit[1], fscale=_FD_F_stats_triang_fit[2], method=_FD_F_stats_triang_fit[3], device=_FD_F_stats_triang_fit[4]):
-    """scipy.stats.triang.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_triang__fit(data, c=_FD_F_stats_triang_fit[0], *, f0=_FD_F_stats_triang_fit[1], floc=_FD_F_stats_triang_fit[2], fscale=_FD_F_stats_triang_fit[3], loc=_FD_F_stats_triang_fit[4], scale=_FD_F_stats_triang_fit[5], method=_FD_F_stats_triang_fit[6], device=_FD_F_stats_triang_fit[7]):
+    """Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=,
+    fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come
+    in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and
+    scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes
+    nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are
+    searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative
+    log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that
+    start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
+    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -66856,7 +67270,7 @@ def stats_triang__fit(data, *, f0=_FD_F_stats_triang_fit[0], floc=_FD_F_stats_tr
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_triang_fit, (('data', data),), (('f0', f0, _FD_F_stats_triang_fit[0]), ('floc', floc, _FD_F_stats_triang_fit[1]), ('fscale', fscale, _FD_F_stats_triang_fit[2]), ('method', method, _FD_F_stats_triang_fit[3]), ('device', device, _FD_F_stats_triang_fit[4])))
+    return _function_call(_F_stats_triang_fit, (('data', data),), (('c', c, _FD_F_stats_triang_fit[0]), ('f0', f0, _FD_F_stats_triang_fit[1]), ('floc', floc, _FD_F_stats_triang_fit[2]), ('fscale', fscale, _FD_F_stats_triang_fit[3]), ('loc', loc, _FD_F_stats_triang_fit[4]), ('scale', scale, _FD_F_stats_triang_fit[5]), ('method', method, _FD_F_stats_triang_fit[6]), ('device', device, _FD_F_stats_triang_fit[7])))
 
 
 stats_triang__fit.__name__ = stats_triang__fit.__qualname__ = 'fit'
@@ -67438,17 +67852,28 @@ def stats_truncnorm__rvs(a, b, loc=0, scale=1, size=_FD_F_stats_truncnorm_rvs[0]
 stats_truncnorm__rvs.__name__ = stats_truncnorm__rvs.__qualname__ = 'rvs'
 
 _F_stats_truncnorm_fit = _Function('stats.truncnorm.fit', {})
-_FD_F_stats_truncnorm_fit = (None, None, None, None, 'MLE', None)
+_FD_F_stats_truncnorm_fit = (None, None, None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_truncnorm__fit(data, *, f0=_FD_F_stats_truncnorm_fit[0], f1=_FD_F_stats_truncnorm_fit[1], floc=_FD_F_stats_truncnorm_fit[2], fscale=_FD_F_stats_truncnorm_fit[3], method=_FD_F_stats_truncnorm_fit[4], device=_FD_F_stats_truncnorm_fit[5]):
-    """scipy.stats.truncnorm.fit by name: it is refused in words that name the distributions with a fit here, since its
-    likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts.
-    nnlf is the function to minimise from a start of your own.
+def stats_truncnorm__fit(data, a=_FD_F_stats_truncnorm_fit[0], b=_FD_F_stats_truncnorm_fit[1], *, f0=_FD_F_stats_truncnorm_fit[2], f1=_FD_F_stats_truncnorm_fit[3], floc=_FD_F_stats_truncnorm_fit[4], fscale=_FD_F_stats_truncnorm_fit[5], loc=_FD_F_stats_truncnorm_fit[6], scale=_FD_F_stats_truncnorm_fit[7], method=_FD_F_stats_truncnorm_fit[8], device=_FD_F_stats_truncnorm_fit[9]):
+    """Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data,
+    floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The
+    parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data,
+    loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held)
+    changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they
+    are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the
+    negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood
+    near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed
+    order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
+    stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 
     Parameters
     ----------
     data : array (F32)
+    a : float or None, default=None
+        Where a search starts from for a; None takes SciPy's own starting estimate.
+    b : float or None, default=None
+        Where a search starts from for b; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     f1 : float or None, default=None
@@ -67457,9 +67882,13 @@ def stats_truncnorm__fit(data, *, f0=_FD_F_stats_truncnorm_fit[0], f1=_FD_F_stat
         The location, held at this value; None leaves it free.
     fscale : float or None, default=None
         The scale, held at this positive value; None leaves it free.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        too.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -67467,7 +67896,7 @@ def stats_truncnorm__fit(data, *, f0=_FD_F_stats_truncnorm_fit[0], f1=_FD_F_stat
     -------
     a tuple of its outputs (a, b, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_truncnorm_fit, (('data', data),), (('f0', f0, _FD_F_stats_truncnorm_fit[0]), ('f1', f1, _FD_F_stats_truncnorm_fit[1]), ('floc', floc, _FD_F_stats_truncnorm_fit[2]), ('fscale', fscale, _FD_F_stats_truncnorm_fit[3]), ('method', method, _FD_F_stats_truncnorm_fit[4]), ('device', device, _FD_F_stats_truncnorm_fit[5])))
+    return _function_call(_F_stats_truncnorm_fit, (('data', data),), (('a', a, _FD_F_stats_truncnorm_fit[0]), ('b', b, _FD_F_stats_truncnorm_fit[1]), ('f0', f0, _FD_F_stats_truncnorm_fit[2]), ('f1', f1, _FD_F_stats_truncnorm_fit[3]), ('floc', floc, _FD_F_stats_truncnorm_fit[4]), ('fscale', fscale, _FD_F_stats_truncnorm_fit[5]), ('loc', loc, _FD_F_stats_truncnorm_fit[6]), ('scale', scale, _FD_F_stats_truncnorm_fit[7]), ('method', method, _FD_F_stats_truncnorm_fit[8]), ('device', device, _FD_F_stats_truncnorm_fit[9])))
 
 
 stats_truncnorm__fit.__name__ = stats_truncnorm__fit.__qualname__ = 'fit'
@@ -68007,16 +68436,20 @@ def stats_uniform__rvs(loc=0, scale=1, size=_FD_F_stats_uniform_rvs[0], random_s
 stats_uniform__rvs.__name__ = stats_uniform__rvs.__qualname__ = 'rvs'
 
 _F_stats_uniform_fit = _Function('stats.uniform.fit', {})
-_FD_F_stats_uniform_fit = (None, None, 'MLE', None)
+_FD_F_stats_uniform_fit = (None, None, None, None, 'MLE', None)
 
 
-def stats_uniform__fit(data, *, floc=_FD_F_stats_uniform_fit[0], fscale=_FD_F_stats_uniform_fit[1], method=_FD_F_stats_uniform_fit[2], device=_FD_F_stats_uniform_fit[3]):
+def stats_uniform__fit(data, *, floc=_FD_F_stats_uniform_fit[0], fscale=_FD_F_stats_uniform_fit[1], loc=_FD_F_stats_uniform_fit[2], scale=_FD_F_stats_uniform_fit[3], method=_FD_F_stats_uniform_fit[4], device=_FD_F_stats_uniform_fit[5]):
     """Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=,
     fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is
-    centred over the data. The parameters come in SciPy's order; there is no starting guess to give, since every
-    root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and
-    summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not
-    finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+    centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape
+    parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed
+    root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation
+    gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin
+    with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local
+    maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in
+    float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are
+    refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 
     Parameters
     ----------
@@ -68025,6 +68458,10 @@ def stats_uniform__fit(data, *, floc=_FD_F_stats_uniform_fit[0], fscale=_FD_F_st
         The location, held at this value; None estimates it.
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
         How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and
         the variance give loc and scale.
@@ -68035,7 +68472,7 @@ def stats_uniform__fit(data, *, floc=_FD_F_stats_uniform_fit[0], fscale=_FD_F_st
     -------
     a tuple of its outputs (loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_uniform_fit, (('data', data),), (('floc', floc, _FD_F_stats_uniform_fit[0]), ('fscale', fscale, _FD_F_stats_uniform_fit[1]), ('method', method, _FD_F_stats_uniform_fit[2]), ('device', device, _FD_F_stats_uniform_fit[3])))
+    return _function_call(_F_stats_uniform_fit, (('data', data),), (('floc', floc, _FD_F_stats_uniform_fit[0]), ('fscale', fscale, _FD_F_stats_uniform_fit[1]), ('loc', loc, _FD_F_stats_uniform_fit[2]), ('scale', scale, _FD_F_stats_uniform_fit[3]), ('method', method, _FD_F_stats_uniform_fit[4]), ('device', device, _FD_F_stats_uniform_fit[5])))
 
 
 stats_uniform__fit.__name__ = stats_uniform__fit.__qualname__ = 'fit'
@@ -68763,21 +69200,27 @@ def stats_vonmises_fisher__fit(x, *, device=_FD_F_stats_vonmises_fisher_fit[0]):
 stats_vonmises_fisher__fit.__name__ = stats_vonmises_fisher__fit.__qualname__ = 'fit'
 
 _F_stats_vonmises_fit = _Function('stats.vonmises.fit', {})
-_FD_F_stats_vonmises_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_vonmises_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_vonmises__fit(data, *, f0=_FD_F_stats_vonmises_fit[0], floc=_FD_F_stats_vonmises_fit[1], fscale=_FD_F_stats_vonmises_fit[2], method=_FD_F_stats_vonmises_fit[3], device=_FD_F_stats_vonmises_fit[4]):
+def stats_vonmises__fit(data, kappa=_FD_F_stats_vonmises_fit[0], *, f0=_FD_F_stats_vonmises_fit[1], floc=_FD_F_stats_vonmises_fit[2], fscale=_FD_F_stats_vonmises_fit[3], loc=_FD_F_stats_vonmises_fit[4], scale=_FD_F_stats_vonmises_fit[5], method=_FD_F_stats_vonmises_fit[6], device=_FD_F_stats_vonmises_fit[7]):
     """Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=,
     fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the
     root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in
-    SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed
-    start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
-    same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
-    stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+    SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a
+    guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a
+    warning names it. Where no formula and no single equation gives the free parameters, they are searched for as
+    SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood,
+    from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are
+    taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out
+    on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5],
+    f0=2.0) is (2.0, 0.0, 1.0).
 
     Parameters
     ----------
     data : array (F32)
+    kappa : float or None, default=None
+        Where a search starts from for kappa; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
@@ -68785,9 +69228,13 @@ def stats_vonmises__fit(data, *, f0=_FD_F_stats_vonmises_fit[0], floc=_FD_F_stat
     fscale : float or None, default=None
         The scale, held at this positive value; the data are angles in radians, so only 1 is taken and 1 is
         answered.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in kappa.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -68795,7 +69242,7 @@ def stats_vonmises__fit(data, *, f0=_FD_F_stats_vonmises_fit[0], floc=_FD_F_stat
     -------
     a tuple of its outputs (kappa, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_vonmises_fit, (('data', data),), (('f0', f0, _FD_F_stats_vonmises_fit[0]), ('floc', floc, _FD_F_stats_vonmises_fit[1]), ('fscale', fscale, _FD_F_stats_vonmises_fit[2]), ('method', method, _FD_F_stats_vonmises_fit[3]), ('device', device, _FD_F_stats_vonmises_fit[4])))
+    return _function_call(_F_stats_vonmises_fit, (('data', data),), (('kappa', kappa, _FD_F_stats_vonmises_fit[0]), ('f0', f0, _FD_F_stats_vonmises_fit[1]), ('floc', floc, _FD_F_stats_vonmises_fit[2]), ('fscale', fscale, _FD_F_stats_vonmises_fit[3]), ('loc', loc, _FD_F_stats_vonmises_fit[4]), ('scale', scale, _FD_F_stats_vonmises_fit[5]), ('method', method, _FD_F_stats_vonmises_fit[6]), ('device', device, _FD_F_stats_vonmises_fit[7])))
 
 
 stats_vonmises__fit.__name__ = stats_vonmises__fit.__qualname__ = 'fit'
@@ -69357,30 +69804,41 @@ def stats_weibull_max__rvs(c, loc=0, scale=1, size=_FD_F_stats_weibull_max_rvs[0
 stats_weibull_max__rvs.__name__ = stats_weibull_max__rvs.__qualname__ = 'rvs'
 
 _F_stats_weibull_max_fit = _Function('stats.weibull_max.fit', {})
-_FD_F_stats_weibull_max_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_weibull_max_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_weibull_max__fit(data, *, f0=_FD_F_stats_weibull_max_fit[0], floc=_FD_F_stats_weibull_max_fit[1], fscale=_FD_F_stats_weibull_max_fit[2], method=_FD_F_stats_weibull_max_fit[3], device=_FD_F_stats_weibull_max_fit[4]):
+def stats_weibull_max__fit(data, c=_FD_F_stats_weibull_max_fit[0], *, f0=_FD_F_stats_weibull_max_fit[1], floc=_FD_F_stats_weibull_max_fit[2], fscale=_FD_F_stats_weibull_max_fit[3], loc=_FD_F_stats_weibull_max_fit[4], scale=_FD_F_stats_weibull_max_fit[5], method=_FD_F_stats_weibull_max_fit[6], device=_FD_F_stats_weibull_max_fit[7]):
     """Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data,
     floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come
-    in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed
-    start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
+    in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and
+    scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes
+    nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are
+    searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative
+    log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that
+    start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the
     same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example:
     stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the likelihood has no
-        maximum (for a shape below 1 it grows without bound as the location nears the largest value).
+        The location, held at this value; None leaves it free, and what is free is then found by the search (for a
+        shape below 1 the likelihood grows without bound as the location nears the largest value: the search ends at
+        a local maximum or at its limit of evaluations).
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in c.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw
+        moments as are free, matched by the search on their squared relative errors.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -69388,7 +69846,7 @@ def stats_weibull_max__fit(data, *, f0=_FD_F_stats_weibull_max_fit[0], floc=_FD_
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_weibull_max_fit, (('data', data),), (('f0', f0, _FD_F_stats_weibull_max_fit[0]), ('floc', floc, _FD_F_stats_weibull_max_fit[1]), ('fscale', fscale, _FD_F_stats_weibull_max_fit[2]), ('method', method, _FD_F_stats_weibull_max_fit[3]), ('device', device, _FD_F_stats_weibull_max_fit[4])))
+    return _function_call(_F_stats_weibull_max_fit, (('data', data),), (('c', c, _FD_F_stats_weibull_max_fit[0]), ('f0', f0, _FD_F_stats_weibull_max_fit[1]), ('floc', floc, _FD_F_stats_weibull_max_fit[2]), ('fscale', fscale, _FD_F_stats_weibull_max_fit[3]), ('loc', loc, _FD_F_stats_weibull_max_fit[4]), ('scale', scale, _FD_F_stats_weibull_max_fit[5]), ('method', method, _FD_F_stats_weibull_max_fit[6]), ('device', device, _FD_F_stats_weibull_max_fit[7])))
 
 
 stats_weibull_max__fit.__name__ = stats_weibull_max__fit.__qualname__ = 'fit'
@@ -69950,30 +70408,41 @@ def stats_weibull_min__rvs(c, loc=0, scale=1, size=_FD_F_stats_weibull_min_rvs[0
 stats_weibull_min__rvs.__name__ = stats_weibull_min__rvs.__qualname__ = 'rvs'
 
 _F_stats_weibull_min_fit = _Function('stats.weibull_min.fit', {})
-_FD_F_stats_weibull_min_fit = (None, None, None, 'MLE', None)
+_FD_F_stats_weibull_min_fit = (None, None, None, None, None, None, 'MLE', None)
 
 
-def stats_weibull_min__fit(data, *, f0=_FD_F_stats_weibull_min_fit[0], floc=_FD_F_stats_weibull_min_fit[1], fscale=_FD_F_stats_weibull_min_fit[2], method=_FD_F_stats_weibull_min_fit[3], device=_FD_F_stats_weibull_min_fit[4]):
+def stats_weibull_min__fit(data, c=_FD_F_stats_weibull_min_fit[0], *, f0=_FD_F_stats_weibull_min_fit[1], floc=_FD_F_stats_weibull_min_fit[2], fscale=_FD_F_stats_weibull_min_fit[3], loc=_FD_F_stats_weibull_min_fit[4], scale=_FD_F_stats_weibull_min_fit[5], method=_FD_F_stats_weibull_min_fit[6], device=_FD_F_stats_weibull_min_fit[7]):
     """Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data,
     floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of
-    (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; there is no starting guess to give,
-    since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their
+    (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the
+    shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a
+    bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no
+    single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method
+    (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate,
+    which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their
     dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data
     that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 
     Parameters
     ----------
     data : array (F32)
+    c : float or None, default=None
+        Where a search starts from for c; None takes SciPy's own starting estimate.
     f0 : float or None, default=None
         The first shape parameter, held at this value; None estimates it.
     floc : float or None, default=None
-        The location, held at this value; it must be given, since with the location free the likelihood has no
-        maximum (for a shape below 1 it grows without bound as the location nears the smallest value).
+        The location, held at this value; None leaves it free, and what is free is then found by the search (for a
+        shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends
+        at a local maximum or at its limit of evaluations).
     fscale : float or None, default=None
         The scale, held at this positive value; None estimates it.
+    loc : float or None, default=None
+        Where a search starts from for the location; None takes SciPy's own starting estimate.
+    scale : float or None, default=None
+        Where a search starts from for the scale; None takes SciPy's own starting estimate.
     method : str, default='MLE'
-        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused
-        here, since the moments are not closed in c.
+        How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: c from the
+        skewness, then scale from the variance and loc from the mean.
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -69981,7 +70450,7 @@ def stats_weibull_min__fit(data, *, f0=_FD_F_stats_weibull_min_fit[0], floc=_FD_
     -------
     a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_stats_weibull_min_fit, (('data', data),), (('f0', f0, _FD_F_stats_weibull_min_fit[0]), ('floc', floc, _FD_F_stats_weibull_min_fit[1]), ('fscale', fscale, _FD_F_stats_weibull_min_fit[2]), ('method', method, _FD_F_stats_weibull_min_fit[3]), ('device', device, _FD_F_stats_weibull_min_fit[4])))
+    return _function_call(_F_stats_weibull_min_fit, (('data', data),), (('c', c, _FD_F_stats_weibull_min_fit[0]), ('f0', f0, _FD_F_stats_weibull_min_fit[1]), ('floc', floc, _FD_F_stats_weibull_min_fit[2]), ('fscale', fscale, _FD_F_stats_weibull_min_fit[3]), ('loc', loc, _FD_F_stats_weibull_min_fit[4]), ('scale', scale, _FD_F_stats_weibull_min_fit[5]), ('method', method, _FD_F_stats_weibull_min_fit[6]), ('device', device, _FD_F_stats_weibull_min_fit[7])))
 
 
 stats_weibull_min__fit.__name__ = stats_weibull_min__fit.__qualname__ = 'fit'

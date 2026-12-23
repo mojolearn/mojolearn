@@ -1,5 +1,5 @@
 function varargout = entropy(varargin)
-%ENTROPY  Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+%ENTROPY  Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
 %   [result] = mojolearn.stats.invwishart.entropy(df, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     scale: an array (F64).

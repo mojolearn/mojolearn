@@ -13,7 +13,7 @@ poisson_disk(d, ..., radius = 0.05, hypersphere = "volume", ncandidates = 30,
 \item{radius}{The least distance of two points, positive (default 0.05).}
 \item{hypersphere}{Where the candidates around a point are drawn: 'volume' in the ball of twice the radius, 'surface' at the radius itself, which packs the points closer (default "volume").}
 \item{ncandidates}{The candidates drawn around each point, 1 to 65536: more of them fill the box more densely (default 30).}
-\item{optimization}{Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius (default NULL).}
+\item{optimization}{Improve every sample after it is drawn, as LatinHypercube's optimization (the points must lie in the unit cube, and are then float32 numbers); two points may then be nearer than the radius (default NULL).}
 \item{rng}{The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{l_bounds}{The box's lower corner, d numbers or one for all; None is 0 (default NULL).}
 \item{u_bounds}{The box's upper corner, d numbers or one for all; None is 1 (default NULL).}
@@ -24,7 +24,7 @@ poisson_disk(d, ..., radius = 0.05, hypersphere = "volume", ncandidates = 30,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{random()}}{Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full. Arguments: \code{n}: The number of points (default 1). \code{workers}: The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default -1). Returns: \code{points}: The new points.}
+\item{\code{random()}}{Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Arguments: \code{n}: The number of points (default 1). \code{workers}: The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default -1). Returns: \code{points}: The new points.}
 \item{\code{fill_space()}}{Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Returns: \code{points}: The new points.}
 \item{\code{reset()}}{Go back to the state before the first call. Returns the engine. Returns: \code{num_generated}: 0: no points drawn (Python returns the object).}
 \item{\code{fast_forward()}}{Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Arguments: \code{n}: Points to skip (required). Returns: \code{num_generated}: The points drawn so far (Python returns the object).}

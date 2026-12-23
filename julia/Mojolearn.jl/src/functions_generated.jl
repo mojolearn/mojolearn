@@ -7681,14 +7681,14 @@ fixed_quad(; func, a, b, args = nothing, n = Mojolearn._UNSET, device = Mojolear
 """
     qmc_quad(a, b; func, n_estimates, n_points, qrng, log, device, kwargs...)
 
-Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
 
 - `a`: an array (F64).
 - `b`: an array (F64).
 - `func` (default `nothing`): The integrand: a UserObjective whose program takes the variables of integration, then args' numbers.
 - `n_estimates` (default `8`): The independent estimates.
 - `n_points` (default `1024`): The points of each.
-- `qrng` (default `nothing`): A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None for a scrambled Halton of a fixed seed.
+- `qrng` (default `nothing`): A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of len(a) variables (a PoissonDisk's box the unit cube), or None for a scrambled Halton of a fixed seed.
 - `log` (default `false`): Must be False: the program answers the integrand, not its logarithm.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -25874,21 +25874,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x, a, b; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_beta_logpdf, (x = x, a = a, b = b, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; a, b, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts.
-- `fscale` (default `nothing`): The scale, held at this positive value; it must be given with floc.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
+- `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of (data - floc) / fscale give a and b.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_beta_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_beta_fit, (data = data,), (a = a, b = b, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -26536,19 +26540,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_cauchy_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no moments.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no moments.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_cauchy_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_cauchy_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -26883,20 +26889,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(df; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi_rvs, (df = df, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; df, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 
 - `data`: an array (F32).
+- `df` (default `nothing`): Where a search starts from for df; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in df.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (df, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; df = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi_fit, (data = data,), (df = df, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -27068,20 +27077,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x, df; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi2_logpdf, (x = x, df = df, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; df, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 
 - `data`: an array (F32).
+- `df` (default `nothing`): Where a search starts from for df; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give df and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (df, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi2_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; df = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_chi2_fit, (data = data,), (df = df, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -27818,19 +27830,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_expon_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_expon_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_expon_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -28165,20 +28179,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(b; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponpow_rvs, (b = b, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; b, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.exponpow.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 
 - `data`: an array (F32).
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponpow_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponpow_fit, (data = data,), (b = b, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -28532,21 +28549,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a, c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponweib_rvs, (a = a, c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; a, c, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.exponweib.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponweib_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_exponweib_fit, (data = data,), (a = a, c = c, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -28726,21 +28747,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x, dfn, dfd; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_f_logpdf, (x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; dfn, dfd, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `dfn` (default `nothing`): Where a search starts from for dfn; None takes SciPy's own starting estimate.
+- `dfd` (default `nothing`): Where a search starts from for dfd; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (dfn, dfd, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_f_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; dfn = Mojolearn._UNSET, dfd = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_f_fit, (data = data,), (dfn = dfn, dfd = dfd, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -29249,20 +29274,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_fisk_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a larger starting guess c).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_fisk_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_fisk_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -29434,20 +29462,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x, a; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gamma_logpdf, (x = x, a = a, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; a, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value).
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations).
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gamma_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gamma_fit, (data = data,), (a = a, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -29945,20 +29976,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genextreme_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.genextreme.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c above 1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genextreme_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genextreme_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -30293,20 +30327,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genpareto_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a starting guess c below 1 / 3).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genpareto_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_genpareto_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -30790,20 +30827,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gompertz_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.gompertz.fit by name: it is refused in words that name the distributions with a fit here, since for many samples its likelihood has no maximum at a finite scale and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gompertz_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gompertz_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -31119,19 +31159,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_l_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_l_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_l_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -31447,19 +31489,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_r_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_r_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_gumbel_r_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -31775,19 +31819,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfcauchy_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no finite moments.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no finite moments.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfcauchy_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfcauchy_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -32103,19 +32149,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfnorm_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfnorm_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_halfnorm_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -32617,20 +32665,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgamma_rvs, (a = a, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; a, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgamma_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgamma_fit, (data = data,), (a = a, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -32965,20 +33016,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(mu; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgauss_rvs, (mu = mu, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; mu, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 
 - `data`: an array (F32).
+- `mu` (default `nothing`): Where a search starts from for mu; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give mu and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (mu, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgauss_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; mu = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_invgauss_fit, (data = data,), (mu = mu, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -33088,7 +33142,7 @@ rvs(scale; df, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device 
 """
     entropy(scale; df, device, kwargs...)
 
-Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
 
 - `scale`: an array (F64).
 - `df` (required): The degrees of freedom, greater than the scale's dimension less one.
@@ -33451,21 +33505,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a, b; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsb_rvs, (a = a, b = b, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; a, b, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts.
-- `fscale` (default `nothing`): The scale, held at this positive value; it must be given with floc.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
+- `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsb_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsb_fit, (data = data,), (a = a, b = b, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -33819,21 +33877,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a, b; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsu_rvs, (a = a, b = b, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; a, b, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given with fscale, since with them free the answer depends on where a search starts.
-- `fscale` (default `nothing`): The scale, held at this positive value; it must be given with floc.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
+- `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsu_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_johnsonsu_fit, (data = data,), (a = a, b = b, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -34149,19 +34211,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_laplace_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_laplace_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_laplace_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -34496,20 +34560,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loggamma_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
-- `fscale` (default `nothing`): The scale, held at this positive value; it must be given, since with the scale free the answer depends on where a search starts.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c.
+- `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free, and what is free is then found by the search.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loggamma_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loggamma_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -34825,19 +34892,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_logistic_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_logistic_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_logistic_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -35172,20 +35241,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loglaplace_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loglaplace_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_loglaplace_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -35520,20 +35592,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(s; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_lognorm_rvs, (s = s, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; s, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 
 - `data`: an array (F32).
+- `s` (default `nothing`): Where a search starts from for s; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the likelihood has no maximum (it grows without bound as the location nears the smallest value).
+- `floc` (default `nothing`): The location, held at this value; None leaves it free: as in SciPy it is then the root of the likelihood's slope next to the smallest value, or one step below that value where the likelihood is larger there, and the search answers where there is no root.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give s and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (s, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_lognorm_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; s = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_lognorm_fit, (data = data,), (s = s, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -35929,19 +36004,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_maxwell_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_maxwell_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_maxwell_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -36884,22 +36961,27 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(dfn, dfd, nc; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncf_rvs, (dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, f2, floc, fscale, method, device, kwargs...)
+    fit(data; dfn, dfd, nc, f0, f1, f2, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.ncf.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `dfn` (default `nothing`): Where a search starts from for dfn; None takes SciPy's own starting estimate.
+- `dfd` (default `nothing`): Where a search starts from for dfd; None takes SciPy's own starting estimate.
+- `nc` (default `nothing`): Where a search starts from for nc; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `f2` (default `nothing`): The third shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (dfn, dfd, nc, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, f2 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncf_fit, (data = data,), (f0 = f0, f1 = f1, f2 = f2, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; dfn = Mojolearn._UNSET, dfd = Mojolearn._UNSET, nc = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, f2 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncf_fit, (data = data,), (dfn = dfn, dfd = dfd, nc = nc, f0 = f0, f1 = f1, f2 = f2, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -37253,21 +37335,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(df, nc; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_nct_rvs, (df = df, nc = nc, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; df, nc, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `df` (default `nothing`): Where a search starts from for df; None takes SciPy's own starting estimate.
+- `nc` (default `nothing`): Where a search starts from for nc; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (df, nc, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_nct_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; df = Mojolearn._UNSET, nc = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_nct_fit, (data = data,), (df = df, nc = nc, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -37621,21 +37707,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(df, nc; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncx2_rvs, (df = df, nc = nc, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; df, nc, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.ncx2.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `df` (default `nothing`): Where a search starts from for df; None takes SciPy's own starting estimate.
+- `nc` (default `nothing`): Where a search starts from for nc; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (df, nc, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncx2_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; df = Mojolearn._UNSET, nc = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_ncx2_fit, (data = data,), (df = df, nc = nc, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -37799,19 +37889,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_norm_logpdf, (x = x, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_norm_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_norm_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -38330,20 +38422,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(b; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pareto_rvs, (b = b, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; b, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 
 - `data`: an array (F32).
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it or fscale must be given, since with both free the answer depends on where a search starts; with fscale alone it is the smallest value less fscale.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free: it is the smallest value less the scale, and a scale that is free too is the root where the likelihood's slopes in the two are equal, bracketed from the starting guess scale (1 for None); the search answers where there is no root.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give b and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pareto_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_pareto_fit, (data = data,), (b = b, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -38827,20 +38922,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_powerlaw_rvs, (a = a, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; a, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the answer depends on where a search starts.
+- `floc` (default `nothing`): The location, held at this value; None leaves it free: as in SciPy it is then one step below the smallest value (a shape up to 1) or the root where the likelihood's slopes in loc and scale are equal (a shape above 1), the likelier of the two where the shape is free, and the search answers where neither holds.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_powerlaw_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_powerlaw_fit, (data = data,), (a = a, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -38942,7 +39040,7 @@ Discrepancy of a sample from the distances of its points (scipy.stats.qmc.geomet
 
 - `sample`: an array (F64).
 - `method` (default `"mindist"`): 'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree.
-- `metric` (default `"euclidean"`): The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev'.
+- `metric` (default `"euclidean"`): The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its square), 'cityblock', 'chebyshev', 'minkowski' (of p = 2), 'cosine', 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean' and 'mahalanobis' (by the sample's own variances and covariance), 'hamming', and of coordinates read as 0 or not 0 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule'.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
@@ -39409,19 +39507,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_rayleigh_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_rayleigh_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_rayleigh_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -39756,20 +39856,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_skewnorm_rvs, (a = a, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; a, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.skewnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: a from the skewness (infinite where the sample's passes the largest a skew-normal law has), then scale from the variance and loc from the mean.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_skewnorm_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_skewnorm_fit, (data = data,), (a = a, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -39973,20 +40076,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 logpdf(x, df; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_t_logpdf, (x = x, df = df, loc = loc, scale = scale), (device = device,), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; df, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.t.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 
 - `data`: an array (F32).
+- `df` (default `nothing`): Where a search starts from for df; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (df, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_t_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; df = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_t_fit, (data = data,), (df = df, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -40484,20 +40590,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_triang_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.triang.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_triang_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_triang_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -40851,21 +40960,25 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(a, b; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_truncnorm_rvs, (a = a, b = b, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, f1, floc, fscale, method, device, kwargs...)
+    fit(data; a, b, f0, f1, floc, fscale, loc, scale, method, device, kwargs...)
 
-scipy.stats.truncnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 
 - `data`: an array (F32).
+- `a` (default `nothing`): Where a search starts from for a; None takes SciPy's own starting estimate.
+- `b` (default `nothing`): Where a search starts from for b; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `f1` (default `nothing`): The second shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None leaves it free.
 - `fscale` (default `nothing`): The scale, held at this positive value; None leaves it free.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (a, b, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_truncnorm_fit, (data = data,), (f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; a = Mojolearn._UNSET, b = Mojolearn._UNSET, f0 = Mojolearn._UNSET, f1 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_truncnorm_fit, (data = data,), (a = a, b = b, f0 = f0, f1 = f1, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -41181,19 +41294,21 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_uniform_rvs, (loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; floc, fscale, method, device, kwargs...)
+    fit(data; floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 
 - `data`: an array (F32).
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
 - `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (loc, scale).
 """
-fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_uniform_fit, (data = data,), (floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_uniform_fit, (data = data,), (floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -41560,20 +41675,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(kappa; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_vonmises_rvs, (kappa = kappa, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; kappa, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
 
 - `data`: an array (F32).
+- `kappa` (default `nothing`): Where a search starts from for kappa; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
 - `floc` (default `nothing`): The location, held at this value; None estimates it.
 - `fscale` (default `nothing`): The scale, held at this positive value; the data are angles in radians, so only 1 is taken and 1 is answered.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in kappa.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (kappa, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_vonmises_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; kappa = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_vonmises_fit, (data = data,), (kappa = kappa, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -41997,20 +42115,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_max_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the largest value).
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the largest value: the search ends at a local maximum or at its limit of evaluations).
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_max_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_max_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)
@@ -42345,20 +42466,23 @@ Returns its output, or a NamedTuple of its outputs by name (result).
 rvs(c; loc = nothing, scale = nothing, size = Mojolearn._UNSET, random_state = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_min_rvs, (c = c, loc = loc, scale = scale), (size = size, random_state = random_state, device = device), kwargs)
 
 """
-    fit(data; f0, floc, fscale, method, device, kwargs...)
+    fit(data; c, f0, floc, fscale, loc, scale, method, device, kwargs...)
 
-Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 
 - `data`: an array (F32).
+- `c` (default `nothing`): Where a search starts from for c; None takes SciPy's own starting estimate.
 - `f0` (default `nothing`): The first shape parameter, held at this value; None estimates it.
-- `floc` (default `nothing`): The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value).
+- `floc` (default `nothing`): The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations).
 - `fscale` (default `nothing`): The scale, held at this positive value; None estimates it.
-- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c.
+- `loc` (default `nothing`): Where a search starts from for the location; None takes SciPy's own starting estimate.
+- `scale` (default `nothing`): Where a search starts from for the scale; None takes SciPy's own starting estimate.
+- `method` (default `"MLE"`): How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: c from the skewness, then scale from the variance and loc from the mean.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (c, loc, scale).
 """
-fit(data; f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_min_fit, (data = data,), (f0 = f0, floc = floc, fscale = fscale, method = method, device = device), kwargs)
+fit(data; c = Mojolearn._UNSET, f0 = Mojolearn._UNSET, floc = Mojolearn._UNSET, fscale = Mojolearn._UNSET, loc = Mojolearn._UNSET, scale = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_stats_weibull_min_fit, (data = data,), (c = c, f0 = f0, floc = floc, fscale = fscale, loc = loc, scale = scale, method = method, device = device), kwargs)
 
 """
     nnlf(theta, x; device, kwargs...)

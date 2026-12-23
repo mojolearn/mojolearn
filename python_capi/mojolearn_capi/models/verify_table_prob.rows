@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table prob 597479165328490694 0c201c40fb7d97836e842fbf2929973d5d53e02071db17e2e972ca6c26a2a02f
+MOJOLEARN-VERIFY-DATA 2 table prob 922876911110709517 922c47627a72ed44186fc08324cde8a1d75cb3a786ca8b8d3d381f5e53199f6c
 unit 4
 prob
 layout 10
 4282355162
 lanes 3
-112
+113
 reach 1862
 BernoulliNB
 CategoricalNB
@@ -397,6 +397,9 @@ i4282355162;s32:identity.gp-kernel.is-stationaryi0;s0:i0;i0;i0;i14;s3:RBFi1;t295
 row 400
 0
 i4282355162;s35:identity.gp-kernel.clone-with-thetai0;s0:i0;i0;i0;i12;t1860;i13;s0:i7;t295;i8;i1;d1;i7;t486;i8;i1;d1;i22;s16:clone_with_thetai2;s5:thetai3;i5;i2;x3fe62e42fefa39efx3ffcab0bfa2a2002.i22;s8:__call__i9;i0;i7;s1:Xi0;i2;i2;i1;i1;i0;h8:000000000000803fi8;i1;.i23;i1;i44;s1:Ki45;i1;i46;i4;i43;d1;i43;x3fec3d6a238a48c4i43;x3fec3d6a238a48c4i43;d1;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;.
+row 480
+0
+i4282355162;s33:identity.gp-kernel.clone-of-a-sumi0;s0:i0;i0;i0;i14;s14:ConstantKerneli1;t234;i2;i1;d2;.i14;s3:RBFi1;t295;i2;i1;d1;.i12;s3:Sumi13;s0:i15;s2:k1i0;i1;i0;i0;i15;s2:k2i0;i1;i1;i0;i22;s16:clone_with_thetai2;s5:thetai3;i5;i2;x3ff193ea7aad030bx3fe62e42fefa39efi8;i1;.i22;s8:__call__i9;i0;i7;s1:Xi0;i2;i2;i1;i1;i0;h8:0000000000000040i8;i1;.i23;i0;i44;s1:Ki45;i1;i46;i4;i43;d4;i43;x400cda2cc48428efi43;x400cda2cc48428efi43;d4;i47;x3eb0c6f7a0b5ed8di48;s0:i49;i-1;i50;i-1;.
 row 697
 0
 i4282355162;s44:identity.gp-kernel.regressor-dot-product-stdi0;s0:i0;i0;i0;i14;s10:DotProducti1;t501;i2;i1;d1;.i12;t267;i13;s0:i7;s5:alphai8;i1;d1;i7;t566;i8;i4;i15;s6:kerneli0;i1;i0;i0;i22;s3:fiti7;s1:Xi0;i2;i1;i1;i1;i0;h4:0000803fi7;s1:yi0;i1;i1;i1;i0;h4:00004040.i22;s11:predict_stdi7;s1:Xi0;i2;i2;i1;i1;i0;h8:0000004000000000i8;i1;.i23;i1;i59;i1;i44;s3:stdi45;i1;i46;i2;i43;x3ff6a09e7098ef50i43;x3fea20bd7a49723ai47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s4:meani45;i1;i46;i2;i43;d3;i43;d1;i47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s3:stdi45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i2;i44;s4:meani45;i48;i46;i0;i47;d0;i48;s0:i49;i0;i50;i1;i51;i2;i52;i-1;i52;i-1;i52;i1;i52;i1;.

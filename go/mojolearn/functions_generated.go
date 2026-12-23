@@ -7897,7 +7897,7 @@ func IntegrateNsumDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateQmcQuad = &function{path: "integrate.qmc_quad"}
 
-// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton or LatinHypercube object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64; log takes only False.
+// IntegrateQmcQuad is integrate.qmc_quad: Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
 // Its arrays: a (F64); b (F64).
 // Its options: IntegrateQmcQuadFunc, IntegrateQmcQuadNEstimates, IntegrateQmcQuadNPoints, IntegrateQmcQuadQrng, IntegrateQmcQuadLog, IntegrateQmcQuadDevice.
 // It returns the function's outputs by name: integral (data), standard_error (data).
@@ -7917,7 +7917,7 @@ func IntegrateQmcQuadNEstimates(v int64) Option { return With("n_estimates", Int
 // IntegrateQmcQuadNPoints sets n_points: The points of each. Default: 1024.
 func IntegrateQmcQuadNPoints(v int64) Option { return With("n_points", Int(v)) }
 
-// IntegrateQmcQuadQrng sets qrng: A stats.qmc Sobol, Halton or LatinHypercube object of len(a) variables, made without optimization, or None for a scrambled Halton of a fixed seed. Default: None.
+// IntegrateQmcQuadQrng sets qrng: A stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object of len(a) variables (a PoissonDisk's box the unit cube), or None for a scrambled Halton of a fixed seed. Default: None.
 func IntegrateQmcQuadQrng(v Estimator) Option { return With("qrng", Nested(v)) }
 
 // IntegrateQmcQuadQrngNone sets qrng to None.
@@ -37029,13 +37029,25 @@ func StatsBetaLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsBetaFit = &function{path: "stats.beta.fit"}
 
-// StatsBetaFit is stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+// StatsBetaFit is stats.beta.fit: Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
 // Its arrays: data (F32).
-// Its options: StatsBetaFitF0, StatsBetaFitF1, StatsBetaFitFloc, StatsBetaFitFscale, StatsBetaFitMethod, StatsBetaFitDevice.
+// Its options: StatsBetaFitA, StatsBetaFitB, StatsBetaFitF0, StatsBetaFitF1, StatsBetaFitFloc, StatsBetaFitFscale, StatsBetaFitLoc, StatsBetaFitScale, StatsBetaFitMethod, StatsBetaFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
 func StatsBetaFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsBetaFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsBetaFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsBetaFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsBetaFitANone sets a to None.
+func StatsBetaFitANone() Option { return With("a", None()) }
+
+// StatsBetaFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsBetaFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsBetaFitBNone sets b to None.
+func StatsBetaFitBNone() Option { return With("b", None()) }
 
 // StatsBetaFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsBetaFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -37049,17 +37061,29 @@ func StatsBetaFitF1(v float64) Option { return With("f1", Float(v)) }
 // StatsBetaFitF1None sets f1 to None.
 func StatsBetaFitF1None() Option { return With("f1", None()) }
 
-// StatsBetaFitFloc sets floc: The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts. Default: None.
+// StatsBetaFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsBetaFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsBetaFitFlocNone sets floc to None.
 func StatsBetaFitFlocNone() Option { return With("floc", None()) }
 
-// StatsBetaFitFscale sets fscale: The scale, held at this positive value; it must be given with floc. Default: None.
+// StatsBetaFitFscale sets fscale: The scale, held at this positive value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsBetaFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsBetaFitFscaleNone sets fscale to None.
 func StatsBetaFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsBetaFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsBetaFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsBetaFitLocNone sets loc to None.
+func StatsBetaFitLocNone() Option { return With("loc", None()) }
+
+// StatsBetaFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsBetaFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsBetaFitScaleNone sets scale to None.
+func StatsBetaFitScaleNone() Option { return With("scale", None()) }
 
 // StatsBetaFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of (data - floc) / fscale give a and b. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsBetaFitMethod(v string) Option { return With("method", Str(v)) }
@@ -37983,9 +38007,9 @@ func StatsCauchyRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsCauchyFit = &function{path: "stats.cauchy.fit"}
 
-// StatsCauchyFit is stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+// StatsCauchyFit is stats.cauchy.fit: Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsCauchyFitFloc, StatsCauchyFitFscale, StatsCauchyFitMethod, StatsCauchyFitDevice.
+// Its options: StatsCauchyFitFloc, StatsCauchyFitFscale, StatsCauchyFitLoc, StatsCauchyFitScale, StatsCauchyFitMethod, StatsCauchyFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsCauchyFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsCauchyFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -38003,7 +38027,19 @@ func StatsCauchyFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsCauchyFitFscaleNone sets fscale to None.
 func StatsCauchyFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsCauchyFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no moments. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsCauchyFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsCauchyFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsCauchyFitLocNone sets loc to None.
+func StatsCauchyFitLocNone() Option { return With("loc", None()) }
+
+// StatsCauchyFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsCauchyFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsCauchyFitScaleNone sets scale to None.
+func StatsCauchyFitScaleNone() Option { return With("scale", None()) }
+
+// StatsCauchyFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no moments. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsCauchyFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsCauchyFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -38480,13 +38516,19 @@ func StatsChi2LogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChi2Fit = &function{path: "stats.chi2.fit"}
 
-// StatsChi2Fit is stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+// StatsChi2Fit is stats.chi2.fit: Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
 // Its arrays: data (F32).
-// Its options: StatsChi2FitF0, StatsChi2FitFloc, StatsChi2FitFscale, StatsChi2FitMethod, StatsChi2FitDevice.
+// Its options: StatsChi2FitDf, StatsChi2FitF0, StatsChi2FitFloc, StatsChi2FitFscale, StatsChi2FitLoc, StatsChi2FitScale, StatsChi2FitMethod, StatsChi2FitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
 func StatsChi2Fit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsChi2Fit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsChi2FitDf sets df: Where a search starts from for df; None takes SciPy's own starting estimate. Default: None.
+func StatsChi2FitDf(v float64) Option { return With("df", Float(v)) }
+
+// StatsChi2FitDfNone sets df to None.
+func StatsChi2FitDfNone() Option { return With("df", None()) }
 
 // StatsChi2FitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsChi2FitF0(v float64) Option { return With("f0", Float(v)) }
@@ -38494,7 +38536,7 @@ func StatsChi2FitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsChi2FitF0None sets f0 to None.
 func StatsChi2FitF0None() Option { return With("f0", None()) }
 
-// StatsChi2FitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsChi2FitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsChi2FitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsChi2FitFlocNone sets floc to None.
@@ -38505,6 +38547,18 @@ func StatsChi2FitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsChi2FitFscaleNone sets fscale to None.
 func StatsChi2FitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsChi2FitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsChi2FitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsChi2FitLocNone sets loc to None.
+func StatsChi2FitLocNone() Option { return With("loc", None()) }
+
+// StatsChi2FitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsChi2FitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsChi2FitScaleNone sets scale to None.
+func StatsChi2FitScaleNone() Option { return With("scale", None()) }
 
 // StatsChi2FitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give df and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsChi2FitMethod(v string) Option { return With("method", Str(v)) }
@@ -38727,13 +38781,19 @@ func StatsChi2RvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsChiFit = &function{path: "stats.chi.fit"}
 
-// StatsChiFit is stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+// StatsChiFit is stats.chi.fit: Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
 // Its arrays: data (F32).
-// Its options: StatsChiFitF0, StatsChiFitFloc, StatsChiFitFscale, StatsChiFitMethod, StatsChiFitDevice.
+// Its options: StatsChiFitDf, StatsChiFitF0, StatsChiFitFloc, StatsChiFitFscale, StatsChiFitLoc, StatsChiFitScale, StatsChiFitMethod, StatsChiFitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
 func StatsChiFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsChiFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsChiFitDf sets df: Where a search starts from for df; None takes SciPy's own starting estimate. Default: None.
+func StatsChiFitDf(v float64) Option { return With("df", Float(v)) }
+
+// StatsChiFitDfNone sets df to None.
+func StatsChiFitDfNone() Option { return With("df", None()) }
 
 // StatsChiFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsChiFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -38741,7 +38801,7 @@ func StatsChiFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsChiFitF0None sets f0 to None.
 func StatsChiFitF0None() Option { return With("f0", None()) }
 
-// StatsChiFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsChiFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsChiFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsChiFitFlocNone sets floc to None.
@@ -38753,7 +38813,19 @@ func StatsChiFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsChiFitFscaleNone sets fscale to None.
 func StatsChiFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsChiFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in df. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsChiFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsChiFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsChiFitLocNone sets loc to None.
+func StatsChiFitLocNone() Option { return With("loc", None()) }
+
+// StatsChiFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsChiFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsChiFitScaleNone sets scale to None.
+func StatsChiFitScaleNone() Option { return With("scale", None()) }
+
+// StatsChiFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsChiFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsChiFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -39394,9 +39466,9 @@ func StatsExponRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponFit = &function{path: "stats.expon.fit"}
 
-// StatsExponFit is stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+// StatsExponFit is stats.expon.fit: Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsExponFitFloc, StatsExponFitFscale, StatsExponFitMethod, StatsExponFitDevice.
+// Its options: StatsExponFitFloc, StatsExponFitFscale, StatsExponFitLoc, StatsExponFitScale, StatsExponFitMethod, StatsExponFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsExponFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsExponFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -39413,6 +39485,18 @@ func StatsExponFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsExponFitFscaleNone sets fscale to None.
 func StatsExponFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsExponFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsExponFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsExponFitLocNone sets loc to None.
+func StatsExponFitLocNone() Option { return With("loc", None()) }
+
+// StatsExponFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsExponFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsExponFitScaleNone sets scale to None.
+func StatsExponFitScaleNone() Option { return With("scale", None()) }
 
 // StatsExponFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsExponFitMethod(v string) Option { return With("method", Str(v)) }
@@ -39763,13 +39847,19 @@ func StatsExponpowRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponpowFit = &function{path: "stats.exponpow.fit"}
 
-// StatsExponpowFit is stats.exponpow.fit: scipy.stats.exponpow.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsExponpowFit is stats.exponpow.fit: Estimate of the parameters of the exponential power distribution from data, as scipy.stats.exponpow.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponpow.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 // Its arrays: data (F32).
-// Its options: StatsExponpowFitF0, StatsExponpowFitFloc, StatsExponpowFitFscale, StatsExponpowFitMethod, StatsExponpowFitDevice.
+// Its options: StatsExponpowFitB, StatsExponpowFitF0, StatsExponpowFitFloc, StatsExponpowFitFscale, StatsExponpowFitLoc, StatsExponpowFitScale, StatsExponpowFitMethod, StatsExponpowFitDevice.
 // It returns the function's outputs by name: b (data), loc (data), scale (data).
 func StatsExponpowFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsExponpowFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsExponpowFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsExponpowFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsExponpowFitBNone sets b to None.
+func StatsExponpowFitBNone() Option { return With("b", None()) }
 
 // StatsExponpowFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsExponpowFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -39789,7 +39879,19 @@ func StatsExponpowFitFscale(v float64) Option { return With("fscale", Float(v)) 
 // StatsExponpowFitFscaleNone sets fscale to None.
 func StatsExponpowFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsExponpowFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsExponpowFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsExponpowFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsExponpowFitLocNone sets loc to None.
+func StatsExponpowFitLocNone() Option { return With("loc", None()) }
+
+// StatsExponpowFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsExponpowFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsExponpowFitScaleNone sets scale to None.
+func StatsExponpowFitScaleNone() Option { return With("scale", None()) }
+
+// StatsExponpowFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsExponpowFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsExponpowFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -40138,13 +40240,25 @@ func StatsExponweibRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsExponweibFit = &function{path: "stats.exponweib.fit"}
 
-// StatsExponweibFit is stats.exponweib.fit: scipy.stats.exponweib.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsExponweibFit is stats.exponweib.fit: Estimate of the parameters of the exponentiated Weibull distribution from data, as scipy.stats.exponweib.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.exponweib.fit([1.0, 7.0], f0=1.0, f1=2.0, floc=0) is (1.0, 2.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsExponweibFitF0, StatsExponweibFitF1, StatsExponweibFitFloc, StatsExponweibFitFscale, StatsExponweibFitMethod, StatsExponweibFitDevice.
+// Its options: StatsExponweibFitA, StatsExponweibFitC, StatsExponweibFitF0, StatsExponweibFitF1, StatsExponweibFitFloc, StatsExponweibFitFscale, StatsExponweibFitLoc, StatsExponweibFitScale, StatsExponweibFitMethod, StatsExponweibFitDevice.
 // It returns the function's outputs by name: a (data), c (data), loc (data), scale (data).
 func StatsExponweibFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsExponweibFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsExponweibFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsExponweibFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsExponweibFitANone sets a to None.
+func StatsExponweibFitANone() Option { return With("a", None()) }
+
+// StatsExponweibFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsExponweibFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsExponweibFitCNone sets c to None.
+func StatsExponweibFitCNone() Option { return With("c", None()) }
 
 // StatsExponweibFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsExponweibFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -40170,7 +40284,19 @@ func StatsExponweibFitFscale(v float64) Option { return With("fscale", Float(v))
 // StatsExponweibFitFscaleNone sets fscale to None.
 func StatsExponweibFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsExponweibFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsExponweibFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsExponweibFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsExponweibFitLocNone sets loc to None.
+func StatsExponweibFitLocNone() Option { return With("loc", None()) }
+
+// StatsExponweibFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsExponweibFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsExponweibFitScaleNone sets scale to None.
+func StatsExponweibFitScaleNone() Option { return With("scale", None()) }
+
+// StatsExponweibFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsExponweibFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsExponweibFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -40325,13 +40451,25 @@ func StatsFLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFFit = &function{path: "stats.f.fit"}
 
-// StatsFFit is stats.f.fit: scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsFFit is stats.f.fit: Estimate of the parameters of the F distribution from data, as scipy.stats.f.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsFFitF0, StatsFFitF1, StatsFFitFloc, StatsFFitFscale, StatsFFitMethod, StatsFFitDevice.
+// Its options: StatsFFitDfn, StatsFFitDfd, StatsFFitF0, StatsFFitF1, StatsFFitFloc, StatsFFitFscale, StatsFFitLoc, StatsFFitScale, StatsFFitMethod, StatsFFitDevice.
 // It returns the function's outputs by name: dfn (data), dfd (data), loc (data), scale (data).
 func StatsFFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsFFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsFFitDfn sets dfn: Where a search starts from for dfn; None takes SciPy's own starting estimate. Default: None.
+func StatsFFitDfn(v float64) Option { return With("dfn", Float(v)) }
+
+// StatsFFitDfnNone sets dfn to None.
+func StatsFFitDfnNone() Option { return With("dfn", None()) }
+
+// StatsFFitDfd sets dfd: Where a search starts from for dfd; None takes SciPy's own starting estimate. Default: None.
+func StatsFFitDfd(v float64) Option { return With("dfd", Float(v)) }
+
+// StatsFFitDfdNone sets dfd to None.
+func StatsFFitDfdNone() Option { return With("dfd", None()) }
 
 // StatsFFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsFFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -40357,7 +40495,19 @@ func StatsFFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsFFitFscaleNone sets fscale to None.
 func StatsFFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsFFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsFFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsFFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsFFitLocNone sets loc to None.
+func StatsFFitLocNone() Option { return With("loc", None()) }
+
+// StatsFFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsFFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsFFitScaleNone sets scale to None.
+func StatsFFitScaleNone() Option { return With("scale", None()) }
+
+// StatsFFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsFFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsFFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -40900,13 +41050,19 @@ func StatsFiskRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsFiskFit = &function{path: "stats.fisk.fit"}
 
-// StatsFiskFit is stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+// StatsFiskFit is stats.fisk.fit: Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
 // Its arrays: data (F32).
-// Its options: StatsFiskFitF0, StatsFiskFitFloc, StatsFiskFitFscale, StatsFiskFitMethod, StatsFiskFitDevice.
+// Its options: StatsFiskFitC, StatsFiskFitF0, StatsFiskFitFloc, StatsFiskFitFscale, StatsFiskFitLoc, StatsFiskFitScale, StatsFiskFitMethod, StatsFiskFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsFiskFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsFiskFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsFiskFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsFiskFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsFiskFitCNone sets c to None.
+func StatsFiskFitCNone() Option { return With("c", None()) }
 
 // StatsFiskFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsFiskFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -40914,7 +41070,7 @@ func StatsFiskFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsFiskFitF0None sets f0 to None.
 func StatsFiskFitF0None() Option { return With("f0", None()) }
 
-// StatsFiskFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsFiskFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsFiskFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsFiskFitFlocNone sets floc to None.
@@ -40926,7 +41082,19 @@ func StatsFiskFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsFiskFitFscaleNone sets fscale to None.
 func StatsFiskFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsFiskFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsFiskFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsFiskFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsFiskFitLocNone sets loc to None.
+func StatsFiskFitLocNone() Option { return With("loc", None()) }
+
+// StatsFiskFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsFiskFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsFiskFitScaleNone sets scale to None.
+func StatsFiskFitScaleNone() Option { return With("scale", None()) }
+
+// StatsFiskFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a larger starting guess c). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsFiskFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsFiskFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -41081,13 +41249,19 @@ func StatsGammaLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGammaFit = &function{path: "stats.gamma.fit"}
 
-// StatsGammaFit is stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+// StatsGammaFit is stats.gamma.fit: Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsGammaFitF0, StatsGammaFitFloc, StatsGammaFitFscale, StatsGammaFitMethod, StatsGammaFitDevice.
+// Its options: StatsGammaFitA, StatsGammaFitF0, StatsGammaFitFloc, StatsGammaFitFscale, StatsGammaFitLoc, StatsGammaFitScale, StatsGammaFitMethod, StatsGammaFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
 func StatsGammaFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGammaFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsGammaFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsGammaFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsGammaFitANone sets a to None.
+func StatsGammaFitANone() Option { return With("a", None()) }
 
 // StatsGammaFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsGammaFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -41095,7 +41269,7 @@ func StatsGammaFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsGammaFitF0None sets f0 to None.
 func StatsGammaFitF0None() Option { return With("f0", None()) }
 
-// StatsGammaFitFloc sets floc: The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value). Default: None.
+// StatsGammaFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations). Default: None.
 func StatsGammaFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsGammaFitFlocNone sets floc to None.
@@ -41106,6 +41280,18 @@ func StatsGammaFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsGammaFitFscaleNone sets fscale to None.
 func StatsGammaFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsGammaFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGammaFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGammaFitLocNone sets loc to None.
+func StatsGammaFitLocNone() Option { return With("loc", None()) }
+
+// StatsGammaFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGammaFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGammaFitScaleNone sets scale to None.
+func StatsGammaFitScaleNone() Option { return With("scale", None()) }
 
 // StatsGammaFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGammaFitMethod(v string) Option { return With("method", Str(v)) }
@@ -41650,13 +41836,19 @@ func StatsGenextremeRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenextremeFit = &function{path: "stats.genextreme.fit"}
 
-// StatsGenextremeFit is stats.genextreme.fit: scipy.stats.genextreme.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c above 1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsGenextremeFit is stats.genextreme.fit: Estimate of the parameters of the generalized extreme value distribution from data, as scipy.stats.genextreme.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsGenextremeFitF0, StatsGenextremeFitFloc, StatsGenextremeFitFscale, StatsGenextremeFitMethod, StatsGenextremeFitDevice.
+// Its options: StatsGenextremeFitC, StatsGenextremeFitF0, StatsGenextremeFitFloc, StatsGenextremeFitFscale, StatsGenextremeFitLoc, StatsGenextremeFitScale, StatsGenextremeFitMethod, StatsGenextremeFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsGenextremeFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGenextremeFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsGenextremeFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsGenextremeFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsGenextremeFitCNone sets c to None.
+func StatsGenextremeFitCNone() Option { return With("c", None()) }
 
 // StatsGenextremeFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsGenextremeFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -41676,7 +41868,19 @@ func StatsGenextremeFitFscale(v float64) Option { return With("fscale", Float(v)
 // StatsGenextremeFitFscaleNone sets fscale to None.
 func StatsGenextremeFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsGenextremeFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsGenextremeFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGenextremeFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGenextremeFitLocNone sets loc to None.
+func StatsGenextremeFitLocNone() Option { return With("loc", None()) }
+
+// StatsGenextremeFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGenextremeFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGenextremeFitScaleNone sets scale to None.
+func StatsGenextremeFitScaleNone() Option { return With("scale", None()) }
+
+// StatsGenextremeFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGenextremeFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsGenextremeFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -42025,13 +42229,19 @@ func StatsGenparetoRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGenparetoFit = &function{path: "stats.genpareto.fit"}
 
-// StatsGenparetoFit is stats.genpareto.fit: scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsGenparetoFit is stats.genpareto.fit: Estimate of the parameters of the generalized Pareto distribution from data, as scipy.stats.genpareto.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsGenparetoFitF0, StatsGenparetoFitFloc, StatsGenparetoFitFscale, StatsGenparetoFitMethod, StatsGenparetoFitDevice.
+// Its options: StatsGenparetoFitC, StatsGenparetoFitF0, StatsGenparetoFitFloc, StatsGenparetoFitFscale, StatsGenparetoFitLoc, StatsGenparetoFitScale, StatsGenparetoFitMethod, StatsGenparetoFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsGenparetoFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGenparetoFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsGenparetoFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsGenparetoFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsGenparetoFitCNone sets c to None.
+func StatsGenparetoFitCNone() Option { return With("c", None()) }
 
 // StatsGenparetoFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsGenparetoFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -42051,7 +42261,19 @@ func StatsGenparetoFitFscale(v float64) Option { return With("fscale", Float(v))
 // StatsGenparetoFitFscaleNone sets fscale to None.
 func StatsGenparetoFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsGenparetoFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsGenparetoFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGenparetoFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGenparetoFitLocNone sets loc to None.
+func StatsGenparetoFitLocNone() Option { return With("loc", None()) }
+
+// StatsGenparetoFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGenparetoFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGenparetoFitScaleNone sets scale to None.
+func StatsGenparetoFitScaleNone() Option { return With("scale", None()) }
+
+// StatsGenparetoFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a starting guess c below 1 / 3). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGenparetoFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsGenparetoFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -42547,13 +42769,19 @@ func StatsGompertzRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGompertzFit = &function{path: "stats.gompertz.fit"}
 
-// StatsGompertzFit is stats.gompertz.fit: scipy.stats.gompertz.fit by name: it is refused in words that name the distributions with a fit here, since for many samples its likelihood has no maximum at a finite scale and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsGompertzFit is stats.gompertz.fit: Estimate of the parameters of the Gompertz distribution from data, as scipy.stats.gompertz.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below (for many samples the likelihood has no maximum at a finite scale: the search ends at its limit of evaluations). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gompertz.fit([1.0, 2.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0167) to three places.
 // Its arrays: data (F32).
-// Its options: StatsGompertzFitF0, StatsGompertzFitFloc, StatsGompertzFitFscale, StatsGompertzFitMethod, StatsGompertzFitDevice.
+// Its options: StatsGompertzFitC, StatsGompertzFitF0, StatsGompertzFitFloc, StatsGompertzFitFscale, StatsGompertzFitLoc, StatsGompertzFitScale, StatsGompertzFitMethod, StatsGompertzFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsGompertzFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGompertzFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsGompertzFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsGompertzFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsGompertzFitCNone sets c to None.
+func StatsGompertzFitCNone() Option { return With("c", None()) }
 
 // StatsGompertzFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsGompertzFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -42573,7 +42801,19 @@ func StatsGompertzFitFscale(v float64) Option { return With("fscale", Float(v)) 
 // StatsGompertzFitFscaleNone sets fscale to None.
 func StatsGompertzFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsGompertzFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsGompertzFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGompertzFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGompertzFitLocNone sets loc to None.
+func StatsGompertzFitLocNone() Option { return With("loc", None()) }
+
+// StatsGompertzFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGompertzFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGompertzFitScaleNone sets scale to None.
+func StatsGompertzFitScaleNone() Option { return With("scale", None()) }
+
+// StatsGompertzFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGompertzFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsGompertzFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -43067,9 +43307,9 @@ func StatsGumbelLRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelLFit = &function{path: "stats.gumbel_l.fit"}
 
-// StatsGumbelLFit is stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+// StatsGumbelLFit is stats.gumbel_l.fit: Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsGumbelLFitFloc, StatsGumbelLFitFscale, StatsGumbelLFitMethod, StatsGumbelLFitDevice.
+// Its options: StatsGumbelLFitFloc, StatsGumbelLFitFscale, StatsGumbelLFitLoc, StatsGumbelLFitScale, StatsGumbelLFitMethod, StatsGumbelLFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsGumbelLFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGumbelLFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -43086,6 +43326,18 @@ func StatsGumbelLFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsGumbelLFitFscaleNone sets fscale to None.
 func StatsGumbelLFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsGumbelLFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGumbelLFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGumbelLFitLocNone sets loc to None.
+func StatsGumbelLFitLocNone() Option { return With("loc", None()) }
+
+// StatsGumbelLFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGumbelLFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGumbelLFitScaleNone sets scale to None.
+func StatsGumbelLFitScaleNone() Option { return With("scale", None()) }
 
 // StatsGumbelLFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGumbelLFitMethod(v string) Option { return With("method", Str(v)) }
@@ -43436,9 +43688,9 @@ func StatsGumbelRRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsGumbelRFit = &function{path: "stats.gumbel_r.fit"}
 
-// StatsGumbelRFit is stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+// StatsGumbelRFit is stats.gumbel_r.fit: Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsGumbelRFitFloc, StatsGumbelRFitFscale, StatsGumbelRFitMethod, StatsGumbelRFitDevice.
+// Its options: StatsGumbelRFitFloc, StatsGumbelRFitFscale, StatsGumbelRFitLoc, StatsGumbelRFitScale, StatsGumbelRFitMethod, StatsGumbelRFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsGumbelRFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGumbelRFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -43455,6 +43707,18 @@ func StatsGumbelRFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsGumbelRFitFscaleNone sets fscale to None.
 func StatsGumbelRFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsGumbelRFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsGumbelRFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsGumbelRFitLocNone sets loc to None.
+func StatsGumbelRFitLocNone() Option { return With("loc", None()) }
+
+// StatsGumbelRFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsGumbelRFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsGumbelRFitScaleNone sets scale to None.
+func StatsGumbelRFitScaleNone() Option { return With("scale", None()) }
 
 // StatsGumbelRFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsGumbelRFitMethod(v string) Option { return With("method", Str(v)) }
@@ -43805,9 +44069,9 @@ func StatsHalfcauchyRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfcauchyFit = &function{path: "stats.halfcauchy.fit"}
 
-// StatsHalfcauchyFit is stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+// StatsHalfcauchyFit is stats.halfcauchy.fit: Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsHalfcauchyFitFloc, StatsHalfcauchyFitFscale, StatsHalfcauchyFitMethod, StatsHalfcauchyFitDevice.
+// Its options: StatsHalfcauchyFitFloc, StatsHalfcauchyFitFscale, StatsHalfcauchyFitLoc, StatsHalfcauchyFitScale, StatsHalfcauchyFitMethod, StatsHalfcauchyFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsHalfcauchyFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsHalfcauchyFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -43825,7 +44089,19 @@ func StatsHalfcauchyFitFscale(v float64) Option { return With("fscale", Float(v)
 // StatsHalfcauchyFitFscaleNone sets fscale to None.
 func StatsHalfcauchyFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsHalfcauchyFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the distribution has no finite moments. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsHalfcauchyFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsHalfcauchyFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsHalfcauchyFitLocNone sets loc to None.
+func StatsHalfcauchyFitLocNone() Option { return With("loc", None()) }
+
+// StatsHalfcauchyFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsHalfcauchyFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsHalfcauchyFitScaleNone sets scale to None.
+func StatsHalfcauchyFitScaleNone() Option { return With("scale", None()) }
+
+// StatsHalfcauchyFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused, since the distribution has no finite moments. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsHalfcauchyFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsHalfcauchyFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -44174,9 +44450,9 @@ func StatsHalfnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsHalfnormFit = &function{path: "stats.halfnorm.fit"}
 
-// StatsHalfnormFit is stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+// StatsHalfnormFit is stats.halfnorm.fit: Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
 // Its arrays: data (F32).
-// Its options: StatsHalfnormFitFloc, StatsHalfnormFitFscale, StatsHalfnormFitMethod, StatsHalfnormFitDevice.
+// Its options: StatsHalfnormFitFloc, StatsHalfnormFitFscale, StatsHalfnormFitLoc, StatsHalfnormFitScale, StatsHalfnormFitMethod, StatsHalfnormFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsHalfnormFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsHalfnormFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -44193,6 +44469,18 @@ func StatsHalfnormFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsHalfnormFitFscaleNone sets fscale to None.
 func StatsHalfnormFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsHalfnormFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsHalfnormFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsHalfnormFitLocNone sets loc to None.
+func StatsHalfnormFitLocNone() Option { return With("loc", None()) }
+
+// StatsHalfnormFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsHalfnormFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsHalfnormFitScaleNone sets scale to None.
+func StatsHalfnormFitScaleNone() Option { return With("scale", None()) }
 
 // StatsHalfnormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsHalfnormFitMethod(v string) Option { return With("method", Str(v)) }
@@ -44690,13 +44978,19 @@ func StatsInvgammaRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgammaFit = &function{path: "stats.invgamma.fit"}
 
-// StatsInvgammaFit is stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+// StatsInvgammaFit is stats.invgamma.fit: Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsInvgammaFitF0, StatsInvgammaFitFloc, StatsInvgammaFitFscale, StatsInvgammaFitMethod, StatsInvgammaFitDevice.
+// Its options: StatsInvgammaFitA, StatsInvgammaFitF0, StatsInvgammaFitFloc, StatsInvgammaFitFscale, StatsInvgammaFitLoc, StatsInvgammaFitScale, StatsInvgammaFitMethod, StatsInvgammaFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
 func StatsInvgammaFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsInvgammaFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsInvgammaFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgammaFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsInvgammaFitANone sets a to None.
+func StatsInvgammaFitANone() Option { return With("a", None()) }
 
 // StatsInvgammaFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsInvgammaFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -44704,7 +44998,7 @@ func StatsInvgammaFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsInvgammaFitF0None sets f0 to None.
 func StatsInvgammaFitF0None() Option { return With("f0", None()) }
 
-// StatsInvgammaFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsInvgammaFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsInvgammaFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsInvgammaFitFlocNone sets floc to None.
@@ -44715,6 +45009,18 @@ func StatsInvgammaFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsInvgammaFitFscaleNone sets fscale to None.
 func StatsInvgammaFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsInvgammaFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgammaFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsInvgammaFitLocNone sets loc to None.
+func StatsInvgammaFitLocNone() Option { return With("loc", None()) }
+
+// StatsInvgammaFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgammaFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsInvgammaFitScaleNone sets scale to None.
+func StatsInvgammaFitScaleNone() Option { return With("scale", None()) }
 
 // StatsInvgammaFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsInvgammaFitMethod(v string) Option { return With("method", Str(v)) }
@@ -45065,13 +45371,19 @@ func StatsInvgaussRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvgaussFit = &function{path: "stats.invgauss.fit"}
 
-// StatsInvgaussFit is stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+// StatsInvgaussFit is stats.invgauss.fit: Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
 // Its arrays: data (F32).
-// Its options: StatsInvgaussFitF0, StatsInvgaussFitFloc, StatsInvgaussFitFscale, StatsInvgaussFitMethod, StatsInvgaussFitDevice.
+// Its options: StatsInvgaussFitMu, StatsInvgaussFitF0, StatsInvgaussFitFloc, StatsInvgaussFitFscale, StatsInvgaussFitLoc, StatsInvgaussFitScale, StatsInvgaussFitMethod, StatsInvgaussFitDevice.
 // It returns the function's outputs by name: mu (data), loc (data), scale (data).
 func StatsInvgaussFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsInvgaussFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsInvgaussFitMu sets mu: Where a search starts from for mu; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgaussFitMu(v float64) Option { return With("mu", Float(v)) }
+
+// StatsInvgaussFitMuNone sets mu to None.
+func StatsInvgaussFitMuNone() Option { return With("mu", None()) }
 
 // StatsInvgaussFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsInvgaussFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -45079,7 +45391,7 @@ func StatsInvgaussFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsInvgaussFitF0None sets f0 to None.
 func StatsInvgaussFitF0None() Option { return With("f0", None()) }
 
-// StatsInvgaussFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsInvgaussFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsInvgaussFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsInvgaussFitFlocNone sets floc to None.
@@ -45090,6 +45402,18 @@ func StatsInvgaussFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsInvgaussFitFscaleNone sets fscale to None.
 func StatsInvgaussFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsInvgaussFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgaussFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsInvgaussFitLocNone sets loc to None.
+func StatsInvgaussFitLocNone() Option { return With("loc", None()) }
+
+// StatsInvgaussFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsInvgaussFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsInvgaussFitScaleNone sets scale to None.
+func StatsInvgaussFitScaleNone() Option { return With("scale", None()) }
 
 // StatsInvgaussFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give mu and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsInvgaussFitMethod(v string) Option { return With("method", Str(v)) }
@@ -45200,7 +45524,7 @@ func StatsInvwishartRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsInvwishartEntropy = &function{path: "stats.invwishart.entropy"}
 
-// StatsInvwishartEntropy is stats.invwishart.entropy: Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
+// StatsInvwishartEntropy is stats.invwishart.entropy: Differential entropy of the inverse Wishart distribution (scipy.stats.invwishart.entropy), float64: for a d x d scale S, log Gamma_d(df / 2) + df d / 2 + (d + 1) / 2 (log det S - d log 2) - (df + d + 1) / 2 times the sum of psi((df - i) / 2), i = 0 .. d - 1. Difference from SciPy: SciPy 1.18.1 subtracts one log 2 in place of d of them, so for d above 1 its value is larger by (d^2 - 1) / 2 log 2. Example: stats.invwishart.entropy(2, 1) is 1 - log(2) + 2 g, g Euler's constant.
 // Its arrays: scale (F64).
 // Its options: StatsInvwishartEntropyDf, StatsInvwishartEntropyDevice.
 // It returns the function's outputs by name: result (data).
@@ -45579,13 +45903,25 @@ func StatsJohnsonsbRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsbFit = &function{path: "stats.johnsonsb.fit"}
 
-// StatsJohnsonsbFit is stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+// StatsJohnsonsbFit is stats.johnsonsb.fit: Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsJohnsonsbFitF0, StatsJohnsonsbFitF1, StatsJohnsonsbFitFloc, StatsJohnsonsbFitFscale, StatsJohnsonsbFitMethod, StatsJohnsonsbFitDevice.
+// Its options: StatsJohnsonsbFitA, StatsJohnsonsbFitB, StatsJohnsonsbFitF0, StatsJohnsonsbFitF1, StatsJohnsonsbFitFloc, StatsJohnsonsbFitFscale, StatsJohnsonsbFitLoc, StatsJohnsonsbFitScale, StatsJohnsonsbFitMethod, StatsJohnsonsbFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
 func StatsJohnsonsbFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsJohnsonsbFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsJohnsonsbFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsbFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsJohnsonsbFitANone sets a to None.
+func StatsJohnsonsbFitANone() Option { return With("a", None()) }
+
+// StatsJohnsonsbFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsbFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsJohnsonsbFitBNone sets b to None.
+func StatsJohnsonsbFitBNone() Option { return With("b", None()) }
 
 // StatsJohnsonsbFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsJohnsonsbFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -45599,19 +45935,31 @@ func StatsJohnsonsbFitF1(v float64) Option { return With("f1", Float(v)) }
 // StatsJohnsonsbFitF1None sets f1 to None.
 func StatsJohnsonsbFitF1None() Option { return With("f1", None()) }
 
-// StatsJohnsonsbFitFloc sets floc: The location, held at this value; it must be given with fscale, since with the interval free the answer depends on where a search starts. Default: None.
+// StatsJohnsonsbFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsJohnsonsbFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsJohnsonsbFitFlocNone sets floc to None.
 func StatsJohnsonsbFitFlocNone() Option { return With("floc", None()) }
 
-// StatsJohnsonsbFitFscale sets fscale: The scale, held at this positive value; it must be given with floc. Default: None.
+// StatsJohnsonsbFitFscale sets fscale: The scale, held at this positive value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsJohnsonsbFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsJohnsonsbFitFscaleNone sets fscale to None.
 func StatsJohnsonsbFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsJohnsonsbFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsJohnsonsbFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsbFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsJohnsonsbFitLocNone sets loc to None.
+func StatsJohnsonsbFitLocNone() Option { return With("loc", None()) }
+
+// StatsJohnsonsbFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsbFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsJohnsonsbFitScaleNone sets scale to None.
+func StatsJohnsonsbFitScaleNone() Option { return With("scale", None()) }
+
+// StatsJohnsonsbFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsJohnsonsbFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsJohnsonsbFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -45960,13 +46308,25 @@ func StatsJohnsonsuRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsJohnsonsuFit = &function{path: "stats.johnsonsu.fit"}
 
-// StatsJohnsonsuFit is stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+// StatsJohnsonsuFit is stats.johnsonsu.fit: Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsJohnsonsuFitF0, StatsJohnsonsuFitF1, StatsJohnsonsuFitFloc, StatsJohnsonsuFitFscale, StatsJohnsonsuFitMethod, StatsJohnsonsuFitDevice.
+// Its options: StatsJohnsonsuFitA, StatsJohnsonsuFitB, StatsJohnsonsuFitF0, StatsJohnsonsuFitF1, StatsJohnsonsuFitFloc, StatsJohnsonsuFitFscale, StatsJohnsonsuFitLoc, StatsJohnsonsuFitScale, StatsJohnsonsuFitMethod, StatsJohnsonsuFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
 func StatsJohnsonsuFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsJohnsonsuFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsJohnsonsuFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsuFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsJohnsonsuFitANone sets a to None.
+func StatsJohnsonsuFitANone() Option { return With("a", None()) }
+
+// StatsJohnsonsuFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsuFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsJohnsonsuFitBNone sets b to None.
+func StatsJohnsonsuFitBNone() Option { return With("b", None()) }
 
 // StatsJohnsonsuFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsJohnsonsuFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -45980,19 +46340,31 @@ func StatsJohnsonsuFitF1(v float64) Option { return With("f1", Float(v)) }
 // StatsJohnsonsuFitF1None sets f1 to None.
 func StatsJohnsonsuFitF1None() Option { return With("f1", None()) }
 
-// StatsJohnsonsuFitFloc sets floc: The location, held at this value; it must be given with fscale, since with them free the answer depends on where a search starts. Default: None.
+// StatsJohnsonsuFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsJohnsonsuFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsJohnsonsuFitFlocNone sets floc to None.
 func StatsJohnsonsuFitFlocNone() Option { return With("floc", None()) }
 
-// StatsJohnsonsuFitFscale sets fscale: The scale, held at this positive value; it must be given with floc. Default: None.
+// StatsJohnsonsuFitFscale sets fscale: The scale, held at this positive value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsJohnsonsuFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsJohnsonsuFitFscaleNone sets fscale to None.
 func StatsJohnsonsuFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsJohnsonsuFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsJohnsonsuFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsuFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsJohnsonsuFitLocNone sets loc to None.
+func StatsJohnsonsuFitLocNone() Option { return With("loc", None()) }
+
+// StatsJohnsonsuFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsJohnsonsuFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsJohnsonsuFitScaleNone sets scale to None.
+func StatsJohnsonsuFitScaleNone() Option { return With("scale", None()) }
+
+// StatsJohnsonsuFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsJohnsonsuFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsJohnsonsuFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -46341,9 +46713,9 @@ func StatsLaplaceRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLaplaceFit = &function{path: "stats.laplace.fit"}
 
-// StatsLaplaceFit is stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+// StatsLaplaceFit is stats.laplace.fit: Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
 // Its arrays: data (F32).
-// Its options: StatsLaplaceFitFloc, StatsLaplaceFitFscale, StatsLaplaceFitMethod, StatsLaplaceFitDevice.
+// Its options: StatsLaplaceFitFloc, StatsLaplaceFitFscale, StatsLaplaceFitLoc, StatsLaplaceFitScale, StatsLaplaceFitMethod, StatsLaplaceFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsLaplaceFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsLaplaceFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -46360,6 +46732,18 @@ func StatsLaplaceFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsLaplaceFitFscaleNone sets fscale to None.
 func StatsLaplaceFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsLaplaceFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsLaplaceFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsLaplaceFitLocNone sets loc to None.
+func StatsLaplaceFitLocNone() Option { return With("loc", None()) }
+
+// StatsLaplaceFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsLaplaceFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsLaplaceFitScaleNone sets scale to None.
+func StatsLaplaceFitScaleNone() Option { return With("scale", None()) }
 
 // StatsLaplaceFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsLaplaceFitMethod(v string) Option { return With("method", Str(v)) }
@@ -46710,13 +47094,19 @@ func StatsLoggammaRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoggammaFit = &function{path: "stats.loggamma.fit"}
 
-// StatsLoggammaFit is stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+// StatsLoggammaFit is stats.loggamma.fit: Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
 // Its arrays: data (F32).
-// Its options: StatsLoggammaFitF0, StatsLoggammaFitFloc, StatsLoggammaFitFscale, StatsLoggammaFitMethod, StatsLoggammaFitDevice.
+// Its options: StatsLoggammaFitC, StatsLoggammaFitF0, StatsLoggammaFitFloc, StatsLoggammaFitFscale, StatsLoggammaFitLoc, StatsLoggammaFitScale, StatsLoggammaFitMethod, StatsLoggammaFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsLoggammaFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsLoggammaFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsLoggammaFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsLoggammaFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsLoggammaFitCNone sets c to None.
+func StatsLoggammaFitCNone() Option { return With("c", None()) }
 
 // StatsLoggammaFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsLoggammaFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -46730,13 +47120,25 @@ func StatsLoggammaFitFloc(v float64) Option { return With("floc", Float(v)) }
 // StatsLoggammaFitFlocNone sets floc to None.
 func StatsLoggammaFitFlocNone() Option { return With("floc", None()) }
 
-// StatsLoggammaFitFscale sets fscale: The scale, held at this positive value; it must be given, since with the scale free the answer depends on where a search starts. Default: None.
+// StatsLoggammaFitFscale sets fscale: The scale, held at this positive value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsLoggammaFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsLoggammaFitFscaleNone sets fscale to None.
 func StatsLoggammaFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsLoggammaFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsLoggammaFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsLoggammaFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsLoggammaFitLocNone sets loc to None.
+func StatsLoggammaFitLocNone() Option { return With("loc", None()) }
+
+// StatsLoggammaFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsLoggammaFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsLoggammaFitScaleNone sets scale to None.
+func StatsLoggammaFitScaleNone() Option { return With("scale", None()) }
+
+// StatsLoggammaFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsLoggammaFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsLoggammaFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -47085,9 +47487,9 @@ func StatsLogisticRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLogisticFit = &function{path: "stats.logistic.fit"}
 
-// StatsLogisticFit is stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+// StatsLogisticFit is stats.logistic.fit: Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
 // Its arrays: data (F32).
-// Its options: StatsLogisticFitFloc, StatsLogisticFitFscale, StatsLogisticFitMethod, StatsLogisticFitDevice.
+// Its options: StatsLogisticFitFloc, StatsLogisticFitFscale, StatsLogisticFitLoc, StatsLogisticFitScale, StatsLogisticFitMethod, StatsLogisticFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsLogisticFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsLogisticFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -47104,6 +47506,18 @@ func StatsLogisticFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsLogisticFitFscaleNone sets fscale to None.
 func StatsLogisticFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsLogisticFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsLogisticFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsLogisticFitLocNone sets loc to None.
+func StatsLogisticFitLocNone() Option { return With("loc", None()) }
+
+// StatsLogisticFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsLogisticFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsLogisticFitScaleNone sets scale to None.
+func StatsLogisticFitScaleNone() Option { return With("scale", None()) }
 
 // StatsLogisticFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsLogisticFitMethod(v string) Option { return With("method", Str(v)) }
@@ -47454,13 +47868,19 @@ func StatsLoglaplaceRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLoglaplaceFit = &function{path: "stats.loglaplace.fit"}
 
-// StatsLoglaplaceFit is stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+// StatsLoglaplaceFit is stats.loglaplace.fit: Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsLoglaplaceFitF0, StatsLoglaplaceFitFloc, StatsLoglaplaceFitFscale, StatsLoglaplaceFitMethod, StatsLoglaplaceFitDevice.
+// Its options: StatsLoglaplaceFitC, StatsLoglaplaceFitF0, StatsLoglaplaceFitFloc, StatsLoglaplaceFitFscale, StatsLoglaplaceFitLoc, StatsLoglaplaceFitScale, StatsLoglaplaceFitMethod, StatsLoglaplaceFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsLoglaplaceFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsLoglaplaceFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsLoglaplaceFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsLoglaplaceFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsLoglaplaceFitCNone sets c to None.
+func StatsLoglaplaceFitCNone() Option { return With("c", None()) }
 
 // StatsLoglaplaceFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsLoglaplaceFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -47468,7 +47888,7 @@ func StatsLoglaplaceFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsLoglaplaceFitF0None sets f0 to None.
 func StatsLoglaplaceFitF0None() Option { return With("f0", None()) }
 
-// StatsLoglaplaceFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsLoglaplaceFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search. Default: None.
 func StatsLoglaplaceFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsLoglaplaceFitFlocNone sets floc to None.
@@ -47480,7 +47900,19 @@ func StatsLoglaplaceFitFscale(v float64) Option { return With("fscale", Float(v)
 // StatsLoglaplaceFitFscaleNone sets fscale to None.
 func StatsLoglaplaceFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsLoglaplaceFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsLoglaplaceFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsLoglaplaceFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsLoglaplaceFitLocNone sets loc to None.
+func StatsLoglaplaceFitLocNone() Option { return With("loc", None()) }
+
+// StatsLoglaplaceFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsLoglaplaceFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsLoglaplaceFitScaleNone sets scale to None.
+func StatsLoglaplaceFitScaleNone() Option { return With("scale", None()) }
+
+// StatsLoglaplaceFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsLoglaplaceFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsLoglaplaceFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -47829,13 +48261,19 @@ func StatsLognormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsLognormFit = &function{path: "stats.lognorm.fit"}
 
-// StatsLognormFit is stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+// StatsLognormFit is stats.lognorm.fit: Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
 // Its arrays: data (F32).
-// Its options: StatsLognormFitF0, StatsLognormFitFloc, StatsLognormFitFscale, StatsLognormFitMethod, StatsLognormFitDevice.
+// Its options: StatsLognormFitS, StatsLognormFitF0, StatsLognormFitFloc, StatsLognormFitFscale, StatsLognormFitLoc, StatsLognormFitScale, StatsLognormFitMethod, StatsLognormFitDevice.
 // It returns the function's outputs by name: s (data), loc (data), scale (data).
 func StatsLognormFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsLognormFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsLognormFitS sets s: Where a search starts from for s; None takes SciPy's own starting estimate. Default: None.
+func StatsLognormFitS(v float64) Option { return With("s", Float(v)) }
+
+// StatsLognormFitSNone sets s to None.
+func StatsLognormFitSNone() Option { return With("s", None()) }
 
 // StatsLognormFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsLognormFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -47843,7 +48281,7 @@ func StatsLognormFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsLognormFitF0None sets f0 to None.
 func StatsLognormFitF0None() Option { return With("f0", None()) }
 
-// StatsLognormFitFloc sets floc: The location, held at this value; it must be given, since with the location free the likelihood has no maximum (it grows without bound as the location nears the smallest value). Default: None.
+// StatsLognormFitFloc sets floc: The location, held at this value; None leaves it free: as in SciPy it is then the root of the likelihood's slope next to the smallest value, or one step below that value where the likelihood is larger there, and the search answers where there is no root. Default: None.
 func StatsLognormFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsLognormFitFlocNone sets floc to None.
@@ -47854,6 +48292,18 @@ func StatsLognormFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsLognormFitFscaleNone sets fscale to None.
 func StatsLognormFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsLognormFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsLognormFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsLognormFitLocNone sets loc to None.
+func StatsLognormFitLocNone() Option { return With("loc", None()) }
+
+// StatsLognormFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsLognormFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsLognormFitScaleNone sets scale to None.
+func StatsLognormFitScaleNone() Option { return With("scale", None()) }
 
 // StatsLognormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give s and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsLognormFitMethod(v string) Option { return With("method", Str(v)) }
@@ -48274,9 +48724,9 @@ func StatsMaxwellRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsMaxwellFit = &function{path: "stats.maxwell.fit"}
 
-// StatsMaxwellFit is stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+// StatsMaxwellFit is stats.maxwell.fit: Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
 // Its arrays: data (F32).
-// Its options: StatsMaxwellFitFloc, StatsMaxwellFitFscale, StatsMaxwellFitMethod, StatsMaxwellFitDevice.
+// Its options: StatsMaxwellFitFloc, StatsMaxwellFitFscale, StatsMaxwellFitLoc, StatsMaxwellFitScale, StatsMaxwellFitMethod, StatsMaxwellFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsMaxwellFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsMaxwellFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -48293,6 +48743,18 @@ func StatsMaxwellFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsMaxwellFitFscaleNone sets fscale to None.
 func StatsMaxwellFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsMaxwellFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsMaxwellFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsMaxwellFitLocNone sets loc to None.
+func StatsMaxwellFitLocNone() Option { return With("loc", None()) }
+
+// StatsMaxwellFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsMaxwellFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsMaxwellFitScaleNone sets scale to None.
+func StatsMaxwellFitScaleNone() Option { return With("scale", None()) }
 
 // StatsMaxwellFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsMaxwellFitMethod(v string) Option { return With("method", Str(v)) }
@@ -49355,13 +49817,31 @@ func StatsNcfRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcfFit = &function{path: "stats.ncf.fit"}
 
-// StatsNcfFit is stats.ncf.fit: scipy.stats.ncf.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsNcfFit is stats.ncf.fit: Estimate of the parameters of the noncentral F distribution from data, as scipy.stats.ncf.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncf.fit([1.0, 4.0], f0=2.0, f1=2.0, f2=0.0, floc=0) is (2.0, 2.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsNcfFitF0, StatsNcfFitF1, StatsNcfFitF2, StatsNcfFitFloc, StatsNcfFitFscale, StatsNcfFitMethod, StatsNcfFitDevice.
+// Its options: StatsNcfFitDfn, StatsNcfFitDfd, StatsNcfFitNc, StatsNcfFitF0, StatsNcfFitF1, StatsNcfFitF2, StatsNcfFitFloc, StatsNcfFitFscale, StatsNcfFitLoc, StatsNcfFitScale, StatsNcfFitMethod, StatsNcfFitDevice.
 // It returns the function's outputs by name: dfn (data), dfd (data), nc (data), loc (data), scale (data).
 func StatsNcfFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsNcfFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsNcfFitDfn sets dfn: Where a search starts from for dfn; None takes SciPy's own starting estimate. Default: None.
+func StatsNcfFitDfn(v float64) Option { return With("dfn", Float(v)) }
+
+// StatsNcfFitDfnNone sets dfn to None.
+func StatsNcfFitDfnNone() Option { return With("dfn", None()) }
+
+// StatsNcfFitDfd sets dfd: Where a search starts from for dfd; None takes SciPy's own starting estimate. Default: None.
+func StatsNcfFitDfd(v float64) Option { return With("dfd", Float(v)) }
+
+// StatsNcfFitDfdNone sets dfd to None.
+func StatsNcfFitDfdNone() Option { return With("dfd", None()) }
+
+// StatsNcfFitNc sets nc: Where a search starts from for nc; None takes SciPy's own starting estimate. Default: None.
+func StatsNcfFitNc(v float64) Option { return With("nc", Float(v)) }
+
+// StatsNcfFitNcNone sets nc to None.
+func StatsNcfFitNcNone() Option { return With("nc", None()) }
 
 // StatsNcfFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsNcfFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -49393,7 +49873,19 @@ func StatsNcfFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsNcfFitFscaleNone sets fscale to None.
 func StatsNcfFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsNcfFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsNcfFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsNcfFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsNcfFitLocNone sets loc to None.
+func StatsNcfFitLocNone() Option { return With("loc", None()) }
+
+// StatsNcfFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsNcfFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsNcfFitScaleNone sets scale to None.
+func StatsNcfFitScaleNone() Option { return With("scale", None()) }
+
+// StatsNcfFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start dfd 1: give a larger starting guess dfd). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsNcfFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsNcfFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -49742,13 +50234,25 @@ func StatsNctRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNctFit = &function{path: "stats.nct.fit"}
 
-// StatsNctFit is stats.nct.fit: scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsNctFit is stats.nct.fit: Estimate of the parameters of the noncentral Student's t distribution from data, as scipy.stats.nct.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.nct.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, f1=0.0, floc=0) is (1.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsNctFitF0, StatsNctFitF1, StatsNctFitFloc, StatsNctFitFscale, StatsNctFitMethod, StatsNctFitDevice.
+// Its options: StatsNctFitDf, StatsNctFitNc, StatsNctFitF0, StatsNctFitF1, StatsNctFitFloc, StatsNctFitFscale, StatsNctFitLoc, StatsNctFitScale, StatsNctFitMethod, StatsNctFitDevice.
 // It returns the function's outputs by name: df (data), nc (data), loc (data), scale (data).
 func StatsNctFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsNctFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsNctFitDf sets df: Where a search starts from for df; None takes SciPy's own starting estimate. Default: None.
+func StatsNctFitDf(v float64) Option { return With("df", Float(v)) }
+
+// StatsNctFitDfNone sets df to None.
+func StatsNctFitDfNone() Option { return With("df", None()) }
+
+// StatsNctFitNc sets nc: Where a search starts from for nc; None takes SciPy's own starting estimate. Default: None.
+func StatsNctFitNc(v float64) Option { return With("nc", Float(v)) }
+
+// StatsNctFitNcNone sets nc to None.
+func StatsNctFitNcNone() Option { return With("nc", None()) }
 
 // StatsNctFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsNctFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -49774,7 +50278,19 @@ func StatsNctFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsNctFitFscaleNone sets fscale to None.
 func StatsNctFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsNctFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsNctFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsNctFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsNctFitLocNone sets loc to None.
+func StatsNctFitLocNone() Option { return With("loc", None()) }
+
+// StatsNctFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsNctFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsNctFitScaleNone sets scale to None.
+func StatsNctFitScaleNone() Option { return With("scale", None()) }
+
+// StatsNctFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsNctFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsNctFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -50123,13 +50639,25 @@ func StatsNcx2RvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNcx2Fit = &function{path: "stats.ncx2.fit"}
 
-// StatsNcx2Fit is stats.ncx2.fit: scipy.stats.ncx2.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsNcx2Fit is stats.ncx2.fit: Estimate of the parameters of the noncentral chi-squared distribution from data, as scipy.stats.ncx2.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.ncx2.fit([2.0, 4.0, 6.0], f0=2.0, f1=0.0, floc=0) is (2.0, 0.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsNcx2FitF0, StatsNcx2FitF1, StatsNcx2FitFloc, StatsNcx2FitFscale, StatsNcx2FitMethod, StatsNcx2FitDevice.
+// Its options: StatsNcx2FitDf, StatsNcx2FitNc, StatsNcx2FitF0, StatsNcx2FitF1, StatsNcx2FitFloc, StatsNcx2FitFscale, StatsNcx2FitLoc, StatsNcx2FitScale, StatsNcx2FitMethod, StatsNcx2FitDevice.
 // It returns the function's outputs by name: df (data), nc (data), loc (data), scale (data).
 func StatsNcx2Fit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsNcx2Fit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsNcx2FitDf sets df: Where a search starts from for df; None takes SciPy's own starting estimate. Default: None.
+func StatsNcx2FitDf(v float64) Option { return With("df", Float(v)) }
+
+// StatsNcx2FitDfNone sets df to None.
+func StatsNcx2FitDfNone() Option { return With("df", None()) }
+
+// StatsNcx2FitNc sets nc: Where a search starts from for nc; None takes SciPy's own starting estimate. Default: None.
+func StatsNcx2FitNc(v float64) Option { return With("nc", Float(v)) }
+
+// StatsNcx2FitNcNone sets nc to None.
+func StatsNcx2FitNcNone() Option { return With("nc", None()) }
 
 // StatsNcx2FitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsNcx2FitF0(v float64) Option { return With("f0", Float(v)) }
@@ -50155,7 +50683,19 @@ func StatsNcx2FitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsNcx2FitFscaleNone sets fscale to None.
 func StatsNcx2FitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsNcx2FitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsNcx2FitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsNcx2FitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsNcx2FitLocNone sets loc to None.
+func StatsNcx2FitLocNone() Option { return With("loc", None()) }
+
+// StatsNcx2FitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsNcx2FitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsNcx2FitScaleNone sets scale to None.
+func StatsNcx2FitScaleNone() Option { return With("scale", None()) }
+
+// StatsNcx2FitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsNcx2FitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsNcx2FitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -50310,9 +50850,9 @@ func StatsNormLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNormFit = &function{path: "stats.norm.fit"}
 
-// StatsNormFit is stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+// StatsNormFit is stats.norm.fit: Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
 // Its arrays: data (F32).
-// Its options: StatsNormFitFloc, StatsNormFitFscale, StatsNormFitMethod, StatsNormFitDevice.
+// Its options: StatsNormFitFloc, StatsNormFitFscale, StatsNormFitLoc, StatsNormFitScale, StatsNormFitMethod, StatsNormFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsNormFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsNormFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -50329,6 +50869,18 @@ func StatsNormFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsNormFitFscaleNone sets fscale to None.
 func StatsNormFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsNormFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsNormFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsNormFitLocNone sets loc to None.
+func StatsNormFitLocNone() Option { return With("loc", None()) }
+
+// StatsNormFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsNormFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsNormFitScaleNone sets scale to None.
+func StatsNormFitScaleNone() Option { return With("scale", None()) }
 
 // StatsNormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsNormFitMethod(v string) Option { return With("method", Str(v)) }
@@ -51182,13 +51734,19 @@ func StatsParetoRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsParetoFit = &function{path: "stats.pareto.fit"}
 
-// StatsParetoFit is stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+// StatsParetoFit is stats.pareto.fit: Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsParetoFitF0, StatsParetoFitFloc, StatsParetoFitFscale, StatsParetoFitMethod, StatsParetoFitDevice.
+// Its options: StatsParetoFitB, StatsParetoFitF0, StatsParetoFitFloc, StatsParetoFitFscale, StatsParetoFitLoc, StatsParetoFitScale, StatsParetoFitMethod, StatsParetoFitDevice.
 // It returns the function's outputs by name: b (data), loc (data), scale (data).
 func StatsParetoFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsParetoFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsParetoFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsParetoFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsParetoFitBNone sets b to None.
+func StatsParetoFitBNone() Option { return With("b", None()) }
 
 // StatsParetoFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsParetoFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -51196,7 +51754,7 @@ func StatsParetoFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsParetoFitF0None sets f0 to None.
 func StatsParetoFitF0None() Option { return With("f0", None()) }
 
-// StatsParetoFitFloc sets floc: The location, held at this value; it or fscale must be given, since with both free the answer depends on where a search starts; with fscale alone it is the smallest value less fscale. Default: None.
+// StatsParetoFitFloc sets floc: The location, held at this value; None leaves it free: it is the smallest value less the scale, and a scale that is free too is the root where the likelihood's slopes in the two are equal, bracketed from the starting guess scale (1 for None); the search answers where there is no root. Default: None.
 func StatsParetoFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsParetoFitFlocNone sets floc to None.
@@ -51207,6 +51765,18 @@ func StatsParetoFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsParetoFitFscaleNone sets fscale to None.
 func StatsParetoFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsParetoFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsParetoFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsParetoFitLocNone sets loc to None.
+func StatsParetoFitLocNone() Option { return With("loc", None()) }
+
+// StatsParetoFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsParetoFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsParetoFitScaleNone sets scale to None.
+func StatsParetoFitScaleNone() Option { return With("scale", None()) }
 
 // StatsParetoFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give b and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsParetoFitMethod(v string) Option { return With("method", Str(v)) }
@@ -51704,13 +52274,19 @@ func StatsPowerlawRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsPowerlawFit = &function{path: "stats.powerlaw.fit"}
 
-// StatsPowerlawFit is stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+// StatsPowerlawFit is stats.powerlaw.fit: Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
 // Its arrays: data (F32).
-// Its options: StatsPowerlawFitF0, StatsPowerlawFitFloc, StatsPowerlawFitFscale, StatsPowerlawFitMethod, StatsPowerlawFitDevice.
+// Its options: StatsPowerlawFitA, StatsPowerlawFitF0, StatsPowerlawFitFloc, StatsPowerlawFitFscale, StatsPowerlawFitLoc, StatsPowerlawFitScale, StatsPowerlawFitMethod, StatsPowerlawFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
 func StatsPowerlawFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsPowerlawFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsPowerlawFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsPowerlawFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsPowerlawFitANone sets a to None.
+func StatsPowerlawFitANone() Option { return With("a", None()) }
 
 // StatsPowerlawFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsPowerlawFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -51718,7 +52294,7 @@ func StatsPowerlawFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsPowerlawFitF0None sets f0 to None.
 func StatsPowerlawFitF0None() Option { return With("f0", None()) }
 
-// StatsPowerlawFitFloc sets floc: The location, held at this value; it must be given, since with the location free the answer depends on where a search starts. Default: None.
+// StatsPowerlawFitFloc sets floc: The location, held at this value; None leaves it free: as in SciPy it is then one step below the smallest value (a shape up to 1) or the root where the likelihood's slopes in loc and scale are equal (a shape above 1), the likelier of the two where the shape is free, and the search answers where neither holds. Default: None.
 func StatsPowerlawFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsPowerlawFitFlocNone sets floc to None.
@@ -51729,6 +52305,18 @@ func StatsPowerlawFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsPowerlawFitFscaleNone sets fscale to None.
 func StatsPowerlawFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsPowerlawFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsPowerlawFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsPowerlawFitLocNone sets loc to None.
+func StatsPowerlawFitLocNone() Option { return With("loc", None()) }
+
+// StatsPowerlawFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsPowerlawFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsPowerlawFitScaleNone sets scale to None.
+func StatsPowerlawFitScaleNone() Option { return With("scale", None()) }
 
 // StatsPowerlawFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance of data - floc give a and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsPowerlawFitMethod(v string) Option { return With("method", Str(v)) }
@@ -51831,7 +52419,7 @@ func StatsQmcGeometricDiscrepancy(sample Array, opts ...Option) (Outputs, error)
 // StatsQmcGeometricDiscrepancyMethod sets method: 'mindist' the least distance, 'mst' the mean edge length of a minimum spanning tree. One of 'mindist', 'mst'. Default: 'mindist'.
 func StatsQmcGeometricDiscrepancyMethod(v string) Option { return With("method", Str(v)) }
 
-// StatsQmcGeometricDiscrepancyMetric sets metric: The distance: 'euclidean', 'sqeuclidean' (its square), 'cityblock' or 'chebyshev'. One of 'euclidean', 'sqeuclidean', 'cityblock', 'chebyshev'. Default: 'euclidean'.
+// StatsQmcGeometricDiscrepancyMetric sets metric: The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its square), 'cityblock', 'chebyshev', 'minkowski' (of p = 2), 'cosine', 'correlation', 'canberra', 'braycurtis', 'jensenshannon', 'seuclidean' and 'mahalanobis' (by the sample's own variances and covariance), 'hamming', and of coordinates read as 0 or not 0 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule'. One of 'euclidean', 'euclid', 'eu', 'e', 'sqeuclidean', 'sqe', 'sqeuclid', 'cityblock', 'cblock', 'cb', 'c', 'chebyshev', 'chebychev', 'cheby', 'cheb', 'ch', 'minkowski', 'mi', 'm', 'pnorm', 'cosine', 'cos', 'correlation', 'co', 'canberra', 'braycurtis', 'jensenshannon', 'js', 'seuclidean', 'se', 's', 'mahalanobis', 'mahal', 'mah', 'hamming', 'matching', 'hamm', 'ha', 'h', 'jaccard', 'jacc', 'ja', 'j', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule'. Default: 'euclidean'.
 func StatsQmcGeometricDiscrepancyMetric(v string) Option { return With("metric", Str(v)) }
 
 // StatsQmcGeometricDiscrepancyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -52480,9 +53068,9 @@ func StatsRayleighRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRayleighFit = &function{path: "stats.rayleigh.fit"}
 
-// StatsRayleighFit is stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+// StatsRayleighFit is stats.rayleigh.fit: Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
 // Its arrays: data (F32).
-// Its options: StatsRayleighFitFloc, StatsRayleighFitFscale, StatsRayleighFitMethod, StatsRayleighFitDevice.
+// Its options: StatsRayleighFitFloc, StatsRayleighFitFscale, StatsRayleighFitLoc, StatsRayleighFitScale, StatsRayleighFitMethod, StatsRayleighFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsRayleighFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsRayleighFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -52499,6 +53087,18 @@ func StatsRayleighFitFscale(v float64) Option { return With("fscale", Float(v)) 
 
 // StatsRayleighFitFscaleNone sets fscale to None.
 func StatsRayleighFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsRayleighFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsRayleighFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsRayleighFitLocNone sets loc to None.
+func StatsRayleighFitLocNone() Option { return With("loc", None()) }
+
+// StatsRayleighFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsRayleighFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsRayleighFitScaleNone sets scale to None.
+func StatsRayleighFitScaleNone() Option { return With("scale", None()) }
 
 // StatsRayleighFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsRayleighFitMethod(v string) Option { return With("method", Str(v)) }
@@ -53228,13 +53828,19 @@ func StatsSkewnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsSkewnormFit = &function{path: "stats.skewnorm.fit"}
 
-// StatsSkewnormFit is stats.skewnorm.fit: scipy.stats.skewnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsSkewnormFit is stats.skewnorm.fit: Estimate of the parameters of the skew-normal distribution from data, as scipy.stats.skewnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsSkewnormFitF0, StatsSkewnormFitFloc, StatsSkewnormFitFscale, StatsSkewnormFitMethod, StatsSkewnormFitDevice.
+// Its options: StatsSkewnormFitA, StatsSkewnormFitF0, StatsSkewnormFitFloc, StatsSkewnormFitFscale, StatsSkewnormFitLoc, StatsSkewnormFitScale, StatsSkewnormFitMethod, StatsSkewnormFitDevice.
 // It returns the function's outputs by name: a (data), loc (data), scale (data).
 func StatsSkewnormFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsSkewnormFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsSkewnormFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsSkewnormFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsSkewnormFitANone sets a to None.
+func StatsSkewnormFitANone() Option { return With("a", None()) }
 
 // StatsSkewnormFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsSkewnormFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -53254,7 +53860,19 @@ func StatsSkewnormFitFscale(v float64) Option { return With("fscale", Float(v)) 
 // StatsSkewnormFitFscaleNone sets fscale to None.
 func StatsSkewnormFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsSkewnormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsSkewnormFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsSkewnormFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsSkewnormFitLocNone sets loc to None.
+func StatsSkewnormFitLocNone() Option { return With("loc", None()) }
+
+// StatsSkewnormFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsSkewnormFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsSkewnormFitScaleNone sets scale to None.
+func StatsSkewnormFitScaleNone() Option { return With("scale", None()) }
+
+// StatsSkewnormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: a from the skewness (infinite where the sample's passes the largest a skew-normal law has), then scale from the variance and loc from the mean. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsSkewnormFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsSkewnormFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -54252,13 +54870,19 @@ func StatsTLogpdfDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTFit = &function{path: "stats.t.fit"}
 
-// StatsTFit is stats.t.fit: scipy.stats.t.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsTFit is stats.t.fit: Estimate of the parameters of the Student's t distribution from data, as scipy.stats.t.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsTFitF0, StatsTFitFloc, StatsTFitFscale, StatsTFitMethod, StatsTFitDevice.
+// Its options: StatsTFitDf, StatsTFitF0, StatsTFitFloc, StatsTFitFscale, StatsTFitLoc, StatsTFitScale, StatsTFitMethod, StatsTFitDevice.
 // It returns the function's outputs by name: df (data), loc (data), scale (data).
 func StatsTFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsTFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsTFitDf sets df: Where a search starts from for df; None takes SciPy's own starting estimate. Default: None.
+func StatsTFitDf(v float64) Option { return With("df", Float(v)) }
+
+// StatsTFitDfNone sets df to None.
+func StatsTFitDfNone() Option { return With("df", None()) }
 
 // StatsTFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsTFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -54278,7 +54902,19 @@ func StatsTFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsTFitFscaleNone sets fscale to None.
 func StatsTFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsTFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsTFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsTFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsTFitLocNone sets loc to None.
+func StatsTFitLocNone() Option { return With("loc", None()) }
+
+// StatsTFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsTFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsTFitScaleNone sets scale to None.
+func StatsTFitScaleNone() Option { return With("scale", None()) }
+
+// StatsTFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df). One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsTFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsTFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -55293,13 +55929,19 @@ func StatsTriangRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTriangFit = &function{path: "stats.triang.fit"}
 
-// StatsTriangFit is stats.triang.fit: scipy.stats.triang.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsTriangFit is stats.triang.fit: Estimate of the parameters of the triangular distribution from data, as scipy.stats.triang.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.triang.fit([1.0, 3.0], f0=0.5, fscale=4.0) is (0.5, 0.0, 4.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsTriangFitF0, StatsTriangFitFloc, StatsTriangFitFscale, StatsTriangFitMethod, StatsTriangFitDevice.
+// Its options: StatsTriangFitC, StatsTriangFitF0, StatsTriangFitFloc, StatsTriangFitFscale, StatsTriangFitLoc, StatsTriangFitScale, StatsTriangFitMethod, StatsTriangFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsTriangFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsTriangFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsTriangFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsTriangFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsTriangFitCNone sets c to None.
+func StatsTriangFitCNone() Option { return With("c", None()) }
 
 // StatsTriangFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsTriangFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -55319,7 +55961,19 @@ func StatsTriangFitFscale(v float64) Option { return With("fscale", Float(v)) }
 // StatsTriangFitFscaleNone sets fscale to None.
 func StatsTriangFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsTriangFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsTriangFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsTriangFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsTriangFitLocNone sets loc to None.
+func StatsTriangFitLocNone() Option { return With("loc", None()) }
+
+// StatsTriangFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsTriangFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsTriangFitScaleNone sets scale to None.
+func StatsTriangFitScaleNone() Option { return With("scale", None()) }
+
+// StatsTriangFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsTriangFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsTriangFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -55668,13 +56322,25 @@ func StatsTruncnormRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsTruncnormFit = &function{path: "stats.truncnorm.fit"}
 
-// StatsTruncnormFit is stats.truncnorm.fit: scipy.stats.truncnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+// StatsTruncnormFit is stats.truncnorm.fit: Estimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.truncnorm.fit([1.0, 7.0], f0=-2.0, f1=2.0, floc=0) is (-2.0, 2.0, 0.0, 5.0) to three places.
 // Its arrays: data (F32).
-// Its options: StatsTruncnormFitF0, StatsTruncnormFitF1, StatsTruncnormFitFloc, StatsTruncnormFitFscale, StatsTruncnormFitMethod, StatsTruncnormFitDevice.
+// Its options: StatsTruncnormFitA, StatsTruncnormFitB, StatsTruncnormFitF0, StatsTruncnormFitF1, StatsTruncnormFitFloc, StatsTruncnormFitFscale, StatsTruncnormFitLoc, StatsTruncnormFitScale, StatsTruncnormFitMethod, StatsTruncnormFitDevice.
 // It returns the function's outputs by name: a (data), b (data), loc (data), scale (data).
 func StatsTruncnormFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsTruncnormFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsTruncnormFitA sets a: Where a search starts from for a; None takes SciPy's own starting estimate. Default: None.
+func StatsTruncnormFitA(v float64) Option { return With("a", Float(v)) }
+
+// StatsTruncnormFitANone sets a to None.
+func StatsTruncnormFitANone() Option { return With("a", None()) }
+
+// StatsTruncnormFitB sets b: Where a search starts from for b; None takes SciPy's own starting estimate. Default: None.
+func StatsTruncnormFitB(v float64) Option { return With("b", Float(v)) }
+
+// StatsTruncnormFitBNone sets b to None.
+func StatsTruncnormFitBNone() Option { return With("b", None()) }
 
 // StatsTruncnormFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsTruncnormFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -55700,7 +56366,19 @@ func StatsTruncnormFitFscale(v float64) Option { return With("fscale", Float(v))
 // StatsTruncnormFitFscaleNone sets fscale to None.
 func StatsTruncnormFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsTruncnormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused too. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsTruncnormFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsTruncnormFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsTruncnormFitLocNone sets loc to None.
+func StatsTruncnormFitLocNone() Option { return With("loc", None()) }
+
+// StatsTruncnormFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsTruncnormFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsTruncnormFitScaleNone sets scale to None.
+func StatsTruncnormFitScaleNone() Option { return With("scale", None()) }
+
+// StatsTruncnormFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsTruncnormFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsTruncnormFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -56049,9 +56727,9 @@ func StatsUniformRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsUniformFit = &function{path: "stats.uniform.fit"}
 
-// StatsUniformFit is stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+// StatsUniformFit is stats.uniform.fit: Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
 // Its arrays: data (F32).
-// Its options: StatsUniformFitFloc, StatsUniformFitFscale, StatsUniformFitMethod, StatsUniformFitDevice.
+// Its options: StatsUniformFitFloc, StatsUniformFitFscale, StatsUniformFitLoc, StatsUniformFitScale, StatsUniformFitMethod, StatsUniformFitDevice.
 // It returns the function's outputs by name: loc (data), scale (data).
 func StatsUniformFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsUniformFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
@@ -56068,6 +56746,18 @@ func StatsUniformFitFscale(v float64) Option { return With("fscale", Float(v)) }
 
 // StatsUniformFitFscaleNone sets fscale to None.
 func StatsUniformFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsUniformFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsUniformFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsUniformFitLocNone sets loc to None.
+func StatsUniformFitLocNone() Option { return With("loc", None()) }
+
+// StatsUniformFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsUniformFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsUniformFitScaleNone sets scale to None.
+func StatsUniformFitScaleNone() Option { return With("scale", None()) }
 
 // StatsUniformFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: the mean and the variance give loc and scale. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsUniformFitMethod(v string) Option { return With("method", Str(v)) }
@@ -56540,13 +57230,19 @@ func StatsVonmisesFisherFitDeviceNone() Option { return With("device", None()) }
 
 var fnStatsVonmisesFit = &function{path: "stats.vonmises.fit"}
 
-// StatsVonmisesFit is stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+// StatsVonmisesFit is stats.vonmises.fit: Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
 // Its arrays: data (F32).
-// Its options: StatsVonmisesFitF0, StatsVonmisesFitFloc, StatsVonmisesFitFscale, StatsVonmisesFitMethod, StatsVonmisesFitDevice.
+// Its options: StatsVonmisesFitKappa, StatsVonmisesFitF0, StatsVonmisesFitFloc, StatsVonmisesFitFscale, StatsVonmisesFitLoc, StatsVonmisesFitScale, StatsVonmisesFitMethod, StatsVonmisesFitDevice.
 // It returns the function's outputs by name: kappa (data), loc (data), scale (data).
 func StatsVonmisesFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsVonmisesFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsVonmisesFitKappa sets kappa: Where a search starts from for kappa; None takes SciPy's own starting estimate. Default: None.
+func StatsVonmisesFitKappa(v float64) Option { return With("kappa", Float(v)) }
+
+// StatsVonmisesFitKappaNone sets kappa to None.
+func StatsVonmisesFitKappaNone() Option { return With("kappa", None()) }
 
 // StatsVonmisesFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsVonmisesFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -56566,7 +57262,19 @@ func StatsVonmisesFitFscale(v float64) Option { return With("fscale", Float(v)) 
 // StatsVonmisesFitFscaleNone sets fscale to None.
 func StatsVonmisesFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsVonmisesFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in kappa. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsVonmisesFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsVonmisesFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsVonmisesFitLocNone sets loc to None.
+func StatsVonmisesFitLocNone() Option { return With("loc", None()) }
+
+// StatsVonmisesFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsVonmisesFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsVonmisesFitScaleNone sets scale to None.
+func StatsVonmisesFitScaleNone() Option { return With("scale", None()) }
+
+// StatsVonmisesFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsVonmisesFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsVonmisesFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -56915,13 +57623,19 @@ func StatsWeibullMaxRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMaxFit = &function{path: "stats.weibull_max.fit"}
 
-// StatsWeibullMaxFit is stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+// StatsWeibullMaxFit is stats.weibull_max.fit: Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 // Its arrays: data (F32).
-// Its options: StatsWeibullMaxFitF0, StatsWeibullMaxFitFloc, StatsWeibullMaxFitFscale, StatsWeibullMaxFitMethod, StatsWeibullMaxFitDevice.
+// Its options: StatsWeibullMaxFitC, StatsWeibullMaxFitF0, StatsWeibullMaxFitFloc, StatsWeibullMaxFitFscale, StatsWeibullMaxFitLoc, StatsWeibullMaxFitScale, StatsWeibullMaxFitMethod, StatsWeibullMaxFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsWeibullMaxFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsWeibullMaxFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsWeibullMaxFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMaxFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsWeibullMaxFitCNone sets c to None.
+func StatsWeibullMaxFitCNone() Option { return With("c", None()) }
 
 // StatsWeibullMaxFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsWeibullMaxFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -56929,7 +57643,7 @@ func StatsWeibullMaxFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsWeibullMaxFitF0None sets f0 to None.
 func StatsWeibullMaxFitF0None() Option { return With("f0", None()) }
 
-// StatsWeibullMaxFitFloc sets floc: The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the largest value). Default: None.
+// StatsWeibullMaxFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the largest value: the search ends at a local maximum or at its limit of evaluations). Default: None.
 func StatsWeibullMaxFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsWeibullMaxFitFlocNone sets floc to None.
@@ -56941,7 +57655,19 @@ func StatsWeibullMaxFitFscale(v float64) Option { return With("fscale", Float(v)
 // StatsWeibullMaxFitFscaleNone sets fscale to None.
 func StatsWeibullMaxFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsWeibullMaxFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsWeibullMaxFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMaxFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsWeibullMaxFitLocNone sets loc to None.
+func StatsWeibullMaxFitLocNone() Option { return With("loc", None()) }
+
+// StatsWeibullMaxFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMaxFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsWeibullMaxFitScaleNone sets scale to None.
+func StatsWeibullMaxFitScaleNone() Option { return With("scale", None()) }
+
+// StatsWeibullMaxFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsWeibullMaxFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsWeibullMaxFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -57290,13 +58016,19 @@ func StatsWeibullMinRvsDeviceNone() Option { return With("device", None()) }
 
 var fnStatsWeibullMinFit = &function{path: "stats.weibull_min.fit"}
 
-// StatsWeibullMinFit is stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+// StatsWeibullMinFit is stats.weibull_min.fit: Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
 // Its arrays: data (F32).
-// Its options: StatsWeibullMinFitF0, StatsWeibullMinFitFloc, StatsWeibullMinFitFscale, StatsWeibullMinFitMethod, StatsWeibullMinFitDevice.
+// Its options: StatsWeibullMinFitC, StatsWeibullMinFitF0, StatsWeibullMinFitFloc, StatsWeibullMinFitFscale, StatsWeibullMinFitLoc, StatsWeibullMinFitScale, StatsWeibullMinFitMethod, StatsWeibullMinFitDevice.
 // It returns the function's outputs by name: c (data), loc (data), scale (data).
 func StatsWeibullMinFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsWeibullMinFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
+
+// StatsWeibullMinFitC sets c: Where a search starts from for c; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMinFitC(v float64) Option { return With("c", Float(v)) }
+
+// StatsWeibullMinFitCNone sets c to None.
+func StatsWeibullMinFitCNone() Option { return With("c", None()) }
 
 // StatsWeibullMinFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
 func StatsWeibullMinFitF0(v float64) Option { return With("f0", Float(v)) }
@@ -57304,7 +58036,7 @@ func StatsWeibullMinFitF0(v float64) Option { return With("f0", Float(v)) }
 // StatsWeibullMinFitF0None sets f0 to None.
 func StatsWeibullMinFitF0None() Option { return With("f0", None()) }
 
-// StatsWeibullMinFitFloc sets floc: The location, held at this value; it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the smallest value). Default: None.
+// StatsWeibullMinFitFloc sets floc: The location, held at this value; None leaves it free, and what is free is then found by the search (for a shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends at a local maximum or at its limit of evaluations). Default: None.
 func StatsWeibullMinFitFloc(v float64) Option { return With("floc", Float(v)) }
 
 // StatsWeibullMinFitFlocNone sets floc to None.
@@ -57316,7 +58048,19 @@ func StatsWeibullMinFitFscale(v float64) Option { return With("fscale", Float(v)
 // StatsWeibullMinFitFscaleNone sets fscale to None.
 func StatsWeibullMinFitFscaleNone() Option { return With("fscale", None()) }
 
-// StatsWeibullMinFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in c. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+// StatsWeibullMinFitLoc sets loc: Where a search starts from for the location; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMinFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsWeibullMinFitLocNone sets loc to None.
+func StatsWeibullMinFitLocNone() Option { return With("loc", None()) }
+
+// StatsWeibullMinFitScale sets scale: Where a search starts from for the scale; None takes SciPy's own starting estimate. Default: None.
+func StatsWeibullMinFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsWeibullMinFitScaleNone sets scale to None.
+func StatsWeibullMinFitScaleNone() Option { return With("scale", None()) }
+
+// StatsWeibullMinFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: c from the skewness, then scale from the variance and loc from the mean. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
 func StatsWeibullMinFitMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsWeibullMinFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.

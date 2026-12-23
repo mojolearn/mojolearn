@@ -10,7 +10,7 @@ multinomial_qmc(pvals, n_trials, ..., engine = NULL, rng = NULL, seed = NULL,
 \arguments{
 \item{pvals}{The probability of each category; they sum to 1 (required).}
 \item{n_trials}{The number of trials of a sample (required).}
-\item{engine}{A Sobol, Halton or LatinHypercube of one dimension, whose own points are taken: it moves on by n_trials points a sample. None is a scrambled Sobol of rng's seed (default NULL).}
+\item{engine}{A Sobol, Halton, LatinHypercube or PoissonDisk of one dimension, whose own points are taken: it moves on by n_trials points a sample. The samples of a PoissonDisk that has no room for them all count fewer trials. None is a scrambled Sobol of rng's seed (default NULL).}
 \item{rng}{The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{seed}{SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{device}{Where the samples are computed. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

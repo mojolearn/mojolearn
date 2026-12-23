@@ -5,11 +5,11 @@ classdef MultivariateNormalQMC < mojolearn.Model
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
 %
 %   Parameters (name-value; [] is Python's None):
-%     mean: The mean, d numbers (2048 at most; 37 with the default engine) (array|list|float|int, required).
+%     mean: The mean, d numbers (10,000 at most with the default engine, 65,536 with a LatinHypercube) (array|list|float|int, required).
 %     cov: The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity (array|list|float|int|None, default null).
 %     cov_root: A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z (array|list|float|int|None, default null).
 %     inv_transform: Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions (bool, default true).
-%     engine: A Sobol, Halton or LatinHypercube of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. None is a scrambled Sobol of rng's seed (estimator|None, default null).
+%     engine: A Sobol, Halton, LatinHypercube or PoissonDisk of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. A PoissonDisk that has no room for n points gives fewer samples. None is a scrambled Sobol of rng's seed up to 37 dimensions, and above them, where Sobol is not served, a scrambled Halton of that seed (SciPy's is a Sobol there too) (estimator|None, default null).
 %     rng: The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     seed: SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|str|None|estimator, default null).
 %     device: Where the samples are computed (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

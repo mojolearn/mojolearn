@@ -2441,7 +2441,7 @@ structure Params where
   mode : Arg := .unset
   /-- Number of neighbors returned by `kneighbors`. Default: `5`. -/
   nNeighbors : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
@@ -2531,7 +2531,7 @@ structure Params where
   mode : Arg := .unset
   /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
   radius : Arg := .unset
-  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose: the brute-force search, and a tree for a radius search under canberra, braycurtis or minkowski with p below 1, which only a tree answers. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
@@ -2831,7 +2831,7 @@ structure Params where
   scramble : Arg := .unset
   /-- 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Default: `1`. -/
   strength : Arg := .unset
-  /-- Improve every hypercube after it is drawn: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most) and keeps it a Latin hypercube; 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points), which does not. None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
+  /-- Improve every hypercube after it is drawn: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most) and keeps it a Latin hypercube; 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 6 dimensions, at most 1,048,576 points), which does not. None leaves the points as drawn. One of: "random-cd", "lloyd". Default: `none`. -/
   optimization : Arg := .unset
   /-- The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: `none`. -/
   rng : Arg := .unset

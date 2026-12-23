@@ -1,13 +1,17 @@
 function varargout = fit(varargin)
-%FIT  Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
-%   [a, b, loc, scale] = mojolearn.stats.johnsonsu.fit(data, Name, Value, ...)
+%FIT  Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start.The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+%   [a, b, loc, scale] = mojolearn.stats.johnsonsu.fit(data, a, b, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F32).
+%     a: Where a search starts from for a; None takes SciPy's own starting estimate (float|None, default null).
+%     b: Where a search starts from for b; None takes SciPy's own starting estimate (float|None, default null).
 %     f0: The first shape parameter, held at this value; None estimates it (float|None, default null).
 %     f1: The second shape parameter, held at this value; None estimates it (float|None, default null).
-%     floc: The location, held at this value; it must be given with fscale, since with them free the answer depends on where a search starts (float|None, default null).
-%     fscale: The scale, held at this positive value; it must be given with floc (float|None, default null).
-%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: it is refused here, since the moments are not closed in a and b (str, default "MLE").
+%     floc: The location, held at this value; None leaves it free, and what is free is then found by the search (float|None, default null).
+%     fscale: The scale, held at this positive value; None leaves it free, and what is free is then found by the search (float|None, default null).
+%     loc: Where a search starts from for the location; None takes SciPy's own starting estimate (float|None, default null).
+%     scale: Where a search starts from for the scale; None takes SciPy's own starting estimate (float|None, default null).
+%     method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (str, default "MLE").
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: a, b, loc, scale
 %
