@@ -164,7 +164,7 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
-Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,298 public names since 2026-12-22; 1,177 when it was made).
+Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1,177 when it was made).
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
    one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
    build. LEFT: 8 arms with no lane (`nn_composed_group_state` cpu / gpu, `scaler_fit_impl`,
@@ -191,9 +191,9 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,298 public names since 2026-12-22; 1
    list, `FAULT_COVERAGE_MAP_2026-12-21.md` "Coverage on 2026-12-23": 110 names with a test and no verify arm
    (`fault_coverage_remaining_2026-12-23.tsv`; the one definition of armed is `native_fault_runner.py armed_tests`).
 8. JUDGED ANSWERS: every public name has a test that states an answer worked out independently and a fault arm that moves
-   it: 1,240 covered and 58 exempt of 1,298 (2026-12-22, lane w716: the 58 names the neural-network branch added without a
-   test, 56 layer declarations and the two refused schedules, and the 19 executed but not judged; before that branch 1,113
-   and 64 of 1,177). Written by lanes w666 to w699d and audited, the last ones by lane
+   it: 1,307 covered and 58 exempt of 1,365 (2026-12-22, lane w718: the 67 names of the joined lanes w705 to w714a,
+   CompoundKernel and the distributions' eleven summary methods, and the 92 arms those lanes added, listed name by name;
+   1,240 and 58 of 1,298 after lane w716, the neural-network branch; before that branch 1,113 and 64 of 1,177). Written by lanes w666 to w699d and audited, the last ones by lane
    w699e (four tests whose arm could not move them rewritten; hole-effect kriging and DiffusionMap brought to PyKrige's and
    Scanpy's definitions). LEFT: the first run of the new tests and arms, on the CPU and each GPU vendor, and the
    references it records (nothing written by these lanes has been compiled or run). Each later test follows the model files

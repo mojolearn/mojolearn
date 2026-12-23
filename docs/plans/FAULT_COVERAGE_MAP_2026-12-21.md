@@ -1226,3 +1226,115 @@ worked by hand; nothing was compiled or run.
   or a first word that is its window's largest. In the TSV, columns 5 and 6 of the added rows are counted again (Linear 57
   tests, 56 judged; Flatten 43 and 40); columns 7 to 11 name one judged test and its own arms, for the reason stated
   above those rows.
+
+### Lane w718 (2026-12-22): the arms and the names of the joined lanes (w705 to w714a)
+
+The seven audited branches joined on 2026-12-22 added 92 arms to `coverage_sabotage.tsv` that no row of the TSV named, and 67
+public names. Read, not run.
+
+- THE 67 NAMES: `CompoundKernel` and the eleven summary methods (mean, var, std, median, support, interval, stats, moment,
+  entropy, expect, rvs) of the six distributions stats.norm, .t, .chi2, .f, .beta and .gamma. Each has a verify test that states
+  an answer worked by hand and an arm that moves it; 67 rows are added at the TSV's end. CompoundKernel's test read the
+  attribute `theta` and stated its values in its note only: it states them now, and a verify test that reads an attribute
+  judges what it states (`core/verify_run.mojo` `_attribute_digest`).
+- THE COUNT NOW (1,365 names, 561 estimators and 804 functions; the 14th TAB field of the data rows): 1,307 COVERED IN VERIFY,
+  58 EXEMPT, no other verdict; 1,307 + 58 = 1,365. `src/core/verify_coverage.tsv` holds the 67 names once the generators have
+  run. `coverage_sabotage.tsv` holds 2,511 arms; 8 of them reach no verify test (OPEN_WORK C.1). References are owed; no arm
+  and no test has been run.
+- THE 92 ARMS, each with the public names whose verify test must fail under it (the tests: column 5 of the arm's row in
+  `coverage_sabotage.tsv`). The TSV's older rows keep their counts, which do not include these arms.
+
+| arm | public names |
+| --- | --- |
+| c-seed-none-model-entropy | LSTMRegressor, CNNClassifier, MLPClassifier, Conv2d, Conv1d, BasicBlock, Dropout2d, GCNConv, SAGEConv, MoEBlock, Embedding, nn.init.uniform_, nn.init.sparse_, nn.init.kaiming_uniform_ |
+| w705-cd-options-not-loaded | Lasso |
+| w705-csgraph-laplacian-csr-order | sparse.csgraph.laplacian |
+| w705-ets-stored-stride | ETS |
+| w705-kalman-update-first-step | KalmanFilter |
+| w705-kmeans-refit-next-seed | KMeans |
+| w705-ransac-infinite-stop | RANSACRegressor |
+| w705-ridge-cv-one-alpha-unscored | RidgeCV, RidgeClassifierCV |
+| w705-ridge-cv-results-alpha | RidgeCV, RidgeClassifierCV |
+| w705b-cd-selection-ignored | Lasso, LassoCV |
+| w705b-dist-entropy | stats.{norm, t, chi2, f, beta, gamma}.entropy |
+| w705b-dist-expect-partial | stats.{norm, t, chi2, f, beta, gamma}.expect |
+| w705b-dist-moment-step | stats.{norm, t, chi2, f, beta, gamma}.moment, stats.{chi2, f, beta, gamma}.mean |
+| w705b-dist-quantile-words | stats.{norm, t, chi2, f, beta, gamma}.{median, support, interval} |
+| w705b-dist-rvs-words | stats.{norm, t, chi2, f, beta, gamma}.rvs |
+| w705b-dist-spread | stats.{norm, t}.mean, stats.{norm, t, chi2, f, beta, gamma}.{var, std, stats} |
+| w705b-ets-damped-power | ETS |
+| w705b-ets-tail-season | ETS |
+| w705b-matmul-stack-a-fixed | linalg.matmul |
+| w705b-ntt-inverse-root | signal.convolve |
+| w705b-ntt-sign-dropped | signal.convolve |
+| w706-gb-min-decrease-ignored | GradientBoostingRegressor |
+| w706-gpc-warm-start-device | GaussianProcessClassifier |
+| w706-gpc-warm-start-host | GaussianProcessClassifier |
+| w706-lars-jitter | Lars |
+| w706-logcv-average-dropped | LogisticRegressionCV |
+| w706-quantile-maxiter-ignored | QuantileRegressor |
+| w707-et-mono-check | ExtraTreesRegressor |
+| w707-gb-bag-bound | GradientBoostingRegressor |
+| w707-gb-ccp-ignored | GradientBoostingRegressor, GradientBoostingClassifier |
+| w707-warm-start-from-scratch | GradientBoostingRegressor, GradientBoostingClassifier, HistGradientBoostingRegressor, HistGradientBoostingClassifier |
+| w707a-class-interaction-dropped | HistGradientBoostingClassifier |
+| w707a-class-min-leaf-dropped | GradientBoostingClassifier |
+| w707a-forest-oob-draws | RandomForestRegressor, RandomForestClassifier, ExtraTreesRegressor |
+| w707a-gb-leaf-fraction-total | GradientBoostingRegressor |
+| w707a-hgb-class-shrink | HistGradientBoostingClassifier |
+| w707a-iforest-tree-start | IsolationForest |
+| w707a-kept-class-columns | GradientBoostingClassifier |
+| w707a-mono-value-unclipped | DecisionTreeRegressor |
+| w707a-oob-in-bag-scored | RandomForestRegressor, ExtraTreesRegressor |
+| w707a-path-step-zero | DecisionTreeRegressor, DecisionTreeClassifier |
+| w707a-permutation-dropped | inspection.permutation_importance |
+| w707a-poisson-log-dropped | DecisionTreeRegressor |
+| w707a-recursion-even-shares | inspection.partial_dependence (over a DecisionTreeRegressor, a RandomForestRegressor and the four gradient boosting estimators) |
+| w707a-recursion-trees-summed | inspection.partial_dependence (RandomForestRegressor) |
+| w707a-shared-leaf-weights-even | inspection.partial_dependence (GradientBoostingClassifier) |
+| w707b-class-starts-zero | GradientBoostingClassifier, HistGradientBoostingClassifier |
+| w707b-oob-last-class-dropped | GradientBoostingClassifier |
+| w707b-poisson-start-zero | HistGradientBoostingRegressor |
+| w707b-root-rows-unchecked | GradientBoostingClassifier |
+| w707b-undrawn-rows-counted | GradientBoostingRegressor, GradientBoosting |
+| w707c-draws-by-weight | GradientBoosting |
+| w708-gpc-gradient-mode-held | GaussianProcessClassifier |
+| w708-gpc-theta-ignored | GaussianProcessClassifier |
+| w708-gpr-prior-one-target | GaussianProcessRegressor |
+| w708-logcv-new-layout-order | LogisticRegressionCV |
+| w708-ridge-cv-targets-one-line | RidgeCV |
+| w708-ridge-cv-targets-swapped | RidgeCV |
+| w708-ridge-positive-clipped | Ridge, RidgeClassifier |
+| w708a-clone-kernel-kept | GaussianProcessRegressor, GaussianProcessClassifier |
+| w708a-gpc-modes-cold | GaussianProcessClassifier |
+| w708a-gpr-targets-one-scale | GaussianProcessRegressor |
+| w708a-ridge-cv-scoring-ignored | RidgeCV, RidgeClassifierCV |
+| w708a-ridge-positive-ignored | Ridge |
+| w708b-compound-kernels-reversed | CompoundKernel |
+| w708b-one-column-y-as-vector | RidgeCV, Ridge |
+| w708b-weighted-hits-all | RidgeClassifierCV |
+| w708c-first-class-decision-kept | RidgeClassifierCV |
+| w708c-intercept-zero-per-target | Ridge, RidgeClassifier, RidgeClassifierCV |
+| w708c-label-one-unset | RidgeClassifierCV, Pipeline, MultiOutputClassifier |
+| w708c-loo-first-alpha | RidgeClassifierCV, RidgeCV |
+| w708c-scorer-codes-unmapped | RidgeClassifierCV |
+| w708c-two-class-loo-constant | RidgeClassifierCV |
+| w709-dbscan-rows-unmoved | DBSCAN |
+| w709-lobpcg-first-pass | SpectralEmbedding, SpectralClustering |
+| w709-metric-params-power | NearestNeighbors |
+| w709-metric-space-factor | NearestNeighbors, RadiusNeighborsRegressor, RadiusNeighborsClassifier |
+| w709-metric-space-matrix | KNeighborsRegressor, KNeighborsClassifier |
+| w709-spectral-signs | SpectralEmbedding, SpectralClustering |
+| w709a-dbscan-power | DBSCAN |
+| w710-gbdt-seed-none-entropy | GradientBoostingRegressor |
+| w710-random-state-none-entropy | KMeans, MiniBatchKMeans, RandomForestClassifier, ExtraTreesRegressor, IsolationForest, SGDClassifier, GaussianRandomProjection, FastICA, RBFSampler, Nystroem, CategoricalHMM |
+| w710-rsf-seed-none-entropy | RandomSurvivalForest |
+| w710-seed-none-sampler-entropy | KernelDensity, GaussianMixture, BayesianGaussianMixture, RandomStream, Sobol, Halton, stats.bootstrap, stats.norm.rvs, stats.permutation_test, inspection.permutation_importance |
+| w710-seed-none-search-entropy | RandomizedSearchCV |
+| w710a-default-stream-stands-still | nn.init.uniform_, nn.init.sparse_, nn.init.kaiming_uniform_, Conv2d, Conv1d, BasicBlock, Dropout2d, GCNConv, SAGEConv, MoEBlock, Embedding |
+| w711-codes-base-ignored | SingleCellData |
+| w711-codes-out-base-ignored | SingleCellData |
+| w711-transpose-ignored | SingleCellData |
+| w712-described-names-shift | VotingRegressor |
+| w714-session-draws-stand-still | Session |
+| w714a-load-state-forgets-draws | Session |
