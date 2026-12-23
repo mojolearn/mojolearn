@@ -1,0 +1,12 @@
+diff --git a/training/cross_vendor_member.mojo b/training/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
+@@ -988,7 +988,7 @@
+             raise saved_damaged(owner, "its batches are not of its dimensions")
+         var dims = List[Int](capacity=4)
+         for i in range(4):  # small-loop(the four dimensions)
+-            dims.append(Int(slot[].ints[i]))
++            dims.append(Int(slot[].ints[min(i, 2)]))  # SABOTAGE faults-w776-feed-width-lost (both columns)
+         _feed_over(slot, dims)
+         return
+     if kind != CROSS_KIND_COORDINATOR:

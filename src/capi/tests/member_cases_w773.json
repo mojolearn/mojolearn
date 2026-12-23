@@ -253,7 +253,7 @@
      {"get_param": "lr", "on": "$q2", "expect": [{"of": "number", "values": [0.25]}]}
    ]},
   {"name": "w773_restored_decode_state_owner",
-   "fixture": "CausalLMState(1, 4, owner=CausalLM(ModelPlan(n_layers=2))) through a state blob: the restored state's owner is a live CausalLM whose plan is a live ModelPlan with n_layers 2 (a blob holds the settings alone: neither the layers of the state nor the weights of the model, which their own arrays give)",
+   "fixture": "CausalLMState(1, 4, owner=CausalLM(ModelPlan(n_layers=2))) through a state blob: the restored state's owner is a live CausalLM whose plan is a live ModelPlan with n_layers 2 (neither was given weights, so the blob holds their settings; one with weights comes back with them: case w776_causal_lm_and_its_state_go_on)",
    "calls": [
      {"make": {"estimator": "ModelPlan", "construct": [{"param": "kind", "kind": "str", "value": "transformer"}, {"param": "n_layers", "kind": "int", "value": 2}, {"param": "embed_name", "kind": "str", "value": "e"}, {"param": "layer_map", "kind": "str", "value": "[[\"w\", \"l.{i}.w\", null]]"}]}, "as": "$n"},
      {"make": {"estimator": "CausalLM", "construct": [{"param": "plan", "ref": "$n"}]}, "as": "$m"},
@@ -265,7 +265,7 @@
      {"get_param": "n_layers", "on": "$n2", "expect": [{"of": "integer", "values": [2]}]}
    ]},
   {"name": "w773_restored_worker_parts",
-   "fixture": "a cross-vendor Worker over BatchFeed(start_step=5) and the light LanguageModelTrainer of the case p1c2_worker_part, through a state blob: the restored worker's feed is a live BatchFeed with start_step 5 and its trainer a live LanguageModelTrainer with logical_shards 1 (the blob holds the settings alone: the feed's batches are given by its fit)",
+   "fixture": "a cross-vendor Worker over BatchFeed(start_step=5) and the light LanguageModelTrainer of the case p1c2_worker_part, through a state blob: the restored worker's feed is a live BatchFeed with start_step 5 and its trainer a live LanguageModelTrainer with logical_shards 1 (this feed was never fitted; a fitted one comes back with its batches: case w776_batch_feed_keeps_its_batches)",
    "calls": [
      {"make": {"estimator": "BatchFeed", "construct": [{"param": "start_step", "kind": "int", "value": 5}]}, "as": "$feed"},
      {"make": {"estimator": "LanguageModelConfig", "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4}, {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2}, {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}]}, "as": "$cfg"},

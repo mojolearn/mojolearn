@@ -17,7 +17,8 @@ word 0xe169c58d6627e8d5 times 2**31, its high 64 bits, i.e. 0xe169c58d >> 1 = 18
                                    by one a call
   test_integer_and_none_unchanged  random_state=42: the same split every call; None: a new one
   test_fits_draw_one_seed          KMeans(init='random') fitted twice: the seeds of the twin's integers, one each
-  test_clone_shares_the_stream     a clone goes on with the sequence of its original; a saved state holds the integer
+  test_clone_shares_the_stream     a clone goes on with the sequence of its original; a loaded one with a stream of
+                                   its own from the saved position
   test_search_order_and_workers    GridSearchCV with a stream in its cv and one in its estimator (3 candidates, 3 folds):
                                    one seed for the folds, then one per fit candidate-major and the refit's (10); each
                                    unit's score is the fold's score of the tree given its twin integer; the same at 1
@@ -291,9 +292,11 @@ def test_clone_shares_the_stream() raises:
         require(same_values(_split(copy), _split_of(second)), "the clone does not go on with the sequence")
         restored = pb_state_load(pb_state_save(copy))
         var held = pb_param(restored, String("random_state"))
-        require(held.kind == SCHEMA_VALUE_INT and Int(held.integer) == second,
-                "a saved state does not hold the seed last drawn")
-        require(_counter(rng) == 2, "save or load drew from the stream")
+        require(held.kind == SCHEMA_VALUE_ESTIMATOR and Int(held.integer) != rng,
+                "a loaded state does not hold a stream of its own")
+        require(same_values(_split(restored), _split_of(_next_seed(twin))),
+                "the loaded splitter does not go on where the saved one was")
+        require(_counter(rng) == 2, "save, load or the loaded splitter drew from the caller's stream")
     finally:
         if restored != 0:
             pb_free(restored)

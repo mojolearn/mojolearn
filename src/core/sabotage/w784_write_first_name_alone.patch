@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -405,7 +405,7 @@
+                 if cut < 0:
+                     break
+                 var below = _own_for_write(at, String(rest[byte=0:cut]))
+-                if below <= 0:
++                if below != 0:  # SABOTAGE faults-w784-write-first-name-alone: the path below it stays shared (both columns)
+                     break
+                 at = member_state_find_held(below)
+                 var tail = String(rest[byte=cut + 2:])

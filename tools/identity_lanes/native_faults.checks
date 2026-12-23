@@ -2578,3 +2578,102 @@ checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unch
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711a_table_matrix_reversed.patch
 # w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch
+# ---- lane w776 (2026-12-23): what an explainer frees, the state blob's checksum
+# faults-w776-explainer-copy-kept: xtrees/explain_member.mojo _free lets the explainer's fitted copy of its model go by its
+# table slot alone: the copy's and its nested estimators' plan store entries stay (both columns).
+# test_explainer_frees_what_its_model_copy_owns FAILS
+checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w776_explainer_copy_kept.patch
+# faults-w776-blob-checksum-unread: core/member_meta_archive.mojo meta_state_load reads the checksum's word and compares it
+# with nothing (both columns): a damaged blob loads. test_settings_blob_round_trips_unfitted and
+# test_damaged_blobs_answer_or_refuse FAIL; member case w727_damaged_state_blob_refused too
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_blob_checksum_unread.patch
+# faults-w776-saved-settings-alone: core/member_meta_archive.mojo _member_holds says a state no fit made holds nothing beside
+# its settings, as the blob did before (both columns). test_saved_session_decodes_the_next_token,
+# test_saved_optimizer_keeps_its_groups_and_moments and test_saved_feed_keeps_its_batches FAIL; the member cases w776_*
+# (causal language models, byte language model trainers, Workers, GradScalers too) FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_saved_settings_alone.patch
+# faults-w776-held-state-stale: mamba/nn_block_member.mojo _export_saved writes a decode state an open session holds from the
+# state's own arrays, which are behind the session (both columns). test_saved_session_decodes_the_next_token FAILS (-1002);
+# member cases w776_transformer_session_decodes_on and w776_mamba1_session_decodes_on too
+checks/native_tests/core_state_check.mojo	mamba/sabotage/w776_held_state_stale.patch
+# faults-w776-first-moment-dropped: training/optim_member.mojo _torch_put_group leaves a loaded group's first moments at zero
+# (both columns). test_saved_optimizer_keeps_its_groups_and_moments FAILS; member case w776_sgd_groups_keep_their_momentum too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_first_moment_dropped.patch
+# faults-w776-feed-width-lost: training/cross_vendor_member.mojo _import_saved gives a loaded BatchFeed the width of its batch
+# (both columns). test_saved_feed_keeps_its_batches FAILS; member case w776_batch_feed_keeps_its_batches too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_feed_width_lost.patch
+# faults-w776-causal-tensor-zeroed: transformer/causal_member.mojo _import_saved loads each tensor of a CausalLM as zeros (both
+# columns). test_saved_causal_lm_keeps_its_tensors FAILS; member case w776_causal_lm_and_its_state_go_on too
+checks/native_tests/core_state_check.mojo	transformer/sabotage/w776_causal_tensor_zeroed.patch
+# faults-w776-trainer-moments-lost: training/byte_lm_member.mojo _import_saved gives a loaded LanguageModelTrainer its second
+# moments for its first (both columns). test_saved_trainer_keeps_its_moments FAILS; member case
+# w776_language_model_trainer_and_worker_go_on too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_trainer_moments_lost.patch
+# faults-w776-scaler-count-lost: training/optim_member.mojo _import_saved loads a GradScaler with its growth count at 0 (both
+# columns). test_saved_scaler_keeps_its_scale_and_count FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_scaler_count_lost.patch
+# faults-w776-worker-parameters-zeroed: training/cross_vendor_trainer_member.mojo cross_worker_import_saved loads the trainer a
+# Worker owns with parameters of zero (both columns). test_saved_worker_keeps_its_own_trainer FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_worker_parameters_zeroed.patch
+# faults-w776-coordinator-events-uncounted: training/cross_vendor_member.mojo _import_saved loads a Coordinator's events and
+# counts none (both columns). test_saved_coordinator_keeps_its_events FAILS (events exist only after a run with a worker on
+# the network, which no member case has, so the check gives them as parts)
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_coordinator_events_uncounted.patch
+# faults-w776-stream-restarts: randstreams/stream_member.mojo _import_saved puts a loaded RandomStream at its first call (both
+# columns). test_saved_stream_keeps_its_place FAILS; member case w776_random_stream_goes_on too
+checks/native_tests/core_state_check.mojo	randstreams/sabotage/w776_stream_restarts.patch
+# faults-w776-layer-blocks-dropped: x_cnn/nn_cnn_layer_member.mojo _import_saved takes no block (both columns): a loaded Conv2d
+# has the weights of its own draw. test_saved_conv_keeps_its_weights FAILS; member case w776_conv_keeps_its_weights too
+checks/native_tests/core_state_check.mojo	x_cnn/sabotage/w776_layer_blocks_dropped.patch
+# faults-w776-shared-written-twice: core/member_meta_archive.mojo place_of never finds a state written before (both columns): one
+# kernel two values name loads as two. test_one_kernel_named_twice_loads_as_one FAILS; member case
+# w776_shared_kernel_stays_shared too
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_written_twice.patch
+# faults-w776-shared-write-alone: core/member_state_ops.mojo member_state_shared_written sends nothing (both columns): the other
+# holder of a shared kernel is fitted with the old length scale. test_a_shared_kernel_is_written_for_both_holders FAILS;
+# member case w776_shared_kernel_stays_shared too (0.3709330)
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_write_alone.patch
+# ---- lane w784 (2026-12-23): the audit of lane w776
+# faults-w784-write-first-name-alone: core/member_state_ops.mojo member_state_own_written looks at a nested key's first name
+# alone (both columns): a__kernel__length_scale writes the kernel a clone shares. test_a_write_two_levels_down_leaves_a_clone
+# FAILS; member case w784_a_write_two_levels_down_leaves_a_clone too (2, not 1)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_write_first_name_alone.patch
+# faults-w784-clone-shares-above: core/member_state_ops.mojo _names_shared looks at the one state (both columns): a clone shares
+# the Sum above a shared kernel, and the write makes two kernels of one. test_a_clone_leaves_the_shared_kernel_whole FAILS;
+# member case w784_a_clone_leaves_the_shared_kernel_whole too (0.7418659)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_clone_shares_above.patch
+# faults-w784-second-operand-stale: core/member_state_ops.mojo member_state_shared_written skips a state on the path that names
+# the written one twice (both columns): Sum's k2 keeps the old length scale in the words a fit reads.
+# test_a_clone_leaves_the_shared_kernel_whole FAILS; member case w784_a_clone_leaves_the_shared_kernel_whole too (0.7418659)
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_second_operand_stale.patch
+# faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
+# (both columns). test_a_fitted_copy_owns_its_kernel FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch
+# faults-w784-settings-taken-for-the-whole: core/member_state_ops.mojo _copy_alone copies a layer by its settings, without its
+# weights (both columns). test_a_state_no_fit_made_is_not_copied_by_its_settings FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_settings_taken_for_the_whole.patch
+# faults-w784-waiting-stream-twice: core/member_meta_archive.mojo meta_state_bytes writes the stream of a waiting replacement
+# again (both columns): the loaded estimator has two. test_a_waiting_state_keeps_one_stream FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_waiting_stream_twice.patch
+# faults-w784-model-file-seed-alone: core/member_meta_archive.mojo _seed_streams writes no stream (both columns): the model file
+# holds the last fit's integer. test_a_model_file_keeps_its_stream FAILS; member case w784_model_file_keeps_its_stream too
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_model_file_seed_alone.patch
+# faults-w784-waiting-settings-dropped: core/member_meta_archive.mojo _save_template saves a nested state without the set_params
+# that waits for its next fit (both columns). test_a_nested_state_is_saved_as_it_waits FAILS
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_waiting_settings_dropped.patch
+# faults-w784-held-waiting-dropped: core/member_meta_archive.mojo _save_template saves a prefit estimator with its fit and
+# without the set_params that waits on it (both columns). test_a_prefit_estimator_is_saved_with_what_waits FAILS; member case
+# w784_a_prefit_estimator_is_saved_with_what_waits too ('linear', not 'rbf')
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_held_waiting_dropped.patch
+# faults-w784-parts-unordered: core/member_meta_archive.mojo _load_member takes the saved parts under any names (both columns).
+# test_saved_scaler_keeps_its_scale_and_count and every other test that calls _damage_is_refused FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_parts_unordered.patch
+# faults-w784-coordinator-texts-uncounted: training/cross_vendor_member.mojo _import_saved does not count the states of its
+# events (both columns). test_saved_coordinator_keeps_its_events FAILS; member case w784_coordinator_events_go_on too
+checks/native_tests/core_state_check.mojo	training/sabotage/w784_coordinator_texts_uncounted.patch
+# faults-w784-block-weight-any-type: mamba/nn_block_member.mojo _import takes a weight of any element type (both columns).
+# test_a_block_weight_of_another_type_is_refused FAILS
+checks/native_tests/core_state_check.mojo	mamba/sabotage/w784_block_weight_any_type.patch
+# faults-w784-part-past-the-end: x_cnn/nn_cnn_layer_member.mojo _export_saved answers a part the layer does not have (both
+# columns). test_a_part_a_state_does_not_have_is_refused FAILS
+checks/native_tests/core_state_check.mojo	x_cnn/sabotage/w784_part_past_the_end.patch

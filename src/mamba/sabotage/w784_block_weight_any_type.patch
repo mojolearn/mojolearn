@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -3046,7 +3046,7 @@
+             slot[].grads.append(List[Float32]())
+         # lane w784: read as the element type it says it has, dense on the host (a file's block of bytes was read as four
+         # times as many: past its end)
+-        slot[].grads[k] = walk_take_f32(call[].x, nn_block_kind_name(slot[].kind), "weights")
++        slot[].grads[k] = List[Float32](length=call[].x.rows * call[].x.cols, fill=0.0)  # SABOTAGE faults-w784-block-weight-any-type (both columns)
+     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
+         # the imported tensors validated and taken as load_state_dict takes them (one more copy, once per import)
+         var given = List[MemberMatrix](capacity=count)

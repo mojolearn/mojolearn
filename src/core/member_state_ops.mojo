@@ -44,6 +44,7 @@ from core.member_meta_archive import meta_lend_grid  # lane w60-live-state: `_re
 # lane w60a-live-state: the one renew test, and the nested states a load kept held by the state minted from it
 from core.member_meta_archive import meta_renews_callers, meta_children_orphaned, meta_children_adopt
 from core.member_meta_archive import meta_children_free, meta_foreign_named
+from core.member_meta_archive import _saves_whole  # lane w784: the states whose settings are not the whole of them
 from core.member_state_drop import member_state_drop, member_state_let_go
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
@@ -126,6 +127,7 @@ from core.member_state_table import member_state_keep_owned
 # lane wire6: a conformal class / explainer holds the caller's nested estimators
 from core.member_state_table import member_state_hold_set
 from core.member_host_params import member_host_caller_handles
+from core.member_host_params import member_host_estimator_value  # lane w776: `_output_values`
 # lane w50-core: a search over a META base owns copies of the base's nested estimators (`_meta_nested_copies`)
 from core.member_state_table import member_state_mark_owned, member_state_owns, member_state_find_held
 from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: moved to a leaf (was core/member_meta_archive.mojo)
@@ -160,6 +162,8 @@ from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held
 from core.member_state_table import member_state_streams_seen
 from core.member_host_params import _set_plain
+from core.member_host_params import member_host_send_again  # lane w776: the holders of a state several loaded ones name
+from core.member_state_table import member_state_holders_of
 from core.member_schema import schema_cond_holds
 from core.member_schema_types import SCHEMA_FITTED_CLONE, SCHEMA_CV
 from core.member_families import MEMBER_FAMILY_SPLIT
@@ -271,6 +275,17 @@ def member_state_publish_late(family: Int) raises:
         seam_explain_publish_late()
 
 
+def member_state_publish_loads() raises:
+    """Every late-bound entry published before a file or a state blob is loaded (lane w776): the class a file holds is known
+    only once it is read, and a process that restores a conformal class, an explainer or a LanguageModelTrainer made with
+    devices before it made one by name found no entry ("is made through the C library's construction"). A split build
+    publishes them as it loads each unit: nothing here. Four locked scans of the few late entries, once per load."""
+    member_state_publish_late(MEMBER_FAMILY_NN_SCVI)
+    member_state_publish_late(MEMBER_FAMILY_CONFORMAL)
+    member_state_publish_late(MEMBER_FAMILY_LM_BYTE)
+    member_state_publish_late(MEMBER_FAMILY_EXPLAIN)
+
+
 def _renews_callers(entry: MemberStatePtr) -> Bool:
     """Whether the ENSEMBLE state at `entry` admits its nested search again from that search's own state at its fits,
     so it HOLDS its caller's estimators (`member_state_hold_callers`): an RFE, a carrier or an IterativeImputer over a
@@ -373,38 +388,118 @@ def _hold_exactly(entry: MemberStatePtr, want: List[Int]):
 
 
 def member_state_own_written(entry: MemberStatePtr, keys: List[String]):
-    """COPY ON WRITE of a nested state a clone shares (lane w773; `_hold_shared`): before set_params(name__key=...) of the
-    state at `entry`, each nested state such a key names that this state owns together with another holder is replaced
-    by a copy of its own, whole (its nested states copied too), in its values and in those of a waiting replacement; the
-    other holder keeps the shared one. So the write reaches this state alone, as scikit-learn's clone never shares.
+    """COPY ON WRITE of a nested state a clone shares (lane w773; `_hold_shared`): before set_params(a__b__key=...) of the
+    state at `entry`, the key's path is walked from this state down, and at every depth a nested state its holder on the
+    path owns together with another holder is replaced by a copy of its own (`_own_for_write`; lane w784: only the first
+    name was, so a write two levels down reached the clone that shares the second); the other holder keeps the shared
+    one. So the write reaches this state alone, as scikit-learn's clone never shares. A state several loaded states name
+    is one object for all of them and is not copied here: no clone shares one, or a state above one (`_hold_shared`).
     Once per such write: the copy has one holder. A set_params with no `__` key pays one scan of its keys; a read pays
-    nothing. A state that cannot be copied is left shared. Never raises."""
+    nothing. Never raises."""
     for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
-        var cut = keys[k].find("__")
-        if cut < 0:
-            continue
-        var head = String(keys[k][byte=0:cut])
         try:
-            var newest = entry
-            if entry[].record.pending != 0:
-                newest = member_state_find(entry[].record.pending)
-            var h = _named_state(newest, head)
-            if h <= 0 or not member_state_owns(entry, h) or member_state_find(h)[].holders < 2:
-                continue
-            var copy = _written_copy(h)
-            if copy <= 0:
-                continue
-            var want = entry[].held.copy()
-            for j in range(len(want)):  # small-loop(the states this one holds: a few)
-                if want[j] == h:
-                    want[j] = copy
-            member_state_hold_set(entry, want)
-            member_state_mark_owned(copy)
-            _values_rename(entry[].record.values, h, copy)
-            if entry[].record.pending != 0:
-                _values_rename(newest[].record.values, h, copy)
+            var rest = keys[k].copy()
+            var at = entry
+            while True:  # small-loop(the depth of one key)
+                var cut = rest.find("__")
+                if cut < 0:
+                    break
+                var below = _own_for_write(at, String(rest[byte=0:cut]))
+                if below <= 0:
+                    break
+                at = member_state_find_held(below)
+                var tail = String(rest[byte=cut + 2:])
+                rest = tail^
         except:
-            pass
+            pass  # (a nested state that is gone: the set refuses it in its words)
+
+
+def _own_for_write(entry: MemberStatePtr, head: String) raises -> Int:
+    """The nested state `head` names among the newest values of the state at `entry`, for a write through it: the state
+    itself, or, when a clone shares it, the copy that took its place in the values (a waiting replacement's too) and the
+    holds of `entry`. 0: none. A state that cannot be copied is left shared. Once per name of a nested key."""
+    var newest = entry
+    if entry[].record.pending != 0:
+        newest = member_state_find(entry[].record.pending)
+    var h = _named_state(newest, head)
+    if h <= 0 or not member_state_owns(entry, h):
+        return h
+    var held = member_state_find(h)
+    if held[].holders < 2 or held[].shared:
+        return h  # (its alone, or one object of the saved states, lane w776: the write is every holder's)
+    var copy = _written_copy(h)
+    if copy <= 0:
+        return h
+    var want = entry[].held.copy()
+    for j in range(len(want)):  # small-loop(the states this one holds: a few)
+        if want[j] == h:
+            want[j] = copy
+    member_state_hold_set(entry, want)
+    member_state_mark_owned(copy)
+    _values_rename(entry[].record.values, h, copy)
+    if entry[].record.pending != 0:
+        _values_rename(newest[].record.values, h, copy)
+    return copy
+
+
+def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raises:
+    """After set_params(name__key=...) of the state at `entry` changed a nested state that other loaded states name too
+    (lane w776; core/member_meta_archive.mojo ONE OBJECT NAMED TWICE): each of them, and each state above it, takes the
+    parameter that names it again, as the states on the key's own path did (core/member_host_params.mojo `_set_nested`),
+    so its next fit and its nested reads see the new value; the state at `entry` last. A scan of the keys and of their
+    few nested states for every other set_params; the table's scan (`member_state_holders_of`) only for a shared one."""
+    var path = List[Int]()
+    var changed = List[Int]()
+    for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
+        var rest = keys[k].copy()
+        var at = entry
+        while True:  # small-loop(the depth of one key)
+            var cut = rest.find("__")
+            if cut < 0:
+                break
+            var newest = at
+            if at[].record.pending != 0:
+                newest = member_state_find(at[].record.pending)
+            var h = _named_state(newest, String(rest[byte=0:cut]))
+            if h <= 0:
+                break
+            at = member_state_find_held(h)
+            path.append(h)
+            if at[].shared:
+                changed.append(h)
+            var tail = String(rest[byte=cut + 2:])
+            rest = tail^
+    if len(changed) == 0:
+        return
+    var top = entry[].handle
+    var first = len(changed)
+    var last = List[Int]()
+    var i = 0
+    while i < len(changed):  # small-loop(the states above one shared state; a nested state never holds its holder)
+        var child = changed[i]
+        i += 1
+        var holders = member_state_holders_of(child)
+        for j in range(len(holders)):  # small-loop(the holders of one state: a few)
+            var above = member_state_find_held(holders[j])
+            if i <= first and (holders[j] == top or _has(path, holders[j])) and _times_named(above, child) < 2:
+                continue  # (on the key's own path: sent already)
+            # lane w784: a state on the path that names the shared one twice (Sum(k1=K, k2=K)) was sent the one parameter
+            # the key names; the other kept the old words
+            if holders[j] == top:
+                if not _has(last, child):
+                    last.append(child)
+                continue
+            member_host_send_again(above[].plan, above[].state, above[].record, child)
+            changed.append(holders[j])
+    for j in range(len(last)):  # small-loop(the parameters of the state itself: a few)
+        member_host_send_again(entry[].plan, entry[].state, entry[].record, last[j])
+
+
+def _has(handles: List[Int], handle: Int) -> Bool:
+    for k in range(len(handles)):  # small-loop(a few handles)
+        if handles[k] == handle:
+            return True
+    return False
 
 
 def _named_state(entry: MemberStatePtr, head: String) -> Int:
@@ -419,6 +514,41 @@ def _named_state(entry: MemberStatePtr, head: String) -> Int:
                 if v.keys[i] == head:
                     return Int(v.handles[i])
     return 0
+
+
+def _times_named(entry: MemberStatePtr, child: Int) raises -> Int:
+    """How many places of the newest values of the state at `entry` name nested state `child`. A scan of its few values,
+    once per holder of a written shared state."""
+    var newest = entry
+    if entry[].record.pending != 0:
+        newest = member_state_find(entry[].record.pending)
+    var named = member_host_caller_handles(newest[].record)
+    var times = 0
+    for k in range(len(named)):  # small-loop(the nested states one state names: a few)
+        if named[k] == child:
+            times += 1
+    return times
+
+
+def _names_shared(handle: Int) -> Bool:
+    """Whether nested state `handle`, or one below it at any depth, is one several loaded states name (lane w784). A walk
+    of its few nested states, once per nested state a clone takes over. Never raises."""
+    var work: List[Int] = [handle]
+    var i = 0
+    while i < len(work):  # small-loop(the nested states of one state, at every depth)
+        var h = work[i]
+        i += 1
+        try:
+            var at = member_state_find_held(h)
+            if at[].shared:
+                return True
+            var below = member_host_caller_handles(at[].record)
+            for k in range(len(below)):  # small-loop(the nested states one state names: a few)
+                if not _has(work, below[k]):
+                    work.append(below[k])
+        except:
+            pass  # (a state that is gone names nothing)
+    return False
 
 
 def _values_rename(mut values: List[SchemaValue], old: Int, new: Int):
@@ -437,12 +567,51 @@ def _values_rename(mut values: List[SchemaValue], old: Int, new: Int):
 
 
 def _written_copy(handle: Int) -> Int:
-    """A copy of nested state `handle` that shares nothing with it, minted: a fitted one with its fit (`_base_copy`), an
-    unfitted one by its settings through a state blob (core/member_meta_archive.mojo `meta_foreign_named`: its nested
-    states made anew, in the library that made it), its streams and its `lent_to` mark kept. 0 when it cannot be made.
-    Never raises. Once per `member_state_own_written` copy."""
+    """A copy of nested state `handle` that shares nothing with it, minted (`_copy_alone`), the nested states it owns copied
+    too at every depth. Lane w784: a fitted one's copy named its source's nested states and did not hold them, so a write
+    through the copy reached the source, and the source's free left the copy naming a freed state. 0 when it cannot be
+    made. Never raises. Once per `member_state_own_written` or clone's copy; an explicit work list, no recursion."""
+    var top = _copy_alone(handle)
+    if top <= 0:
+        return 0
+    var sources: List[Int] = [handle]
+    var copies: List[Int] = [top]
+    var i = 0
+    while i < len(copies):  # small-loop(the fitted nested states of one state, at every depth)
+        try:
+            var src = member_state_find(sources[i])
+            var dst = member_state_find(copies[i])
+            var want = List[Int]()
+            for k in range(len(dst[].record.values)):  # small-loop(the copy's named values)
+                _owned_named(src, dst[].record.values[k], want)
+            for k in range(len(want)):  # small-loop(the nested states it still shares with its source: a few)
+                var below = _copy_alone(want[k])
+                var one: List[Int] = [below if below > 0 else want[k]]
+                member_state_hold_more(dst, one)
+                if below <= 0:
+                    continue  # (one that cannot be copied stays shared, held by both)
+                member_state_mark_owned(below)
+                _values_rename(dst[].record.values, want[k], below)
+                sources.append(want[k])
+                copies.append(below)
+        except:
+            pass
+        i += 1
+    return top
+
+
+def _copy_alone(handle: Int) -> Int:
+    """`_written_copy` of the one state: a fitted one with its fit (`_base_copy`; its values name its source's nested
+    states), an unfitted one by its settings through a state blob (core/member_meta_archive.mojo `meta_foreign_named`: its
+    nested states made anew, in the library that made it), its streams and its `lent_to` mark kept. 0 when it cannot be
+    made; lane w784: and for a state no fit made that holds more than its settings (a neural block, a decode state, a
+    schedule: core/member_meta_archive.mojo `_saves_whole`), whose settings are not the whole of it: a clone goes on
+    naming the very state, as a clone of the state its caller made does (a loaded decode session's clone had a block
+    without its weights). Never raises."""
     try:
         var src = member_state_find(handle)
+        if _saves_whole(src[].plan.family):
+            return 0
         if src[].record.fitted:
             return _base_copy(handle)
         var copy = meta_foreign_named(src[].library, src[].record)
@@ -790,6 +959,27 @@ def _hold_shared(entry: MemberStatePtr, clone: Int):
         for k in range(len(at[].record.values)):  # small-loop(the clone's named values)
             _owned_named(entry, at[].record.values[k], want)
         member_state_hold_more(at, want)
+        for k in range(len(want)):  # small-loop(the nested states the clone took over: a few)
+            if not _names_shared(want[k]):
+                continue  # (copied by the first of the two that writes to it: `member_state_own_written`)
+            # lane w776: a write to a state several loaded states name reaches every holder, and a clone is none of them:
+            # it takes a copy of its own now, and is made again from it. Lane w784: one ABOVE such a state too: copied at
+            # the first write through the loaded holder, the copy's nested states were each made alone, so the one kernel
+            # its members named became two, or was no longer the one another loaded estimator names. Now the clone takes
+            # the copy (scikit-learn's clone copies each nested object by itself) and the loaded states keep theirs whole
+            var copy = _written_copy(want[k])
+            if copy <= 0:
+                continue
+            _values_rename(at[].record.values, want[k], copy)
+            var one: List[Int] = [copy]
+            member_state_hold_more(at, one)
+            member_state_mark_owned(copy)
+            member_host_send_again(at[].plan, at[].state, at[].record, copy)
+            var held = List[Int]()
+            for j in range(len(at[].held)):  # small-loop(the states the clone holds: a few)
+                if at[].held[j] != want[k]:
+                    held.append(at[].held[j])
+            member_state_hold_set(at, held)
     except:
         pass
 
@@ -1710,6 +1900,42 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
     return handle
 
 
+def _output_values(handle: Int, holds: List[Int], keys: List[String], values: List[SchemaValue]):
+    """The named values of a state a method answered that HOLDS others (lane w776): a decode session of
+    `block.decode_session(state)` has its block and its state, a CausalLMState of `model.allocate_state(batch_size,
+    max_tokens)` its owner and the two sizes, as the same objects made by their constructors have them. The class's "keep"
+    params take the held states in order (the schema's "holds" names the calling state first, as the constructors do), its
+    other params the method's values of their names. Its get_params answered the class's defaults, and its saved state had
+    nothing to be made from. Nothing for a class with no "keep" param. Once per such state output: one scan of its
+    params. Never raises."""
+    try:
+        var entry = member_state_find(handle)
+        if not entry[].record.named():
+            return
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var at = 0
+        var made_keys = List[String]()
+        var made_values = List[SchemaValue]()
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP and at < len(holds):
+                made_keys.append(e.params[j].name.copy())
+                made_values.append(member_host_estimator_value(holds[at]))
+                at += 1
+        if at == 0:
+            return
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP:
+                continue
+            for k in range(len(keys)):  # small-loop(the method's given values)
+                if keys[k] == e.params[j].name:
+                    made_keys.append(keys[k].copy())
+                    made_values.append(values[k].copy())
+        swap(entry[].record.keys, made_keys)
+        swap(entry[].record.values, made_values)
+    except:
+        pass
+
+
 def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMethod, call: MemberCall,
                          keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
                          mut kept: List[ResultArray]) raises -> List[Int]:
@@ -1772,6 +1998,8 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
             var new_plan = plan.copy()
             new_plan.kind = kind
             made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
+        if len(holds) > 0:
+            _output_values(made, holds, keys, values)
         minted.append(made)
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
         if dst != 0:

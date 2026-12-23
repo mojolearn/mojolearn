@@ -72,6 +72,11 @@ from training.native_primitive_dispatch import native_primitive_v1
 # layers (sequence/nn_layer_member.mojo `_ln_forward_tensor`)
 from max.gpu.host import DeviceBuffer
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a generator's place saved and restored
+from core.member_walk import walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
+)
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.device_scan import device_first_nonfinite
@@ -585,7 +590,24 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
                     + "method with mojolearn_member_call_named and read its RESULT")
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            # lane w776 (core/saved_parts.mojo): one part, the seed in use and the counter (int64), so a loaded Generator
+            # draws what the saved one would draw next
+            if (call[].flags & (MEMBER_SAVED_ASK | MEMBER_SAVED_RELEASE)) == 0:
+                slot[].words[0] = bitcast[DType.int64](slot[].seed)
+                slot[].words[3] = Int64(slot[].counter)
+                call[].dst = saved_row_i64(slot[].words)
+            call[].out_cols = 1
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        var words = walk_take_i64(call[].x, "Generator", "words")
+        if len(words) != 4 or saved_part(call[]) != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+            raise saved_damaged("Generator", "its words are " + String(len(words)))
+        gen_state_check(False, Int(words[3]))
+        slot[].seed = bitcast[DType.uint64](words[0])
+        slot[].counter = Int(words[3])
         return 0
     if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # lane leftovers-b: the device-tensor methods (session tensor ids; admit form)

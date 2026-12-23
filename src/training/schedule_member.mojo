@@ -88,8 +88,11 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans,
-    member_unsupported,
+    member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
 )
+# lane w776: a schedule's place handed to a save and taken back from it
+from core.member_walk import walk_row_f64, walk_take_f64
+from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_damaged
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT,
 )
@@ -105,7 +108,7 @@ from training.optimizer_schedule_plan import (
     optimizer_warmup_schedule, optimizer_cycle_schedule, optimizer_schedule_refusal,
 )
 from training.optim_rates import (
-    OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE,
+    OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, optim_rates_live, RATES_PER_GROUP,
 )
 from core.schedule_words import SCHEDULE_BASE_LRS_AT
 from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
@@ -1335,6 +1338,90 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = SCHED_BLOCK_COUNT
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+# One part, float64: [kind, last_epoch, step_count, best, bad epochs, cooldown, the group count G, the setting count S, the S
+# settings (`_setting_values`: a load_state_dict changes them), each group's base rate, its last rate, then its three words
+# in the optimizer now (`OptimRates.rates`), each held schedule's last_epoch]. The optimizer and a composition's schedules are states of their own, saved
+# beside it. THE OPTIMIZER'S RATES ARE PUT BACK: making a schedule writes its first epoch's rates into its optimizer (torch's
+# initial step), so without them the loaded optimizer would step at the rate of epoch 0.
+
+comptime _SAVED_FIRST = 8
+
+
+def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    if (call[].flags & (MEMBER_SAVED_ASK | MEMBER_SAVED_RELEASE)) != 0:
+        call[].out_cols = 1
+        return
+    var name = schedule_kind_name(slot[].kind)
+    if optim_rates_live(slot[].opt.handle):
+        optim_rates_read(slot[].opt, name)  # (the caller may have set a group's rate since the last step)
+    var groups = len(slot[].base_lrs)
+    if slot[].opt.groups != groups or len(slot[].last_lr) != groups:
+        raise Error("ValueError: mojolearn." + name + ": the optimizer has " + String(slot[].opt.groups) + " parameter "
+            + "groups and this schedule was made over " + String(groups) + ": it can neither step nor be saved")
+    var settings = _setting_values(slot)
+    var words: List[Float64] = [Float64(slot[].kind), Float64(slot[].last_epoch), Float64(slot[].step_count), slot[].best,
+                                Float64(slot[].bad), Float64(slot[].cool), Float64(groups), Float64(len(settings))]
+    words.extend(settings^)
+    words.extend(slot[].base_lrs.copy())
+    words.extend(slot[].last_lr.copy())
+    for k in range(groups * RATES_PER_GROUP):  # small-loop(the groups' rate words)
+        words.append(slot[].opt.rates[k])
+    for i in range(len(slot[].children)):  # small-loop(the held schedules)
+        words.append(Float64(_held(slot[].children[i], name)[].last_epoch))
+    swap(slot[].lrs, words)
+    call[].dst = walk_row_f64(slot[].lrs)
+    call[].out_cols = 1
+
+
+def _saved_whole_number(x: Float64) -> Bool:
+    """A count of a saved schedule: a whole number of -1 .. 2^53 (never a NaN)."""
+    return x >= -1.0 and x <= 9007199254740992.0 and Float64(Int(x)) == x
+
+
+def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_export_saved`'s part into the schedule the load made from its settings over the loaded optimizer."""
+    var name = schedule_kind_name(slot[].kind)
+    var w = walk_take_f64(call[].x, name, "words")
+    var groups = slot[].opt.groups
+    var settings = _setting_values(slot)
+    var S = len(settings)
+    if (saved_part(call[]) != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0
+            or len(w) != _SAVED_FIRST + S + groups * (2 + RATES_PER_GROUP) + len(slot[].children) or w[0] != Float64(slot[].kind)
+            or w[6] != Float64(groups) or w[7] != Float64(S) or not _saved_whole_number(w[1])
+            or not _saved_whole_number(w[2]) or not _saved_whole_number(w[4]) or not _saved_whole_number(w[5])):
+        raise saved_damaged(name, "its words are not of its " + String(groups) + " parameter groups")
+    var differs = False
+    for k in range(S):  # small-loop(the kind's settings)
+        differs = differs or settings[k] != w[_SAVED_FIRST + k]
+        settings[k] = w[_SAVED_FIRST + k]
+    if differs:
+        _take_settings(slot, settings, name)
+    slot[].last_epoch = Int(w[1])
+    slot[].step_count = Int(w[2])
+    slot[].best = w[3]
+    slot[].bad = Int(w[4])
+    slot[].cool = Int(w[5])
+    var at = _SAVED_FIRST + S
+    for turn in range(2):  # small-loop(the base rates, and again: `_specs` writes some kinds' own over them)
+        for g in range(groups):  # driver-loop: over parameter groups (once per load)
+            slot[].base_lrs[g] = w[at + g]
+        if turn == 0 and slot[].code != _CODE_COMPOSITION and slot[].kind != SCHED_KIND_PLATEAU:
+            _specs(slot, name)
+    slot[].last_lr = List[Float64](capacity=groups)
+    for g in range(groups):  # driver-loop: over parameter groups (once per load)
+        slot[].last_lr.append(w[at + groups + g])
+    for k in range(groups * RATES_PER_GROUP):  # small-loop(the groups' rate words)
+        slot[].opt.rates[k] = w[at + 2 * groups + k]
+    var place = at + groups * (2 + RATES_PER_GROUP)
+    for i in range(len(slot[].children)):  # small-loop(the held schedules: a composition's initial step moved them)
+        if not _saved_whole_number(w[place + i]):
+            raise saved_damaged(name, "a held schedule has no epoch")
+        _held(slot[].children[i], name)[].last_epoch = Int(w[place + i])
+    optim_rates_write(slot[].opt, slot[].cycle, name)
+
+
 def _schedule_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1351,7 +1438,13 @@ def _schedule_member(operation: Int, address: Int) raises -> Int:
                     + "method with mojolearn_member_call_named and read its RESULT")
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call)
         return 0
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(schedule_kind_name(slot[].kind), operation)

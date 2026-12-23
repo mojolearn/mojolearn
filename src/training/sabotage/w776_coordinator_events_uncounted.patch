@@ -1,0 +1,12 @@
+diff --git a/training/cross_vendor_member.mojo b/training/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
+@@ -1029,7 +1029,7 @@
+                  and len(rows.timing) == count * Int(slot[].ints[3]))
+     if not whole:
+         raise saved_damaged(owner, "its events are not of their count")
+-    rows.count = Int(slot[].ints[1])
++    rows.count = 0  # SABOTAGE faults-w776-coordinator-events-uncounted (both columns)
+     rows.shards = Int(slot[].ints[2])
+     rows.timing_count = Int(slot[].ints[3])
+     # the attribute only: `bound_port`, the word a peer polls, is the next run's

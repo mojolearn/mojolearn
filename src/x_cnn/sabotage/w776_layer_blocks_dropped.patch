@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1753,7 +1753,7 @@
+     if part > 0:
+         call[].block = Int(slot[].saved[1 + part])
+         call[].flags = MEMBER_BLOCK_BY_INDEX
+-        _import(slot, call)
++        pass  # SABOTAGE faults-w776-layer-blocks-dropped: a loaded layer keeps the weights of its own draw (both columns)
+         call[].block = asked
+     if last:
+         slot[].saved = List[Int64]()

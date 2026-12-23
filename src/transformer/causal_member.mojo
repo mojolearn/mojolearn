@@ -49,7 +49,7 @@ THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_
 ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
 checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
-SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV5`
+SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV6`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
 are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
@@ -129,6 +129,17 @@ from core.numeric_profile_table import np_canonical  # lane gaps-core: load refu
 from core.member_abi import MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
+# lane w776: a model and a decode state handed whole to a save and taken back from it
+from core.member_abi import MEMBER_IMPORT_DONE
+from core.member_walk import walk_row_f32, walk_take_f32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_row_u8,
+    saved_texts, saved_take_texts, saved_damaged, saved_part_refused,
+)
+from mamba.nn_block_member import (
+    nn_state_words, nn_state_from_words, nn_state_pieces_whole, NNB_STATE, NNB_STATE_WORDS,
+)
+from transformer.causal_lm_core import causal_state_array_names, causal_state_piece_shapes
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 from core.sha256 import Sha256, sha256_hex_text  # rt4r2-rest: `_content_sha256`
 from core.host_parallel import host_parallelize  # audit2-neural: a Checkpoint's shards hashed across the cores
@@ -294,6 +305,11 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     # rt4r2-rest (2026-12-08): a Checkpoint's / SafetensorsFile's `_content_sha256` (the 64 hex digits), made at its
     # first export and kept (`_content_sha256`); "" until then
     var content_sha: String
+    # lane w776 (the saved parts): a model's tensors gathered for one save, or taken from one until the last has come; with
+    # them the texts and the words of the parts before them
+    var saved: List[CausalNamed]
+    var saved_texts: List[String]
+    var saved_words: List[Int64]
 
     def __init__(out self):
         self.kind = -1
@@ -323,6 +339,9 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.parallel = False
         self.speed_notices = List[Int]()
         self.content_sha = String()
+        self.saved = List[CausalNamed]()
+        self.saved_texts = List[String]()
+        self.saved_words = List[Int64]()
 
 
 # THE STORE (lane dedup-core, 2026-12-10, the neural pilot of the one member state store): core/member_store.mojo, the
@@ -331,7 +350,8 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
 # freed its heap record after the unlock, which is now the store's rule). name and version change together (lane
 # concurrency, THE RULE); V4 rt4r2-rest: content_sha; V5 (lane dedup-core): the store became
 # MemberStoreTable[LmCausalSlot] (generation / live moved from the slot to the store's cell).
-comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV5", 5, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
+# V6 / 6 (lane w776): LmCausalSlot.saved, saved_texts, saved_words.
+comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV6", 6, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
@@ -964,6 +984,14 @@ def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: an LM_CAUSAL member takes its NEW words")
     var kind = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[0])
+    if (call[].flags & MEMBER_NEW_BLANK) != 0:
+        # lane w776: an empty model its saved parts fill (any other kind is made from its settings)
+        if kind != LM_CAUSAL_KIND_CAUSAL_LM:
+            raise Error("TypeError: " + lm_causal_kind_name(kind) + ": the saved state lacks what it is made from")
+        var blank = LmCausalSlot()
+        blank.kind = kind
+        call[].state = _mint(blank^)
+        return
     var named = _words(call)
     var v = LmCall(call)
     var slot = LmCausalSlot()
@@ -1525,7 +1553,7 @@ def _generating(model_id: Int) raises -> Bool:
         shared_slot_unlock(lock)
 
 
-def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
+def _load_state_dict(slot: _SlotPtr, v: LmCall, handle: Int) raises:
     """load_state_dict(state_dict) (`causal_model_load_state_dict_binding` :1265): the arrays in the plan's
     checkpoint_names() order (the C form of the dict, C54 positional), each copied once; the model built anew from
     them and swapped in whole (a refused load leaves the model unchanged); the first load of a CausalLM made by name
@@ -1611,6 +1639,9 @@ def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
         old.unsafe_deinit_pointee()
         old.unsafe_write(m^)
     else:
+        # lane w776: its store handle, as `_new` gives a loaded model's. Every model built here had the owner word 0, so a
+        # decode state of one was taken by another, and one model's stream kept every other from loading weights
+        m.model_id = handle
         if slot[].parallel:
             _parallel_place(m, slot[].layer_devices)  # CausalLM(plan, weights, devices=...) (lane w540-p4)
         _speed_notices(slot[], m.profile)  # lane old-python-core r2 F9: CausalLM(plan, weights)'s construction
@@ -1687,7 +1718,7 @@ def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count:
 def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var v = LmCall(call)
     if query == LM_M_LOAD_STATE_DICT:
-        _load_state_dict(slot, v)
+        _load_state_dict(slot, v, call[].state)
         return
     var m = _model_of(slot)
     if query == LM_M_FORWARD or query == LM_M_STEP:
@@ -2505,6 +2536,265 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = LM_BLOCK_COUNT
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a CausalLM       part 0 texts [the plan's JSON, weight_format, the profile, each tensor's checkpoint name, each
+#                    unused checkpoint name]; part 1 int64 [positions limited, max_positions, the profile's parts mask,
+#                    the tensor count, the unused count, placed on devices, the device count, the devices, then each
+#                    tensor's rank and dims]; then state_dict's tensors. The weights are the words the model computes with
+#                    (a packed format's already unpacked), so the load builds from them as float32: the same words
+#   a CausalLMState  part 0 int64 [batch, capacity, positions, usable, profiles published, the layer count, each layer's
+#                    words (mamba/nn_block_member.mojo `nn_state_words`)]; part 1 texts, each layer's profile; then each
+#                    layer's arrays, layer by layer. Its model is the state its `owner` names, saved whole beside it
+# The other kinds hold what their settings make (HFConfig, ModelPlan, a reader by its path) or say so at the load.
+
+comptime _SAVED_MODEL_WORDS = 7
+comptime _SAVED_STATE_WORDS = 6
+
+
+def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    """The saved parts of a CausalLM or a CausalLMState (section note)."""
+    var kind = slot[].kind
+    var holds = slot[].heap != 0 and (kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_STATE)
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1 if holds else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved = List[CausalNamed]()
+        slot[].view_bytes = List[UInt8]()
+        return
+    if not holds:
+        raise Error("RuntimeError: " + lm_causal_kind_name(kind) + ": it holds nothing beside its settings to save")
+    var part = saved_part(call[])
+    if kind == LM_CAUSAL_KIND_STATE:
+        _export_saved_state(slot, call, part)
+        return
+    if part == 0:
+        var m = _model_of(slot)
+        slot[].saved = causal_core_state_dict(m[])
+        var texts: List[String] = [m[].plan_text.copy(), m[].weight_format.copy(), m[].profile.copy()]
+        for i in range(len(slot[].saved)):  # small-loop(the model's tensors)
+            texts.append(slot[].saved[i].name.copy())
+        texts.extend(m[].unused.copy())
+        slot[].view_bytes = saved_texts(texts)
+        call[].dst = saved_row_u8(slot[].view_bytes)
+    elif part == 1:
+        var m = _model_of(slot)
+        var words: List[Int64] = [Int64(1 if m[].limited else 0), Int64(m[].max_positions), Int64(m[].profile_mask),
+                                  Int64(len(slot[].saved)), Int64(len(m[].unused)), Int64(1 if slot[].parallel else 0),
+                                  Int64(len(slot[].layer_devices))]
+        for i in range(len(slot[].layer_devices)):  # small-loop(one device per layer)
+            words.append(Int64(slot[].layer_devices[i]))
+        for i in range(len(slot[].saved)):  # small-loop(the model's tensors)
+            ref shape = slot[].saved[i].shape
+            words.append(Int64(len(shape)))
+            for k in range(len(shape)):  # small-loop(a tensor's rank)
+                words.append(Int64(shape[k]))
+        swap(slot[].view_ints, words)
+        call[].dst = saved_row_i64(slot[].view_ints)
+    elif part - 2 < len(slot[].saved):
+        call[].dst = walk_row_f32(slot[].saved[part - 2].data)
+    else:
+        raise saved_part_refused(lm_causal_kind_name(kind), part, 2 + len(slot[].saved))
+    call[].out_cols = 2 + len(slot[].saved)
+
+
+def _export_saved_state(slot: _SlotPtr, call: _CallPtr, part: Int) raises:
+    """A decode state's parts (section note): its arrays where they lie, nothing copied here."""
+    var st = _state_heap(slot)
+    var count = 2
+    var left = part - 2
+    for i in range(len(st[].layers)):  # small-loop(the state's layers)
+        ref layer = st[].layers[i]
+        if left >= 0 and left < len(layer.pieces):
+            call[].dst = walk_row_f32(layer.pieces[left])
+        left -= len(layer.pieces)
+        count += len(layer.pieces)
+    if part == 0:
+        var words: List[Int64] = [Int64(st[].batch), Int64(st[].capacity), Int64(st[].positions),
+                                  Int64(1 if st[].usable else 0), Int64(1 if st[].profiles_published else 0),
+                                  Int64(len(st[].layers))]
+        for i in range(len(st[].layers)):  # small-loop(the state's layers)
+            nn_state_words(st[].layers[i], words)
+        swap(slot[].view_ints, words)
+        call[].dst = saved_row_i64(slot[].view_ints)
+    elif part == 1:
+        var profiles = st[].layer_profiles.copy()
+        if len(profiles) != len(st[].layers):
+            profiles = List[String](length=len(st[].layers), fill=String(""))  # none set (`causal_state_layer_set`)
+        slot[].view_bytes = saved_texts(profiles)
+        call[].dst = saved_row_u8(slot[].view_bytes)
+    call[].out_cols = count
+
+
+def _import_saved(slot: _SlotPtr, call: MemberCall, part: Int) raises:
+    """The saved parts into the model or the decode state the load made (section note)."""
+    var kind = slot[].kind
+    var owner = lm_causal_kind_name(kind)
+    var last = (call.flags & MEMBER_IMPORT_DONE) != 0
+    if kind != LM_CAUSAL_KIND_CAUSAL_LM and kind != LM_CAUSAL_KIND_STATE:
+        raise saved_damaged(owner, "it holds nothing beside its settings")
+    if part < 2 and last:
+        raise saved_damaged(owner, "it ends after its words")
+    if kind == LM_CAUSAL_KIND_STATE:
+        if part == 0:
+            _take_state_words(slot, walk_take_i64(call.x, owner, "words"))
+        elif part == 1:
+            var profiles = saved_take_texts(call.x, owner, "profiles")
+            var st = _state_heap(slot)
+            if len(profiles) != len(st[].layers):
+                raise saved_damaged(owner, "it has " + String(len(profiles)) + " layer profiles")
+            swap(st[].layer_profiles, profiles)
+        else:
+            _take_state_piece(slot, walk_take_f32(call.x, owner, "arrays"))
+        if last:
+            _state_whole(slot)
+        return
+    if part == 0:
+        slot[].saved_texts = saved_take_texts(call.x, owner, "texts")
+    elif part == 1:
+        _take_model_words(slot, walk_take_i64(call.x, owner, "words"))
+    else:
+        if part - 2 >= len(slot[].saved):
+            raise saved_damaged(owner, "it has more tensors than names")
+        var data = walk_take_f32(call.x, owner, "tensors")
+        ref named = slot[].saved[part - 2]
+        var n = 1
+        for k in range(len(named.shape)):  # small-loop(a tensor's rank)
+            var e = named.shape[k]
+            if e < 1 or n > len(data) // e:
+                raise saved_damaged(owner, "tensor " + named.name + " is not of its shape")
+            n *= e
+        if n != len(data):
+            raise saved_damaged(owner, "tensor " + named.name + " is not of its shape")
+        swap(named.data, data)
+    if last:
+        if part != 1 + len(slot[].saved):
+            raise saved_damaged(owner, "it has fewer tensors than names")
+        _model_from_saved(slot, call.state)
+
+
+def _take_model_words(slot: _SlotPtr, words: List[Int64]) raises:
+    """Part 1 of a saved CausalLM: each tensor's name and shape paired, its words to follow."""
+    var owner = String("CausalLM")
+    if len(words) < _SAVED_MODEL_WORDS or words[3] < 1 or words[4] < 0 or words[6] < 0 or (
+            Int(words[3]) > len(words) or Int(words[6]) > len(words) - _SAVED_MODEL_WORDS
+            or len(slot[].saved_texts) != 3 + Int(words[3]) + Int(words[4])):
+        raise saved_damaged(owner, "its counts do not fit its texts and words")
+    var at = _SAVED_MODEL_WORDS + Int(words[6])
+    var named = List[CausalNamed](capacity=Int(words[3]))
+    for i in range(Int(words[3])):  # small-loop(the model's tensors)
+        var rank = Int(words[at]) if at < len(words) else -1
+        if rank < 1 or rank > 8 or at + 1 + rank > len(words):
+            raise saved_damaged(owner, "a tensor has no shape")
+        var shape = List[Int](capacity=rank)
+        for k in range(rank):  # small-loop(a tensor's rank)
+            shape.append(Int(words[at + 1 + k]))
+        named.append(CausalNamed(slot[].saved_texts[3 + i].copy(), shape^, List[Float32]()))
+        at += 1 + rank
+    if at != len(words):
+        raise saved_damaged(owner, "it has words of no tensor")
+    swap(slot[].saved, named)
+    slot[].saved_words = words.copy()
+
+
+def _model_from_saved(slot: _SlotPtr, handle: Int) raises:
+    """The model of the saved parts, built as load_state_dict builds one (`causal_core_build`: every check on the plan, the
+    names and the shapes is its own), on this library's column, its layers placed on the saved devices when it had them.
+    `handle`: the model's store handle, the owner word of its states and streams. Once per load."""
+    ref texts = slot[].saved_texts
+    ref words = slot[].saved_words
+    var plan_text = texts[0].copy()
+    var format = texts[1].copy()
+    if format != "float32" and format != "bfloat16" and format != "int8":
+        raise saved_damaged("CausalLM", "its weight_format is '" + format + "'")
+    var unused = List[String]()
+    for i in range(3 + len(slot[].saved), len(texts)):  # small-loop(the unused checkpoint names)
+        unused.append(texts[i].copy())
+    var tensors = Dict[String, CausalTensor]()
+    for i in range(len(slot[].saved)):  # driver-loop: over the model's tensors (moved into the build, once per load)
+        var data = List[Float32]()
+        swap(data, slot[].saved[i].data)
+        tensors[slot[].saved[i].name.copy()] = CausalTensor(slot[].saved[i].shape.copy(), data^)
+    var devices = List[Int]()
+    for i in range(Int(words[6])):  # small-loop(one device per layer)
+        devices.append(Int(words[_SAVED_MODEL_WORDS + i]))
+    var m = causal_core_build(causal_plan_view(plan_text), tensors^, String("float32"), words[0] != 0, Int(words[1]),
+                              String(""), texts[2].copy(), True, unused^, plan_text, Int(words[2]))
+    m.weight_format = format^
+    if words[5] != 0:
+        causal_layer_map_admit(devices, m.n_layers)
+        _ = causal_route_plan(_vendor_text(), devices)
+        _parallel_place(m, devices)
+    m.model_id = handle
+    slot[].parallel = words[5] != 0
+    slot[].layer_devices = devices^
+    slot[].config_text = plan_text^
+    slot[].saved = List[CausalNamed]()
+    slot[].saved_texts = List[String]()
+    slot[].saved_words = List[Int64]()
+    _free_heap(slot[])  # (0 in every state a load makes)
+    slot[].heap = _heap_model(m^)
+
+
+def _take_state_words(slot: _SlotPtr, words: List[Int64]) raises:
+    """Part 0 of a saved CausalLMState: its record, each layer's arrays to follow."""
+    var owner = String("CausalLMState")
+    if len(words) < _SAVED_STATE_WORDS or words[0] < 1 or words[1] < 1 or words[2] < 0 or words[2] > words[1] or (
+            words[5] < 1 or (len(words) - _SAVED_STATE_WORDS) % NNB_STATE_WORDS != 0
+            or (len(words) - _SAVED_STATE_WORDS) // NNB_STATE_WORDS != Int(words[5])):
+        raise saved_damaged(owner, "its counts do not fit its words")
+    var st = CausalCoreState()
+    st.batch = Int(words[0])
+    st.capacity = Int(words[1])
+    st.positions = Int(words[2])
+    st.usable = words[3] != 0
+    st.profiles_published = words[4] != 0
+    for i in range(Int(words[5])):  # small-loop(the state's layers)
+        st.layers.append(nn_state_from_words(words, _SAVED_STATE_WORDS + i * NNB_STATE_WORDS))
+    _free_heap(slot[])  # (0 in every state a load makes)
+    slot[].heap = _new_heap_state(st^)
+
+
+def _take_state_piece(slot: _SlotPtr, var piece: List[Float32]) raises:
+    """The next array: of the first layer that lacks one of its kind's."""
+    var st = _state_heap(slot)
+    for i in range(len(st[].layers)):  # small-loop(the state's layers)
+        ref layer = st[].layers[i]
+        if len(layer.pieces) < len(causal_state_array_names(layer.kind - NNB_STATE)):
+            layer.pieces.append(piece^)
+            return
+    raise saved_damaged("CausalLMState", "it has more arrays than its layers")
+
+
+def _state_whole(slot: _SlotPtr) raises:
+    """A loaded decode state fits the model its `owner` names, layer by layer (its arrays are of the size the model's
+    `allocate_state` gives them: a forward indexes them by the model's words), and belongs to it."""
+    var owner = String("CausalLMState")
+    if slot[].owner_handle == 0:
+        raise saved_damaged(owner, "it names no model")
+    var m = _model_of(_kind_slot(slot[].owner_handle, LM_CAUSAL_KIND_CAUSAL_LM, String("owner")))
+    var st = _state_heap(slot)
+    if len(st[].layers) != m[].n_layers:
+        raise saved_damaged(owner, "it has " + String(len(st[].layers)) + " layers, its model " + String(m[].n_layers))
+    for i in range(m[].n_layers):  # small-loop(the model's layers)
+        ref layer = st[].layers[i]
+        ref blk = m[].layers[i]
+        nn_state_pieces_whole(layer)
+        var fits = (layer.kind == NNB_STATE + m[].kind and layer.batch == st[].batch
+                    and layer.max_tokens == st[].capacity and layer.n_kv_heads == blk.n_kv_heads
+                    and layer.head_dim == blk.head_dim and layer.window == blk.window)
+        var shapes = causal_state_piece_shapes(m[], i, st[].batch, st[].capacity)
+        for k in range(len(shapes) if fits else 0):  # small-loop(a layer state's arrays)
+            var n = 1
+            for a in range(len(shapes[k])):  # small-loop(an array's extents)
+                n *= shapes[k][a]
+            fits = fits and k < len(layer.pieces) and len(layer.pieces[k]) == n
+        if not fits:
+            raise saved_damaged(owner, "layer " + String(i) + " is not of its model's shape")
+    st[].owner = m[].model_id
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -2553,7 +2843,13 @@ def _lm_causal_member(operation: Int, address: Int) raises -> Int:
                     + "method with mojolearn_member_call_named and read its RESULT")
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call[], saved_part(call[]))
         return 0
     if (operation == MEMBER_OP_IMPORT and (call[].flags & MEMBER_IMPORT_SET) != 0
             and slot[].kind == LM_CAUSAL_KIND_CAUSAL_LM):

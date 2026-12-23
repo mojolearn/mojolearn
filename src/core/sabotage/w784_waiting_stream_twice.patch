@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -660,7 +660,7 @@
+     tail.streams = whole
+     # lane w784: the tail goes on counting where the inner bytes ended, so a kernel or a stream that both the live and the
+     # waiting values name is written once and loads as one state (it loaded as two: a draw moved one of them alone)
+-    swap(tail.ended, places.ended)
++    places.ended.clear()  # SABOTAGE faults-w784-waiting-stream-twice: the waiting values write their stream again (both columns)
+     swap(tail.ended_fit, places.ended_fit)
+     try:
+         if values_mark == STATE_VALUES_WAITING:

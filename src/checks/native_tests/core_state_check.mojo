@@ -53,11 +53,35 @@ from core.member_host_door import MemberNamed
 from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
+from core.member_meta_archive import state_blob_checksum, STATE_BLOB_LEAST  # lane w776: the blob's checksum
 from core.member_meta_archive import (
     _Head, _Reader, _Writer, _class_counts_held, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
     META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
 )
 from core.archive_member_common import ArchiveLoad, archive_shape_whole
+# lane w776: the saved parts of the states no fit made
+from core.member_abi import (
+    MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_TRANSFORM, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_F64,
+)
+from core.member_host_door import member_host_adopt
+from core.member_walk import (
+    walk_row_f32, walk_row_f64, walk_row_i32, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,
+)
+from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, saved_row_i64
+from core.saved_parts import saved_row_u8, saved_take_u8, saved_texts, saved_take_texts
+from core.member_state_ops import member_state_mint_made, member_state_own_written, member_state_shared_written
+from core.member_state_ops import _written_copy  # lane w784
+from core.member_state_table import member_state_keep_owned
+from core.member_meta_archive import meta_model_file_bytes, meta_model_load
+from core.seed_stream import seed_value_of
+from core.archive_member_common import archive_value_bool
+from core.verify_batch_shards import batch_source_light_write
+from core.member_host_params import member_host_set_params
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
+from core.member_schema_types import SCHEMA_VALUE_ARRAY
+from core.member_schema_cache import schema_estimator_ref
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.archive_load_state import archive_load_state
 from core.member_abi import MEMBER_I64
 from core.member_families import MEMBER_FAMILY_MIXEDMODELS
@@ -131,6 +155,16 @@ def _refused(blob: List[UInt8], expected: String, words: String) raises:
         said = String(error)
     require(failed, "the restore was not refused (expected '" + words + "')")
     require(said.find(words) >= 0, "the refusal says '" + said + "', not '" + words + "'")
+
+
+def _reseal(mut blob: List[UInt8]) raises:
+    """The blob's checksum word (bytes 32 .. 39) made that of its bytes as they are now, so what is behind the checksum
+    reads the damage; a blob too short to hold one is left as it is."""
+    if len(blob) < STATE_BLOB_LEAST:
+        return
+    var checksum = state_blob_checksum(Int(blob.unsafe_ptr()), len(blob))
+    for k in range(8):  # small-loop(the word's bytes, little-endian)
+        blob[32 + k] = UInt8((checksum >> (8 * k)) & 255)
 
 
 def _fitted_bayesian_ridge() raises -> Int:
@@ -232,7 +266,9 @@ def test_settings_blob_round_trips_unfitted() raises:
                 + String(_value_of(back, String("alpha")).number))
         _refused(blob, String("Lasso"), String("TypeError: the model file holds a Ridge, not a Lasso"))
         var other = blob.copy()
-        other[40] = other[40] ^ UInt8(1)  # the schema hash word (bytes 40 .. 47)
+        other[48] = other[48] ^ UInt8(1)  # the schema hash word (bytes 48 .. 55), the checksum left as it was
+        _refused(other, String(""), String("does not match its checksum"))
+        _reseal(other)  # and as another library's save writes it: whole, and of another schema
         _refused(other, String(""), String("fit it again"))
         var short = List[UInt8]()
         for k in range(40):
@@ -317,7 +353,9 @@ def test_clone_of_a_model_file_keeps_its_text() raises:
 
 def test_damaged_blobs_answer_or_refuse() raises:
     """Every damaged copy of a fitted state's blob (checks/native_tests/damaged_bytes.mojo; half of the damage in the head
-    and the settings) loads or is refused in words, never a crash. In order: every load makes a state in the one table."""
+    and the settings) is refused, unless the damage left it as it was (`damaged_cases`), and the same copy with the
+    checksum of its damaged bytes (`_reseal`) loads or is refused in words, never a crash. In order: every load makes a
+    state in the one table."""
     var br = _fitted_bayesian_ridge()
     var blob = List[UInt8]()
     try:
@@ -329,6 +367,19 @@ def test_damaged_blobs_answer_or_refuse() raises:
     var loaded = 0
     for k in range(len(cases)):  # serial: the loads share the process's state table
         var back = 0
+        var changed = len(cases[k]) != len(blob)
+        for b in range(0 if changed else len(blob)):  # small-loop(one blob's bytes)
+            changed = changed or cases[k][b] != blob[b]
+        if changed:
+            var taken = True
+            try:
+                back = _restore(cases[k], String(""))
+            except:
+                taken = False
+            if taken:
+                member_state_free(member_state_find(back)[].family, back)
+            require(not taken, "damaged blob " + String(k) + " loaded: its checksum was not compared")
+        _reseal(cases[k])
         try:
             back = _restore(cases[k], String(""))
         except:
@@ -446,6 +497,52 @@ def test_hostile_saved_values_are_refused() raises:
             said = String(error)
         require(said.find(words[which]) >= 0, "hostile input " + String(which) + ": '" + said + "', not '" + words[which]
                 + "'")
+
+
+def test_words_behind_the_checksum_are_refused() raises:
+    """Each word of a state blob's own envelope set to a value no save writes, the blob sealed again (`_reseal`), is
+    refused in its own words: the checksum catches damage, these the bytes of a writer that is not this library's. The
+    blob is a RadiusNeighborsClassifier's, fitted on codes 0, 0, 1 of the labels 3 and 7: after the tag (16) the version,
+    the length, the checksum (32), the interface version (40), the schema (48), the class name's count (56) and its 25
+    bytes in 32 (64), the fitted mark (96), the device (104), y's rank mark (112) and dtype (120), the feature names'
+    count (128, none) and convention (136), the copied mark (144), the inner bytes' count (152), the inner file from 160
+    with its version at 176; the newest values mark is the last word."""
+    var x: List[Float32] = [0.0, 1.0, 10.0]
+    var y: List[Int32] = [0, 0, 1]
+    var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
+                                     List[SchemaValue]())
+    var blob = List[UInt8]()
+    try:
+        var entry = member_state_find(knc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I32)
+        fit.classes = 2
+        member_state_fit(entry, fit, 0, 3, 1, List[String](), List[SchemaValue]())
+        var words: List[UInt64] = [3, 7]
+        entry[].record.keep_labels(MemberLabels(MEMBER_I64, words^))
+        entry[].record.y_dtype = MEMBER_I64
+        blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    finally:
+        member_state_free(member_state_find(knc)[].family, knc)
+        _ = len(x)
+        _ = len(y)
+    var whole = _restore(blob, String("RadiusNeighborsClassifier"))
+    member_state_free(member_state_find(whole)[].family, whole)
+    var last = len(blob) - 8
+    var huge = 1 << 40
+    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 120, 128, 136, 144, 152, 160, 176, last, last]
+    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 3, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
+    var said: List[String] = ["fit it again", "the class counts", "and holds a RadiusNeighborsClassifier", "the fitted mark",
+        "names device 10", "the y rank mark", "y dtype word 5", "y dtype word -2", "the feature names counts",
+        "the convention word 2", "the copied input mark", "the inner bytes counts", "not a ZIP archive",
+        "mojolearn-meta-1 version 4", "the newest values mark is 4", "a class name needs 8 bytes"]
+    for which in range(len(at)):  # a few small loads, in order: they share the process's state table
+        var other = blob.copy()
+        for k in range(8):  # small-loop(the word's bytes, little-endian)
+            other[at[which] + k] = UInt8((value[which] >> (8 * k)) & 255)
+        _reseal(other)
+        _refused(other, String(""), said[which])
 
 
 def _two_outputs(which: Int) raises -> Int:
@@ -655,6 +752,1168 @@ def test_gp_kernel_hyperparameters_are_named() raises:
     require(gp_spec_reads_vectors(words, 0, len(words)), "a kernel with an RBF reads its rows' features")
     var flat: List[Float64] = [2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]  # ConstantKernel(1, "fixed")
     require(not gp_spec_reads_vectors(flat, 0, len(flat)), "a constant kernel reads no feature")
+
+
+# ---------------------------------------------------------------- the states no fit made (lane w776)
+
+
+def _import_part(handle: Int, block: Int, x: MemberMatrix, last: Bool) raises:
+    var entry = member_state_find(handle)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = block
+    call.x = x
+    call.flags = MEMBER_IMPORT_DONE if last else 0
+    _ = member_call(entry[].plan.member, MEMBER_OP_IMPORT, call)
+
+
+# (the lists themselves: a caller that hands over a view's address alone may have its list freed before the import reads it)
+def _import_part(handle: Int, block: Int, values: List[Float32], last: Bool) raises:
+    _import_part(handle, block, walk_row_f32(values), last)
+    _ = len(values)
+
+
+def _import_part(handle: Int, block: Int, values: List[Float64], last: Bool) raises:
+    _import_part(handle, block, walk_row_f64(values), last)
+    _ = len(values)
+
+
+def _import_part(handle: Int, block: Int, values: List[Int32], last: Bool) raises:
+    _import_part(handle, block, walk_row_i32(values), last)
+    _ = len(values)
+
+
+def _import_part(handle: Int, block: Int, values: List[Int64], last: Bool) raises:
+    _import_part(handle, block, saved_row_i64(values), last)
+    _ = len(values)
+
+
+def _import_part(handle: Int, block: Int, values: List[UInt8], last: Bool) raises:
+    _import_part(handle, block, saved_row_u8(values), last)
+    _ = len(values)
+
+
+def _part(handle: Int, part: Int, mut count: Int) raises -> List[Float64]:
+    """Saved part `part` of a state as float64 (every dtype these states write is exact in it), and the part count."""
+    var entry = member_state_find(handle)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = MEMBER_BLOCK_SAVED + part
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    count = call.out_cols
+    var out = List[Float64]()
+    if call.dst.dtype == MEMBER_F64:
+        out = walk_take_f64(call.dst, "state", "part")
+    elif call.dst.dtype == MEMBER_F32:
+        var row = walk_take_f32(call.dst, "state", "part")
+        for k in range(len(row)):
+            out.append(Float64(row[k]))
+    else:
+        var row = walk_take_i64(call.dst, "state", "part")
+        for k in range(len(row)):
+            out.append(Float64(Int(row[k])))
+    return out^
+
+
+def _is(got: List[Float64], want: List[Float64], what: String) raises:
+    require(len(got) == len(want), what + " holds " + String(len(got)) + " words, not " + String(len(want)))
+    for k in range(len(want)):
+        require(got[k] == want[k] or (got[k] != got[k] and want[k] != want[k]),
+                what + " word " + String(k) + " is " + String(got[k]) + ", not " + String(want[k]))
+
+
+def _through_a_blob(handle: Int) raises -> Int:
+    var entry = member_state_find(handle)
+    var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    return _restore(blob, String(""))
+
+
+def _part_word_at(blob: List[UInt8], part: Int) -> Int:
+    """Where the blob's first word naming saved part `part` stands (every item of a file is 8-aligned); -1: nowhere."""
+    for at in range(0, len(blob) - 7, 8):  # one blob
+        var here = True
+        for k in range(8):  # small-loop(the word's bytes, little-endian)
+            if Int(blob[at + k]) != ((MEMBER_BLOCK_SAVED + part) >> (8 * k)) & 255:
+                here = False
+                break
+        if here:
+            return at
+    return -1
+
+
+def _damage_is_refused(handle: Int) raises:
+    """The state's blob with one bit changed at 32 places from its first saved part on: each copy is refused by its
+    checksum, and the same copy sealed again (`_reseal`) loads or is refused in words, never a read outside it. With its
+    first part named as the second, sealed, it is refused as out of place."""
+    var entry = member_state_find(handle)
+    var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    var at = _part_word_at(blob, 0)
+    require(at > 0, "the blob holds no saved part")
+    for k in range(32):  # in order: the loads share the process's state table
+        var other = blob.copy()
+        var b = at + (k * 37) % (len(blob) - at)
+        other[b] = other[b] ^ UInt8(1 << (k % 8))
+        _refused(other, String(""), String("does not match its checksum"))
+        _reseal(other)
+        var back = 0
+        try:
+            back = _restore_owned(other)
+        except:
+            continue  # refused
+        _drop(back)
+    var moved = blob.copy()
+    moved[at] = moved[at] ^ UInt8(1)
+    _reseal(moved)
+    _refused(moved, String(""), String("stands where part 0 of a saved state does"))
+
+
+def _estimator_of(handle: Int) raises -> SchemaValue:
+    var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(handle), Int64(handle), String(""))
+    value.handles.append(Int64(handle))
+    value.nested.append(member_state_nested_of(Int64(handle)))
+    return value^
+
+
+def _drop(handle: Int):
+    if handle == 0:
+        return
+    try:
+        member_state_free(member_state_find(handle)[].family, handle)
+    except:
+        pass
+
+
+def _decode_token(session: Int, token: Float32) raises -> Float32:
+    """One token of two equal features through an open session; its first output feature."""
+    var x: List[Float32] = [token, token]
+    var y: List[Float32] = [0.0, 0.0]
+    var entry = member_state_find(session)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.x = walk_row_f32(x)
+    call.x.steps = 1
+    call.dst = walk_row_f32(y)
+    call.flags = MEMBER_FAMILY_QUERY
+    call.block = 1  # decode
+    _ = member_call(entry[].plan.member, MEMBER_OP_TRANSFORM, call)
+    _ = len(x)
+    require(y[0] == y[1], "the two features of one token differ")
+    return y[0]
+
+
+def test_saved_session_decodes_the_next_token() raises:
+    """The block of the verify test identity.judged.transformer-decode-session, by hand there: the token 1000 decodes to
+    1004, then -1000 to -1000 because the cache holds the first token's value (-1002 from an empty cache). The session is
+    saved open between them: its state's own arrays are still the zeros it was made with."""
+    var block = 0
+    var state = 0
+    var session = 0
+    var back = 0
+    try:
+        var heads: List[String] = [String("n_heads")]
+        var one = List[SchemaValue]()
+        one.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+        block = member_state_new_named(schema_find(String("TransformerBlock")), heads, one)
+        var weights = List[List[Float32]]()
+        weights.append([1.0, 1.0])  # input_layernorm
+        weights.append([1.0, 1.0])  # post_attention_layernorm
+        weights.append([0.0, 0.0, 0.0, 0.0])  # q
+        weights.append([0.0, 0.0, 0.0, 0.0])  # k
+        weights.append([1.0, 0.0, 0.0, 1.0])  # v
+        weights.append([2.0, 0.0, 0.0, 2.0])  # o
+        weights.append([64.0, 0.0])  # gate
+        weights.append([1.0, 0.0])  # up
+        weights.append([0.03125, 0.03125])  # down
+        for k in range(len(weights)):
+            _import_part(block, MEMBER_BLOCK_FAMILY + k, weights[k], k == len(weights) - 1)
+        # a zero state of the block, one row and four tokens: the class made empty and its two caches given
+        var plan = member_state_find(block)[].plan.copy()
+        plan.params = [11.0]
+        var fresh = member_call_of(plan)
+        fresh.flags = MEMBER_NEW_BLANK
+        _ = member_call(plan.member, MEMBER_OP_NEW, fresh)
+        var made = member_host_adopt(schema_find(String("TransformerState")), plan^, fresh.state)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        state = member_state_mint(made.plan.copy(), made.state, record^)
+        var words: List[Int64] = [11, 1, 4, 1, 2, 0, 0, 0, 0, 0, 1, 1, 0, 0]
+        var cache = List[Float32](length=8, fill=0.0)
+        _import_part(state, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 1, cache, False)
+        _import_part(state, MEMBER_BLOCK_SAVED + 2, cache, True)
+        var both: List[String] = [String("block"), String("state")]
+        var held = List[SchemaValue]()
+        held.append(_estimator_of(block))
+        held.append(_estimator_of(state))
+        session = member_state_new_named(schema_find(String("TransformerDecodeSession")), both, held)
+        var first = _decode_token(session, 1000.0)
+        require(abs(first - 1004.0) < 1e-3, "the first token decodes to " + String(first) + ", not 1004")
+        back = _through_a_blob(session)
+        _damage_is_refused(session)
+        var second = _decode_token(back, -1000.0)
+        require(abs(second + 1000.0) < 1e-3, "the loaded session decodes the second token to " + String(second)
+                + ", not -1000")
+        second = _decode_token(session, -1000.0)
+        require(abs(second + 1000.0) < 1e-3, "the saved session decodes the second token to " + String(second)
+                + ", not -1000")
+    finally:
+        _drop(back)
+        _drop(session)
+        _drop(state)
+        _drop(block)
+
+
+def test_saved_optimizer_keeps_its_groups_and_moments() raises:
+    """An SGD of two parameter groups (a 2 x 2 tensor and a vector of one; the second alone at rate 0.25), three steps in,
+    written part by part by hand and taken by the member: through a blob every word of the head and of both groups comes
+    back, the rates, the step counts, the buffers and which of them have started."""
+    var sgd = 0
+    var back = 0
+    try:
+        sgd = member_state_new_named(schema_find(String("SGD")), List[String](), List[SchemaValue]())
+        var nan = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+        var hyper: List[Float64] = [0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0]
+        var parts = List[List[Float64]]()
+        var head: List[Float64] = [1.0, 1.0, 2.0, 0.5, nan, 0.5, nan, nan, -1.0, 0.0]
+        head.extend(hyper.copy())
+        head.extend(hyper.copy())
+        parts.append(head^)
+        var one: List[Float64] = [0.0, 1.0, 4.0, 3.0]
+        one.extend(hyper.copy())
+        var tail: List[Float64] = [0.0, nan, 2.0, 2.0, 2.0, 1.0]
+        one.extend(tail^)
+        parts.append(one^)
+        parts.append([0.25, -0.5, 1.0, 2.0])
+        parts.append([0.0, 0.0, 0.0, 0.0])
+        parts.append(List[Float64]())
+        parts.append(List[Float64]())
+        var two: List[Float64] = [1.0, 1.0, 1.0, 2.0]
+        hyper[3] = 0.25
+        two.extend(hyper.copy())
+        var end: List[Float64] = [0.0, 0.25, 1.0, 1.0, 0.0]
+        two.extend(end^)
+        parts.append(two^)
+        parts.append([-0.75])
+        parts.append([0.0])
+        parts.append(List[Float64]())
+        parts.append(List[Float64]())
+        for i in range(len(parts)):
+            var last = i == len(parts) - 1
+            if i == 0 or (i - 1) % 5 == 0:
+                _import_part(sgd, MEMBER_BLOCK_SAVED + i, parts[i], last)
+                continue
+            var row = List[Float32]()
+            for k in range(len(parts[i])):
+                row.append(Float32(parts[i][k]))
+            _import_part(sgd, MEMBER_BLOCK_SAVED + i, row, last)
+        back = _through_a_blob(sgd)
+        _damage_is_refused(sgd)
+        for i in range(len(parts)):
+            var count = 0
+            var got = _part(back, i, count)
+            require(count == len(parts), "the loaded optimizer has " + String(count) + " parts, not "
+                    + String(len(parts)))
+            _is(got, parts[i], "part " + String(i))
+    finally:
+        _drop(back)
+        _drop(sgd)
+
+
+def test_saved_parts_that_do_not_fit_are_refused() raises:
+    """A state whose counts do not fit its arrays is refused at the load, in words, before a step can index by them."""
+    var sgd = member_state_new_named(schema_find(String("SGD")), List[String](), List[SchemaValue]())
+    var said = String("")
+    try:
+        var hyper: List[Float64] = [0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0]
+        var head: List[Float64] = [1.0, 0.0, 1.0, 0.5, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0]
+        head.extend(hyper.copy())
+        head.extend(hyper.copy())
+        var group: List[Float64] = [0.0, 1.0, 4.0, 3.0]
+        group.extend(hyper.copy())
+        var tail: List[Float64] = [0.0, 0.0, 1.0, 4.0, 1.0]
+        group.extend(tail^)
+        var short: List[Float32] = [0.25, -0.5]  # two of the four moments the group says it has
+        var none = List[Float32]()
+        try:
+            _import_part(sgd, MEMBER_BLOCK_SAVED, head, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 1, group, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 2, short, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 3, short, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 4, none, False)
+            _import_part(sgd, MEMBER_BLOCK_SAVED + 5, none, True)
+        except error:
+            said = String(error)
+    finally:
+        _drop(sgd)
+    require(said.find("does not hold together") >= 0, "two moments of four were answered '" + said + "'")
+
+
+def test_saved_feed_keeps_its_batches() raises:
+    """A BatchFeed of [1 step, 1 shard, 1 batch, 3] = 7, 8, 9 comes back with its dimensions and its data."""
+    var feed = 0
+    var back = 0
+    try:
+        feed = member_state_new_named(schema_find(String("BatchFeed")), List[String](), List[SchemaValue]())
+        var dims: List[Int64] = [1, 1, 1, 3]
+        var data: List[Int32] = [7, 8, 9]
+        _import_part(feed, MEMBER_BLOCK_SAVED, dims, False)
+        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data, True)
+        back = _through_a_blob(feed)
+        _damage_is_refused(feed)
+        var count = 0
+        _is(_part(back, 0, count), [1.0, 1.0, 1.0, 3.0], "the feed's dimensions")
+        var entry = member_state_find(back)
+        var call = member_call_of(entry[].plan, entry[].state)
+        call.block = MEMBER_BLOCK_SAVED + 1
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+        var got = walk_take_i32(call.dst, "BatchFeed", "batches")
+        require(len(got) == 3 and got[0] == 7 and got[1] == 8 and got[2] == 9, "the feed's batches are not 7, 8, 9")
+    finally:
+        _drop(back)
+        _drop(feed)
+
+
+def _seen(handle: Int, part: Int) raises -> MemberMatrix:
+    """Saved part `part` where it lies (until the state's next call)."""
+    var entry = member_state_find(handle)
+    var call = member_call_of(entry[].plan, entry[].state)
+    call.block = MEMBER_BLOCK_SAVED + part
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
+def _whole(n: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(n), Int64(n), String(""))
+
+
+def _words(text: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, Int64(0), text)
+
+
+def test_saved_scaler_keeps_its_scale_and_count() raises:
+    """A GradScaler at scale 4 whose growth count stands at 7 (its settings: 65536 and 0) comes back at both, so its scale
+    grows at the step it would have grown at."""
+    var scaler = 0
+    var back = 0
+    try:
+        scaler = member_state_new_named(schema_find(String("GradScaler")), List[String](), List[SchemaValue]())
+        var five: List[Float64] = [4.0, 2.0, 0.5, 9.0, 7.0]
+        _import_part(scaler, MEMBER_BLOCK_SAVED, five, True)
+        back = _through_a_blob(scaler)
+        _damage_is_refused(scaler)
+        var count = 0
+        _is(_part(back, 0, count), five, "the scaler's words")
+    finally:
+        _drop(back)
+        _drop(scaler)
+
+
+def test_saved_causal_lm_keeps_its_tensors() raises:
+    """The CausalLM of the member case w776_causal_lm_and_its_state_go_on (one Mamba-1 layer, two tokens), given by hand as
+    its parts: after a blob its embedding is still [1000, 0], its head [1, 2] and every other tensor what it was."""
+    var model = 0
+    var back = 0
+    try:
+        var plan_text = String('{"kind":"mamba1","n_layers":1,"d_model":1,"vocab_size":2,"norm_eps":1e-05,')
+        plan_text += '"embed_name":"e","head_name":"h","model_type":"mamba","layer_map":[["norm.weight","l.{i}.norm",null],'
+        plan_text += '["in_proj.weight","l.{i}.in",null],["conv1d.weight","l.{i}.conv",null],'
+        plan_text += '["conv1d.bias","l.{i}.convb",null],["x_proj.weight","l.{i}.x",null],'
+        plan_text += '["dt_proj.weight","l.{i}.dt",null],["dt_proj.bias","l.{i}.dtb",null],["A_log","l.{i}.a",null],'
+        plan_text += '["D","l.{i}.d",null],["out_proj.weight","l.{i}.out",null]]}'
+        var texts: List[String] = [plan_text, "float32", "fp32_v1", "e", "h", "l.0.norm", "l.0.in", "l.0.conv",
+                                   "l.0.convb", "l.0.x", "l.0.dt", "l.0.dtb", "l.0.a", "l.0.d", "l.0.out"]
+        var words: List[Int64] = [0, 0, -1, 12, 0, 0, 0, 2, 2, 1, 2, 2, 1, 1, 1, 2, 4, 1, 2, 2, 4, 1, 2, 2, 33, 2, 2, 2, 1,
+                                  1, 2, 2, 2, 16, 1, 2, 2, 1, 2]
+        var tensors = List[List[Float32]]()
+        tensors.append([1000.0, 0.0])
+        tensors.append([1.0, 2.0])
+        tensors.append([1.0])
+        tensors.append([64.0, 64.0, 64.0, 64.0])
+        tensors.append([0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0])
+        tensors.append([0.0, 0.0])
+        tensors.append(List[Float32](length=66, fill=0.0))
+        tensors.append([0.0, 0.0])
+        tensors.append([0.0, 0.0])
+        tensors.append(List[Float32](length=32, fill=0.0))
+        tensors.append([0.015625, 0.015625])
+        tensors.append([0.015625, 0.03125])
+        var index = schema_find(String("CausalLM"))
+        ref e = schema_estimator_ref(index)[]
+        var plan = member_route(e.family, e.kind, ARCHIVE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
+        plan.params = [Float64(e.kind)]
+        var fresh = member_call_of(plan)
+        fresh.flags = MEMBER_NEW_BLANK
+        _ = member_call(plan.member, MEMBER_OP_NEW, fresh)
+        var made = member_host_adopt(index, plan^, fresh.state)
+        var record = MemberSchemaRecord()
+        swap(record, made.record)
+        model = member_state_mint(made.plan.copy(), made.state, record^)
+        var bytes = saved_texts(texts)
+        _import_part(model, MEMBER_BLOCK_SAVED, bytes, False)
+        _import_part(model, MEMBER_BLOCK_SAVED + 1, words, False)
+        for i in range(len(tensors)):
+            _import_part(model, MEMBER_BLOCK_SAVED + 2 + i, tensors[i], i == len(tensors) - 1)
+        back = _through_a_blob(model)
+        _damage_is_refused(model)
+        var before = saved_take_texts(_seen(model, 0), "CausalLM", "texts")
+        var after = saved_take_texts(_seen(back, 0), "CausalLM", "texts")
+        require(len(before) == len(texts) and len(after) == len(texts), "the loaded model has " + String(len(after))
+                + " texts, not " + String(len(texts)))
+        for i in range(3, len(texts)):
+            require(after[i] == before[i], "tensor " + String(i - 3) + " is named " + after[i] + ", not " + before[i])
+            var count = 0
+            var got = _part(back, i - 1, count)
+            for k in range(3, len(texts)):
+                if texts[k] != after[i]:
+                    continue
+                var want = List[Float64]()
+                for j in range(len(tensors[k - 3])):
+                    want.append(Float64(tensors[k - 3][j]))
+                _is(got, want, "tensor " + after[i])
+    finally:
+        _drop(back)
+        _drop(model)
+
+
+def _small_trainer(config: Int) raises -> Int:
+    """The light LanguageModelTrainer of the member case w776_language_model_trainer_and_worker_go_on over `config`: 160
+    parameters, all 0.125."""
+    var keys: List[String] = ["parameters", "data_schedule", "shape"]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=160, fill=0.125), 0, List[String]()))
+    values.append(_words(String('{"corpus": "mojolearn-smoke"}')))
+    values.append(_estimator_of(config))
+    return member_state_new_named(schema_find(String("LanguageModelTrainer")), keys, values)
+
+
+def _small_config() raises -> Int:
+    var keys: List[String] = ["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers",
+                              "vocab_size"]
+    var numbers: List[Int] = [1, 4, 4, 2, 1, 2, 4, 1, 8]
+    var values = List[SchemaValue]()
+    for k in range(len(numbers)):
+        values.append(_whole(numbers[k]))
+    return member_state_new_named(schema_find(String("LanguageModelConfig")), keys, values)
+
+
+def test_saved_trainer_keeps_its_moments() raises:
+    """A LanguageModelTrainer whose first moments are 0.5 (its settings make them 0) comes back with them and with its
+    parameters: without them AdamW's next step is another one."""
+    var config = 0
+    var trainer = 0
+    var back = 0
+    try:
+        config = _small_config()
+        trainer = _small_trainer(config)
+        var words = walk_take_i64(_seen(trainer, 0), "trainer", "words")
+        var text = saved_take_u8(_seen(trainer, 1), "trainer", "text")
+        var p = walk_take_f32(_seen(trainer, 2), "trainer", "parameters")
+        var v = walk_take_f32(_seen(trainer, 4), "trainer", "v")
+        var flags = walk_take_i32(_seen(trainer, 5), "trainer", "flags")
+        var m = List[Float32](length=len(p), fill=0.5)
+        _import_part(trainer, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 1, text, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 2, p, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 3, m, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 4, v, False)
+        _import_part(trainer, MEMBER_BLOCK_SAVED + 5, flags, True)
+        back = _through_a_blob(trainer)
+        _damage_is_refused(trainer)
+        var count = 0
+        _ = _seen(back, 0)  # (its state is gathered with the first part)
+        _is(_part(back, 2, count), List[Float64](length=160, fill=0.125), "the trainer's parameters")
+        _is(_part(back, 3, count), List[Float64](length=160, fill=0.5), "the trainer's first moments")
+    finally:
+        _drop(back)
+        _drop(trainer)
+        _drop(config)
+
+
+def test_saved_worker_keeps_its_own_trainer() raises:
+    """A Worker made from a trainer's state owns a copy of it, which no parameter of the Worker names: the loaded Worker's
+    trainer has the 160 parameters, all 0.125."""
+    var config = 0
+    var trainer = 0
+    var feed = 0
+    var worker = 0
+    var back = 0
+    try:
+        config = _small_config()
+        trainer = _small_trainer(config)
+        feed = member_state_new_named(schema_find(String("BatchFeed")), List[String](), List[SchemaValue]())
+        var dims: List[Int64] = [1, 1, 1, 5]
+        var data: List[Int32] = [0, 1, 2, 3, 4]
+        _import_part(feed, MEMBER_BLOCK_SAVED, dims, False)
+        _import_part(feed, MEMBER_BLOCK_SAVED + 1, data, True)
+        var keys: List[String] = ["state", "shards", "batches", "address"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(trainer))
+        var shards: List[Float64] = [0.0]
+        values.append(SchemaValue(SCHEMA_VALUE_ARRAY, shards^, 0, List[String]()))
+        values.append(_estimator_of(feed))
+        values.append(_words(String("127.0.0.1:7000")))
+        worker = member_state_new_named(schema_find(String("Worker")), keys, values)
+        back = _through_a_blob(worker)
+        _damage_is_refused(worker)
+        var count = 0
+        var words = _part(back, 0, count)
+        require(count == 23 and words[4] == 1.0, "the loaded Worker owns no trainer")
+        _is(_part(back, 3, count), List[Float64](length=160, fill=0.125), "the Worker's parameters")
+    finally:
+        _drop(back)
+        _drop(worker)
+        _drop(feed)
+        _drop(trainer)
+        _drop(config)
+
+
+def test_saved_coordinator_keeps_its_events() raises:
+    """A Coordinator's events exist only after a run with a worker on the network, so one step of two shards is given as its
+    parts: step 6, the losses 1.5 and 2.5 and the texts of one row come back, with the port 4242 it was bound to."""
+    var coordinator = 0
+    var back = 0
+    try:
+        var keys: List[String] = ["port", "workers", "logical_shards", "steps"]
+        var values = List[SchemaValue]()
+        values.append(_whole(0))
+        values.append(_whole(1))
+        values.append(_whole(2))
+        values.append(_whole(1))
+        coordinator = member_state_new_named(schema_find(String("Coordinator")), keys, values)
+        var words: List[Int64] = [4242, 1, 2, 1]
+        var step: List[Int64] = [6]
+        var losses: List[Float64] = [1.5, 2.5]
+        var one: List[String] = ["ab"]
+        var text = saved_texts(one)
+        var timing: List[Float64] = [0.25]
+        _import_part(coordinator, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 1, step, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 2, losses, False)
+        for part in range(3, 10):
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text, False)
+        _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing, True)
+        back = _through_a_blob(coordinator)
+        _damage_is_refused(coordinator)
+        var count = 0
+        _is(_part(back, 0, count), [4242.0, 1.0, 2.0, 1.0], "the coordinator's words")
+        require(count == 11, "the loaded coordinator has " + String(count) + " parts, not 11")
+        _is(_part(back, 1, count), [6.0], "the event's step")
+        _is(_part(back, 2, count), [1.5, 2.5], "the event's losses")
+        for part in range(3, 10):
+            var got = saved_take_texts(_seen(back, part), "Coordinator", "texts")
+            require(len(got) == 1 and got[0] == "ab", "text " + String(part) + " of the event is lost")
+        _is(_part(back, 10, count), [0.25], "the event's timing")
+        var two: List[String] = ["ab", "cd"]  # two states of one event: a reader takes one a row
+        var many = saved_texts(two)
+        var said = String("")
+        try:
+            _import_part(coordinator, MEMBER_BLOCK_SAVED, words, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 1, step, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 2, losses, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 3, many, False)
+            for part in range(4, 10):
+                _import_part(coordinator, MEMBER_BLOCK_SAVED + part, text, False)
+            _import_part(coordinator, MEMBER_BLOCK_SAVED + 10, timing, True)
+        except error:
+            said = String(error)
+        require(said.find("its events are not of their count") >= 0, "two states of one event were answered '" + said + "'")
+    finally:
+        _drop(back)
+        _drop(coordinator)
+
+
+def test_saved_stream_keeps_its_place() raises:
+    """RandomStream(seed 0) after three calls (its counter 3) comes back at 3: its next draw is the fourth."""
+    var stream = 0
+    var back = 0
+    try:
+        stream = member_state_new_named(schema_find(String("RandomStream")), List[String](), List[SchemaValue]())
+        var count = 0
+        var words = walk_take_i64(_seen(stream, 0), "RandomStream", "words")
+        words[3] = 3
+        var points = List[Int64]()
+        var pool = List[Int32]()
+        _import_part(stream, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(stream, MEMBER_BLOCK_SAVED + 1, points, False)
+        _import_part(stream, MEMBER_BLOCK_SAVED + 2, pool, True)
+        back = _through_a_blob(stream)
+        _damage_is_refused(stream)
+        require(_part(back, 0, count)[3] == 3.0, "the loaded stream is at call "
+                + String(_part(back, 0, count)[3]) + ", not 3")
+    finally:
+        _drop(back)
+        _drop(stream)
+
+
+def test_saved_conv_keeps_its_weights() raises:
+    """Conv2d(1, 1, kernel_size=1) given the weight 2 and the bias 1 as its parts comes back with both, not with weights of
+    its own draw."""
+    var conv = 0
+    var back = 0
+    try:
+        var keys: List[String] = ["in_channels", "out_channels", "kernel_size"]
+        var values = List[SchemaValue]()
+        for _ in range(3):
+            values.append(_whole(1))
+        conv = member_state_new_named(schema_find(String("Conv2d")), keys, values)
+        var words = walk_take_i64(_seen(conv, 0), "Conv2d", "words")
+        var scalars = walk_take_f64(_seen(conv, 1), "Conv2d", "scalars")
+        require(len(words) == 5, "a new Conv2d has " + String(len(words) - 2) + " blocks to save, not 3")
+        var weight: List[Float32] = [2.0]
+        var bias: List[Float32] = [1.0]
+        _import_part(conv, MEMBER_BLOCK_SAVED, words, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 1, scalars, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 2, weight, False)
+        _import_part(conv, MEMBER_BLOCK_SAVED + 3, bias, True)
+        back = _through_a_blob(conv)
+        _damage_is_refused(conv)
+        var count = 0
+        _ = _seen(back, 0)
+        _is(_part(back, 2, count), [2.0], "the weight")
+        _is(_part(back, 3, count), [1.0], "the bias")
+    finally:
+        _drop(back)
+        _drop(conv)
+
+
+def _made(name: String, keys: List[String], numbers: List[Int]) raises -> Int:
+    """A state of class `name` made by name from whole-number settings."""
+    var values = List[SchemaValue]()
+    for k in range(len(numbers)):
+        values.append(_whole(numbers[k]))
+    return member_state_new_named(schema_find(name), keys, values)
+
+
+def test_damaged_parts_of_the_other_families_are_refused() raises:
+    """`_damage_is_refused` for a member of each saved family no test above damages: a LayerNorm, a GCNConv, an Embedding, a
+    MoEBlock, a BatchNorm2d, a Generator, a Sobol sequence and a StepLR over its SGD."""
+    var made = List[Int]()
+    try:
+        made.append(_made(String("LayerNorm"), [String("normalized_shape")], [2]))
+        made.append(_made(String("GCNConv"), [String("in_channels"), String("out_channels"), String("random_state")],
+                          [3, 2, 0]))
+        made.append(_made(String("Embedding"), [String("num_embeddings"), String("embedding_dim")], [2, 2]))
+        made.append(_made(String("MoEBlock"), [String("hidden_size"), String("intermediate_size"), String("num_experts"),
+                                               String("top_k"), String("random_state")], [4, 4, 2, 1, 0]))
+        made.append(_made(String("BatchNorm2d"), [String("num_features")], [2]))
+        made.append(_made(String("Generator"), [String("seed")], [0]))
+        made.append(_made(String("Sobol"), [String("d")], [2]))
+        for k in range(len(made)):
+            _damage_is_refused(made[k])
+        var sgd = _made(String("SGD"), List[String](), List[Int]())
+        made.append(sgd)
+        var keys: List[String] = ["optimizer", "step_size"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(sgd))
+        values.append(_whole(2))
+        made.append(member_state_new_named(schema_find(String("StepLR")), keys, values))
+        _damage_is_refused(made[len(made) - 1])
+    finally:
+        while len(made) > 0:
+            _drop(made.pop())
+
+
+def test_a_part_a_state_does_not_have_is_refused() raises:
+    """A caller may ask any block by its number: a part past the last, and an optimizer's state before its part 0 was asked,
+    are refused in words, never read."""
+    var conv = 0
+    var sgd = 0
+    try:
+        conv = _made(String("Conv2d"), [String("in_channels"), String("out_channels"), String("kernel_size")], [1, 1, 1])
+        var said = String("")
+        try:
+            _ = _seen(conv, 1)
+        except error:
+            said = String(error)
+        require(said.find("part 0 is asked first") >= 0, "a Conv2d's part 1 before part 0 was answered '" + said + "'")
+        _ = _seen(conv, 0)
+        said = String("")
+        try:
+            _ = _seen(conv, 40)
+        except error:
+            said = String(error)
+        require(said.find("not part 40") >= 0, "a Conv2d's part 40 was answered '" + said + "'")
+        sgd = _made(String("SGD"), List[String](), List[Int]())
+        said = String("")
+        try:
+            _ = _seen(sgd, 7)
+        except error:
+            said = String(error)
+        require(said.find("not part 7") >= 0, "an SGD's part 7 was answered '" + said + "'")
+    finally:
+        _drop(sgd)
+        _drop(conv)
+
+
+def test_a_block_weight_of_another_type_is_refused() raises:
+    """A TransformerBlock's weight handed over as two bytes is refused as no float32 array: it was read as two floats, eight
+    bytes of the two."""
+    var block = 0
+    try:
+        block = _made(String("TransformerBlock"), [String("n_heads")], [1])
+        var bytes: List[UInt8] = [UInt8(1), UInt8(2)]
+        var said = String("")
+        try:
+            _import_part(block, MEMBER_BLOCK_FAMILY, bytes, False)
+        except error:
+            said = String(error)
+        require(said.find("dense host float32 values") >= 0, "a weight of bytes was answered '" + said + "'")
+    finally:
+        _drop(block)
+
+
+def _restore_owned(blob: List[UInt8]) raises -> Int:
+    """`_restore` with the C library's mint: the state holds the nested states its load made."""
+    var made = meta_state_load(Int(blob.unsafe_ptr()), len(blob), ARCHIVE_DEVICE_DEFAULT, String(""), _ABI)
+    _ = len(blob)
+    return member_state_mint_made(made^)
+
+
+def test_one_kernel_named_twice_loads_as_one() raises:
+    """Sum(k1=K, k2=K) names one RBF twice: a caller's save writes it once and the loaded Sum names one state twice, held by
+    it and freed with it. The bytes a clone is made through write it twice."""
+    var kernel = 0
+    var both = 0
+    var back = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["k1", "k2"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(kernel))
+        values.append(_estimator_of(kernel))
+        both = member_state_new_named(schema_find(String("Sum")), keys, values)
+        var entry = member_state_find(both)
+        var alone = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        back = _restore_owned(alone)
+        require(_value_of(back, String("k1")).handles[0] != _value_of(back, String("k2")).handles[0],
+                "a copy's operands are one state")
+        _drop(back)
+        back = 0
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True)
+        back = _restore_owned(blob)
+        var first = Int(_value_of(back, String("k1")).handles[0])
+        require(first > 0 and first == Int(_value_of(back, String("k2")).handles[0]),
+                "the loaded Sum's operands are two states")
+        require(member_state_find(first)[].holders > 0, "nothing holds the shared kernel")
+        _drop(back)
+        back = 0
+        var live = True
+        try:
+            _ = member_state_find(first)
+        except:
+            live = False
+        require(not live, "the shared kernel outlives the Sum that owned it")
+    finally:
+        _drop(back)
+        _drop(both)
+        _drop(kernel)
+
+
+def test_a_shared_kernel_is_written_for_both_holders() raises:
+    """One RBF given to two GaussianProcessRegressors of a VotingRegressor, loaded: kernel__length_scale set to 2 on the
+    first changes the words the second is fitted with too (core/member_state_ops.mojo `member_state_shared_written`; the
+    member case w776_shared_kernel_stays_shared predicts with them)."""
+    var kernel = 0
+    var a = 0
+    var b = 0
+    var voting = 0
+    var back = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(kernel))
+        a = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        b = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var names: List[String] = ["a", "b"]
+        var handles: List[Int64] = [Int64(a), Int64(b)]
+        var pair = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        pair.nested.append(member_state_nested_of(Int64(a)))
+        pair.nested.append(member_state_nested_of(Int64(b)))
+        var keys: List[String] = ["estimators"]
+        var values = List[SchemaValue]()
+        values.append(pair^)
+        voting = member_state_new_named(schema_find(String("VotingRegressor")), keys, values)
+        var entry = member_state_find(voting)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var members = _value_of(back, String("estimators"))
+        var first = member_state_find(Int(members.handles[0]))
+        var second = member_state_find(Int(members.handles[1]))
+        var before = second[].record.words.copy()
+        var path: List[String] = ["kernel__length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_own_written(first, path)
+        member_host_set_params(first[].plan, first[].state, first[].record, path, two)
+        member_state_shared_written(first, path)
+        _is(second[].record.words, first[].record.words, "the second regressor's words")
+        var moved = False
+        for k in range(len(before)):
+            moved = moved or second[].record.words[k] != before[k]
+        require(moved, "the second regressor kept the length scale 1")
+    finally:
+        _drop(back)
+        _drop(voting)
+        _drop(b)
+        _drop(a)
+        _drop(kernel)
+
+
+def _count_of(blob: List[UInt8], text: String) -> Int:
+    """How many times `text` stands in the blob's bytes."""
+    var want = text.as_bytes()
+    var times = 0
+    for at in range(len(blob) - len(want) + 1):  # one blob of a few hundred bytes
+        var here = True
+        for k in range(len(want)):  # small-loop(a class name)
+            if blob[at + k] != want[k]:
+                here = False
+                break
+        if here:
+            times += 1
+    return times
+
+
+def test_a_clone_leaves_the_shared_kernel_whole() raises:
+    """GaussianProcessRegressor(kernel=Sum(k1=K, k2=K)) loaded and cloned: the clone has a Sum of its own at once, so
+    kernel__k1__length_scale set to 2 on the loaded one still finds K named twice. The words the regressor is fitted with
+    hold the length scale 2 in both places (the member case w784_a_clone_leaves_the_shared_kernel_whole predicts with
+    them), and the clone's words are those it was made with."""
+    var kernel = 0
+    var both = 0
+    var gpr = 0
+    var back = 0
+    var clone = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var operands: List[String] = ["k1", "k2"]
+        var pair = List[SchemaValue]()
+        pair.append(_estimator_of(kernel))
+        pair.append(_estimator_of(kernel))
+        both = member_state_new_named(schema_find(String("Sum")), operands, pair)
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(both))
+        gpr = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var entry = member_state_find(gpr)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var family = 0
+        clone = member_state_clone(loaded, family)
+        var sum_of_loaded = Int(_value_of(back, String("kernel")).handles[0])
+        require(Int(_value_of(clone, String("kernel")).handles[0]) != sum_of_loaded,
+                "the clone names the loaded state's Sum")
+        var before = member_state_find(clone)[].record.words.copy()
+        var path: List[String] = ["kernel__k1__length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_own_written(loaded, path)
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, path, two)
+        member_state_shared_written(loaded, path)
+        var sum_now = Int(_value_of(back, String("kernel")).handles[0])
+        require(_value_of(sum_now, String("k1")).handles[0] == _value_of(sum_now, String("k2")).handles[0],
+                "the write made two kernels of one")
+        var moved = List[Float64]()  # one word a kernel: its length scale
+        for k in range(len(before)):
+            if loaded[].record.words[k] != before[k]:
+                moved.append(loaded[].record.words[k])
+        require(len(moved) == 2, "the new length scale stands in " + String(len(moved)) + " places of the words, not 2")
+        require(moved[0] == moved[1], "the two operands have two length scales")
+        _is(member_state_find(clone)[].record.words, before, "the clone's words")
+    finally:
+        _drop(clone)
+        _drop(back)
+        _drop(gpr)
+        _drop(both)
+        _drop(kernel)
+
+
+def test_a_write_two_levels_down_leaves_a_clone() raises:
+    """VotingRegressor([('a', GaussianProcessRegressor(kernel=RBF(1)))]) loaded, its member a cloned by itself: the clone
+    shares the kernel until one of the two writes to it. a__kernel__length_scale set to 2 through the ensemble gives its
+    member a kernel of its own; the clone's kernel keeps 1."""
+    var kernel = 0
+    var a = 0
+    var voting = 0
+    var back = 0
+    var clone = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(kernel))
+        a = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var names: List[String] = ["a"]
+        var handles: List[Int64] = [Int64(a)]
+        var members = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        members.nested.append(member_state_nested_of(Int64(a)))
+        var keys: List[String] = ["estimators"]
+        var values = List[SchemaValue]()
+        values.append(members^)
+        voting = member_state_new_named(schema_find(String("VotingRegressor")), keys, values)
+        var entry = member_state_find(voting)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var loaded = member_state_find(back)
+        var member = Int(_value_of(back, String("estimators")).handles[0])
+        var family = 0
+        clone = member_state_clone(member_state_find(member), family)
+        var shared = Int(_value_of(clone, String("kernel")).handles[0])
+        require(shared == Int(_value_of(member, String("kernel")).handles[0]), "a clone copied a kernel nothing wrote to")
+        var before = member_state_find(shared)[].record.words.copy()
+        var path: List[String] = ["a__kernel__length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_own_written(loaded, path)
+        member_host_set_params(loaded[].plan, loaded[].state, loaded[].record, path, two)
+        member_state_shared_written(loaded, path)
+        member = Int(_value_of(back, String("estimators")).handles[0])
+        var written = Int(_value_of(member, String("kernel")).handles[0])
+        require(written != shared, "the ensemble's member still names the clone's kernel")
+        _is(member_state_find(shared)[].record.words, before, "the clone's kernel")
+        var moved = 0
+        for k in range(len(before)):
+            moved += 1 if member_state_find(written)[].record.words[k] != before[k] else 0
+        require(moved == 1, "the member's kernel differs from the clone's in " + String(moved) + " words, not in its length")
+    finally:
+        _drop(clone)
+        _drop(back)
+        _drop(voting)
+        _drop(a)
+        _drop(kernel)
+
+
+def test_a_model_file_keeps_its_stream() raises:
+    """KMeans(n_clusters=1, init='random', n_init=1, random_state=RandomStream()) fitted once on the rows 0 and 2: the fit
+    drew one seed, so its stream stands at call 1. The model file gives the loaded estimator a stream of its own at call 1
+    (the member case w784_model_file_keeps_its_stream fits it again)."""
+    var stream = 0
+    var km = 0
+    var back = 0
+    var x: List[Float32] = [0.0, 2.0]
+    try:
+        stream = member_state_new_named(schema_find(String("RandomStream")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["n_clusters", "init", "n_init", "random_state"]
+        var values = List[SchemaValue]()
+        values.append(_whole(1))
+        values.append(_words(String("random")))
+        values.append(_whole(1))
+        values.append(seed_value_of(stream))
+        km = member_state_new_named(schema_find(String("KMeans")), keys, values)
+        var entry = member_state_find(km)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        var file = meta_model_file_bytes(entry[].plan, entry[].record, entry[].state)
+        var made = meta_model_load(Int(file.unsafe_ptr()), len(file), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(file)  # read in place by the load above
+        back = member_state_mint_made(made^)
+        var seed = _value_of(back, String("random_state"))
+        require(len(seed.handles) == 1 and Int(seed.handles[0]) != stream, "the loaded KMeans has no stream of its own")
+        var count = 0
+        require(_part(Int(seed.handles[0]), 0, count)[3] == 1.0, "the loaded stream is at call "
+                + String(_part(Int(seed.handles[0]), 0, count)[3]) + ", not 1")
+    finally:
+        _drop(back)
+        _drop(km)
+        _drop(stream)
+
+
+def test_a_fitted_copy_owns_its_kernel() raises:
+    """The copy a clone or a write takes of a FITTED GaussianProcessRegressor that owns its kernel names a kernel of its own,
+    held by it: it lives on when the source and its kernel are freed, and goes with the copy."""
+    var kernel = 0
+    var gpr = 0
+    var copy = 0
+    var x: List[Float32] = [0.0]
+    var y: List[Float32] = [2.0]
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["kernel", "alpha", "optimizer"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(kernel))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, Int64(0), String("")))
+        values.append(_words(String("none")))
+        gpr = member_state_new_named(schema_find(String("GaussianProcessRegressor")), keys, values)
+        member_state_keep_owned(gpr, kernel)
+        var entry = member_state_find(gpr)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 1, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 1, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 1, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        copy = _written_copy(gpr)
+        require(copy > 0 and member_state_find(copy)[].record.fitted, "the fitted regressor was not copied with its fit")
+        var own = Int(_value_of(copy, String("kernel")).handles[0])
+        require(own != kernel, "the copy names its source's kernel")
+        _drop(gpr)
+        gpr = 0
+        kernel = 0  # (owned: freed with the regressor)
+        require(member_state_find(own)[].holders == 1, "the copy does not hold its kernel")
+        _drop(copy)
+        copy = 0
+        var live = True
+        try:
+            _ = member_state_find(own)
+        except:
+            live = False
+        require(not live, "the kernel outlives the copy that owned it")
+    finally:
+        _drop(copy)
+        _drop(gpr)
+        _drop(kernel)
+
+
+def test_a_state_no_fit_made_is_not_copied_by_its_settings() raises:
+    """A Conv2d's settings are not the whole of it (its weights): no copy is made of one, so a clone goes on naming it."""
+    var conv = 0
+    try:
+        var keys: List[String] = ["in_channels", "out_channels", "kernel_size"]
+        var values = List[SchemaValue]()
+        for _ in range(3):
+            values.append(_whole(1))
+        conv = member_state_new_named(schema_find(String("Conv2d")), keys, values)
+        require(_written_copy(conv) == 0, "a Conv2d was copied by its settings")
+    finally:
+        _drop(conv)
+
+
+def test_a_nested_state_is_saved_as_it_waits() raises:
+    """A member of a VotingRegressor with a replacement waiting on it (a set_params its fit could not take: here alpha 3 for
+    2, given by hand) is saved with alpha 3, what its get_params answers, not with the 2 it was made with."""
+    var ridge = 0
+    var voting = 0
+    var back = 0
+    try:
+        var one: List[String] = ["alpha"]
+        var alpha = List[SchemaValue]()
+        alpha.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        ridge = member_state_new_named(schema_find(String("Ridge")), one, alpha)
+        var names: List[String] = ["r"]
+        var handles: List[Int64] = [Int64(ridge)]
+        var members = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, names^)
+        members.nested.append(member_state_nested_of(Int64(ridge)))
+        var keys: List[String] = ["estimators"]
+        var values = List[SchemaValue]()
+        values.append(members^)
+        voting = member_state_new_named(schema_find(String("VotingRegressor")), keys, values)
+        alpha[0] = SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, Int64(0), String(""))
+        member_state_find(ridge)[].record.pending = member_state_new_named(schema_find(String("Ridge")), one, alpha)
+        var entry = member_state_find(voting)
+        back = _restore_owned(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True))
+        var member = Int(_value_of(back, String("estimators")).handles[0])
+        var kept = _value_of(member, String("alpha")).number
+        require(kept == 3.0, "the loaded member has alpha " + String(kept) + ", not 3")
+    finally:
+        _drop(back)
+        _drop(voting)
+        _drop(ridge)
+
+
+def test_a_prefit_estimator_is_saved_with_what_waits() raises:
+    """A KernelRidge fitted with the linear kernel, held prefit by a SplitConformalRegressor, then given kernel 'rbf', which
+    its fit cannot take: through a blob the loaded estimator is fitted, its live settings are the fit's, and 'rbf' waits on
+    it (the member case w784_a_prefit_estimator_is_saved_with_what_waits predicts and fits with both)."""
+    var ridge = 0
+    var conformal = 0
+    var back = 0
+    var x: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var y: List[Float32] = [2.0, 4.0]
+    try:
+        var one: List[String] = ["kernel"]
+        var kernel = List[SchemaValue]()
+        kernel.append(_words(String("linear")))
+        ridge = member_state_new_named(schema_find(String("KernelRidge")), one, kernel)
+        var entry = member_state_find(ridge)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 2, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 2, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator", "prefit"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(ridge))
+        values.append(archive_value_bool(True))
+        conformal = member_state_new_named(schema_find(String("SplitConformalRegressor")), keys, values)
+        kernel[0] = _words(String("rbf"))
+        member_host_set_params(entry[].plan, entry[].state, entry[].record, one, kernel)
+        require(entry[].record.pending != 0, "the rbf kernel took a linear kernel's fit")
+        var holder = member_state_find(conformal)
+        back = _restore_owned(meta_state_bytes(holder[].plan, holder[].record, holder[].state, _ABI, True))
+        var loaded = member_state_find(Int(_value_of(back, String("estimator")).handles[0]))
+        require(loaded[].record.fitted, "the loaded estimator has no fit")
+        require(loaded[].record.pending != 0, "nothing waits on the loaded estimator")
+        require(_value_of(loaded[].record.pending, String("kernel")).text == "rbf", "the waiting kernel is not rbf")
+        require(_value_of(loaded[].handle, String("kernel")).text == "linear", "the fit's kernel is not linear")
+    finally:
+        _drop(back)
+        _drop(conformal)
+        _drop(ridge)
+
+
+def test_saved_batch_source_keeps_its_batch() raises:
+    """A BatchSource of batches of one over the core verify's light shards (four records), one batch into its epoch: a blob
+    brings it back there, and a damaged one is refused."""
+    var source = 0
+    var back = 0
+    try:
+        var keys: List[String] = ["path", "batch_size"]
+        var values = List[SchemaValue]()
+        values.append(_words(batch_source_light_write(String("core_state_check"), False)))
+        values.append(_whole(1))
+        source = member_state_new_named(schema_find(String("BatchSource")), keys, values)
+        var words = walk_take_i64(_seen(source, 0), "BatchSource", "words")
+        require(len(words) == 3 and words[2] == 0, "a new BatchSource is not at its first batch")
+        words[2] = 1
+        _import_part(source, MEMBER_BLOCK_SAVED, words, True)
+        back = _through_a_blob(source)
+        _damage_is_refused(source)
+        var count = 0
+        require(_part(back, 0, count)[2] == 1.0, "the loaded source is at batch " + String(_part(back, 0, count)[2])
+                + ", not 1")
+    finally:
+        _drop(back)
+        _drop(source)
+
+
+def test_a_waiting_state_keeps_one_stream() raises:
+    """A ShuffleSplit given a RandomStream, and a replacement waiting on it that names the same stream: the blob holds the
+    stream as often as the splitter's alone does, and the loaded splitter has the replacement's n_splits and one stream,
+    freed with it."""
+    var stream = 0
+    var splitter = 0
+    var back = 0
+    try:
+        stream = member_state_new_named(schema_find(String("RandomStream")), List[String](), List[SchemaValue]())
+        var keys: List[String] = ["n_splits", "random_state"]
+        var values = List[SchemaValue]()
+        values.append(_whole(2))
+        values.append(seed_value_of(stream))
+        splitter = member_state_new_named(schema_find(String("ShuffleSplit")), keys, values)
+        var entry = member_state_find(splitter)
+        var alone = _count_of(meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True),
+                              String("RandomStream"))
+        require(alone > 0, "the splitter's blob holds no stream")
+        values[0] = _whole(3)
+        entry[].record.pending = member_state_new_named(schema_find(String("ShuffleSplit")), keys, values)
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI, True)
+        var times = _count_of(blob, String("RandomStream"))
+        require(times == alone, "the stream stands " + String(times) + " times in the blob, not " + String(alone))
+        back = _restore_owned(blob)
+        require(_value_of(back, String("n_splits")).integer == 3, "the waiting n_splits is lost")
+        var seed = _value_of(back, String("random_state"))
+        require(len(seed.handles) == 1 and Int(seed.handles[0]) != stream, "the loaded splitter has no stream of its own")
+        _drop(back)
+        back = 0
+        var live = True
+        try:
+            _ = member_state_find(Int(seed.handles[0]))
+        except:
+            live = False
+        require(not live, "the loaded stream outlives the splitter that owned it")
+    finally:
+        _drop(back)
+        _drop(splitter)
+        _drop(stream)
 
 
 # (lane w40-heavy-import, 2026-12-12: test_nesting_fields_list_each_path_once is core_state_nesting_check.mojo, which

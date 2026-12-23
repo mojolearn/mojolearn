@@ -114,7 +114,7 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV7`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV8`: a second C library in the process shares it by name with the
 same source and layout, and each state remembers nothing of its library but the entries this file names at compile
 time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -149,6 +149,12 @@ from core.cluster_member_words import member_words_take_f32, member_words_f32_sl
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
 from core.member_lent import MEMBER_GIVEN_FLAT  # lane leftovers-b: a piece given as a vector
 from core.member_schema_text import schema_float_repr
+# lane w776: the block, state or session handed whole to a save and taken back from it
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK, saved_part, saved_row_i64, saved_damaged,
+    saved_part_refused,
+)
+from core.member_walk import walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i64
 from transformer.neural_block_public_impl import neural_copy_row_prefixes
 from transformer.neural_entry_table import (
     NEURAL_BLOCK_RESERVE, NEURAL_BLOCK_RELEASE, NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_FORWARD_FRESH,
@@ -421,6 +427,10 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var ints: List[Int64]
     var view: List[Float32]
     var extents: List[Int64]  # a TransformerState's keys() / values() extents (NNB_BLOCK_CACHE_SHAPE)
+    # lane w776 (THE SAVED PARTS): how many times a block's weights were loaded, and for a session how many of its block's
+    # loads its own weights are of (`_open_session`); the pieces an open session gave its state for one save
+    var loads: Int
+    var saved_pieces: List[List[Float32]]
 
     def __init__(out self):
         self.kind = -1
@@ -484,6 +494,8 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
         self.ints = List[Int64]()
         self.view = List[Float32]()
         self.extents = List[Int64]()
+        self.loads = 0
+        self.saved_pieces = List[List[Float32]]()
 
     def piece_ptr(self, i: Int) -> Int:
         """Piece i's float32 elements: the caller's buffer of a lent piece, else the state's own. One compare."""
@@ -513,8 +525,9 @@ comptime _GENERATIONS = 268435456
 # is tested again under the lock and refused there when a concurrent FREE of the same handle won (was: the loser
 # returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
-# NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV7", 7, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+# NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr). V8 / 8: NNBlockSlot.loads
+# and saved_pieces (lane w776).
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV8", 8, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
@@ -1104,6 +1117,7 @@ def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
     weight_epoch_bump()
     blk[].grads = List[List[Float32]]()
     blk[].loaded = True
+    blk[].loads += 1
     _profile_parts(blk)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if kind == NNB_MAMBA3:
@@ -1819,6 +1833,7 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     session.kind = NNB_SESSION + kind
     _take_config(session, blk[])
     session.loaded = True
+    session.loads = blk[].loads
     session.batch = st[].batch
     session.max_tokens = st[].max_tokens
     session.cached = st[].cached
@@ -2348,6 +2363,7 @@ def _session_release(s: _SlotPtr, st: _SlotPtr):
     """The session's release: the state no longer held, the session closed, its buffers and resident session
     freed."""
     st[].held_by = 0
+    st[].saved_pieces = List[List[Float32]]()
     s[].open = False
     s[].pieces = List[List[Float32]]()
     s[].weights = List[List[Float32]]()
@@ -2555,6 +2571,14 @@ def _new(call: _CallPtr) raises:
     var kind = Int(w[0])
     if kind < 0 or kind >= NNB_KINDS:
         raise Error("member ABI: unknown NN_BLOCK member kind " + String(kind))
+    if (call[].flags & MEMBER_NEW_BLANK) != 0:
+        # lane w776: an empty block or state its saved parts fill (a session is made from its block and its state)
+        if kind >= NNB_SESSION and kind < NNB_STATE:
+            raise _missing(nn_block_kind_name(kind) + ".__init__", "block")
+        var blank = NNBlockSlot()
+        blank.kind = kind
+        call[].state = _mint(blank^)
+        return
     if kind >= NNB_SESSION and kind < NNB_STATE:
         # <Kind>DecodeSession(block, state): the NEW words [1 .. 5] the block, [6 .. 10] the state (each: given, member
         # word split32, C handle split32), as decode_session(state) opens it
@@ -2677,6 +2701,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one block (module note); the slot owns the words until its next call or free."""
     var block = call[].block
     var kind = slot[].kind
+    if block >= MEMBER_BLOCK_SAVED:
+        _export_saved(slot, call)
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         raise Error("member ABI: an NN_BLOCK state's blocks are read by name (its schema's outputs and attributes)")
     if block == MEMBER_BLOCK_SCALARS:
@@ -2748,6 +2775,218 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].block = block
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a block    part 0 float64 [dt_lo, dt_hi, the configuration words (a TransformerBlock's)], then its weights in
+#              state_dict order (an absent optional tensor empty): the load is load_state_dict's own (`_load_from`)
+#   a state    part 0 int64 its words (`nn_state_words`), then its pieces. A state an OPEN SESSION holds is saved as the
+#              session has it now (one download on a GPU column): its own buffers are stale until sync_state or close
+#   a session  part 0 int64 [open]: its block and its state are the states its "keep" params name, saved whole beside it, so
+#              the loaded session opens on that block at that state: the next token is the one the saved session decodes next
+
+#: the words of a state record (`nn_state_words`)
+comptime NNB_STATE_WORDS = 14
+
+
+def nn_state_words(st: NNBlockSlot, mut words: List[Int64]):
+    """A state record's fields but its pieces, appended (also a CausalLM's layer states: transformer/causal_member.mojo)."""
+    words.append(Int64(st.kind))
+    words.append(Int64(st.batch))
+    words.append(Int64(st.max_tokens))
+    words.append(Int64(st.n_kv_heads))
+    words.append(Int64(st.head_dim))
+    words.append(Int64(st.window))
+    words.append(Int64(st.cached))
+    words.append(Int64(st.buffered))
+    words.append(Int64(1 if st.pending else 0))
+    words.append(Int64(st.position))
+    words.append(Int64(st.profile_id))
+    words.append(Int64(1 if st.usable else 0))
+    words.append(Int64(st.given_rows))
+    words.append(Int64(st.given_flat))
+
+
+def nn_state_from_words(words: List[Int64], at: Int) raises -> NNBlockSlot:
+    """The record of `nn_state_words` at `at`, its pieces to come; a count outside what a state holds is refused (a decode
+    indexes the caches by them)."""
+    if at < 0 or at + NNB_STATE_WORDS > len(words):
+        raise saved_damaged("decode state", "its words are short")
+    var st = NNBlockSlot()
+    st.kind = Int(words[at])
+    if st.kind < NNB_STATE or st.kind >= NNB_KINDS:
+        raise saved_damaged("decode state", "its kind is " + String(st.kind))
+    for k in range(1, NNB_STATE_WORDS):  # small-loop(the state's words)
+        if words[at + k] < 0:
+            raise saved_damaged(nn_block_kind_name(st.kind), "word " + String(k) + " is " + String(Int(words[at + k])))
+    st.batch = Int(words[at + 1])
+    st.max_tokens = Int(words[at + 2])
+    st.n_kv_heads = Int(words[at + 3])
+    st.head_dim = Int(words[at + 4])
+    st.window = Int(words[at + 5])
+    st.cached = Int(words[at + 6])
+    st.buffered = Int(words[at + 7])
+    st.pending = words[at + 8] != 0
+    st.position = Int(words[at + 9])
+    st.profile_id = Int(words[at + 10])
+    st.usable = words[at + 11] != 0
+    st.given_rows = Int(words[at + 12])
+    st.given_flat = Int(words[at + 13])
+    # (a Mamba-2 / Mamba-3 state buffers fewer than the 64 tokens of a chunk; a cache holds at most its positions)
+    if st.buffered >= 64 or (st.kind == NNB_STATE + NNB_TRANSFORMER and st.cached > st.max_tokens):
+        raise saved_damaged(nn_block_kind_name(st.kind), "it counts more tokens than it holds")
+    return st^
+
+
+def nn_state_pieces_whole(st: NNBlockSlot) raises:
+    """A loaded state has every piece of its kind, a TransformerState's caches of the size its words say (a Mamba state's are
+    checked against its block at every use: `_check_state`)."""
+    var block = st.kind - NNB_STATE
+    if len(st.pieces) != len(_piece_names(block)):
+        raise saved_damaged(nn_block_kind_name(st.kind), "it has " + String(len(st.pieces)) + " arrays")
+    if block != NNB_TRANSFORMER:
+        return
+    var factors: List[Int] = [st.batch, st.n_kv_heads, st.max_tokens if st.window == 0 else st.window, st.head_dim]
+    var n = 1
+    for k in range(4):  # small-loop(the cache's four extents)
+        if factors[k] < 1 or n > 2147483647 // factors[k]:
+            raise saved_damaged(nn_block_kind_name(st.kind), "its cache has no size")
+        n *= factors[k]
+    if len(st.pieces[0]) != n or len(st.pieces[1]) != n:
+        raise saved_damaged(nn_block_kind_name(st.kind), "its caches are not of the size it says")
+
+
+def _session_state(st: _SlotPtr) raises -> NNBlockSlot:
+    """The record and pieces of `st` as the open session that holds it has them now, in a record of their own: neither the
+    session nor `st` changes. Once per save of a held state: one copy of the pieces (a GPU column: one download)."""
+    var s = _at(st[].held_by)
+    var copy = NNBlockSlot()
+    copy.kind = st[].kind
+    copy.batch = st[].batch
+    copy.max_tokens = st[].max_tokens
+    copy.n_kv_heads = st[].n_kv_heads
+    copy.head_dim = st[].head_dim
+    copy.window = st[].window
+    copy.profile_id = st[].profile_id
+    copy.given_rows = st[].given_rows
+    copy.given_flat = st[].given_flat
+    for i in range(len(st[].pieces)):  # small-loop(a state's pieces)
+        copy.pieces.append(List[Float32](length=st[].piece_len(i), fill=0.0))
+    var word = _mint(copy^)
+    try:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            _copy_pieces(s, _at(word))
+        else:
+            _resident_sync(s, _at(word), False)
+            _at(word)[].usable = s[].usable
+    except error:
+        _ = _STORE.release(word)
+        raise error^
+    return _STORE.release(word)
+
+
+def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    """The saved parts of a block, a state or a session (section note)."""
+    var kind = slot[].kind
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1 if kind >= NNB_SESSION or slot[].loaded else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved_pieces = List[List[Float32]]()
+        slot[].ints = List[Int64]()
+        return
+    var part = saved_part(call[])
+    if kind < NNB_SESSION:
+        _require_loaded(slot)
+        call[].out_cols = 1 + len(nn_block_weight_names(kind))
+        if part >= call[].out_cols:
+            raise saved_part_refused(nn_block_kind_name(kind), part, call[].out_cols)
+        if part == 0:
+            slot[].scalars = [slot[].dt_lo, slot[].dt_hi]
+            slot[].scalars.extend(slot[].config.copy())
+            call[].dst = walk_row_f64(slot[].scalars)
+        elif part - 1 < len(slot[].weights):
+            call[].dst = walk_row_f32(slot[].weights[part - 1])
+        else:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_F32)  # an optional tensor the block does not hold
+        return
+    if kind < NNB_STATE:
+        if slot[].open:
+            # the session decodes with the weights its block had when it opened; they live in the session (on a GPU column
+            # on the device alone), and the block saved beside it has the ones it holds now
+            var blk = _at(slot[].block_word)
+            if blk[].loads != slot[].loads:
+                raise Error("ValueError: " + nn_block_kind_name(kind) + ": the block's weights were loaded again after "
+                            + "this session opened, so the saved block would not be the one it decodes with: close the "
+                            + "session, and open one on the block as it is now")
+        slot[].ints = [Int64(1 if slot[].open else 0)]
+        call[].out_cols = 1
+        call[].dst = saved_row_i64(slot[].ints)
+        return
+    call[].out_cols = 1 + len(slot[].pieces)
+    if part >= call[].out_cols:
+        raise saved_part_refused(nn_block_kind_name(kind), part, call[].out_cols)
+    if part == 0:
+        var words = List[Int64](capacity=NNB_STATE_WORDS)
+        slot[].saved_pieces = List[List[Float32]]()
+        if slot[].held_by != 0:
+            var now = _session_state(slot)
+            nn_state_words(now, words)
+            swap(slot[].saved_pieces, now.pieces)
+        else:
+            nn_state_words(slot[], words)
+        swap(slot[].ints, words)
+        call[].dst = saved_row_i64(slot[].ints)
+    elif len(slot[].saved_pieces) > 0:
+        call[].dst = walk_row_f32(slot[].saved_pieces[part - 1])
+    else:
+        call[].dst = MemberMatrix(slot[].piece_ptr(part - 1), 1, slot[].piece_len(part - 1), MEMBER_F32)
+
+
+def _import_saved(slot: _SlotPtr, call: MemberCall, part: Int) raises:
+    """A block's configuration (part 0; its weights follow through `_import`), a state's words and pieces, or a session's
+    word, into the state the load made (section note)."""
+    var kind = slot[].kind
+    var owner = nn_block_kind_name(kind)
+    if kind < NNB_SESSION:
+        var words = walk_take_f64(call.x, owner, "configuration")
+        var configured = kind == NNB_TRANSFORMER
+        if len(words) != 2 + (NNB_TRANSFORMER_WORDS if configured else 0):
+            raise saved_damaged(owner, "its configuration is " + String(len(words)) + " words")
+        slot[].dt_lo = words[0]
+        slot[].dt_hi = words[1]
+        if configured:
+            var config = List[Float64](capacity=NNB_TRANSFORMER_WORDS)
+            for i in range(NNB_TRANSFORMER_WORDS):  # small-loop(the configuration words)
+                if not isfinite(words[2 + i]):
+                    raise saved_damaged(owner, "a configuration word is not finite")
+                config.append(words[2 + i])
+            # the three codes the load reads as indexes (the rest it checks itself: `_transformer_config`)
+            if (config[13] < 0.0 or config[13] > 2.0 or config[16] < 0.0 or config[16] > 4.0 or config[21] < 0.0
+                    or config[21] > 2.0):
+                raise saved_damaged(owner, "its norm, mlp or numeric_profile is no code of this library")
+            swap(slot[].config, config)
+        return
+    if kind < NNB_STATE:
+        var words = walk_take_i64(call.x, owner, "open", 1)
+        if part != 0 or len(words) != 1 or (call.flags & MEMBER_IMPORT_DONE) == 0:
+            raise saved_damaged(owner, "it has more than its one word")
+        if words[0] == 0:
+            _session_close(slot, False)  # saved closed: its state is as the close left it
+        return
+    if slot[].held_by != 0:
+        raise saved_damaged(owner, "an open session holds it")
+    if part == 0:
+        var words = walk_take_i64(call.x, owner, "words", NNB_STATE_WORDS)
+        var st = nn_state_from_words(words, 0)
+        if st.kind != kind:
+            raise saved_damaged(owner, "it holds a " + nn_block_kind_name(st.kind))
+        swap(slot[], st)
+    else:
+        slot[].pieces.append(walk_take_f32(call.x, owner, "arrays"))
+    if (call.flags & MEMBER_IMPORT_DONE) != 0:
+        nn_state_pieces_whole(slot[])
+
+
 def _set_state_fields(slot: _SlotPtr, call: _CallPtr) raises:
     """THE SETTABLE ATTRIBUTE of a TransformerState (lane w4-core-owed; Python's `state.batch_size = 2`,
     `state.window = 1`, `state.cached_tokens = -1`: core/member_host_params.mojo `_set_live` hands the SCALARS words of
@@ -2792,17 +3031,22 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_IMPORT_SET) != 0:
         _set_state_fields(slot, call)
         return
+    var part = saved_part(call[])
+    if part >= 0 and (slot[].kind >= NNB_SESSION or part == 0):
+        _import_saved(slot, call[], part)
+        return
     if slot[].kind >= NNB_SESSION:
         raise Error("member ABI: only an NN_BLOCK block imports its weights")
-    var k = call[].block - MEMBER_BLOCK_FAMILY
+    # (a saved block's weight parts follow its configuration, part 0, in the order of the weight blocks)
+    var k = part - 1 if part > 0 else call[].block - MEMBER_BLOCK_FAMILY
     var count = len(nn_block_weight_names(slot[].kind))
     if k >= 0 and k < count and call[].x.given():
         # held aside (`view` words per tensor would alias): the tensors arrive one block per call
         while len(slot[].grads) < count:  # small-loop(at most twenty tensors)
             slot[].grads.append(List[Float32]())
-        var n = call[].x.rows * call[].x.cols
-        slot[].grads[k] = List[Float32](unsafe_uninit_length=n)
-        unsafe_memcpy(dest=slot[].grads[k].unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=n)
+        # lane w784: read as the element type it says it has, dense on the host (a file's block of bytes was read as four
+        # times as many: past its end)
+        slot[].grads[k] = walk_take_f32(call[].x, nn_block_kind_name(slot[].kind), "weights")
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         # the imported tensors validated and taken as load_state_dict takes them (one more copy, once per import)
         var given = List[MemberMatrix](capacity=count)

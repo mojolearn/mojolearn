@@ -2426,6 +2426,23 @@ static int64_t mc_damage(mc_case *c, const mc_slot *blob, int64_t d, mc_slot *ou
     return 0;
 }
 
+/* the block name of a state's first saved part (core/saved_parts.mojo MEMBER_BLOCK_SAVED); the others follow it */
+#define MC_BLOCK_SAVED (MOJOLEARN_BLOCK_FAMILY + 16384)
+
+/* `import_parts` (lane w784): the arrays, each one row, handed to the state as its saved parts in order, the last with
+   MOJOLEARN_IMPORT_DONE; stops at the first refusal */
+static int64_t mc_import_parts(mc_case *c, const mc_slot *on, int64_t arrays) {
+    mc_array *parts = NULL;
+    int64_t n = 0, rc = 0;
+    if (mc_arrays(c, arrays, &parts, &n) != 0) return MC_BROKEN;
+    for (int64_t i = 0; i < n && rc == 0; i++) {
+        int64_t given = parts[i].count > 0;
+        rc = mojolearn_member_import(on->family, on->state, MC_BLOCK_SAVED + i, i == n - 1 ? MOJOLEARN_IMPORT_DONE : 0,
+                                     given ? parts[i].data : NULL, given, parts[i].count, parts[i].dtype, 0);
+    }
+    return rc;
+}
+
 /* ---- one call of the case */
 
 static void mc_call(mc_case *c, int64_t call) {
@@ -2672,6 +2689,8 @@ static void mc_call(mc_case *c, int64_t call) {
             return;
         }
         rc = mc_damage(c, blob, cr_get(r, call, "damage"), &tmp);
+    } else if (op && !strcmp(op, "import_parts")) {
+        rc = mc_import_parts(c, on, cr_get(r, call, "arrays"));
     } else {
         mc_fail(c, "an op this runner does not know");
         return;
@@ -2770,7 +2789,9 @@ static int mc_word_known(const char *word) {
            descriptor (mc_shaped_value) */
         "shaped_value",
         /* saved bytes cut or with one byte changed, for a later load (mc_damage) */
-        "damage"};
+        "damage",
+        /* a state's saved parts handed over as its load does (mc_import_parts) */
+        "import_parts"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

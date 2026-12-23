@@ -10,8 +10,7 @@ call (the entries themselves are the wiring lane's, capi/mojolearn_core_capi.moj
   archive_model_save(plan, record, state) -> List[UInt8]
         the model file's BYTES of a fitted state made by name: the file the Python package's `save` writes for
         the same fit (one writer: core/native_archive_writer.mojo and its siblings), framed as its ZIP
-  archive_model_save_into(plan, record, state, buf, cap) -> Int
-        mojolearn_model_save's two-call protocol over it: built once at the sizing call, kept, copied at the next
+        (mojolearn_model_save's two-call protocol over it: core/member_meta_archive.mojo `meta_model_save_into`)
   archive_model_load(bytes, length, device) -> MemberNamed
         a fitted state from a model file of any format this library serves, saved by the Python package or by C
         (one reader: core/native_archive_reader.mojo and its siblings), made by name so that every attribute,
@@ -45,13 +44,9 @@ groves word, the four ANN index tags by the reader's layout table):
   refused in words, the owed work and its owner named (`archive_pending`): none today
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
-THE TWO-CALL SAVE (`archive_model_save_into`): the sizing call builds the file once and keeps its bytes on the state's
-record; the copy call takes them (lane AUDIT-P3-S1; was: built twice).
-
 Python-free. Cost: once per save or load (the ZIP framing and decoding across the host's cores inside); nothing per
 call or per row of any other operation.
 """
-from std.memory import unsafe_memcpy
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
@@ -94,6 +89,9 @@ from core.archive_member_common import (
     archive_mark_class_codes, archive_load_class_codes, archive_mark_mode_none, archive_load_mode_none,
     archive_mark_fit_record, archive_load_fit_record,
 )
+# lane w784: a RandomStream given as a seed, at its position (`archive_model_save_seeded`)
+from core.archive_member_common import ARCHIVE_SEED_STREAMS, archive_i64_vector, archive_seed_streams
+from core.native_archive_writer import archive_add_named
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
@@ -257,10 +255,31 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
     return seam_archive_save(plan, record, state)
 
 
+def archive_sequential_bytes(plan: MemberPlan, state: Int) raises -> List[UInt8]:
+    """A Sequential state's model file (its MLCKPT01 bytes): `archive_model_save`'s, and the block a saved state that
+    holds one carries (core/member_meta_archive.mojo `_save_member`). Once per save."""
+    # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
+    # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
+    # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
+    var hold = DeviceWorkHold(plan.member.work)
+    var bytes = seam_sequential_model_bytes(plan.route, state)
+    hold.give()
+    return bytes^
+
+
 def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
     """The model file's bytes of the fitted `state` (made by name: its record names the class). The Python save's
     refusals in its words and order (an unfitted state first); a state made by mojolearn_member_new has no class to
     name the format and is refused in words."""
+    return archive_model_save_seeded(plan, record, state, List[Int]())
+
+
+def archive_model_save_seeded(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
+                              seeds: List[Int]) raises -> List[UInt8]:
+    """`archive_model_save` of a state given a RandomStream as its seed (lane w784): `seeds`, the stream at its position as
+    core/member_meta_archive.mojo `_seed_streams` writes it, is the file's `seed_streams` member; empty: none, and the
+    file is as before. SCVI's file is another library's layout and has no place for it: refused in words. A Sequential's
+    checkpoint and a byte language model's hold no settings at all, so no seed either. One length test per save."""
     if not record.named():
         raise Error("ValueError: mojolearn core C API: a state made by mojolearn_member_new has no estimator class, "
             + "whose save format the file is; make it with mojolearn_estimator_new_named")
@@ -272,59 +291,22 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
             raise Error("AttributeError: '" + record.name + "' object has no model file (save the trainer's checkpoint)")
         return seam_byte_lm_model_save(state)
     if _sequential_class(record.name):
-        # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
-        # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
-        # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
-        var hold = DeviceWorkHold(plan.member.work)
-        var bytes = seam_sequential_model_bytes(plan.route, state)
-        hold.give()
-        return bytes^
+        return archive_sequential_bytes(plan, state)
     if plan.family == MEMBER_FAMILY_NN_SCVI:
+        if len(seeds) > 0:
+            raise Error("ValueError: mojolearn SCVI.save: the model file has no place for the RandomStream this estimator "
+                + "was given as its seed; save its state instead (a pickle holds the stream at its position), or give "
+                + "it an integer seed with set_params first")
         return seam_scvi_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)
     archive_mark_class_codes(record, members)  # lane roundtrip-rest: one length test for a fit on labels
     archive_mark_mode_none(record, members)  # lane w31-bc: numeric_mode None kept by a save / load
     archive_mark_fit_record(record, members)  # the fit's y rank, copied input and feature names
+    if len(seeds) > 0:
+        archive_add_named(members, archive_i64_vector(String(ARCHIVE_SEED_STREAMS), seeds))
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
     return bytes^
-
-
-def archive_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int,
-                            cap: Int) raises -> Int:
-    """THE TWO-CALL PROTOCOL OF mojolearn_model_save, BUILDING THE FILE ONCE (lane AUDIT-P3-S1; was: the C entry
-    built the bytes at the sizing call and again at the copy call). Returns the file's length.
-
-      buf == 0   the bytes are built and KEPT on the state's record (`record.save_bytes`), the length answered
-      buf != 0   the kept bytes (if any) are taken off the record and copied into buf, else built now; the record
-                 keeps nothing after a copy. A buffer shorter than the file is refused in words, nothing written, and
-                 the bytes stay kept for the retry
-
-    WHY THE RECORD, AND WHY IT IS SAFE (capi/mojolearn_core.h THREADS): save names a state, and "ONE STATE IS USED
-    FROM ONE THREAD AT A TIME: every call that names a state ... reads and writes the state's record without a
-    lock", so the kept bytes are read and written under the same contract as every other record field (no lock,
-    no second store, no process-wide table). STALENESS: every call that changes what the file would hold changes
-    the record first: a fit (`keep_fit`), an import (`forget_fit`) and set_params (a new record swapped in) drop the
-    kept bytes (SHARED NEED 1 of audit-p3-s1-RESULT.md), so a copy never answers an older fit; freeing the state
-    frees them. Two C libraries (CPU and GPU columns) each own their states' records: nothing is shared. Cost: the
-    bytes live from the sizing call to the copy (one file's size), never past the next fit, import or free."""
-    var bytes = List[UInt8]()
-    swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
-    if buf == 0 or len(bytes) == 0:
-        bytes = archive_model_save(plan, record, state)
-    var n = len(bytes)
-    if buf == 0:
-        swap(bytes, record.save_bytes)  # kept for the copy call
-        return n
-    if cap < n:
-        swap(bytes, record.save_bytes)  # kept for the retry with a buffer of the length answered
-        raise Error("ValueError: mojolearn core C API: mojolearn_model_save: the model file needs " + String(n)
-            + " bytes, buf holds " + String(cap))
-    if n > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=buf), src=bytes.unsafe_ptr(),
-            count=n)
-    _ = bytes
-    return n
 
 
 def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) raises -> ArchiveLoad:
@@ -359,15 +341,18 @@ def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, de
     return archive_load_state(load^, device)
 
 
-def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
+def archive_model_load(bytes: Int, length: Int, device: Int, mut seeds: List[Int]) raises -> MemberNamed:
     """A fitted state from the model file `bytes[0 .. length)` (borrowed for the call; nothing of it is kept: every
     block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
     it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
-    model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
-    return archive_model_load_class(bytes, length, device, String(""))
+    model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does.
+    `seeds` (lane w784): the words of the file's seed stream, left empty by a file without one; the caller gives the stream
+    they hold back to the state (core/member_meta_archive.mojo `_seed_streams_restored`)."""
+    return archive_model_load_class(bytes, length, device, String(""), seeds)
 
 
-def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: String) raises -> MemberNamed:
+def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: String,
+                             mut seeds: List[Int]) raises -> MemberNamed:
     """`archive_model_load`, an ONNX model built as class `expected` when it names one ("" any; a class's own load:
     mojolearn_model_load_as). Lane onnx-port: an ONNX-ML model (core/onnx_ml_import.mojo) is translated into the
     Mojolearn model file of its estimator, which the one reader below loads (the member's IMPORT, its own kernels);
@@ -376,17 +361,17 @@ def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: Str
     var direct = ArchiveLoad(String(""))
     var form = onnx_ml_translate(bytes, length, expected, onnx, direct)
     if form == ONNX_ML_FILE:
-        var made = _archive_model_load_bytes(Int(onnx.unsafe_ptr()), len(onnx), device)
+        var made = _archive_model_load_bytes(Int(onnx.unsafe_ptr()), len(onnx), device, seeds)
         _ = len(onnx)  # read by the load above through its address: alive past it (AGENTS.md part 6)
         return made^
     if form == ONNX_ML_LOAD:
         # an estimator with no model file format (Normalizer, StandardScaler from Scaler): the one tail makes it
         return archive_load_state(direct^, device)
-    return _archive_model_load_bytes(bytes, length, device)
+    return _archive_model_load_bytes(bytes, length, device, seeds)
 
 
-def _archive_model_load_bytes(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
-    """The load of a Mojolearn model file (`archive_model_load`'s body before lane onnx-port, unchanged)."""
+def _archive_model_load_bytes(bytes: Int, length: Int, device: Int, mut seeds: List[Int]) raises -> MemberNamed:
+    """The load of a Mojolearn model file (`archive_model_load`'s body before lane onnx-port; `seeds` as there)."""
     if seam_byte_lm_model_format_is(bytes, length):
         # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a LanguageModelTrainer on
         # this library's column (its route resolved once), its record the class's by name with no values
@@ -413,6 +398,8 @@ def _archive_model_load_bytes(bytes: Int, length: Int, device: Int) raises -> Me
         seam_scvi_publish_late()
         return archive_load_state(seam_scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
+    var held = archive_seed_streams(members, saved)  # (before a state is made: a refusal leaves none behind)
+    swap(seeds, held)
     var made = _made_of(members, tag, saved, device)
     # lane old-python-core r2 F1: the header literals' invalid escapes the reader collected (core/native_archive_read
     # .mojo, per member) raised as the old door's DeprecationWarnings (bindings/classical_archive_output_door.mojo

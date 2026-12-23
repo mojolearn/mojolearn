@@ -53,7 +53,12 @@ from core.member_abi import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
     MEMBER_DTYPE_MASK, member_unsupported, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_U8, MEMBER_F64, MemberMatrix,
-    MEMBER_I32,
+    MEMBER_I32, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+)
+# lane w776: a source's position saved and restored; every other holder of device words refused in words
+from core.member_walk import walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
@@ -2850,6 +2855,58 @@ def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
     return _STORE.mint(made^)
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a BatchSource   one part, int64 [the shards' fingerprint, epoch, records consumed]: the position its next fit starts at
+#   a Session       its settings while nothing was made in it. One that holds tensors, programs or optimizers is refused in
+#                   words: they are words of its device, with their own files (Program.save, save_state)
+#   a Program, an ImportedProgram, a DistributedProgram, a PartitionedProgram, a GraphIR   refused in words: each lives in
+#                   the session or reader that made it and has a file of its own. Their blob was written, and refused only
+#                   at the load ("is not made by its constructor")
+
+
+def _export_saved[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr) raises:
+    var kind = slot[].kind
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        return
+    if kind == SESSION_KIND_BATCH_SOURCE:
+        call[].out_cols = 1
+        if (call[].flags & MEMBER_SAVED_ASK) == 0:
+            slot[].export_words = [bitcast[DType.int64](slot[].spec.fingerprint), Int64(slot[].spec.epoch),
+                                   Int64(slot[].spec.consumed)]
+            call[].dst = saved_row_i64(slot[].export_words)
+        return
+    if kind != SESSION_KIND_SESSION:
+        raise Error("TypeError: cannot save the state of a " + _class_name(kind) + ": "
+            + ("keep the ONNX file it was read from and read it again" if kind == SESSION_KIND_GRAPH else (
+               "write it with save(path) and load it into a session with "
+               + ("Session.load_distributed or Session.load_partitioned" if kind == OWNED_KIND_DISTRIBUTED
+                  or kind == OWNED_KIND_PARTITIONED else "Session.load_program"))))
+    var used = slot[].addr == 0
+    if not used:
+        ref o = _session_ptr[E](slot)[]
+        used = len(o.tensors) > 0 or len(o.programs) > 0 or len(o.opts) > 0
+    if used:
+        raise Error("TypeError: cannot save the state of a Session that " + ("is closed" if slot[].addr == 0 else
+            "holds tensors, programs or optimizers on its device") + ": write a program with Program.save(path) and its "
+            + "training state with Session.save_state")
+    call[].out_cols = 0
+
+
+def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    """A BatchSource's position into the source the load opened again from its path: only over the same shards."""
+    if slot[].kind != SESSION_KIND_BATCH_SOURCE:
+        raise saved_damaged(_class_name(slot[].kind), "it holds nothing beside its settings")
+    var words = walk_take_i64(call[].x, "BatchSource", "words")
+    if len(words) != 3 or saved_part(call[]) != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0 or words[1] < 0 or (
+            words[2] < 0 or Int(words[2]) > slot[].n_batches):
+        raise saved_damaged("BatchSource", "its position is not one of its batches")
+    if bitcast[DType.uint64](words[0]) != slot[].spec.fingerprint:
+        raise Error("ValueError: BatchSource: the shards under " + slot[].spec.path + " are not the ones the saved source "
+            + "read, so its position in them means nothing: make a new BatchSource")
+    _reposition(slot, Int(words[1]), Int(words[2]))
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -2928,13 +2985,21 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         return 0
-    if operation == MEMBER_OP_EXPORT:
-        _session_export[E](_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), call)
-        return 0
-    if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+    var parts = call[].block >= MEMBER_BLOCK_SAVED and operation == MEMBER_OP_IMPORT  # lane w776: the saved parts
+    if operation != MEMBER_OP_EXPORT and not parts and (
+            operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0):
         member_unsupported("neural session", operation)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+    if operation == MEMBER_OP_EXPORT:
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved[E](slot, call)
+        else:
+            _session_export[E](slot, call)
+        return 0
+    if parts:
+        _import_saved(slot, call)
+        return 0
     var a = SessionArgs(call[].values, call[].value_count)
     var arrays = SessionArrays(call[].arrays, call[].array_count, call[].array_ranks, call[].array_shapes,
                                call[].array_dtypes)

@@ -70,7 +70,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV7` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV8` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -92,6 +92,12 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
     MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+)
+from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a position handed to a save and back
+from core.member_walk import walk_row_i32, walk_take_i32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_row_u64, saved_take_u64,
+    saved_damaged,
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -283,8 +289,13 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var numbers: List[Float64]
     var wide: List[UInt64]
     var disk: DiskState
+    # lane w776 (THE SAVED PARTS): one save's words and its copy of a PoissonDisk's sample; a load's until its last part
+    var saved: List[Int64]
+    var saved_disk: DiskState
 
     def __init__(out self):
+        self.saved = List[Int64]()
+        self.saved_disk = DiskState()
         self.engine = 0
         self.owned = False
         self.numbers = List[Float64]()
@@ -317,8 +328,15 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
 # w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
 # `choice_dtype`. V7 (audit w769): the state gained `improve`, `engine`, `owned`, `numbers`, `wide` and `disk`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV7", 7, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# V8 (lane w776): the state gained `saved` and `saved_disk`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV8", 8, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
+
+
+def _slot_of(handle: Int) raises -> _SlotPtr:
+    """The state a live handle of this store names (a law's engine), refused when it is gone. Once per call that reads
+    one; the one place an engine's address becomes a slot (lane w784)."""
+    return _SlotPtr(unsafe_from_address=_STORE.lookup(handle))
 
 
 def _mint(var slot_in: RandStreamSlot) raises -> Int:
@@ -1041,6 +1059,120 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     call[].out_cols = RS_BLOCK_COUNT
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+# THE POSITION of every class, so a loaded one draws what the saved one would draw next: part 0 int64 [kind, seed, stream,
+# counter, generated, whether it made its own engine, that engine's seed and generated count, a PoissonDisk's pool words
+# gone and tries]; parts 1 and 2 a PoissonDisk's points (float64 bits) and pool. The point tables are functions of the
+# settings and the seed, made with the state; a law's given engine is a state of its own, saved beside it.
+
+comptime _SAVED_WORDS = 10
+
+
+def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved = List[Int64]()
+        slot[].saved_disk = DiskState()
+        return
+    var part = saved_part(call[])
+    if part == 0:
+        # (under the stream's lock word: another state's call may be drawing from this one)
+        var word = _turn_word(slot)
+        _turn_lock(word)
+        slot[].saved = [Int64(slot[].kind), _signed(slot[].seed), _signed(slot[].stream), _signed(slot[].counter),
+                        Int64(slot[].generated), Int64(1 if slot[].owned else 0), Int64(0), Int64(0),
+                        Int64(slot[].disk.gone), _signed(slot[].disk.tried)]
+        slot[].saved_disk = slot[].disk.copy()
+        _turn_unlock(word)
+        if slot[].owned:
+            # (lane w784: the engine's place under its own lock word, as every draw from it takes it: `_points_taken`)
+            var engine = _slot_of(slot[].engine)
+            var turn = _turn_word(engine)
+            _turn_lock(turn)
+            slot[].saved[6] = _signed(engine[].seed)
+            slot[].saved[7] = Int64(engine[].generated)
+            _turn_unlock(turn)
+        call[].dst = saved_row_i64(slot[].saved)
+    elif part == 1:
+        call[].dst = saved_row_u64(slot[].saved_disk.points)
+    else:
+        call[].dst = walk_row_i32(slot[].saved_disk.pool)
+    call[].out_cols = 3
+
+
+def _seed_agrees(slot: _SlotPtr, seed: Int64, owner: String) raises:
+    """A point sequence is made with its state from the settings' seed, so the saved one must be it (they differ only when
+    the seed was left out and the default one is another now)."""
+    if _signed(slot[].seed) != seed:
+        raise Error("ValueError: mojolearn: the saved " + owner + " was made with another default seed than this library's: "
+                    + "make it with rng given to save and load its position")
+
+
+def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
+    var owner = randstream_kind_name(slot[].kind)
+    var part = saved_part(call[])
+    if part > 2 or ((call[].flags & MEMBER_IMPORT_DONE) != 0) != (part == 2):
+        raise saved_damaged(owner, "it has not its three parts")
+    if part == 0:
+        slot[].saved = walk_take_i64(call[].x, owner, "words")
+        return
+    if part == 1:
+        slot[].saved_disk.points = saved_take_u64(call[].x, owner, "points")
+        return
+    slot[].saved_disk.pool = walk_take_i32(call[].x, owner, "pool")
+    var w = slot[].saved.copy()
+    if len(w) != _SAVED_WORDS or w[0] != Int64(slot[].kind) or w[4] < 0 or (w[5] != 0) != slot[].owned:
+        raise saved_damaged(owner, "its words are not a " + owner + "'s")
+    if slot[].kind == RANDSTREAM_KIND_STREAM:
+        var stream = bitcast[DType.uint64](w[2])
+        var counter = bitcast[DType.uint64](w[3])
+        if stream >= UInt64(RS_TWO_POW_32) or counter > UInt64(RS_TWO_POW_32):
+            raise saved_damaged(owner, "its stream or counter is out of range")
+        slot[].seed = bitcast[DType.uint64](w[1])
+        slot[].stream = stream
+        slot[].counter = counter
+    elif slot[].kind != RANDSTREAM_KIND_NORMAL_QMC and slot[].kind != RANDSTREAM_KIND_COUNTS_QMC:
+        _seed_agrees(slot, w[1], owner)
+        if Int(w[4]) > slot[].limit:
+            raise saved_damaged(owner, "it drew more points than it has")
+    if slot[].owned:
+        var engine = _slot_of(slot[].engine)
+        _seed_agrees(engine, w[6], owner)
+        if w[7] < 0 or Int(w[7]) > engine[].limit:
+            raise saved_damaged(owner, "its engine drew more points than it has")
+        engine[].generated = Int(w[7])
+    if slot[].kind == RANDSTREAM_KIND_DISK:
+        _disk_whole(slot, owner)
+        slot[].saved_disk.gone = Int(w[8])
+        slot[].saved_disk.tried = bitcast[DType.uint64](w[9])
+        if slot[].saved_disk.gone < 0 or slot[].saved_disk.gone > len(slot[].saved_disk.pool):
+            raise saved_damaged(owner, "its pool is not whole")
+        swap(slot[].disk, slot[].saved_disk)
+    slot[].generated = Int(w[4])
+    slot[].saved = List[Int64]()
+    slot[].saved_disk = DiskState()
+
+
+def _disk_whole(slot: _SlotPtr, owner: String) raises:
+    """A loaded sample's points are in the box and its pool names points of it: a draw finds a point's cell and a pool's
+    point by them. One pass, once per load."""
+    ref disk = slot[].saved_disk
+    var d = slot[].d
+    var rows = len(disk.points) // d
+    var whole = rows * d == len(disk.points)
+    for e in range(len(disk.points) if whole else 0):  # small-loop(the numbers of one sample, once per load)
+        var low = dw(slot[].numbers[1 + e % d])
+        var high = dw(slot[].numbers[1 + d + e % d])
+        whole = whole and dle(low, disk.points[e]) and dle(disk.points[e], high)
+    for k in range(len(disk.pool) if whole else 0):  # small-loop(the pool of one sample, once per load)
+        whole = whole and disk.pool[k] >= 0 and Int(disk.pool[k]) < rows
+    if not whole:
+        raise saved_damaged(owner, "its sample is not in its box")
+
+
 def _randstream_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
@@ -1060,7 +1192,13 @@ def _randstream_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call)
         return 0
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported(randstream_kind_name(kind), operation)
@@ -1281,7 +1419,7 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: MultinomialQMC: n_trials must be >= 0")
     if w.word(LAW_W_ENGINE, 0.0) != 0.0:
         slot.engine = Int(w.word(LAW_W_ENGINE + 1, 0.0)) + Int(w.word(LAW_W_ENGINE + 2, 0.0)) * RS_TWO_POW_32
-        var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot.engine))
+        var engine = _slot_of(slot.engine)
         if engine[].d != engine_d:
             if normal:
                 raise Error("ValueError: Dimension of `engine` must be consistent with dimensions of mean and covariance. If "
@@ -1312,7 +1450,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     var d = slot[].d
     if n < 0:
         raise Error("ValueError: " + who + ": n must be >= 0")
-    var engine = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].engine))
+    var engine = _slot_of(slot[].engine)
     var r = LawRun()
     r.n = n
     r.kind = engine[].kind

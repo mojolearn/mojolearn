@@ -6,8 +6,8 @@ core/member_meta_archive.mojo module note THE FOREIGN CHILD, model_selection/met
 Host column, no Python, no second library: what crosses to the other library (its mojolearn_state_save / _load and
 mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OWED in meta-rest-RESULT.md).
 
-1. THE ARCHIVE IS VERSION 5: a settings file starts with the tag and version META_ARCHIVE_VERSION (5) and loads (made by
-   name); the same bytes with version 4 or 6 are refused in words naming the version.
+1. THE ARCHIVE IS VERSION 6: a settings file starts with the tag and version META_ARCHIVE_VERSION (6) and loads (made by
+   name); the same bytes with version 5 or 7 are refused in words naming the version.
 2. A FOREIGN NODE ROUND TRIP: `_write_foreign` writes the marker, the library word, family, kind and the bytes as one
    CHILD; `_Foreign` reads them back in place (the same words, the same bytes).
 3. A FOREIGN NODE OF THIS LIBRARY'S OWN WORD loads here (a file a GPU library saved, loaded in the library it named):
@@ -22,9 +22,12 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
 7. WHICH NESTED PLAN IS FOREIGN (`MetaForeignNested`): over a plan whose entry holds the pair (0, H), a nested plan
    naming H's own plan store entry answers H; any other plan answers 0; a plan of another family reads nothing.
 8. THE SEARCH'S FOREIGN BASE (`_foreign_base`): the pair at slot 0 first, else the first pair, else 0.
+9. (lane w776) AN EXPLAINER OF A LOADED MODEL frees what its copy of the model owns: the plan store holds as many
+   entries after the explainer's free as before its construction (the nested meta-estimator's entry stayed). Fault arm
+   faults-w776-explainer-copy-kept (tools/identity_lanes/native_faults.checks).
 
-FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 4 (case 1); drop the version compare
-in `meta_archive_load` (case 1: the version 4 file is not refused); drop the kind word in
+FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 5 (case 1); drop the version compare
+in `meta_archive_load` (case 1: the version 5 file is not refused); drop the kind word in
 `_write_foreign` (case 2: the bytes read one word late); make `_Foreign.own` always False (case 3: refused, no library to
 forward to); make `reachable` pass every word (case 4: a forward to a library that is not there, not the words); drop
 `single` in `_foreign_held` (case 6: the slot-2 pair of a one-estimator META answers 0); compare H's state handle in
@@ -33,24 +36,25 @@ scan (case 8).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberPlan
+from core.member_abi import MemberPlan, MemberCall, MemberMatrix, MEMBER_F32
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL,
+    SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_ARRAY,
 )
 from core.member_state_ops import member_state_new_named, member_state_nested_of, member_state_free
+from core.member_state_ops import member_state_fit, member_state_mint_made
 from core.member_state_table import member_state_find, member_state_mint, MEMBER_STATE_LIBRARY
-from core.member_host_params import member_host_class
+from core.member_host_params import member_host_class, member_host_estimator_value
 from core.meta_words import META_VOTE_CLASSIFIER
 from core.member_meta_archive import (
-    META_ARCHIVE_VERSION, meta_settings_save, meta_archive_load, meta_state_bytes, meta_foreign_named,
+    META_ARCHIVE_VERSION, meta_settings_save, meta_archive_save, meta_archive_load, meta_state_bytes, meta_foreign_named,
     MetaForeignNested, _Writer, _Reader, _Foreign, _write_foreign, _load_foreign_value, _foreign_held, _MARK_FOREIGN,
 )
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
 from core.column_forward import COLUMN_FORWARD_ABI_VERSION
-from ensemble.ensemble_member import meta_plan_mint, meta_plan_release, meta_plan_adopt_foreign
+from ensemble.ensemble_member import meta_plan_mint, meta_plan_release, meta_plan_adopt_foreign, _PLANS
 from model_selection.meta_admit_search import _foreign_base
 
 #: A library word no Mojolearn library has (the formula's words are below 16): never reachable, never forwarded to.
@@ -122,13 +126,13 @@ def _refused_version(mut bytes: List[UInt8], version: Int) -> String:
 
 
 def test_archive_version() raises:
-    # version 5: a fitted NAMED carries whether the fit's input was copied; no other version is read
-    require(META_ARCHIVE_VERSION == 5, "the archive version is 5")
+    # version 6: an estimator two values name is written once; no other version is read
+    require(META_ARCHIVE_VERSION == 6, "the archive version is 6")
     var bag = _bagging(2)
     try:
         var entry = member_state_find(bag)
         var bytes = meta_settings_save(entry[].plan, entry[].record, entry[].state)
-        require(_word_at(bytes, 16) == 5, "the file's version word is 5, got " + String(_word_at(bytes, 16)))
+        require(_word_at(bytes, 16) == 6, "the file's version word is 6, got " + String(_word_at(bytes, 16)))
         var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
         _ = len(bytes)
         var record = MemberSchemaRecord()
@@ -137,10 +141,10 @@ def test_archive_version() raises:
         require(member_host_class(member_state_find(loaded)[].record) == "BaggingRegressor",
                 "the file loads its class")
         _free(loaded)
-        var older = _refused_version(bytes, 4)
-        require(older.find("version 4") >= 0, "a version 4 file is refused in words, got: " + older)
-        var newer = _refused_version(bytes, 6)
-        require(newer.find("version 6") >= 0, "a version 6 file is refused in words, got: " + newer)
+        var older = _refused_version(bytes, 5)
+        require(older.find("version 5") >= 0, "a version 5 file is refused in words, got: " + older)
+        var newer = _refused_version(bytes, 7)
+        require(newer.find("version 7") >= 0, "a version 7 file is refused in words, got: " + newer)
     finally:
         _free(bag)
 
@@ -271,6 +275,59 @@ def test_search_foreign_base() raises:
         meta_plan_release(entry)  # its made-up pairs are not live states: skipped
         meta_plan_release(empty)
         meta_plan_release(later)
+
+
+def _plan_entries() raises -> Int:
+    """The live entries of the meta-estimators' plan store."""
+    var store = _PLANS.get_or_create_ptr()
+    return store[].count - len(store[].free)
+
+
+def test_explainer_frees_what_its_model_copy_owns() raises:
+    # case 9: a BaggingRegressor over a BaggingRegressor over LinearRegression, fitted on y = 2 x, saved, loaded, then
+    # explained: the explainer's own fitted copy of the loaded model owns a copy of the inner BaggingRegressor
+    var before = _plan_entries()
+    var made = List[Int]()  # freed in reverse order
+    try:
+        var inner = _bagging(2)
+        made.append(inner)
+        var keys: List[String] = [String("estimator"), String("n_estimators")]
+        var values = List[SchemaValue]()
+        values.append(member_host_estimator_value(inner))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+        var outer = member_state_new_named(schema_find(String("BaggingRegressor")), keys, values)
+        made.append(outer)
+        var x: List[Float32] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+        var y: List[Float32] = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]
+        var entry = member_state_find(outer)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 8, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 8, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 8, 1, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var bytes = meta_archive_save(entry[].plan, entry[].record, entry[].state)
+        var loaded = member_state_mint_made(meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes),
+                                                              ARCHIVE_DEVICE_DEFAULT))
+        _ = len(bytes)
+        made.append(loaded)
+        var held = _plan_entries()
+        var explain_keys: List[String] = [String("model"), String("data")]
+        var explain_values = List[SchemaValue]()
+        explain_values.append(member_host_estimator_value(loaded))
+        var rows = SchemaValue(SCHEMA_VALUE_ARRAY, 0.0, String(""))
+        rows.numbers = [0.0, 1.0]
+        rows.cols = 1
+        explain_values.append(rows^)
+        var explainer = member_state_new_named(schema_find(String("KernelExplainer")), explain_keys, explain_values)
+        require(_plan_entries() > held, "the explainer's copy of the model has plan store entries of its own")
+        _free(explainer)
+        require(_plan_entries() == held, "the explainer's free leaves " + String(_plan_entries() - held)
+                + " plan store entries of its model copy")
+    finally:
+        for k in range(len(made) - 1, -1, -1):  # small-loop(the states made above)
+            _free(made[k])
+    require(_plan_entries() == before, "every plan store entry of the case is released")
 
 
 def main() raises:

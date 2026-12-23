@@ -122,7 +122,6 @@ from core.core_verify import (
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model files (lane S1, as revised by its audit), clone,
 # fit-output sizing, attribute shapes, handle-valued attributes, the core's parameter-name map (lanes W1C-CORE / M-GBDT)
 from core.member_used import member_used
-from core.archive_member_entry import archive_model_format, archive_model_save_into, archive_model_load
 from core.member_host_door import (
     member_host_clone, member_host_fit_on_twin, member_host_fit_outputs_sized, member_host_attribute_state, member_host_fit_result,
 )
@@ -281,8 +280,10 @@ from core.member_schema_types import (
 )
 from core.member_schema_types import SchemaParam  # lane core11: a method's keyword params (positions from a base)
 from core.member_state_ops import member_state_outputs, member_state_hold_callers
+from core.member_state_ops import member_state_publish_loads  # lane w776: before every load
 from core.member_state_ops import member_state_mint_words  # lane w773: a handle-valued attribute's state (kernel_)
 from core.member_state_ops import member_state_own_written  # lane w773: set_params(name__key) of a shared nested state
+from core.member_state_ops import member_state_shared_written  # lane w776: of one several loaded states name
 # a RandomStream given as a seed (core/seed_stream.mojo)
 from core.member_state_ops import SeedRun, member_seed_call, member_seed_end, member_seed_function, member_seed_keep
 from core.member_state_ops import member_seed_elsewhere
@@ -4733,8 +4734,8 @@ def mojolearn_model_save(family: Int, state: Int, buf: Int, cap: Int, length: In
 
 
 def _model_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int, mut lock: ProcessLockHold) -> Int:
-    """The model file's BYTES of a fitted state made by name (core/archive_member_entry.mojo
-    `archive_model_save_into`): buf NULL builds the file once and keeps it on the state's record for the copy call
+    """The model file's BYTES of a fitted state made by name (core/member_meta_archive.mojo
+    `meta_model_save_into`): buf NULL builds the file once and keeps it on the state's record for the copy call
     (the record's `save_bytes`, dropped by the state's next fit, import, labels restore, set_params or free); a short
     buffer is refused, nothing written (the bytes stay kept for the retry)."""
     if state == 0:
@@ -4773,6 +4774,7 @@ def mojolearn_model_load(bytes: Int, length: Int, device: Int, family: Int, stat
         # the process lock (lane lock-core's rule): a load always takes it (the kind is known only once the file is
         # read; it runs the member's NEW and IMPORT). Once per load
         with ProcessLockScope(process_lock_at()):
+            member_state_publish_loads()
             var made = meta_model_load(bytes, length, device)
             var made_family = made.plan.family
             # the one mint of a state the core made (`_mint`: a refused mint frees the member state and a META's plan
@@ -4880,6 +4882,7 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
         return _forward_load(_FW_STATE_LOAD, bytes, length, device, expected, family, state)
     try:
         with ProcessLockScope(process_lock_at()):  # the process lock: a load always takes it (once per load)
+            member_state_publish_loads()
             var made = meta_state_load(bytes, length, device, _c_text(expected) if expected != 0 else String(""),
                                        CAPI_ABI_VERSION)
             var made_family = made.plan.family
@@ -4942,6 +4945,7 @@ def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int,
         return _forward_load(_FW_MODEL_LOAD_AS, bytes, length, device, expected, family, state)
     try:
         with ProcessLockScope(process_lock_at()):  # the process lock: a load always takes it (once per load)
+            member_state_publish_loads()
             var made = meta_model_load_as(bytes, length, device, _c_text(expected) if expected != 0 else String(""))
             var made_family = made.plan.family
             var handle = _mint(made^)
@@ -8538,6 +8542,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
                 seed_given_draw(given.keys, given.values, seeds)
         member_state_own_written(entry, given.keys)  # lane w773: a nested state a clone shares, copied for this write
         member_host_set_params(entry[].plan, entry[].state, entry[].record, given.keys, given.values)
+        member_state_shared_written(entry, given.keys)  # lane w776: the other loaded states that name what was written
         # lane wire6: a conformal class / explainer holds the caller's estimators its new values name (two compares
         # for every other family)
         member_state_hold_callers(entry)

@@ -79,6 +79,13 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
 from core.member_abi import MEMBER_NEW_LOADED
+from core.member_abi import MEMBER_IMPORT_DONE  # lane w776: a layer handed whole to a save and taken back from it
+from core.member_walk import walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_damaged,
+    saved_part_refused,
+)
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -156,8 +163,10 @@ struct NnCnnSlot(Copyable, Movable, Defaultable):
     var adaptive: NnCnnAdaptive
     var block: NnCnnBlock
     var scalars: List[Float64]       # the SCALARS block of the last export (kept for the view's life)
+    var saved: List[Int64]           # lane w776: the words of one save, or of a load until its last block has come
 
     def __init__(out self):
+        self.saved = List[Int64]()
         self.kind = -1
         self.conv = NnCnnConv()
         self.pool = NnCnnPool()
@@ -174,7 +183,8 @@ struct NnCnnSlot(Copyable, Movable, Defaultable):
 # store the untagged word (`call[].state - NN_CNN_HANDLE_TAG`); a handle at or below the tag is an untagged word <= 0,
 # which the store refuses as the old `_lookup` did. V2: the store became MemberStoreTable[NnCnnSlot] (generation /
 # live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[NnCnnSlot, "MojolearnNnCnnLayerMemberStoreV2", 2, "CNN layer", _CHUNK, _INDEX_SPAN]
+# V3 (lane w776): the slot gained `saved`.
+comptime _STORE = MemberStore[NnCnnSlot, "MojolearnNnCnnLayerMemberStoreV3", 3, "CNN layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnCnnSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -1691,6 +1701,67 @@ def _import(slot: _SlotP, call: _CallP) raises:
     _set_pool_indices(slot, src.data, src.rows * src.cols, src.dtype)
 
 
+# ---- the saved parts (lane w776; core/saved_parts.mojo)
+#
+# part 0 int64 [kind, a Dropout2d's seed (its 64 bits; it may be one the process's default sequence gave), then the walk
+# index of each block that follows]; then those blocks of the walk, taken by `_import` as a model file's are: the counters
+# and the mode, the weights, the running statistics, the gradients of the last backward. What a forward leaves for its
+# backward alone (its input, a pool's winners, a dropout's mask) is not state: a loaded layer asks for a forward first, in
+# words, so a pool holds nothing beside its settings.
+
+
+def _export_saved(slot: _SlotP, call: _CallP) raises:
+    var kind = slot[].kind
+    var stateful = (kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D or kind == NN_CNN_BATCHNORM2D
+                    or kind == NN_CNN_BATCHNORM1D or kind == NN_CNN_DROPOUT2D or kind == NN_CNN_BASIC_BLOCK)
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        call[].out_cols = 1 if stateful else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        slot[].saved = List[Int64]()
+        return
+    var asked = call[].block
+    var part = saved_part(call[])
+    if part == 0:
+        nn_cnn_sync(slot, _entry(call))  # the resident values come down once, here
+        var words: List[Int64] = [Int64(kind), bitcast[DType.int64](slot[].drop.seed), Int64(0)]
+        for i in range(1, _block_count(slot) if kind != NN_CNN_DROPOUT2D else 1):  # small-loop(the layer's array blocks)
+            if _array_view(slot, i - 1).rows > 0:
+                words.append(Int64(i))
+        swap(slot[].saved, words)
+        call[].dst = saved_row_i64(slot[].saved)
+    else:
+        if part >= len(slot[].saved) - 1:
+            raise saved_part_refused(nn_cnn_class_name(kind), part, max(len(slot[].saved) - 1, 0))
+        call[].block = Int(slot[].saved[1 + part])
+        call[].flags = MEMBER_BLOCK_BY_INDEX
+        _export(slot, call)
+        call[].flags = 0
+        call[].block = asked
+    call[].out_cols = len(slot[].saved) - 1
+
+
+def _import_saved(slot: _SlotP, call: _CallP) raises:
+    var owner = nn_cnn_class_name(slot[].kind)
+    var asked = call[].block
+    var part = saved_part(call[])
+    var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if part == 0:
+        slot[].saved = walk_take_i64(call[].x, owner, "words")
+        if len(slot[].saved) < 3 or slot[].saved[0] != Int64(slot[].kind):
+            raise saved_damaged(owner, "its words are not a " + owner + "'s")
+        slot[].drop.seed = bitcast[DType.uint64](slot[].saved[1])
+    if last != (part == len(slot[].saved) - 2) or part > len(slot[].saved) - 2:
+        raise saved_damaged(owner, "it has not its blocks")
+    if part > 0:
+        call[].block = Int(slot[].saved[1 + part])
+        call[].flags = MEMBER_BLOCK_BY_INDEX
+        _import(slot, call)
+        call[].block = asked
+    if last:
+        slot[].saved = List[Int64]()
+
+
 def _set_pool_indices(slot: _SlotP, data: Int, count: Int, dtype: Int) raises:
     """`indices_ = v` of a pool (lane fault-arms: the one body of the block IMPORT and of the set_indices query):
     int32 winners of the last max forward's output shape, copied once; the host winners from now on (the old
@@ -1769,9 +1840,15 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
             member_unsupported(cls, operation)
         _method(slot, call)
     elif operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        _import(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _import_saved(slot, call)
+        else:
+            _import(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 0
         call[].out_dtype = MEMBER_F32

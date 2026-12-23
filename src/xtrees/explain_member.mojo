@@ -61,8 +61,8 @@ from core.member_schema_types import (
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_lent import member_matrix_take_f32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
-from core.member_state_table import member_state_find, member_state_release
-from ensemble.meta_admit import meta_admit_release
+from core.member_state_table import member_state_find
+from core.member_state_drop import member_state_free_made  # lane w776: the model copy freed by its owner
 from core.result_store import ResultArray
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
@@ -927,15 +927,11 @@ def _free(state: Int):
     s.unsafe_deinit_pointee()
     s.free()
     if model > 0 and not held:
-        # the model copy this state owns (W-META-1): its member FREE, a META plan store entry, its table entry
-        try:
-            var entry = member_state_find(model)
-            var free = MemberCall(entry[].plan.route, entry[].state)
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, free)
-            meta_admit_release(entry[].plan)
-            member_state_release(model)
-        except:
-            pass
+        # the model copy this state owns (W-META-1), whole: its member FREE, a META plan store entry, its table entry and
+        # (lane w776) the nested states the copy owns, each freed the same way. A copy of a model that was LOADED owns the
+        # nested estimators its values name (lane w773); a nested meta-estimator's plan store entry stayed for the
+        # process's life
+        member_state_free_made(model)
 
 
 def _export_block(s: _StatePtr, call: _CallPtr) raises:

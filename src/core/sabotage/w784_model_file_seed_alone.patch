@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -494,7 +494,7 @@
+         if seed_marked(record.values[k]):
+             seeds.keys.append(record.keys[k].copy())
+             seeds.values.append(record.values[k].copy())
+-    if len(seeds.keys) == 0:
++    if len(seeds.keys) >= 0:  # SABOTAGE faults-w784-model-file-seed-alone: the file holds the last fit's integer (both columns)
+         return words^
+     seeds.index = record.index
+     seeds.name = record.name.copy()
