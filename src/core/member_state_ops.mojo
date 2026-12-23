@@ -83,8 +83,8 @@ from core.member_late_entry import member_late_publish
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
-from core.member_meta_archive import meta_holds_states
-from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
+from core.meta_fitted_copy import meta_walk_copy_v1
+from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_holds_states
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
 from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD

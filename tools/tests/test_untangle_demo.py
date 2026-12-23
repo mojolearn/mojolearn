@@ -192,6 +192,24 @@ def test_only_a_module_that_renders_notices_imports_the_renderer():
     assert not re.search(r"^\s*(?:from|import) ", leaf.split('"""')[2], re.M)  # it imports nothing
 
 
+def test_the_modules_cut_out_of_a_hub_reach_no_hub():
+    # lane w755a: each module below was taken out of a hub so that a library can hold it alone; it reaches (function
+    # imports and package initializers included: the build key's own walk) none of what it was cut from
+    cut = {"core/meta_fitted_copy_late.mojo": ("core/member_meta_archive.mojo", "core/archive_member_entry.mojo",
+                                               "core/member_host_door.mojo", "core/meta_fitted_copy.mojo"),
+           "core/member_schema_state.mojo": ("core/forest_class_names.mojo", "core/member_forget_point.mojo"),
+           "core/member_labels_types.mojo": ("core/member_present.mojo", "core/member_schema_run.mojo"),
+           "core/member_forget_point.mojo": ("core/member_host_door.mojo",)}
+    for rel, never in cut.items():
+        order, _missing = SPLIT.closure(ROOT / "src", rel)
+        reached = {p.relative_to(ROOT / "src").as_posix() for p in order}
+        assert len(reached) > 1 and not reached & set(never), (rel, sorted(reached & set(never)))
+    # the trees library copies a fitted state through the leaf only (the direct walk is the archive's)
+    ensemble = (ROOT / "src/ensemble/ensemble_member.mojo").read_text()
+    assert "from core.meta_fitted_copy_late import meta_fitted_copy_late" in ensemble
+    assert not re.search(r"^\s*from core\.(?:meta_fitted_copy|member_meta_archive|member_state_ops) import", ensemble, re.M)
+
+
 def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):
     # audit w622a: tools/ops/member_leaves.py, the one reader the five tools share
     leaves = _load("member_leaves")
