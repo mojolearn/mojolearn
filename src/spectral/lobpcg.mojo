@@ -138,7 +138,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
                 return ftz(identical_mul(Float32(0.5), ftz(a.unsafe_load(i * q + j) + a.unsafe_load(j * q + i))))
             if i != j:
                 return Float32(0)
-            # the operator is negative semidefinite: no eigenvalue lies below minus the sum of its diagonal's sizes
+            # below every eigenvalue: of a negative semidefinite operator none lies below minus the sum of its diagonal's
+            # sizes, of one of norm at most 1 none below -1 (`sizes` starts at 1)
             var sizes = Float32(1)
             for r in range(q):  # driver-loop: over the small matrix's diagonal
                 sizes = ftz(sizes + abs(a.unsafe_load(r * q + r)))
@@ -204,10 +205,12 @@ def lobpcg_direct(n: Int, k: Int) -> Bool:
 
 
 def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
-                                 mut eigenvalues: List[Float32]) raises -> LanczosStatus:
+                                 mut eigenvalues: List[Float32],
+                                 max_iterations: Int = LOBPCG_MAX_ITERATIONS) raises -> LanczosStatus:
     """The k largest algebraic eigenpairs (module note) for n >= 5 k + 1 rows. S and A S hold zeros on entry. On return
     the eigenvectors are the last k rows of S (3 (k + 1) x n), ascending, orthonormal; `eigenvalues` their values. The
-    status says how the solve ended: its residual is the block's largest (the guard's included), `restarts` 0."""
+    status says how the solve ended: its residual is the block's largest (the guard's included), `restarts` 0. The
+    operator is negative semidefinite (the negated Laplacian) or of norm at most 1 (sparse.linalg.svds, lane w740)."""
     var m = k + 1
     var q = 3 * m
     var x_at = 2 * m * n
@@ -242,7 +245,7 @@ def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32,
             if worst <= max(tolerance, LOBPCG_ATTAIN * largest):
                 status.converged = True
                 break
-            if step >= LOBPCG_MAX_ITERATIONS:
+            if step >= max_iterations:
                 break
             ops.apply(m, m)
         ops.product(LOB_H, 0, LOB_S, LOB_AS, q, q, n, OP_NT)
