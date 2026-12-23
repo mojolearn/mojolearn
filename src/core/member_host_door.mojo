@@ -5117,7 +5117,8 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
             # `_lr_spec`); set_params is that edit on the C path (box run 0083, parity_a tail4 row 19). A schedule an
             # optimizer copied is refused above (`lent_to`)
             or name == "StepLR" or name == "ExponentialLR" or name == "OneCycleLR" or name == "ConstantLR"
-            or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
+            # (lane w720: ConstantWithWarmupLR is the old package's ConstantLR; its rename by lane w655 left it out)
+            or name == "ConstantWithWarmupLR" or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
         # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py
