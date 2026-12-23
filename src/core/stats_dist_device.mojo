@@ -6,9 +6,13 @@ route row names on a GPU library (metricsfn/function_rows_special_tails.mojo), c
 per answered array with the plan it made. The request is core/stats_dist_host.mojo's.
 
 THE DEVICE WORK, core/special_tails_device.mojo's form: one upload of the plan and of each present operand's elements as
-lent, ONE launch of `k_stats_dist[OP]` (grid-stride, one thread per element, `dist_element[OP]`, the host loop's step),
-one download of the result. The code is a compile-time parameter of the kernel, chosen here once per call. No host step
-touches an element. The core's process device context under the device-work lock; no state.
+lent, ONE launch (grid-stride, one thread per element, `dist_element[DIST, KIND]`, the host loop's step), one download of the
+result. No host step touches an element, and a call of one element runs here as a call of many does.
+
+THE KERNELS (audit w745a): `k_dist_summary[DIST]` (mean, var, std, skewness, kurtosis, moment, entropy) and
+`k_dist_expect[DIST]` (of x, x^2, log x); a quantile and a draw launch the tail table's quantile kernel
+(`device_dist_family`). The distribution is a compile-time parameter, chosen here once per call; the kind a kernel argument
+compared once per thread, outside the element loop. The core's process device context under the device-work lock; no state.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
@@ -18,54 +22,88 @@ from core.neural_context import process_ctx
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
-from core.special_tails_device import _bytes_up, _operand_bytes
-from core.special_tails_eval import TailsP, TP_N, TP_OUT_F32, ST_DIST_COUNT
-from core.stats_dist_eval import dist_element, dist_kind_served, DIST_PLAN_WORDS, DK_STRIDE, DK_COUNT
-from core.stats_dist_host import STATS_DIST_RUN_ADDRESSES, STATS_DIST_RUN_INTS
+from core.special_tails_device import _bytes_up, _operand_bytes, device_dist_family
+from core.special_tails_eval import (
+    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_RVS, TF_QUANTILE,
+)
+from core.special_tails_host import request_words
+from core.stats_dist_eval import (
+    dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DF_SUMMARY, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
+)
+from core.stats_dist_host import dist_kind_known, STATS_DIST_RUN_ADDRESSES, STATS_DIST_RUN_INTS
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
 comptime _MAX_BLOCKS = 65535
 
 
-def k_stats_dist[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, o5: TailsP,
-                          dst: TailsP, n: Int64):
-    """One element per thread, grid-stride: `dist_element[OP]`."""
+def k_dist_summary[DIST: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, o5: TailsP,
+                              dst: TailsP, n: Int64, kind: Int64):
+    """One element per thread, grid-stride: `dist_element` of distribution DIST and the summary kind `kind`, which the thread
+    compares once, before its elements."""
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    while i < Int(n):
-        dist_element[OP](plan, i, o0, o1, o2, o3, o4, o5, dst)
-        i += stride
+    comptime for k in range(DK_COUNT):
+        comptime if family_kind(DIST, DF_SUMMARY, k):
+            if Int(kind) == k:
+                while i < Int(n):
+                    dist_element[DIST, k](plan, i, o0, o1, o2, o3, o4, o5, o5, dst)  # (a summary reads no slot 6)
+                    i += stride
 
 
-def _device_run[OP: Int](ctx: DeviceContext, aa: Int) raises:
+def k_dist_expect[DIST: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, o5: TailsP,
+                             o6: TailsP, dst: TailsP, n: Int64, kind: Int64):
+    """`k_dist_summary` of expect's kinds, whose upper bound is slot 6."""
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    comptime for k in range(DK_COUNT):
+        comptime if family_kind(DIST, DF_EXPECT, k):
+            if Int(kind) == k:
+                while i < Int(n):
+                    dist_element[DIST, k](plan, i, o0, o1, o2, o3, o4, o5, o6, dst)
+                    i += stride
+
+
+def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) raises:
+    """Kind `kind` of family FAMILY of distribution DIST over the plan's n elements, float64."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-    var plan_host = TailsP(unsafe_from_address=a[0])
+    var plan_host = request_words(aa, 0)
     var n = Int(plan_host[TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], DIST_PLAN_WORDS * 8)
-    # driver work: the six operand slots, each held in its own var for the launch (AGENTS.md part 6)
+    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    # driver work: the operand slots, each held in its own var for the launch (AGENTS.md part 6)
     var b0 = _bytes_up(ctx, a[1], _operand_bytes(plan_host, a, 0))
     var b1 = _bytes_up(ctx, a[2], _operand_bytes(plan_host, a, 1))
     var b2 = _bytes_up(ctx, a[3], _operand_bytes(plan_host, a, 2))
     var b3 = _bytes_up(ctx, a[4], _operand_bytes(plan_host, a, 3))
     var b4 = _bytes_up(ctx, a[5], _operand_bytes(plan_host, a, 4))
     var b5 = _bytes_up(ctx, a[6], _operand_bytes(plan_host, a, 5))
-    var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
-    var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
+    var dst = ctx.enqueue_create_buffer[DType.uint8](n * 8)
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
-    ctx.enqueue_function[k_stats_dist[OP]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-        b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n),
-        grid_dim=blocks, block_dim=_TPB,
-    )
-    var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
-    land_words[DType.uint8](ctx, view, a[7], out_bytes, 0)
-    ctx.synchronize()
+    comptime if FAMILY == DF_EXPECT:
+        # the upper bound's elements: address 8 (7 is the result's), 0 when it is not given
+        var upper = _operand_bytes(plan_host, a, 6) if a[8] != 0 else 0
+        var b6 = _bytes_up(ctx, a[8], upper)
+        ctx.enqueue_function[k_dist_expect[DIST]](
+            plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
+            b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
+            b5.unsafe_ptr().bitcast[UInt64](), b6.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](),
+            Int64(n), Int64(kind), grid_dim=blocks, block_dim=_TPB,
+        )
+        land_words[DType.uint8](ctx, dst, a[7], n * 8, 0)
+        ctx.synchronize()
+        _ = b6^
+    else:
+        ctx.enqueue_function[k_dist_summary[DIST]](
+            plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
+            b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
+            b5.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(kind),
+            grid_dim=blocks, block_dim=_TPB,
+        )
+        land_words[DType.uint8](ctx, dst, a[7], n * 8, 0)
+        ctx.synchronize()
     # the buffers the launch and the copy read, named past the wait (AGENTS.md part 6)
-    _ = view^
     _ = dst^
     _ = plan^
     _ = b0^
@@ -77,14 +115,23 @@ def _device_run[OP: Int](ctx: DeviceContext, aa: Int) raises:
 
 
 def _device_dispatch(operation: Int, aa: Int) raises:
-    """The instantiated kernel of `operation` (one compare per code, once per call)."""
+    """The instantiated kernel of `operation` (one compare per distribution and family, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
-    comptime for d in range(ST_DIST_COUNT):
-        comptime for k in range(DK_COUNT):
-            comptime if dist_kind_served(d, k):
-                if operation == DK_STRIDE * d + k:
-                    _device_run[DK_STRIDE * d + k](ctx, aa)
-                    return
+    var dist = operation // DK_STRIDE
+    var kind = operation % DK_STRIDE
+    var family = kind_family(kind)
+    if dist_kind_known(dist, kind):
+        comptime for d in range(ST_DIST_COUNT):
+            if dist == d:
+                comptime if not dist_discrete(d):
+                    if kind == DK_QUANTILE or kind == DK_RVS:
+                        device_dist_family[d, TF_QUANTILE](ctx, aa, ST_RVS if kind == DK_RVS else ST_AFFINE)
+                        return
+                comptime for w in range(DF_COUNT):
+                    comptime if w != DF_EXPECT or not dist_discrete(d):
+                        if family == w:
+                            _device_run[d, w](ctx, aa, kind)
+                            return
     raise Error("RuntimeError: mojolearn.stats distributions (device): unknown operation " + String(operation))
 
 
@@ -103,8 +150,7 @@ def _stats_dist_device_body(operation: Int, aa: Int, na: Int, np: Int, result: I
         if na != STATS_DIST_RUN_ADDRESSES or np != STATS_DIST_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.stats distributions (device): the request layout differs")
         _device_dispatch(operation, aa)
-        var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(TailsP(unsafe_from_address=a[0])[TP_N])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = Int(request_words(aa, 0)[TP_N])
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
