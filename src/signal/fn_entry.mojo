@@ -86,6 +86,8 @@ from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_parse_float
 from core.member_dtypes import MEMBER_BOOL
 from core.d64_words import dv
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from signal.table_windows import named_table_values
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
@@ -486,7 +488,9 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
                     + "!")
     if code == WIN_NOT_BUILT:
         # (lane fix-hand: the served list names dpss, served since lane new-signal, signal/windows.mojo WIN_DPSS)
-        raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available; the "
+        # (lane w752b: get_window makes these four, signal/table_windows.mojo; a design's program holds two parameters)
+        raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available by name "
+                    + "here; pass its values, signal.get_window's or signal.windows'. By name the "
                     + "windows are boxcar, triang, parzen, bohman, blackman, nuttall, blackmanharris, flattop, "
                     + "bartlett, hann, barthann, hamming, general_hamming, cosine, kaiser, gaussian, "
                     + "general_gaussian, tukey, exponential, lanczos and dpss")
@@ -841,6 +845,13 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nx = q[_Q_N]
     # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
     # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
+    if _window_form(q) == _WIN_TEXT:
+        # the windows that take a table (lane w752b), on this library's column
+        var made = List[Float64]()
+        if named_table_values[not MEMBER_ROUTE_COLUMN_HOST](fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), nx,
+                                                            q[_Q_FFTBINS] == 0, made):
+            _write64(_out(a, 0, [nx]), made)
+            return
     var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
