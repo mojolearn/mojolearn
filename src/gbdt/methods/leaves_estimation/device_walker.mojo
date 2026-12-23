@@ -77,6 +77,7 @@ from core.soft_f64 import (
     sf64_to_f32,
 )
 from gbdt.gpu_util.arena import BufferArena
+from gbdt.lapack.linear_system import gauge_order
 from gbdt.methods.cursor_rescale import rescaled_leaf
 from gbdt.methods.leaves_estimation.pointwise_oracle import BinOptimizedOracle
 from gbdt.methods.leaves_estimation.step_estimator import (
@@ -1107,6 +1108,8 @@ def enqueue_scale_in_place(
 #              `solve_linear_system_cholesky`'s dpotrf + dpotrs, every
 #              `x -= a * b` one fma, a non-positive pivot leaving the
 #              GRADIENT as the solution (DEVIATION 74, counted per leaf);
+#              MultiClass without a regularizer solves the first k - 1
+#              equations (gbdt/lapack/linear_system.mojo `gauge_order`);
 #              dir = float(solution). DIAGONAL (OneVsAll under Newton:
 #              double(der2) + lambda; every loss under Gradient: double(weight)
 #              + lambda): dir = hess > 0 ? float(g / (hess + double(1e-20f))) : 0
@@ -1364,12 +1367,13 @@ def multi_walker_block_solve_kernel(
             sg[e] = h
         e += nt
     barrier()
+    var m = gauge_order(k, pinned != Int32(0), lambda_bits)
     if k == 1:
         # `if (target->size() == 1) { (*target)[0] /= (*matrix)[0]; }`
         if tid == 0:
             sg[sl] = sf64_div(sg[sl], sg[0])
     else:
-        for j in range(k):
+        for j in range(m):
             if tid == 0:
                 var s = sg[j * k + j]
                 for kk in range(j):
@@ -1385,7 +1389,7 @@ def multi_walker_block_solve_kernel(
                 break
             var ljj = sg[j * k + j]
             var i = j + 1 + tid
-            while i < k:
+            while i < m:
                 var t = sg[i * k + j]
                 for kk in range(j):
                     t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
@@ -1396,17 +1400,19 @@ def multi_walker_block_solve_kernel(
             # dpotrs: L y = b, then L^T x = y, each step and pivot the one substitution cell over the double words
             # (cholesky/trsm_cell.mojo `trsm_term_sf64` / `trsm_pivot_sf64`, sf64_fma / sf64_div on every vendor, the
             # instructions this kernel always ran beside its sf64 factor; the same words as the host cell)
-            for i in range(k):
+            for i in range(m):
                 var t = sg[sl + i]
                 for kk in range(i):
                     t = trsm_term_sf64(sg[i * k + kk], sg[sl + kk], t)
                 sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
-            for ii in range(k):
-                var i = k - 1 - ii
+            for ii in range(m):
+                var i = m - 1 - ii
                 var t = sg[sl + i]
-                for kk in range(i + 1, k):
+                for kk in range(i + 1, m):
                     t = trsm_term_sf64(sg[kk * k + i], sg[sl + kk], t)
                 sg[sl + i] = trsm_pivot_sf64(t, sg[i * k + i])
+            if m < k:
+                sg[sl + m] = SF64_ZERO
     if tid == 0:
         if info[0] != Int32(0):
             not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
@@ -1459,10 +1465,11 @@ def multi_walker_thread_solve_kernel(
                 h = sf64_add(h, lambda_bits)
             sg[r * k + c] = h
     var info = 0
+    var m = gauge_order(k, pinned != Int32(0), lambda_bits)
     if k == 1:
         sv[0] = sf64_div(sv[0], sg[0])
     else:
-        for j in range(k):
+        for j in range(m):
             var s = sg[j * k + j]
             for kk in range(j):
                 var ljk = sg[j * k + kk]
@@ -1472,24 +1479,26 @@ def multi_walker_thread_solve_kernel(
                 break
             var ljj = sf64_sqrt(s)
             sg[j * k + j] = ljj
-            for i in range(j + 1, k):
+            for i in range(j + 1, m):
                 var t = sg[i * k + j]
                 for kk in range(j):
                     t = sf64_fma(sf64_neg(sg[i * k + kk]), sg[j * k + kk], t)
                 sg[i * k + j] = sf64_div(t, ljj)
         if info == 0:
             # dpotrs on the one substitution cell, its integer-arithmetic form (lane w530-t6, audit w530-t6a: the instructions this kernel ran before)
-            for i in range(k):
+            for i in range(m):
                 var t = sv[i]
                 for kk in range(i):
                     t = trsm_term_sf64(sg[i * k + kk], sv[kk], t)
                 sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
-            for ii in range(k):
-                var i = k - 1 - ii
+            for ii in range(m):
+                var i = m - 1 - ii
                 var t = sv[i]
-                for kk in range(i + 1, k):
+                for kk in range(i + 1, m):
                     t = trsm_term_sf64(sg[kk * k + i], sv[kk], t)
                 sv[i] = trsm_pivot_sf64(t, sg[i * k + i])
+            if m < k:
+                sv[m] = SF64_ZERO
     if info != 0:
         not_pd_acc.unsafe_store(leaf, not_pd_acc.unsafe_load(leaf) + 1)
     for i in range(k):

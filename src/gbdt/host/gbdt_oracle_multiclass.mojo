@@ -79,6 +79,7 @@ the core verify (core/schema/verify_lanes*.json; old tools/identity_break.py at 
 """
 from gbdt.options.catboost_options import infinite_score_message
 from std.math import exp, fma, isfinite, log
+from std.memory import bitcast
 from gbdt.data.permutation import TRandom
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from gbdt.options.catboost_options import (
@@ -173,7 +174,7 @@ from gbdt.host.gbdt_oracle_eval import (
     gbdt_eval_shrink_point,
     gbdt_eval_test_bins,
 )
-from gbdt.lapack.linear_system import solve_linear_system_cholesky
+from gbdt.lapack.linear_system import gauge_order, solve_linear_system_cholesky
 from gbdt.metrics.sample_quantile import host_weighted_l2
 from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
 from gbdt.host.gbdt_oracle_warm import (  # lane w707
@@ -583,6 +584,7 @@ def _multi_direction(
         # raises (a task of a host split cannot), and a tree's leaves times
         # `hbs^3` is below one task's work at any class count the planes
         # above can hold.
+        var order = gauge_order(hbs, is_mc, bitcast[DType.uint64](lambda_reg))
         for block_id in range(n_leaves):  # driver-loop: over the leaves
             var sigma = List[Float64]()
             for i in range(hbs * hbs):
@@ -590,7 +592,7 @@ def _multi_direction(
             var solution = List[Float64]()
             for i in range(hbs):
                 solution.append(gradient[block_id * hbs + i])
-            _ = solve_linear_system_cholesky(sigma, solution)
+            _ = solve_linear_system_cholesky(sigma, solution, order)
             for i in range(hbs):
                 direction[block_id * hbs + i] = Float32(solution[i])
         _ = len(g_cursor)

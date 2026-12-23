@@ -50,8 +50,10 @@ and the pairwise oracle is not implemented. It is in `gbdt/NOT_IMPLEMENTED.tsv`.
 #
 # It is reachable in principle: the multinomial Hessian `diag(p) - p p^T`
 # is positive SEMI-definite, and only the `+ lambda` on the diagonal
-# (`pointwise_oracle.cpp:178`) makes it definite. At `l2_leaf_reg = 0` with
-# a saturated probability it can go indefinite in float64.
+# (`pointwise_oracle.cpp:178`) makes it definite. At `l2_leaf_reg = 0` it
+# is singular for EVERY leaf, so there the leaf solves leave out the last
+# class's equation (`gauge_order`); the fallback stays for a block that a
+# saturated probability leaves without a positive pivot.
 # =========================================================================
 """
 
@@ -59,8 +61,28 @@ from std.math import fma, sqrt
 from cholesky.trsm_cell import trsm_term64, trsm_pivot64  # lane w530-t6: the one substitution cell (float64)
 
 
+#: a regularizer of 2^-40 or less (its double's bits), below what a float32 Hessian sum of any leaf can hold
+comptime GAUGE_LAMBDA_BITS = UInt64(0x3D70000000000000)
+
+
+@always_inline
+def gauge_order(k: Int, pinned: Bool, lambda_bits: UInt64) -> Int:
+    """The order of a leaf's `k x k` Newton system to solve, on every column (lane w722).
+
+    MultiClass (`pinned`) without a regularizer has a SINGULAR system: `diag(p) - p p^T` sends the vector of ones to
+    zero, because adding one number to every class's score changes no probability. The last Cholesky pivot is then 0
+    but for rounding, and whether the leaf took its Newton step or, on a pivot of 0 or less, the raw gradient
+    (DEVIATION 74) was decided by that rounding: of two leaves of one tree one took each. The model keeps only the
+    differences to the last class, so the last component is 0 and the other `k - 1`, whose block is positive
+    definite, are the Newton step exactly. With a regularizer the whole system is solved, as CatBoost does. The bits
+    of non-negative doubles compare as integers. Once per leaf solve."""
+    if pinned and k > 1 and lambda_bits <= GAUGE_LAMBDA_BITS:
+        return k - 1
+    return k
+
+
 def solve_linear_system_cholesky(
-    mut matrix: List[Float64], mut target: List[Float64]
+    mut matrix: List[Float64], mut target: List[Float64], order: Int = -1
 ) raises -> Int:
     """`SolveLinearSystemCholesky(&matrix, &target)` (`:34-49`).
 
@@ -75,6 +97,9 @@ def solve_linear_system_cholesky(
     Their `target->size() == 1` shortcut (`:35-38`) is kept: a one-by-one
     system is a division, and taking the general path for it would divide
     by `sqrt(a)` twice and land a different last bit.
+
+    `order` (`gauge_order`) below `n` solves the leading `order` equations
+    only; the other components of the solution are 0.
     """
     var n = len(target)
     if n == 0:
@@ -90,6 +115,8 @@ def solve_linear_system_cholesky(
         target[0] = target[0] / matrix[0]
         return 0
 
+    var m = n if order < 0 else order
+
     # Every `x -= a * b` below is written as ONE fma, the fusion the default
     # (contract=fast) build formed on every backend, so the bits do not
     # depend on the contraction mode (lane/explicit-fma-contract-proof).
@@ -99,7 +126,7 @@ def solve_linear_system_cholesky(
     # factorization as 'L' on a ROW-major one; the triangle that gets
     # written is the one that gets read back, and the solve below reads
     # what this writes.
-    for j in range(n):
+    for j in range(m):
         var s = matrix[j * n + j]
         for k in range(j):
             var ljk = matrix[j * n + k]
@@ -110,7 +137,7 @@ def solve_linear_system_cholesky(
             return j + 1
         var ljj = sqrt(s)
         matrix[j * n + j] = ljj
-        for i in range(j + 1, n):
+        for i in range(j + 1, m):
             var t = matrix[i * n + j]
             for k in range(j):
                 t = fma(-matrix[i * n + k], matrix[j * n + k], t)
@@ -122,17 +149,19 @@ def solve_linear_system_cholesky(
     # t)` and `t / d`, now from the cell; the device twin, gbdt/methods/leaves_estimation/device_walker.mojo, calls
     # the cell's integer-arithmetic form, sf64, the instructions it always ran on every vendor; the same words)
     # solve `L y = b`
-    for i in range(n):
+    for i in range(m):
         var t = target[i]
         for k in range(i):
             t = trsm_term64(matrix[i * n + k], target[k], t)
         target[i] = trsm_pivot64(t, matrix[i * n + i])
     # solve `L^T x = y`
-    for ii in range(n):
-        var i = n - 1 - ii
+    for ii in range(m):
+        var i = m - 1 - ii
         var t = target[i]
-        for k in range(i + 1, n):
+        for k in range(i + 1, m):
             t = trsm_term64(matrix[k * n + i], target[k], t)
         target[i] = trsm_pivot64(t, matrix[i * n + i])
+    for i in range(m, n):  # small-loop(the components `order` leaves out: at most one)
+        target[i] = 0.0
 
     return 0
