@@ -1438,6 +1438,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   mean squared error (it was squared once more), half of it for `HistGradientBoostingRegressor`, the whole mean absolute
   error, and the weighted average of a fit with `sample_weight`, over the training rows and over the validation rows the
   fit sets aside.
+- **`HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` take `fit(X_val=, y_val=,
+  sample_weight_val=)`**: the validation loss is then the weighted average over the rows of `X_val`, as in scikit-learn.
+  `X_val`, `y_val` and `sample_weight_val` are read in every language (some interfaces passed them as named values, which
+  were ignored), and both classifiers, and `GradientBoostingClassifier` with `eval_set`, take held-out labels.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` with `subsample` below 1 fit a few rows**: a stage whose
   draw takes every row holds the out-of-bag loss of the stage before it; the fit was refused.
 - **An out-of-range `ccp_alpha`, `min_impurity_decrease`, `min_weight_fraction_leaf` or `validation_fraction` of the
