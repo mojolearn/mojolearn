@@ -72,7 +72,8 @@ comptime VERIFY_EXPECT_ABSENT = 1024
 #: rule fixes how many, a random stream which); any other element is a number other than 0
 comptime VERIFY_EXPECT_COLUMN_ZEROS = 2048
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
-#: digest is the fitted state): the entry's name is the attribute, its shape is compared with the attribute's run-time
+#: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
+#: is the attribute, its shape is compared with the attribute's run-time
 #: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the
 #: lane's one judged call, k >= 0 call k of a multi-call lane
 comptime VERIFY_CALL_ATTRIBUTES = -2

@@ -1975,6 +1975,13 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                     # model b's state_dict, then model a's against b's numbers)
                     _judge(lane, done.scalars, done.kept, judged)
                     lead_judged = True
+        if judge and _has_call_entries(lane, VERIFY_CALL_ATTRIBUTES):
+            # audit w748a, AN ATTRIBUTE AFTER A METHOD CALL (tools/ops/gen_member_schema.py `_expect_attributes`): a
+            # multi-call lane's stated attributes, read from the lane's own state after its last call, as a fit-only
+            # lane's are read after its fit (`_attributes_judge`: one read per stated attribute, once per lane). So
+            # a test reads a word a method call sets (KDTree.execution_ after a query). A lane that states none
+            # pays the scan of its few entries
+            _attributes_judge(lane, handle, judged)
         _ = len(kept_bufs)  # W3: the calls' arrays alive until here
     except error:
         _free_held(minted)
