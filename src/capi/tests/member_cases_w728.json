@@ -1,0 +1,82 @@
+{
+ "source": "lane w728 (2026-12-23): several outputs of TEXT labels (scikit-learn's multi-output classifiers take a 2-D y of str: classes_ a list of each output's np.unique, predict the labels, predict_proba a list), and saved models whose stated counts exceed what the bytes hold. The label cases share four rows x = 0, 1, 2, 3 with the labels (b, U+00E9), (a, b), (B, z), (b, b). By code point (B U+0042, a U+0061, b U+0062, z U+007A, U+00E9) output 0's classes are B, a, b and output 1's are b, z, U+00E9, so the label b is class 2 of one output and class 0 of the other. The x are distinct, so a nearest neighbour, a radius of 0.25 and a fully grown tree on every row each answer a row's own labels, worked by hand.",
+ "cases": [
+  {"name": "w728_knn_two_outputs_text_labels",
+   "fixture": "KNeighborsClassifier(n_neighbors=1) on the shared rows: predict is y, 4 x 2 texts; predict_proba is 1 at each row's own classes (row 0: class 2 and class 2; row 1: class 1 and class 0); the loaded model answers the same. score of these labels is refused in accuracy_score's words (type_of_target reads several columns of str as multiclass-multioutput), and score of numbers names the kind the fit had",
+   "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"result": "classes_", "expect": [{"of": "0", "dtype": "TEXT", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "dtype": "TEXT", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [3, 3]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}], "as": "$p", "expect": [{"of": "predict_proba.0", "shape": [2, 3], "values": [0, 0, 1, 0, 1, 0]}, {"of": "predict_proba.1", "shape": [2, 3], "values": [0, 0, 1, 1, 0, 0]}]},
+     {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}], "refusal": {"text": "ValueError: multiclass-multioutput is not supported"}},
+     {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}], "refusal": {"contains": "was fitted on TEXT labels"}},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "KNeighborsClassifier", "as": "$l"},
+     {"result": "classes_", "on": "$l", "expect": [{"of": "0", "dtype": "TEXT", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "dtype": "TEXT", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"method": "predict_proba", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}], "expect": [{"of": "*", "same_as": "$p.*"}]}
+   ]},
+  {"name": "w728_radius_two_outputs_text_labels",
+   "fixture": "RadiusNeighborsClassifier(radius=0.25, outlier_label='?') on the shared rows: each row has itself alone within 0.25, so predict is y; the query x = 100 has no neighbour and is given the outlier label in both outputs, on the fitted model and on the loaded one",
+   "estimator": "RadiusNeighborsClassifier", "construct": [{"param": "radius", "kind": "float", "value": 0.25}, {"param": "outlier_label", "kind": "str", "value": "?"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"result": "classes_", "expect": [{"of": "0", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 100, 2]}], "expect": [{"dtype": "TEXT", "shape": [3, 2], "contains": "b\n\u00e9\n?\n?\nB\nz\n", "count": 6}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "RadiusNeighborsClassifier", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 100, 2]}], "expect": [{"dtype": "TEXT", "shape": [3, 2], "contains": "b\n\u00e9\n?\n?\nB\nz\n", "count": 6}]}
+   ]},
+  {"name": "w728_trees_two_outputs_text_labels",
+   "fixture": "DecisionTreeClassifier() (its fit through the named call, as an adapter's), DecisionTreeClassifier(splitter='random') (scikit-learn's ExtraTreeClassifier), RandomForestClassifier and ExtraTreesClassifier of one tree on every row (bootstrap=False), each grown until its leaves are pure in both outputs on the shared rows: predict is y. The first and the forest also through their files",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}]}, "as": "$dt"},
+     {"method": "fit", "on": "$dt", "named_fit": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"result": "classes_", "on": "$dt", "expect": [{"of": "0", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "on": "$dt", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"method": "predict_proba", "on": "$dt", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}], "expect": [{"of": "predict_proba.0", "values": [0, 0, 1, 0, 1, 0]}, {"of": "predict_proba.1", "values": [0, 0, 1, 1, 0, 0]}]},
+     {"save": true, "on": "$dt", "as": "$blob"},
+     {"load": "$blob", "estimator": "DecisionTreeClassifier", "as": "$l"},
+     {"result": "classes_", "on": "$l", "expect": [{"of": "0", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "splitter", "kind": "str", "value": "random"}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$xt"},
+     {"method": "fit", "on": "$xt", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"method": "predict", "on": "$xt", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": 0}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$rf"},
+     {"method": "fit", "on": "$rf", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"method": "predict", "on": "$rf", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"save": true, "on": "$rf", "as": "$rfblob"},
+     {"load": "$rfblob", "estimator": "RandomForestClassifier", "as": "$rfl"},
+     {"method": "predict", "on": "$rfl", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": 0}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$et"},
+     {"method": "fit", "on": "$et", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"method": "predict", "on": "$et", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]}
+   ]},
+  {"name": "w728_multioutput_classifier_text_labels",
+   "fixture": "MultiOutputClassifier(KNeighborsClassifier(n_neighbors=1)) on the shared rows: one classifier an output, so predict is y and classes_ each output's sorted labels; estimators_[1] is the classifier of output 1 and answers its labels. scikit-learn's own score is the share of rows right in every output: 1 on y, 3/4 when row 1's second label is one no row has. The loaded model answers the same",
+   "calls": [
+     {"make": {"estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}]}, "as": "$nn"},
+     {"make": {"estimator": "MultiOutputClassifier", "construct": [{"param": "estimator", "ref": "$nn"}]}, "as": "$m"},
+     {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}]},
+     {"result": "classes_", "on": "$m", "expect": [{"of": "0", "dtype": "TEXT", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "dtype": "TEXT", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]},
+     {"method": "score", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "b", "B", "z", "b", "b"]}], "expect": [{"of": "value", "values": [1.0]}]},
+     {"method": "score", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "\u00e9", "a", "q", "B", "z", "b", "b"]}], "expect": [{"of": "value", "values": [0.75]}]},
+     {"result": "estimators_", "on": "$m", "expect": [{"of": "estimators_", "count": 2}], "states": [{"of": "estimators_", "at": 1, "as": "$e1"}]},
+     {"attribute": "classes_", "on": "$e1", "expect": [{"dtype": "TEXT", "contains": "b\nz\n\u00e9\n"}]},
+     {"method": "predict", "on": "$e1", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "contains": "\u00e9\nb\nz\nb\n", "count": 4}]},
+     {"save": true, "on": "$m", "as": "$blob"},
+     {"load": "$blob", "estimator": "MultiOutputClassifier", "as": "$l"},
+     {"result": "classes_", "on": "$l", "expect": [{"of": "0", "contains": "B\na\nb\n", "count": 3}, {"of": "1", "contains": "b\nz\n\u00e9\n", "count": 3}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"dtype": "TEXT", "shape": [4, 2], "contains": "b\n\u00e9\na\nb\nB\nz\nb\nb\n", "count": 8}]}
+   ]},
+  {"name": "w728_one_output_classifier_refuses_text_outputs",
+   "fixture": "LogisticRegression fits one output (scikit-learn: y should be a 1d array): two columns of text labels are refused as two columns of numbers are, in the core's words",
+   "estimator": "LogisticRegression",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["b", "c", "a", "b", "B", "z", "b", "b"]}], "refusal": {"contains": "fits one target column"}}
+   ]}
+ ]
+}
