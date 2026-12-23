@@ -1,7 +1,7 @@
 diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 --- a/optimize/ivp_body.mojo
 +++ b/optimize/ivp_body.mojo
-@@ -239,7 +239,7 @@
+@@ -256,7 +256,7 @@
              iw[k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
          var args = prm + Int(spec[IV_ARGS])
          for k in range(Int(spec[IV_NARGS])):
@@ -9,4 +9,4 @@ diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
 +            ws[r_at + 1 + n + k] = Float32(0)  # SABOTAGE (w741-ivp-args-dropped)
              if ne > 0:
                  ws[e_at + 1 + n + k] = args[k]
-         for i in range(n):
+         comptime if ode_implicit(M):

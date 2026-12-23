@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -265,7 +265,7 @@
+         comptime if ode_implicit(M):
+             if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM:
+                 for k in range(Int(spec[IV_NARGS])):
+-                    ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = args[k]
++                    ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = Float32(0)  # SABOTAGE (w741a-ivp-jac-args-dropped)
+         for i in range(n):
+             ws[o.y + i] = y0[i]
+         ode_start[ProgramField, M](o, ws, prm, pb, spec, r_at, span)

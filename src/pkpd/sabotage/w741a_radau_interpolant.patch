@@ -1,0 +1,12 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -1319,7 +1319,7 @@
+             ws[o.dd + i] = _dot3(Float32((13.0 + 7.0 * _S6) / 3.0), a, Float32((13.0 - 7.0 * _S6) / 3.0), b,
+                                  Float32(1.0 / 3.0), c)
+             ws[o.dd + n + i] = _dot3(Float32((-23.0 - 22.0 * _S6) / 3.0), a, Float32((-23.0 + 22.0 * _S6) / 3.0), b,
+-                                     Float32(-8.0 / 3.0), c)
++                                     Float32(-7.0 / 3.0), c)  # SABOTAGE (w741a-radau-interpolant)
+             ws[o.dd + 2 * n + i] = _dot3(Float32(10.0 / 3.0 + 5.0 * _S6), a, Float32(10.0 / 3.0 - 5.0 * _S6), b,
+                                          Float32(10.0 / 3.0), c)
+             ws[o.yo + i] = ws[o.y + i]
