@@ -1,0 +1,11 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3306,7 +3306,7 @@
+     elif family == _SK_HGB and loss == "RMSE":
+         factor = 0.5
+     for i in range(len(curve)):  # small-loop(the stages' losses, once per read)
+-        var v = identical_mul64(factor, curve[i])
++        var v = identical_mul64(curve[i], curve[i])  # SABOTAGE w722-train-score-squared: the learner's curve squared, its factor dropped
+         out.append(v if family == _SK_GB else -v)
+     slot[].est_scores = out^
+ 

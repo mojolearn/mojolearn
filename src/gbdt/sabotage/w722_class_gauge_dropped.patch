@@ -1,0 +1,11 @@
+--- a/gbdt/lapack/linear_system.mojo
++++ b/gbdt/lapack/linear_system.mojo
+@@ -76,7 +76,7 @@
+     differences to the last class, so the last component is 0 and the other `k - 1`, whose block is positive
+     definite, are the Newton step exactly. With a regularizer the whole system is solved, as CatBoost does. The bits
+     of non-negative doubles compare as integers. Once per leaf solve."""
+-    if pinned and k > 1 and lambda_bits <= GAUGE_LAMBDA_BITS:
++    if pinned and k > 1 and lambda_bits < UInt64(0):  # SABOTAGE w722-class-gauge-dropped: the singular system solved whole (one body, both columns)
+         return k - 1
+     return k
+ 
