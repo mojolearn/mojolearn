@@ -28,7 +28,9 @@ from core.member_schema_types import SCHEMA_DICT_NAMES  # lane w80-r-adapter: a 
 from core.member_abi import MemberPlan, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT C / H
 from core.member_schema_text import schema_float_repr  # nested-meta AUDIT H: a step value in the refusal words
 from core.member_class_weight import member_cw_given_wide  # lane core-owed-f: the GIVEN table's reading dtype
-from core.member_families import MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE  # lane w652: the trees' monotonic_cst
+from core.member_families import (  # lane w652: the trees' monotonic_cst (ExtraTrees': lane w707)
+    MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE,
+)
 
 
 #: (lane w652) the fit option word of the trees' `monotonic_cst` count (core/schema/tree.json, forest.json: pack
@@ -43,7 +45,7 @@ def member_plan_cw_monotonic_refuse(family: Int, options: List[Float64], outputs
     given `monotonic_cst` (its count word nonzero) on several outputs or more than two classes is refused in
     scikit-learn's words (sklearn/tree/_classes.py:390-417), before the table could cover the constraint's words.
     Two compares for every other table write; nothing for a fit without a dict class_weight."""
-    if family != MEMBER_FAMILY_TREE and family != MEMBER_FAMILY_FOREST:
+    if family != MEMBER_FAMILY_TREE and family != MEMBER_FAMILY_FOREST and family != MEMBER_FAMILY_EXTRA_TREES:
         return
     if len(options) <= MEMBER_TREE_MONOTONIC_WORD or options[MEMBER_TREE_MONOTONIC_WORD] == 0.0:
         return

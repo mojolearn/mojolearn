@@ -213,8 +213,8 @@ comptime XF_W_OUTPUTS = 20
 #: THE MONOTONIC CONSTRAINTS WORD (lane w652, XF_FIT / XF_FIT_ROWS; 0 in every other fit and every fit without
 #: scikit-learn's `monotonic_cst`): the address of the fit's `n_cols` constraint words (Int32 -1 / 0 / 1, a
 #: classifier's signs already flipped: ensemble/forest_member_run.mojo `_monotonic_words`), which the RF images read
-#: once per fit (ensemble/mojolearn_rf_run.mojo, ensemble/mojolearn_rf_host_run.mojo). An ExtraTrees image is never
-#: handed one (the member refuses the ExtraTrees layout first).
+#: once per fit (ensemble/mojolearn_rf_run.mojo, ensemble/mojolearn_rf_host_run.mojo), and the ExtraTrees images
+#: (lane w707: extratrees/mojolearn_trees_run.mojo, extratrees/mojolearn_et_host_run.mojo `_config_from`).
 comptime XF_W_MONOTONIC = 21
 comptime XF_FIT_WORDS = 22
 

@@ -2265,15 +2265,15 @@ def _numpy_unique_ints(words: _F64P, start: Int, n: Int) -> String:
 
 def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                      cw_dict: Bool, cols: Int, ccp_alpha: Float64) raises -> List[Int32]:
-    """THE MONOTONIC CONSTRAINTS of one fit (lane w652): the constraint words the RF images read (XF_W_MONOTONIC),
+    """THE MONOTONIC CONSTRAINTS of one fit (lane w652; the ExtraTrees layout since lane w707:
+    extratrees/impl/decisiontree/batched_levelalgo/mono_device.mojo): the constraint words the images read (XF_W_MONOTONIC),
     empty for a fit without them (None packs word 0). scikit-learn's checks in its order and words
     (sklearn/tree/_classes.py:387-424, 1.9.1): several outputs, then the count against X's features (an empty list
     included), then the values (the reader refused a non-integer first; any other integer than -1, 0, 1 is refused
     here, with numpy's print of np.unique of the given values, as theirs), then a classifier's class
     count; a classifier's signs are then flipped, as theirs are (the trees constrain the probability of class 0;
-    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: the random-split (ExtraTrees)
-    layout, whose builder has no constrained search, and ccp_alpha > 0 together with the constraint (the pruning
-    writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
+    ensemble/monotonic_cst.mojo). Refused by this implementation in its own words: ccp_alpha > 0 together with the
+    constraint (the pruning writes a collapsed node's unclipped mean). One pass over n words, once per fit."""
     var out = List[Int32]()
     var at = FM_OPTION_MONOTONIC
     if call[].param_count <= at:
@@ -2309,10 +2309,6 @@ def _monotonic_words(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         # class* ... all signs must be flipped" (_classes.py:418-424)
         for i in range(n):  # small-loop(the features' constraints, once per fit)
             out[i] = -out[i]
-    if slot[].et:
-        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": monotonic_cst is not implemented "
-            + "with splitter='random' (the random-split builder has no constrained split search); use "
-            + "splitter='best', the default")
     if ccp_alpha > 0.0:
         raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 together with "
             + "monotonic_cst is not served (the pruning gives a collapsed node its unclipped mean)")

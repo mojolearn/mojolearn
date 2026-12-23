@@ -1,5 +1,5 @@
 {
- "source": "lane w707: warm_start, ccp_alpha and min_impurity_decrease of the scikit-learn boosting classes (docs/plans/refused_params_2026-12-23.tsv), beside the verify tests of core/schema/verify_lanes.d/refused_params_trees.json. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "source": "lane w707: warm_start, ccp_alpha and min_impurity_decrease of the scikit-learn boosting classes and monotonic_cst of the ExtraTrees classes (docs/plans/refused_params_2026-12-23.tsv), beside the verify tests of core/schema/verify_lanes.d/refused_params_trees.json. Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
  "cases": [
   {"name": "w707_gb_warm_start_by_hand",
    "fixture": "worked by hand: GradientBoostingRegressor(n_estimators=1, learning_rate=0.5, max_depth=1, warm_start=True) on X = [0, 1, 2, 3], y = [0, 2, 10, 12]. The start is 6, the first stage splits in the middle (leaves -5 and 5, times 0.5): predict = [3.5, 3.5, 8.5, 8.5], train_score_ the mean squared error (12.25 + 2.25) / 2 = 7.25. set_params(n_estimators=2) and a second fit keep that stage and grow one on its residuals [-3.5, -1.5, 1.5, 3.5]: the middle split again (12.5 + 12.5 = 25 against 12.25 + 12.25 / 3 = 16.3), leaves -2.5 and 2.5: predict = [2.25, 2.25, 9.75, 9.75], train_score_ [7.25, (5.0625 + 0.0625) / 2 = 2.5625]. A smaller n_estimators is scikit-learn's ValueError and changes nothing; an unchanged one adds no stage, and at learning_rate=1.0 the kept trees take it: 6 -+ (5 + 2.5) = [-1.5, -1.5, 13.5, 13.5]; another number of columns is refused",
@@ -68,6 +68,30 @@
      {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [1.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 2.0], "tolerance": 0}]},
      {"method": "staged_decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [3.0, 1.0, 0.0, 0.0, 1.0, 0.0, -3.0, -2.0, 0.0], "tolerance": 1e-5}]},
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0.8437947, 0.1141952, 0.0420101, 0.2119416, 0.5761169, 0.2119416, 0.0420101, 0.1141952, 0.8437947], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w707_et_monotonic_cst",
+   "fixture": "worked by hand: ExtraTreesRegressor(n_estimators=3, bootstrap=False, max_features=1.0) on a feature of two values, X = [0, 0, 1, 1], y = [5, 5, 1, 1]: whatever threshold is drawn in [0, 1) the one split is rows 0, 1 | rows 2, 3. monotonic_cst=[1] rejects it (5 before 1): every tree is one leaf, the mean 3; [-1] keeps it. A sample weight of 3 on the first row moves the rejected tree's leaf to (15 + 5 + 1 + 1) / 6 = 11/3. The count and the values are refused in scikit-learn's words; so are three classes, and ccp_alpha > 0 in this library's",
+   "estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "monotonic_cst", "kind": "numbers", "value": [1]}],
+   "calls": [
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "monotonic_cst", "kind": "numbers", "value": [-1]}]}, "as": "$down"},
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1, 0]}]}, "as": "$long"},
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [2]}]}, "as": "$two"},
+     {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}]}, "as": "$many"},
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "monotonic_cst", "kind": "numbers", "value": [1]}, {"param": "ccp_alpha", "kind": "float", "value": 0.1}]}, "as": "$ccp"},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [3.0, 3.0, 3.0, 3.0], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$down", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}]},
+     {"method": "predict", "on": "$down", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [5.0, 5.0, 1.0, 1.0], "tolerance": 1e-6}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}, {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [3.0, 1.0, 1.0, 1.0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}], "expect": [{"values": [3.6666667, 3.6666667, 3.6666667, 3.6666667], "tolerance": 1e-5}]},
+     {"method": "fit", "on": "$long", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst has shape 2 but the input data X has 1 features."}},
+     {"method": "fit", "on": "$two", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}],
+      "refusal": {"text": "ValueError: monotonic_cst must be None or an array-like of -1, 0 or 1, but got [2]"}},
+     {"method": "fit", "on": "$many", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+      "refusal": {"text": "ValueError: Monotonicity constraints are not supported with multiclass classification"}},
+     {"method": "fit", "on": "$ccp", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [5.0, 5.0, 1.0, 1.0]}],
+      "refusal": {"contains": "ccp_alpha > 0 together with monotonic_cst is not served"}}
    ]}
  ]
 }
