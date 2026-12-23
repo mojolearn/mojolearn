@@ -89,6 +89,13 @@
    "estimator": "HistGradientBoostingRegressor", "construct": {"max_iter": 4, "learning_rate": 0.5, "min_samples_leaf": 1, "early_stopping": true, "validation_fraction": null, "n_iter_no_change": 1, "random_state": 0},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 8.0, 0.0]}]},
    "sample_weight": [3.0, 1.0, 3.0, 1.0],
-   "expect_attributes": [{"of": "n_iter_", "values": [4], "tolerance": 0}, {"of": "train_score_", "values": [-6.5, -6.125, -6.03125, -6.0078125], "tolerance": 1e-5}]}
+   "expect_attributes": [{"of": "n_iter_", "values": [4], "tolerance": 0}, {"of": "train_score_", "values": [-6.5, -6.125, -6.03125, -6.0078125], "tolerance": 1e-5}]},
+  {"lane": "identity.gb-validation-weights.given-rows", "old_case": "lane w726: HistGradientBoostingRegressor.fit(X, y, X_val=, y_val=, sample_weight_val=)", "profile": "identity",
+   "note": "HistGradientBoostingRegressor(max_iter=4, learning_rate=0.5, min_samples_leaf=1, early_stopping=True, n_iter_no_change=1) on the class_y fixture: six rows near 0 with y 0, six near 10 with y 1. The start is 1/2; only the split between the groups gains, and each iteration halves the distance to a group's target, so a row at 0 is predicted p = 1/4, 1/8, 1/16, 1/32. X_val holds two rows at 0 with y_val [0, 1/2] and sample_weight_val [15, 1]: the weighted mean squared error is (15 p^2 + (p - 1/2)^2) / 16 = p^2 - p / 16 + 1 / 64 = 0.0625, 0.0234375, 0.015625, 0.0146484375. It falls each time, so all four iterations run, and validation_score_ is minus half of it. At unit weight it is 0.0625, then 0.078125, which is no better: the fit stops after two. Fault arms w726-sample-weight-val-dropped and w722a-validation-weights-dropped: two iterations.",
+   "estimator": "HistGradientBoostingRegressor", "construct": {"max_iter": 4, "learning_rate": 0.5, "min_samples_leaf": 1, "early_stopping": true, "n_iter_no_change": 1, "random_state": 0}, "fixture": "class_y",
+   "fit_keywords": {"X_val": {"dtype": "F32", "shape": [2, 3], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]},
+                    "y_val": {"dtype": "F32", "shape": [2], "data": [0.0, 0.5]},
+                    "sample_weight_val": {"dtype": "F32", "shape": [2], "data": [15.0, 1.0]}},
+   "expect_attributes": [{"of": "n_iter_", "values": [4], "tolerance": 0}, {"of": "validation_score_", "values": [-0.03125, -0.01171875, -0.0078125, -0.00732421875], "tolerance": 1e-6}]}
  ]
 }
