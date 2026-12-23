@@ -1,0 +1,10 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2514,5 +2514,5 @@
+                 moments[at + 3] = MONO_MARK
+             continue
+         var raw = sums[i] / w[i] if w[i] > 0.0 else 0.0
+-        moments[at + 2] = _mono_node_value(raw, mono_clip(Float32(raw), lower[i], upper[i]))
++        moments[at + 2] = raw  # SABOTAGE w707a-mono-value-unclipped: a constrained split's value past its bounds (host code, both columns)
+         moments[at + 3] = MONO_MARK
+         var left_value = Float32(sums[l] / w[l] if w[l] > 0.0 else 0.0)

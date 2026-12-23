@@ -1,0 +1,10 @@
+--- a/isolation_forest/isolation_forest_member.mojo
++++ b/isolation_forest/isolation_forest_member.mojo
+@@ -757,5 +757,5 @@
+     r.resident = slot[].resident
+     r.token = 0
+     r.n_estimators = count
+-    r.tree_start = first
++    r.tree_start = 0  # SABOTAGE w707a-iforest-tree-start: a warm fit's new trees are the kept trees again (host code, both columns)
+     r.contamination_auto = True
+     slot[].loop[0] = -1

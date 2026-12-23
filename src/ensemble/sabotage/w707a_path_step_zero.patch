@@ -1,0 +1,13 @@
+--- a/ensemble/ccp_weakest_link.mojo
++++ b/ensemble/ccp_weakest_link.mojo
+@@ -71,7 +71,7 @@
+             anc = Int(parent[anc])
+         comptime if PATH:
+             var saved = CcpF64P(unsafe_from_address=path)
+-            saved[steps] = effective
+-            saved[nodes + steps] = r_branch[0]
++            saved[steps] = 0.0  # SABOTAGE w707a-path-step-zero: a pruning step without its alpha (host code, both columns)
++            saved[nodes + steps] = 0.0  # SABOTAGE w707a-path-step-zero: and without the subtree's impurity
+             steps += 1
+     comptime if PATH:
+         return steps

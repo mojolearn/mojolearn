@@ -1,0 +1,10 @@
+--- a/model_selection/inspection_recursion.mojo
++++ b/model_selection/inspection_recursion.mojo
+@@ -151,5 +151,5 @@
+     var held = _I32P(unsafe_from_address=counts.data)
+     for i in range(nodes):  # driver-loop: over the forest's nodes (model data)
+         s.weight[i] = Float64(Int(held[i]))
+-    s.divisor = Float64(len(s.offsets) - 1)
++    s.divisor = 1.0  # SABOTAGE w707a-recursion-trees-summed: a forest's trees summed, not averaged (host code, both columns)
+     return s^
+

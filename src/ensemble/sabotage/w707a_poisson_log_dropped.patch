@@ -1,0 +1,10 @@
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -2655,5 +2655,5 @@
+     below it; 0 for a node of no weight or no label sum, which no split makes."""
+     if not (weight > 0.0 and sum_y > 0.0):
+         return 0.0
+-    var loss = (sum_y_log_y - identical_mul64(sum_y, identical_log64(sum_y / weight))) / weight
++    var loss = (0.0 - identical_mul64(sum_y, identical_log64(sum_y / weight))) / weight  # SABOTAGE w707a-poisson-log-dropped: the sum of w y ln y left out (host code, both columns)
+     return loss if loss > 0.0 else 0.0
+
