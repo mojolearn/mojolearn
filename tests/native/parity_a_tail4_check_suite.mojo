@@ -288,7 +288,7 @@ def _other_format() raises:
 def _radius_one(metric: String, p: Float64) raises:
     var x: List[Float32] = [0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 2.0, 1.0, 1.0]
     var q: List[Float32] = [0.0, 0.0, 10.0, 10.0, 1.0, 0.0]
-    # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in the knn-1 file)
+    # (w520-s2: RadiusNeighbors was merged into NearestNeighbors, plan P10; its radius rides in its model file)
     var model = NearestNeighbors(radius=1.5, metric=metric, p=p)
     model.fit(x, 5, 2)
     var back = NearestNeighbors.load(model.save_bytes())

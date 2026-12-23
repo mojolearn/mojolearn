@@ -152,13 +152,15 @@
      {"attribute": "input_copied_", "expect": [{"values": [1]}]}
    ]},
   {"name": "w723a_ridge_fit_record_saved",
-   "fixture": "Ridge(alpha=1), which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x. By hand: the centred sums are x'x = 5 and x'y = 10, so the slope is 10 / 6 and predict is 4 + (5 / 3) (x - 3 / 2) = [[1.5], [3.1666667], [4.8333333], [6.5]]; the loaded model answers in the same shape (it answered a vector), names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
+   "fixture": "Ridge(alpha=1), which has a model file format of its own, fitted on the column 'dose' of a float64 X = 0, 1, 2, 3 and a y of shape (4, 1), y = 1 + 2 x, given as a described array, which states its rank (this runner passes a dense y of one column as a vector). By hand: the centred sums are x'x = 5 and x'y = 10, so the slope is 10 / 6, the intercept 4 - (5 / 3) (3 / 2) = 1.5 and predict is 1.5 + (5 / 3) x = 1.5, 3.1666667, 4.8333333, 6.5. In scikit-learn 1.9.1 one target's coef_ is a vector, so predict answers (4,) for this y too, and the y's rank is read in intercept_, of shape (1,) where a vector y leaves a float: the loaded model's is (1,) as the fitted one's (its file did not hold the rank). It names the column in feature_names_in_ (it had none) and says its input was copied (it said not)",
    "estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
    "calls": [
-     {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 3.0, 5.0, 7.0]}]},
+     {"method": "fit", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "strides": [1, 1], "data": [1.0, 3.0, 5.0, 7.0]}]},
+     {"attribute": "intercept_", "expect": [{"shape": [1], "values": [1.5], "tolerance": 1e-5}]},
      {"save": true, "as": "$blob"},
      {"load": "$blob", "estimator": "Ridge", "as": "$l"},
-     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4, 1], "values": [1.5, 3.1666667, 4.8333333, 6.5], "tolerance": 1e-5}]},
+     {"attribute": "intercept_", "on": "$l", "expect": [{"shape": [1], "values": [1.5], "tolerance": 1e-5}]},
+     {"method": "predict", "on": "$l", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["dose"]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}], "expect": [{"shape": [4], "values": [1.5, 3.1666667, 4.8333333, 6.5], "tolerance": 1e-5}]},
      {"attribute": "feature_names_in_", "on": "$l", "expect": [{"of": "feature_names_in_", "count": 1}, {"of": "feature_names_in_", "at": [0], "text": "dose"}]},
      {"attribute": "input_copied_", "on": "$l", "expect": [{"values": [1]}]}
    ]}
