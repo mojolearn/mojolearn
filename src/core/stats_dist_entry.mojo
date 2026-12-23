@@ -25,7 +25,8 @@ THE REFERENCE: SciPy 1.18's rv_continuous. Every array argument broadcasts (SciP
 and ub are scalars: here the order is one number, lb and ub broadcast too); float64 answers. expect integrates the
 function SciPy defaults to, x itself, in closed form (SciPy: numerical integration): a callable is refused by the schema.
 rvs draws from this library's counter-based stream (one 52-bit uniform a draw, inverted): one seed gives the same draws
-on every device; None is the fixed seed of core/seed_none.mojo (SciPy's None draws a new seed); a RandomStream gives the seed its next draw gives
+on every device; None is the fixed seed of core/seed_none.mojo (SciPy's None draws a new seed); a RandomStream gives the
+seed its next draw gives
 (core/seed_stream.mojo). Refusals in SciPy's words: a confidence outside [0, 1], an order that is no non-negative
 integer, a shape or scale outside its domain for rvs (a scale of 0 draws loc), a size the parameters do not broadcast to.
 Elsewhere an element outside the domain is NaN.

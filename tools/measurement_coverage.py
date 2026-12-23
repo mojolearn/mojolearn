@@ -389,6 +389,20 @@ NOT_MEASURED = (
        "method): one scalar evaluation per element on the tail bodies of core/tails_d64.mojo, no algorithm to race")
       for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint")
       for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
+    # lane w745: the further continuous distributions (core/contin_d64.mojo, core/contin_moments.mojo), the same tables
+    *[("mojolearn.stats." + _dist + "." + _method, "a continuous distribution's function (scipy.stats' rv_continuous "
+       "method): one scalar evaluation per element, no algorithm to race")
+      for _dist in ("expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace",
+                    "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss",
+                    "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi",
+                    "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm",
+                    "johnsonsu", "johnsonsb")
+      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
+                      "support", "interval", "stats", "moment", "entropy", "rvs")],
+    *[("mojolearn.stats." + _dist + ".fit", "a maximum-likelihood fit of two or three parameters to one sample "
+       "(x_prep/stats_fit_entry.mojo): a sort and a few dozen sums over the sample; no board dataset is one sample")
+      for _dist in ("norm", "expon", "uniform", "lognorm", "gamma", "weibull_min", "rayleigh", "laplace", "logistic",
+                    "gumbel_r")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

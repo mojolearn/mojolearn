@@ -110,8 +110,9 @@ FAMILIES = [
      "D'Agostino-Pearson, Jarque-Bera, Anderson-Darling), Pearson, Spearman and Kendall correlation, descriptive "
      "statistics (describe, sem, iqr, zscore), ranks, logistic-regression inference, multiple-testing corrections and "
      "the resampling methods of the tests; the distribution functions (cdf, ppf, pdf, mean, interval, entropy, rvs and "
-     "the others) of stats.norm, t, chi2, f, beta and gamma, and those of the discrete binom, bernoulli, poisson, geom, "
-     "nbinom, hypergeom and randint, all under the scipy.stats names.",
+     "the others) of stats.norm, t, chi2, f, beta, gamma and 36 further continuous distributions from expon to "
+     "johnsonsb, the maximum-likelihood fit of ten of them, and the functions of the discrete binom, bernoulli, poisson, "
+     "geom, nbinom, hypergeom and randint, all under the scipy.stats names.",
      ("stats",), (), {"logistic_inference", "logistic_conf_int", "LogitInferenceResults", "rank_genes_groups",
               "kpss_test", "select_d"}),
     # lane w530-t20: numpy's plain-array order statistics and running sums (the top-level names of array_stats.json)

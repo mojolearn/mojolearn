@@ -2,7 +2,7 @@
 
 The tails, quantiles, densities and masses of the common continuous and discrete distributions, with SciPy's names and arguments:
 the `scipy.special` functions in `mojolearn.special`, and the `scipy.stats` distribution methods in
-`mojolearn.stats.norm`, `stats.t`, `stats.chi2`, `stats.f`, `stats.beta` and `stats.gamma`. Both forms run
+`mojolearn.stats.norm`, `stats.t`, `stats.weibull_min` and the other distributions below. Both forms run
 the same code as the p-values of the statistical tests, so a test's p-value and the tail you compute from
 its statistic agree to the last bit. In `identical` mode every function returns the same bits on the CPU and
 on every GPU (`device=`).
@@ -16,9 +16,19 @@ on every GPU (`device=`).
 | F | `special.fdtr`, `fdtrc`, `fdtri` |
 | Gamma distribution | `special.gdtr`, `gdtrc` |
 | Log of the normal CDF | `special.log_ndtr` |
-| Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf`, `logsf` for `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
+| Distribution methods | `stats.<dist>.cdf`, `sf`, `ppf`, `isf`, `pdf`, `logpdf`, `logcdf`, `logsf` of every continuous distribution |
 | Discrete distributions | `stats.<dist>.pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std`, `stats` for `binom`, `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom`, `randint` |
-| Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `expect`, `rvs` |
+| Summaries and draws | `stats.<dist>.mean`, `var`, `std`, `median`, `support`, `interval`, `stats`, `moment`, `entropy`, `rvs` of every continuous distribution; `expect` of `norm`, `t`, `chi2`, `f`, `beta`, `gamma` |
+| Fitting | `stats.<dist>.fit` of `norm`, `expon`, `uniform`, `lognorm`, `gamma`, `weibull_min`, `rayleigh`, `laplace`, `logistic`, `gumbel_r` |
+
+The continuous distributions, with their shape parameters in order (every one also takes `loc` and `scale`):
+
+| Shapes | Distributions |
+|---|---|
+| none | `norm`, `expon`, `uniform`, `cauchy`, `logistic`, `laplace`, `gumbel_r`, `gumbel_l`, `rayleigh`, `halfnorm`, `halfcauchy`, `maxwell` |
+| one | `t` (df), `chi2` (df), `gamma` (a), `lognorm` (s), `weibull_min` (c), `weibull_max` (c), `genextreme` (c), `pareto` (b), `genpareto` (c), `invgamma` (a), `invgauss` (mu), `triang` (c), `powerlaw` (a), `loggamma` (c), `fisk` (c), `chi` (df), `exponpow` (b), `gompertz` (c), `loglaplace` (c), `vonmises` (kappa), `skewnorm` (a) |
+| two | `f` (dfn, dfd), `beta` (a, b), `truncnorm` (a, b), `exponweib` (a, c), `nct` (df, nc), `ncx2` (df, nc), `johnsonsu` (a, b), `johnsonsb` (a, b) |
+| three | `ncf` (dfn, dfd, nc) |
 
 ## Special functions
 
@@ -57,6 +67,8 @@ stats.t.isf(0.025, df=10)               # the two-sided 5 % critical value
 stats.chi2.sf(3.84, df=1)
 stats.gamma.cdf([1.0, 2.0], 2.0, scale=0.5)
 stats.beta.logpdf(0.3, 2.0, 5.0)
+stats.weibull_min.sf(6.0, 2.0)          # 2.3195228302435696e-16, exp(-36)
+stats.lognorm.isf(0.5, 1.0, scale=3.0)  # 3.0, the median
 ```
 
 Each method takes the quantiles (or probabilities for `ppf` and `isf`), the shape parameters in SciPy's
@@ -96,3 +108,16 @@ d.rvs(size=3, random_state=0)           # three draws, the same on every device
 `rvs` draws from Mojolearn's counter-based stream, so a seed gives the same draws on the CPU and on every GPU; they
 are not NumPy's draws for that seed. `random_state` also takes a `RandomStream`, and None is the fixed seed 0, the
 same draws at every call (SciPy draws a new seed). `expect` computes the expected value of x itself between `lb` and `ub`; it does not take a function.
+A mean, variance or moment that diverges is `inf`, and one that has no value, as every moment of `cauchy`, is NaN.
+
+## Fitting
+
+```python
+stats.norm.fit([1.0, 2.0, 3.0, 6.0])               # (3.0, 1.8708286933869707): loc, scale
+stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0)   # (2.0, 0.0, 1.0): a, loc, scale
+stats.weibull_min.fit([1.0, 4.0], floc=0)          # c 1.7308, loc 0, scale 2.8180
+```
+
+`fit` returns the maximum-likelihood estimates, the shape parameter first, then `loc` and `scale`. `floc`, `fscale`
+and, for the three distributions with a shape, `f0` hold a parameter at a value. `lognorm`, `gamma` and `weibull_min`
+need `floc`: with the location free their likelihood has no maximum.

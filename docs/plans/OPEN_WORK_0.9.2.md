@@ -361,6 +361,10 @@ nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) an
 and exact tests (`functions/stats_tests.json`); audited and completed by lane w731a (weibull_min, every r x c table,
 binomtest over arrays, two-sample KS along an axis with NaNs left out). Refused there in words: a MonteCarloMethod of
 `anderson` (its null refits the family to every simulated sample) and a callable cdf (nothing calls back).
+Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
+distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
+`function_templates/stats_continuous.json`), all by name in ks_1samp and kstest, and `fit` of ten distributions
+(`x_prep/stats_fit.mojo`). Not written: `expect` of the 36, `fit` of the others and by the method of moments.
 
 Andrew, 2026-12-23 (a priority table he passed on, "should we add this too": yes, all of it, in 0.9.2):
 GraphicalLasso / GraphicalLassoCV, Birch, FeatureAgglomeration, MiniBatchNMF, NuSVC / NuSVR and the Gaussian

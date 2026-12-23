@@ -146,7 +146,8 @@ rules, densMAP; the full list with each estimator is `~/mojolearn-evidence/w592/
   `optimize.isotonic_regression` is `isotonic.isotonic_regression`; `cluster.vq.kmeans` / `vq` are `KMeans` /
   `cluster.k_means` / `pairwise_distances_argmin`.
 - The `rvs` of distributions: `RandomStream` draws normal, standard_t, gamma, beta, binomial, poisson, dirichlet,
-  multivariate_normal, lognormal, exponential, uniform.
+  multivariate_normal, lognormal, exponential, uniform. (Lanes w705b, w745: `stats.<dist>.rvs` of the 42 continuous
+  distributions, by inversion.)
 - `optimize.approx_fprime` / `check_grad`: `ops.gradcheck`; `optimize.rosen`: `minimize(fun='rosenbrock')`.
 - `spatial.Delaunay` (edges only) inside `spatial_neighbors` (x_neighbors/spatial_exact.mojo, exact predicates);
   `spatial.transform.Rotation` in part through the astro quaternion functions.

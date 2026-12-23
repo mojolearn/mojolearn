@@ -91,8 +91,8 @@ stats.shapiro([0, 1, 5])                                 # statistic 0.8929, pva
 stats.anderson([-1, 0, 1]).critical_values               # 0.374, 0.421, 0.501, 0.582, 0.69
 ```
 
-`ks_1samp` and `kstest` take the reference distribution by name (`"norm"`, `"t"`, `"chi2"`, `"f"`, `"beta"` or
-`"gamma"`) with its parameters in `args`; a function is not taken. `kstest` with a second sample is `ks_2samp`.
+`ks_1samp` and `kstest` take the reference distribution by name (`"norm"`, `"expon"`, `"weibull_min"` or any other
+[continuous distribution](distributions.md)) with its parameters in `args`; a function is not taken. `kstest` with a second sample is `ks_2samp`.
 `anderson` fits a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution (`dist=`) and gives an
 interpolated p-value beside the critical values.
 
