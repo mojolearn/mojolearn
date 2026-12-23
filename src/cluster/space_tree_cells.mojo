@@ -497,10 +497,16 @@ def tree_knn_floor(t: TreeDims, near: Float32, qn: Float32, heavy: Float32) -> F
 
 
 @always_inline
-def tree_knn_walk[CELL: Int](rows: TFP, norms: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, qn: Float32, t: TreeDims,
-                             keys: TKP, k: Int):
+def tree_knn_walk[CELL: Int, OTHERS: Bool](rows: TFP, norms: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, qn: Float32,
+                                           t: TreeDims, keys: TKP, k: Int):
     """Query row i's k smallest (distance, row number) keys, ascending, into `keys[0 .. k)` (this query's own slots).
-    The nearer child of a node is walked first; a child is entered only while its floor is not above the k-th key."""
+    The nearer child of a node is walked first; a child is entered only while its floor is not above the k-th key.
+
+    OTHERS (lane w749b; a compile-time word, so the form without it compiles no compare): the queries are the
+    tree's own rows in the caller's order (query i IS the row the caller numbers i), and a row is left out of its
+    own neighbours: scikit-learn's kneighbors with X not given. The leaf loop skips the one row whose caller number
+    is i; nothing else of the walk changes, so the k keys are the k smallest of the other rows in the same
+    (distance, row number) order (what a query of k + 1 with the row's own entry dropped gives)."""
     var best = SmallkPtrKeys(keys)
     for s in range(k):  # small-loop(k, once per query)
         best.set_key(s, TREE_KEY_SENTINEL)
@@ -524,6 +530,9 @@ def tree_knn_walk[CELL: Int](rows: TFP, norms: TFP, nodef: TFP, ints: TIP, q: TF
                     a = Int(ints.unsafe_load(at_start + node))
                     b = Int(ints.unsafe_load(at_stop + node))
                 for col in range(a, b):  # native data loop (one leaf's rows)
+                    comptime if OTHERS:
+                        if Int(ints.unsafe_load(col)) == i:
+                            continue  # the query's own row
                     var yn = norms.unsafe_load(col) if euclid else Float32(0.0)
                     var v = tree_knn_cell[CELL](q, i, rows, col, t, qn, yn)
                     smallk_carry_insert(

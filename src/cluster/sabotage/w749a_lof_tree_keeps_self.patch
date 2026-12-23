@@ -1,12 +1,9 @@
 diff --git a/cluster/neighbor_search.mojo b/cluster/neighbor_search.mojo
 --- a/cluster/neighbor_search.mojo
 +++ b/cluster/neighbor_search.mojo
-@@ -351,7 +351,7 @@
-             var left = False
-             for t in range(k + 1):  # small-loop(over one row's k + 1 neighbours)
-                 var found = src_i[i * (k + 1) + t]
--                if not left and Int(found) == i:
-+                if not left and Int(found) == i + n:  # SABOTAGE w749a-lof-tree-keeps-self: a row is never left out of its own neighbours
-                     left = True
-                 elif kept < k:
-                     dst_d[i * k + kept] = src_d[i * (k + 1) + t]
+@@ -334,4 +334,4 @@
+     on the library's column, written into the caller's buffers). The answer is the one a query of k + 1 with the
+     row's own entry dropped gives, the form audit w749a wrote: that form's pass over n (k + 1) words on the host's
+     cores, after a GPU query, is gone with its four address casts."""
+-    _tree_knn_into(search, estimator, rows_address, n, k, True, distances_address, ids_address)
++    _tree_knn_into(search, estimator, rows_address, n, k, False, distances_address, ids_address)  # SABOTAGE w749a-lof-tree-keeps-self: a row is never left out of its own neighbours

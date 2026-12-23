@@ -20,9 +20,10 @@ graph, the scores) is unchanged and reads the tree's neighbours as it read the b
 
 WHERE IT RUNS: on this library's column (`MEMBER_ROUTE_COLUMN_HOST`, a compile-time word): a GPU library builds the
 tree and answers the queries on the device, a CPU library on the host's cores. A build or a query that answers that
-it ran on the other column is refused, never returned (`_ran`). On a GPU library the tree module brings each answer to
-host lists (its interface: cluster/space_tree_device.mojo A QUERY), and this entry copies them into the buffers the
-estimator's own search writes: one copy of the answer's words, no computing on the host.
+it ran on the other column is refused, never returned (`_ran`). A k-NN answer is written by the tree where the
+estimator keeps it (lane w749b: `_tree_knn_into`): on a GPU library the queries go up from the caller's rows and the
+float32 distances and int32 row numbers come down into the buffers the estimator's own search writes; nothing is
+copied, cast or left out on the host. A radius answer comes to host lists (its sizes are known only after the count).
 
 THE METRICS A TREE SERVES are the tree module's: a KD tree 'euclidean', 'manhattan', 'chebyshev' and 'minkowski'; a
 ball tree those and 'canberra' and 'braycurtis' (the codes of neighbors/impl/distance/detail/distance_ops.mojo; an
@@ -42,24 +43,24 @@ MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE) 'auto' takes the tree only in a build with t
 the brute-force search, the default route every caller had before this lane (AGENTS.md "No refactor adds cost on a
 hot path": a default route does not change without its measurement).
 
-COST: an estimator on 'brute' pays one compare a search call. A tree state pays, a call, one copy of its queries and
-of its answer. Nothing a row or a neighbour beyond those copies.
+COST: an estimator on 'brute' pays one compare a search call. A tree state's k-NN call pays the query and nothing
+else on a GPU library; a CPU library copies its queries once (the walk's norm fold reads a list). A radius call
+copies its queries once and answers in lists.
 
-UNSAFE OPERATIONS: the caller's addresses as float32 / int32 pointers for the copies in and out (the members' own
-form: their buffers are addresses), each named to its last use."""
-from std.math import ceildiv
+UNSAFE OPERATIONS: one here, the caller's rows as a float32 pointer for the copy into a list (`_rows_of`; the
+members' own form: their buffers are addresses). The k-NN answer's addresses are passed on as numbers and become
+pointers in the tree's own forms (two on the host column, three on the device column: the kernel argument form).
+Gone with lane w749b: the four address casts of the host pass that left a row out, and the two of the copies
+out."""
 from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
-from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work
 from cluster.space_tree import (
-    SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn, space_tree_radius,
+    SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
 )
 from cluster.space_tree_cells import TREE_FORM_SCAN, tree_levels, tree_route_scan
 from cluster.space_tree_device import (
-    space_tree_build_device, space_tree_knn_device, space_tree_radius_device, space_tree_release_device,
+    space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
 )
-from core.admitted_cast_elements import admitted_cast_elements
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
@@ -67,7 +68,6 @@ from neighbors.impl.distance.detail.distance_ops import (
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 #: The euclidean distance's code, for an estimator that holds no distance code of its own (LocalOutlierFactor is
 #: euclidean only): what `neighbor_tree_build` and `neighbor_tree_serves` take as `code`.
@@ -268,26 +268,29 @@ def neighbor_tree_knn(mut search: NeighborSearch, estimator: String, queries_add
     brute-force search's answer. The nq x k float32 distances go to `distances_address` (0: not wanted) and the
     int32 row numbers to `ids_address`, the buffers the estimator's brute-force search writes. The caller checked
     1 <= k <= the fitted rows and built the tree."""
-    var d = search.tree.d
-    var total = nq * k
+    _tree_knn_into(search, estimator, queries_address, nq, k, False, distances_address, ids_address)
+
+
+def _tree_knn_into(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, k: Int,
+                   others: Bool, distances_address: Int, ids_address: Int) raises:
+    """The one k-NN query of the entry (lane w749b): the tree writes the float32 distances and the int32 row numbers
+    where the estimator keeps them (cluster/space_tree.mojo `space_tree_knn_into`, cluster/space_tree_device.mojo
+    `space_tree_knn_device_into`); `others` leaves each row out of its own neighbours in the walk. Before this lane
+    the answer came to two lists here, the distances were copied out and the row numbers cast across the host's
+    cores; a GPU library also copied the queries into a list before their upload. Now: a GPU library uploads the
+    caller's queries from where they are and downloads the answer where it goes; a CPU library copies the queries
+    once (the host walk's norm fold reads a list: neighbors/knn_host_predict.mojo `host_row_norm_fold`) and its
+    tasks write the answer in place."""
     var scan = _scan_route(search, k)
-    var dist = List[Float32](length=max(total, 1), fill=Float32(0.0))
-    var ids = List[Int64](length=max(total, 1), fill=Int64(0))
     if nq > 0:
-        var q = _rows_of(queries_address, nq * d)
         var where: Int
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            where = space_tree_knn(search.tree, scan, q, nq, k, dist, ids)
+            var q = _rows_of(queries_address, nq * search.tree.d)
+            where = space_tree_knn_into(search.tree, scan, q, nq, k, others, distances_address, ids_address)
         else:
-            where = space_tree_knn_device(search.tree, scan, q, nq, k, dist, ids)
+            where = space_tree_knn_device_into(search.tree, scan, queries_address, nq, k, others, distances_address,
+                                               ids_address)
         _ran(search, estimator, "query", where, scan)
-        if distances_address != 0:
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=distances_address), src=dist.unsafe_ptr(), count=total)
-        # the row numbers as the int32 words the estimators' searches write (exact: a row number is below 2^31);
-        # the element ranges across the host's cores
-        if admitted_cast_elements(Int(ids.unsafe_ptr()), 3, ids_address, 2, total) != 0:
-            raise Error("member ABI: a tree's row number does not fit int32")
-    _ = len(dist) + len(ids)  # read through their addresses above
 
 
 def neighbor_tree_radius(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, r: Float64,
@@ -327,36 +330,8 @@ def neighbor_tree_knn_others(mut search: NeighborSearch, estimator: String, rows
     `distances_address` and int32 row numbers at `ids_address`. `rows_address` holds the n fitted rows the tree was
     built over, in the caller's order; the caller checked 1 <= k < n.
 
-    ONE tree query of k + 1 neighbours (`neighbor_tree_knn`), then each row's own entry is left out: the k + 1
-    nearest in (distance, row number) order hold the k nearest others whether or not the row itself is among them
-    (it is not when more than k duplicates with lower row numbers stand before it; then the last entry goes). The
-    leaving-out is index bookkeeping of n (k + 1) words on the host's cores, the rows independent; the tree module
-    has no query that leaves a row out (a task for its owner: docs/plans/OPEN_WORK_0.9.2.md section E2)."""
-    var wide = k + 1
-    var dist = List[Float32](length=max(n * wide, 1), fill=Float32(0.0))
-    var ids = List[Int32](length=max(n * wide, 1), fill=Int32(0))
-    var d_at = Int(dist.unsafe_ptr())
-    var i_at = Int(ids.unsafe_ptr())
-    neighbor_tree_knn(search, estimator, rows_address, n, wide, d_at, i_at)
-    var tasks = host_predict_task_count_work(n, n * wide)
-    var chunk = ceildiv(n, tasks)
-
-    def others(u: Int) {imm d_at, imm i_at, imm distances_address, imm ids_address, imm n, imm k, imm chunk}:
-        var src_d = _F32P(unsafe_from_address=d_at)
-        var src_i = _I32P(unsafe_from_address=i_at)
-        var dst_d = _F32P(unsafe_from_address=distances_address)
-        var dst_i = _I32P(unsafe_from_address=ids_address)
-        for i in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's rows)
-            var kept = 0
-            var left = False
-            for t in range(k + 1):  # small-loop(over one row's k + 1 neighbours)
-                var found = src_i[i * (k + 1) + t]
-                if not left and Int(found) == i:
-                    left = True
-                elif kept < k:
-                    dst_d[i * k + kept] = src_d[i * (k + 1) + t]
-                    dst_i[i * k + kept] = found
-                    kept += 1
-
-    host_parallelize(others, tasks)
-    _ = len(dist) + len(ids)  # read through their addresses above
+    ONE tree query of k neighbours whose walk leaves each row out of its own (lane w749b: `tree_knn_walk` OTHERS,
+    on the library's column, written into the caller's buffers). The answer is the one a query of k + 1 with the
+    row's own entry dropped gives, the form audit w749a wrote: that form's pass over n (k + 1) words on the host's
+    cores, after a GPU query, is gone with its four address casts."""
+    _tree_knn_into(search, estimator, rows_address, n, k, True, distances_address, ids_address)

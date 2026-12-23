@@ -350,8 +350,14 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
 # ---------------------------------------------------------------- the k nearest
 
 
-def _knn_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, k: Int, mut dist: List[Float32],
-                         mut ids: List[Int64]):
+def _knn_host[CELL: Int, OTHERS: Bool, IDS: DType, DIST: Bool](
+    t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, k: Int, dist: TFP,
+    ids: MutPointer[Scalar[IDS], MutAnyOrigin],
+):
+    """The k-NN walk of every query on the host's cores, the answer written where the caller keeps it: nq x k
+    float32 distances at `dist` (DIST; not read otherwise) and row numbers of the caller's own word (IDS) at `ids`.
+    OTHERS: `tree_knn_walk`'s (a row left out of its own neighbours). The three are compile-time words (lane
+    w749b): `space_tree_knn`'s form writes the two stores it always wrote and compiles no compare."""
     var d = t.d
     var euclid = t.form == TREE_FORM_L2
     var keys = List[UInt64](length=max(nq * k, 1), fill=UInt64(0))
@@ -366,17 +372,18 @@ def _knn_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int
     var tasks = max(host_predict_task_count_work(nq, work), 1)
     var chunk = host_predict_chunk(nq, tasks)
 
-    def _rows(c: Int) {imm dims, imm q, imm rows, imm norms, imm nodef, imm ints, imm queries, imm slots, mut dist,
-                       mut ids, imm nq, imm k, imm d, imm euclid, imm chunk}:
+    def _rows(c: Int) {imm dims, imm q, imm rows, imm norms, imm nodef, imm ints, imm queries, imm slots, imm dist,
+                       imm ids, imm nq, imm k, imm d, imm euclid, imm chunk}:
         # the norm's fold words, one list a task (audit w748a: a list a query before)
         var red = List[Float32](length=KNN_HOST_NORM_TPB, fill=Float32(0.0))
         for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
             var qn = host_row_norm_fold(q, i, d, red) if euclid else Float32(0.0)
-            tree_knn_walk[CELL](rows, norms, nodef, ints, queries, i, qn, dims, slots + i * k, k)
+            tree_knn_walk[CELL, OTHERS](rows, norms, nodef, ints, queries, i, qn, dims, slots + i * k, k)
             for s in range(k):  # small-loop(k: one query's answer)
                 var key = slots.unsafe_load(i * k + s)
-                dist[i * k + s] = tree_key_distance(key)
-                ids[i * k + s] = Int64(key & _LOW_HALF)
+                comptime if DIST:
+                    dist.unsafe_store(i * k + s, tree_key_distance(key))
+                ids.unsafe_store(i * k + s, (key & _LOW_HALF).cast[IDS]())
 
     host_parallelize(_rows, tasks)
     _ = len(keys) + len(q) + len(t.rows) + len(t.norms) + len(t.nodef) + len(t.ints)  # read through their addresses
@@ -389,12 +396,47 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
+    var dist_words = tree_fp(dist)
+    var id_words = rebind[MutPointer[Int64, MutAnyOrigin]](ids.unsafe_ptr())
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
         if cell == CELL:
-            _knn_host[CELL](t, dims, q, nq, k, dist, ids)
+            _knn_host[CELL, False, DType.int64, True](t, dims, q, nq, k, dist_words, id_words)
             ran = True
     if not ran:
         tree_no_cell(t.metric)
+    _ = len(dist) + len(ids)  # written through their addresses above
+    return TREE_RAN_HOST
+
+
+def space_tree_knn_into(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, others: Bool,
+                        dist_address: Int, ids_address: Int) raises -> Int:
+    """`space_tree_knn` WRITING INTO THE CALLER'S BUFFERS (lane w749b; what the neighbour estimators' entry asked
+    of the tree, cluster/neighbor_search.mojo): the nq x k float32 distances at `dist_address` (0: not wanted, none
+    is written) and the int32 row numbers at `ids_address`, the words the estimators' own searches write, with no
+    list of the answer in between and no cast pass after. `others`: the queries are the tree's own rows in the
+    caller's order (nq = the tree's rows, k below them) and each row is left out of its own neighbours, in the walk
+    itself (`tree_knn_walk` OTHERS): one query of k, where the entry made one of k + 1 and a host pass over it.
+
+    The k-NN search's metrics (the walk's CELL 0: euclidean, manhattan, chebyshev, minkowski, canberra,
+    braycurtis), which are the metrics an estimator's tree word takes; a pairwise_distances metric is refused in
+    words. On the host's cores; answers TREE_RAN_HOST. The caller's buffers hold nq * k words each and outlive the
+    call (they are the caller's)."""
+    if tree_cell_of(t.metric) != 0:
+        raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
+            + "code " + String(t.metric) + ")")
+    var dims = t.dims(scan)
+    var id_words = TIP(unsafe_from_address=ids_address)
+    var dist_words = TFP(unsafe_from_address=dist_address if dist_address != 0 else ids_address)
+    if others:
+        if dist_address != 0:
+            _knn_host[0, True, DType.int32, True](t, dims, q, nq, k, dist_words, id_words)
+        else:
+            _knn_host[0, True, DType.int32, False](t, dims, q, nq, k, dist_words, id_words)
+    else:
+        if dist_address != 0:
+            _knn_host[0, False, DType.int32, True](t, dims, q, nq, k, dist_words, id_words)
+        else:
+            _knn_host[0, False, DType.int32, False](t, dims, q, nq, k, dist_words, id_words)
     return TREE_RAN_HOST
 
 
